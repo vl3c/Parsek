@@ -519,7 +519,7 @@ namespace Parsek.Tests
         [InlineData("radius", 0.69, "fail")]
         [InlineData("centroid-offset", 0.15, "ok")]
         [InlineData("centroid-offset", 0.2, "warn")]
-        [InlineData("centroid-offset", -0.31, "fail")]
+        [InlineData("centroid-offset", -0.51, "fail")]
         [InlineData("brightness", 2.0, "ok")]
         [InlineData("brightness", 2.1, "warn")]
         public void TheG3Lines(string measure, double value, string level)

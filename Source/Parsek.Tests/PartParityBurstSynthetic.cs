@@ -111,7 +111,10 @@ namespace Parsek.Tests
             return acc;
         }
 
-        internal PartParityBurstSource Source(double diameterPx = 8.0)
+        /// <summary>The source part's box diameter is 4 px against a 16 px blast: a real part
+        /// box is small against its own blast (the rig's 3 m shift control reads 1.60 of it), and a
+        /// larger shift of these discs would move the radius measure past its own fail line first.</summary>
+        internal PartParityBurstSource Source(double diameterPx = 4.0)
             => new PartParityBurstSource
             {
                 RealPx = new[] { SourceX, SourceY }, GhostPx = new[] { SourceX, SourceY }, DiameterPx = diameterPx,

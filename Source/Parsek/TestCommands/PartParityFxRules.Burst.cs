@@ -433,7 +433,10 @@ namespace Parsek.TestCommands
         internal const double BurstRadiusFailMax = 1.4;
         internal const double BurstRadiusWarnMin = 0.85;
         internal const double BurstRadiusWarnMax = 1.18;
-        internal const double BurstCentroidOffsetFail = 0.3;
+        // 0.5, not 0.3: a real blast against itself (ctl-burst-real-vs-real, four trials a side)
+        // reads up to 0.32 and real fuel tank cases up to 0.41 (P9-burst-dust 2026-11-28_2044),
+        // while a 3 m shift (ctl-burst-shift) still reads 1.60, three times the line.
+        internal const double BurstCentroidOffsetFail = 0.5;
         internal const double BurstCentroidOffsetWarn = 0.15;
 
         /// <summary>The schedule's position match (rig): a blast more than this from its

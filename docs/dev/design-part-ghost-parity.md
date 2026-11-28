@@ -3886,7 +3886,7 @@ measures are radial around the source point, projected into the view.
 | duration | last bin with core px, ghost minus real, over the real duration | over 40 % | 20 % |
 | peak area | largest core area, ghost over real | outside [0.6, 1.6] | outside [0.8, 1.25] |
 | radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real; 0 where a ghost that draws in the window draws no envelope in that bin (since flight `_1922`) | outside [0.7, 1.4] | outside [0.85, 1.18] |
-| centroid offset | core centroid from the source point at each side's own first core bin (since flight `_1839`, G.7 "Burst and dust controls"), ghost minus real, over the source part's box diameter | over 0.3 | 0.15 |
+| centroid offset | core centroid from the source point at each side's own first core bin (since flight `_1839`, G.7 "Burst and dust controls"), ghost minus real, over the source part's box diameter | over 0.5 (0.3 until flight `_2044`, G.7 "Burst and dust controls") | 0.15 |
 | colour | E.4's chromaticity and hue L1 over unsaturated core px, at each side's own peak bin and averaged over the bins paired by the onset delta (since flight `_1839`) | E.4's lines | E.4's |
 | brightness | E.4's ratio | - | outside [0.5, 2.0] |
 | smoke | the smoke layer's presence and peak area, as above with `SmokeMinPx` | either / area as peak area | - |
@@ -4149,7 +4149,7 @@ table, pinned by `PartParitySourceSyncTests`' `test_the_burst_*` cells and
 - G.3 lines (`BurstMeasureLevel`, `BurstColourLevel`). A bin delta fails over its fail line and
   warns at or over its warn line (onset fails at 2 bins; peak time warns at 1 or 2, fails at 3);
   duration fails over 40 % and warns over 20 %; peak area, radius and brightness are bands; the
-  centroid offset fails over 0.3 and warns over 0.15. G.3 leaves two numbers open: two schedule
+  centroid offset fails over 0.5 (0.3 as built, raised after flight `_2044`) and warns over 0.15. G.3 leaves two numbers open: two schedule
   powers inside one index differ beyond 0.0001 (`BurstSchedulePowerEpsilon`), and a schedule
   position more than 1 m off its counterpart fails (G.3 lists it among the musts, not the warns).
 - Views and layers. G.2.1 names no burst views: `burst-side`, `burst-top`, `burst-far`, layers
@@ -4213,7 +4213,7 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   a per-bin profile with one peak, brightness to half at the rim, a stochastic rim from a fixed
   LCG. Against another draw of itself every measure passes; a burst 2 bins late fails onset only
   (peak time warns), one at 0.6 scale fails peak area and radius only, one 3 px off its source
-  (0.375 of an 8 px box) fails centroid offset only, a hue-rotated one fails colour only with
+  (0.76 of a 4 px box; 0.375 of an 8 px box until flight `_2044`) fails centroid offset only, a hue-rotated one fails colour only with
   every shape and time measure equal to the intact ghost's, a missing one fails presence only; one
   cut off after bin 7 fails duration only, one peaking 3 bins late fails peak time only, one
   hue-rotated in every bin but the real peak bin fails colour on the mean only, a weak smoke
@@ -4317,7 +4317,7 @@ measured from its own atlas tile by the X3 transcription, so the recompute passe
   the FX run problems) now asks `is_fx_run and not` a P9 run.
 - Burst entries. Per (event route, view, layer) entry the G.3 findings, reasons
   `event:<view>:<layer>:<reason>` (`onset=+2bins`, `duration=-0.455`, `peak-area=0.494`,
-  `centroid-offset=0.400`, `colour=peak chroma 0.4010 hueL1 2.0000` and its `mean` twin,
+  `centroid-offset=1.000`, `colour=peak chroma 0.4010 hueL1 2.0000` and its `mean` twin,
   `brightness=` warn only, `smoke=peak-area 0.474`, the presence words `burst-missing`,
   `burst-extra`, `smoke-missing`, `smoke-extra`). An entry's fails are exactly
   `PartParityBurstMetrics.FailingMeasures` (a cell checks every fixture entry). Both largest cores
@@ -5509,8 +5509,9 @@ dust line) and their Python twins `BurstControlMeasureTests`; the burst fixture 
 The re-flight `2026-11-28_1922` (controls on) read every case right and went INVALID on two
 burst controls, both read from the flight's sidecars:
 - `ctl-burst-real-vs-real` failed `centroid-offset` 0.32 / 0.35 / 0.35 (side, top, far) at the
-  first core bin. The capture was sound (`ghostTagged=0` is by design: its ghost side is real
-  trials 2 and 4, whose blasts tag as real; both sides' bins are full). The cause is the trial
+  first core bin. The capture was sound (`ghostTagged=0` is by design: its ghost side is the real
+  trials of odd 0-based index, `PartParityBurstPlan.RealVsRealTrial` (trials 2 and 4 of that flight's
+  four; trials 2, 4, 6 and 8 of the eight it flies now), whose blasts tag as real; both sides' bins are full). The cause is the trial
   count: with four trials each side averaged two blasts, and a fuel tank's first fire core lands
   about 0.2 of the part's box apart from blast to blast (on the side view the four trials'
   first-core centroids sat 0.43 to 0.86 box widths to one side of the source). Every real
@@ -5533,6 +5534,22 @@ Tests: `PartParityRigCaptureTests` (the radius of a ghost fire out at the real p
 ratio's null cases, the driver spawning and sampling its own trial count),
 `PartParityBurstPlanTests` (`BurstTrialCount`, the eight-trial slots and round robin) and the
 Python twins in `BurstControlMeasureTests`.
+The re-flight `2026-11-28_2044` (controls on, eight real-vs-real trials) read every case right and
+failed one control, on centroid: `ctl-burst-real-vs-real` read `centroid-offset` 0.276 / 0.302 /
+0.047 / 0.298 / 0.318 / 0.312 (side flame, side smoke, top flame, top smoke, far flame, far smoke),
+the noise floor at four trials a side up to 0.32, over the 0.3 line. Real cases on the same flight
+read up to 0.35 on the fuel tanks and 0.41 on `cargostorageunit`, while `ctl-burst-shift` (3 m)
+read 1.60. The fail line rises 0.3 -> 0.5 of the source part's box (`BurstCentroidOffsetFail`,
+`burstCentroidOffsetFail`; the warn line stays 0.15): over every noise and real-case reading, with
+the shift control at three times the line. Re-judged offline over the `_2044` sidecars, not
+re-flown. The synthetic bursts follow the rig's proportions: the source box is 4 px against a
+16 px blast in C# (`FxBurst.Source`) and 4 px against a 10 px flame in Python (`BURST_SRC`), so
+the shifted ghosts read 0.76 and 1.0 with every disc, tile and other measure unchanged (a larger
+shift of the same discs crosses the radius fail line first: 1.48 at 6 px in Python). The burst
+fixture was rebuilt (`WriteBurstFixture`; atlas unchanged, `source.diameterPx` 8 -> 4, the
+shifted top-view offset 0.366 -> 0.733).
+Open: `custom-l20`'s far flame view read `peak-time=+2bins` (a fail) on `_2044`, possibly a bin
+edge on the biggest custom blast; not yet read.
 
 X8 as built (2026-11-28, branch `p9-fxc1`; C# compiled and unit-tested, never run in KSP; lane
 FXC-1 only, FXC-2 and its mission shell not started). The rig is

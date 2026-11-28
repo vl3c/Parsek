@@ -5869,7 +5869,10 @@ class BurstFailLineTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 BTILE, BN, BBINS = 32, 8, 16
-BURST_SRC = {"realPx": [16.0, 16.0], "ghostPx": [16.0, 16.0], "diameterPx": 10.0}
+# The part box is small against its own blast, as on the rig (a 3 m shift reads 1.60 of it):
+# 4 px against a 10 px flame, so the 4 px shifted ghost reads 1.0, twice the 0.5 fail line,
+# while a larger shift of these discs would cross the radius fail line first.
+BURST_SRC = {"realPx": [16.0, 16.0], "ghostPx": [16.0, 16.0], "diameterPx": 4.0}
 FLAME_R = (0, 5, 7, 9, 10, 10, 9, 8, 7, 6, 5, 0, 0, 0, 0, 0)
 SMOKE_R = (0, 0, 8, 10, 12, 13, 13, 12, 11, 10, 9, 8, 0, 0, 0, 0)
 HUE = (60, 90, 200)
@@ -6216,7 +6219,7 @@ class BurstJudgeTests(unittest.TestCase):
         self.assertEqual("fail", v.verdict)
         self.assertEqual((
             "event:burst-side:flame:onset=+2bins", "event:burst-side:flame:peak-time=+2bins",
-            "event:burst-top:flame:centroid-offset=0.366", "event:burst-top:smoke:smoke-missing",
+            "event:burst-top:flame:centroid-offset=0.733", "event:burst-top:smoke:smoke-missing",
             "event:burst-far:flame:colour=peak chroma 0.4680 hueL1 2.0000",
             "event:burst-far:flame:colour=mean chroma 0.4680 hueL1 2.0000",
             "event:burst-far:smoke:smoke=peak-area 0.359",

@@ -737,7 +737,7 @@ BURST_THRESHOLDS: Dict[str, float] = {
     "burstRadiusPercentile": 0.95,
     "burstRadiusFailMin": 0.7, "burstRadiusFailMax": 1.4,
     "burstRadiusWarnMin": 0.85, "burstRadiusWarnMax": 1.18,
-    "burstCentroidOffsetFail": 0.3, "burstCentroidOffsetWarn": 0.15,
+    "burstCentroidOffsetFail": 0.5, "burstCentroidOffsetWarn": 0.15,
     "burstSchedulePositionToleranceM": 1.0, "burstSchedulePowerEpsilon": 0.0001,
 }
 LEVEL_OK = "ok"
