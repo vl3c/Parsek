@@ -215,6 +215,15 @@ namespace Parsek.InGameTests
                 $"detailLevel {detailBefore.ToString(Ic)} -> {DetailLevel(a).ToString(Ic)} saved={aeroQualityBefore.ToString(Ic)} via {how}| {AeroLine()}");
         }
 
+        /// <summary>An early-abort leg ends here: OnMark hid the UI and a leg may have raised the
+        /// aero quality, so both come back before the coroutine stops.</summary>
+        private void AbortLeg(string why)
+        {
+            ParsekLog.Warn(Tag, why);
+            RestoreAeroQuality("leg aborted");
+            GameEvents.onShowUI.Fire();
+        }
+
         private void RestoreAeroQuality(string why)
         {
             if (!aeroQualitySaved) return;
@@ -510,7 +519,7 @@ namespace Parsek.InGameTests
             ResetCarriedState();
             Vessel host = FlightGlobals.ActiveVessel;
             ParsekFlight flight = ParsekFlight.Instance;
-            if (host == null || flight == null) { ParsekLog.Warn(Tag, "real: ABORT no host / flight"); yield break; }
+            if (host == null || flight == null) { AbortLeg("real: ABORT no host / flight"); yield break; }
             CelestialBody body = host.mainBody;
             ParsekLog.Info(Tag, $"real env: host={host.vesselName} sit={host.situation} screen={Screen.width.ToString(Ic)}x{Screen.height.ToString(Ic)} " +
                 $"aeroFxQuality={GameSettings.AERO_FX_QUALITY.ToString(Ic)} uiScale={ParsekUiScale.CurrentSettingScale().ToString("0.00", Ic)} " +
@@ -519,12 +528,12 @@ namespace Parsek.InGameTests
             RaiseAeroQuality("real");
             ConfigNode node = AuthorStack(host, out string partsDesc);
             ParsekLog.Info(Tag, "real author: " + partsDesc);
-            if (node == null) { ParsekLog.Warn(Tag, "real: ABORT parts missing"); yield break; }
+            if (node == null) { AbortLeg("real: ABORT parts missing"); yield break; }
             PartParityAirPlan.SlotLatLon(0, 1, body.Radius, out double lat, out double lon);
             uint pid = GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, PartParityStateRules.AirSpawnAltitudeM, 0.0, "fxc1-probe", Tag);
             Vessel v = null;
             yield return WaitLive(pid, x => v = x);
-            if (v == null) { ParsekLog.Warn(Tag, "real: ABORT never live pid=" + pid.ToString(Ic)); yield break; }
+            if (v == null) { AbortLeg("real: ABORT never live pid=" + pid.ToString(Ic)); yield break; }
             FlightGlobals.ForceSetActiveVessel(v);
             float sw = Time.realtimeSinceStartup + 5f;
             while (FlightGlobals.ActiveVessel != v && Time.realtimeSinceStartup < sw) yield return null;
@@ -893,7 +902,7 @@ namespace Parsek.InGameTests
 
         private IEnumerator Ghost()
         {
-            if (realShots == null || realShots.Count == 0) { ParsekLog.Warn(Tag, "ghost: ABORT no real shots in this process"); yield break; }
+            if (realShots == null || realShots.Count == 0) { AbortLeg("ghost: ABORT no real shots in this process"); yield break; }
             Vessel active = FlightGlobals.ActiveVessel;
             CelestialBody body = active != null ? active.mainBody : FlightGlobals.currentMainBody;
             ParsekLog.Info(Tag, $"ghost env: active={(active != null ? active.vesselName : "none")} sit={(active != null ? active.situation.ToString() : "-")} " +
