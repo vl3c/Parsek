@@ -546,3 +546,6 @@ Source/Parsek/Missions/VesselNameStore.cs
 # key on; the ERS would de-align it (file-level [ERS-exempt] header).
 Source/Parsek/Controllers/FarWatchController.cs
 Source/Parsek/Controllers/FarWatchController.Warp.cs
+# FarWatchController.Gaps.cs: the mission copy after the hold reads the root by index in the raw
+# committed list, the index space WatchModeController keys on (as FarWatchController.cs).
+Source/Parsek/Controllers/FarWatchController.Gaps.cs

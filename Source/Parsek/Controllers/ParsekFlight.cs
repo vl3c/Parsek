@@ -1879,10 +1879,42 @@ namespace Parsek
         // cycle, a plain loop on its own schedule, anything else on the game UT.
         internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)
         {
-            GhostPlaybackState state = null;
-            if (engine != null && engine.ghostStates != null)
+            // The copy the camera watches, on that copy's own cycle clock (a per-recording overlap
+            // loop resolves the clock from the state's cycle); the slot's copy otherwise.
+            GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
+            if (state == null && engine != null && engine.ghostStates != null)
                 engine.ghostStates.TryGetValue(index, out state);
             return watchMode.ResolveWatchPlaybackUT(rec, state, currentUT, index);
+        }
+
+        private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
+        {
+            if (engine == null || engine.overlapGhosts == null || watchMode == null || !watchMode.IsWatchingGhost
+                || watchMode.WatchedRecordingIndex != index || watchMode.WatchedLoopCycleIndex < 0)
+                return null;
+            List<GhostPlaybackState> overlaps;
+            if (!engine.overlapGhosts.TryGetValue(index, out overlaps) || overlaps == null)
+                return null;
+            for (int i = 0; i < overlaps.Count; i++)
+                if (overlaps[i] != null && !overlaps[i].isBoundaryOverlapSecondary
+                    && overlaps[i].loopCycleIndex == watchMode.WatchedLoopCycleIndex)
+                    return overlaps[i];
+            return null;
+        }
+
+        internal bool IsLoopUnitMemberForFarWatch(int index) => engine != null && engine.IsLoopUnitMember(index);
+
+        // Watch mode reads the far watch through the host only (it names no far-watch type).
+        internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        internal bool IsFarWatchFollowingSettledForWatch =>
+            farWatch != null && farWatch.State == FarWatchState.Following && farWatch.IsFollowingGhost;
+        internal string FarWatchStateNameForWatch => farWatch != null ? farWatch.State.ToString() : "none";
+
+        /// <summary>Watch mode's end hold found the mission's next copy not drawn (item 31).</summary>
+        internal void NotifyFarWatchMissionCopyNotDrawn(int rootIndex)
+        {
+            if (farWatch != null)
+                farWatch.NotifyMissionCopyNotDrawn(rootIndex);
         }
 
         internal bool TryGetWatchSavedCameraForFarWatch(
@@ -2853,6 +2885,19 @@ namespace Parsek
         /// </summary>
         internal void EndFarWatchOnWatchExit()
         {
+            // Item 17: the exit that comes with the watched ghost's end spawn keeps the far watch,
+            // and the camera stays near the drone until the spawned vessel is adopted.
+            if (farWatch != null && farWatch.IsRunning && farWatch.TryKeepCameraForEndedGhost())
+            {
+                FarWatchController.RetargetCameraToDrone("ended-ghost-kept");
+                return;
+            }
+            // Item 31: the far watch left the watch itself to follow a mission copy not drawn yet.
+            if (farWatch != null && farWatch.IsRunning && farWatch.ConsumeWatchExitKeep())
+            {
+                FarWatchController.RetargetCameraToDrone("mission-copy-follow");
+                return;
+            }
             if (farWatch != null && farWatch.IsRunning)
                 farWatch.RequestEnd(FarWatchEndReason.WatchExit);
             FarWatchController.RetargetCameraToDrone("watch-exit");
@@ -2995,6 +3040,20 @@ namespace Parsek
             ? watchMode.WatchedLoopCycleIndex
             : -1;
         internal int WatchedRecordingIndex => watchMode.WatchedRecordingIndex;
+        internal long WatchedOverlapCycleIndexForFarWatch => watchMode != null && watchMode.IsWatchingGhost ? watchMode.WatchedLoopCycleIndex : -1;
+        internal bool TryGetWatchedGhostRootPoseForFarWatch(out Vector3d worldPosition, out Quaternion worldRotation)
+        {
+            worldPosition = Vector3d.zero;
+            worldRotation = Quaternion.identity;
+            return watchMode != null && watchMode.TryGetWatchedGhostRootPose(out worldPosition, out worldRotation);
+        }
+        /// <summary>The loop cycle the engine slot of <paramref name="index"/> draws, or -1.</summary>
+        internal long SlotLoopCycleForFarWatch(int index)
+        {
+            GhostPlaybackState st;
+            return engine != null && engine.ghostStates != null && engine.ghostStates.TryGetValue(index, out st)
+                && st != null ? st.loopCycleIndex : -1;
+        }
         internal string WatchedIdentityGuidForPolicy => watchMode != null
             ? watchMode.WatchedIdentityGuid
             : null;
@@ -3391,8 +3450,20 @@ namespace Parsek
         }
 
         /// <summary>Called by policy to switch camera to a spawned vessel after watch-mode spawn.</summary>
-        internal void DeferredActivateVesselFromPolicy(uint vesselPid) =>
+        internal void DeferredActivateVesselFromPolicy(uint vesselPid)
+        {
+            // Item 17: in a far watch's ended-ghost view the camera takes the vessel; no focus move.
+            if (farWatch != null && farWatch.TryAdoptEndedVessel(vesselPid))
+                return;
             StartCoroutine(DeferredActivateVessel(vesselPid));
+        }
+
+        /// <summary>Called by policy just before it leaves a watch whose ghost ends in a spawn (item 17).</summary>
+        internal void ArmFarWatchEndedGhostKeepFromPolicy(int index, string recordingId)
+        {
+            if (farWatch != null)
+                farWatch.ArmEndedGhostKeep(index, recordingId);
+        }
 
 
         // UpdateWatchCamera, ProcessWatchEndHoldTimer, FindWatchedGhostState,

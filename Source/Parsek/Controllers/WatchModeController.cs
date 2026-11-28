@@ -2441,6 +2441,8 @@ namespace Parsek
         {
             if (!IsWatchingGhost)
                 return;
+            if (TryCycleToNewerMissionCopyInFarWatch())
+                return;
 
             var committed = RecordingStore.CommittedRecordings;
             Func<int, bool> isEligible = idx =>
@@ -2498,6 +2500,17 @@ namespace Parsek
             // EnterWatchMode runs when handing off between ghosts), so the
             // cursor survives the internal switching ExitWatchMode here.
             watchCycleCursorRecordingId = resolution.NextRecordingId;
+            // In a far watch W takes the same decision as the W buttons (12.2): a hand-back when
+            // the next ghost is within 250 km of the ship, a follow switch when it is far, a
+            // refusal outside Following.
+            if (host != null && host.IsFarWatchRunningForWatch)
+            {
+                ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "WatchCycle: far watch running state={0}; W routed through the watch decision to #{1}",
+                    host.FarWatchStateNameForWatch, resolution.NextIndex));
+                host.EnterWatchMode(resolution.NextIndex);
+                return;
+            }
             EnterWatchMode(resolution.NextIndex);
         }
 
@@ -3460,8 +3473,41 @@ namespace Parsek
         internal bool TryGetWatchedGhostAnchorWorldPosition(out Vector3d worldPosition)
         {
             worldPosition = Vector3d.zero;
-            if (watchedRecordingIndex < 0 || host == null || host.Engine == null)
+            GhostPlaybackState state = ResolveWatchedStateReadOnly();
+            Transform anchor = null;
+            if (state != null)
+                anchor = state.cameraPivot != null
+                    ? state.cameraPivot
+                    : (state.ghost != null ? state.ghost.transform : null);
+            if (anchor == null)
                 return false;
+
+            worldPosition = (Vector3d)anchor.position;
+            return true;
+        }
+
+        /// <summary>
+        /// Read-only: the watched copy's ghost root, when it is drawn this frame (the far-watch
+        /// drone reads its attitude, 6.3 step 5, and an older copy's position, item 30). Same
+        /// lookup and the same side-effect freedom as <see cref="TryGetWatchedGhostAnchorWorldPosition"/>.
+        /// </summary>
+        internal bool TryGetWatchedGhostRootPose(out Vector3d worldPosition, out Quaternion worldRotation)
+        {
+            worldPosition = Vector3d.zero;
+            worldRotation = Quaternion.identity;
+            GhostPlaybackState state = ResolveWatchedStateReadOnly();
+            if (state == null || state.ghost == null || !state.ghost.activeSelf)
+                return false;
+            Transform root = state.ghost.transform;
+            worldPosition = (Vector3d)root.position;
+            worldRotation = root.rotation;
+            return true;
+        }
+
+        private GhostPlaybackState ResolveWatchedStateReadOnly()
+        {
+            if (watchedRecordingIndex < 0 || host == null || host.Engine == null)
+                return null;
 
             GhostPlaybackState state = null;
             var ghostStates = host.Engine.ghostStates;
@@ -3487,17 +3533,7 @@ namespace Parsek
 
             if (state == null && ghostStates != null)
                 ghostStates.TryGetValue(watchedRecordingIndex, out state);
-
-            Transform anchor = null;
-            if (state != null)
-                anchor = state.cameraPivot != null
-                    ? state.cameraPivot
-                    : (state.ghost != null ? state.ghost.transform : null);
-            if (anchor == null)
-                return false;
-
-            worldPosition = (Vector3d)anchor.position;
-            return true;
+            return state;
         }
 
         private bool TryResolveOverlapRetarget()
@@ -3540,6 +3576,8 @@ namespace Parsek
                         watchNoTargetFrames = 0;
                         ParsekLog.Info("CameraFollow",
                             $"Overlap: hold ended, mission through-line root #{rootIndex} not spawned yet — waiting for next spawn");
+                        // A far watch answers for a copy far from the camera (item 31).
+                        host.NotifyFarWatchMissionCopyNotDrawn(rootIndex);
                     }
                     return false;
                 }
@@ -3583,6 +3621,65 @@ namespace Parsek
             }
         }
 
+        private const int MissionCopyNotMoved = 0;
+        private const int MissionCopyTransferred = 1;
+        private const int MissionCopyRetargeted = 2;
+
+        /// <summary>
+        /// Moves the watch to copy <paramref name="targetCycle"/> of the mission: a segment transfer
+        /// for another member, a camera retarget for another copy of the watched one. Shared by the
+        /// hold restart and the far watch's W to a newer copy (design-far-watch.md item 30).
+        /// </summary>
+        private int TryMoveWatchToMissionCopy(int targetIndex, long targetCycle, string context)
+        {
+            if (targetIndex != watchedRecordingIndex)
+                return TransferWatchToNextSegment(targetIndex, targetCycle) ? MissionCopyTransferred : MissionCopyNotMoved;
+            if (TryPrepareTransferCopy(
+                    targetIndex, RecordingStore.CommittedRecordings[targetIndex], targetCycle,
+                    out GhostPlaybackState copy)
+                && TryRetargetWatchCameraPreservingState(copy))
+            {
+                overlapRetargetAfterUT = -1;
+                watchedOverlapCycleIndex = copy.loopCycleIndex;
+                watchNoTargetFrames = 0;
+                DestroyOverlapCameraAnchor();
+                LogWatchFocusStateChanged(copy, force: true, context: context);
+                return MissionCopyRetargeted;
+            }
+            return MissionCopyNotMoved;
+        }
+
+        /// <summary>
+        /// W during a far watch on a self-overlapping mission (item 30, owner ruling 2026-11-28):
+        /// the newest copy of the same mission comes first, at any distance. Once there, the far
+        /// follow hands back to the near watch if that copy is within 250 km of the ship.
+        /// </summary>
+        private bool TryCycleToNewerMissionCopyInFarWatch()
+        {
+            bool following = host != null && host.IsFarWatchFollowingSettledForWatch;
+            if (!following || host.Engine == null || watchedOverlapCycleIndex == GhostPlaybackEngine.WatchHoldCycleIndex)
+                return false;
+            long watchedCycle = watchedOverlapCycleIndex >= 0
+                ? watchedOverlapCycleIndex
+                : host.SlotLoopCycleForFarWatch(watchedRecordingIndex);
+            bool resolved = host.Engine.TryResolveSelfOverlapRestart(
+                watchedRecordingIndex, RecordingStore.CommittedRecordings, CurrentUTNow(),
+                out int targetIndex, out long targetCycle);
+            if (!FarWatchGapDecisions.IsNewerMissionCopyForW(following, resolved, targetCycle, watchedCycle))
+            {
+                ParsekLog.Verbose("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "W in far watch: no newer copy of the mission rec=#{0} watchedCycle={1} resolved={2} newest=#{3} cycle={4}",
+                    watchedRecordingIndex, watchedCycle, resolved, targetIndex, targetCycle));
+                return false;
+            }
+            int from = watchedRecordingIndex;
+            int moved = TryMoveWatchToMissionCopy(targetIndex, targetCycle, "far-w-newer-copy");
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "W in far watch: newer copy of the mission from=#{0} cycle={1} to=#{2} cycle={3} moved={4}",
+                from, watchedCycle, targetIndex, targetCycle, moved != MissionCopyNotMoved));
+            return moved != MissionCopyNotMoved;
+        }
+
         // A hold deadline in the past (zero and below mean "no hold").
         private const double HoldAlreadyDueUT = 1e-3;
 
@@ -3600,27 +3697,17 @@ namespace Parsek
                     endedIndex, RecordingStore.CommittedRecordings, currentUT,
                     out int targetIndex, out long targetCycle))
             {
-                if (targetIndex != endedIndex)
+                int moved = TryMoveWatchToMissionCopy(targetIndex, targetCycle, "hold-ended");
+                if (moved == MissionCopyTransferred)
                 {
-                    if (TransferWatchToNextSegment(targetIndex, targetCycle))
-                    {
-                        ParsekLog.Info("CameraFollow",
-                            $"Overlap: hold ended, restarted mission watch on #{targetIndex} cycle={targetCycle}");
-                        return true;
-                    }
-                }
-                else if (TryPrepareTransferCopy(
-                        targetIndex, RecordingStore.CommittedRecordings[targetIndex], targetCycle,
-                        out GhostPlaybackState copy)
-                    && TryRetargetWatchCameraPreservingState(copy))
-                {
-                    overlapRetargetAfterUT = -1;
-                    watchedOverlapCycleIndex = copy.loopCycleIndex;
-                    watchNoTargetFrames = 0;
-                    DestroyOverlapCameraAnchor();
                     ParsekLog.Info("CameraFollow",
-                        $"Overlap: hold ended, now following cycle={copy.loopCycleIndex}");
-                    LogWatchFocusStateChanged(copy, force: true, context: "hold-ended");
+                        $"Overlap: hold ended, restarted mission watch on #{targetIndex} cycle={targetCycle}");
+                    return true;
+                }
+                if (moved == MissionCopyRetargeted)
+                {
+                    ParsekLog.Info("CameraFollow",
+                        $"Overlap: hold ended, now following cycle={watchedOverlapCycleIndex}");
                     return true;
                 }
             }

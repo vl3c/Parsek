@@ -638,7 +638,10 @@ namespace Parsek
                     // Same order as an end-of-watch at 1x: leave the watch, spawn, then
                     // activate the spawned vessel once it loads.
                     if (watchStillOnHeldGhost)
+                    {
+                        ArmFarWatchEndedGhostKeep(i, rec);
                         HandOffWarpHeldWatch(i, rec, "deferred-spawn");
+                    }
                     if (SpawnVesselOrChainTipOverrideForTesting != null)
                         SpawnVesselOrChainTipOverrideForTesting(rec, i);
                     else
@@ -822,6 +825,17 @@ namespace Parsek
                 ExitWatchModeOverrideForTesting();
             else
                 host.ExitWatchModeFromPolicy();
+        }
+
+        /// <summary>
+        /// A far watch following this recording keeps its camera through the watch exit of the
+        /// end spawn (design-far-watch.md item 17); a near watch is unaffected.
+        /// </summary>
+        private void ArmFarWatchEndedGhostKeep(int index, Recording rec)
+        {
+            if (object.ReferenceEquals(host, null) || rec == null)
+                return;
+            host.ArmFarWatchEndedGhostKeepFromPolicy(index, rec.RecordingId);
         }
 
         private void HandOffWarpHeldWatch(int index, Recording rec, string reason)
@@ -1025,7 +1039,10 @@ namespace Parsek
                     {
                         // If watching, exit watch mode and switch to spawned vessel
                         if (isWatched)
+                        {
+                            ArmFarWatchEndedGhostKeep(evt.Index, committed[evt.Index]);
                             host.ExitWatchModeFromPolicy();
+                        }
 
                         if (SpawnVesselOrChainTipOverrideForTesting != null)
                             SpawnVesselOrChainTipOverrideForTesting(committed[evt.Index], evt.Index);
