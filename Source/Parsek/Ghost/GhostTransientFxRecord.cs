@@ -21,6 +21,9 @@ namespace Parsek
         /// <summary>A copy of a decoupler's own stock FX group, burst when it fired
         /// (<c>GhostVisualBuilder.SpawnDecoupleBurstFx</c>).</summary>
         DecoupleBurst = 4,
+        /// <summary>A stock FXMonger water splash Parsek queued (<c>GhostVisualBuilder.TryTriggerStockSplashFx</c>;
+        /// no GameObject until stock's LateUpdate). Power is the <c>howHard</c> passed, unclamped.</summary>
+        StockSplash = 5,
     }
 
     /// <summary>One effect Parsek started, as it was started.</summary>
@@ -43,7 +46,7 @@ namespace Parsek
     }
 
     /// <summary>
-    /// A read-only, insert-only record of every explosion, part puff and decouple burst Parsek starts, for tests
+    /// A read-only, insert-only record of every explosion, part puff, decouple burst and water splash Parsek starts, for tests
     /// and the part parity burst driver (G.2.1's schedule and attribution). It records only while
     /// armed (<see cref="Arm"/> opens a fresh record, <see cref="Disarm"/> drops it), because an
     /// always-on list holding GameObjects would grow for the whole session; unarmed, a start costs

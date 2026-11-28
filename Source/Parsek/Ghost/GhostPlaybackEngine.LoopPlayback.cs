@@ -578,6 +578,11 @@ namespace Parsek
                 bool loopEndpointRetired = RelativeAnchorResolution.ShouldSkipPostPositionPipeline(
                     state.anchorRetiredThisFrame);
 
+                // P9 Y6: the cycle's last pose, before the explosion (owner Q1, interim a).
+                if (!loopEndpointRetired)
+                    EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
+                        GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
+
                 bool needsExplosion = !loopEndpointRetired
                 && !state.explosionFired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
@@ -1360,6 +1365,10 @@ namespace Parsek
             // Skip TriggerExplosionIfDestroyed; if the recording's loop endpoint
             // really was a destruction, the next replay with a resolvable
             // anchor will produce the explosion at the real position.
+            // P9 Y6: the end splash evaluation first (once: later pause frames hold the same UT).
+            if (!loopPauseRetired)
+                EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate), allowTransientEffects: true);
             if (!loopPauseRetired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                     traj, ResolveLoopPlaybackEndpointUT(traj)))

@@ -5293,7 +5293,7 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
    small craft and for spread-out breakups. To measure, not yet a finding.
 6. Missing on the ghost: the water splash (no `FXMonger.Splash` in `Source/Parsek`), condensation
    (item 1) and the reentry light (`AerodynamicsFX`'s `fxLight`, which lights the active vessel and
-   its surroundings in the effect's colour). The splash: Y6 design in G.10 (not built).
+   its surroundings in the effect's colour). The splash: Y6, built 2026-11-28 (G.10, "Y6 as built"), not flown.
 
 ### G.9 Owner rulings (2026-11-26)
 
@@ -5309,9 +5309,10 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
   after pictures (Y1 to Y7), X0 first and X2 after ghost-fx-9 merges; flights run on the
   operator's go only.
 
-### G.10 Y6 design: the ghost water splash (2026-11-28, not built)
+### G.10 Y6 design: the ghost water splash (2026-11-28, built 2026-11-28, not flown)
 
-Status: DESIGN, nothing built or flown; G.8 item 6, G.7 fix Y6. A ghost that comes down on water
+Status: BUILT 2026-11-28 on branch `p9-splash` (G.10.8 "Y6 as built" lists where the code
+follows reality instead of the text below), not flown; G.8 item 6, G.7 fix Y6. A ghost that comes down on water
 shows no splash; stock shows one. Goal: the smallest change that makes a ghost part splash the way
 stock's does, for every existing recording (no new recorded data), cheap with many ghosts.
 
@@ -5568,6 +5569,68 @@ through the production evaluator, both FXMonger queues read) come later with X8 
 - Q3 Warp. Stock draws no splash under on-rails warp (packed vessels); a watched ghost crossing the
   water at 5x or 10x would then show none. (a) copy stock (no splash on rails warp); (b) splash at
   rails warp too while FX are not suppressed (up to 10x). Recommended: (a), the stock rule.
+
+#### G.10.8 Y6 as built (2026-11-28, branch `p9-splash`, not flown)
+
+Files: `Ghost/GhostPlaybackLogic.Splash.cs` (pure: the gates, the edge, the box corner, the
+strength, the prefab index, the end margin, the motion, the band, the drag cube choice and its
+per-name cache, the evaluation over an `IGhostSplashWorld`, the formatters, the owner defaults),
+`Ghost/GhostSplashInfo.cs`, `Ghost/GhostPlaybackEngine.Splash.cs` (the engine side and the live
+world), `GhostVisualBuilder.TryTriggerStockSplashFx` (kind `StockSplash = 5`), the constants
+`GhostPlayback.MaxGhostSplashesPerFrame` (8) and `SplashMaxStepSeconds` (0.5), tests
+`GhostSplashTests`, lane `SPL-1-ghost-splash-mallard`.
+
+Owner defaults (G.10.7 rulings pending), each in one place in `GhostPlaybackLogic.Splash.cs`,
+region "Owner defaults": Q1 (a) `GhostSplashKeepsWaterDeathExplosion = true` (the explosions are
+untouched; the splash is evaluated first; end and part-destroyed firing lines say
+`explosion=kept`); Q2 (a) `ResolveGhostSplashSceneGate` (flight only; `ParsekKSC.Start` and
+`ParsekTrackingStation.Start` log `Ghost splash gate: scene=... reason=ksc-scene|tracking-station`
+once per scene through `LogGhostSplashSceneSkip`, not once per ghost); Q3 (a)
+`GhostSplashOnRailsWarp = false`.
+
+Where the code differs from the text above, and why:
+1. The part-destroyed hook is not inside `ApplyDestroyedPartEvent`: that case is static, shared
+   with the Space Center path, and has neither the frame cap nor the warp. The engine reads the
+   Destroyed events the walk is about to apply this frame (`CollectDestroyedPartsDueThisFrame`,
+   from the cursor up to the frame's UT, read only) and gives those parts the end margin in the
+   same evaluation, before the walk; the pose is the same one the walk explodes them at.
+2. The firing line is Info, not Verbose (a flight lane asserts it with verbose logging off too),
+   and carries `ut=` (the ghost's own playback UT: a loop copy's recording UT, not the game UT),
+   and per splash `deepest=` and `pos=` besides the design's fields (G.10.6's first-flight
+   reading).
+3. Gate order: the scene, rails warp and pause gates are read after the ocean, cache and band
+   gates, so a `rails-warp` or `paused` line names only a ghost that is near the water (every
+   ghost in the game would log it otherwise); the cost is the same constant reads. While one of
+   those three holds, the evaluation UT is not recorded, so the stretch is a jump afterwards and
+   reseeds (the continuity rule). Above the band the UT is recorded and the parts are marked dry.
+   Below the band (the whole ghost under water) the parts are evaluated as in the band.
+4. A frame at the same UT as the last evaluation (a pause frame, a second `ApplyFrameVisuals` call
+   in one frame) evaluates nothing (`Hold`).
+5. A refused candidate's gate line has `reason=` the most telling refusal (stock-call-failed,
+   no-fxmonger, frame-cap, not-main-body, camera-far, not-sea, slow) and every count; `no-fxmonger`
+   and `stock-call-failed` are per candidate, not per ghost. A failed stock call also writes a
+   rate-limited Warn.
+6. The camera gate reads the part origin (`partTransform.position`, stock's operand); the splash
+   is placed at the box centre (FXMonger keeps only its horizontal position). A kerbal's depth is
+   its box centre's.
+7. End hooks: besides the past-end path and a loop copy's own end (`ApplyEndPartEvents`), the
+   single-ghost loop's cycle boundary and its pause window evaluate at the loop endpoint, before
+   their explosion. A non-overlapping mission unit member gets no end evaluation: it is hidden the
+   frame its window ends, with no end pose (`HideUnitMemberOutsideWindow`), so a row seam there
+   relies on the edge alone. That is why SPL-1 keeps WRC-1's overlapping 120 s cadence, against the
+   "without the overlap" of G.10.4: only the overlap copy path places a copy at its own end.
+8. The engine itself implements `IGhostSplashWorld` (explicit members, `[NoInlining]`): a nested
+   world class that called the engine's terrain read joined the architecture type knot
+   (`test_archview` knot 449 -> 451); the refusal lead reason moved off the struct into
+   `GhostPlaybackLogic.SplashRefusalLeadReason` for the same reason.
+9. The per-name drag cube cache is `GhostPlaybackLogic.splashBoxByPartName` (lifetime `process`);
+   a size that is zero or not finite reads as stock's 1 m default.
+
+Log literals a flight greps: `[SplashFx] Ghost splash: ghost #N "<vessel>" cycle=C ut=U
+trigger=edge|end|part-destroyed fired=K skipped=S speedSource=positions|hold|orbit|altitude-step|none
+route=fxmonger`; `Ghost splash gate: ghost #N "<vessel>" reason=<r>`; `Ghost splash info built for
+ghost #N "<vessel>": parts= kerbals= extent= dragcube= default=`; `Ghost splash gate: scene=SpaceCenter
+reason=ksc-scene`.
 
 ## Appendix H. P7 plan: motion over time (rev 1, 2026-11-26)
 

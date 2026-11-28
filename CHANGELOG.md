@@ -15,6 +15,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghosts now splash when they hit water, like the real craft.** In flight, not under rails warp.
+  (GHOST-NO-WATER-SPLASH)
 - **Upper stage ghosts lose the engine shroud at staging.** Older recordings and craft saved with
   other variant mods included. (GHOST-SHROUD-KEPT-AFTER-STAGING)
 - **Looped missions show their dropped boosters.** A looping launch's debris now shows on every

@@ -756,6 +756,12 @@ copies = "process: the kept copies under that holder, one per FXMonger.explosion
 frameBlasts = "process: the copies spawned in the current frame, for the FXMonger merge; a spawn in a later frame empties it, as FXMonger.LateUpdate empties its queue"
 
 [[type]]
+name = "Parsek.GhostPlaybackLogic"
+reason = "the ghost playback rules; only the statics below are tagged, the rest stay in the untagged pin set"
+[type.fields]
+splashBoxByPartName = "process: prefab drag cube box per part name for the ghost water splash, read once per name (prefab drag cubes never change after the game loads)"
+
+[[type]]
 name = "Parsek.GhostVisualBuilder"
 reason = "the ghost mesh builder; only the statics below are tagged, the rest stay in the untagged pin set"
 [type.fields]

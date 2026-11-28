@@ -164,6 +164,8 @@ namespace Parsek
             }
 
             ParsekLog.Info("KSC", "ParsekKSC starting in Space Center scene");
+            // Owner default Q2a: no ghost water splash here; the reason, once per scene.
+            GhostPlaybackLogic.LogGhostSplashSceneSkip(GhostSplashScene.SpaceCenter);
 
             ui = ParsekWindowSet.BuildUI(UIMode.KSC);
             GameEvents.onGamePause.Add(OnGamePause);

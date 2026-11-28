@@ -166,6 +166,12 @@ namespace Parsek
                 // A flag event recorded in the last frame can sit past the final sample.
                 GhostPlaybackLogic.ApplyFlagEventsAtTimelineEnd(state, traj, ctx.currentUT, "flight");
 
+                // P9 Y6: the row's last pose may have its lowest part at the water (a row seam,
+                // a Destroyed ending): the end evaluation, before the explosion (owner Q1, interim
+                // a: the explosion is kept).
+                EvaluateGhostSplashAtEnd(i, traj, state, ResolveRecordingEndpointPlaybackUT(traj),
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
+
                 // Trigger explosion if destroyed
                 TriggerExplosionIfDestroyed(state, traj, i, ctx.warpRate);
             }
