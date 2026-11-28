@@ -510,8 +510,8 @@ namespace Parsek
             GUILayout.Label("Element", header, GUILayout.ExpandWidth(true));
             GUILayout.Label("Location", header, GUILayout.Width(ColW_Location));
             GUILayout.Label("Duration", header, GUILayout.Width(ColW_Duration));
-            GUILayout.Label("Spent Dv", header, GUILayout.Width(ColW_Spent));
-            GUILayout.Label("Left Dv", header, GUILayout.Width(ColW_Left));
+            GUILayout.Label("Spent \u0394v", header, GUILayout.Width(ColW_Spent));
+            GUILayout.Label("Left \u0394v", header, GUILayout.Width(ColW_Left));
             GUILayout.Label("Orbit / result", header, GUILayout.Width(ColW_Result));
             GUILayout.EndHorizontal();
         }
