@@ -57,6 +57,8 @@ Not released yet.
   launch it waits a moment for your ship to settle first. (FAR-WATCH-CAMERA-DRONE)
 - **A far-watched ghost that ends as a real ship keeps the camera on it.** [ or ] brings you
   back; if your ship is lost, the camera goes to where it was. (FAR-WATCH-CAMERA-DRONE)
+- **During a far watch the Alarm Clock cannot add an alarm for the camera.** Its Add button is
+  greyed for vessel alarms and says to stop watching first. (FAR-WATCH-CAMERA-DRONE)
 - **In a far watch the navball shows the ghost's attitude, and W reaches the mission's newer copy.**
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
