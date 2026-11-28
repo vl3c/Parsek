@@ -39,7 +39,7 @@ namespace Parsek.TestCommands
         internal readonly List<PartParityBurstBlast> GhostBlasts = new List<PartParityBurstBlast>();
         internal readonly HashSet<GameObject> RealObjects = new HashSet<GameObject>();
         internal readonly HashSet<GameObject> GhostObjects = new HashSet<GameObject>();
-        internal readonly List<Renderer> RealEmitters = new List<Renderer>();
+        internal readonly HashSet<Renderer> RealEmitters = new HashSet<Renderer>();
     }
 
     /// <summary>The live run of one burst or dust case (design Appendix G, piece X4).</summary>
@@ -663,11 +663,16 @@ namespace Parsek.TestCommands
                 PartModule m = o.ModuleIndex >= 0 && o.ModuleIndex < t.SourcePart.Modules.Count ? t.SourcePart.Modules[o.ModuleIndex] : null;
                 if (m == null) return;
                 FXGroup group = string.IsNullOrEmpty(o.FxGroup) ? null : t.SourcePart.findFxGroup(o.FxGroup);
+                PartParityBurstRun run = wc.Burst;
+                // The decoupler's own FX group is stock's whole decouple effect (no FXMonger blast):
+                // each emitter is a tagged real effect, counted with the rest, and named for the
+                // structure by its own object as the ghost's copies are.
                 if (group?.fxEmittersNewSystem != null)
                     foreach (ParticleSystem ps in group.fxEmittersNewSystem)
                     {
                         ParticleSystemRenderer r = ps != null ? ps.GetComponent<ParticleSystemRenderer>() : null;
-                        if (r != null) t.RealEmitters.Add(r);
+                        if (r != null && PartParityBurstPlan.TagOnce(t.RealEmitters, r, ref run.RealTagged))
+                            run.RealNames.Add(PartParityBurstPlan.StripClone(r.gameObject.name));
                     }
                 BaseEvent ev = m.Events["Decouple"];
                 if (ev != null) ev.Invoke();
@@ -709,7 +714,7 @@ namespace Parsek.TestCommands
                 // Production's custom route: the kept stock copy first, the hand-built one last.
                 GameObject go = GhostVisualBuilder.SpawnFallbackExplosionFx((Vector3)SlotWorld(t.GhostSlot), o.ExplosionPotential,
                     (float)o.StandInLengthM);
-                if (go != null) t.GhostObjects.Add(go);
+                TagGhost(run, t, go);
                 run.GhostEvent = "custom-explosion";
                 t.GhostTriggered = true;
                 return;
@@ -859,8 +864,8 @@ namespace Parsek.TestCommands
                 run.SeenFxObjects.Add(go);
                 int i = PartParityBurstPlan.NearestSource(sources, V(go.transform.position), radius);
                 if (i < 0) { run.StrayObjects++; continue; }
-                if (i < run.Trials.Count) { run.Trials[i].RealObjects.Add(go); run.RealTagged++; run.RealNames.Add(PartParityBurstPlan.StripClone(go.name)); }
-                else { run.Trials[i - run.Trials.Count].GhostObjects.Add(go); run.GhostTagged++; run.GhostNames.Add(PartParityBurstPlan.StripClone(go.name)); }
+                if (i < run.Trials.Count) TagReal(run, run.Trials[i], go);
+                else TagGhost(run, run.Trials[i - run.Trials.Count], go);
             }
             IReadOnlyList<GhostTransientFxEntry> entries = GhostTransientFxRecord.Entries;
             for (int k = run.RecordBaseline; k < entries.Count; k++)
@@ -868,10 +873,42 @@ namespace Parsek.TestCommands
                 GameObject go = entries[k].Object;
                 if (go == null || run.SeenRecordObjects.Contains(go) || run.SeenFxObjects.Contains(go)) continue;
                 run.SeenRecordObjects.Add(go);
+                // A stand-in the ghost trigger spawned is tagged already (TagGhost): not a stray.
+                bool already = false;
+                foreach (PartParityBurstTrial t in run.Trials) if (t.GhostObjects.Contains(go)) { already = true; break; }
+                if (already) continue;
                 int i = PartParityBurstPlan.NearestSource(ghostSources, V(go.transform.position), radius);
                 if (i < 0) { run.StrayObjects++; continue; }
-                if (run.Trials[i].GhostObjects.Add(go)) { run.GhostTagged++; run.GhostNames.Add(PartParityBurstPlan.StripClone(go.name)); }
+                TagGhost(run, run.Trials[i], go);
             }
+        }
+
+        /// <summary>Tags a real effect object to its trial (counted once, <see cref="PartParityBurstPlan.TagOnce"/>)
+        /// and names it for the structure by the objects that draw.</summary>
+        private static void TagReal(PartParityBurstRun run, PartParityBurstTrial t, GameObject go)
+        {
+            if (PartParityBurstPlan.TagOnce(t.RealObjects, go, ref run.RealTagged)) NoteNames(go, run.RealNames);
+        }
+
+        /// <summary>Tags a ghost effect object to its trial: the FXMonger and record passes and a
+        /// stand-in the ghost trigger spawned itself all count here, once.</summary>
+        private static void TagGhost(PartParityBurstRun run, PartParityBurstTrial t, GameObject go)
+        {
+            if (PartParityBurstPlan.TagOnce(t.GhostObjects, go, ref run.GhostTagged)) NoteNames(go, run.GhostNames);
+        }
+
+        /// <summary>The structure names of a tagged effect: the objects that hold its renderers,
+        /// not its root. Stock's decouple effect is the decoupler's emitter object
+        /// (<c>fx_gasBurst_white</c>) and the ghost's copy sits under a <c>GhostDecoupleBurstFx</c>
+        /// root with the emitter's own name, so naming roots reported both as different effects.
+        /// An object with no renderer keeps its own name.</summary>
+        private static void NoteNames(GameObject go, SortedSet<string> into)
+        {
+            if (go == null) return;
+            int n = 0;
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+                if (r != null) { into.Add(PartParityBurstPlan.StripClone(r.gameObject.name)); n++; }
+            if (n == 0) into.Add(PartParityBurstPlan.StripClone(go.name));
         }
 
         private static void AddRenderers(IEnumerable<GameObject> objects, List<Renderer> into)
@@ -942,7 +979,7 @@ namespace Parsek.TestCommands
                     KeyValuePair<List<Renderer>, List<Renderer>> show = shows[side.Key];
                     foreach (string view in PartParityFxRules.BurstViews)
                     {
-                        PoseBurstView(f, view, s, up, north);
+                        PoseBurstView(f, view, s, up, north, PartParityBurstPlan.BurstOrthoM(view, run.Option.Family, wc.Entry?.SizeMeters ?? double.NaN));
                         byte[] flamePx = f.Render(show.Key, Color.black);
                         if (!side.Key && PartParityBurstPlan.RotatesGhostHue(run.Control))
                             for (int p = 0; p < flamePx.Length; p += 4)
@@ -956,10 +993,9 @@ namespace Parsek.TestCommands
             }
         }
 
-        private static void PoseBurstView(PartParityCapture.FxFrame f, string view, Vector3 source, Vector3 up, Vector3 north)
+        private static void PoseBurstView(PartParityCapture.FxFrame f, string view, Vector3 source, Vector3 up, Vector3 north, double ortho)
         {
             float stand = (float)PartParityBurstPlan.BurstCameraStandM;
-            double ortho = PartParityBurstPlan.BurstOrthoM(view);
             if (view == PartParityFxRules.ViewBurstTop)
                 f.Pose(source + up * stand, Quaternion.LookRotation(-up, north), ortho, 1.0, 2.0 * stand);
             else
@@ -992,7 +1028,7 @@ namespace Parsek.TestCommands
             double size = o.StandInLengthM > 0.0 ? o.StandInLengthM : (wc.Entry?.SizeMeters ?? 1.0);
             foreach (string view in PartParityFxRules.BurstViews)
             {
-                double ortho = PartParityBurstPlan.BurstOrthoM(view);
+                double ortho = PartParityBurstPlan.BurstOrthoM(view, o.Family, wc.Entry?.SizeMeters ?? double.NaN);
                 double c = run.TilePx / 2.0;
                 var source = new PartParityBurstSource
                 {
@@ -1008,7 +1044,6 @@ namespace Parsek.TestCommands
                 foreach (PartParityBurstBinMeasures b in r.Real.Bins) if (b.EnvelopePx > 0) envelope = true;
             bool triggered = CountTriggered(run, true) > 0;
             int realTagged = run.RealTagged;
-            foreach (PartParityBurstTrial t in run.Trials) realTagged += t.RealEmitters.Count;
             string status = PartParityBurstPlan.BurstSetupStatus(run.Control, o.State, o.Family, triggered, envelope,
                 realTagged, run.ScheduleReal.Count);
             if (status != TestCommandPartParitySweep.SetupOk)
@@ -1018,9 +1053,6 @@ namespace Parsek.TestCommands
                     $"realTagged={realTagged.ToString(Ic)} realBlasts={run.ScheduleReal.Count.ToString(Ic)}";
             }
             run.StructureMeasured = o.Family != PartParityFxRules.FamilyBurstCustom;
-            if (o.Family == PartParityFxRules.FamilyDecouple)
-                foreach (PartParityBurstTrial t in run.Trials)
-                    foreach (Renderer r in t.RealEmitters) if (r != null) run.RealNames.Add(PartParityBurstPlan.StripClone(r.gameObject.name));
             if (wc.ControlId != null)
             {
                 var e = new PartParityBurstControlEvidence

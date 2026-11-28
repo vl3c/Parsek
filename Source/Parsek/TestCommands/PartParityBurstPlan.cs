@@ -131,9 +131,36 @@ namespace Parsek.TestCommands
         /// <summary>The burst tile: the run's tile, at most <see cref="BurstMaxTilePx"/>.</summary>
         internal static int BurstTilePx(int runTile) => Math.Max(16, Math.Min(runTile, BurstMaxTilePx));
 
-        /// <summary>The ortho half-height of a burst view.</summary>
+        /// <summary>The ortho half-height of a burst view for an explosion (an FXMonger blast or a
+        /// stand-in fireball, metres to tens of metres across).</summary>
         internal static double BurstOrthoM(string view)
             => view == PartParityFxRules.ViewBurstFar ? BurstFarOrthoM : BurstNearOrthoM;
+
+        /// <summary>A decouple case's near-view half-height floor, metres. The decoupler's gas
+        /// burst (<c>fx_gasBurst_white</c>) is a cloud about a metre across: X0's U3 cell saw 189 to
+        /// 433 px a bin at 21 px a metre (6 m half-height, 256 px tile), while the explosion
+        /// framing (15 m at the 128 px burst tile, 4.3 px a metre) left 12 to 26 px, a few rings no
+        /// measure can read. 3 m at 128 px gives the U3 density back.</summary>
+        internal const double BurstDecoupleNearOrthoMinM = 3.0;
+
+        /// <summary>A decouple case's near-view half-height per metre of the decoupler's size, so a
+        /// 5 m decoupler's bigger burst stays in the frame.</summary>
+        internal const double BurstDecoupleNearOrthoPerSizeM = 1.2;
+
+        /// <summary>A decouple case's far view against its near view.</summary>
+        internal const double BurstDecoupleFarOverNear = 3.0;
+
+        /// <summary>The ortho half-height of a burst view for a case of <paramref name="family"/>
+        /// whose source part is <paramref name="sizeM"/> across: the decouple family frames its
+        /// gas burst (<see cref="BurstDecoupleNearOrthoMinM"/>), every other family the explosion
+        /// framing of <see cref="BurstOrthoM(string)"/>.</summary>
+        internal static double BurstOrthoM(string view, string family, double sizeM)
+        {
+            if (family != PartParityFxRules.FamilyDecouple) return BurstOrthoM(view);
+            double size = double.IsNaN(sizeM) || sizeM <= 0.0 ? 0.0 : sizeM;
+            double near = Math.Max(BurstDecoupleNearOrthoMinM, BurstDecoupleNearOrthoPerSizeM * size);
+            return view == PartParityFxRules.ViewBurstFar ? BurstDecoupleFarOverNear * near : near;
+        }
 
         /// <summary>A length in metres in a view's pixels; null for a senseless input.</summary>
         internal static double? MetresToPx(double metres, double orthoM, int tile)
@@ -174,6 +201,21 @@ namespace Parsek.TestCommands
         }
 
         private static double Dot(double[] a, double x, double y, double z) => a[0] * x + a[1] * y + a[2] * z;
+
+        /// <summary>
+        /// The one place a burst case counts a tagged effect: <paramref name="obj"/> counts once for
+        /// its side, the first time it enters that side's set, whichever pass put it there (the
+        /// FXMonger pass, the transient-record pass, a stand-in the ghost trigger spawned itself, a
+        /// decoupler emitter the real trigger read). A stand-in added straight to the set and then
+        /// seen again by the record pass used to be counted by neither, so a ghost that drew read
+        /// <c>ghostTagged=0</c>. Returns whether it counted.
+        /// </summary>
+        internal static bool TagOnce<T>(HashSet<T> side, T obj, ref int count) where T : class
+        {
+            if (side == null || obj == null || !side.Add(obj)) return false;
+            count++;
+            return true;
+        }
 
         /// <summary>An effect object's structure key: its name with Unity's <c>(Clone)</c> suffixes cut.</summary>
         internal static string StripClone(string name)

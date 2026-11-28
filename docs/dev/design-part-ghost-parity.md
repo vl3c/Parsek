@@ -4113,7 +4113,7 @@ table, pinned by `PartParitySourceSyncTests`' `test_the_burst_*` cells and
     8 stand-ins (G.5's 9 assumed four buckets). The puff stand-in is retired (2026-11-28, branch
     `p9-rig-capture`): no product path draws the part puff any more, and the custom stand-in
     already photographs the destroyed-part fallback at every bucket's prefab index, so 5
-    `burst-custom` cases.
+    `burst-custom` cases (G.7, "Rig capture fixes" item 6).
   - `decouple`: every module implementing `ModuleDecouplerBase` whose part names an FX group of its
     `fxGroupName` (`decouple` by default): 30 on stock-minimal, 50 on modded-restock; the two stock
     heat shields `HeatShield0` / `HeatShield1` carry none (`decouple-no-fx-group`). The plain joint
@@ -5232,6 +5232,75 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
   6. `ctl-dust-above-reach` reads `ok`; the X4 dust wave's controls stay `ok`.
   7. Frame time with several ghosts launching at once (the build is capped per frame; the
      per-particle push runs only while a surface is drawn).
+
+Rig capture fixes (2026-11-28, branch `p9-rig-capture`; C# and harness, compiled and unit-tested,
+not flown). The two P9-burst-dust flights of 2026-11-28 (`2026-11-28_1305` on main, `_1325` with
+Y2 / Y3 / Y4 / Y7; evidence `p9-y-flights/before2/` and `/after/`) ran all 47 burst and 117 dust
+cases and both read INVALID. Every gap was the instrument, not the ghost; no ghost visual changed.
+1. The decouple real side counted, but not in the sidecar. `TriggerReal` read the decoupler's
+   own FX group emitters (stock's whole decouple effect: `fx_gasBurst_white`, no FXMonger blast)
+   into `RealEmitters`, and `MeasureBurst` added their count to `realTagged` for the C# setup
+   status only; the sidecar's `trigger.realTagged` wrote `run.RealTagged`, which never held them,
+   so `burst_contradictions` read 0 on all 29 decouple cases (`the real side drew nothing on an
+   ok decouple case`, INVALID(parity-instrument)). Fix: every tag goes through one counter,
+   `PartParityBurstPlan.TagOnce` (counts an object once, the first time it enters its side's
+   set), the decoupler's emitters included, so the status and the sidecar read the same number.
+2. The ghost stand-ins were never counted. `TriggerGhost` put the custom explosion (and the puff)
+   straight into `GhostObjects`; the record pass counted only on a successful `Add`, which the
+   object already in the set never made, so every `custom-l*` and `puff` case logged
+   `ghostTagged=0` while its ghost drew (the atlases show it). Fix: `TagGhost` through `TagOnce`
+   from the trigger and from both passes; the record pass skips an object a trial already holds
+   (not a stray).
+3. The structure named roots. The real decouple effect is the emitter object
+   `fx_gasBurst_white`; the ghost's copy (Y4) carries the emitter's own name under a
+   `GhostDecoupleBurstFx` root, so every decouple read `missing-burst:fx_gasBurst_white` +
+   `extra-burst:GhostDecoupleBurstFx`. Fix: a tagged effect is named by the objects that hold its
+   renderers (`NoteNames`), on both sides; an object with no renderer keeps its own name. FXMonger
+   blasts are one prefab on both sides, so the explode families' structure does not move.
+4. The decouple gas burst was too small to read. The burst views framed every family for an
+   explosion: 15 m near / 45 m far half-height at the 128 px burst tile, 4.3 px a metre, so the
+   metre-wide gas cloud drew 12 to 26 px of rings (the atlases nearly empty), where X0's U3 cell
+   saw 189 to 433 px a bin at 21 px a metre. Fix: `BurstOrthoM(view, family, sizeM)` frames the
+   `decouple` family at `max(3 m, 1.2 x the decoupler's size)` near and 3 x that far (21 px a
+   metre for a 1.25 m decoupler, 10.7 for a 5 m one); every other family keeps 15 / 45 m. The
+   capture and the measure's `source.diameterPx` read the same framing; Python reads the
+   framing off the sidecar, so nothing there moved.
+5. The dust layer covered nothing. `DustRound` rendered the `dust` layer once over black; the
+   sample rule reads every layer but flame by its alpha byte (`SampleCovered`), and a particle
+   shader leaves the render target's alpha at the clear's 0, so stock's dust and the ghost's read
+   0 px on all 117 cases (the warm-up's colour count saw stock's cloud: 54k to 58k px on the
+   `liquidEngine2` `dust-low`), and the dust rows were empty. Fix: `PartParityFxRules.LayerIsMatted`
+   (every layer but flame) and `RenderLayer`: a matted layer is the matte of a render over black
+   and one over white (`ComposeMatte`), as the smoke layer always was.
+6. The part puff stand-in is retired (coordinator ruling, this branch): its real side is
+   `FXMonger.Explode` at the part's potential and its ghost `SpawnPartPuffFx`, which no product
+   path calls any more (`SpawnPartPuffAtPart` has no caller; the destroyed-part fallback is
+   `SpawnFallbackExplosionFx` since Y2, a decouple plays the decoupler's group since Y4).
+   Re-pointing it at `SpawnFallbackExplosionFx` would duplicate `custom-l*`: the fallback's look
+   is by prefab index only (`FallbackExplosionLook.ResolveTier`, the stock copy by the same
+   index), and the custom lengths already reach indices 0, 1, 3, 4 and 6, the explode buckets
+   0, 0.1 and 0.5 indices 0, 0 and 3. The `puff` state, `StandInPuff` and the planner's loop are
+   gone on both sides (`BUILT_STATES`, `STAND_IN_PUFF`); `burst-custom` is 5 cases. Read before
+   retiring: the rig did draw and capture the ghost puff (10 to 17 px envelope in bins 0 and 1,
+   the X0 measure of the puff itself), it only failed to count it (item 2).
+7. Controls. `check_controls` reads a run with `controls=false` (state `off`) as INVALID by
+   design ("proves nothing about the instrument"), so the reading lane `P9-burst-dust` runs its
+   seven burst and three dust controls (`controls = "true"` on every run step; about 10 more
+   waves, inside the steps' slack).
+Tests: xUnit `PartParityRigCaptureTests` (the counter, the source pins of every tag site, the
+status-equals-sidecar count, the renderer naming, the decouple framing against U3's density, the
+matte rule with a dust pixel that a single over-black render misses, the dust round's matte, the
+retired puff and the custom indices covering the buckets); `PartParityBurstContractTests` re-pinned
+(`burst-custom=5`, no puff case).
+What a re-flight must show (`P9-burst-dust`, stock-minimal, controls on): `burst case decoupler...:
+captured ... realTagged=4 ... status=ok` on every decouple case (one emitter per trial), no
+`burst-not-triggered` on a decouple case, no `missing-burst:fx_gasBurst_white` /
+`extra-burst:GhostDecoupleBurstFx`; decouple atlases with a readable cloud (tens to hundreds of
+core px a bin in the first second on both sides); `custom-l*` lines with `ghostTagged=4`;
+44 burst cases (3 explode, 4 vessel-explode, 5 custom, 30 decouple, 2 joint-break) plus 7
+controls, 117 dust cases plus 3 controls; dust atlases with non-empty `real-dust` rows on every
+case stock's raycast hit and `ghost-dust` rows where the ghost drew; `controls=ok` on the final
+run step of both labels; no recompute mismatch.
 
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 

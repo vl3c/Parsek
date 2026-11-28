@@ -613,13 +613,25 @@ namespace Parsek.TestCommands
                             d.Axes[view] = PartParityFxFraming.AxisFor(view, new double[] { c.x, c.y }, new double[] { a.x, a.y },
                                 ortho, ctx.Capture.Tile, wc.Burst.Option.SurfaceFxMaxDistanceM);
                         }
-                        DustSet(ctx, d, view, PartParityFxRules.LayerDust, sideReal).Add(f.Render(fromReal ? realDust : ghostDust, Color.black));
-                        DustSet(ctx, d, view, PartParityFxRules.LayerFlame, sideReal).Add(f.Render(fromReal ? realFlame : ghostFlame, Color.black));
+                        DustSet(ctx, d, view, PartParityFxRules.LayerDust, sideReal).Add(
+                            RenderLayer(f, PartParityFxRules.LayerDust, fromReal ? realDust : ghostDust));
+                        DustSet(ctx, d, view, PartParityFxRules.LayerFlame, sideReal).Add(
+                            RenderLayer(f, PartParityFxRules.LayerFlame, fromReal ? realFlame : ghostFlame));
                     }
                 }
             }
             d.Rounds++;
             if (d.Rounds >= PartParityBurstPlan.DustSampleRounds(wc.Burst.Control)) d.Done = true;
+        }
+
+        /// <summary>One layer's sample of the posed view: flame over black, every matted layer
+        /// (<see cref="PartParityFxRules.LayerIsMatted"/>) composed over black and white.</summary>
+        private static byte[] RenderLayer(PartParityCapture.FxFrame f, string layer, IList<Renderer> show)
+        {
+            if (!PartParityFxRules.LayerIsMatted(layer)) return f.Render(show, Color.black);
+            byte[] over = f.Render(show, Color.black);
+            byte[] white = f.Render(show, Color.white);
+            return PartParityMetrics.ComposeMatte(over, white, out _);
         }
 
         private static void MeasureDust(WaveCase wc)

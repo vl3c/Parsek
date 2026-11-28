@@ -358,6 +358,17 @@ namespace Parsek.TestCommands
         /// <c>ParsekLaunchDust</c>; the engine's plume stays in flame / smoke, unjudged here.</summary>
         internal const string LayerDust = "dust";
 
+        /// <summary>
+        /// Whether a layer's sample is a matte composed from a render over black and one over white
+        /// (<see cref="PartParityMetrics.ComposeMatte"/>), not one render over black. Every layer
+        /// but flame: <see cref="SampleCovered"/> reads a flame sample by its colour and every
+        /// other by its alpha byte, and a particle shader leaves the render target's alpha at the
+        /// clear's 0, so a dust or smoke layer rendered once over black covers no pixel at all
+        /// (the 2026-11-28 P9 flights: the stock and ghost dust rows empty on all 117 dust cases
+        /// while the warm-up's colour count saw the stock cloud).
+        /// </summary>
+        internal static bool LayerIsMatted(string layer) => !string.Equals(layer, LayerFlame, StringComparison.Ordinal);
+
         /// <summary>A burst case's layers: the explosion's additive fire and its smoke (<see cref="ClassifyFxRenderer"/>).</summary>
         internal static readonly string[] BurstLayers = { LayerFlame, LayerSmoke };
 
