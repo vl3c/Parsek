@@ -32,7 +32,7 @@ namespace Parsek
         private const string InputLockId = "Parsek_MissionProfileWindow";
         private const string LogName = "Profile window";
 
-        internal const float DefaultWindowWidth = 1000f;
+        internal const float DefaultWindowWidth = 1160f;
         internal const float DefaultWindowHeight = 640f;
         internal const float MinWindowWidth = 480f;
         internal const float MinWindowHeight = 160f;
