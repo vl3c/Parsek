@@ -189,6 +189,20 @@ namespace Parsek
         internal const int MaxLazyReentryBuildsPerFrame = 2;
 
         /// <summary>
+        /// P9 Y6 ghost water splash: at most this many <c>FXMonger.Splash</c> calls across all
+        /// ghosts in one frame (design-part-ghost-parity.md G.10.1 rule 5); a candidate over the
+        /// cap is that crossing's answer and stays wet.
+        /// </summary>
+        internal const int MaxGhostSplashesPerFrame = 8;
+
+        /// <summary>
+        /// P9 Y6 ghost water splash continuity rule (G.10.1 rule 3): a playback step longer than
+        /// this (seconds of playback UT) reseeds every part's wet flag and fires nothing, so a
+        /// time jump, a skipped stretch or a seek never splashes. 4x physics warp at 20 fps is 0.2 s.
+        /// </summary>
+        internal const double SplashMaxStepSeconds = 0.5;
+
+        /// <summary>
         /// Bug #450 B2: maximum timeline-build work one ghost is allowed to
         /// consume in a single BuildGhostVisualsWithMetrics call. Explicit
         /// watch-mode loads bypass this cap and complete immediately.

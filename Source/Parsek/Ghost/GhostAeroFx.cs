@@ -90,6 +90,28 @@ namespace Parsek
         NoStockAssets = 7,
         NoMeshes = 8,
         Isolated = 9,
+        /// <summary>
+        /// In reach and burning, but not one of the <see cref="GhostAeroFx.FullFireCap"/> nearest:
+        /// the ghost wears the faint glow instead of the sheath.
+        /// </summary>
+        OverCap = 10,
+    }
+
+    /// <summary>
+    /// Which of stock's two aero looks a ghost wears, read from stock's <c>FxScalar</c> and its
+    /// thermal blend <c>state</c> (<c>AerodynamicsFX.LateUpdate</c> lerps every look value
+    /// from the prefab's <c>Condensation</c> set to its <c>ReentryHeat</c> set by <c>state</c>).
+    /// </summary>
+    internal enum GhostAeroRegime
+    {
+        /// <summary>Scalar 0 or below: stock draws nothing.</summary>
+        None = 0,
+        /// <summary>State 0 (below Mach 2.5): only the white condensation set.</summary>
+        Condensation = 1,
+        /// <summary>State between 0 and 1 (Mach 2.5 to 3.75): both sets blended.</summary>
+        Mixed = 2,
+        /// <summary>State 1 (Mach 3.75 and up): only the reentry heat set.</summary>
+        Flames = 3,
     }
 
     /// <summary>Why a ghost may or may not own the reentry light this frame.</summary>
@@ -176,6 +198,36 @@ namespace Parsek
 
         /// <summary><c>FXCamera.farClipPlaneBuffer</c>'s field default.</summary>
         internal const float StockFxReachBuffer = 100f;
+
+        // --- The fire cap (owner ruling 2026-11-28 18:15, "Nearest 4, faint glow beyond";
+        // todo GHOST-REENTRY-FIRE-PERF). Full fire is drawn only within StockReach (stock's own
+        // limit, its FX camera's far clip above) and on at most FullFireCap ghosts, the nearest
+        // to the camera; every other burning ghost wears one additive glow quad. ---
+
+        /// <summary>The most ghosts that draw the full sheath in one frame.</summary>
+        internal const int FullFireCap = 4;
+
+        /// <summary>
+        /// A ghost that drew the full sheath last frame keeps its place unless a challenger is
+        /// nearer by this share of the incumbent's distance (or <see cref="FullFireHysteresisMinMeters"/>,
+        /// whichever is more), so two ghosts at about the same distance do not swap every frame.
+        /// </summary>
+        internal const float FullFireHysteresisFraction = 0.15f;
+
+        /// <summary>The smallest lead (m) a challenger needs over an incumbent.</summary>
+        internal const float FullFireHysteresisMinMeters = 5f;
+
+        /// <summary>The glow's brightness at a full scalar, against the sheath's: faint.</summary>
+        internal const float GlowBrightness = 0.35f;
+
+        /// <summary>The glow quad's half size, in ghost bounds radii.</summary>
+        internal const float GlowRadiusFactor = 1.6f;
+
+        /// <summary>How far behind the ghost's centre, in bounds radii, the glow sits (the flame trails).</summary>
+        internal const float GlowTrailFactor = 0.35f;
+
+        /// <summary>The glow's layer: TransparentFX, which the flight cameras draw and stock's FX cameras do not.</summary>
+        internal const int GlowLayer = 1;
 
         /// <summary><c>FXCamera.projectionRange</c>: the velocity camera's minimum far clip.</summary>
         internal const float StockVelocityCamRange = 50f;
@@ -309,8 +361,12 @@ namespace Parsek
             double densityFactor = density;
             if (densityFactor < c.DensityFadeStart && c.DensityFadeStart > 0.0)
             {
+                // UtilMath.Lerp(0, rho, rho * multiplier), which clamps its t to 0..1: the
+                // multiplier is rounded up, so just below the fade start t is a little over 1.
                 double cutoffMultiplier = System.Math.Ceiling(1.0 / c.DensityFadeStart);
-                densityFactor = densityFactor * (densityFactor * cutoffMultiplier);
+                double t = densityFactor * cutoffMultiplier;
+                if (t > 1.0) t = 1.0;
+                densityFactor = densityFactor * t;
             }
             densityFactor = System.Math.Pow(densityFactor, c.DensityExponent1) * c.DensityScalar1
                 + System.Math.Pow(densityFactor, c.DensityExponent2) * c.DensityScalar2;
@@ -340,6 +396,92 @@ namespace Parsek
         /// </summary>
         internal static float ThermalShare(float fxScalar, float state)
             => Mathf.Clamp01(fxScalar) * Mathf.Clamp01(state);
+
+        /// <summary>
+        /// The condensation share of the effect: stock's scalar times the weight its blend gives
+        /// the <c>Condensation</c> set (1 - state). Below Mach 2.5 it is the whole scalar; it
+        /// reaches 0 at Mach 3.75. In air thinner than <c>aeroFXMachFXFadeEnd</c> (0.0875) the
+        /// scalar itself is already 0 below Mach 2.5, so the white look shows only in dense air.
+        /// </summary>
+        internal static float CondensationShare(float fxScalar, float state)
+            => Mathf.Clamp01(fxScalar) * (1f - Mathf.Clamp01(state));
+
+        /// <summary>
+        /// Which look stock would draw for this scalar and blend: none at a scalar of 0 or below,
+        /// condensation at state 0, flames at state 1, mixed between. A NaN scalar is none, a
+        /// NaN state is read as 0 (stock's <c>Mathf.InverseLerp</c> never returns NaN for a
+        /// finite Mach).
+        /// </summary>
+        internal static GhostAeroRegime ClassifyRegime(float fxScalar, float state)
+        {
+            if (!(fxScalar > 0f)) return GhostAeroRegime.None;
+            if (!(state > 0f)) return GhostAeroRegime.Condensation;
+            if (state >= 1f) return GhostAeroRegime.Flames;
+            return GhostAeroRegime.Mixed;
+        }
+
+        /// <summary>The shortest gap between two aero regime lines of one ghost (seconds).</summary>
+        internal const double RegimeLogIntervalSeconds = 1.0;
+
+        /// <summary>
+        /// Logs a ghost's aero regime when it differs from the one last logged for that ghost
+        /// (<see cref="ReentryFxInfo.lastLoggedAeroRegime"/>), at most once per
+        /// <see cref="RegimeLogIntervalSeconds"/> per ghost; a change inside the interval is
+        /// counted and logged with the next line, so the log always catches up with the current
+        /// regime. Called every drive: a stable regime costs two compares and builds nothing.
+        /// Returns true when a line was written.
+        /// </summary>
+        internal static bool NoteRegime(ReentryFxInfo info, int recIdx, float fxScalar)
+        {
+            if (info == null) return false;
+            GhostAeroRegime regime = ClassifyRegime(fxScalar, info.aeroState);
+            if (regime != info.lastSeenAeroRegime)
+            {
+                info.lastSeenAeroRegime = regime;
+                info.aeroRegimeChangesUnlogged++;
+            }
+            if (regime == info.lastLoggedAeroRegime || !ParsekLog.IsVerboseEnabled) return false;
+            string key = GhostAeroFxLogKeys.CachedLogKey(ref info.regimeLogKey, ref info.regimeLogKeyIdx,
+                recIdx, "ReentryFx", "aero-regime-", "");
+            if (!ParsekLog.TryClaimRateLimitSlot(key, RegimeLogIntervalSeconds, out int _)) return false;
+            GhostAeroRegime was = info.lastLoggedAeroRegime;
+            int changes = info.aeroRegimeChangesUnlogged;
+            info.lastLoggedAeroRegime = regime;
+            info.aeroRegimeChangesUnlogged = 0;
+            ParsekLog.Verbose("ReentryFx", FormatRegimeChange(recIdx, regime, was, changes, fxScalar,
+                info.aeroState, info.lastInputs));
+            return true;
+        }
+
+        /// <summary>One ghost's aero regime line, culture-invariant.</summary>
+        internal static string FormatRegimeChange(int recIdx, GhostAeroRegime regime, GhostAeroRegime was,
+            int changes, float fxScalar, float state, in AeroFxInputs inputs)
+        {
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Ghost #{0} aero regime: {1} (was {2}, changes={3}) fx={4:F3} state={5:F2} white={6:F3} heat={7:F3} {8}",
+                recIdx, regime, was, changes, fxScalar, state, CondensationShare(fxScalar, state),
+                ThermalShare(fxScalar, state), FormatInputs(inputs));
+        }
+
+        /// <summary>
+        /// One of stock's two prefab look sets as a log fragment (each value min..max, the colour
+        /// min -> max), so a flight log records the condensation and heat looks the ghosts draw.
+        /// </summary>
+        internal static string FormatLook(string name, in AeroFxLook l)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            return string.Format(ic,
+                "{0} color=({1:F2},{2:F2},{3:F2},{4:F2})->({5:F2},{6:F2},{7:F2},{8:F2}) length={9} edgeFade={10} " +
+                "falloff={11}/{12}/{13} intensity={14} wobble={15} lightPower={16}",
+                name ?? "?", l.ColorMin.r, l.ColorMin.g, l.ColorMin.b, l.ColorMin.a,
+                l.ColorMax.r, l.ColorMax.g, l.ColorMax.b, l.ColorMax.a,
+                FormatRange(l.Length), FormatRange(l.EdgeFade), FormatRange(l.Falloff1),
+                FormatRange(l.Falloff2), FormatRange(l.Falloff3), FormatRange(l.Intensity),
+                FormatRange(l.Wobble), FormatRange(l.LightPower));
+        }
+
+        private static string FormatRange(AeroFxRange r)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:G4}..{1:G4}", r.Min, r.Max);
 
         /// <summary>
         /// <c>AerodynamicsFX.LateUpdate</c>'s blend: every look value is
@@ -425,11 +567,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a ghost draws its own sheath this frame (owner rulings 2026-11-28 01:06 and
-        /// 01:07: every ghost always wears its own fire, with its own direction and strength, even
-        /// while stock's fire is on; no ghost cap). Stock's gates come first (scalar above 0, map
-        /// closed, thermal-colour debug off, detail level above 0), then stock's reach (its FX
-        /// camera's far clip), visible meshes and the isolation test mode.
+        /// Whether a ghost may draw its own sheath this frame (owner ruling 2026-11-28 01:06: every
+        /// ghost wears its own fire, with its own direction and strength, even while stock's fire
+        /// is on). Stock's gates come first (scalar above 0, map closed, thermal-colour debug off,
+        /// detail level above 0), then stock's reach (its FX camera's far clip), visible meshes
+        /// and the isolation test mode. A <see cref="GhostAeroSheathDecision.Draw"/> is a
+        /// candidate: the renderer then keeps the <see cref="FullFireCap"/> nearest
+        /// (<see cref="SelectNearest"/>) and turns the rest into
+        /// <see cref="GhostAeroSheathDecision.OverCap"/>.
         /// </summary>
         internal static GhostAeroSheathDecision DecideSheath(float fxScalar, bool mapView,
             bool thermalColorsDebug, int detailLevel, bool assetsReady, bool withinReach,
@@ -461,6 +606,76 @@ namespace Parsek
             if (!withinReach) return GhostAeroLightDecision.OutOfReach;
             if (visibleMeshCount <= 0) return GhostAeroLightDecision.NoMeshes;
             return GhostAeroLightDecision.Offer;
+        }
+
+        /// <summary>
+        /// The distance a full-fire candidate is ranked by: its camera distance, less the
+        /// hysteresis lead when it drew the full sheath last frame. An unknown distance ranks last.
+        /// </summary>
+        internal static float FullFireRankDistance(float cameraDistance, bool drewLastFrame)
+        {
+            if (float.IsNaN(cameraDistance) || float.IsInfinity(cameraDistance)) return float.MaxValue;
+            if (cameraDistance < 0f) cameraDistance = 0f;
+            if (!drewLastFrame) return cameraDistance;
+            return cameraDistance - Mathf.Max(FullFireHysteresisMinMeters,
+                cameraDistance * FullFireHysteresisFraction);
+        }
+
+        /// <summary>
+        /// Picks the <paramref name="cap"/> smallest of the first <paramref name="count"/> rank
+        /// distances into <paramref name="chosen"/> (indices, nearest first; a tie keeps the lower
+        /// index) and returns how many it picked. One insertion pass over a buffer of the cap's
+        /// size: no sort of every candidate and no allocation.
+        /// </summary>
+        internal static int SelectNearest(float[] rank, int count, int cap, int[] chosen)
+        {
+            if (rank == null || chosen == null) return 0;
+            if (count > rank.Length) count = rank.Length;
+            if (cap > chosen.Length) cap = chosen.Length;
+            if (count <= 0 || cap <= 0) return 0;
+            int picked = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float r = rank[i];
+                if (picked == cap && !(r < rank[chosen[picked - 1]])) continue;
+                int at = picked < cap ? picked++ : cap - 1;
+                while (at > 0 && r < rank[chosen[at - 1]])
+                {
+                    chosen[at] = chosen[at - 1];
+                    at--;
+                }
+                chosen[at] = i;
+            }
+            return picked;
+        }
+
+        /// <summary>
+        /// Whether a burning ghost that draws no sheath wears the faint glow: only one stock's
+        /// gates passed that lost on distance (<see cref="GhostAeroSheathDecision.OutOfReach"/>)
+        /// or on the cap (<see cref="GhostAeroSheathDecision.OverCap"/>), with a visible mesh and
+        /// no isolation frame (which hides the fire, glow included).
+        /// </summary>
+        internal static bool DecideGlow(GhostAeroSheathDecision decision, int visibleMeshCount, bool isolated)
+            => (decision == GhostAeroSheathDecision.OutOfReach || decision == GhostAeroSheathDecision.OverCap)
+                && visibleMeshCount > 0 && !isolated;
+
+        /// <summary>
+        /// The glow's additive tint: the sheath's blended colour, premultiplied by the scalar and
+        /// <see cref="GlowBrightness"/> (an additive pass reads black as nothing).
+        /// </summary>
+        internal static Color GlowTint(Color fireColor, float fxScalar)
+        {
+            float k = Mathf.Clamp01(fxScalar) * GlowBrightness;
+            return new Color(Mathf.Clamp01(fireColor.r) * k, Mathf.Clamp01(fireColor.g) * k,
+                Mathf.Clamp01(fireColor.b) * k, k);
+        }
+
+        /// <summary>The glow quad's half size (m) for a ghost of this bounds radius (at least 1 m).</summary>
+        internal static float GlowHalfSize(float boundsRadius)
+        {
+            if (float.IsNaN(boundsRadius) || float.IsInfinity(boundsRadius) || boundsRadius < 1f)
+                boundsRadius = 1f;
+            return boundsRadius * GlowRadiusFactor;
         }
 
         /// <summary>The nearer offer wins the one light; ties keep the first.</summary>
