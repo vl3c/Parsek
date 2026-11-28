@@ -651,6 +651,7 @@ namespace Parsek
             ghostWarpBody = null;
             prevGhostVUT = double.NaN;
             warpLimitCause = "none";
+            ResetGapState();
         }
 
         private void FailSpawn(FarWatchEndReason reason, string why)
@@ -672,6 +673,10 @@ namespace Parsek
             }
             framesInState++;
             CheckCamera();
+            if (shipLastPlacePending)
+                UpdateShipLastPlace();
+            if (pendingMissionCopyRoot >= 0)
+                UpdateMissionCopyAfterHold();
             if (FarWatchTransitions.ShouldShowShipLostScreen(state, shipLostScreenPending, framesInState, ShipLostScreenDelayFrames))
             {
                 shipLostScreenPending = false;
@@ -905,6 +910,8 @@ namespace Parsek
             }
             if (state == FarWatchState.Following)
                 CheckReturnAndRecheck();
+            if (state == FarWatchState.Following && viewingEndedVessel && drone != null && !destroyingDrone)
+                TickEndedView();
             if (state != FarWatchState.Teardown && drone != null && !destroyingDrone)
             {
                 if (state == FarWatchState.Following && followGhost)
@@ -1124,8 +1131,13 @@ namespace Parsek
             // the drone lands on the recording's orbit tail far from the ghost on screen.
             double playbackUT = host.ResolveGhostPlaybackUTForFarWatch(index, rec, ut);
 
+            // Items 30 / 31: an older loop copy is followed where it is drawn, a hold writes
+            // nothing, and a move to another copy restarts the velocity sample.
             Vector3d world;
-            if (!host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, playbackUT, out world))
+            bool ghostDrawn;
+            Quaternion ghostRotation;
+            long followCycle;
+            if (!TryResolveFollowTarget(index, rec, playbackUT, out world, out ghostDrawn, out ghostRotation, out followCycle))
             {
                 winSkips++;
                 return;
@@ -1242,7 +1254,8 @@ namespace Parsek
             // error from then on.
             bool jump = followJumpPending;
             if (!jump && dev > winMaxDev) winMaxDev = dev;
-            if (CameraDrone.WriteState(drone, body, world, vObt, recordingBody))
+            Quaternion? attitude = ChooseDroneAttitude(ghostDrawn, ghostRotation, index, followCycle);
+            if (CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude))
             {
                 winWrites++;
                 if (jump)
@@ -1253,6 +1266,8 @@ namespace Parsek
                         dev.ToString("F1", ic), body.bodyName, index));
                 }
                 droneFollowWritten = true;
+                if (attitude.HasValue)
+                    LogAttitudeAgreement(attitude.Value, index);
                 if (pendingWatchEntryIndex >= 0)
                     pendingWatchEntryReady = true;
             }
@@ -1536,6 +1551,7 @@ namespace Parsek
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
             followGhost = false;
             RemoveInputLock();
+            DeleteDroneAlarms(CameraDroneIdentity.DronePid, "scene-exit");
             if (CameraDroneIdentity.Exists)
                 CameraDroneIdentity.MarkStripPending();
             else
@@ -1581,6 +1597,7 @@ namespace Parsek
                 return;
             ParsekLog.Error(Tag, string.Format(ic, "player ship lost during far watch state={0} shipPid={1}",
                 state, v.persistentId));
+            CaptureShipLastPlace(v);
             ship = null;
             // From here no save may look for the ship: the strip removes the drone with no ship
             // repair and never refuses the save (stock's flight-ended screen saves on its exits).
@@ -1593,6 +1610,7 @@ namespace Parsek
                 // Still aborted: the drone is the active vessel and no ship is left to hand back
                 // to. Stock shows nothing (the ship was not active), so Parsek shows its screen.
                 shipLostScreenPending = state == FarWatchState.Aborted;
+                shipLastPlacePending = shipLostScreenPending;
                 if (shipLostScreenPending)
                     ParsekLog.Info(Tag, string.Format(ic,
                         "ship lost with the drone active: stock's flight-ended screen shows in {0} frames",
@@ -1707,6 +1725,7 @@ namespace Parsek
             if (drone == null) return;
             destroyingDrone = true;
             Vessel d = drone;
+            DeleteDroneAlarms(d.persistentId, reason);
             try
             {
                 CameraDrone.Destroy(d, reason);
@@ -1727,6 +1746,7 @@ namespace Parsek
             followGhost = false;
             surfaceHeld = false;
             holdBody = null;
+            viewingEndedVessel = false;
         }
 
         // ------------------------------------------------------------------ camera
@@ -1955,10 +1975,12 @@ namespace Parsek
             InputLockManager.SetControlLock(InputLockMask, InputLockId);
             inputLockSet = true;
             ParsekLog.Info(Tag, "input lock set " + InputLockId + ": " + InputLockMask);
+            HideStageStack();
         }
 
         private void RemoveInputLock()
         {
+            RestoreStageStack("input-lock-removed");
             if (!inputLockSet) return;
             InputLockManager.RemoveControlLock(InputLockId);
             inputLockSet = false;

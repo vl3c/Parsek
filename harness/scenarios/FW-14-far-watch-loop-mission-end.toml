@@ -116,7 +116,9 @@ required = [
   # 100x reached during the watch, read at the ghost.
   "\\[FarWatchWarp\\] warp limit source=ghost rule=stock:",
   # The camera stays on the pod to its end: the explosion hold, then today's end path.
-  "(?s)camera holding at explosion for #[0-9]+.*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  # The far watch's decision after the hold (design 13 #31, branch far-watch-gaps): no copy
+  # of the mission flies yet on this host (one Kerbin day between launches), so it hands back.
+  "(?s)camera holding at explosion for #[0-9]+.*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
   "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
@@ -126,6 +128,7 @@ forbidden = [
   # Ruling 2: nothing moves the camera off the pod before its end.
   "follow re-keyed to the watched recording",
   "follow watch lost its watch-mode target",
+  "far watch follows the mission's newest copy",
   "reason=GhostNearShip",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
   "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",

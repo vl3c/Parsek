@@ -534,10 +534,15 @@ namespace Parsek
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool WriteState(Vessel drone, CelestialBody body, Vector3d worldPos, Vector3d worldObtVel,
-            string recordingBody = null)
+            string recordingBody = null, Quaternion? worldRotation = null)
         {
             if (drone == null || drone.orbitDriver == null || drone.orbit == null || body == null)
                 return false;
+            // 6.3 step 5: the attitude goes first, because the orbit driver places the vessel by
+            // its rotated local CoM (precedent TimeJumpManager.Placement). The navball reads the
+            // active vessel's ReferenceTransform, which is the drone's one part.
+            if (worldRotation.HasValue)
+                drone.SetRotation(worldRotation.Value);
             double ut = Planetarium.GetUniversalTime();
             CelestialBody before = drone.orbit.referenceBody;
             bool crossBody = FarWatchDecisions.IsCrossBodyWrite(before != null ? before.bodyName : null, body.bodyName);
