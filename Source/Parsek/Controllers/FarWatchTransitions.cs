@@ -113,6 +113,11 @@ namespace Parsek
         internal bool TimeJumpPlacementArmed;
         internal bool TimeJumpPlacementWatched;
         internal bool RestoringActiveTree;
+        /// <summary>
+        /// The ship still holds stock's post-load physics hold (<c>Vessel.HoldPhysics</c>): it
+        /// has not unpacked since it loaded, and stock removes the hold only at its unpack.
+        /// </summary>
+        internal bool ShipPhysicsHold;
         internal bool ReFlyActive;
         internal bool GhostResolvable;
         /// <summary>Follow mode moves the drone with the ghost; hold mode keeps it beside the ship.</summary>
@@ -246,6 +251,9 @@ namespace Parsek
             return IsRunning(state) && state != FarWatchState.Aborted;
         }
 
+        /// <summary>The entry refusal while the ship holds stock's post-load physics hold.</summary>
+        internal const string PhysicsHoldRefusal = "pending-physics-hold";
+
         /// <summary>
         /// The far-watch entry refusal: null when entry is allowed, else the first reason in a
         /// fixed order (scene and vessel first, then the pending windows of 8.3, then the ghost).
@@ -268,6 +276,14 @@ namespace Parsek
             if (i.TimeJumpPlacementArmed) return "time-jump-placement-armed";
             if (i.TimeJumpPlacementWatched) return "time-jump-placement-watched";
             if (i.RestoringActiveTree) return "restoring-active-tree";
+            // Stock's physicsHold (Vessel.AddPhysicsHoldLock at a load of the active vessel,
+            // landed or PRELAUNCH; removed only by the unpack, GoOffRails, or the ground-contact
+            // check, Die and OnDestroy) locks every control but UI / MAP / PAUSE / camera /
+            // QUICKLOAD / GUI, TIMEWARP included. The far watch keeps the ship packed every tick
+            // (OrbitPhysicsManager.HoldVesselUnpack), so a watch started inside the hold would
+            // keep stock's lock, and warp, locked for the whole watch. The hold lifts on its own
+            // about a second after the load, so it is a pending window (hover: busy).
+            if (i.ShipPhysicsHold) return PhysicsHoldRefusal;
             if (i.ReFlyActive) return "refly-active";
             if (!i.GhostResolvable) return "ghost-not-resolvable";
             // Step 4: a follow watch moves the drone to the ghost at any body (6.3 step 2).

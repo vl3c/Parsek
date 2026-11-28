@@ -1975,6 +1975,15 @@ refusal line prints), for at most `PhysicsHoldDeferMaxSeconds` (30 s) per head
 once per head). Any other holder (a modal dialog), a lock with no stack entry (`none`), or a
 hold that outlives the bound executes and is refused `warp-locked` exactly as before.
 
+The same hold defers a `FarWatch op=start` head (`far-watch-physics-hold`,
+`TestCommandFarWatch.ShouldDeferStartForPhysicsHold`, same 30 s bound). The far watch keeps
+the ship packed, so a watch started inside the hold would keep stock's lock, warp included,
+set until the hand-back; the controller refuses that start `pending-physics-hold` (design
+`design-far-watch.md` 8.3). The addon samples `Vessel.HoldPhysics` of the active ship for
+that head only, with no watch running, and logs `farwatch start waiting out the ship's
+post-load physics hold id=<id> maxWait=30s` once per head. A hold past the bound executes
+and is rejected `pending-physics-hold`.
+
 **The 1x wait goes past every TIMEWARP lock.** A WarpToUT whose cap is exactly 1
 (`maxRate=1`, `TestCommandWarpToUT.OneXWaitIgnoresTimeWarpLock`) requests rate index 0 and
 nothing else (`SelectRateIndex` returns 0 for it on any ladder), so no input lock on

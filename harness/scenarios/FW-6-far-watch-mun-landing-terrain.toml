@@ -60,9 +60,9 @@ craft              = []
 [driver]
 kind = "seam"
 steps = [
-  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
-  { cmd = "StopRecording",                                                   expect = "OK" },
-  { cmd = "DiscardTree",                                                     expect = "OK" },
+  # The space center, as FW-7 loads it: GoToEditor refuses FLIGHT (`goeditor-wrong-scene`,
+  # first flight 2026-11-28_1431), and no flight load means no recording to stop or discard.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   # The ship moves to Kerbin: the fixture's own ship sits at the touchdown point.

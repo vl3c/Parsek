@@ -637,11 +637,11 @@ Lanes per family (rows) per timeline operation (columns).
 | FlushAndQuit | 725 | H 75, V 67, B 41, RF 32, GUI 28, RW 25, QL 23, L 22, S 20, RVR 19 +119 |
 | LoadGame | 725 | H 75, V 67, B 41, RF 32, GUI 28, RW 25, QL 23, L 22, S 20, RVR 19 +119 |
 | SetSetting | 715 | H 75, V 67, B 41, RF 31, GUI 28, RW 25, QL 23, L 22, S 20, RVR 19 +118 |
-| StopRecording | 410 | V 65, RF 25, RW 24, RVR 19, EVA 17, LAB 17, H 15, B 14, MINE 14 +78 |
+| StopRecording | 409 | V 65, RF 25, RW 24, RVR 19, EVA 17, LAB 17, H 15, B 14, MINE 14 +78 |
 | SaveGame | 313 | RW 25, QL 22, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +74 |
 | WarpToUT | 311 | RW 25, V 21, LAB 18, MINE 14, EVA 12, QL 12, SPW 11, PP 10, FW 9 +79 |
 | RecordingState | 279 | RF 27, V 21, QL 16, LAB 14, MINE 12, VN 12, CS 11, EVA 11, L 11 +64 |
-| DiscardTree | 274 | V 65, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 12, SPW 9, TP 9 +48 |
+| DiscardTree | 273 | V 65, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 12, SPW 9, TP 9 +48 |
 | RunTests | 236 | H 71, RW 25, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +47 |
 | MissionMark | 233 | RW 25, LAB 17, EVA 14, MINE 12, SPW 11, CS 10, QL 8, IR 7, L 6 +69 |
 | StartRecording | 229 | B 23, RW 23, EVA 15, LAB 14, MINE 12, SPW 9, VN 8, S 7, FAR 6 +60 |
@@ -1234,9 +1234,9 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | AUTHORED 2026-11-28, NEVER FLOWN |
-| FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | AUTHORED 2026-11-28, NEVER FLOWN |
-| FW-7-far-watch-mun-career-contracts | operator | cs-career-mun2 | seam | Mun | warp, time-jump, scene-change | - | AUTHORED 2026-11-28, NEVER FLOWN |
+| FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
+| FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
+| FW-7-far-watch-mun-career-contracts | operator | cs-career-mun2 | seam | Mun | warp, time-jump, scene-change | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
 | FW-8-far-watch-follow-save-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-9-far-watch-hand-back-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-28 |
 

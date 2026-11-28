@@ -21,6 +21,39 @@ namespace Parsek.TestCommands
         private bool farWatchPendingFollow;
         private int farWatchPendingIndex = -1;
 
+        // The physics-hold defer of a start head: which head first saw the ship's hold, and
+        // when (wall seconds), so the dispatcher's bound is measured per head.
+        private string farWatchHoldHeadId;
+        private double farWatchHoldFirstSeenAt;
+
+        /// <summary>
+        /// Samples the dispatch bits for a <c>FarWatch op=start</c> head waiting out the ship's
+        /// post-load physics hold. Reads the ship only for that head. The first frame a head sees
+        /// the hold logs one Info line (once per head); the dispatcher decides from the outputs.
+        /// </summary>
+        private void SampleFarWatchPhysicsHold(ParsedCommand head, out bool shipHold, out double heldSeconds)
+        {
+            shipHold = false;
+            heldSeconds = 0.0;
+            if (head.Verb != TestCommandFarWatch.Verb) return;
+            if (!string.Equals(ArgOrNull(head, TestCommandFarWatch.OpKey), "start", StringComparison.Ordinal)) return;
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (flight == null || flight.farWatch == null || flight.farWatch.IsRunning) return;
+            shipHold = flight.BuildFarWatchEntryInputs(-1, false, true).ShipPhysicsHold;
+            if (!shipHold) return;
+
+            double now = WallClockSeconds();
+            if (farWatchHoldHeadId != head.Id)
+            {
+                farWatchHoldHeadId = head.Id;
+                farWatchHoldFirstSeenAt = now;
+                ParsekLog.Info(Tag,
+                    $"farwatch start waiting out the ship's post-load physics hold id={head.Id} "
+                    + $"maxWait={TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds.ToString("F0", CultureInfo.InvariantCulture)}s");
+            }
+            heldSeconds = now - farWatchHoldFirstSeenAt;
+        }
+
         private void FarWatchImpl(ParsedCommand cmd)
         {
             farWatchPendingIndex = -1;

@@ -1552,6 +1552,7 @@ namespace Parsek.TestCommands
             ParsekScenario scenario = ParsekScenario.Instance;
             bool markerLive = scenario != null && scenario.ActiveReFlySessionMarker != null;
             SampleWarpPhysicsHold(head, out bool warpHoldOnly, out double warpHoldSeconds);
+            SampleFarWatchPhysicsHold(head, out bool farWatchShipHold, out double farWatchHoldSeconds);
             return new DispatchState
             {
                 Scene = MapScene(HighLogic.LoadedScene),
@@ -1583,6 +1584,8 @@ namespace Parsek.TestCommands
                     && (flight == null || !flight.FlightReadyObserved),
                 WarpPhysicsHoldOnly = warpHoldOnly,
                 WarpPhysicsHoldSeconds = warpHoldSeconds,
+                FarWatchShipPhysicsHold = farWatchShipHold,
+                FarWatchShipPhysicsHoldSeconds = farWatchHoldSeconds,
                 JournalPhase = phase,
                 // Far watch: the H7 refusal while a drone exists or the controller runs.
                 FarWatchActive = CameraDroneIdentity.Exists

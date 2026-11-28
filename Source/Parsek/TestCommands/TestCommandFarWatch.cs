@@ -201,6 +201,29 @@ namespace Parsek.TestCommands
             return false;
         }
 
+        /// <summary>
+        /// The dispatch DEFER reason while a <c>FarWatch op=start</c> head waits for the ship's
+        /// post-load physics hold (<c>Vessel.HoldPhysics</c>) to lift: the controller refuses a
+        /// start inside it (<c>pending-physics-hold</c>, FarWatchTransitions.PhysicsHoldRefusal),
+        /// and the hold lifts on its own at the unpack, so the verb waits for it, the way
+        /// WarpToUT waits on <c>warp-physics-hold</c>.
+        /// </summary>
+        internal const string PhysicsHoldDeferReason = "far-watch-physics-hold";
+
+        /// <summary>
+        /// The dispatch decision for a FarWatch head: DEFER an <c>op=start</c> while the ship
+        /// holds the physics hold, for less than WarpToUT's own bound
+        /// (<c>TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds</c>); otherwise execute, and a
+        /// hold still standing is the controller's typed refusal.
+        /// </summary>
+        internal static bool ShouldDeferStartForPhysicsHold(string opArg, bool shipPhysicsHold, double heldSeconds)
+        {
+            return string.Equals(opArg, "start", StringComparison.Ordinal)
+                && shipPhysicsHold
+                && !double.IsNaN(heldSeconds)
+                && heldSeconds < TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds;
+        }
+
         /// <summary>A save the far watch allows: named, and neither persistent nor quicksave.</summary>
         internal static bool IsResidualSaveName(string name)
         {

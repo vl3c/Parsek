@@ -547,6 +547,40 @@ namespace Parsek
             }
         }
 
+        /// <summary>What the watch-entry gate does with the same-body term.</summary>
+        internal enum WatchEntryBodyTerm
+        {
+            /// <summary>The ghost is at the active vessel's body: the entry goes on.</summary>
+            Admit,
+            /// <summary>Today's near watch on a ghost at another body: refused (design E5).</summary>
+            Refuse,
+            /// <summary>
+            /// The far watch's entry on a ghost the term places at another body: the term is
+            /// not read, and the entry goes on.
+            /// </summary>
+            SkippedForFarWatch,
+        }
+
+        /// <summary>
+        /// The same-body term of the watch-entry gate (<c>TryResolveWatchEntryState</c>).
+        ///
+        /// <para>The far watch's entry (design-far-watch.md 6.3 step 2, 12.2) runs after the
+        /// drone, the active vessel, was written at the ghost's world position. The drone's body
+        /// is the body whose SOI holds that position (<c>FlightGlobals.getMainBody</c>, stock's
+        /// own geometric SOI test against the live bodies), while the term reads the body the
+        /// ghost's RECORDING names at its playback UT. Near an SOI seam the two disagree (a loop
+        /// replays the recording against today's moon positions, and the recorder placed the
+        /// boundary where the flown vessel met it): FW-5 logged <c>follow body=Mun
+        /// recordingBody=Kerbin</c> and the entry refused with the drone on the ghost. The drone
+        /// IS at the ghost by construction, so for the far watch the term decides nothing.</para>
+        /// </summary>
+        internal static WatchEntryBodyTerm DecideWatchEntryBodyTerm(bool onSameBody, bool farWatchEntry)
+        {
+            if (onSameBody)
+                return WatchEntryBodyTerm.Admit;
+            return farWatchEntry ? WatchEntryBodyTerm.SkippedForFarWatch : WatchEntryBodyTerm.Refuse;
+        }
+
         /// <summary>
         /// Whether <c>TryStartWatchSession</c> should reset a non-overlap looping ghost's loop
         /// phase to <c>EffectiveLoopStartUT</c> on watch entry.

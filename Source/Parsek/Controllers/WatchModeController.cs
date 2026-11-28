@@ -1676,16 +1676,19 @@ namespace Parsek
         /// If watching a different recording, switches to the new one (preserves camera state).
         /// </summary>
         // Set only for the duration of EnterWatchModeForFarWatch: the far watch moves the drone
-        // (the active vessel) to the ghost, so the 300 km entry guard and the loop-phase reset
-        // do not apply (the drone already sits at the ghost's current phase).
+        // (the active vessel) to the ghost, so the 300 km entry guard, the same-body term and
+        // the loop-phase reset do not apply (the drone already sits at the ghost's current
+        // phase).
         private bool farWatchEntryBypass;
 
         /// <summary>
         /// Watch entry for the far watch (design-far-watch.md 12.2): today's entry with the 300 km
         /// distance guard skipped and no loop-phase reset (the drone was written at the ghost's
         /// current phase, so a reset to the loop start would leave it far from the ghost). The
-        /// same-body and ghost-state checks still apply; the drone is at the ghost's body by the
-        /// time this runs (6.3 step 2), so the body check reads the drone's body.
+        /// ghost-state and session-suppression checks still apply. The same-body term does not
+        /// decide (<see cref="DecideWatchEntryBodyTerm"/>): the drone was written at the ghost's
+        /// position, and its body (the SOI holding that position) can differ from the body the
+        /// ghost's recording names near an SOI seam.
         /// </summary>
         internal void EnterWatchModeForFarWatch(int index)
         {
@@ -1957,8 +1960,11 @@ namespace Parsek
             // The refusal stays SILENT here by design (the forwarder's own change-keyed
             // `Watch same-body term:` line names the evidence); the DISTANCE guard below is the
             // one that logs, and W1-watch-distance-cutoff's required token depends on reaching it.
-            if (!IsGhostOnSameBody(index))
+            WatchEntryBodyTerm bodyTerm = DecideWatchEntryBodyTerm(IsGhostOnSameBody(index), farWatchEntryBypass);
+            if (bodyTerm == WatchEntryBodyTerm.Refuse)
                 return false;
+            if (bodyTerm == WatchEntryBodyTerm.SkippedForFarWatch)
+                LogFarWatchEntryBodyTermSkipped(index);
 
             rec = committed[index];
 
@@ -1986,6 +1992,25 @@ namespace Parsek
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// The far watch's entry went past a same-body term that placed the ghost at another body
+        /// than the drone (<see cref="DecideWatchEntryBodyTerm"/>): one Info line naming both.
+        /// </summary>
+        private void LogFarWatchEntryBodyTermSkipped(int index)
+        {
+            SameBodyTermMemo memo;
+            bool hasMemo = sameBodyTermMemoByIndex.TryGetValue(index, out memo);
+            string ghostBody = hasMemo ? memo.decision.GhostBodyName : null;
+            string activeBody = hasMemo ? memo.activeBodyName : null;
+            ParsekLog.Info("CameraFollow",
+                "EnterWatchMode for the far watch: same-body term skipped for ghost #"
+                + index.ToString(CultureInfo.InvariantCulture)
+                + " ghostBody=" + (string.IsNullOrEmpty(ghostBody) ? "(none)" : ghostBody)
+                + " activeBody=" + (string.IsNullOrEmpty(activeBody) ? "(none)" : activeBody)
+                + " evidence=" + (hasMemo ? DescribeWatchBodyEvidence(memo.decision.Evidence) : "no-state")
+                + " (the drone was written at the ghost's position)");
         }
 
         private static void ShowUnattendedFlightWarningIfNeeded()

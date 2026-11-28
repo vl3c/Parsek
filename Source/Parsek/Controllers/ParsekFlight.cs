@@ -1836,6 +1836,7 @@ namespace Parsek
                 TimeJumpPlacementArmed = TimeJumpManager.HasPendingPlacement,
                 TimeJumpPlacementWatched = TimeJumpManager.HasWatchedPlacement,
                 RestoringActiveTree = restoringActiveTree,
+                ShipPhysicsHold = active != null && active.HoldPhysics,
                 ReFlyActive = ParsekScenario.Instance != null && ParsekScenario.Instance.ActiveReFlySessionMarker != null,
                 GhostResolvable = ghostResolvable,
                 FollowGhost = follow,

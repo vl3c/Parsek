@@ -53,6 +53,8 @@ Not released yet.
   while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)
 - **A far watch hands your ship back as you left it.** The camera returns to your own view, and
   a ship floating at sea no longer keeps you waiting 30 s. (FAR-WATCH-CAMERA-DRONE)
+- **A far watch starts on a ghost at another body, and time warp works in it.** Right after a
+  launch it waits a moment for your ship to settle first. (FAR-WATCH-CAMERA-DRONE)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 
 ## 1.0.3
