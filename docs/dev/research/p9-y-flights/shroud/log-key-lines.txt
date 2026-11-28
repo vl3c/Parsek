@@ -1,0 +1,71 @@
+[LOG 15:54:22.972] [AddonLoader]: Instantiating addon 'ReflectionTypeLoadExceptionHandler' from assembly 'KSPCommunityFixes'
+[EXC 15:54:24.657] Exception: Terminating stock loader coroutine, this is intended and not an error
+	UnityEngine.DebugLogHandler:LogException(Exception, Object)
+	ModuleManager.UnityLogHandle.InterceptLogHandler:LogException(Exception, Object)
+[LOG 15:54:30.093] [KSPCommunityFixes] Patch DragCubeLoadException applied.
+[LOG 15:54:30.341] [KSPCommunityFixes] Patch ModuleActiveRadiatorNoParentException applied.
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=11ac7fa82e4a4d6e9f4b9217fe40af8f vessel='Kerbal X With Probe Debris' terminal=Destroyed chain=none formatVersion=1
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=1e89a803a31b48c5a4521533837db819 vessel='Kerbal X With Probe Debris' terminal=Destroyed chain=none formatVersion=1
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=fce975a9bb2a492eb013db97f3fec11e vessel='Kerbal X With Probe Debris' terminal=Destroyed chain=none formatVersion=1
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=213962a5d9c04a47be88d2c0421231ff vessel='Kerbal X With Probe Debris' terminal=Destroyed chain=none formatVersion=1
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=06fc4d2c917549379d8a04f4125dae63 vessel='Kerbal X With Probe Debris' terminal=Destroyed chain=none formatVersion=1
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=0fc1a8340b7849b7956b82e2541dfb07 vessel='Kerbal X With Probe Debris' terminal=Destroyed chain=none formatVersion=1
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=d096297d815647de988c380fb6931d0a vessel='Kerbal X With Probe' terminal=Destroyed chain=none formatVersion=1
+[LOG 15:54:52.818] [Parsek][VERBOSE][RecordingTree] LoadRecordingFrom: id=8da7c2c2a6d84505b4bc121fdb9f528f vessel='Kerbal X With Probe' terminal=Destroyed chain=1848a7369eb04ed68a22dd45d4cb11e8 formatVersion=1
+[LOG 15:55:12.015] [Parsek][VERBOSE][Policy] Skipped ghost map for #0 "Kerbal X With Probe" rec=32ca55469ac1400da66fcebb3c791d65 - terminal=Destroyed chainTip=8da7c2c2a6d84505b4bc121fdb9f528f
+[LOG 15:55:12.055] [Parsek][VERBOSE][GhostVisual]     Part 'liquidEngine2-2.v2': snapshot variant 'TwoBell' (PART moduleVariantName) names no VARIANT of this install; using 'DoubleBell' via snapshot-unknown-first (stock flight load: the baseVariant index, or index 0 for an unknown selectedVariant)
+[LOG 15:55:12.056] [Parsek][VERBOSE][GhostVisual]   Variant selection: 'DoubleBell' via snapshot-unknown-first with 4 GAMEOBJECT rules
+[LOG 15:55:12.079] [Parsek][VERBOSE][GhostVisual]     Part 'liquidEngine2-2.v2' pid=2032658568: shroud 'Shroud1' rides bottom-node part pid=3087746488 (index 13); hidden when that part leaves the ghost (stock re-parents an isFairing + decoupleEnabled shroud)
+[LOG 15:57:47.894] [Parsek][VERBOSE][GhostVisual] Carried shroud hidden: part 'liquidEngine2-2.v2' pid=2032658568 shroud 'Shroud1' left with carrier pid=3087746488 on Decoupled pid=3087746488 at ut=188.82000000002279 (stock re-parents an isFairing + decoupleEnabled shroud onto its bottom-node part) (vessel='Kerbal X With Probe')
+[LOG 15:57:50.115] [Parsek][VERBOSE][GhostVisual]     Part 'liquidEngine2-2.v2': snapshot variant 'TwoBell' (PART moduleVariantName) names no VARIANT of this install; using 'DoubleBell' via snapshot-unknown-first (stock flight load: the baseVariant index, or index 0 for an unknown selectedVariant) | suppressed=1
+[LOG 15:57:50.115] [Parsek][VERBOSE][GhostVisual]   Variant selection: 'DoubleBell' via snapshot-unknown-first with 4 GAMEOBJECT rules
+[LOG 15:57:50.116] [Parsek][VERBOSE][GhostVisual]     Part 'liquidEngine2-2.v2' pid=2032658568: shroud 'Shroud1' rides bottom-node part pid=3087746488 (index 13); hidden when that part leaves the ghost (stock re-parents an isFairing + decoupleEnabled shroud)
+[LOG 15:57:50.118] [Parsek][VERBOSE][Policy] Skipped ghost map for #8 "Kerbal X With Probe" rec=8da7c2c2a6d84505b4bc121fdb9f528f - terminal=Destroyed
+[LOG 15:57:50.119] [Parsek][VERBOSE][GhostMap] source-resolve: rec=8da7c2c2a6d84505b4bc121fdb9f528f idx=8 vessel="Kerbal X With Probe" source=None branch=(n/a) body=(none) ut=191.0 scene=FLIGHT reason=terminal-Destroyed
+[LOG 15:57:50.119] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=191.0 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet)
+[LOG 15:57:50.160] [Parsek][VERBOSE][GhostVisual] Carried shroud hidden: part 'liquidEngine2-2.v2' pid=2032658568 shroud 'Shroud1' left with carrier pid=3087746488 on Decoupled pid=3087746488 at ut=191.04000000002392 (stock re-parents an isFairing + decoupleEnabled shroud onto its bottom-node part) (vessel='Kerbal X With Probe')
+[LOG 15:57:52.125] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=193.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:57:54.133] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=195.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:57:56.142] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=197.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:57:58.153] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=199.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:00.169] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=201.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:02.169] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=203.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:04.184] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=205.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:06.199] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=207.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:08.207] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=209.1 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:10.221] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=211.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:12.239] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=213.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:14.247] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=215.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:16.258] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=217.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:18.271] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=219.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:20.273] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=221.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:22.290] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=223.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:24.290] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=225.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:26.292] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=227.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:28.299] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=229.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:30.300] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=231.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:32.315] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=233.2 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:34.327] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=235.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:36.333] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=237.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:38.333] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=239.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:40.334] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=241.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:42.334] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=243.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:44.335] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=245.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:46.351] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=247.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:48.364] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=249.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:50.376] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=251.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=119
+[LOG 15:58:52.382] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=253.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:54.397] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=255.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:56.403] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=257.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:58:58.411] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=259.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:59:00.416] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=261.3 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:59:02.430] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=263.4 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:59:04.437] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=265.4 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:59:06.447] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=267.4 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:59:08.457] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=269.4 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[LOG 15:59:10.463] [Parsek][VERBOSE][GhostMap] Overlap per-instance create skipped rec=#8 "Kerbal X With Probe" cycle=0 effUT=271.4 source=None reason=terminal-Destroyed (no map-visible orbit this cycle yet) | suppressed=118
+[ERR 15:59:12.961] Exception handling event onPlanetariumTargetChange in class KnowledgeBase:System.NullReferenceException
+[EXC 15:59:12.961] NullReferenceException
+	UnityEngine.DebugLogHandler:LogException(Exception, Object)
+	ModuleManager.UnityLogHandle.InterceptLogHandler:LogException(Exception, Object)
+	UnityEngine.Debug:LogException(Exception)
