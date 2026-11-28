@@ -1,0 +1,97 @@
+schema = 1
+id = "FW-20-far-watch-ingame-category"
+# =====================================================================================
+# FAR WATCH: THE `FarWatch` IN-GAME CATEGORY ON WL-1'S HOST, PAST THE 300 KM LINE.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-ingame`, from `far-watch-step4`; design
+# `docs/dev/design-far-watch.md` 17.3). NEVER FLOWN (tag `pending-flight`). A separate id
+# (FW-20, not a step added to FW-9) so the FW lane edits on branch `far-watch-lanes`
+# (FW-10 on) and FW-9's own contract stay untouched.
+#
+# HOST AND GEOMETRY: FW-8 / FW-9's prefix on `refly-a-recorded` without the near watch: the
+# Jumping Flea (pid 2905720181) PRELAUNCH on the pad, the Kerbal X ascent ghost of loop
+# tree 47cea2fe7d9e4e9eb6a729a7e280cc41 relaunched, then warped to relaunchUt+280. From the
+# recording's points the ascent ghost is 290 km from the pad at about relaunchUt+211 and
+# about 1200 km at +1000, exoatmospheric (above 120 km) from about +210, and its span ends
+# near +1045; the batch runs from about +280 to well under +900, so a follow watch keeps a
+# ghost past the 250 km hand-back distance for the whole batch.
+#
+# WHAT THE BATCH PROVES (10 declarations, FLIGHT, all batch-allowed):
+#   hold watches (any live ghost): DroneTakesFocusAndGivesItBack, DroneHoldStaysOn,
+#     DroneHasNoPresence, SaveDuringDroneStripsIt, CameraNetMovesOffUnownedGhost;
+#   follow watches (the far ascent ghost): CameraSurvivesGhostRetire, WarpFollowsGhost
+#     (its on-rails branch here: the ghost is in space), NavballReadsGhost;
+#   no watch: ContractFencesResolve.
+# EXPECTED SKIP on this host: TerrainUnderGhost (no far landed ghost). WarpFollowsGhost's
+# LOW branch (a far ghost in an atmosphere) and a landed ghost's terrain need a Mun or
+# aircraft host (FW-6's `mun-landing` geometry is the candidate once that lane flies).
+# The split is therefore regexed (`passed=[1-9][0-9]*`, `skipped=[0-9]+`) and `total=`
+# literal until the first flight measures it.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-9's host and prefix, minus the near watch.
+#   2 no idle waits: explicit-UT WarpToUT legs only.
+#   3 minimal dwells: one 10x leg to +280; the batch itself is the dwell.
+#   4/5 not applicable.
+#   6 fail fast: retry "none"; every step expects OK.
+#   7 tight windows: the tally split waits for the first flight.
+#   8 tier: operator until measured.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "The FarWatch in-game category on WL-1's host refly-a-recorded with the Kerbal X ascent ghost past 300 km: drone focus and hand-back, the hold, no presence, the save strip, the camera net and retire, warp and navball while following, and the contract fences. Never flown (tag pending-flight)."
+instanceProfile = "stock-minimal"
+tags = ["FW-20", "far-watch", "ingame-batch", "loop-playback", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+280}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "FarWatch" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "BATCH_COMPLETE v1 total=10 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FarWatch scene=FLIGHT",
+  # The drone was built and given focus, and the targeting refusal fired on it.
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "\\[CameraDrone\\] refused SetVesselTarget for the far-watch camera drone pid=[0-9]+",
+  "\\[FarWatchTest\\] ContractFencesResolve patched=26/26 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraFollow\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
