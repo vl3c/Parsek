@@ -5,8 +5,18 @@ id = "FW-14-far-watch-loop-mission-end"
 # IT TO ITS END, HOLDS AT THE EXPLOSION, AND THEN DOES WHAT THE CODE DOES TODAY.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
-# 13 #28 / 13 loop rulings / 16.2 / 17.4). NEVER FLOWN (tag `pending-flight`): every token
-# below is read from the code, none from a flight.
+# 13 #28 / 13 loop rulings / 16.2 / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`):
+# `2026-11-28_2223` PASS (batch 6, 294 s, stock-minimal, DLL built from far-watch-step4
+# 445c9c6cb; no failing rows), its third flight. After the same 2107.9 s unload as the red
+# `2026-11-28_1902` the hold release hit the pad itself (`hold release ground ...
+# collider='Launch Pad' layer=15 hitDistM=21.469 colliderChanges=0 ... sit=PRELAUNCH ...
+# vesselPqs=2/10 bodyPqs=2/10 awayS=2108.4 unloadedS=2107.9 loadedS=0.4 unloads=1`), the
+# unpack trace peaked at tick 1 (`peakSrfSpeed=0.005 firstContactTick=1`) and the ship
+# settled (`verdict=Settled ... sit=PRELAUNCH driftM=0.00 ... maxSrfSpeed=0.00`). Earlier
+# flights: `2026-11-28_1736` red (the camera died with the hold anchor, fixed) and
+# `2026-11-28_1902` red on the settle bounce alone (`sit=LANDED ... maxSrfSpeed=0.54`, not
+# reproduced since; todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, open, low). Until it flew: every
+# token below is read from the code, none from a flight.
 #
 # HOST AND GEOMETRY: FW-9's prefix on `refly-a-recorded` (FW-13's header). The far watch
 # follows the pod tip 8da7c2c2 (mission UT [191.04, 2348.55], Destroyed) from the takeover
@@ -61,12 +71,12 @@ id = "FW-14-far-watch-loop-mission-end"
 #   8 tier: operator until measured. Estimated wall about 10 min (FW-9's prefix about 5,
 #     about 1,740 s of game time at 100x, about 160 s at the ghost's in-atmosphere limit,
 #     the hand-back).
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2223`, 294 s).
 # =====================================================================================
 tier = "operator"
-description = "Far watch to the end of a looped mission on FW-9's host refly-a-recorded: after the 290 km takeover the drone follows the Kerbal X pod tip through a 100x leg and its descent, stays within 10 km of it, holds at its explosion 1,400 km from the pad, and then, with no copy of the mission flying, the code's no-target exit ends the watch with reason WatchExit and hands back to the Jumping Flea. Never flown (tag pending-flight)."
+description = "Far watch to the end of a looped mission on FW-9's host refly-a-recorded: after the 290 km takeover the drone follows the Kerbal X pod tip through a 100x leg and its descent, stays within 10 km of it, holds at its explosion 1,400 km from the pad, and then, with no copy of the mission flying, the code's no-target exit ends the watch with reason WatchExit and hands back to the Jumping Flea. Flights 2026-11-28_1736 red (the camera died with the hold anchor; fixed) and 2026-11-28_1902 red on the ship settle bounce alone (maxSrfSpeed 0.54; not reproduced in batch 6). LIVE-PROVEN 2026-11-28 (2026-11-28_2223)."
 instanceProfile = "stock-minimal"
-tags = ["FW-14", "far-watch", "loop-playback", "watch-mode", "warp", "kerbin", "pending-flight"]
+tags = ["FW-14", "far-watch", "loop-playback", "watch-mode", "warp", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
@@ -133,6 +143,8 @@ required = [
   # 2026-11-28_1902 (DLL from 345d75dd7) failed this line alone: verdict=Moved driftM=0.08
   # maxSrfSpeed=0.54 after the Flea sat unloaded about 2107 s (FW-9 read 0.18). Open as todo
   # FAR-WATCH-HANDBACK-UNPACK-BOUNCE; the 0.5 m/s bound and this line stay as they are.
+  # Batch 6 `2026-11-28_2223` (DLL 445c9c6cb) after the same 2107.9 s unload: verdict=Settled
+  # sit=PRELAUNCH driftM=0.00 maxSrfSpeed=0.00, the release on collider='Launch Pad'.
   "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
   "farwatch status state=Idle ",
 ]
