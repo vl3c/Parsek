@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 374
+bound = 373
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -119,7 +119,6 @@ keys = [
     "Parsek.FacilityRepairCapture::get_IsScopeActive()",
     "Parsek.FacilityStatePatcher::BuildFacilityPatchTargets(System.Collections.Generic.IReadOnlyDictionary`2<string,Parsek.FacilitiesModule/FacilityState>,System.Collections.Generic.IEnumerable`1<string>)",
     "Parsek.FacilityUpgradeCapture::get_IsScopeActive()",
-    "Parsek.FarWatchController::get_IsViewingEndedVessel()",
     "Parsek.FlightRecorder::ClassifyCargoBayState(float32,float32,bool&,bool&)",
     "Parsek.FlightRecorder::ComputeRelativeLocalRotationFromAbsolutePointRotation(UnityEngine.Quaternion,UnityEngine.Quaternion,UnityEngine.Quaternion)",
     "Parsek.FlightRecorder::RestoreTrackSectionAfterFalseAlarm(float64)",
