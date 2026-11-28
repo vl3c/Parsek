@@ -1012,6 +1012,14 @@ namespace Parsek
         public int sheathLogKeyIdx = -1;
         public string intensityLogKey;
         public int intensityLogKeyIdx = -1;
+        // The aero regime (none / condensation / mixed / flames) of the last drive, the one last
+        // written to the log, the changes since that line and the line's cached key
+        // (GhostAeroFx.NoteRegime).
+        public GhostAeroRegime lastSeenAeroRegime;
+        public GhostAeroRegime lastLoggedAeroRegime;
+        public int aeroRegimeChangesUnlogged;
+        public string regimeLogKey;
+        public int regimeLogKeyIdx = -1;
         // Test-only isolation frame (GhostPlaybackEngine.ArmReentryIsolationForOneFrame): the
         // mode the next DriveReentryLayers of this ghost applies, consumed by that drive; None
         // unless a test or the parity rig armed it.

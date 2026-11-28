@@ -833,7 +833,7 @@ namespace Parsek
             StopEngineFxForPart(state, evt.partPersistentId);
             StopRcsFxForPart(state, evt.partPersistentId);
             StopAudioForPart(state, evt.partPersistentId);
-            if (allowTransientEffects)
+            if (allowTransientEffects && !SkipExplosionForWaterDeath(state, evt))
             {
                 double surfaceSpeed = PartExplosionSurfaceSpeed(state, out string speedSource);
                 PlayPartDestroyedFxAtPart(
@@ -854,6 +854,22 @@ namespace Parsek
             visibilityChanged = true;
             needsReentryMeshRebuild = true;
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// Owner ruling Q1 (b): true, with the explosion-suppressed line, when the destroyed part
+        /// was judged in the water by the splash evaluation that ran before this walk (it drew the
+        /// part's splash, under its own gates), so the part plays no explosion.
+        /// </summary>
+        internal static bool SkipExplosionForWaterDeath(GhostPlaybackState state, PartEvent evt)
+        {
+            if (state == null || !ShouldReplaceExplosionWithSplash(
+                    state.splashWaterDeathPids != null && state.splashWaterDeathPids.Contains(evt.partPersistentId)))
+                return false;
+            ParsekLog.Info("SplashFx", FormatWaterDeathExplosionSuppressedLine(
+                "destroyed part of \"" + (state.vesselName ?? "?") + "\"", evt.partPersistentId, evt.partName,
+                double.NaN));
+            return true;
         }
 
         /// <summary>
