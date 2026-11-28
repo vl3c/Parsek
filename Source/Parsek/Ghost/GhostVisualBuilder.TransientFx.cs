@@ -207,6 +207,9 @@ namespace Parsek
         internal static List<GhostDecouplerModuleFacts> ReadPrefabDecouplerModules(string partName)
         {
             var list = new List<GhostDecouplerModuleFacts>();
+            // No part loader (headless tests): stock's getPartInfoByName dereferences the
+            // instance, so read no modules rather than throw.
+            if ((object)PartLoader.Instance == null) return list;
             Part prefab = ResolveAvailablePart(partName)?.partPrefab;
             if (prefab == null || prefab.Modules == null) return list;
             for (int i = 0; i < prefab.Modules.Count; i++)

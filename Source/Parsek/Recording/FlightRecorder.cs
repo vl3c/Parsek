@@ -115,6 +115,8 @@ namespace Parsek
 
         // Part event tracking
         private HashSet<uint> decoupledPartIds = new HashSet<uint>();
+        // Decoupled events of this call waiting for stock's decoupler fire signal.
+        private readonly DecoupleFireWatch decoupleFireWatch = new DecoupleFireWatch();
         // Structural joint-break children whose joint broke under force (breakForce > 0),
         // and parts that came off through a pre-attached docking port's Undock. Read by
         // ParsekFlight's deferred split check to pick the split child's cause.

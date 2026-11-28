@@ -5077,11 +5077,11 @@ G.8 item 4, todo GHOST-DECOUPLE-PUFF-NOT-STOCK).
   (`GhostVisualBuilder.ReadPrefabDecouplerModules`, `ModuleDecouplerBase`, omni false for an
   anchored decoupler). `ResolveFiredDecoupler` tries the child side, then the parent side: a side
   fired when it has a decoupler module not already decoupled in the snapshot that is omni or has
-  the other part of the joint on its explosive node. Why not a recorded field: it would need a
-  generation-neutral additive key, a fallback for every recording made before it, and it would say
-  no more than stock's own rule over the snapshot does. Reasons logged when nothing fires:
+  the other part of the joint on its explosive node. Reasons logged when nothing fires:
   `plain-joint-break`, `decoupler-faces-elsewhere`, `decoupler-already-fired`, `no-snapshot`,
-  `part-not-in-snapshot`.
+  `part-not-in-snapshot`. The structure cannot tell a fired decoupler from one torn off at its own
+  explosive node, so recordings made since "Y4 torn decouplers as built" (below) also carry the
+  fire itself on the event, and the rule above is the fallback for recordings without it.
 - What plays. `GhostVisualBuilder.SpawnDecoupleBurstFx` copies each emitter of the prefab's group
   (skipping one on the part root, which would copy the part) at its own pose on the ghost
   decoupler part, at the prefab emitter's world scale, under an unparented `GhostDecoupleBurstFx`
@@ -5110,9 +5110,10 @@ G.8 item 4, todo GHOST-DECOUPLE-PUFF-NOT-STOCK).
   golden re-pinned (`E057C172E64D18AD`, 437 lines: one `Joint break draws nothing ... no-snapshot`
   line on the transient Decoupled arm).
 - Left open: a decoupler torn off by a structural failure at its own explosive joint still bursts
-  (the break force is only on the BranchPoint, not the part event); a decoupler that fires with
-  nothing on its explosive node writes no event, so the ghost draws nothing where stock bursts; the
-  decouple sound is not played on the ghost.
+  (the break force is only on the BranchPoint, not the part event; closed for new recordings by
+  "Y4 torn decouplers as built" below); a decoupler that fires with nothing on its explosive node
+  writes no event, so the ghost draws nothing where stock bursts; the decouple sound is not played
+  on the ghost.
 - What the first in-game check must look at (the X4 burst wave, `ingame-burst`, from the pad):
   1. A `decouple` case's ghost draws `fx_gasBurst_white(Clone)` on the decoupler, white and
      additive, about 180 to 195 particles visible in the first second and gone after, at the same
@@ -5124,6 +5125,69 @@ G.8 item 4, todo GHOST-DECOUPLE-PUFF-NOT-STOCK).
      no `burst=none`; an omni separator, if the install has one, bursts once per firing.
   5. No Unity warning from the copy (a disabled AudioSource, a missing material), and the root is
      gone within its logged lifetime.
+
+Y4 torn decouplers as built (2026-11-28, branch `p9-decouple-force`, no flight; C# compiled and
+unit-tested, never run in KSP; todo GHOST-DECOUPLER-TORN-OFF-BURSTS; owner rulings: match stock,
+and a decouple stays silent).
+- Stock (throwaway rig DCF-1, run 2026-11-28_1843, PASS; key lines in the X0 results branch,
+  `docs/dev/research/p9-y-flights/decoupler-force/log-key-lines.txt`). A TD-12 or radial decoupler
+  that is FIRED runs `ModuleDecouplerBase.Decouple` / `OnDecouple` and `FXGroup.Burst`, shows 166
+  to 189 particles of its decouple FX and fires `onStageSeparation` once. The same decoupler with
+  its own joint broken without firing runs no `OnDecouple`, no `Burst`, draws 0 particles and fires
+  no `onStageSeparation`; `onPartDeCouple` and `onPartJointBreak` still fire. A plain joint between
+  two tanks likewise draws nothing. The rig could not make Unity's physics break the joint (40 m/s
+  of push, the joint weakened to 50), so the force cases call stock's own `Part.OnPartJointBreak`;
+  that is the method a physics break reaches: decompiled `PartJoint.OnJointBreak` (Unity's
+  callback; dumps under `logs/decompile/decouple-force/`) returns while the vessel ignores
+  collisions, else fires `onPartJointBreak(joint, breakForce)` and calls
+  `child.OnPartJointBreak(breakForce)`, which fires `onJointBreak` for a positive force and calls
+  `Part.decouple(breakForce)`; nothing on that path reaches a decoupler module.
+- The fire signal is `GameEvents.onStageSeparation` with the decoupler as origin. Decompiled
+  `ModuleDecouple.OnDecouple` and `ModuleAnchoredDecoupler.OnDecouple` burst, decouple (the
+  synchronous `onPartJointBreak` the recorders write), then fire it, then set `isDecoupled`, all
+  in one call at one UT, so the recorder sees it right after the event it wrote. Why not the
+  others: `isDecoupled` flips only after the joint break, so the joint-break handler reads it
+  false either way and a later read needs the part to outlive the split; a Harmony bracket on
+  `OnDecouple` would have to patch every override (the base method returns before the fire) and
+  miss a modded subclass; the break force is 0 on the `onPartJointBreak` that `DestroyJoint`
+  raises inside `Part.decouple`, and a part torn away when its parent dies has no force at all.
+- The recorded shape: the fire state is the Decoupled event's `value` (`DecoupleFireState`,
+  `Source/Parsek/Recording/DecoupleFireWatch.cs`): 0 unrecorded (what every Decoupled event wrote
+  before, and still the deferred split check's fallback event), 1 fired, 2 not fired. `value` is
+  already written and read by both trajectory codecs, so the binary and text layouts, the format
+  and the generation are unchanged (an older build reads the number and ignores it). Both
+  recorders (`FlightRecorder.RecordJointBreakDecoupledEvent`,
+  `BackgroundRecorder.OnBackgroundPartJointBreak`) hand the event they just wrote to their
+  `DecoupleFireWatch` (stamped not fired, with the joint's parent pid); their `onStageSeparation`
+  handlers (`OnStageSeparation`, `OnBackgroundStageSeparation`) mark every waiting event of that
+  UT and call scope whose joint has the origin on either side fired (an omni decoupler's several
+  joints all), then drop every wait: a decoupler's joints all break inside its own call, before
+  its fire. The call scope (`DecoupleFireWatch.ReadCallScope`: Unity's frame and whether it runs
+  in the physics step) keeps apart a joint torn by physics and a decoupler staged on one side of
+  it in the same frame's Update before UT moves, which share a UT; a wait from an earlier UT is
+  dropped too. One Verbose line per fire:
+  `Decouple fire recorded: decoupler '<name>' pid=<pid> events=<n>` (`Recorder`) or
+  `Decouple fire recorded on background vessel: ...` (`BgRecorder`).
+- Playback: `GhostDecoupleBurst.ResolveFiredDecoupler` takes the event's state. The structural
+  rule still picks the decoupler and its module; when it picks one and the state is not fired, the
+  choice fires nothing with reason `decoupler-torn-off` (`Joint break draws nothing: ...
+  reason=decoupler-torn-off decoupler='<name>' fire=not-fired ut=`). Fired and unrecorded keep the
+  structural answer, so recordings without the state behave as before, and the log lines of an
+  unrecorded event are byte-identical to Y4's (`fire=` is written only for a recorded state).
+- Tests: `DecoupleFireWatchTests` (encoding, the wait: child side, parent side, omni, another
+  decoupler, a later UT, a tear in the physics step then the decoupler staged at the same UT, a
+  tear then a stage in a later frame, two decouplers of one stage, a shifted or emptied list; the binary and text sidecar round trips;
+  `RecordingBuilder.AddDecoupledEvent`), `GhostDecoupleBurstTests` (fired bursts, not fired is
+  torn off for a stack child, a stack parent and a radial decoupler, a plain joint keeps its
+  reason, unrecorded keeps the structural rule, the playback line carries `fire=not-fired`).
+- What a flight must show: the P9 burst lane's decouple cases (`PartParityBurstDriver` builds its
+  events unrecorded) still log `Decoupler fired: ... burst=played`; a recorded flight that fires a
+  decoupler logs `Decouple fire recorded:` and its ghost bursts with `fire=fired`; a recorded flight
+  that tears a decoupler off at its explosive node (a hard landing on a decoupler, an overload) logs
+  no `Decouple fire recorded:` for it, and its ghost logs `reason=decoupler-torn-off` and draws 0
+  FX particles. No committed fixture holds such a tear: every committed Decoupled event reads
+  unrecorded, and all 403 committed `splitCause` lines (`harness/fixtures`,
+  `Source/Parsek.Tests/Fixtures`) are `DECOUPLE`, none `BROKE_OFF`.
 
 Y2 as built (2026-11-28, no flight; C# only, unit-tested; G.8 item 2, todo
 GHOST-PART-EXPLOSION-NO-SPEED-TERM).

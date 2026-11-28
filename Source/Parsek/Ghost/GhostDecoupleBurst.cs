@@ -39,6 +39,9 @@ namespace Parsek
         DecouplerFacesElsewhere = 5,
         /// <summary>A side is a decoupler that had already fired when the recording started.</summary>
         DecouplerAlreadyFired = 6,
+        /// <summary>The structural rule finds a decoupler that would have fired, but the recorded
+        /// event says stock did not fire it (an overload or a crash tore its joint off).</summary>
+        DecouplerTornOff = 7,
     }
 
     /// <summary>The answer for one recorded joint break.</summary>
@@ -51,6 +54,8 @@ namespace Parsek
         public uint DecouplerPid;
         public string DecouplerPartName;
         public GhostDecouplerModuleFacts Module;
+        /// <summary>What the recorded event says about the fire (unrecorded in older recordings).</summary>
+        public DecoupleFireState Fire;
 
         public bool Fires => DecouplerPid != 0;
     }
@@ -194,7 +199,10 @@ namespace Parsek
     /// every child and its parent. The joint the recorder wrote is that separation, so the
     /// decoupler that fired is the side of the broken joint whose explosive node held the other
     /// side. A joint that broke anywhere else (<c>Part.decouple()</c> on a plain part, a
-    /// structural failure) has no decoupler there and stock draws nothing.
+    /// structural failure) has no decoupler there and stock draws nothing. Structure alone cannot
+    /// tell a fired decoupler from one torn off at its own explosive node (stock bursts only the
+    /// first), so a recording that carries the fire state (<see cref="DecoupleFireState"/>) is
+    /// read by it: not fired draws nothing; an unrecorded state keeps the structural rule.
     /// </summary>
     internal static class GhostDecoupleBurst
     {
@@ -207,9 +215,27 @@ namespace Parsek
         /// Which decoupler, if any, fired the recorded joint break of <paramref name="childPid"/>.
         /// The child side is read first (a decoupler below its stage, the usual build), then the
         /// parent. Pure: <paramref name="modulesOf"/> gives a part name's decoupler modules (none
-        /// for a plain part).
+        /// for a plain part). <paramref name="fire"/> is the recorded event's fire state: a
+        /// decoupler the structure picks but the recording says stock did not fire reads
+        /// <see cref="GhostDecoupleBurstReason.DecouplerTornOff"/> and fires nothing.
         /// </summary>
         internal static GhostDecoupleBurstChoice ResolveFiredDecoupler(
+            GhostDecoupleTopology topology, uint childPid,
+            Func<string, List<GhostDecouplerModuleFacts>> modulesOf,
+            DecoupleFireState fire = DecoupleFireState.Unrecorded)
+        {
+            GhostDecoupleBurstChoice choice = ResolveStructuralDecoupler(topology, childPid, modulesOf);
+            choice.Fire = fire;
+            if (choice.Fires && fire == DecoupleFireState.NotFired)
+            {
+                choice.DecouplerPid = 0;
+                choice.Reason = GhostDecoupleBurstReason.DecouplerTornOff;
+            }
+            return choice;
+        }
+
+        /// <summary>Stock's <c>OnDecouple</c> rule over the snapshot alone (the Y4 rule).</summary>
+        private static GhostDecoupleBurstChoice ResolveStructuralDecoupler(
             GhostDecoupleTopology topology, uint childPid,
             Func<string, List<GhostDecouplerModuleFacts>> modulesOf)
         {
@@ -303,6 +329,7 @@ namespace Parsek
                 case GhostDecoupleBurstReason.PlainJointBreak: return "plain-joint-break";
                 case GhostDecoupleBurstReason.DecouplerFacesElsewhere: return "decoupler-faces-elsewhere";
                 case GhostDecoupleBurstReason.DecouplerAlreadyFired: return "decoupler-already-fired";
+                case GhostDecoupleBurstReason.DecouplerTornOff: return "decoupler-torn-off";
                 default: return "unknown";
             }
         }
