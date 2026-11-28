@@ -169,7 +169,7 @@ namespace Parsek.Tests
         {
             Assert.Null(GhostOrbitDominantBodyPatch.DescribeRefusedDroneCheck("Mun", "Mun", 5));
             string line = GhostOrbitDominantBodyPatch.DescribeRefusedDroneCheck("Kerbin", "Mun", 5);
-            Assert.Equal("drone dominant-body check refused pid=5 referenceBody=Kerbin mainBody=Mun (the far-watch mover makes the hop)", line);
+            Assert.Equal("drone dominant-body check refused pid=5 referenceBody=Kerbin mainBody=Mun (the far-watch mover owns the drone's body)", line);
             Assert.DoesNotContain("stock SOI transition", line);
             Assert.NotNull(GhostOrbitDominantBodyPatch.DescribeRefusedDroneCheck(null, "Mun", 5));
         }
@@ -196,6 +196,75 @@ namespace Parsek.Tests
         {
             Assert.True(FarWatchDecisions.ShouldSeedFollowSample(false));
             Assert.False(FarWatchDecisions.ShouldSeedFollowSample(true));
+        }
+
+        // catches: the FW-5 defect. The looped Kerbal X transfer is played back on its Kerbin
+        // conic while getMainBody at its position reads Mun (it lies inside the Mun's SOI
+        // sphere as the bodies stand now); following getMainBody left the drone at the ship's
+        // body (Mun) with no hop for the 178 s before the recorded Mun entry.
+        [Fact]
+        public void FollowBody_IsTheRecordingsBody_EvenInsideAnotherBodysSoiSphere()
+        {
+            Assert.Equal(FarWatchFollowBodySource.Recording,
+                FarWatchDecisions.ChooseFollowBodySource("Kerbin", recordingBodyExists: true, mainBodyExists: true));
+        }
+
+        // catches: a recording with no body, or a body this game lacks (a removed planet pack),
+        // stopping the follow instead of falling back to getMainBody.
+        [Theory]
+        [InlineData(null, false, true, "MainBody")]
+        [InlineData("", false, true, "MainBody")]
+        [InlineData("Duna2", false, true, "MainBody")]
+        [InlineData("Duna2", false, false, "None")]
+        [InlineData(null, false, false, "None")]
+        [InlineData("Mun", true, false, "Recording")]
+        public void FollowBody_FallsBackToMainBody_ThenNone(string recordingBody, bool exists, bool mainBody,
+            string expected)
+        {
+            Assert.Equal(expected, FarWatchDecisions.ChooseFollowBodySource(recordingBody, exists, mainBody).ToString());
+        }
+
+        // catches: the first write of a watch that starts at another body not counting as a
+        // hop (no frame clear, no `drone body` line), in both directions, and a same-body write
+        // read as one (a frame clear every tick).
+        [Theory]
+        [InlineData("Mun", "Kerbin", true)]   // FW-5: ship at the Mun, ghost still on its Kerbin conic
+        [InlineData("Kerbin", "Mun", true)]   // the seam of FW-5, and the mirror start (ship at Kerbin, ghost at the Mun)
+        [InlineData("Kerbin", "Kerbin", false)]
+        [InlineData("Mun", "Mun", false)]
+        [InlineData(null, "Kerbin", true)]
+        public void CrossBodyWrite_IsADroneBodyChange(string droneBody, string targetBody, bool hop)
+        {
+            Assert.Equal(hop, FarWatchDecisions.IsCrossBodyWrite(droneBody, targetBody));
+        }
+
+        // catches: the first write's finite difference corrected by the follow body's rotation
+        // while the frame still turns with the ship's body: off by (omega_follow - omega_frame) x r,
+        // about 2.5 km/s for a ghost 10,000 km from Kerbin under a Mun frame.
+        [Fact]
+        public void FrameRotation_IsTheDominantBodysOmegaCrossR_AndZeroWhenNotRotating()
+        {
+            var r = new Vector3d(10.0e6, 0.0, 0.0);
+            var omegaMun = new Vector3d(0.0, 4.52e-5, 0.0);
+            var omegaKerbin = new Vector3d(0.0, 2.916e-4, 0.0);
+            Vector3d v = FarWatchDecisions.FrameRotationVelocity(true, omegaMun, r);
+            Vector3d expected = Vector3d.Cross(omegaMun, r);
+            Assert.Equal(expected.x, v.x, 6);
+            Assert.Equal(expected.y, v.y, 6);
+            Assert.Equal(expected.z, v.z, 6);
+            Assert.Equal(452.0, v.magnitude, 6);
+            Assert.True((Vector3d.Cross(omegaKerbin, r) - v).magnitude > 2000.0);
+            Vector3d none = FarWatchDecisions.FrameRotationVelocity(false, omegaMun, r);
+            Assert.Equal(0.0, none.magnitude, 12);
+        }
+
+        [Fact]
+        public void FollowBodyKey_ChangesWithTheMainBodyAndTheSource()
+        {
+            string a = FarWatchDecisions.FollowBodyKey("Kerbin", "Kerbin", "Mun", FarWatchFollowBodySource.Recording);
+            Assert.NotEqual(a, FarWatchDecisions.FollowBodyKey("Kerbin", "Kerbin", "Kerbin", FarWatchFollowBodySource.Recording));
+            Assert.NotEqual(a, FarWatchDecisions.FollowBodyKey("Kerbin", "Kerbin", "Mun", FarWatchFollowBodySource.MainBody));
+            Assert.Equal(a, FarWatchDecisions.FollowBodyKey("Kerbin", "Kerbin", "Mun", FarWatchFollowBodySource.Recording));
         }
     }
 
@@ -306,6 +375,34 @@ namespace Parsek.Tests
             int write = src.IndexOf("CameraDrone.WriteState(drone, body, world, vObt, recordingBody)", StringComparison.Ordinal);
             Assert.True(seed > 0 && vel > seed && write > vel);
             Assert.Contains("followSampled = false;", src);
+        }
+
+        // catches: the follow taking getMainBody at the ghost as its body again (FW-5: no hop
+        // for a ghost whose conic lies inside another body's SOI sphere), the first write's
+        // frame correction reading the follow body's rotation instead of the frame's, or the
+        // first write's deliberate jump to the ghost read as follow error.
+        [Fact]
+        public void TickFollow_FollowsTheRecordingsBody_AndCorrectsByTheFramesRotation()
+        {
+            string src = Read("Controllers/FarWatchController.cs");
+            int tick = src.IndexOf("private void TickFollow()", StringComparison.Ordinal);
+            int end = src.IndexOf("private static string ResolveRecordingBodyName(", tick, StringComparison.Ordinal);
+            Assert.True(tick > 0 && end > tick);
+            string body = src.Substring(tick, end - tick);
+            Assert.DoesNotContain("CelestialBody body = FlightGlobals.getMainBody(world);", body);
+            int choose = body.IndexOf("FarWatchDecisions.ChooseFollowBodySource(", StringComparison.Ordinal);
+            int r = body.IndexOf("Vector3d r = world - body.position;", StringComparison.Ordinal);
+            int write = body.IndexOf("CameraDrone.WriteState(drone, body, world, vObt, recordingBody)", StringComparison.Ordinal);
+            Assert.True(choose > 0 && r > choose && write > r);
+            Assert.Contains("CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;", body);
+            Assert.Contains("FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r)", body);
+            Assert.Contains("vObt = vDiff + frameRfrm;", body);
+            Assert.Contains("lastVDiff = vObt - frameRfrm;", body);
+            Assert.DoesNotContain("vDiff + rfrm", body);
+            Assert.Contains("if (!jump && dev > winMaxDev) winMaxDev = dev;", body);
+            Assert.Contains("CameraDrone.WriteState(drone, body, world, vObt, recordingBody)", body);
+            Assert.Contains("FarWatchDecisions.IsCrossBodyWrite(before != null ? before.bodyName : null, body.bodyName)",
+                Read("Controllers/CameraDrone.cs"));
         }
 
         // catches: the cross-body write losing its frame clear, or the clear moving after the

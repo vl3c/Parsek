@@ -33,6 +33,17 @@ namespace Parsek
         EndWatchThenReplay,
     }
 
+    /// <summary>Where the follow's body came from (<see cref="FarWatchDecisions.ChooseFollowBodySource"/>).</summary>
+    internal enum FarWatchFollowBodySource
+    {
+        /// <summary>No body: the tick skips.</summary>
+        None,
+        /// <summary>The body the recording's trajectory is resolved in at the watch clock.</summary>
+        Recording,
+        /// <summary><c>FlightGlobals.getMainBody</c> at the ghost (the recording names no body this game has).</summary>
+        MainBody,
+    }
+
     /// <summary>What an abort does with a pending switch (<see cref="FarWatchDecisions.DecideAbortSwitch"/>).</summary>
     internal enum FarWatchAbortSwitch { None, Replayed, Dropped }
 
@@ -333,7 +344,62 @@ namespace Parsek
             return previousBody != null && !string.Equals(previousBody, body, StringComparison.Ordinal);
         }
 
+        /// <summary>
+        /// The body the drone follows the ghost in (design-far-watch.md 6.3 step 2): the body
+        /// the watched recording's trajectory is resolved in at the watch clock when that body
+        /// exists in this game, else <c>getMainBody</c> at the ghost's world position, else none
+        /// (the tick skips). The recording's body wins because a looped or re-aimed ghost is
+        /// played back in its recording's frame while the bodies stand where they stand NOW:
+        /// its position can lie inside another body's SOI sphere (FW-5: a looped Kerbal X
+        /// transfer still on its Kerbin conic read <c>getMainBody</c> = Mun for the 178 s
+        /// before its recorded Mun entry). Following <c>getMainBody</c> there left the drone at
+        /// the ship's body with no hop, while the ghost's map vessel, the watch's same-body term
+        /// and the hand-back's on-ship-body test all read the recording's body. The ghost map
+        /// vessel follows the same rule (<c>GhostOrbitDominantBodyPatch</c>).
+        /// </summary>
+        internal static FarWatchFollowBodySource ChooseFollowBodySource(
+            string recordingBody, bool recordingBodyExists, bool mainBodyExists)
+        {
+            if (!string.IsNullOrEmpty(recordingBody) && recordingBodyExists)
+                return FarWatchFollowBodySource.Recording;
+            return mainBodyExists ? FarWatchFollowBodySource.MainBody : FarWatchFollowBodySource.None;
+        }
+
+        /// <summary>
+        /// True when a write moves the drone to another reference body (6.3 step 2): the drone's
+        /// current body differs from the body it is written at. The first follow write of a
+        /// watch whose ghost is at another body than the ship is one (the drone was built
+        /// beside the ship), as is the ghost's own SOI hop and a hand-back across bodies.
+        /// </summary>
+        internal static bool IsCrossBodyWrite(string droneBody, string targetBody)
+        {
+            return !string.Equals(droneBody, targetBody, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The velocity the world frame's rotation hides from a finite difference of a vector
+        /// <paramref name="rFromFollowBody"/> measured in world coordinates (6.3 step 5): zero
+        /// in a non-rotating frame, else <c>omega x r</c> with omega the angular velocity of the
+        /// body the frame rotates with (stock's dominant body, <c>FlightGlobals.currentMainBody</c>,
+        /// whose <c>inverseRotation</c> is <c>RefFrameIsRotating</c>). That body is the drone's,
+        /// not necessarily the follow body: on the first write of a watch whose ghost is at
+        /// another body, the frame still rotates with the ship's body, and the follow body's
+        /// own rotation there is off by <c>(omega_follow - omega_frame) x r</c> (about 2.5 km/s
+        /// for a ghost 10,000 km from Kerbin under a Mun frame).
+        /// </summary>
+        internal static Vector3d FrameRotationVelocity(bool refFrameRotating, Vector3d frameAngularVelocity,
+            Vector3d rFromFollowBody)
+        {
+            return refFrameRotating ? Vector3d.Cross(frameAngularVelocity, rFromFollowBody) : Vector3d.zero;
+        }
+
         /// <summary>The once-per-change key of the follow body / recording body line.</summary>
+        internal static string FollowBodyKey(string body, string recordingBody, string mainBody,
+            FarWatchFollowBodySource source)
+        {
+            return RecordingBodyMatchKey(body, recordingBody) + "|" + (mainBody ?? "(none)") + "|" + source;
+        }
+
         /// <summary>
         /// The watch's first follow tick only seeds the finite difference (no write): with no
         /// previous sample its velocity would be the body's rotation alone. True until the watch

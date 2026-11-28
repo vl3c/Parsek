@@ -93,7 +93,7 @@ namespace Parsek.Patches
             if (string.Equals(referenceBody, mainBody, System.StringComparison.Ordinal))
                 return null;
             return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "drone dominant-body check refused pid={0} referenceBody={1} mainBody={2} (the far-watch mover makes the hop)",
+                "drone dominant-body check refused pid={0} referenceBody={1} mainBody={2} (the far-watch mover owns the drone's body)",
                 pid, referenceBody ?? "(none)", mainBody ?? "(none)");
         }
 

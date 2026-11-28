@@ -540,7 +540,7 @@ namespace Parsek
                 return false;
             double ut = Planetarium.GetUniversalTime();
             CelestialBody before = drone.orbit.referenceBody;
-            bool crossBody = before != body;
+            bool crossBody = FarWatchDecisions.IsCrossBodyWrite(before != null ? before.bodyName : null, body.bodyName);
             bool active = drone == FlightGlobals.ActiveVessel;
             if (active && crossBody)
                 ClearStaleRotatingFrames(before, body);

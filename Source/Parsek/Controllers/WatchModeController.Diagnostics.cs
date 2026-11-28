@@ -565,14 +565,14 @@ namespace Parsek
         /// The same-body term of the watch-entry gate (<c>TryResolveWatchEntryState</c>).
         ///
         /// <para>The far watch's entry (design-far-watch.md 6.3 step 2, 12.2) runs after the
-        /// drone, the active vessel, was written at the ghost's world position. The drone's body
-        /// is the body whose SOI holds that position (<c>FlightGlobals.getMainBody</c>, stock's
-        /// own geometric SOI test against the live bodies), while the term reads the body the
-        /// ghost's RECORDING names at its playback UT. Near an SOI seam the two disagree (a loop
-        /// replays the recording against today's moon positions, and the recorder placed the
-        /// boundary where the flown vessel met it): FW-5 logged <c>follow body=Mun
-        /// recordingBody=Kerbin</c> and the entry refused with the drone on the ghost. The drone
-        /// IS at the ghost by construction, so for the far watch the term decides nothing.</para>
+        /// drone, the active vessel, was written at the ghost's world position, in the body the
+        /// ghost's recording names at its playback UT (<c>FarWatchDecisions.ChooseFollowBodySource</c>),
+        /// so the two normally agree. They can still disagree for a tick at an SOI seam (the
+        /// engine's cached body and the follow's read sample the seam a tick apart), or when the
+        /// recording names no body this game has and the drone falls back to
+        /// <c>FlightGlobals.getMainBody</c>, stock's geometric SOI test against today's bodies (a
+        /// loop replays the recording against today's moon positions). The drone IS at the
+        /// ghost by construction, so for the far watch the term decides nothing.</para>
         /// </summary>
         internal static WatchEntryBodyTerm DecideWatchEntryBodyTerm(bool onSameBody, bool farWatchEntry)
         {
