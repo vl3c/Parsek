@@ -219,28 +219,20 @@ namespace Parsek
                 $"\"{committed[watchedRecordingIndex].VesselName}\" until UT {protectionUntilUT:F1}");
         }
 
-        private void DestroyOverlapCameraAnchor()
+        private void DestroyOverlapCameraAnchor(string context = null)
         {
-            if (!IsUnityObjectAvailable(overlapCameraAnchor))
-            {
-                overlapCameraAnchor = null;
-                return;
-            }
-
-            DestroyUnityObjectSafe(overlapCameraAnchor);
+            GameObject anchor = overlapCameraAnchor;
             overlapCameraAnchor = null;
+            // The camera is moved off first: stock parents its pivot under a Transform target,
+            // so destroying the anchor with the camera on it destroys the camera (FW-14).
+            DestroyCameraAnchorObject(anchor, WatchCameraDoomedKind.HoldAnchor, context ?? "overlap-anchor-destroy");
         }
 
         private void DestroyWatchCycleBridgeAnchor()
         {
-            if (!IsUnityObjectAvailable(watchCycleBridgeAnchor))
-            {
-                watchCycleBridgeAnchor = null;
-                return;
-            }
-
-            DestroyUnityObjectSafe(watchCycleBridgeAnchor);
+            GameObject bridge = watchCycleBridgeAnchor;
             watchCycleBridgeAnchor = null;
+            DestroyCameraAnchorObject(bridge, WatchCameraDoomedKind.CycleBridge, "cycle-bridge-destroy");
         }
 
         /// <summary>
@@ -744,11 +736,7 @@ namespace Parsek
                     break;
 
                 case CameraActionType.ExplosionHoldStart:
-                    DestroyOverlapCameraAnchor();
-                    overlapCameraAnchor = new UnityEngine.GameObject("ParsekLoopCameraAnchor");
-                    overlapCameraAnchor.transform.position = evt.AnchorPosition;
-                    if (FlightCamera.fetch != null)
-                        FlightCamera.fetch.SetTargetTransform(overlapCameraAnchor.transform);
+                    PlaceOverlapCameraAnchor("ParsekLoopCameraAnchor", evt.AnchorPosition);
                     overlapRetargetAfterUT = evt.HoldUntilUT;
                     watchedOverlapCycleIndex = -2;
                     ParsekLog.Info("CameraFollow",
@@ -764,11 +752,7 @@ namespace Parsek
                     overlapRetargetAfterUT = -1;
                     watchNoTargetFrames = 0;
                     overlapBridgeLastRetryFrame = -1;
-                    DestroyOverlapCameraAnchor();
-                    overlapCameraAnchor = new UnityEngine.GameObject("ParsekLoopCameraBridge");
-                    overlapCameraAnchor.transform.position = evt.AnchorPosition;
-                    if (FlightCamera.fetch != null)
-                        FlightCamera.fetch.SetTargetTransform(overlapCameraAnchor.transform);
+                    PlaceOverlapCameraAnchor("ParsekLoopCameraBridge", evt.AnchorPosition);
                     ParsekLog.Info("CameraFollow",
                         $"Loop: camera bridged at cycle boundary for #{evt.Index}");
                     break;
@@ -3568,8 +3552,9 @@ namespace Parsek
                 if (host.Engine.IsSelfOverlapUnitMember(watchedRecordingIndex))
                     return !TryRestartMissionWatchAfterHold();
 
-                // Destroy temp camera anchor
-                DestroyOverlapCameraAnchor();
+                // The hold anchor goes only once the camera has somewhere else to be: destroyed
+                // with the camera still on it, it takes the camera with it (stock parents the
+                // pivot under a Transform target), which is fatal whenever no copy is ready.
                 overlapRetargetAfterUT = -1;
 
                 // Mission through-line restart: when the held recording is a Mission loop-unit
@@ -3583,13 +3568,22 @@ namespace Parsek
                 if (host.Engine.TryGetUnitThroughLineRoot(watchedRecordingIndex, out int rootIndex)
                     && rootIndex != watchedRecordingIndex)
                 {
+                    // The transfer's own watch exit would destroy the anchor with the camera still
+                    // on it; it is held here and destroyed once the transfer has moved the camera.
+                    GameObject holdAnchor = overlapCameraAnchor;
+                    overlapCameraAnchor = null;
                     if (TransferWatchToNextSegment(rootIndex))
+                    {
+                        DestroyCameraAnchorObject(holdAnchor, WatchCameraDoomedKind.HoldAnchor, "hold-ended-transfer");
                         ParsekLog.Info("CameraFollow",
                             $"Overlap: hold ended, restarted mission watch on through-line root #{rootIndex}");
+                    }
                     else
                     {
                         // Root not spawned yet -- wait for the next spawn rather than falling back to
-                        // the exploded member's (possibly invalid) primary.
+                        // the exploded member's (possibly invalid) primary. The camera leaves the hold
+                        // anchor for a vessel (the drone during a far watch) before it is destroyed.
+                        DestroyCameraAnchorObject(holdAnchor, WatchCameraDoomedKind.HoldAnchor, "hold-ended-root-not-spawned");
                         watchedOverlapCycleIndex = -1;
                         watchNoTargetFrames = 0;
                         ParsekLog.Info("CameraFollow",
@@ -3613,6 +3607,7 @@ namespace Parsek
                     && primary != null && primary.ghost != null)
                 {
                     TryRetargetWatchCameraPreservingState(primary);
+                    DestroyOverlapCameraAnchor("hold-ended-primary");
                     watchedOverlapCycleIndex = primary.loopCycleIndex;
                     watchNoTargetFrames = 0;
                     ParsekLog.Info("CameraFollow",
@@ -3622,7 +3617,9 @@ namespace Parsek
                 else
                 {
                     // No primary available yet -- set -1, let safety net below
-                    // exit watch mode if no ghost appears within a few frames
+                    // exit watch mode if no ghost appears within a few frames. The camera
+                    // leaves the hold anchor first.
+                    DestroyOverlapCameraAnchor("hold-ended-no-primary");
                     watchedOverlapCycleIndex = -1;
                     ParsekLog.Info("CameraFollow",
                         $"Overlap: hold ended, no primary ghost available \u2014 waiting for next spawn");
@@ -3753,11 +3750,14 @@ namespace Parsek
             Transform cameraParent = FlightCamera.fetch != null ? FlightCamera.fetch.transform.parent : null;
             if (keepCameraPlace && cameraParent != null)
                 position = cameraParent.position;
-            DestroyOverlapCameraAnchor();
+            // The new anchor takes the camera before the old one is destroyed, so the camera is
+            // never under an anchor at its destroy (a back-to-back hold re-places it).
+            GameObject previous = overlapCameraAnchor;
             overlapCameraAnchor = new UnityEngine.GameObject(anchorName);
             overlapCameraAnchor.transform.position = position;
             if (FlightCamera.fetch != null)
                 FlightCamera.fetch.SetTargetTransform(overlapCameraAnchor.transform);
+            DestroyCameraAnchorObject(previous, WatchCameraDoomedKind.HoldAnchor, "anchor-replaced");
         }
 
         private bool HasPendingOverlapBridgeRetarget()

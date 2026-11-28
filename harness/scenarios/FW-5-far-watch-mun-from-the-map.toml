@@ -105,6 +105,12 @@ required = [
   "\\[CameraDrone\\] drone body Mun -> Kerbin recordingBody=\\S+ match=\\S+ pid=[0-9]+",
   "\\[FarWatch\\] ghost crossed into another SOI from=Kerbin to=Mun rec=#[0-9]+ recordingBody=\\S+ shipBody=Mun",
   "\\[CameraDrone\\] cross-body frame cleared=\\S+ target=Mun",
+  # The hop is a jump of the follow TARGET (the looped arrival at a Mun that stands elsewhere
+  # now): kept out of maxDevM and the drone-to-ghost sample skipped for two frames, then the
+  # first sample after the window under the lane's 10 km bound (flight 2026-11-28_1725 read
+  # ghostDevM=236802.4 with no such window; fixed on branch far-watch-fix2, not re-flown).
+  "\\[CameraDrone\\] drone follow target jumped kind=SoiHop droneMoveM=[0-9.]+ targetJumpM=n/a drawnToTargetM=\\S+ body=Mun rec=#[0-9]+ ",
+  "\\[FarWatch\\] ghost deviation after the follow target jump kind=SoiHop devM=[0-9]{1,4}\\.[0-9] ",
   "\\[CameraDrone\\] drone body Kerbin -> Mun recordingBody=\\S+ match=\\S+ pid=[0-9]+",
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[CameraDrone\\] cross-body frame after: from=Kerbin fromInverseRotation=False to=Mun toInverseRotation=\\S+ dominant=Mun ",

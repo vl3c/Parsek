@@ -5,8 +5,8 @@ id = "FW-11-far-watch-node-return-ship-recording"
 # OWN RECORDING RUNS ON THROUGH THE WATCH AS THE SAME RECORDING.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
-# 7.1 step 5 / 7.2 step 4 / 7.4 / 8.5 / 13 #19 / 13 #22 / 13 #27 / 17.4). NEVER FLOWN (tag
-# `pending-flight`): every token below is read from the code, none from a flight.
+# 7.1 step 5 / 7.2 step 4 / 7.4 / 8.5 / 13 #19 / 13 #22 / 13 #27 / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_1727` PASS (maxGhostDevM 0.8, DLL
+# built from far-watch-step4 602d183ce). Until it flew: every token below is read from the code, none from a flight.
 #
 # HOST AND GEOMETRY: FW-5's (TP-1's / V6M's) `mun-orbit-recorded`: the Kerbal X parked in
 # Mun orbit (the ship; an orbit clear of any atmosphere, so the ship-safety check allows a
@@ -71,9 +71,9 @@ id = "FW-11-far-watch-node-return-ship-recording"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch return point on a maneuver node, and the ship's recording through the watch, on FW-5's host mun-orbit-recorded: a fresh recording of the Kerbal X in Mun orbit, a zero delta-v node 400 s ahead, a direct far start on the looped transfer ghost inside the Mun SOI; the warp ends at the node minus 180 s with the forced-return message, the hand-back resumes the same recording on the next attitude change, and the commit adds exactly one recording. Never flown (tag pending-flight)."
+description = "Far watch return point on a maneuver node, and the ship's recording through the watch, on FW-5's host mun-orbit-recorded: a fresh recording of the Kerbal X in Mun orbit, a zero delta-v node 400 s ahead, a direct far start on the looped transfer ghost inside the Mun SOI; the warp ends at the node minus 180 s with the forced-return message, the hand-back resumes the same recording on the next attitude change, and the commit adds exactly one recording. LIVE-PROVEN 2026-11-28 (2026-11-28_1727)."
 instanceProfile = "stock-minimal"
-tags = ["FW-11", "far-watch", "loop-playback", "warp", "recorder", "mun", "pending-flight"]
+tags = ["FW-11", "far-watch", "loop-playback", "warp", "recorder", "mun", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-orbit-recorded"

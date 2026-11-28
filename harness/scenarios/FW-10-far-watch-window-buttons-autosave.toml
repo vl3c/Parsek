@@ -5,7 +5,8 @@ id = "FW-10-far-watch-window-buttons-autosave"
 # STOCK'S OWN AUTOSAVE WHILE THE DRONE EXISTS WRITES A SAVE THAT LOADS ONTO THE SHIP.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
-# 12.2 / 13 #14 / 13 #23 / 9.1 / 9.2 / 17.4). NEVER FLOWN (tag `pending-flight`): every
+# 12.2 / 13 #14 / 13 #23 / 9.1 / 9.2 / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_1726` PASS (maxGhostDevM 8.0, DLL
+# built from far-watch-step4 602d183ce). Until it flew: every
 # token below is read from the code, none from a flight.
 #
 # HOST AND GEOMETRY: FW-2's (W1's) `kerbin-splashdown-recorded`, verbatim: the B4 pod
@@ -66,9 +67,9 @@ id = "FW-10-far-watch-window-buttons-autosave"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch from the window buttons on FW-2's host kerbin-splashdown-recorded: the Recordings W, the Timeline W and the Missions Watch, each read and pressed through its own button logic on the coast member 1,069.7 km from the landed pod, start the far watch directly; stock's autosave, restarted during a watch, writes persistent.sfs with the drone stripped, and its load focuses the pod with no drone. Never flown (tag pending-flight)."
+description = "Far watch from the window buttons on FW-2's host kerbin-splashdown-recorded: the Recordings W, the Timeline W and the Missions Watch, each read and pressed through its own button logic on the coast member 1,069.7 km from the landed pod, start the far watch directly; stock's autosave, restarted during a watch, writes persistent.sfs with the drone stripped, and its load focuses the pod with no drone. LIVE-PROVEN 2026-11-28 (2026-11-28_1726)."
 instanceProfile = "stock-minimal"
-tags = ["FW-10", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "pending-flight"]
+tags = ["FW-10", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"

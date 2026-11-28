@@ -119,6 +119,10 @@ required = [
   # The far watch's decision after the hold (design 13 #31, branch far-watch-gaps): no copy
   # of the mission flies yet on this host (one Kerbin day between launches), so it hands back.
   "(?s)camera holding at explosion for #[0-9]+.*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  # The hold anchor is destroyed only after the camera left it for the drone (flight
+  # 2026-11-28_1736 lost the camera here: the anchor went with the camera under it; fixed on
+  # branch far-watch-fix2, not re-flown).
+  "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekOverlapCameraAnchor' target=ActiveVessel watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
   "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
@@ -141,6 +145,9 @@ forbidden = [
   "maxGhostDevM=[0-9]{5,}",
   "ghostDevM=[0-9]{5,}",
   "timejump refused reason=backward-jump",
+  "FlightCamera.fetch is null during far watch",
+  "stillUnder=True",
+  "ForceSetActiveVessel threw",
 ]
 
 [runtime]

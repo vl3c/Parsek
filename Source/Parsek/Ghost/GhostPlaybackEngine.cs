@@ -357,6 +357,15 @@ namespace Parsek
         internal event Action<CameraActionEvent> OnLoopCameraAction;
         internal event Action<CameraActionEvent> OnOverlapCameraAction;
 
+        /// <summary>
+        /// Raised just before a ghost's root GameObject is destroyed, on every path (a slot
+        /// destroy, an overlap copy's end, a visual unload or rebuild, the engine teardown), so the
+        /// host can move the flight camera off a hierarchy it would be destroyed with: stock parents
+        /// the camera pivot under a Transform target and gives that mode no destroy rescue. A
+        /// subscriber's throw is caught and logged, so the destroy always completes.
+        /// </summary>
+        internal event Action<GhostPlaybackState> OnGhostObjectDestroying;
+
         #endregion
 
         // The literal `engine-frame-iter` token must appear in the rendered

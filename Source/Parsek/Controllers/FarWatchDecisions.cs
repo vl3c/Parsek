@@ -338,6 +338,55 @@ namespace Parsek
             return worldObtVelFrom + (fromFrameVelZup - toFrameVelZup).xzy;
         }
 
+        /// <summary>The fixed part of the follow-target jump threshold (metres).</summary>
+        internal const double FollowTargetJumpBaseMeters = 1000.0;
+
+        /// <summary>
+        /// The acceleration a ghost can show between two follow ticks without reading as a jump
+        /// (m/s^2): well above any engine or surface gravity a recording carries.
+        /// </summary>
+        internal const double FollowTargetJumpAccelBound = 100.0;
+
+        /// <summary>
+        /// Rendered frames after a jump write in which the drone-to-ghost sample is skipped: the
+        /// drone is written in the physics tick and the ghost placed in the frame update, so for
+        /// up to a frame the two can stand on opposite sides of the same teleport.
+        /// </summary>
+        internal const int FollowJumpSampleSkipFrames = 2;
+
+        /// <summary>
+        /// How far this tick's follow target lies from where the last tick's target and velocity put
+        /// it (constant velocity over <paramref name="dt"/>). Positions are body-relative, so a
+        /// floating-origin shift does not count. Pure.
+        /// </summary>
+        internal static double FollowTargetJumpMeters(Vector3d r, Vector3d prevR, Vector3d prevVelocity, double dt)
+        {
+            if (double.IsNaN(dt) || double.IsInfinity(dt) || dt <= 0.0)
+                return 0.0;
+            return (r - (prevR + prevVelocity * dt)).magnitude;
+        }
+
+        /// <summary>
+        /// Whether the follow target teleported between two ticks: a playback discontinuity in the
+        /// ghost itself, such as a looped transfer's arrival at a moon that stands elsewhere now.
+        /// The threshold grows with the tick's game time so a curving orbit at high warp is never a
+        /// jump. Pure.
+        /// </summary>
+        internal static bool IsFollowTargetJump(double jumpMeters, double dt)
+        {
+            if (double.IsNaN(jumpMeters) || double.IsInfinity(jumpMeters))
+                return false;
+            double safeDt = double.IsNaN(dt) || double.IsInfinity(dt) || dt < 0.0 ? 0.0 : dt;
+            double threshold = FollowTargetJumpBaseMeters + 0.5 * FollowTargetJumpAccelBound * safeDt * safeDt;
+            return jumpMeters > threshold;
+        }
+
+        /// <summary>Whether a drone-to-ghost sample in <paramref name="frame"/> falls in a jump's skip window. Pure.</summary>
+        internal static bool InFollowJumpSampleWindow(int frame, int skipUntilFrame)
+        {
+            return skipUntilFrame >= 0 && frame <= skipUntilFrame;
+        }
+
         /// <summary>The gee window is restarted when the ghost's body changes (an unknown previous body never restarts it).</summary>
         internal static bool ShouldRestartGeeWindow(string previousBody, string body)
         {

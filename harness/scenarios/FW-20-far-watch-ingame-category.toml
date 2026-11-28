@@ -4,7 +4,8 @@ id = "FW-20-far-watch-ingame-category"
 # FAR WATCH: THE `FarWatch` IN-GAME CATEGORY ON WL-1'S HOST, PAST THE 300 KM LINE.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-ingame`, from `far-watch-step4`; design
-# `docs/dev/design-far-watch.md` 17.3). NEVER FLOWN (tag `pending-flight`). A separate id
+# `docs/dev/design-far-watch.md` 17.3). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_1742` PASS (maxGhostDevM 1.0, BATCH_COMPLETE total=10 passed=8 failed=0 skipped=2, DLL
+# built from far-watch-step4 602d183ce). A separate id
 # (FW-20, not a step added to FW-9) so the FW lane edits on branch `far-watch-lanes`
 # (FW-10 on) and FW-9's own contract stay untouched.
 #
@@ -25,8 +26,9 @@ id = "FW-20-far-watch-ingame-category"
 # EXPECTED SKIP on this host: TerrainUnderGhost (no far landed ghost). WarpFollowsGhost's
 # LOW branch (a far ghost in an atmosphere) and a landed ghost's terrain need a Mun or
 # aircraft host (FW-6's `mun-landing` geometry is the candidate once that lane flies).
-# The split is therefore regexed (`passed=[1-9][0-9]*`, `skipped=[0-9]+`) and `total=`
-# literal until the first flight measures it.
+# MEASURED by the first flight (`2026-11-28_1742`): passed=8 skipped=2, the skips
+# TerrainUnderGhost (as expected) and CameraNetMovesOffUnownedGhost (its own skip
+# precondition on this host, not read further), so the tally is pinned whole.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-9's host and prefix, minus the near watch.
@@ -39,9 +41,9 @@ id = "FW-20-far-watch-ingame-category"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "The FarWatch in-game category on WL-1's host refly-a-recorded with the Kerbal X ascent ghost past 300 km: drone focus and hand-back, the hold, no presence, the save strip, the camera net and retire, warp and navball while following, and the contract fences. Never flown (tag pending-flight)."
+description = "The FarWatch in-game category on WL-1's host refly-a-recorded with the Kerbal X ascent ghost past 300 km: drone focus and hand-back, the hold, no presence, the save strip, the camera net and retire, warp and navball while following, and the contract fences. LIVE-PROVEN 2026-11-28 (2026-11-28_1742)."
 instanceProfile = "stock-minimal"
-tags = ["FW-20", "far-watch", "ingame-batch", "loop-playback", "kerbin", "pending-flight"]
+tags = ["FW-20", "far-watch", "ingame-batch", "loop-playback", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
@@ -72,7 +74,7 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   "startloopplayback initiated:",
-  "BATCH_COMPLETE v1 total=10 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FarWatch scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=10 passed=8 failed=0 skipped=2 category=FarWatch scene=FLIGHT",
   # The drone was built and given focus, and the targeting refusal fired on it.
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "\\[CameraDrone\\] refused SetVesselTarget for the far-watch camera drone pid=[0-9]+",

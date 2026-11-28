@@ -1258,6 +1258,7 @@ namespace Parsek
             GhostRenderTrace.ExpectedAttitudeSource = Positioner.TryResolveRecordedAttitudeForTrace;
             engine.OnLoopCameraAction += watchMode.HandleLoopCameraAction;
             engine.OnOverlapCameraAction += watchMode.HandleOverlapCameraAction;
+            engine.OnGhostObjectDestroying += watchMode.HandleGhostObjectDestroying;
             engine.ResolveWatchedBranchContinuation = watchMode.FindWatchedBranchContinuation;
             engine.IsWatchedGhostStateResolver = (recordingIndex, state) =>
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
@@ -1652,6 +1653,7 @@ namespace Parsek
             {
                 engine.OnLoopCameraAction -= watchMode.HandleLoopCameraAction;
                 engine.OnOverlapCameraAction -= watchMode.HandleOverlapCameraAction;
+                engine.OnGhostObjectDestroying -= watchMode.HandleGhostObjectDestroying;
             }
 
             // Clean up engine + policy (engine.Dispose calls DestroyAllGhosts internally)

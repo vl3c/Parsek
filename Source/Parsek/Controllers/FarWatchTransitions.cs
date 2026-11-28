@@ -28,6 +28,8 @@ namespace Parsek
         ShipLost,
         HandbackSwitched,
         ShipNeverLoaded,
+        /// <summary>The hand-back switch to the ship failed after its one retry, or the camera is lost (7.6).</summary>
+        HandbackSwitchFailed,
         TeardownComplete,
         AbortToTeardown,
         AbortResolved,
@@ -83,6 +85,17 @@ namespace Parsek
         /// <summary>The drone is active and no ship can take over: keep the watch and its ids
         /// (a live drone with no identity would be saved and flown as an ordinary vessel).</summary>
         KeepUntilGone,
+    }
+
+    /// <summary>The hand-back switch to the ship (design 7.2 step 3, 7.6).</summary>
+    internal enum FarWatchHandbackSwitchStep
+    {
+        /// <summary>Call ForceSetActiveVessel(ship).</summary>
+        Attempt,
+        /// <summary>The switch failed once: wait the settle frames again and try once more.</summary>
+        Retry,
+        /// <summary>No more attempts: the watch ends in Aborted and waits for the scene exit.</summary>
+        Abort,
     }
 
     /// <summary>What a follow tick does with watch mode's current target (see DecideFollowRekey).</summary>
@@ -173,6 +186,7 @@ namespace Parsek
                 case FarWatchState.HandoverBack:
                     if (trigger == FarWatchTrigger.HandbackSwitched) { to = FarWatchState.Teardown; return true; }
                     if (trigger == FarWatchTrigger.ShipNeverLoaded
+                        || trigger == FarWatchTrigger.HandbackSwitchFailed
                         || trigger == FarWatchTrigger.DroneLost
                         || trigger == FarWatchTrigger.ShipLost) { to = FarWatchState.Aborted; return true; }
                     return false;
@@ -185,6 +199,41 @@ namespace Parsek
                     return false;
             }
             return false;
+        }
+
+        /// <summary>The first frame of a stack trace, trimmed, or "(no stack)". Pure.</summary>
+        internal static string FirstStackFrame(string stackTrace)
+        {
+            if (string.IsNullOrEmpty(stackTrace))
+                return "(no stack)";
+            string[] lines = stackTrace.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length > 0)
+                    return line;
+            }
+            return "(no stack)";
+        }
+
+        /// <summary>
+        /// Before the hand-back switch: with the flight camera lost the switch cannot succeed
+        /// (stock's <c>Vessel.MakeInactive</c> reads the camera and throws), so it is not tried
+        /// (7.6, the controller stops every call that touches the camera). Pure.
+        /// </summary>
+        internal static FarWatchHandbackSwitchStep DecideBeforeHandbackSwitch(bool cameraLost)
+        {
+            return cameraLost ? FarWatchHandbackSwitchStep.Abort : FarWatchHandbackSwitchStep.Attempt;
+        }
+
+        /// <summary>
+        /// After a hand-back switch that returned false or threw: one retry after the settle
+        /// frames, the same once-only rule as the placement retry of a ship that never loads
+        /// (<c>handbackRetried</c>, 7.6), then Aborted. A lost camera aborts at once. Pure.
+        /// </summary>
+        internal static FarWatchHandbackSwitchStep DecideAfterFailedHandbackSwitch(bool cameraLost, bool alreadyRetried)
+        {
+            return cameraLost || alreadyRetried ? FarWatchHandbackSwitchStep.Abort : FarWatchHandbackSwitchStep.Retry;
         }
 
         /// <summary>
@@ -358,6 +407,45 @@ namespace Parsek
                 "ship recording at the {0} recId={1} tracked={2} shipPid={3}",
                 moment ?? "(none)", string.IsNullOrEmpty(recordingId) ? "none" : recordingId,
                 string.IsNullOrEmpty(tracked) ? "none" : tracked, shipPid);
+        }
+
+        /// <summary>
+        /// The follow-target jump counts appended to the tick summary and the per-watch deviation
+        /// line (16.2): jumps written, and drone-to-ghost samples skipped in the frames after one.
+        /// Appended at the end so the existing lane patterns keep matching.
+        /// </summary>
+        internal static string FormatFollowJumpSuffix(int followJumps, int jumpSkips)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                " followJumps={0} jumpSkips={1}", followJumps, jumpSkips);
+        }
+
+        /// <summary>A written follow-target jump (Info, CameraDrone; 16.2).</summary>
+        internal static string FormatFollowTargetJumpLine(
+            string kind, double droneMoveMeters, double targetJumpMeters, double drawnToTargetMeters,
+            string bodyName, int recordingIndex, int jumpNumber, int skipFrames)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "drone follow target jumped kind={0} droneMoveM={1} targetJumpM={2} drawnToTargetM={3} body={4} rec=#{5} jump={6}; kept out of maxDevM, ghost samples skipped for {7} frames",
+                kind ?? "(none)", FormatMetersOrNa(droneMoveMeters), FormatMetersOrNa(targetJumpMeters),
+                FormatMetersOrNa(drawnToTargetMeters), bodyName ?? "(none)", recordingIndex, jumpNumber,
+                skipFrames);
+        }
+
+        /// <summary>The first drone-to-ghost sample after a jump's skip window (Info, FarWatch; 16.2).</summary>
+        internal static string FormatPostJumpSampleLine(
+            string kind, double devMeters, double windowMaxMeters, int jumpSkips, int recordingIndex)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ghost deviation after the follow target jump kind={0} devM={1} windowMaxDevM={2} jumpSkips={3} rec=#{4}",
+                kind ?? "(none)", FormatMetersOrNa(devMeters), FormatMetersOrNa(windowMaxMeters), jumpSkips,
+                recordingIndex);
+        }
+
+        private static string FormatMetersOrNa(double meters)
+        {
+            return double.IsNaN(meters) || double.IsInfinity(meters)
+                ? "n/a" : meters.ToString("F1", CultureInfo.InvariantCulture);
         }
 
         /// <summary>The per-watch drone-to-ghost line at the end of a watch (Info, 16.2).</summary>

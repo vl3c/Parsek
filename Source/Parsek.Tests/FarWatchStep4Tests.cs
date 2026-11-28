@@ -399,7 +399,7 @@ namespace Parsek.Tests
             Assert.Contains("vObt = vDiff + frameRfrm;", body);
             Assert.Contains("lastVDiff = vObt - frameRfrm;", body);
             Assert.DoesNotContain("vDiff + rfrm", body);
-            Assert.Contains("if (!jump && dev > winMaxDev) winMaxDev = dev;", body);
+            Assert.Contains("if (!jump && !targetMoved && dev > winMaxDev) winMaxDev = dev;", body);
             Assert.Contains("CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude)", body);
             Assert.Contains("FarWatchDecisions.IsCrossBodyWrite(before != null ? before.bodyName : null, body.bodyName)",
                 Read("Controllers/CameraDrone.cs"));

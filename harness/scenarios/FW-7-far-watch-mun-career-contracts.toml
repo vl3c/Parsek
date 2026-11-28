@@ -15,7 +15,8 @@ id = "FW-7-far-watch-mun-career-contracts"
 # contract that targets the Mun); that fixture is owed (todo FAR-WATCH-FENCE-PROOF-FIXTURE).
 #
 # AUTHORED 2026-11-28 (branch `far-watch-step4`, design `docs/dev/design-far-watch.md`
-# 10 / 17.4 row FW-7). NEVER FLOWN (tag `pending-flight`): every token below is read from
+# 10 / 17.4 row FW-7). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_1744` PASS (maxGhostDevM 2.6, DLL
+# built from far-watch-step4 602d183ce). Until it flew: every token below is read from
 # the code or the fixture, none from a flight. The epochs are COMPUTED, not measured.
 #
 # HOST AND GEOMETRY: CS-6b's `cs-career-mun2` (Career, SPACECENTER, UT 119603.01; six
@@ -60,9 +61,9 @@ id = "FW-7-far-watch-mun-career-contracts"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Smoke test (proves no fence: nothing at the Mun is due on this host). Far watch step 4 on CS-6b's career host cs-career-mun2: a Jumping Flea launched unrecorded follows the looped CS Mun Flyby ghost inside the Mun SOI; with six Active contracts and the drone at the Mun, no milestone, contract parameter or Rendezvous is paid and no far-watch fence has to act. NEVER FLOWN (tag pending-flight); the epochs are computed from the fixture."
+description = "Smoke test (proves no fence: nothing at the Mun is due on this host). Far watch step 4 on CS-6b's career host cs-career-mun2: a Jumping Flea launched unrecorded follows the looped CS Mun Flyby ghost inside the Mun SOI; with six Active contracts and the drone at the Mun, no milestone, contract parameter or Rendezvous is paid and no far-watch fence has to act. LIVE-PROVEN 2026-11-28 (2026-11-28_1744); the epochs are computed from the fixture."
 instanceProfile = "stock-tree"
-tags = ["FW-7", "far-watch", "career", "contracts", "loop-playback", "watch-mode", "mun", "editor", "pending-flight"]
+tags = ["FW-7", "far-watch", "career", "contracts", "loop-playback", "watch-mode", "mun", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun2"

@@ -7,9 +7,26 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 # 8.4 / 13 #28 / 17.4). NEVER FLOWN (tag `pending-flight`): every token below is read from
 # the code, none from a flight.
 #
-# HOST AND GEOMETRY: `refly-a-recorded` with NO loop (the fixture's missions carry
-# `loopPlayback = False`): the save's own clock (UT 700) inside the Kerbal X tree's first
-# playback, so the ghosts play at their recorded UT. The pod tip
+# HOST GAP (flight 2026-11-28_1741, INVALID: `farwatch rejected reason=ghost-not-resolvable`
+# at UT 710): NO COMMITTED HOST CAN FLY THIS LANE AS WRITTEN. A plain (not looped) committed
+# recording draws a ghost only once it is in replay scope (BUG-B, `PlaybackScopeTracker`):
+# the live playhead must have been seen at or before its activation start (a rewind or a load
+# to before it), or the save must carry the latch (`PLAYBACK_REPLAY_SCOPE` / `inScope`, written
+# by a save taken while it replays). `refly-a-recorded` loads at UT 700, past the pod tip's
+# start 191.04, with no latch node, so `ParsekFlightPlaybackHost` resolves
+# `HistoricalNotReplayed`, the engine skips the index, no ghost state exists, and the entry's
+# `GhostResolvable` (`ParsekFlight.BuildFarWatchEntryInputs`) is false. A scan of every
+# fixture under `fixtures/saves/` finds none with a plain recording longer than 600 s that
+# starts after the save's UT or carries the latch. The smallest change that makes the lane
+# flyable is a derived fixture: `refly-a-recorded` plus the one latch node
+# `PLAYBACK_REPLAY_SCOPE { inScope = 8da7c2c2a6d84505b4bc121fdb9f528f }` in the PARSEK node
+# (the shape a save written while that recording replays carries, owner ruling 2026-11-01),
+# built by a script and asserted byte-identical like `career-earned-pad`. Until it exists the
+# steps below would refuse at the start again; the lane stays `pending-flight` and is not run.
+#
+# HOST AND GEOMETRY (as authored, waiting on that fixture): `refly-a-recorded` with NO loop
+# (the fixture's missions carry `loopPlayback = False`): the save's own clock (UT 700) inside
+# the Kerbal X tree's first playback. The pod tip
 # 8da7c2c2a6d84505b4bc121fdb9f528f (UT [191.04, 2348.55], Destroyed) is on its coast at UT
 # 700, past 300 km from the Jumping Flea on the pad (computed from its points), so
 # `FarWatch op=start rec=8da7c2c2...` is a direct far start on the ship's body. It enters
@@ -45,7 +62,7 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch on a plain (not looped) playback on refly-a-recorded: a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Never flown (tag pending-flight)."
+description = "Blocked on a host: no committed fixture has a plain recording in replay scope (flight 2026-11-28_1741 INVALID ghost-not-resolvable). Far watch on a plain (not looped) playback on refly-a-recorded: a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Never flown (tag pending-flight)."
 instanceProfile = "stock-minimal"
 tags = ["FW-15", "far-watch", "watch-mode", "warp", "kerbin", "pending-flight"]
 

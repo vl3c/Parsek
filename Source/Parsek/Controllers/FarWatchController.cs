@@ -70,6 +70,8 @@ namespace Parsek
         private int framesInState;
         private int shipLoadedFrames;
         private bool handbackRetried;
+        // The hand-back switch's own once-only retry (7.6), apart from the placement retry above.
+        private bool handbackSwitchRetried;
         private int recorderWaitUpdates;
 
         // Follow history (body-relative position at the previous tick).
@@ -82,6 +84,9 @@ namespace Parsek
         private bool followSampled;
         // True until the watch's (or a re-key's) first follow write, which moves the drone to the ghost.
         private bool followJumpPending;
+        // True while lastVDiff came from a finite difference at one body (not a seed, a carry
+        // across an SOI hop or a stale value after a re-key): only then can a target jump be read.
+        private bool followVelocityFromDifference;
         private string lastBodyMatchKey;
         private int invalidStreak;
 
@@ -119,6 +124,15 @@ namespace Parsek
         private double ghostDevMax;
         private int ghostDevSamples, ghostDevSkips;
         private bool droneFollowWritten;
+        // A follow-target jump (an SOI hop or a same-body teleport of the target): the written
+        // jump is kept out of maxDevM and the drone-to-ghost sample is skipped for a few rendered
+        // frames after it (the drawn ghost and the written drone can sit a frame apart across the
+        // jump); counted and reported, never silently dropped.
+        private int ghostDevSkipUntilFrame = -1;
+        private int followJumps, ghostDevJumpSkips;
+        private double ghostDevJumpWindowMax;
+        private bool postJumpSamplePending;
+        private string lastFollowJumpKind;
 
         // Admission (8.1 / 8.2): the last verdict, the cached one the greyed controls poll, and the
         // baseline the in-watch re-check compares against (8.4).
@@ -618,6 +632,7 @@ namespace Parsek
             framesInState = 0;
             shipLoadedFrames = 0;
             handbackRetried = false;
+            handbackSwitchRetried = false;
             recorderWaitUpdates = 0;
             prevUT = double.NaN;
             prevBody = null;
@@ -629,6 +644,13 @@ namespace Parsek
             ghostDevMax = 0.0;
             ghostDevSamples = 0;
             ghostDevSkips = 0;
+            followVelocityFromDifference = false;
+            ghostDevSkipUntilFrame = -1;
+            followJumps = 0;
+            ghostDevJumpSkips = 0;
+            ghostDevJumpWindowMax = 0.0;
+            postJumpSamplePending = false;
+            lastFollowJumpKind = null;
             lastBodyMatchKey = null;
             winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = 0;
             winMaxDev = 0.0;
@@ -843,14 +865,46 @@ namespace Parsek
             shipLoadedFrames++;
             if (shipLoadedFrames < ShipLoadedSettleFrames)
                 return;
-            if (!ForceSwitch(ship, "ship"))
+            if (FarWatchTransitions.DecideBeforeHandbackSwitch(cameraLost) == FarWatchHandbackSwitchStep.Abort)
+            {
+                AbortHandbackSwitch("camera-lost", FarWatchEndReason.CameraLost);
                 return;
+            }
+            if (!ForceSwitch(ship, "ship"))
+            {
+                FarWatchHandbackSwitchStep step = FarWatchTransitions.DecideAfterFailedHandbackSwitch(cameraLost, handbackSwitchRetried);
+                if (step == FarWatchHandbackSwitchStep.Retry)
+                {
+                    handbackSwitchRetried = true;
+                    shipLoadedFrames = 0;
+                    ParsekLog.Warn(Tag, string.Format(ic,
+                        "hand-back switch to the ship failed; retrying once after {0} settle frames shipPid={1}",
+                        ShipLoadedSettleFrames, ship.persistentId));
+                    return;
+                }
+                AbortHandbackSwitch(cameraLost ? "camera-lost" : "switch-failed-after-retry",
+                    cameraLost ? FarWatchEndReason.CameraLost : FarWatchEndReason.SwitchFailed);
+                return;
+            }
             Transition(FarWatchTrigger.HandbackSwitched, endReason);
             RestoreShipCamera();
             teardownWaitTerrain = FarWatchReturnChecks.TeardownWaitsForTerrain(ship.Landed, ship.Splashed);
             terrainReadyTicks = 0;
             teardownTicks = 0;
             DestroyDrone("hand-back");
+        }
+
+        /// <summary>
+        /// The hand-back cannot give the ship focus: the watch ends in Aborted, holds the drone
+        /// packed and waits for the scene exit (7.6), never retrying the switch again.
+        /// </summary>
+        private void AbortHandbackSwitch(string why, FarWatchEndReason reason)
+        {
+            ParsekLog.Error(Tag, string.Format(ic,
+                "hand-back switch abandoned reason={0} retried={1} cameraLost={2} shipPid={3}; the watch ends in Aborted",
+                why, handbackSwitchRetried, cameraLost, ship != null ? ship.persistentId : 0u));
+            Transition(FarWatchTrigger.HandbackSwitchFailed, reason);
+            ResolveAbort();
         }
 
         private bool ForceSwitch(Vessel target, string role)
@@ -871,7 +925,8 @@ namespace Parsek
                 }
                 catch (Exception ex)
                 {
-                    ParsekLog.Error(Tag, "ForceSetActiveVessel threw " + ex.GetType().Name + ": " + ex.Message);
+                    ParsekLog.Error(Tag, "ForceSetActiveVessel threw " + ex.GetType().Name + ": " + ex.Message
+                        + " at " + FarWatchTransitions.FirstStackFrame(ex.StackTrace));
                 }
                 finally
                 {
@@ -924,7 +979,8 @@ namespace Parsek
             ParsekLog.VerboseRateLimited(DroneTag, "far-watch-tick",
                 FarWatchTransitions.FormatTickSummary(
                     winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals,
-                    ghostDevMax, ghostDevSamples, ghostDevSkips),
+                    ghostDevMax, ghostDevSamples, ghostDevSkips)
+                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips),
                 TickSummaryIntervalSeconds);
         }
 
@@ -1106,6 +1162,21 @@ namespace Parsek
                 ghostDevSkips++;
                 return;
             }
+            if (FarWatchDecisions.InFollowJumpSampleWindow(ReadFrameCountCore(), ghostDevSkipUntilFrame))
+            {
+                ghostDevJumpSkips++;
+                if (dev > ghostDevJumpWindowMax)
+                    ghostDevJumpWindowMax = dev;
+                return;
+            }
+            if (postJumpSamplePending)
+            {
+                // The first sample after the window: what the bound reads from here on. A real
+                // follow error after the jump shows here and in every later sample.
+                postJumpSamplePending = false;
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatPostJumpSampleLine(
+                    lastFollowJumpKind, dev, ghostDevJumpWindowMax, ghostDevJumpSkips, ghostIndex));
+            }
             ghostDevSamples++;
             if (dev > ghostDevMax)
                 ghostDevMax = dev;
@@ -1172,6 +1243,7 @@ namespace Parsek
                 prevR = r;
                 prevUT = ut;
                 prevBody = body;
+                followVelocityFromDifference = false;
                 winSkips++;
                 string droneBody = drone.orbit != null && drone.orbit.referenceBody != null
                     ? drone.orbit.referenceBody.bodyName : null;
@@ -1189,7 +1261,19 @@ namespace Parsek
             CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;
             Vector3d frameRfrm = FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r);
             Vector3d vObt;
-            if (prevBody != null && prevBody != body)
+            bool soiHop = prevBody != null && prevBody != body;
+            bool canDifference = prevBody == body && !double.IsNaN(prevUT) && ut > prevUT;
+            double targetJumpM = 0.0;
+            bool targetJump = false;
+            if (canDifference && followVelocityFromDifference && !followJumpPending)
+            {
+                // The target moved farther than the last velocity and an acceleration bound
+                // allow: a teleport of the playback position (a section seam, a loop shift). The
+                // last velocity is carried so the drone does not take the teleport as speed.
+                targetJumpM = FarWatchDecisions.FollowTargetJumpMeters(r, prevR, lastVDiff, ut - prevUT);
+                targetJump = FarWatchDecisions.IsFollowTargetJump(targetJumpM, ut - prevUT);
+            }
+            if (soiHop)
             {
                 // The ghost hopped SOI this tick: its two positions are relative to different
                 // bodies, so the last inertial velocity is carried across the way stock carries a
@@ -1205,10 +1289,19 @@ namespace Parsek
             else
             {
                 Vector3d vDiff = lastVDiff;
-                if (prevBody == body && !double.IsNaN(prevUT) && ut > prevUT)
+                if (canDifference && !targetJump)
+                {
                     vDiff = (r - prevR) / (ut - prevUT);
+                    followVelocityFromDifference = true;
+                }
+                else if (!targetJump)
+                {
+                    followVelocityFromDifference = false;
+                }
                 vObt = vDiff + frameRfrm;
             }
+            if (soiHop)
+                followVelocityFromDifference = false;
             lastVDiff = vObt - frameRfrm;
             lastVObt = vObt;
             prevR = r;
@@ -1253,7 +1346,10 @@ namespace Parsek
             // ship to the ghost by design: logged once, kept out of maxDevM, which is the follow
             // error from then on.
             bool jump = followJumpPending;
-            if (!jump && dev > winMaxDev) winMaxDev = dev;
+            // An SOI hop or a same-body teleport of the target is a jump of the TARGET, not a
+            // follow error: kept out of maxDevM like the first write, logged with its size.
+            bool targetMoved = !jump && (soiHop || targetJump);
+            if (!jump && !targetMoved && dev > winMaxDev) winMaxDev = dev;
             Quaternion? attitude = ChooseDroneAttitude(ghostDrawn, ghostRotation, index, followCycle);
             if (CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude))
             {
@@ -1265,12 +1361,37 @@ namespace Parsek
                         "drone first follow write at the ghost jumpM={0} body={1} rec=#{2}",
                         dev.ToString("F1", ic), body.bodyName, index));
                 }
+                if (targetMoved)
+                    NoteFollowTargetJump(soiHop ? "SoiHop" : "SameBody", dev, soiHop ? double.NaN : targetJumpM,
+                        body.bodyName, index, world);
                 droneFollowWritten = true;
                 if (attitude.HasValue)
                     LogAttitudeAgreement(attitude.Value, index);
                 if (pendingWatchEntryIndex >= 0)
                     pendingWatchEntryReady = true;
             }
+        }
+
+        /// <summary>
+        /// A written jump of the follow target (an SOI hop or a same-body teleport): logged with
+        /// the drone's move, the target's own jump and where the drawn ghost stood against the new
+        /// target when the tick ran, and opens the short sample window after it.
+        /// </summary>
+        private void NoteFollowTargetJump(string kind, double droneMoveM, double targetJumpM,
+            string bodyName, int index, Vector3d target)
+        {
+            followJumps++;
+            lastFollowJumpKind = kind;
+            ghostDevJumpWindowMax = 0.0;
+            postJumpSamplePending = true;
+            ghostDevSkipUntilFrame = ReadFrameCountCore() + FarWatchDecisions.FollowJumpSampleSkipFrames;
+            Vector3d drawn;
+            bool rendered;
+            double drawnToTargetM = host.TryGetWatchedGhostAnchorForFarWatch(out drawn, out rendered) && rendered
+                ? (drawn - target).magnitude : double.NaN;
+            ParsekLog.Info(DroneTag, FarWatchTransitions.FormatFollowTargetJumpLine(
+                kind, droneMoveM, targetJumpM, drawnToTargetM, bodyName, index, followJumps,
+                FarWatchDecisions.FollowJumpSampleSkipFrames));
         }
 
         /// <summary>The watched recording's own body at <paramref name="playbackUT"/> (6.3 step 2), or null.</summary>
@@ -1485,7 +1606,8 @@ namespace Parsek
             // Samples are taken only while Following, so the watch's deviation is complete here.
             if (followGhost)
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatGhostDeviationLine(
-                    ghostDevMax, ghostDevSamples, ghostDevSkips, ghostRecordingId));
+                    ghostDevMax, ghostDevSamples, ghostDevSkips, ghostRecordingId)
+                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips));
             followGhost = false;
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)

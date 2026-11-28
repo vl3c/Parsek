@@ -5,7 +5,8 @@ id = "FW-12-far-watch-alarm-return-and-jump"
 # THE SHIP BRINGS THE CAMERA BACK A MINUTE BEFORE IT.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
-# 8.5 / 12.2 / 13 #23 (alarm row) / 17.4). NEVER FLOWN (tag `pending-flight`): every token
+# 8.5 / 12.2 / 13 #23 (alarm row) / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_1730` PASS (maxGhostDevM 15.9, DLL
+# built from far-watch-step4 602d183ce). Until it flew: every token
 # below is read from the code, none from a flight.
 #
 # HOST AND GEOMETRY: FW-2's `kerbin-splashdown-recorded`, verbatim (FW-10's header): the B4
@@ -58,9 +59,9 @@ id = "FW-12-far-watch-alarm-return-and-jump"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch and the stock alarm clock on FW-2's host kerbin-splashdown-recorded: the alarm dialog's Jump to the landed pod during a far watch ends the watch first (reason SwitchRequested), and an alarm bound to the pod 400 s ahead ends the next watch under warp 60 s before it with the forced-return message. Never flown (tag pending-flight)."
+description = "Far watch and the stock alarm clock on FW-2's host kerbin-splashdown-recorded: the alarm dialog's Jump to the landed pod during a far watch ends the watch first (reason SwitchRequested), and an alarm bound to the pod 400 s ahead ends the next watch under warp 60 s before it with the forced-return message. LIVE-PROVEN 2026-11-28 (2026-11-28_1730)."
 instanceProfile = "stock-minimal"
-tags = ["FW-12", "far-watch", "loop-playback", "warp", "alarm", "kerbin", "pending-flight"]
+tags = ["FW-12", "far-watch", "loop-playback", "warp", "alarm", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"

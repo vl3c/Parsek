@@ -58,6 +58,9 @@ Not released yet.
 - **A far-watched ghost that ends as a real ship keeps the camera on it.** [ or ] brings you
   back; if your ship is lost, the camera goes to where it was. (FAR-WATCH-CAMERA-DRONE)
 - **In a far watch the navball shows the ghost's attitude, and W reaches the mission's newer copy.**
+- **A watched ghost that explodes no longer takes the flight camera with it.** The camera moves to
+  your ship or the view first, and a far watch that cannot hand back ends cleanly. (FW-14)
+- **A far watch crossing into a moon's SOI no longer reads the ghost's jump as drift.** (FW-5)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
   double-click puts it back. Its default spot no longer covers the time warp dial.

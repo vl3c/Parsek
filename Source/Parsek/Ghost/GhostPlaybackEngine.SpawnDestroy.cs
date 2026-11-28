@@ -522,9 +522,30 @@ namespace Parsek
             state.evaJetpackPlumeInfo = null;
 
             if (state.ghost != null)
+            {
+                RaiseGhostObjectDestroying(state);
                 UnityEngine.Object.Destroy(state.ghost);
+            }
 
             GhostPlaybackLogic.DestroyAllFakeCanopies(state);
+        }
+
+        /// <summary>The camera's last chance before a ghost object goes (see OnGhostObjectDestroying).</summary>
+        private void RaiseGhostObjectDestroying(GhostPlaybackState state)
+        {
+            var handler = OnGhostObjectDestroying;
+            if (handler == null)
+                return;
+            try
+            {
+                handler(state);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("Engine", "ghost-object-destroying-hook",
+                    $"Ghost object destroying hook threw for cycle={state.loopCycleIndex} " +
+                    $"({ex.GetType().Name}: {ex.Message}); the destroy goes on", 5.0);
+            }
         }
 
         private void DestroyGhostResourcesWithMetrics(GhostPlaybackState state, bool lingerParticleSystems = true)
