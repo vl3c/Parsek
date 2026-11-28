@@ -117,7 +117,8 @@ required = [
 forbidden = [
   "WatchCycle: no advance",
   "follow watch lost its watch-mode target",
-  "reason=WatchExit",
+  # The transition only: an ignored RequestEnd echo after the seam stop also names WatchExit.
+  "FarWatch transition from=[A-Za-z]+ to=[A-Za-z]+ reason=WatchExit",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
   "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
   "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
