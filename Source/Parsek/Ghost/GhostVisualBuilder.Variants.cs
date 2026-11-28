@@ -66,20 +66,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Name-only overload: the requested name is treated as a PART-level name, the common
-        /// stock save shape for a variant at index 0.
-        /// </summary>
-        internal static bool MatchVariantNode(
-            ConfigNode variantModuleConfig,
-            string requestedVariantName, bool variantFromSnapshot,
-            out ConfigNode selectedVariantNode, out string selectedVariantName,
-            out string resolutionPath)
-        {
-            return MatchVariantNode(variantModuleConfig, requestedVariantName, variantFromSnapshot,
-                false, out selectedVariantNode, out selectedVariantName, out resolutionPath);
-        }
-
-        /// <summary>
         /// Pure matching logic: given the variant MODULE config and a requested variant name,
         /// find the matching VARIANT node. Extracted for unit testability.
         /// </summary>
@@ -179,21 +165,11 @@ namespace Parsek
         /// Resolves the selected variant name from a snapshot PART ConfigNode.
         /// KSP stores variant info in two places:
         ///   1. Inside the MODULE node as "selectedVariant" or "currentVariant" (rare)
-        ///   2. At the PART level as "moduleVariantName" (common — where KSP actually
+        ///   2. At the PART level as "moduleVariantName" (common: where KSP actually
         ///      persists the selected variant in .craft / .sfs files)
-        /// Returns null if no variant name is found.
-        /// </summary>
-        internal static string ResolveVariantNameFromSnapshot(ConfigNode partNode)
-        {
-            bool fromModule;
-            return ResolveVariantNameFromSnapshot(partNode, out fromModule);
-        }
-
-        /// <summary>
-        /// As <see cref="ResolveVariantNameFromSnapshot(ConfigNode)"/>;
-        /// <paramref name="fromModule"/> is true when the name came from the MODULE node (stock
-        /// writes selectedVariant there only for a variant above index 0) rather than the
-        /// PART-level moduleVariantName.
+        /// Returns null if no variant name is found. <paramref name="fromModule"/> is true when
+        /// the name came from the MODULE node (stock writes selectedVariant there only for a
+        /// variant above index 0) rather than the PART-level moduleVariantName.
         /// </summary>
         internal static string ResolveVariantNameFromSnapshot(ConfigNode partNode, out bool fromModule)
         {

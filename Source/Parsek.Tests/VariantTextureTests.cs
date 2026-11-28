@@ -8,6 +8,24 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class VariantTextureTests : IDisposable
     {
+        // The requested name is a PART-level name here, the common stock save shape.
+        private static bool MatchVariantNode(
+            ConfigNode variantModuleConfig,
+            string requestedVariantName, bool variantFromSnapshot,
+            out ConfigNode selectedVariantNode, out string selectedVariantName,
+            out string resolutionPath)
+        {
+            return GhostVisualBuilder.MatchVariantNode(variantModuleConfig, requestedVariantName,
+                variantFromSnapshot, false, out selectedVariantNode, out selectedVariantName,
+                out resolutionPath);
+        }
+
+        private static string ResolveVariantNameFromSnapshot(ConfigNode partNode)
+        {
+            bool fromModule;
+            return GhostVisualBuilder.ResolveVariantNameFromSnapshot(partNode, out fromModule);
+        }
+
         private readonly List<string> logLines = new List<string>();
 
         public VariantTextureTests()
@@ -298,7 +316,7 @@ namespace Parsek.Tests
         {
             var config = BuildRockomax16VariantConfig();
 
-            bool result = GhostVisualBuilder.MatchVariantNode(
+            bool result = MatchVariantNode(
                 config, "Orange", variantFromSnapshot: true,
                 out ConfigNode node, out string name, out string path);
 
@@ -313,7 +331,7 @@ namespace Parsek.Tests
         {
             var config = BuildRockomax16VariantConfig();
 
-            bool result = GhostVisualBuilder.MatchVariantNode(
+            bool result = MatchVariantNode(
                 config, "orange", variantFromSnapshot: true,
                 out ConfigNode node, out string name, out string path);
 
@@ -329,7 +347,7 @@ namespace Parsek.Tests
             // variant display name) but no VARIANT node is named "Basic".
             var config = BuildRockomax16VariantConfig();
 
-            bool result = GhostVisualBuilder.MatchVariantNode(
+            bool result = MatchVariantNode(
                 config, "Basic", variantFromSnapshot: true,
                 out ConfigNode node, out string name, out string path);
 
@@ -345,7 +363,7 @@ namespace Parsek.Tests
             // When snapshot has no variant name, fall through to first VARIANT node.
             var config = BuildRockomax16VariantConfig();
 
-            bool result = GhostVisualBuilder.MatchVariantNode(
+            bool result = MatchVariantNode(
                 config, null, variantFromSnapshot: false,
                 out ConfigNode node, out string name, out string path);
 
@@ -367,7 +385,7 @@ namespace Parsek.Tests
             var white = module.AddNode("VARIANT");
             white.AddValue("name", "White");
 
-            bool result = GhostVisualBuilder.MatchVariantNode(
+            bool result = MatchVariantNode(
                 module, null, variantFromSnapshot: false,
                 out ConfigNode node, out string name, out string path);
 
@@ -384,7 +402,7 @@ namespace Parsek.Tests
             // less authoritative than snapshot.
             var config = BuildRockomax16VariantConfig();
 
-            bool result = GhostVisualBuilder.MatchVariantNode(
+            bool result = MatchVariantNode(
                 config, "SomeRuntimeName", variantFromSnapshot: false,
                 out ConfigNode node, out string name, out string path);
 
@@ -399,7 +417,7 @@ namespace Parsek.Tests
             var module = new ConfigNode("MODULE");
             module.AddValue("name", "ModulePartVariants");
 
-            bool result = GhostVisualBuilder.MatchVariantNode(
+            bool result = MatchVariantNode(
                 module, "Orange", variantFromSnapshot: true,
                 out ConfigNode node, out string name, out string path);
 
@@ -563,7 +581,7 @@ namespace Parsek.Tests
         [Fact]
         public void ResolveVariantNameFromSnapshot_NullNode_ReturnsNull()
         {
-            Assert.Null(GhostVisualBuilder.ResolveVariantNameFromSnapshot(null));
+            Assert.Null(ResolveVariantNameFromSnapshot(null));
         }
 
         [Fact]
@@ -577,7 +595,7 @@ namespace Parsek.Tests
             snapModule.AddValue("isEnabled", "True");
             // No selectedVariant inside MODULE
 
-            Assert.Equal("SingleBell", GhostVisualBuilder.ResolveVariantNameFromSnapshot(partNode));
+            Assert.Equal("SingleBell", ResolveVariantNameFromSnapshot(partNode));
         }
 
         [Fact]
@@ -590,7 +608,7 @@ namespace Parsek.Tests
             snapModule.AddValue("currentVariant", "FromModuleLevel");
 
             // MODULE-level should win over PART-level
-            Assert.Equal("FromModuleLevel", GhostVisualBuilder.ResolveVariantNameFromSnapshot(partNode));
+            Assert.Equal("FromModuleLevel", ResolveVariantNameFromSnapshot(partNode));
         }
 
         [Fact]
@@ -601,7 +619,7 @@ namespace Parsek.Tests
             snapModule.AddValue("name", "ModulePartVariants");
             snapModule.AddValue("isEnabled", "True");
 
-            Assert.Null(GhostVisualBuilder.ResolveVariantNameFromSnapshot(partNode));
+            Assert.Null(ResolveVariantNameFromSnapshot(partNode));
         }
 
         #endregion
