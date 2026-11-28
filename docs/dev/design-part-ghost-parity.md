@@ -4837,7 +4837,7 @@ Y1 replaces the sparks and the shell with stock's own effect, driven by the ghos
   (owner ruling "look correct first, perf later"), recordings made before the fix keeping the
   fairing, and the decoupler's debris ghost lacking the fairing it carried away.
 
-Y1 cap as built (2026-11-28, todo GHOST-REENTRY-FIRE-PERF; C# only, unit-tested, not flown).
+Y1 cap as built (2026-11-28, todo GHOST-REENTRY-FIRE-PERF; C# only; flown green 2026-11-28 run `2026-11-28_1853_PPS-20c-fire-cap`: 8 burning ghosts draw 4 sheaths and 4 glows, 8-ghost cost 0.87 to 0.93 ms).
 Owner ruling 2026-11-28 18:15, "Nearest 4, faint glow beyond": full fire on at most the 4 nearest
 burning ghosts within stock's fire range; every other burning ghost wears a cheap faint glow.
 - Range. Stock's own limit, already the gate: its FX camera's far clip,
