@@ -392,7 +392,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain("CelestialBody body = FlightGlobals.getMainBody(world);", body);
             int choose = body.IndexOf("FarWatchDecisions.ChooseFollowBodySource(", StringComparison.Ordinal);
             int r = body.IndexOf("Vector3d r = world - body.position;", StringComparison.Ordinal);
-            int write = body.IndexOf("CameraDrone.WriteState(drone, body, world, vObt, recordingBody)", StringComparison.Ordinal);
+            int write = body.IndexOf("CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude)", StringComparison.Ordinal);
             Assert.True(choose > 0 && r > choose && write > r);
             Assert.Contains("CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;", body);
             Assert.Contains("FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r)", body);
@@ -400,7 +400,7 @@ namespace Parsek.Tests
             Assert.Contains("lastVDiff = vObt - frameRfrm;", body);
             Assert.DoesNotContain("vDiff + rfrm", body);
             Assert.Contains("if (!jump && dev > winMaxDev) winMaxDev = dev;", body);
-            Assert.Contains("CameraDrone.WriteState(drone, body, world, vObt, recordingBody)", body);
+            Assert.Contains("CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude)", body);
             Assert.Contains("FarWatchDecisions.IsCrossBodyWrite(before != null ? before.bodyName : null, body.bodyName)",
                 Read("Controllers/CameraDrone.cs"));
         }

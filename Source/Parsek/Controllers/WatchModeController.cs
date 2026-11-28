@@ -1031,19 +1031,6 @@ namespace Parsek
             return ResolveWatchBodyDecisionAgainst(ReadWatchBodyDecision(index), bodyName).OnSameBody;
         }
 
-        /// <summary>
-        /// The ghost's body name by the same evidence as the same-body term, or null when the
-        /// ghost has no state or no reading (design-far-watch.md 6.3 step 2: the far watch
-        /// follows a ghost at any body, so the Watch affordances need its body, not a match).
-        /// </summary>
-        internal string ResolveGhostBodyNameForWatch(int index)
-        {
-            WatchBodyDecision d = ReadWatchBodyDecision(index);
-            return d.Evidence == WatchBodyEvidence.NoState || string.IsNullOrEmpty(d.GhostBodyName)
-                ? null
-                : d.GhostBodyName;
-        }
-
         /// <summary>The body half of a Watch affordance for one ghost (design-far-watch.md 12.2, step 4).</summary>
         internal WatchBodyAffordance ResolveWatchBodyAffordanceForIndex(int index, bool farWatchAvailable)
         {

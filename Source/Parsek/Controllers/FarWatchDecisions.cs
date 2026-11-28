@@ -491,8 +491,6 @@ namespace Parsek
         private string refusalToken;
         private string refusalHover;
 
-        internal string RefusedRecordingId => refusedRecordingId;
-        internal string RefusalToken => refusalToken;
 
         /// <summary>False within <see cref="RetrySeconds"/> of a refusal of the same watch.</summary>
         internal bool ShouldAttempt(string recordingId, double realNow)

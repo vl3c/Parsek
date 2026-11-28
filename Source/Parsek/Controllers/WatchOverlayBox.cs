@@ -90,7 +90,6 @@ namespace Parsek
         private WatchOverlayDragState drag;
         private bool lockHeld;
 
-        internal bool IsDragging => drag.Dragging;
         internal bool IsLockHeld => lockHeld;
 
         // ----- pure -----

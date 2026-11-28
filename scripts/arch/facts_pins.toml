@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 376
+bound = 374
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -119,6 +119,7 @@ keys = [
     "Parsek.FacilityRepairCapture::get_IsScopeActive()",
     "Parsek.FacilityStatePatcher::BuildFacilityPatchTargets(System.Collections.Generic.IReadOnlyDictionary`2<string,Parsek.FacilitiesModule/FacilityState>,System.Collections.Generic.IEnumerable`1<string>)",
     "Parsek.FacilityUpgradeCapture::get_IsScopeActive()",
+    "Parsek.FarWatchController::get_IsViewingEndedVessel()",
     "Parsek.FlightRecorder::ClassifyCargoBayState(float32,float32,bool&,bool&)",
     "Parsek.FlightRecorder::ComputeRelativeLocalRotationFromAbsolutePointRotation(UnityEngine.Quaternion,UnityEngine.Quaternion,UnityEngine.Quaternion)",
     "Parsek.FlightRecorder::RestoreTrackSectionAfterFalseAlarm(float64)",
@@ -163,10 +164,6 @@ keys = [
     "Parsek.GhostPlaybackLogic::SelectHighestPriorityActiveLoopedGhostAudioSources(System.Collections.Generic.IList`1<Parsek.AudioGhostInfo>,int32)",
     "Parsek.GhostPlaybackLogic::TryComputeAimAngleDegrees(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32&)",
     "Parsek.GhostPlaybackLogic::TryComputeLoopPlaybackUT(float64,float64,float64,float64,float64&,int64&)",
-    "Parsek.GhostTransientFxRecord::Arm()",
-    "Parsek.GhostTransientFxRecord::Disarm()",
-    "Parsek.GhostTransientFxRecord::get_Entries()",
-    "Parsek.GhostTransientFxRecord::get_IsArmed()",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",
     "Parsek.IRecordingsTableWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
@@ -450,6 +447,7 @@ keys = [
     "Parsek.VesselSpawner::ShouldAllowExistingSourceDuplicateForReplay(uint32,uint32,uint32)",
     "Parsek.VesselSpawner::TryFindLatestCoastTrajectoryFrame(Parsek.Recording,string,Parsek.TrajectoryPoint&)",
     "Parsek.WatchModeController::CanRestoreMapFocus(uint32,bool,bool,bool)",
+    "Parsek.WatchOverlayBox::get_IsLockHeld()",
 ]
 
 [complexityWatch]

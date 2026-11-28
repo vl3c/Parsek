@@ -288,7 +288,6 @@ namespace Parsek.Tests
             var box = new WatchOverlayBox();
             box.ReleaseInput("watch-exit");
             Assert.False(box.IsLockHeld);
-            Assert.False(box.IsDragging);
             Assert.DoesNotContain(logLines, l => l.Contains("Watching box"));
         }
 
