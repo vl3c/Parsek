@@ -47,10 +47,10 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 #   2. The ghost's end ends the watch through the one teardown: the hold, its expiry,
 #      Following -> HandoverBack reason=WatchExit -> Idle, no drone left, the ship settled.
 #
-# NOT COVERED: 13 #29 (a far ghost whose recording ends as a real vessel that is not yet
-# spawned): no committed fixture has a watchable ghost far from the ship that ends in a
+# NOT COVERED: 13 #17 (a far ghost whose recording ends as a real vessel that is not yet
+# spawned): no committed fixture had a watchable ghost far from the ship that ends in a
 # spawnable state (the probe here ends Orbiting but was already spawned when the fixture
-# was harvested, and its window ends 1,060 s in, inside the pod's).
+# was harvested). Lane FW-16 flies it on the derived host `refly-a-recorded-end-spawn`.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-9's host plus the latch; no loop, so a separate lane.

@@ -1319,6 +1319,20 @@ stays historical as in the source. Built and drift-gated by
 `harness/tools/build_refly_a_recorded_replay_scope.py` (`--check`) and
 `harness/lib/test_refly_a_recorded_replay_scope.py`. Host of `FW-15-far-watch-ghost-ends-no-loop`.
 
+### refly-a-recorded-end-spawn (GAME Mode = SANDBOX, derived from refly-a-recorded)
+
+`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/` and every other line)
+with the probe recording `rec_d4b696b61b544c1e8013073c611c8477` (the Re-Fly attempt, UT
+[190.40, 1060.71], terminal Orbiting, `_vessel.craft` ORBITING with no crew) put back to
+"not yet spawned": its `spawnedPid = 3049612057` line and the vessel that pid names (the last
+VESSEL of FLIGHTSTATE, after the active Flea, so `activeVessel = 1` is unchanged) are dropped,
+the ParsekScenario node gains `PLAYBACK_REPLAY_SCOPE { inScope = rec_d4b696b61b544c1e8013073c611c8477 }`
+after `RECORDING_SUPERSEDES` (the source loads at UT 700, past its start, with no latch), and
+`persistent.loadmeta` reads `vesselCount = 1`. A Cold load installs the latch, the probe's
+ghost plays from UT 700 and its end at 1060.71 spawns the vessel. Built and drift-gated by
+`harness/tools/build_refly_a_recorded_end_spawn.py` (`--check`) and
+`harness/lib/test_refly_a_recorded_end_spawn.py`. Host of `FW-16-far-watch-end-spawn-switch`.
+
 ### refly-autopilot-recorded (GAME Mode = SANDBOX, 2 real vessels + asteroids)
 
 `refly-a-recorded`'s FIXED-BEHAVIOUR TWIN, landed 2026-09-09. Produced by

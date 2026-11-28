@@ -1,0 +1,153 @@
+schema = 1
+id = "FW-16-far-watch-end-spawn-switch"
+# =====================================================================================
+# FAR WATCH: THE WATCHED GHOST ENDS AS A REAL VESSEL, AND THE FAR WATCH ENDS BY A SWITCH
+# FROM THE DRONE TO IT (NO HAND-BACK TO THE SHIP).
+#
+# AUTHORED 2026-11-28 (branch `far-watch-fix2`, design `docs/dev/design-far-watch.md` 13 #17
+# / 17.4, owner ruling 2026-11-28 17:38Z and its same-day follow-up). NEVER FLOWN (tag
+# `pending-flight`): every token below is read from the code
+# (`Source/Parsek/Controllers/FarWatchController.Gaps.cs`, `FarWatchController.cs`,
+# `FarWatchTransitions.cs`, `CameraDrone.cs`, `ParsekPlaybackPolicy.cs`), none from a flight.
+#
+# HOST: no committed fixture has a watchable ghost far from the ship that ends spawnable with
+# its vessel not yet spawned (FW-15's NOT COVERED). The lane flies the DERIVED host
+# `refly-a-recorded-end-spawn`, built and drift-gated by
+# `harness/tools/build_refly_a_recorded_end_spawn.py` (`--check`) and
+# `harness/lib/test_refly_a_recorded_end_spawn.py`: `refly-a-recorded` with the probe
+# recording rec_d4b696b61b544c1e8013073c611c8477 (the Re-Fly attempt that superseded
+# d096297d..., UT [190.40, 1060.71], terminal Orbiting at about 540 km, `_vessel.craft`
+# snapshot ORBITING, no crew) put back to "not yet spawned": its `spawnedPid = 3049612057`
+# line and the vessel that pid names (the last VESSEL of FLIGHTSTATE) are dropped, the
+# replay-scope latch `PLAYBACK_REPLAY_SCOPE { inScope = rec_d4b... }` is added (the save
+# loads at UT 700, past its start; without the latch it draws no ghost, FW-15's first
+# flight), and the loadmeta counts one vessel. Read from the code
+# (`GhostPlaybackLogic.ShouldSpawnAtRecordingEnd`): not superseded, the parent of no branch
+# point, no mergeState (Immutable), no chain, not debris, branch 0, no loop, no rewind spawn
+# suppression, no recovery or termination row, no live vessel with its pid 3950992018; the
+# drone is skipped by the end spawn's collision walk (`IsGhostOrDroneVessel`).
+#
+# GEOMETRY: the Jumping Flea on the pad (pid 2905720181, the active vessel), the probe at
+# about 451 km altitude over Kerbin at UT 710, so `FarWatch op=start rec=rec_d4b...` is a
+# direct far start on the ship's body (past 300 km; it never comes back under 250 km). The
+# leg to UT 1040 runs under the ghost's warp limit; the leg across the end (UT 1060.71) is
+# at 1x, so the end takes the policy's 1x completion path: `ArmFarWatchEndSpawnSwitch`,
+# `ExitWatchModeFromPolicy` (the watch exit holds the far watch, `TryHoldForEndSpawn`), the
+# spawn, then `DeferredActivateVesselFromPolicy` -> `TryEndBySwitchToSpawned` in the same
+# frame, and `UpdateEndSpawnSwitch` (3 loaded frames, at most 300) switches with the token.
+#
+# KNOWN RISK, BY CODE READING (todo FAR-WATCH-END-SPAWN-ORBIT-HOLD): the end-spawn hold point
+# is BODY-FIXED (`SetHoldPoint` stores lat / lon / alt, `WriteHoldPoint` writes
+# `GetWorldSurfacePosition` with `getRFrmVel`). At 540 km that co-rotates at about 330 m/s
+# while the spawned vessel orbits at about 1,760 m/s, so they drift apart at about 1.4 km/s
+# and leave the 2.25 km load range in about 1.6 s. If the spawned vessel has not loaded for
+# 3 frames by then, the fallback line `end spawn: switch to the spawned vessel pid=...
+# not made reason=... ; handing back to the ship` fires and this lane reds on its forbids.
+# That reading is the lane's question; do not loosen it to pass.
+#
+# WHAT IT PROVES (13 #17):
+#   1. The policy arms the switch for the followed recording before it leaves the watch, and
+#      the watch exit holds the far watch instead of handing back.
+#   2. The far watch ends with reason EndSpawnSwitch: Following -> HandoverBack, the focus
+#      switch to the spawned vessel (`ForceSetActiveVessel target=spawned ... result=True`),
+#      HandoverBack -> Teardown, the drone destroyed while not active, Teardown -> Idle.
+#   3. No hand-back to the ship and no ship settle check; the ship's recording stays the
+#      same background recording it was at the hand-over out.
+#
+# NOT COVERED: the warp-end deferred spawn and the held ghost's retry spawn (the two other
+# arm sites); a landed end spawn (terrain wait on the spawned vessel).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-15's prefix on a sibling derived host; the end spawn needs its own host.
+#   2 no idle waits: explicit-UT WarpToUT legs.
+#   3 minimal dwells: the 1x leg ends 19 s after the end (load, 3 frames, teardown hold).
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: none pinned.
+#   8 tier: operator until measured. Estimated wall about 6 min (a load, 330 s of game time
+#     under the ghost's limit, 40 s at 1x).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch on a ghost whose recording ends as a real vessel, on refly-a-recorded-end-spawn (refly-a-recorded with the probe recording put back to not yet spawned and latched into replay scope): a direct far start by recording id on the probe past 450 km from the Jumping Flea, followed to its Orbiting end at 1x; the end spawn ends the far watch by a switch from the drone to the spawned vessel (reason EndSpawnSwitch), with no hand-back to the ship. Never flown (tag pending-flight)."
+instanceProfile = "stock-minimal"
+tags = ["FW-16", "far-watch", "watch-mode", "warp", "kerbin", "spawn", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded-end-spawn"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+  # The ship unpacks before the start (FW-10's header says why).
+  { cmd = "WarpToUT", args = { ut = "710", maxRate = "1" }, expect = "OK", budget = 120 },
+  # A fresh recording of the Flea, so the switch's ship line reads tracked=background.
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "start", rec = "rec_d4b696b61b544c1e8013073c611c8477", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # The coast under the ghost's limit, to 20 s before the end (UT 1060.71).
+  { cmd = "WarpToUT", args = { ut = "1040" }, expect = "OK", budget = 300 },
+  # Across the end at 1x: the end spawn and the switch.
+  { cmd = "WarpToUT", args = { ut = "1080", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[PlaybackScope\\] Replay scope installed from the save \\(load Cold\\): inScope=1 ",
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch start complete ",
+  "ghostDevM=[0-9]{1,4}\\.[0-9] ghostDevSamples=[1-9][0-9]* ",
+  "(?s)\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; the far watch ends by a switch to it.*?\\[FarWatch\\] end spawn pending: follow stopped, drone held rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; waiting for the spawned vessel.*?\\[FarWatch\\] end spawn: switching from the drone to the spawned vessel pid=([0-9]+) '[^'\\n]*' loaded=(True|False); no hand-back to the ship.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=EndSpawnSwitch .*?\\[FarWatch\\] ForceSetActiveVessel target=spawned loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=HandoverBack to=Teardown reason=EndSpawnSwitch .*?\\[FarWatch\\] end spawn: the spawned vessel pid=\\1 '[^'\\n]*' is active; the ship shipPid=2905720181 stays on rails.*?\\[CameraDrone\\] destroying drone pid=[0-9]+ active=False reason=end-spawn-switch.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=EndSpawnSwitch .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\S+ tracked=background shipPid=2905720181",
+  "(?s)\\[FarWatch\\] ship recording at the hand-over out recId=(\\S+) tracked=background .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\1 tracked=background ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "end-spawn switch not armed",
+  "end-spawn switch dropped",
+  "; handing back to the ship",
+  "reason=WatchExit",
+  "\\[FarWatch\\] ship after the far watch verdict=",
+  "ForceSetActiveVessel refused",
+  "ForceSetActiveVessel threw",
+  "follow re-keyed to the watched recording",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

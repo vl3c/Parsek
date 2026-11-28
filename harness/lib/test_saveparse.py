@@ -4489,6 +4489,12 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # every recording sidecar stay the source's (gated by lib/test_refly_a_recorded_replay_scope.py),
     # so it pins its source's payload.
     RECORDED_FIXTURES["refly-a-recorded-replay-scope"] = RECORDED_FIXTURES["refly-a-recorded"]
+    # FW-16's host, built by harness/tools/build_refly_a_recorded_end_spawn.py: the source with
+    # the probe recording's spawnedPid line and its spawned vessel dropped, plus the replay-scope
+    # latch on the probe; every recording sidecar stays the source's (gated by
+    # lib/test_refly_a_recorded_end_spawn.py), and a dropped spawnedPid changes no pinned facet,
+    # so it pins its source's payload.
+    RECORDED_FIXTURES["refly-a-recorded-end-spawn"] = RECORDED_FIXTURES["refly-a-recorded"]
     # CT-3's host, built by harness/tools/build_cs_career_mun4_vessel_repair.py: cs-career-mun4
     # plus one Offered VesselRepairContract and an R&D ExpParts count; the ParsekScenario node and
     # every Parsek/ sidecar stay byte-identical (gated by lib/test_cs_career_mun4_vessel_repair.py),
