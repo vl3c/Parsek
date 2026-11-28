@@ -5599,8 +5599,16 @@ every part is in the water returns drawn, so no length-sized blast replaces them
 explosion for those parts and log `Ghost explosion suppressed: ... reason=destroyed-in-water`;
 their splash, when the gates pass and the part was not already wet, carries
 `reason=destroyed-in-water` in its bracket on the `Ghost splash: ` line. The early-debris
-completion runs the end evaluation before its explosion too. The Space Center path keeps its
-explosions (no splash there, Q2), an open point for the owner. Pending: Q2 (a) `ResolveGhostSplashSceneGate` (flight only; `ParsekKSC.Start` and
+completion runs the end evaluation before its explosion too. The Space Center and the Tracking
+Station (owner ruling 2026-11-28, SCR-1, with Q2 a): a part lost in the water draws NOTHING there,
+no splash and no explosion. `ParsekKSC.JudgeKscWaterDeaths` (`Controllers/ParsekKSC.Splash.cs`)
+runs the same `GhostPlaybackLogic.JudgeWaterDeaths` before each of its four part-event walks and
+before its Destroyed ending's per-part blasts (the scene is the judge's live world; its splash call
+always refuses), so the shared paths skip those parts, and an ending left with only parts in the
+water also plays no explosion sound (`TryPlayVesselEndBlasts`' `onlyWater`); the scene logs
+`Ghost splash gate: ghost #N "<vessel>" reason=ksc-scene inWater=K ... drawn=nothing`. Parts lost
+above the water still explode there as today (Y7 ruling Q4). The Tracking Station draws no ghost
+meshes, so it has no explosion to suppress. Pending: Q2 (a) `ResolveGhostSplashSceneGate` (flight only; `ParsekKSC.Start` and
 `ParsekTrackingStation.Start` log `Ghost splash gate: scene=... reason=ksc-scene|tracking-station`
 once per scene through `LogGhostSplashSceneSkip`, not once per ghost); Q3 (a)
 `GhostSplashOnRailsWarp = false`.
@@ -5631,7 +5639,10 @@ Where the code differs from the text above, and why:
    is placed at the box centre (FXMonger keeps only its horizontal position). A kerbal's depth is
    its box centre's.
 7. End hooks: besides the past-end path and a loop copy's own end (`ApplyEndPartEvents`), the
-   single-ghost loop's cycle boundary and its pause window evaluate at the loop endpoint, before
+   single-ghost loop's cycle boundary, its pause window (its first frame only,
+   `ShouldEvaluateLoopPauseEndSplash`: not once the pause hid the parts or the explosion fired)
+   and a standalone overlap copy that expires at a trimmed or windowed end (the `!ends.AtOwnEnd`
+   branch of the copy expiry, which runs no own-end part events) evaluate at the end, before
    their explosion. A non-overlapping mission unit member gets no end evaluation: it is hidden the
    frame its window ends, with no end pose (`HideUnitMemberOutsideWindow`), so a row seam there
    relies on the edge alone. That is why SPL-1 keeps WRC-1's overlapping 120 s cadence, against the
@@ -5642,6 +5653,23 @@ Where the code differs from the text above, and why:
    `GhostPlaybackLogic.SplashRefusalLeadReason` for the same reason.
 9. The per-name drag cube cache is `GhostPlaybackLogic.splashBoxByPartName` (lifetime `process`);
    a size that is zero or not finite reads as stock's 1 m default.
+10. Re-arm hysteresis (SPL-1 `2026-11-28_1642`, PARSEK-FAIL): a wet part goes dry, and may splash
+   again, only once its deepest point is above `SplashRearmClearance = max(0.5 m, 0.25 *
+   maxDimension)`. Stock re-arms when the part is clear of the water, which a floating part never
+   is; the ghost reads its pose from interpolated recorded samples whose waterline jitters by
+   centimetres to decimetres (the flight's afloat row crossed 0 at -0.06..0.00 every few frames and
+   re-fired), and a large part rocks further, so the clearance scales with size. A reseed seeds a
+   part wet within the larger of that clearance and the end margin (`ResolveSplashReseedWet`), so
+   a ghost that appears at the waterline is never armed by the next frame's jitter.
+11. Row seams: the end margin can splash a part up to `max(1 m, descent * 0.1 s)` above the water
+   on the descending row's last pose. The successor row's first evaluation is a reseed, and the
+   reseed's wet test reaches the same end margin, so a part the seam just splashed seeds wet and
+   does not splash again on real contact. A second splash is left only when the successor row's
+   first pose has the part higher than that margin (a seam whose rows do not share a pose).
+12. The water-death judge (Q1 b) reads the splash cache, building it on the spot if needed (deaths
+   are rare, so the lazy build cap does not apply), runs only with the root under the cache
+   ceiling (1000 m) and allocates nothing per part; it tests the depth before the ground height
+   (a terrain query).
 
 Log literals a flight greps: `[SplashFx] Ghost splash: ghost #N "<vessel>" cycle=C ut=U
 trigger=edge|end|part-destroyed fired=K skipped=S speedSource=positions|hold|orbit|altitude-step|none

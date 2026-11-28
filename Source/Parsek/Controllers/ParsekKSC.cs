@@ -890,6 +890,7 @@ namespace Parsek
                     // crosses the decouple, so suppress its transient puff (the mesh still hides the
                     // decoupled part). Matches the flight engine's silent prime-on-spawn. Untrimmed
                     // ghosts spawning at their start catch up zero events, so this is a no-op there.
+                    JudgeKscWaterDeaths(recIdx, rec, state, targetUT, destroyedEnd: false);
                     GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, targetUT, state,
                         allowTransientEffects: !justSpawned);
                     GhostPlaybackLogic.ApplyFlagEvents(state, rec, targetUT);
@@ -1477,6 +1478,7 @@ namespace Parsek
                     // 0 to loopUT; suppress that catch-up's transient puff (a start-trimmed member
                     // crosses the decouple on its first frame). Older overlap ghosts were primed
                     // when they were the primary, so they play forward with effects on.
+                    JudgeKscWaterDeaths(recIdx, rec, primaryState, loopUT, destroyedEnd: false);
                     GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, loopUT, primaryState,
                         allowTransientEffects: !primaryCycleChanged);
                     GhostPlaybackLogic.ApplyFlagEvents(primaryState, rec, loopUT);
@@ -1596,6 +1598,7 @@ namespace Parsek
                 bool canRunOverlapEvents = positioned && ShouldApplyRuntimeGhostEvents(pauseMenuOpen, IsGhostInCullRange(ovState.ghost));
                 if (canRunOverlapEvents)
                 {
+                    JudgeKscWaterDeaths(recIdx, rec, ovState, loopUT, destroyedEnd: false);
                     GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, loopUT, ovState);
                     GhostPlaybackLogic.ApplyFlagEvents(ovState, rec, loopUT);
                 }
@@ -1649,6 +1652,7 @@ namespace Parsek
         {
             if (!ShouldApplyRuntimeGhostEvents(pauseMenuOpen, IsGhostInCullRange(state.ghost)))
                 return;
+            JudgeKscWaterDeaths(recIdx, rec, state, endUT, destroyedEnd: false);
             GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, endUT, state,
                 allowTransientEffects: !suppressVisualFx
                     && overshootSeconds <= GhostPlaybackEngine.EndEventEffectsMaxOvershootSeconds);
@@ -2269,8 +2273,12 @@ namespace Parsek
 
             // Stock's crash, as in flight: one Part.explode per part still on the ghost, merged
             // as FXMonger merges; the length-sized single blast only when no part resolves.
+            // Owner ruling 2026-11-28 (SCR-1) with Q2 (a): a part lost in the water draws nothing here.
+            JudgeKscWaterDeaths(recIdx, rec, state, double.MaxValue, destroyedEnd: true);
+            bool onlyWater = false;
             if (GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(rec),
-                    vesselLength, pauseMenuOpen, context, out bool fxMongerQueued, out double loudestPower))
+                    vesselLength, pauseMenuOpen, context, out bool fxMongerQueued, out double loudestPower,
+                    out onlyWater))
             {
                 power = loudestPower;
                 if (fxMongerQueued)
@@ -2301,7 +2309,7 @@ namespace Parsek
                 GhostVisualBuilder.SpawnFallbackExplosionFx(worldPos, power, vesselLength);
             }
 
-            if (ShouldQueueKscExplicitExplosionAudio(pauseMenuOpen, stockResult))
+            if (!onlyWater && ShouldQueueKscExplicitExplosionAudio(pauseMenuOpen, stockResult))
             {
                 GhostPlaybackLogic.TryPlayIndependentExplosionOneShot(
                     worldPos,

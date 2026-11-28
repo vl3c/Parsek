@@ -310,20 +310,61 @@ namespace Parsek
                                            + Math.Abs(upDotZ) * Math.Abs(size.z));
         }
 
+        /// <summary>The re-arm hysteresis floor: a wet part must rise this far clear of the datum to go dry.</summary>
+        internal const double SplashRearmMinMeters = 0.5;
+        /// <summary>The re-arm hysteresis as a fraction of the part's own size (stock's <c>maxDimension</c>).</summary>
+        internal const double SplashRearmSizeFraction = 0.25;
+
         /// <summary>
-        /// Stock's per-part edge: wet when the deepest point is at or below <paramref name="margin"/>
-        /// over the datum (0 on a normal frame, the end margin at an end); a dry part going wet is a
-        /// candidate; a wet part stays wet and quiet; a part clear of the water goes dry (so a part
-        /// that leaves and comes back can splash again). A NaN depth keeps the flag.
+        /// How far a wet part's deepest point must rise above the datum before it goes dry and may
+        /// splash again: <c>max(0.5 m, 0.25 * maxDimension)</c>. Stock re-arms only when the part is
+        /// clear of the water, which a floating part never is; a ghost reads its pose from
+        /// interpolated recorded samples, whose waterline jitters by centimetres to decimetres (SPL-1
+        /// `2026-11-28_1642`: parts at -0.06..0.00 crossing 0 every few frames), and a large part rocks
+        /// further, so the clearance scales with size. A NaN size gives the floor.
         /// </summary>
-        internal static bool ResolveSplashEdge(bool wasWet, double deepestAltitude, double margin, out bool candidate)
+        internal static double SplashRearmClearance(float maxDimension)
+        {
+            if (float.IsNaN(maxDimension) || float.IsInfinity(maxDimension) || maxDimension <= 0f)
+                return SplashRearmMinMeters;
+            return Math.Max(SplashRearmMinMeters, SplashRearmSizeFraction * maxDimension);
+        }
+
+        /// <summary>
+        /// Stock's per-part edge with the re-arm hysteresis: a dry part goes wet when its deepest
+        /// point is at or below <paramref name="margin"/> over the datum (0 on a normal frame, the end
+        /// margin at an end) and that is a candidate; a wet part stays wet and quiet until its deepest
+        /// point rises above <paramref name="rearmClearance"/> (<see cref="SplashRearmClearance"/>),
+        /// then it is dry and can splash again. A NaN depth keeps the flag.
+        /// </summary>
+        internal static bool ResolveSplashEdge(
+            bool wasWet, double deepestAltitude, double margin, double rearmClearance, out bool candidate)
         {
             candidate = false;
             if (double.IsNaN(deepestAltitude)) return wasWet;
+            if (wasWet)
+            {
+                double clear = double.IsNaN(rearmClearance) ? SplashRearmMinMeters : rearmClearance;
+                return deepestAltitude <= clear;
+            }
             double m = double.IsNaN(margin) ? 0.0 : margin;
             bool wet = deepestAltitude <= m;
-            candidate = wet && !wasWet;
+            candidate = wet;
             return wet;
+        }
+
+        /// <summary>
+        /// A reseeded part's wet flag: wet when its deepest point is within the larger of its re-arm
+        /// clearance and the end margin of the datum, so a part that appears at the waterline (a
+        /// ghost already afloat, the successor row of a seam whose end margin already splashed it)
+        /// is not armed to splash on the next frame's jitter. A NaN depth keeps the flag.
+        /// </summary>
+        internal static bool ResolveSplashReseedWet(bool wasWet, double deepestAltitude, double rearmClearance, double endMargin)
+        {
+            if (double.IsNaN(deepestAltitude)) return wasWet;
+            double clear = double.IsNaN(rearmClearance) ? SplashRearmMinMeters : rearmClearance;
+            double end = double.IsNaN(endMargin) ? 0.0 : endMargin;
+            return deepestAltitude <= Math.Max(clear, end);
         }
 
         /// <summary>
@@ -598,14 +639,15 @@ namespace Parsek
                 GhostSplashPart part = info.parts[i];
                 if (part == null) continue;
                 if (!world.TryReadPart(part, out Vector3 centre, out Vector3 origin, out double deepest)) continue;
+                double rearm = SplashRearmClearance(part.maxDimension);
                 if (reseed)
                 {
-                    if (!double.IsNaN(deepest)) part.wet = deepest <= 0.0;
+                    part.wet = ResolveSplashReseedWet(part.wet, deepest, rearm, endMargin);
                     continue;
                 }
                 double margin = trigger == GhostSplashTrigger.End || ContainsPid(dyingPids, part.pid)
                     ? endMargin : 0.0;
-                part.wet = ResolveSplashEdge(part.wet, deepest, margin, out bool candidate);
+                part.wet = ResolveSplashEdge(part.wet, deepest, margin, rearm, out bool candidate);
                 if (!candidate) continue;
 
                 if (!PassesStockSplashSpeedGate(motion.speed)) { refused.slow++; continue; }
@@ -653,6 +695,111 @@ namespace Parsek
             if (r.slow > 0) return SplashGateSlow;
             return "none";
         }
+
+        /// <summary>
+        /// Owner ruling Q1 (b): the dying parts of a ghost that are in the water at this pose, into
+        /// <paramref name="into"/>: the parts listed in <paramref name="dyingPids"/>, or every part at a
+        /// Destroyed ending (<paramref name="destroyedEnd"/>), whose deepest point is within
+        /// <paramref name="margin"/> of the datum with the sea under it. The cheap depth test runs
+        /// first; the ground height (a terrain query) only for a part that passes it. Returns the
+        /// number added. Pure over <paramref name="world"/>.
+        /// </summary>
+        internal static int JudgeWaterDeaths(
+            IGhostSplashWorld world, GhostSplashInfo info, IList<uint> dyingPids, bool destroyedEnd,
+            double margin, HashSet<uint> into)
+        {
+            if (world == null || info?.parts == null || into == null) return 0;
+            if (!destroyedEnd && (dyingPids == null || dyingPids.Count == 0)) return 0;
+            int added = 0;
+            for (int i = 0; i < info.parts.Length; i++)
+            {
+                GhostSplashPart part = info.parts[i];
+                if (part == null || (!destroyedEnd && !ContainsPid(dyingPids, part.pid))) continue;
+                if (!world.TryReadPart(part, out Vector3 centre, out _, out double deepest)) continue;
+                double m = double.IsNaN(margin) ? 0.0 : margin;
+                if (!(deepest <= m)) continue;
+                if (!IsPartDestroyedInWater(true, deepest, m, world.IsSeaUnder(centre))) continue;
+                if (into.Add(part.pid)) added++;
+            }
+            return added;
+        }
+
+        /// <summary>
+        /// The live depth read of a ghost part against <paramref name="body"/>: its world box centre,
+        /// origin and deepest box corner altitude (its centre for a kerbal). False when the part is
+        /// not drawn. Shared by the flight engine and the Space Center.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool TryReadSplashPartLive(
+            GhostSplashPart part, CelestialBody body, out Vector3 boxCentreWorld, out Vector3 originWorld,
+            out double deepestAltitude)
+        {
+            boxCentreWorld = Vector3.zero;
+            originWorld = Vector3.zero;
+            deepestAltitude = double.NaN;
+            Transform t = part?.transform;
+            if (t == null || body == null || !t.gameObject.activeInHierarchy) return false;
+            originWorld = t.position;
+            boxCentreWorld = t.TransformPoint(part.boxCenter);
+            Vector3d radial = (Vector3d)boxCentreWorld - body.position;
+            double centreAltitude = radial.magnitude - body.Radius;
+            if (part.kerbal)
+            {
+                deepestAltitude = centreAltitude;
+                return true;
+            }
+            Vector3 up = (Vector3)radial.normalized;
+            deepestAltitude = DeepestBoxCornerAltitude(
+                centreAltitude,
+                Vector3.Dot(up, t.TransformVector(Vector3.right)),
+                Vector3.Dot(up, t.TransformVector(Vector3.up)),
+                Vector3.Dot(up, t.TransformVector(Vector3.forward)),
+                part.boxSize);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the ground under a world point is sea (Y3's spray rule): a ghost far from the
+        /// active vessel can be over land with no terrain built under it, so the ground height is
+        /// read, and an unknown height keeps the sea.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool IsSeaUnderLive(CelestialBody body, Vector3 point)
+        {
+            double ground = double.NaN;
+            try
+            {
+                if (body != null && body.pqsController != null)
+                {
+                    Vector3d p = point;
+                    ground = body.TerrainAltitude(body.GetLatitude(p), body.GetLongitude(p));
+                }
+            }
+            catch (Exception) { ground = double.NaN; }
+            return IsSeaUnderWaterSprayPoint(ground);
+        }
+
+        /// <summary>The body name of the trajectory point at or before <paramref name="ut"/> (the first point's before it).</summary>
+        internal static string SplashBodyNameAtUT(IList<TrajectoryPoint> points, double ut)
+        {
+            if (points == null || points.Count == 0) return null;
+            int lo = 0, hi = points.Count - 1, found = 0;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) >> 1;
+                if (points[mid].ut <= ut) { found = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            return points[found].bodyName;
+        }
+
+        /// <summary>
+        /// Whether a loop's pause window evaluates its end splash this frame: only on its first
+        /// frame (the anchor resolved, the parts not yet hidden by the pause, no explosion fired),
+        /// so a long pause does not judge the same end every frame.
+        /// </summary>
+        internal static bool ShouldEvaluateLoopPauseEndSplash(bool anchorRetired, bool pauseHidden, bool explosionFired)
+            => !anchorRetired && !pauseHidden && !explosionFired;
 
         /// <summary>Marks every part dry (the ghost rose above the band) without touching the list again until it returns.</summary>
         internal static void MarkGhostSplashAllDry(GhostSplashInfo info)

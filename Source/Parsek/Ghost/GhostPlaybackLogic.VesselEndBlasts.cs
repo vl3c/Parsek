@@ -134,7 +134,7 @@ namespace Parsek
             GhostPlaybackState state, ConfigNode snapshot, float vesselLength, bool audioPaused, string context)
         {
             return TryPlayVesselEndBlasts(state, snapshot, vesselLength, audioPaused, context,
-                out bool _, out double _);
+                out bool _, out double _, out bool _);
         }
 
         /// <summary>
@@ -147,10 +147,11 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool TryPlayVesselEndBlasts(
             GhostPlaybackState state, ConfigNode snapshot, float vesselLength, bool audioPaused, string context,
-            out bool fxMongerQueued, out double loudestPower)
+            out bool fxMongerQueued, out double loudestPower, out bool onlyWater)
         {
             fxMongerQueued = false;
             loudestPower = 0.0;
+            onlyWater = false;
             if (state == null || state.ghost == null) return false;
             GameObject ghost = state.ghost;
             double speed = PartExplosionSurfaceSpeed(state, out string speedSource);
@@ -166,7 +167,8 @@ namespace Parsek
             if (positions.Count == 0 && inWater.Count > 0)
             {
                 // Every part left is in the water: the ending is the splash alone, never the
-                // caller's single length-sized blast.
+                // caller's single length-sized blast, nor its explosion sound.
+                onlyWater = true;
                 return true;
             }
             if (positions.Count == 0)

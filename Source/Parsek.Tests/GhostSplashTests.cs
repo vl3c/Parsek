@@ -162,24 +162,49 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ResolveSplashEdge_DryToWetOnceWetQuietWetToDryResetsEndMargin()
+        public void ResolveSplashEdge_DryToWetOnceWetQuietReArmsOnlyClearOfTheWater()
         {
-            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(false, -0.1, 0.0, out bool c1));
+            const double rearm = 0.5;
+            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(false, -0.1, 0.0, rearm, out bool c1));
             Assert.True(c1);
-            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(true, -0.5, 0.0, out bool c2));
+            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(true, -0.5, 0.0, rearm, out bool c2));
             Assert.False(c2);
-            Assert.False(GhostPlaybackLogic.ResolveSplashEdge(true, 0.2, 0.0, out bool c3));
+            // Wet stays wet just above the datum (the hysteresis), goes dry clear of it.
+            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(true, 0.2, 0.0, rearm, out bool c3));
             Assert.False(c3);
-            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(false, 0.0, 0.0, out bool c4));
+            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(true, 0.5, 0.0, rearm, out bool c3b));
+            Assert.False(GhostPlaybackLogic.ResolveSplashEdge(true, 0.51, 0.0, rearm, out bool c3c));
+            Assert.False(c3b || c3c);
+            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(false, 0.0, 0.0, rearm, out bool c4));
             Assert.True(c4);
             // The end margin: 0.8 m above the datum is wet within a 1 m margin, dry without one.
-            Assert.False(GhostPlaybackLogic.ResolveSplashEdge(false, 0.8, 0.0, out bool c5));
+            Assert.False(GhostPlaybackLogic.ResolveSplashEdge(false, 0.8, 0.0, rearm, out bool c5));
             Assert.False(c5);
-            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(false, 0.8, 1.0, out bool c6));
+            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(false, 0.8, 1.0, rearm, out bool c6));
             Assert.True(c6);
             // NaN keeps the flag.
-            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(true, double.NaN, 0.0, out bool c7));
+            Assert.True(GhostPlaybackLogic.ResolveSplashEdge(true, double.NaN, 0.0, rearm, out bool c7));
             Assert.False(c7);
+        }
+
+        [Fact]
+        public void SplashRearmClearance_HalfAMetreOrAQuarterOfThePart()
+        {
+            Assert.Equal(0.5, GhostPlaybackLogic.SplashRearmClearance(1f));
+            Assert.Equal(0.5, GhostPlaybackLogic.SplashRearmClearance(2f));
+            Assert.Equal(1.25, GhostPlaybackLogic.SplashRearmClearance(5f), 6);
+            Assert.Equal(0.5, GhostPlaybackLogic.SplashRearmClearance(float.NaN));
+            Assert.Equal(0.5, GhostPlaybackLogic.SplashRearmClearance(0f));
+        }
+
+        [Fact]
+        public void ResolveSplashReseedWet_WithinTheClearanceOrTheEndMargin()
+        {
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 0.4, 0.5, 1.0));
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 0.9, 0.5, 1.0));
+            Assert.False(GhostPlaybackLogic.ResolveSplashReseedWet(true, 1.1, 0.5, 1.0));
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 2.0, 0.5, 2.5));
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(true, double.NaN, 0.5, 1.0));
         }
 
         [Fact]
@@ -400,7 +425,8 @@ namespace Parsek.Tests
             }
 
             public float CameraDistance(Vector3 point) => cameraDistance;
-            public bool IsSeaUnder(Vector3 point) => sea;
+            internal int seaReads;
+            public bool IsSeaUnder(Vector3 point) { seaReads++; return sea; }
 
             public bool TrySplash(Vector3 point, float howHard, out bool unavailable, out string failure)
             {
@@ -458,7 +484,7 @@ namespace Parsek.Tests
             Assert.Empty(world.splashedHowHard);
 
             // Rises clear: resets. Comes back: one splash. Stays wet: quiet.
-            world.deepest[pid] = 0.5;
+            world.deepest[pid] = 5.0;
             Assert.Equal(0, Evaluate(info, world, GhostSplashFrameMode.Step, ref frame, fired, ref refused));
             Assert.False(info.parts[0].wet);
             world.deepest[pid] = -0.1;
@@ -479,12 +505,132 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Evaluate_ABobbingFloatingPart_SplashesExactlyOnce()
+        {
+            // SPL-1 `2026-11-28_1642`: the afloat row's parts crossed 0 every few frames at the
+            // waterline and re-fired. With the re-arm hysteresis only the first entry splashes.
+            var info = MakeInfo(1, maxDim: 1.2f);
+            var world = new FakeWorld();
+            uint pid = info.parts[0].pid;
+            int frame = 0;
+            var fired = new List<GhostSplashFiring>();
+            var refused = new GhostSplashRefusals();
+            world.deepest[pid] = 3.0;
+            Evaluate(info, world, GhostSplashFrameMode.ReseedFirst, ref frame, fired, ref refused);
+            double[] bob = { 1.5, 0.6, 0.1, -0.06, 0.02, -0.03, 0.04, 0.00, -0.05, 0.3, -0.02, 0.45, 0.01, -0.04 };
+            int total = 0;
+            foreach (double d in bob)
+            {
+                world.deepest[pid] = d;
+                total += Evaluate(info, world, GhostSplashFrameMode.Step, ref frame, fired, ref refused, Fast(3f, 4f));
+            }
+            Assert.Equal(1, total);
+            Assert.Single(world.splashedHowHard);
+
+            // A ghost that appears already at the waterline (a reseed, the afloat row) never splashes.
+            var afloat = MakeInfo(1, maxDim: 1.2f);
+            var w2 = new FakeWorld();
+            w2.deepest[afloat.parts[0].pid] = 0.03;
+            Evaluate(afloat, w2, GhostSplashFrameMode.ReseedFirst, ref frame, fired, ref refused);
+            foreach (double d in bob)
+            {
+                w2.deepest[afloat.parts[0].pid] = Math.Min(d, 0.4);
+                Evaluate(afloat, w2, GhostSplashFrameMode.Step, ref frame, fired, ref refused, Fast(3f, 4f));
+            }
+            Assert.Empty(w2.splashedHowHard);
+        }
+
+        [Fact]
+        public void JudgeWaterDeaths_DepthFirstThenTheSea()
+        {
+            var info = MakeInfo(3);
+            var world = new FakeWorld();
+            world.deepest[info.parts[0].pid] = -0.4;   // in the water
+            world.deepest[info.parts[1].pid] = 0.8;    // within the 1 m end margin
+            world.deepest[info.parts[2].pid] = 30.0;   // well above: no terrain query
+            var into = new HashSet<uint>();
+            Assert.Equal(0, GhostPlaybackLogic.JudgeWaterDeaths(world, info, new List<uint>(), false, 1.0, into));
+            Assert.Equal(2, GhostPlaybackLogic.JudgeWaterDeaths(world, info, null, true, 1.0, into));
+            Assert.Equal(2, world.seaReads);
+            Assert.Contains(info.parts[0].pid, into);
+            Assert.Contains(info.parts[1].pid, into);
+            Assert.DoesNotContain(info.parts[2].pid, into);
+
+            // Only the listed dying parts outside a Destroyed ending; over land none.
+            into.Clear();
+            Assert.Equal(1, GhostPlaybackLogic.JudgeWaterDeaths(world, info, new List<uint> { info.parts[0].pid }, false, 1.0, into));
+            world.sea = false;
+            into.Clear();
+            Assert.Equal(0, GhostPlaybackLogic.JudgeWaterDeaths(world, info, null, true, 1.0, into));
+        }
+
+        [Fact]
+        public void ADestroyedEndingBelowTheSea_SplashesAndSuppressesTheBlasts()
+        {
+            // The overlap copy expiry path (and every end path): the end evaluation judges the parts
+            // in the water, fires their splash under the gates, and the end blasts skip them.
+            var info = MakeInfo(2);
+            var world = new FakeWorld();
+            uint p0 = info.parts[0].pid, p1 = info.parts[1].pid;
+            int frame = 0;
+            var fired = new List<GhostSplashFiring>();
+            var refused = new GhostSplashRefusals();
+            world.deepest[p0] = 4.0;
+            world.deepest[p1] = 4.0;
+            Evaluate(info, world, GhostSplashFrameMode.ReseedFirst, ref frame, fired, ref refused);
+            world.deepest[p0] = -0.2;
+            world.deepest[p1] = -0.5;
+            var inWaterSet = new HashSet<uint>();
+            GhostPlaybackLogic.JudgeWaterDeaths(world, info, null, true, GhostPlaybackLogic.SplashEndMargin(20.0), inWaterSet);
+            Assert.Equal(2, Evaluate(info, world, GhostSplashFrameMode.Step, ref frame, fired, ref refused, Fast(20f),
+                trigger: GhostSplashTrigger.End));
+
+            var snap = new ConfigNode("VESSEL");
+            foreach (uint pid in new[] { p0, p1 })
+            {
+                ConfigNode part = snap.AddNode("PART");
+                part.AddValue("name", "tank");
+                part.AddValue("persistentId", pid.ToString(CultureInfo.InvariantCulture));
+            }
+            var pids = new List<uint>();
+            var inWater = new List<uint>();
+            GhostPlaybackLogic.CollectVesselEndBlastParts(snap, new HashSet<uint> { p0, p1 },
+                pid => new Vector3d(pid, 0, 0), _ => 0.5f, 0.0, pids, new List<Vector3d>(), new List<double>(),
+                inWaterSet, inWater);
+            Assert.Empty(pids);
+            Assert.Equal(2, inWater.Count);
+        }
+
+        [Fact]
+        public void ShouldEvaluateLoopPauseEndSplash_FirstPauseFrameOnly()
+        {
+            Assert.True(GhostPlaybackLogic.ShouldEvaluateLoopPauseEndSplash(false, false, false));
+            Assert.False(GhostPlaybackLogic.ShouldEvaluateLoopPauseEndSplash(true, false, false));
+            Assert.False(GhostPlaybackLogic.ShouldEvaluateLoopPauseEndSplash(false, true, false));
+            Assert.False(GhostPlaybackLogic.ShouldEvaluateLoopPauseEndSplash(false, false, true));
+        }
+
+        [Fact]
+        public void SplashBodyNameAtUT_ThePointAtOrBefore()
+        {
+            var pts = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 10, bodyName = "Kerbin" },
+                new TrajectoryPoint { ut = 20, bodyName = "Mun" },
+            };
+            Assert.Equal("Kerbin", GhostPlaybackLogic.SplashBodyNameAtUT(pts, 5));
+            Assert.Equal("Kerbin", GhostPlaybackLogic.SplashBodyNameAtUT(pts, 15));
+            Assert.Equal("Mun", GhostPlaybackLogic.SplashBodyNameAtUT(pts, double.MaxValue));
+            Assert.Null(GhostPlaybackLogic.SplashBodyNameAtUT(new List<TrajectoryPoint>(), 5));
+        }
+
+        [Fact]
         public void Evaluate_HandsFxMongerTheUnclampedStrength_AndRecordsIt()
         {
             GhostTransientFxRecord.Arm();
             var info = MakeInfo(1, maxDim: 2.5f);
             var world = new FakeWorld();
-            world.deepest[info.parts[0].pid] = 2.0;
+            world.deepest[info.parts[0].pid] = 5.0;
             int frame = 0;
             var fired = new List<GhostSplashFiring>();
             var refused = new GhostSplashRefusals();
@@ -836,6 +982,37 @@ namespace Parsek.Tests
             int eEnd = completion.IndexOf("EvaluateGhostSplashAtEnd(", early, StringComparison.Ordinal);
             int eBoom = completion.IndexOf("TriggerExplosionIfDestroyed(", early, StringComparison.Ordinal);
             Assert.True(early >= 0 && eEnd > early && eBoom > eEnd);
+
+            // The standalone overlap copy expiry: the end evaluation on the path that has no own-end
+            // part events, before the expiry explosion.
+            string loop = StripLineComments(ReadGhostSource("GhostPlaybackEngine.LoopPlayback.cs"));
+            int expiry = loop.IndexOf("bool overlapExpiryRetired = false;", StringComparison.Ordinal);
+            int ownEnd = loop.IndexOf("if (ends.AtOwnEnd && !overlapExpiryRetired)", expiry, StringComparison.Ordinal);
+            int other = loop.IndexOf("else if (!overlapExpiryRetired)", ownEnd, StringComparison.Ordinal);
+            int otherEnd = loop.IndexOf("EvaluateGhostSplashAtEnd(index, traj, ovState, endUT", other, StringComparison.Ordinal);
+            int expiryBoom = loop.IndexOf("TriggerExplosionIfDestroyed(ovState", other, StringComparison.Ordinal);
+            Assert.True(expiry >= 0 && ownEnd > expiry && other > ownEnd && otherEnd > other && expiryBoom > otherEnd);
+            Assert.Contains("ShouldEvaluateLoopPauseEndSplash(", loop);
+        }
+
+        [Fact]
+        public void SourceGate_TheSpaceCenterJudgesWaterDeathsBeforeEveryExplosionPath()
+        {
+            string ksc = StripLineComments(File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers", "ParsekKSC.cs")));
+            // Every part-event walk is preceded by the judge.
+            int walks = Regex.Matches(ksc, @"GhostPlaybackLogic\.ApplyPartEvents\(").Count;
+            int judged = Regex.Matches(ksc, @"JudgeKscWaterDeaths\([^;]*destroyedEnd: false\);\s*GhostPlaybackLogic\.ApplyPartEvents\(").Count;
+            Assert.True(walks >= 4);
+            Assert.Equal(walks, judged);
+            // The Destroyed ending: judged before the per-part blasts, and no explosion sound when
+            // only the water was left.
+            int end = ksc.IndexOf("JudgeKscWaterDeaths(recIdx, rec, state, double.MaxValue, destroyedEnd: true);", StringComparison.Ordinal);
+            int blasts = ksc.IndexOf("GhostPlaybackLogic.TryPlayVesselEndBlasts(state,", StringComparison.Ordinal);
+            Assert.True(end >= 0 && blasts > end);
+            Assert.Contains("if (!onlyWater && ShouldQueueKscExplicitExplosionAudio(", ksc);
+            string splash = StripLineComments(File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers", "ParsekKSC.Splash.cs")));
+            Assert.Contains("GhostPlaybackLogic.JudgeWaterDeaths(this,", splash);
+            Assert.DoesNotContain("TryTriggerStockSplashFx", splash);
         }
 
         #endregion
