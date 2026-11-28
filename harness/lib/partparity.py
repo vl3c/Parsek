@@ -652,7 +652,7 @@ FX_KNOWN_ARG_WORDS: Tuple[str, ...] = FX_ARG_KNOWN_WORDS + FX_BURST_ARG_WORDS + 
 
 # State words; a stack is vessel-explode-x<n>, a custom explosion custom-l<L>.
 BUILT_STATES: Tuple[str, ...] = (
-    "explode", "puff", "decouple", "joint-break", "dust-low", "dust-high", "dust-water",
+    "explode", "decouple", "joint-break", "dust-low", "dust-high", "dust-water",
 )
 STATE_VESSEL_EXPLODE_PREFIX = "vessel-explode-x"
 STATE_CUSTOM_EXPLOSION_PREFIX = "custom-l"
@@ -690,7 +690,6 @@ TERMINAL_EXPLOSION_LENGTH_DIVISOR_M = 20.0
 BURST_CUSTOM_PART = "parsek.customExplosion"
 JOINT_BREAK_PARTS: Tuple[str, ...] = ("fuelTank", "trussPiece1x")
 STAND_IN_CUSTOM = "custom"
-STAND_IN_PUFF = "puff"
 
 # The burst window, bins and trials (G.2.1).
 BURST_WINDOW_S = 4.0
@@ -7123,11 +7122,11 @@ def recompute_burst_case(sidecar: Dict, atlas: Tuple[int, int, int, bytes]) -> L
 
 # The one route of a P9 rig case (G.4: a recording that starts after a burst replays none).
 P9_ROUTE = ROUTE_EVENT
-STATE_BUILT_EXPLODE, STATE_BUILT_PUFF, STATE_BUILT_DECOUPLE, STATE_BUILT_JOINT_BREAK = BUILT_STATES[:4]
+STATE_BUILT_EXPLODE, STATE_BUILT_DECOUPLE, STATE_BUILT_JOINT_BREAK = BUILT_STATES[:3]
 # The families whose real side is FXMonger's (a schedule of blasts on the real side).
 BURST_FXMONGER_FAMILIES: Tuple[str, ...] = ("explode", "vessel-explode", "burst-custom")
-# The stand-ins' schedule is reported, never judged: the ghost draws a Parsek fireball or puff,
-# never an FXMonger blast, so its count always differs from the prefab it stands in for.
+# The stand-ins' schedule is reported, never judged: the ghost draws a kept copy of stock's
+# explosion (or Parsek's hand-built one), never an FXMonger blast, so its count always differs from the prefab it stands in for.
 BURST_SCHEDULE_REPORTED_FAMILIES: Tuple[str, ...] = ("burst-custom",)
 # The states whose stock side is meant to draw nothing (G.2: a plain joint break).
 BURST_DRAWS_NOTHING_STATES: Tuple[str, ...] = (STATE_BUILT_JOINT_BREAK,)
@@ -7185,7 +7184,7 @@ def built_family_for_state(state: Any) -> Optional[str]:
         return "explode"
     if word.startswith(STATE_VESSEL_EXPLODE_PREFIX):
         return "vessel-explode"
-    if word == STATE_BUILT_PUFF or word.startswith(STATE_CUSTOM_EXPLOSION_PREFIX):
+    if word.startswith(STATE_CUSTOM_EXPLOSION_PREFIX):
         return "burst-custom"
     if word in (STATE_BUILT_DECOUPLE, STATE_BUILT_JOINT_BREAK):
         return "decouple"

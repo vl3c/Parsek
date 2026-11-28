@@ -138,7 +138,9 @@ namespace Parsek.Tests
             Assert.Equal(4, Count(r, "vessel-explode"));
             Assert.Equal(5, Count(r, "burst-custom", "custom-l1") + Count(r, "burst-custom", "custom-l5")
                 + Count(r, "burst-custom", "custom-l10") + Count(r, "burst-custom", "custom-l15") + Count(r, "burst-custom", "custom-l20"));
-            Assert.Equal(3, Count(r, "burst-custom", "puff"));
+            // The part puff stand-in is retired (no product path draws it): no puff case.
+            Assert.Equal(0, Count(r, "burst-custom", "puff"));
+            Assert.Equal(5, Count(r, "burst-custom"));
             Assert.Equal(decouplers, Count(r, "decouple", "decouple"));
             Assert.Equal(2, Count(r, "decouple", "joint-break"));
             Assert.Equal(noGroup, r.Exclusions.Count(e => e.Reason == "decouple-no-fx-group"));
@@ -152,7 +154,7 @@ namespace Parsek.Tests
             Assert.All(r.Cases, k => Assert.True(TestCommandCaptureScreenshot.IsValidLabel(TestCommandPartParitySweep.CaseId(k))));
             string line = PartParityFxRules.FormatCounts("explode,vessel-explode,burst-custom,decouple", "air", r.Cases, 0, r.Exclusions);
             Assert.StartsWith("fx cases: fx=explode,vessel-explode,burst-custom,decouple contexts=air install=" + r.Cases.Count
-                + " (explode=3 vessel-explode=4 burst-custom=8 decouple=" + (decouplers + 2) + " dust=" + 3 * surfaceFx
+                + " (explode=3 vessel-explode=4 burst-custom=5 decouple=" + (decouplers + 2) + " dust=" + 3 * surfaceFx
                 + ") planned=0 excluded=" + noGroup + " (decouple-no-fx-group=" + noGroup + ")", line);
         }
 
@@ -163,8 +165,7 @@ namespace Parsek.Tests
             // The ordinal-first part of each potential.
             Assert.Equal(new[] { "MpoProbe", "AdvancedCanard", "CargoStorageUnit" },
                 r.Cases.Where(k => k.FxOption.Family == "explode").Select(k => k.Part));
-            Assert.Equal(new[] { "MpoProbe", "AdvancedCanard", "CargoStorageUnit" },
-                r.Cases.Where(k => k.FxOption.State == "puff").Select(k => k.Part));
+            Assert.Empty(r.Cases.Where(k => k.FxOption.State == "puff"));
             Assert.All(r.Cases.Where(k => k.FxOption.Family == "vessel-explode"), k => Assert.Equal("fuelTank", k.Part));
             Assert.Equal(new[] { 1, 2, 3, 6 }, r.Cases.Where(k => k.FxOption.Family == "vessel-explode").Select(k => k.FxOption.StackSize));
             Assert.Equal(new[] { "fuelTank", "trussPiece1x" }, r.Cases.Where(k => k.FxOption.State == "joint-break").Select(k => k.Part));

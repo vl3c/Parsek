@@ -714,15 +714,6 @@ namespace Parsek.TestCommands
                 t.GhostTriggered = true;
                 return;
             }
-            if (o.StandIn == PartParityFxRules.StandInPuff)
-            {
-                float scale = (float)((wc.Entry?.SizeMeters ?? 1.0) * 0.5);
-                GameObject go = GhostVisualBuilder.SpawnPartPuffFx((Vector3)SlotWorld(t.GhostSlot), scale);
-                if (go != null) t.GhostObjects.Add(go);
-                run.GhostEvent = "puff";
-                t.GhostTriggered = true;
-                return;
-            }
             GhostCoOrbitalRig.LiveGhost g = t.Ghost;
             if (g == null) return;
             PoseGhost(t);

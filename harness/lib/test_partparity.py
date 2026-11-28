@@ -1508,7 +1508,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
                              ("DustSurfaceNone", pp.DUST_SURFACE_NONE),
                              ("DefaultDecoupleFxGroup", pp.DEFAULT_DECOUPLE_FX_GROUP),
                              ("BurstCustomPart", pp.BURST_CUSTOM_PART),
-                             ("StandInCustom", pp.STAND_IN_CUSTOM), ("StandInPuff", pp.STAND_IN_PUFF),
+                             ("StandInCustom", pp.STAND_IN_CUSTOM),
                              ("ViewDustTop", pp.DUST_AXIS_VIEW), ("LayerDust", pp.LAYER_DUST),
                              ("ReasonBurstMissing", pp.BURST_REASON_MISSING),
                              ("ReasonBurstExtra", pp.BURST_REASON_EXTRA),

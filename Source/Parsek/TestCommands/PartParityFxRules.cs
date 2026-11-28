@@ -71,15 +71,15 @@ namespace Parsek.TestCommands
 
         // ----- P9 burst and dust cases (design Appendix G); unset on every P8 case -----
 
-        /// <summary>A burst case's <c>explosionPotential</c> (an explode, puff, decouple or
+        /// <summary>A burst case's <c>explosionPotential</c> (an explode, decouple or
         /// joint-break case: its part's; a custom stand-in: Parsek's power for its length); NaN otherwise.</summary>
         internal double ExplosionPotential = double.NaN;
 
         /// <summary>A vessel-explode case's stack size; 0 otherwise.</summary>
         internal int StackSize;
 
-        /// <summary>A burst-custom case's stand-in (<see cref="PartParityFxRules.StandInCustom"/> /
-        /// <see cref="PartParityFxRules.StandInPuff"/>); null otherwise.</summary>
+        /// <summary>A burst-custom case's stand-in (<see cref="PartParityFxRules.StandInCustom"/>);
+        /// null otherwise.</summary>
         internal string StandIn;
 
         /// <summary>A custom explosion's vessel length, metres; NaN otherwise.</summary>

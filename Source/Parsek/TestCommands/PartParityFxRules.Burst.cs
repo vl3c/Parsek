@@ -137,9 +137,6 @@ namespace Parsek.TestCommands
         /// <summary>The custom explosion of a vessel of L metres: <c>custom-l&lt;L&gt;</c>.</summary>
         internal const string StateCustomExplosionPrefix = "custom-l";
 
-        /// <summary>The part puff fallback against the prefab of the part's potential.</summary>
-        internal const string StatePuff = "puff";
-
         internal const string StateDecouple = "decouple";
         internal const string StateJointBreak = "joint-break";
         internal const string StateDustLow = "dust-low";
@@ -149,7 +146,7 @@ namespace Parsek.TestCommands
         /// <summary>Every fixed P9 state word, in canonical order; the stack and custom words are
         /// <see cref="VesselExplodeState"/> and <see cref="CustomExplosionState"/>.</summary>
         internal static readonly string[] BuiltStates =
-            { StateExplode, StatePuff, StateDecouple, StateJointBreak, StateDustLow, StateDustHigh, StateDustWater };
+            { StateExplode, StateDecouple, StateJointBreak, StateDustLow, StateDustHigh, StateDustWater };
 
         internal static string VesselExplodeState(int parts) => StateVesselExplodePrefix + parts.ToString(Ic);
 
@@ -271,7 +268,6 @@ namespace Parsek.TestCommands
         internal static readonly string[] JointBreakParts = { "fuelTank", "trussPiece1x" };
 
         internal const string StandInCustom = "custom";
-        internal const string StandInPuff = "puff";
 
         /// <summary>Parsek's end-explosion power for a vessel of this length.</summary>
         internal static double TerminalExplosionPower(double lengthM)
@@ -544,7 +540,10 @@ namespace Parsek.TestCommands
                         o.ExplosionPotential = stack.ExplosionPotential;
                     });
 
-            // stand-ins: the custom explosion (no part), then the puff on each bucket's part.
+            // stand-ins: the custom explosion (no part). The part puff stand-in is retired: no
+            // product path draws SpawnPartPuffFx any more (the destroyed-part fallback is
+            // SpawnFallbackExplosionFx, which these cases already photograph at the prefab indices
+            // 0, 1, 3, 4 and 6; a decouple plays the decoupler's own FX group).
             var custom = new PartParityBurstPart { BaseKey = new PartParityCaseKey { Part = BurstCustomPart } };
             foreach (double l in CustomExplosionLengthsM)
                 AddBurst(r, custom, FamilyBurstCustom, CustomExplosionState(l), o =>
@@ -552,12 +551,6 @@ namespace Parsek.TestCommands
                     o.StandIn = StandInCustom;
                     o.StandInLengthM = l;
                     o.ExplosionPotential = TerminalExplosionPower(l);
-                });
-            foreach (KeyValuePair<double, PartParityBurstPart> b in buckets)
-                AddBurst(r, b.Value, FamilyBurstCustom, StatePuff, o =>
-                {
-                    o.StandIn = StandInPuff;
-                    o.ExplosionPotential = b.Key;
                 });
 
             // decouplers, then the plain joint breaks.

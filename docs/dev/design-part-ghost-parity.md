@@ -4110,7 +4110,10 @@ table, pinned by `PartParitySourceSyncTests`' `test_the_burst_*` cells and
     merge raises from 0.5 to 1.0 (G.8 item 5).
   - `burst-custom`: the custom explosion at L = 1, 5, 10, 15 and 20 m (Parsek's power 0.05 to 1;
     part name `parsek.customExplosion`), then the part puff on each explode bucket's part: 5 + 3 =
-    8 stand-ins (G.5's 9 assumed four buckets).
+    8 stand-ins (G.5's 9 assumed four buckets). The puff stand-in is retired (2026-11-28, branch
+    `p9-rig-capture`): no product path draws the part puff any more, and the custom stand-in
+    already photographs the destroyed-part fallback at every bucket's prefab index, so 5
+    `burst-custom` cases.
   - `decouple`: every module implementing `ModuleDecouplerBase` whose part names an FX group of its
     `fxGroupName` (`decouple` by default): 30 on stock-minimal, 50 on modded-restock; the two stock
     heat shields `HeatShield0` / `HeatShield1` carry none (`decouple-no-fx-group`). The plain joint
