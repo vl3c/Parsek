@@ -1,0 +1,261 @@
+[LOG 20:44:40.284] [Parsek][INFO][DecouplerForceRig] hooks: ModuleDecouplerBase.Decouple=ok ModuleDecouplerBase.OnDecouple=ok ModuleDecouple.OnDecouple=ok ModuleAnchoredDecoupler.OnDecouple=ok FXGroup.Burst=ok FXGroup.setActive=ok FXGroup.setActiveWithAudioFade=ok FXMonger.Explode=ok Part.OnPartJointBreak=ok Part.decouple=ok PartJoint.OnJointBreak=ok PartJoint.DestroyJoint=ok
+[LOG 20:44:40.287] [Parsek][INFO][DecouplerForceRig] env: host=#autoLOC_501224 pid=2905720181 sit=PRELAUNCH lat=-0.09721 lon=-74.55768 body=Kerbin screen=1280x720 fixedDt=0.0200 jointBreakForceFactor=50 rigidJointBreakForceFactor=1 logJointBreak=False td12=Decoupler.1 radial=radialDecoupler tank=fuelTankSmallFlat hooks=ModuleDecouplerBase.Decouple=ok ModuleDecouplerBase.OnDecouple=ok ModuleDecouple.OnDecouple=ok ModuleAnchoredDecoupler.OnDecouple=ok FXGroup.Burst=ok FXGroup.setActive=ok FXGroup.setActiveWithAudioFade=ok FXMonger.Explode=ok Part.OnPartJointBreak=ok Part.decouple=ok PartJoint.OnJointBreak=ok PartJoint.DestroyJoint=ok
+[LOG 20:44:40.306] [Parsek][INFO][DecouplerForceRig] spawn dcf-td12-fired: pid=3505010242 in the air lat=-0.06855 lon=-74.55750 alt=185m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 20:44:42.781] [Parsek][INFO][DecouplerForceRig] case=td12-fired ready pid=3505010242 parts=3 layout=Stack3 trigger=Fire holdAlt=184.8 terrain=64.8 root=fuelTankSmallFlat#3632981547 jointChild=Decoupler.1#2578065076 parentOfChild=fuelTankSmallFlat#3632981547 lower=fuelTankSmallFlat#2666264792 decModule=ModuleDecouple explosiveNode=top isDecoupled=False decFx=decouple decFxEmitters=1 fxGroupsOurs=13 ignoreCollisionsFrames=0 joint=[host=Decoupler.1#2578065076 target=fuelTankSmallFlat#3632981547 unityBreakForce=[10000]] breakingForce child=150 parent=50 camToPoint=25.2
+[LOG 20:44:42.971] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s00-close-tm0.10.png t=-0.080 late=0.020 frame=8046 separated=False decFxParticles=0
+[LOG 20:44:43.004] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s01-close-tm0.05.png t=-0.040 late=0.010 frame=8048 separated=False decFxParticles=0
+[LOG 20:44:43.073] [Parsek][INFO][DecouplerForceRig] ModuleDecouplerBase.Decouple case=td12-fired frame=8052 ut=13.460 ours=True part=Decoupler.1#2578065076 module=ModuleDecouple
+[LOG 20:44:43.073] [Parsek][INFO][DecouplerForceRig] ModuleDecouple.OnDecouple case=td12-fired frame=8052 ut=13.460 ours=True part=Decoupler.1#2578065076 module=ModuleDecouple
+[LOG 20:44:43.073] [Parsek][INFO][DecouplerForceRig] ModuleDecouplerBase.OnDecouple case=td12-fired frame=8052 ut=13.460 ours=True part=Decoupler.1#2578065076 module=ModuleDecouple
+[LOG 20:44:43.074] [Parsek][INFO][DecouplerForceRig] FXGroup.Burst case=td12-fired frame=8052 ut=13.460 ours=True group=decouple emitters=1 valid=True
+[LOG 20:44:43.074] [Parsek][INFO][DecouplerForceRig] Part.decouple case=td12-fired frame=8052 ut=13.460 ours=True part=Decoupler.1#2578065076 breakForce=0 parent=fuelTankSmallFlat#3632981547
+[LOG 20:44:43.075] [Parsek][INFO][DecouplerForceRig] event case=td12-fired ours=True onPartDeCouple frame=8052 ut=13.460 part=Decoupler.1#2578065076
+[LOG 20:44:43.075] [Parsek][INFO][DecouplerForceRig] PartJoint.DestroyJoint case=td12-fired frame=8052 ut=13.460 ours=True child=Decoupler.1#2578065076 parent=fuelTankSmallFlat#3632981547
+[LOG 20:44:43.076] [Parsek][INFO][DecouplerForceRig] event case=td12-fired ours=True onPartJointBreak frame=8052 ut=13.460 force=0 child=Decoupler.1#2578065076 parent=fuelTankSmallFlat#3632981547 host=Decoupler.1#2578065076
+[LOG 20:44:43.082] [Parsek][INFO][DecouplerForceRig] event case=td12-fired ours=True onPartDeCoupleComplete frame=8052 ut=13.460 part=Decoupler.1#2578065076
+[LOG 20:44:43.082] [Parsek][INFO][DecouplerForceRig] event case=td12-fired ours=True onPartDeCoupleNewVesselComplete frame=8052 ut=13.460 old=DCF td12-fired new=DCF td12-fired Debris#4244597693
+[LOG 20:44:43.083] [Parsek][INFO][DecouplerForceRig] event case=td12-fired ours=True onStageSeparation frame=8052 ut=13.460 origin=Decoupler.1#2578065076 stage=2
+[LOG 20:44:43.083] [Parsek][INFO][DecouplerForceRig] case=td12-fired trigger stage=1 frame=8052 ut=13.460 ignoreCollisionsFrames=0 fire: ModuleDecouple.Decouple() on Decoupler.1#2578065076 isDecoupled=True
+[LOG 20:44:43.085] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s02-close-tp0.00.png t=0.020 late=0.020 frame=8052 separated=False decFxParticles=0
+[LOG 20:44:43.093] [Parsek][INFO][DecouplerForceRig] case=td12-fired separated t=0.040 frame=8053 via=fired childVessel=DCF td12-fired Debris#4244597693
+[LOG 20:44:43.093] [Parsek][INFO][DecouplerForceRig] case=td12-fired decoupler fx particles first t=0.040 n=166 frame=8053
+[LOG 20:44:43.108] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s03-close-tp0.05.png t=0.060 late=0.010 frame=8054 separated=True decFxParticles=166
+[LOG 20:44:43.158] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s04-close-tp0.10.png t=0.120 late=0.020 frame=8057 separated=True decFxParticles=166
+[LOG 20:44:43.208] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s05-close-tp0.15.png t=0.160 late=0.010 frame=8060 separated=True decFxParticles=166
+[LOG 20:44:43.258] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s06-close-tp0.20.png t=0.220 late=0.020 frame=8063 separated=True decFxParticles=166
+[LOG 20:44:43.308] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s07-wide-tp0.25.png t=0.260 late=0.010 frame=8066 separated=True decFxParticles=166
+[LOG 20:44:43.326] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s08-close-tp0.25.png t=0.280 late=0.030 frame=8067 separated=True decFxParticles=166
+[LOG 20:44:43.359] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s09-close-tp0.30.png t=0.320 late=0.020 frame=8069 separated=True decFxParticles=166
+[LOG 20:44:43.408] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s10-close-tp0.35.png t=0.360 late=0.010 frame=8072 separated=True decFxParticles=166
+[LOG 20:44:43.460] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s11-close-tp0.40.png t=0.420 late=0.020 frame=8075 separated=True decFxParticles=166
+[LOG 20:44:43.510] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s12-close-tp0.45.png t=0.460 late=0.010 frame=8078 separated=True decFxParticles=162
+[LOG 20:44:43.560] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s13-close-tp0.50.png t=0.520 late=0.020 frame=8081 separated=True decFxParticles=139
+[LOG 20:44:43.610] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s14-close-tp0.55.png t=0.560 late=0.010 frame=8084 separated=True decFxParticles=117
+[LOG 20:44:43.661] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s15-close-tp0.60.png t=0.620 late=0.020 frame=8087 separated=True decFxParticles=99
+[LOG 20:44:43.713] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s16-close-tp0.65.png t=0.660 late=0.010 frame=8090 separated=True decFxParticles=81
+[LOG 20:44:43.762] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s17-close-tp0.70.png t=0.720 late=0.020 frame=8093 separated=True decFxParticles=64
+[LOG 20:44:43.813] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s18-close-tp0.75.png t=0.760 late=0.010 frame=8096 separated=True decFxParticles=34
+[LOG 20:44:43.863] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s19-close-tp0.80.png t=0.820 late=0.020 frame=8099 separated=True decFxParticles=11
+[LOG 20:44:43.912] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s20-close-tp0.85.png t=0.860 late=0.010 frame=8102 separated=True decFxParticles=0
+[LOG 20:44:43.963] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s21-close-tp0.90.png t=0.920 late=0.020 frame=8105 separated=True decFxParticles=0
+[LOG 20:44:43.997] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s22-close-tp0.95.png t=0.960 late=0.010 frame=8107 separated=True decFxParticles=0
+[LOG 20:44:44.065] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s23-close-tp1.00.png t=1.020 late=0.020 frame=8111 separated=True decFxParticles=0
+[LOG 20:44:44.098] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s24-close-tp1.05.png t=1.060 late=0.010 frame=8113 separated=True decFxParticles=0
+[LOG 20:44:44.167] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s25-close-tp1.10.png t=1.120 late=0.020 frame=8117 separated=True decFxParticles=0
+[LOG 20:44:44.199] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s26-close-tp1.15.png t=1.160 late=0.010 frame=8119 separated=True decFxParticles=0
+[LOG 20:44:44.267] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s27-close-tp1.20.png t=1.220 late=0.020 frame=8123 separated=True decFxParticles=0
+[LOG 20:44:44.301] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s28-close-tp1.25.png t=1.260 late=0.010 frame=8125 separated=True decFxParticles=0
+[LOG 20:44:44.368] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s29-close-tp1.30.png t=1.320 late=0.020 frame=8129 separated=True decFxParticles=0
+[LOG 20:44:44.401] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s30-close-tp1.35.png t=1.360 late=0.010 frame=8131 separated=True decFxParticles=0
+[LOG 20:44:44.468] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s31-close-tp1.40.png t=1.420 late=0.020 frame=8135 separated=True decFxParticles=0
+[LOG 20:44:44.502] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s32-close-tp1.45.png t=1.460 late=0.010 frame=8137 separated=True decFxParticles=0
+[LOG 20:44:44.568] [Parsek][INFO][DecouplerForceRig] shot dcf-0-td12-fired-s33-close-tp1.50.png t=1.520 late=0.020 frame=8141 separated=True decFxParticles=0
+[LOG 20:44:45.072] [Parsek][INFO][DecouplerForceRig] case=td12-fired fired=true jointBroken=false burstFx=true explode=0 shots=34 | via=fired separatedT=0.040 decoupleEvent=1 onDecouple=1 burstAll=1 setActiveTrueOurs=0 partOnJointBreak=0 unityOnJointBreak=0 swallowedByIgnoreCollisions=0 destroyJoint=1 partDecouple=1 onPartJointBreakEvents=1 onPartDeCouple=1 onPartUndock=0 onPartDie=0 onPartExplode=0 onJointBreak=0 onStageSeparation=1 decFxMaxParticles=166 decFxFirstParticleT=0.040 events=[onPartDeCouple frame=8052 ut=13.460 part=Decoupler.1#2578065076; onPartJointBreak frame=8052 ut=13.460 force=0 child=Decoupler.1#2578065076 parent=fuelTankSmallFlat#3632981547 host=Decoupler.1#2578065076; onPartDeCoupleComplete frame=8052 ut=13.460 part=Decoupler.1#2578065076; onPartDeCoupleNewVesselComplete frame=8052 ut=13.460 old=DCF td12-fired new=DCF td12-fired Debris#4244597693; onStageSeparation frame=8052 ut=13.460 origin=Decoupler.1#2578065076 stage=2]
+[LOG 20:44:45.075] [Parsek][INFO][DecouplerForceRig] case=td12-fired cleanup removed=2 of=2
+[LOG 20:44:46.083] [Parsek][INFO][DecouplerForceRig] spawn dcf-td12-force: pid=1129314278 in the air lat=-0.06473 lon=-74.55750 alt=185m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 20:44:48.521] [Parsek][INFO][DecouplerForceRig] case=td12-force ready pid=1129314278 parts=3 layout=Stack3 trigger=Force holdAlt=184.8 terrain=64.8 root=fuelTankSmallFlat#2903347315 jointChild=Decoupler.1#1472074575 parentOfChild=fuelTankSmallFlat#2903347315 lower=fuelTankSmallFlat#4293721758 decModule=ModuleDecouple explosiveNode=top isDecoupled=False decFx=decouple decFxEmitters=1 fxGroupsOurs=13 ignoreCollisionsFrames=0 joint=[host=Decoupler.1#1472074575 target=fuelTankSmallFlat#2903347315 unityBreakForce=[10000]] breakingForce child=150 parent=50 camToPoint=25.2
+[LOG 20:44:48.740] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s00-close-tm0.10.png t=-0.080 late=0.020 frame=8389 separated=False decFxParticles=0
+[LOG 20:44:48.790] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s01-close-tm0.05.png t=-0.040 late=0.010 frame=8392 separated=False decFxParticles=0
+[LOG 20:44:48.841] [Parsek][INFO][DecouplerForceRig] case=td12-force trigger stage=1 frame=8395 ut=19.240 ignoreCollisionsFrames=0 force: overload-dv10 dir=(0.8,0.0,-0.6) pushed=[Decoupler.1#1472074575 mass=0.04 fuelTankSmallFlat#4293721758 mass=0.563] joint=[host=Decoupler.1#1472074575 target=fuelTankSmallFlat#2903347315 unityBreakForce=[10000]]
+[LOG 20:44:48.841] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s02-close-tp0.00.png t=0.020 late=0.020 frame=8395 separated=False decFxParticles=0
+[LOG 20:44:48.891] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s03-close-tp0.05.png t=0.060 late=0.010 frame=8398 separated=False decFxParticles=0
+[LOG 20:44:48.940] [Parsek][INFO][DecouplerForceRig] case=td12-force trigger stage=2 frame=8401 ut=19.340 ignoreCollisionsFrames=0 force: overload-dv40 dir=(0.8,0.0,-0.6) pushed=[Decoupler.1#1472074575 mass=0.04 fuelTankSmallFlat#4293721758 mass=0.563] joint=[host=Decoupler.1#1472074575 target=fuelTankSmallFlat#2903347315 unityBreakForce=[10000]]
+[LOG 20:44:48.941] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s04-close-tp0.10.png t=0.120 late=0.020 frame=8401 separated=False decFxParticles=0
+[LOG 20:44:48.992] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s05-close-tp0.15.png t=0.160 late=0.010 frame=8404 separated=False decFxParticles=0
+[LOG 20:44:49.042] [Parsek][INFO][DecouplerForceRig] case=td12-force trigger stage=3 frame=8407 ut=19.440 ignoreCollisionsFrames=0 force: weakened-1kN+dv10 dir=(0.8,0.0,-0.6) pushed=[Decoupler.1#1472074575 mass=0.04 fuelTankSmallFlat#4293721758 mass=0.563] joint=[host=Decoupler.1#1472074575 target=fuelTankSmallFlat#2903347315 unityBreakForce=[50]]
+[LOG 20:44:49.042] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s06-close-tp0.20.png t=0.220 late=0.020 frame=8407 separated=False decFxParticles=0
+[LOG 20:44:49.093] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s07-wide-tp0.25.png t=0.260 late=0.010 frame=8410 separated=False decFxParticles=0
+[LOG 20:44:49.109] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s08-close-tp0.25.png t=0.280 late=0.030 frame=8411 separated=False decFxParticles=0
+[LOG 20:44:49.143] [Parsek][INFO][DecouplerForceRig] case=td12-force trigger stage=4 frame=8413 ut=19.540 ignoreCollisionsFrames=0 force: joint never broke, calling Decoupler.1#1472074575.OnPartJointBreak(100) directly joint=[host=Decoupler.1#1472074575 target=fuelTankSmallFlat#2903347315 unityBreakForce=[50]]
+[LOG 20:44:49.143] [Parsek][INFO][DecouplerForceRig] Part.OnPartJointBreak case=td12-force frame=8413 ut=19.540 ours=True part=Decoupler.1#1472074575 breakForce=100 parent=fuelTankSmallFlat#2903347315
+[LOG 20:44:49.144] [Parsek][INFO][DecouplerForceRig] event case=td12-force ours=True onJointBreak frame=8413 ut=19.540 origin=Decoupler.1#1472074575 msg= other=FL-T100 Fuel Tank
+[LOG 20:44:49.144] [Parsek][INFO][DecouplerForceRig] Part.decouple case=td12-force frame=8413 ut=19.540 ours=True part=Decoupler.1#1472074575 breakForce=100 parent=fuelTankSmallFlat#2903347315
+[LOG 20:44:49.144] [Parsek][INFO][DecouplerForceRig] event case=td12-force ours=True onPartDeCouple frame=8413 ut=19.540 part=Decoupler.1#1472074575
+[LOG 20:44:49.144] [Parsek][INFO][DecouplerForceRig] PartJoint.DestroyJoint case=td12-force frame=8413 ut=19.540 ours=True child=Decoupler.1#1472074575 parent=fuelTankSmallFlat#2903347315
+[LOG 20:44:49.144] [Parsek][INFO][DecouplerForceRig] event case=td12-force ours=True onPartJointBreak frame=8413 ut=19.540 force=0 child=Decoupler.1#1472074575 parent=fuelTankSmallFlat#2903347315 host=Decoupler.1#1472074575
+[LOG 20:44:49.145] [Parsek][INFO][DecouplerForceRig] event case=td12-force ours=True onPartDeCoupleComplete frame=8413 ut=19.540 part=Decoupler.1#1472074575
+[LOG 20:44:49.145] [Parsek][INFO][DecouplerForceRig] event case=td12-force ours=True onPartDeCoupleNewVesselComplete frame=8413 ut=19.540 old=DCF td12-force new=DCF td12-force Debris#3443577450
+[LOG 20:44:49.145] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s09-close-tp0.30.png t=0.320 late=0.020 frame=8413 separated=False decFxParticles=0
+[LOG 20:44:49.161] [Parsek][INFO][DecouplerForceRig] case=td12-force separated t=0.340 frame=8414 via=simulated-OnPartJointBreak childVessel=DCF td12-force Debris#3443577450
+[LOG 20:44:49.177] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s10-close-tp0.35.png t=0.360 late=0.010 frame=8415 separated=True decFxParticles=0
+[LOG 20:44:49.246] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s11-close-tp0.40.png t=0.420 late=0.020 frame=8419 separated=True decFxParticles=0
+[LOG 20:44:49.280] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s12-close-tp0.45.png t=0.460 late=0.010 frame=8421 separated=True decFxParticles=0
+[LOG 20:44:49.346] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s13-close-tp0.50.png t=0.520 late=0.020 frame=8425 separated=True decFxParticles=0
+[LOG 20:44:49.379] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s14-close-tp0.55.png t=0.560 late=0.010 frame=8427 separated=True decFxParticles=0
+[LOG 20:44:49.446] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s15-close-tp0.60.png t=0.620 late=0.020 frame=8431 separated=True decFxParticles=0
+[LOG 20:44:49.480] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s16-close-tp0.65.png t=0.660 late=0.010 frame=8433 separated=True decFxParticles=0
+[LOG 20:44:49.547] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s17-close-tp0.70.png t=0.720 late=0.020 frame=8437 separated=True decFxParticles=0
+[LOG 20:44:49.582] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s18-close-tp0.75.png t=0.760 late=0.010 frame=8439 separated=True decFxParticles=0
+[LOG 20:44:49.648] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s19-close-tp0.80.png t=0.820 late=0.020 frame=8443 separated=True decFxParticles=0
+[LOG 20:44:49.682] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s20-close-tp0.85.png t=0.860 late=0.010 frame=8445 separated=True decFxParticles=0
+[LOG 20:44:49.750] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s21-close-tp0.90.png t=0.920 late=0.020 frame=8449 separated=True decFxParticles=0
+[LOG 20:44:49.784] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s22-close-tp0.95.png t=0.960 late=0.010 frame=8451 separated=True decFxParticles=0
+[LOG 20:44:49.850] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s23-close-tp1.00.png t=1.020 late=0.020 frame=8455 separated=True decFxParticles=0
+[LOG 20:44:49.885] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s24-close-tp1.05.png t=1.060 late=0.010 frame=8457 separated=True decFxParticles=0
+[LOG 20:44:49.952] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s25-close-tp1.10.png t=1.120 late=0.020 frame=8461 separated=True decFxParticles=0
+[LOG 20:44:49.985] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s26-close-tp1.15.png t=1.160 late=0.010 frame=8463 separated=True decFxParticles=0
+[LOG 20:44:50.053] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s27-close-tp1.20.png t=1.220 late=0.020 frame=8467 separated=True decFxParticles=0
+[LOG 20:44:50.086] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s28-close-tp1.25.png t=1.260 late=0.010 frame=8469 separated=True decFxParticles=0
+[LOG 20:44:50.153] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s29-close-tp1.30.png t=1.320 late=0.020 frame=8473 separated=True decFxParticles=0
+[LOG 20:44:50.186] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s30-close-tp1.35.png t=1.360 late=0.010 frame=8475 separated=True decFxParticles=0
+[LOG 20:44:50.254] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s31-close-tp1.40.png t=1.420 late=0.020 frame=8479 separated=True decFxParticles=0
+[LOG 20:44:50.287] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s32-close-tp1.45.png t=1.460 late=0.010 frame=8481 separated=True decFxParticles=0
+[LOG 20:44:50.337] [Parsek][INFO][DecouplerForceRig] shot dcf-1-td12-force-s33-close-tp1.50.png t=1.520 late=0.020 frame=8484 separated=True decFxParticles=0
+[LOG 20:44:50.840] [Parsek][INFO][DecouplerForceRig] case=td12-force fired=false jointBroken=false burstFx=false explode=0 shots=34 | via=simulated-OnPartJointBreak separatedT=0.340 decoupleEvent=0 onDecouple=0 burstAll=0 setActiveTrueOurs=0 partOnJointBreak=1 unityOnJointBreak=0 swallowedByIgnoreCollisions=0 destroyJoint=1 partDecouple=1 onPartJointBreakEvents=1 onPartDeCouple=1 onPartUndock=0 onPartDie=0 onPartExplode=0 onJointBreak=1 onStageSeparation=0 decFxMaxParticles=0 decFxFirstParticleT=never events=[onJointBreak frame=8413 ut=19.540 origin=Decoupler.1#1472074575 msg= other=FL-T100 Fuel Tank; onPartDeCouple frame=8413 ut=19.540 part=Decoupler.1#1472074575; onPartJointBreak frame=8413 ut=19.540 force=0 child=Decoupler.1#1472074575 parent=fuelTankSmallFlat#2903347315 host=Decoupler.1#1472074575; onPartDeCoupleComplete frame=8413 ut=19.540 part=Decoupler.1#1472074575; onPartDeCoupleNewVesselComplete frame=8413 ut=19.540 old=DCF td12-force new=DCF td12-force Debris#3443577450]
+[LOG 20:44:50.841] [Parsek][INFO][DecouplerForceRig] case=td12-force cleanup removed=2 of=2
+[LOG 20:44:51.846] [Parsek][INFO][DecouplerForceRig] spawn dcf-plain-force: pid=4165296821 in the air lat=-0.06091 lon=-74.55750 alt=184m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 20:44:54.297] [Parsek][INFO][DecouplerForceRig] case=plain-force ready pid=4165296821 parts=2 layout=Stack2 trigger=Force holdAlt=183.8 terrain=63.8 root=fuelTankSmallFlat#3399302193 jointChild=fuelTankSmallFlat#3617329291 parentOfChild=fuelTankSmallFlat#3399302193 lower=null decModule=none explosiveNode=- isDecoupled=False decFx=none decFxEmitters=-1 fxGroupsOurs=8 ignoreCollisionsFrames=0 joint=[host=fuelTankSmallFlat#3617329291 target=fuelTankSmallFlat#3399302193 unityBreakForce=[10000]] breakingForce child=50 parent=50 camToPoint=25.2
+[LOG 20:44:54.532] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s00-close-tm0.10.png t=-0.080 late=0.020 frame=8734 separated=False decFxParticles=-1
+[LOG 20:44:54.565] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s01-close-tm0.05.png t=-0.040 late=0.010 frame=8736 separated=False decFxParticles=-1
+[LOG 20:44:54.633] [Parsek][INFO][DecouplerForceRig] case=plain-force trigger stage=1 frame=8740 ut=25.020 ignoreCollisionsFrames=0 force: overload-dv10 dir=(0.8,0.0,-0.6) pushed=[fuelTankSmallFlat#3617329291 mass=0.563] joint=[host=fuelTankSmallFlat#3617329291 target=fuelTankSmallFlat#3399302193 unityBreakForce=[10000]]
+[LOG 20:44:54.633] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s02-close-tp0.00.png t=0.020 late=0.020 frame=8740 separated=False decFxParticles=-1
+[LOG 20:44:54.667] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s03-close-tp0.05.png t=0.060 late=0.010 frame=8742 separated=False decFxParticles=-1
+[LOG 20:44:54.717] [Parsek][INFO][DecouplerForceRig] case=plain-force trigger stage=2 frame=8745 ut=25.120 ignoreCollisionsFrames=0 force: overload-dv40 dir=(0.8,0.0,-0.6) pushed=[fuelTankSmallFlat#3617329291 mass=0.563] joint=[host=fuelTankSmallFlat#3617329291 target=fuelTankSmallFlat#3399302193 unityBreakForce=[10000]]
+[LOG 20:44:54.718] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s04-close-tp0.10.png t=0.120 late=0.020 frame=8745 separated=False decFxParticles=-1
+[LOG 20:44:54.769] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s05-close-tp0.15.png t=0.160 late=0.010 frame=8748 separated=False decFxParticles=-1
+[LOG 20:44:54.819] [Parsek][INFO][DecouplerForceRig] case=plain-force trigger stage=3 frame=8751 ut=25.220 ignoreCollisionsFrames=0 force: weakened-1kN+dv10 dir=(0.8,0.0,-0.6) pushed=[fuelTankSmallFlat#3617329291 mass=0.563] joint=[host=fuelTankSmallFlat#3617329291 target=fuelTankSmallFlat#3399302193 unityBreakForce=[50]]
+[LOG 20:44:54.819] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s06-close-tp0.20.png t=0.220 late=0.020 frame=8751 separated=False decFxParticles=-1
+[LOG 20:44:54.869] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s07-wide-tp0.25.png t=0.260 late=0.010 frame=8754 separated=False decFxParticles=-1
+[LOG 20:44:54.886] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s08-close-tp0.25.png t=0.280 late=0.030 frame=8755 separated=False decFxParticles=-1
+[LOG 20:44:54.920] [Parsek][INFO][DecouplerForceRig] case=plain-force trigger stage=4 frame=8757 ut=25.320 ignoreCollisionsFrames=0 force: joint never broke, calling fuelTankSmallFlat#3617329291.OnPartJointBreak(100) directly joint=[host=fuelTankSmallFlat#3617329291 target=fuelTankSmallFlat#3399302193 unityBreakForce=[50]]
+[LOG 20:44:54.920] [Parsek][INFO][DecouplerForceRig] Part.OnPartJointBreak case=plain-force frame=8757 ut=25.320 ours=True part=fuelTankSmallFlat#3617329291 breakForce=100 parent=fuelTankSmallFlat#3399302193
+[LOG 20:44:54.920] [Parsek][INFO][DecouplerForceRig] event case=plain-force ours=True onJointBreak frame=8757 ut=25.320 origin=fuelTankSmallFlat#3617329291 msg= other=FL-T100 Fuel Tank
+[LOG 20:44:54.920] [Parsek][INFO][DecouplerForceRig] Part.decouple case=plain-force frame=8757 ut=25.320 ours=True part=fuelTankSmallFlat#3617329291 breakForce=100 parent=fuelTankSmallFlat#3399302193
+[LOG 20:44:54.920] [Parsek][INFO][DecouplerForceRig] event case=plain-force ours=True onPartDeCouple frame=8757 ut=25.320 part=fuelTankSmallFlat#3617329291
+[LOG 20:44:54.920] [Parsek][INFO][DecouplerForceRig] PartJoint.DestroyJoint case=plain-force frame=8757 ut=25.320 ours=True child=fuelTankSmallFlat#3617329291 parent=fuelTankSmallFlat#3399302193
+[LOG 20:44:54.920] [Parsek][INFO][DecouplerForceRig] event case=plain-force ours=True onPartJointBreak frame=8757 ut=25.320 force=0 child=fuelTankSmallFlat#3617329291 parent=fuelTankSmallFlat#3399302193 host=fuelTankSmallFlat#3617329291
+[LOG 20:44:54.922] [Parsek][INFO][DecouplerForceRig] event case=plain-force ours=True onPartDeCoupleComplete frame=8757 ut=25.320 part=fuelTankSmallFlat#3617329291
+[LOG 20:44:54.922] [Parsek][INFO][DecouplerForceRig] event case=plain-force ours=True onPartDeCoupleNewVesselComplete frame=8757 ut=25.320 old=DCF plain-force new=DCF plain-force Debris#1956996753
+[LOG 20:44:54.922] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s09-close-tp0.30.png t=0.320 late=0.020 frame=8757 separated=False decFxParticles=-1
+[LOG 20:44:54.937] [Parsek][INFO][DecouplerForceRig] case=plain-force separated t=0.340 frame=8758 via=simulated-OnPartJointBreak childVessel=DCF plain-force Debris#1956996753
+[LOG 20:44:54.971] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s10-close-tp0.35.png t=0.360 late=0.010 frame=8760 separated=True decFxParticles=-1
+[LOG 20:44:55.022] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s11-close-tp0.40.png t=0.420 late=0.020 frame=8763 separated=True decFxParticles=-1
+[LOG 20:44:55.074] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s12-close-tp0.45.png t=0.460 late=0.010 frame=8766 separated=True decFxParticles=-1
+[LOG 20:44:55.125] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s13-close-tp0.50.png t=0.520 late=0.020 frame=8769 separated=True decFxParticles=-1
+[LOG 20:44:55.158] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s14-close-tp0.55.png t=0.560 late=0.010 frame=8771 separated=True decFxParticles=-1
+[LOG 20:44:55.226] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s15-close-tp0.60.png t=0.620 late=0.020 frame=8775 separated=True decFxParticles=-1
+[LOG 20:44:55.260] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s16-close-tp0.65.png t=0.660 late=0.010 frame=8777 separated=True decFxParticles=-1
+[LOG 20:44:55.327] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s17-close-tp0.70.png t=0.720 late=0.020 frame=8781 separated=True decFxParticles=-1
+[LOG 20:44:55.361] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s18-close-tp0.75.png t=0.760 late=0.010 frame=8783 separated=True decFxParticles=-1
+[LOG 20:44:55.428] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s19-close-tp0.80.png t=0.820 late=0.020 frame=8787 separated=True decFxParticles=-1
+[LOG 20:44:55.461] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s20-close-tp0.85.png t=0.860 late=0.010 frame=8789 separated=True decFxParticles=-1
+[LOG 20:44:55.528] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s21-close-tp0.90.png t=0.920 late=0.020 frame=8793 separated=True decFxParticles=-1
+[LOG 20:44:55.562] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s22-close-tp0.95.png t=0.960 late=0.010 frame=8795 separated=True decFxParticles=-1
+[LOG 20:44:55.630] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s23-close-tp1.00.png t=1.020 late=0.020 frame=8799 separated=True decFxParticles=-1
+[LOG 20:44:55.663] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s24-close-tp1.05.png t=1.060 late=0.010 frame=8801 separated=True decFxParticles=-1
+[LOG 20:44:55.731] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s25-close-tp1.10.png t=1.120 late=0.020 frame=8805 separated=True decFxParticles=-1
+[LOG 20:44:55.764] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s26-close-tp1.15.png t=1.160 late=0.010 frame=8807 separated=True decFxParticles=-1
+[LOG 20:44:55.830] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s27-close-tp1.20.png t=1.220 late=0.020 frame=8811 separated=True decFxParticles=-1
+[LOG 20:44:55.864] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s28-close-tp1.25.png t=1.260 late=0.010 frame=8813 separated=True decFxParticles=-1
+[LOG 20:44:55.932] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s29-close-tp1.30.png t=1.320 late=0.020 frame=8817 separated=True decFxParticles=-1
+[LOG 20:44:55.966] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s30-close-tp1.35.png t=1.360 late=0.010 frame=8819 separated=True decFxParticles=-1
+[LOG 20:44:56.033] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s31-close-tp1.40.png t=1.420 late=0.020 frame=8823 separated=True decFxParticles=-1
+[LOG 20:44:56.067] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s32-close-tp1.45.png t=1.460 late=0.010 frame=8825 separated=True decFxParticles=-1
+[LOG 20:44:56.118] [Parsek][INFO][DecouplerForceRig] shot dcf-2-plain-force-s33-close-tp1.50.png t=1.520 late=0.020 frame=8828 separated=True decFxParticles=-1
+[LOG 20:44:56.624] [Parsek][INFO][DecouplerForceRig] case=plain-force fired=false jointBroken=false burstFx=false explode=0 shots=34 | via=simulated-OnPartJointBreak separatedT=0.340 decoupleEvent=0 onDecouple=0 burstAll=0 setActiveTrueOurs=0 partOnJointBreak=1 unityOnJointBreak=0 swallowedByIgnoreCollisions=0 destroyJoint=1 partDecouple=1 onPartJointBreakEvents=1 onPartDeCouple=1 onPartUndock=0 onPartDie=0 onPartExplode=0 onJointBreak=1 onStageSeparation=0 decFxMaxParticles=-1 decFxFirstParticleT=never events=[onJointBreak frame=8757 ut=25.320 origin=fuelTankSmallFlat#3617329291 msg= other=FL-T100 Fuel Tank; onPartDeCouple frame=8757 ut=25.320 part=fuelTankSmallFlat#3617329291; onPartJointBreak frame=8757 ut=25.320 force=0 child=fuelTankSmallFlat#3617329291 parent=fuelTankSmallFlat#3399302193 host=fuelTankSmallFlat#3617329291; onPartDeCoupleComplete frame=8757 ut=25.320 part=fuelTankSmallFlat#3617329291; onPartDeCoupleNewVesselComplete frame=8757 ut=25.320 old=DCF plain-force new=DCF plain-force Debris#1956996753]
+[LOG 20:44:56.625] [Parsek][INFO][DecouplerForceRig] case=plain-force cleanup removed=2 of=2
+[LOG 20:44:57.636] [Parsek][INFO][DecouplerForceRig] spawn dcf-radial-fired: pid=3684517810 in the air lat=-0.05709 lon=-74.55750 alt=184m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 20:45:00.078] [Parsek][INFO][DecouplerForceRig] case=radial-fired ready pid=3684517810 parts=2 layout=Radial trigger=Fire holdAlt=183.8 terrain=63.8 root=fuelTankSmallFlat#3022126670 jointChild=radialDecoupler#1436722733 parentOfChild=fuelTankSmallFlat#3022126670 lower=null decModule=ModuleAnchoredDecoupler explosiveNode=srf isDecoupled=False decFx=decouple decFxEmitters=1 fxGroupsOurs=9 ignoreCollisionsFrames=0 joint=[host=radialDecoupler#1436722733 target=fuelTankSmallFlat#3022126670 unityBreakForce=[4400]] breakingForce child=22 parent=50 camToPoint=25.2
+[LOG 20:45:00.299] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s00-close-tm0.10.png t=-0.080 late=0.020 frame=9076 separated=False decFxParticles=0
+[LOG 20:45:00.349] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s01-close-tm0.05.png t=-0.040 late=0.010 frame=9079 separated=False decFxParticles=0
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] ModuleDecouplerBase.Decouple case=radial-fired frame=9082 ut=30.800 ours=True part=radialDecoupler#1436722733 module=ModuleAnchoredDecoupler
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] ModuleAnchoredDecoupler.OnDecouple case=radial-fired frame=9082 ut=30.800 ours=True part=radialDecoupler#1436722733 module=ModuleAnchoredDecoupler
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] ModuleDecouplerBase.OnDecouple case=radial-fired frame=9082 ut=30.800 ours=True part=radialDecoupler#1436722733 module=ModuleAnchoredDecoupler
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] FXGroup.Burst case=radial-fired frame=9082 ut=30.800 ours=True group=decouple emitters=1 valid=True
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] Part.decouple case=radial-fired frame=9082 ut=30.800 ours=True part=radialDecoupler#1436722733 breakForce=0 parent=fuelTankSmallFlat#3022126670
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] event case=radial-fired ours=True onPartDeCouple frame=9082 ut=30.800 part=radialDecoupler#1436722733
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] PartJoint.DestroyJoint case=radial-fired frame=9082 ut=30.800 ours=True child=radialDecoupler#1436722733 parent=fuelTankSmallFlat#3022126670
+[LOG 20:45:00.399] [Parsek][INFO][DecouplerForceRig] event case=radial-fired ours=True onPartJointBreak frame=9082 ut=30.800 force=0 child=radialDecoupler#1436722733 parent=fuelTankSmallFlat#3022126670 host=radialDecoupler#1436722733
+[LOG 20:45:00.401] [Parsek][INFO][DecouplerForceRig] event case=radial-fired ours=True onPartDeCoupleComplete frame=9082 ut=30.800 part=radialDecoupler#1436722733
+[LOG 20:45:00.401] [Parsek][INFO][DecouplerForceRig] event case=radial-fired ours=True onPartDeCoupleNewVesselComplete frame=9082 ut=30.800 old=DCF radial-fired new=DCF radial-fired Debris#757075562
+[LOG 20:45:00.401] [Parsek][INFO][DecouplerForceRig] event case=radial-fired ours=True onStageSeparation frame=9082 ut=30.800 origin=radialDecoupler#1436722733 stage=2
+[LOG 20:45:00.401] [Parsek][INFO][DecouplerForceRig] case=radial-fired trigger stage=1 frame=9082 ut=30.800 ignoreCollisionsFrames=0 fire: ModuleAnchoredDecoupler.Decouple() on radialDecoupler#1436722733 isDecoupled=True
+[LOG 20:45:00.401] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s02-close-tp0.00.png t=0.020 late=0.020 frame=9082 separated=False decFxParticles=0
+[LOG 20:45:00.414] [Parsek][INFO][DecouplerForceRig] case=radial-fired separated t=0.020 frame=9083 via=fired childVessel=DCF radial-fired Debris#757075562
+[LOG 20:45:00.414] [Parsek][INFO][DecouplerForceRig] case=radial-fired decoupler fx particles first t=0.020 n=189 frame=9083
+[LOG 20:45:00.450] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s03-close-tp0.05.png t=0.060 late=0.010 frame=9085 separated=True decFxParticles=189
+[LOG 20:45:00.499] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s04-close-tp0.10.png t=0.120 late=0.020 frame=9088 separated=True decFxParticles=189
+[LOG 20:45:00.550] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s05-close-tp0.15.png t=0.160 late=0.010 frame=9091 separated=True decFxParticles=189
+[LOG 20:45:00.601] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s06-close-tp0.20.png t=0.220 late=0.020 frame=9094 separated=True decFxParticles=189
+[LOG 20:45:00.651] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s07-wide-tp0.25.png t=0.260 late=0.010 frame=9097 separated=True decFxParticles=189
+[LOG 20:45:00.667] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s08-close-tp0.25.png t=0.280 late=0.030 frame=9098 separated=True decFxParticles=189
+[LOG 20:45:00.701] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s09-close-tp0.30.png t=0.320 late=0.020 frame=9100 separated=True decFxParticles=189
+[LOG 20:45:00.752] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s10-close-tp0.35.png t=0.360 late=0.010 frame=9103 separated=True decFxParticles=189
+[LOG 20:45:00.802] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s11-close-tp0.40.png t=0.420 late=0.020 frame=9106 separated=True decFxParticles=189
+[LOG 20:45:00.852] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s12-close-tp0.45.png t=0.460 late=0.010 frame=9109 separated=True decFxParticles=171
+[LOG 20:45:00.904] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s13-close-tp0.50.png t=0.520 late=0.020 frame=9112 separated=True decFxParticles=148
+[LOG 20:45:00.937] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s14-close-tp0.55.png t=0.560 late=0.010 frame=9114 separated=True decFxParticles=124
+[LOG 20:45:01.004] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s15-close-tp0.60.png t=0.620 late=0.020 frame=9118 separated=True decFxParticles=89
+[LOG 20:45:01.038] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s16-close-tp0.65.png t=0.660 late=0.010 frame=9120 separated=True decFxParticles=79
+[LOG 20:45:01.104] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s17-close-tp0.70.png t=0.720 late=0.020 frame=9124 separated=True decFxParticles=49
+[LOG 20:45:01.139] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s18-close-tp0.75.png t=0.760 late=0.010 frame=9126 separated=True decFxParticles=26
+[LOG 20:45:01.206] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s19-close-tp0.80.png t=0.820 late=0.020 frame=9130 separated=True decFxParticles=2
+[LOG 20:45:01.239] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s20-close-tp0.85.png t=0.860 late=0.010 frame=9132 separated=True decFxParticles=0
+[LOG 20:45:01.306] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s21-close-tp0.90.png t=0.920 late=0.020 frame=9136 separated=True decFxParticles=0
+[LOG 20:45:01.340] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s22-close-tp0.95.png t=0.960 late=0.010 frame=9138 separated=True decFxParticles=0
+[LOG 20:45:01.407] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s23-close-tp1.00.png t=1.020 late=0.020 frame=9142 separated=True decFxParticles=0
+[LOG 20:45:01.441] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s24-close-tp1.05.png t=1.060 late=0.010 frame=9144 separated=True decFxParticles=0
+[LOG 20:45:01.508] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s25-close-tp1.10.png t=1.120 late=0.020 frame=9148 separated=True decFxParticles=0
+[LOG 20:45:01.541] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s26-close-tp1.15.png t=1.160 late=0.010 frame=9150 separated=True decFxParticles=0
+[LOG 20:45:01.609] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s27-close-tp1.20.png t=1.220 late=0.020 frame=9154 separated=True decFxParticles=0
+[LOG 20:45:01.643] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s28-close-tp1.25.png t=1.260 late=0.010 frame=9156 separated=True decFxParticles=0
+[LOG 20:45:01.712] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s29-close-tp1.30.png t=1.320 late=0.020 frame=9160 separated=True decFxParticles=0
+[LOG 20:45:01.746] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s30-close-tp1.35.png t=1.360 late=0.010 frame=9162 separated=True decFxParticles=0
+[LOG 20:45:01.814] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s31-close-tp1.40.png t=1.420 late=0.020 frame=9166 separated=True decFxParticles=0
+[LOG 20:45:01.847] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s32-close-tp1.45.png t=1.460 late=0.010 frame=9168 separated=True decFxParticles=0
+[LOG 20:45:01.881] [Parsek][INFO][DecouplerForceRig] shot dcf-3-radial-fired-s33-close-tp1.50.png t=1.500 late=0.000 frame=9170 separated=True decFxParticles=0
+[LOG 20:45:02.385] [Parsek][INFO][DecouplerForceRig] case=radial-fired fired=true jointBroken=false burstFx=true explode=0 shots=34 | via=fired separatedT=0.020 decoupleEvent=1 onDecouple=1 burstAll=1 setActiveTrueOurs=0 partOnJointBreak=0 unityOnJointBreak=0 swallowedByIgnoreCollisions=0 destroyJoint=1 partDecouple=1 onPartJointBreakEvents=1 onPartDeCouple=1 onPartUndock=0 onPartDie=0 onPartExplode=0 onJointBreak=0 onStageSeparation=1 decFxMaxParticles=189 decFxFirstParticleT=0.020 events=[onPartDeCouple frame=9082 ut=30.800 part=radialDecoupler#1436722733; onPartJointBreak frame=9082 ut=30.800 force=0 child=radialDecoupler#1436722733 parent=fuelTankSmallFlat#3022126670 host=radialDecoupler#1436722733; onPartDeCoupleComplete frame=9082 ut=30.800 part=radialDecoupler#1436722733; onPartDeCoupleNewVesselComplete frame=9082 ut=30.800 old=DCF radial-fired new=DCF radial-fired Debris#757075562; onStageSeparation frame=9082 ut=30.800 origin=radialDecoupler#1436722733 stage=2]
+[LOG 20:45:02.386] [Parsek][INFO][DecouplerForceRig] case=radial-fired cleanup removed=2 of=2
+[LOG 20:45:03.400] [Parsek][INFO][DecouplerForceRig] spawn dcf-radial-force: pid=359784993 in the air lat=-0.05327 lon=-74.55750 alt=184m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 20:45:05.841] [Parsek][INFO][DecouplerForceRig] case=radial-force ready pid=359784993 parts=2 layout=Radial trigger=Force holdAlt=183.7 terrain=63.7 root=fuelTankSmallFlat#1696301109 jointChild=radialDecoupler#4011931128 parentOfChild=fuelTankSmallFlat#1696301109 lower=null decModule=ModuleAnchoredDecoupler explosiveNode=srf isDecoupled=False decFx=decouple decFxEmitters=1 fxGroupsOurs=9 ignoreCollisionsFrames=0 joint=[host=radialDecoupler#4011931128 target=fuelTankSmallFlat#1696301109 unityBreakForce=[4400]] breakingForce child=22 parent=50 camToPoint=25.2
+[LOG 20:45:06.045] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s00-close-tm0.10.png t=-0.100 late=0.000 frame=9417 separated=False decFxParticles=0
+[LOG 20:45:06.112] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s01-close-tm0.05.png t=-0.040 late=0.010 frame=9421 separated=False decFxParticles=0
+[LOG 20:45:06.145] [Parsek][INFO][DecouplerForceRig] case=radial-force trigger stage=1 frame=9423 ut=36.540 ignoreCollisionsFrames=0 force: overload-dv10 dir=(0.2,1.0,-0.2) pushed=[radialDecoupler#4011931128 mass=0.025] joint=[host=radialDecoupler#4011931128 target=fuelTankSmallFlat#1696301109 unityBreakForce=[4400]]
+[LOG 20:45:06.145] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s02-close-tp0.00.png t=0.000 late=0.000 frame=9423 separated=False decFxParticles=0
+[LOG 20:45:06.213] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s03-close-tp0.05.png t=0.060 late=0.010 frame=9427 separated=False decFxParticles=0
+[LOG 20:45:06.246] [Parsek][INFO][DecouplerForceRig] case=radial-force trigger stage=2 frame=9429 ut=36.640 ignoreCollisionsFrames=0 force: overload-dv40 dir=(0.2,1.0,-0.2) pushed=[radialDecoupler#4011931128 mass=0.025] joint=[host=radialDecoupler#4011931128 target=fuelTankSmallFlat#1696301109 unityBreakForce=[4400]]
+[LOG 20:45:06.247] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s04-close-tp0.10.png t=0.100 late=0.000 frame=9429 separated=False decFxParticles=0
+[LOG 20:45:06.313] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s05-close-tp0.15.png t=0.160 late=0.010 frame=9433 separated=False decFxParticles=0
+[LOG 20:45:06.347] [Parsek][INFO][DecouplerForceRig] case=radial-force trigger stage=3 frame=9435 ut=36.740 ignoreCollisionsFrames=0 force: weakened-1kN+dv10 dir=(0.2,1.0,-0.2) pushed=[radialDecoupler#4011931128 mass=0.025] joint=[host=radialDecoupler#4011931128 target=fuelTankSmallFlat#1696301109 unityBreakForce=[50]]
+[LOG 20:45:06.348] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s06-close-tp0.20.png t=0.200 late=0.000 frame=9435 separated=False decFxParticles=0
+[LOG 20:45:06.398] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s07-wide-tp0.25.png t=0.260 late=0.010 frame=9438 separated=False decFxParticles=0
+[LOG 20:45:06.412] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s08-close-tp0.25.png t=0.260 late=0.010 frame=9439 separated=False decFxParticles=0
+[LOG 20:45:06.447] [Parsek][INFO][DecouplerForceRig] case=radial-force trigger stage=4 frame=9441 ut=36.840 ignoreCollisionsFrames=0 force: joint never broke, calling radialDecoupler#4011931128.OnPartJointBreak(100) directly joint=[host=radialDecoupler#4011931128 target=fuelTankSmallFlat#1696301109 unityBreakForce=[50]]
+[LOG 20:45:06.447] [Parsek][INFO][DecouplerForceRig] Part.OnPartJointBreak case=radial-force frame=9441 ut=36.840 ours=True part=radialDecoupler#4011931128 breakForce=100 parent=fuelTankSmallFlat#1696301109
+[LOG 20:45:06.447] [Parsek][INFO][DecouplerForceRig] event case=radial-force ours=True onJointBreak frame=9441 ut=36.840 origin=radialDecoupler#4011931128 msg= other=FL-T100 Fuel Tank
+[LOG 20:45:06.447] [Parsek][INFO][DecouplerForceRig] Part.decouple case=radial-force frame=9441 ut=36.840 ours=True part=radialDecoupler#4011931128 breakForce=100 parent=fuelTankSmallFlat#1696301109
+[LOG 20:45:06.447] [Parsek][INFO][DecouplerForceRig] event case=radial-force ours=True onPartDeCouple frame=9441 ut=36.840 part=radialDecoupler#4011931128
+[LOG 20:45:06.447] [Parsek][INFO][DecouplerForceRig] PartJoint.DestroyJoint case=radial-force frame=9441 ut=36.840 ours=True child=radialDecoupler#4011931128 parent=fuelTankSmallFlat#1696301109
+[LOG 20:45:06.447] [Parsek][INFO][DecouplerForceRig] event case=radial-force ours=True onPartJointBreak frame=9441 ut=36.840 force=0 child=radialDecoupler#4011931128 parent=fuelTankSmallFlat#1696301109 host=radialDecoupler#4011931128
+[LOG 20:45:06.450] [Parsek][INFO][DecouplerForceRig] event case=radial-force ours=True onPartDeCoupleComplete frame=9441 ut=36.840 part=radialDecoupler#4011931128
+[LOG 20:45:06.450] [Parsek][INFO][DecouplerForceRig] event case=radial-force ours=True onPartDeCoupleNewVesselComplete frame=9441 ut=36.840 old=DCF radial-force new=DCF radial-force Debris#2279801396
+[LOG 20:45:06.450] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s09-close-tp0.30.png t=0.300 late=0.000 frame=9441 separated=False decFxParticles=0
+[LOG 20:45:06.465] [Parsek][INFO][DecouplerForceRig] case=radial-force separated t=0.320 frame=9442 via=simulated-OnPartJointBreak childVessel=DCF radial-force Debris#2279801396
+[LOG 20:45:06.499] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s10-close-tp0.35.png t=0.360 late=0.010 frame=9444 separated=True decFxParticles=0
+[LOG 20:45:06.549] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s11-close-tp0.40.png t=0.400 late=0.000 frame=9447 separated=True decFxParticles=0
+[LOG 20:45:06.599] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s12-close-tp0.45.png t=0.460 late=0.010 frame=9450 separated=True decFxParticles=0
+[LOG 20:45:06.650] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s13-close-tp0.50.png t=0.500 late=0.000 frame=9453 separated=True decFxParticles=0
+[LOG 20:45:06.700] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s14-close-tp0.55.png t=0.560 late=0.010 frame=9456 separated=True decFxParticles=0
+[LOG 20:45:06.751] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s15-close-tp0.60.png t=0.600 late=0.000 frame=9459 separated=True decFxParticles=0
+[LOG 20:45:06.801] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s16-close-tp0.65.png t=0.660 late=0.010 frame=9462 separated=True decFxParticles=0
+[LOG 20:45:06.852] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s17-close-tp0.70.png t=0.700 late=0.000 frame=9465 separated=True decFxParticles=0
+[LOG 20:45:06.903] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s18-close-tp0.75.png t=0.760 late=0.010 frame=9468 separated=True decFxParticles=0
+[LOG 20:45:06.952] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s19-close-tp0.80.png t=0.800 late=0.000 frame=9471 separated=True decFxParticles=0
+[LOG 20:45:07.004] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s20-close-tp0.85.png t=0.860 late=0.010 frame=9474 separated=True decFxParticles=0
+[LOG 20:45:07.038] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s21-close-tp0.90.png t=0.900 late=0.000 frame=9476 separated=True decFxParticles=0
+[LOG 20:45:07.107] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s22-close-tp0.95.png t=0.960 late=0.010 frame=9480 separated=True decFxParticles=0
+[LOG 20:45:07.140] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s23-close-tp1.00.png t=1.000 late=0.000 frame=9482 separated=True decFxParticles=0
+[LOG 20:45:07.207] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s24-close-tp1.05.png t=1.060 late=0.010 frame=9486 separated=True decFxParticles=0
+[LOG 20:45:07.242] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s25-close-tp1.10.png t=1.100 late=0.000 frame=9488 separated=True decFxParticles=0
+[LOG 20:45:07.311] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s26-close-tp1.15.png t=1.160 late=0.010 frame=9492 separated=True decFxParticles=0
+[LOG 20:45:07.343] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s27-close-tp1.20.png t=1.200 late=0.000 frame=9494 separated=True decFxParticles=0
+[LOG 20:45:07.411] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s28-close-tp1.25.png t=1.260 late=0.010 frame=9498 separated=True decFxParticles=0
+[LOG 20:45:07.445] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s29-close-tp1.30.png t=1.300 late=0.000 frame=9500 separated=True decFxParticles=0
+[LOG 20:45:07.512] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s30-close-tp1.35.png t=1.360 late=0.010 frame=9504 separated=True decFxParticles=0
+[LOG 20:45:07.545] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s31-close-tp1.40.png t=1.400 late=0.000 frame=9506 separated=True decFxParticles=0
+[LOG 20:45:07.613] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s32-close-tp1.45.png t=1.460 late=0.010 frame=9510 separated=True decFxParticles=0
+[LOG 20:45:07.647] [Parsek][INFO][DecouplerForceRig] shot dcf-4-radial-force-s33-close-tp1.50.png t=1.500 late=0.000 frame=9512 separated=True decFxParticles=0
+[LOG 20:45:08.137] [Parsek][INFO][DecouplerForceRig] case=radial-force fired=false jointBroken=false burstFx=false explode=0 shots=34 | via=simulated-OnPartJointBreak separatedT=0.320 decoupleEvent=0 onDecouple=0 burstAll=0 setActiveTrueOurs=0 partOnJointBreak=1 unityOnJointBreak=0 swallowedByIgnoreCollisions=0 destroyJoint=1 partDecouple=1 onPartJointBreakEvents=1 onPartDeCouple=1 onPartUndock=0 onPartDie=0 onPartExplode=0 onJointBreak=1 onStageSeparation=0 decFxMaxParticles=0 decFxFirstParticleT=never events=[onJointBreak frame=9441 ut=36.840 origin=radialDecoupler#4011931128 msg= other=FL-T100 Fuel Tank; onPartDeCouple frame=9441 ut=36.840 part=radialDecoupler#4011931128; onPartJointBreak frame=9441 ut=36.840 force=0 child=radialDecoupler#4011931128 parent=fuelTankSmallFlat#1696301109 host=radialDecoupler#4011931128; onPartDeCoupleComplete frame=9441 ut=36.840 part=radialDecoupler#4011931128; onPartDeCoupleNewVesselComplete frame=9441 ut=36.840 old=DCF radial-force new=DCF radial-force Debris#2279801396]
+[LOG 20:45:08.140] [Parsek][INFO][DecouplerForceRig] case=radial-force cleanup removed=2 of=2
+[LOG 20:45:09.201] [Parsek][INFO][DecouplerForceRig] hooks removed
+[LOG 20:45:09.203] [Parsek][INFO][DecouplerForceRig] DecouplerForceRig DONE cases=5 of=5 shots=170 ut=39.54
