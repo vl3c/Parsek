@@ -1,0 +1,147 @@
+schema = 1
+id = "FW-12-far-watch-alarm-return-and-jump"
+# =====================================================================================
+# FAR WATCH: THE STOCK ALARM DIALOG'S JUMP TO THE SHIP ENDS A FAR WATCH, AND AN ALARM ON
+# THE SHIP BRINGS THE CAMERA BACK A MINUTE BEFORE IT.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
+# 8.5 / 12.2 / 13 #23 (alarm row) / 17.4). NEVER FLOWN (tag `pending-flight`): every token
+# below is read from the code, none from a flight.
+#
+# HOST AND GEOMETRY: FW-2's `kerbin-splashdown-recorded`, verbatim (FW-10's header): the B4
+# pod (pid 2708531065) LANDED, the coast member (index 1, live over UT [21761.6, 22403.1])
+# 1,069.7 km from it at UT 21984, never within 250 km of it while the coast member plays
+# (the 250 km crossing is on the descent member at about UT 22510.8, computed by FW-2).
+#
+# TIMELINE (game time):
+#   21984      TimeJump; WarpToUT 1x to 21994 (the pod unpacks first).
+#   ~21995     `FarWatch op=start index=1` -> Following.
+#   ~21997     `AlarmJump pid=2708531065 jump=always`: the seam adds a stock alarm on the
+#              pod an hour ahead, fires it, presses its dialog's Jump (stock shows Jump: the
+#              pod is not the active vessel, the drone is) and deletes it. The Jump routes
+#              through `AlarmJumpSwitchPatch` -> `PrepareOwnedVesselSwitch`, which asks the
+#              far watch first (8.5, ruled): `switch requested during far watch
+#              target=2708531065 toShip=True`, the hand-back with reason SwitchRequested,
+#              and no switch after it (the pod is already active again).
+#   -> 22020   WarpToUT 1x: the hand-back finishes.
+#   ~22020     `FarWatch op=alarm dt=400`: a stock alarm bound to the pod at about 22420, no
+#              message and no warp action of its own. The return point is the alarm minus
+#              60 s, about 22360, 340 s ahead (over the 120 s refusal), inside the coast
+#              member's window.
+#   ~22022     `FarWatch op=start index=1` -> Following, `returnCause=Alarm`.
+#   -> 22400   WarpToUT during the watch. At about 22360 the return point comes: Idle reason
+#              ReturnPoint and the forced-return message `an alarm for it is coming up`;
+#              the leg then runs on as a normal warp to 22400, before the alarm's own UT.
+#
+# WHAT IT PROVES:
+#   1. The alarm Jump to the ship during a far watch is taken as "end the watch first"
+#      (8.5 row "Alarm Jump to the ship", ruled): the seam's AlarmJump passes the H7 gate
+#      during a far watch, the far watch logs the switch request, and the watch ends with
+#      reason SwitchRequested; no drone is left.
+#   2. 8.5's alarm lead: an alarm bound to the ship sets the return point (`return point
+#      set ... cause=Alarm`) and ends the watch there under warp with the one message.
+#   3. ghostDevM under 10 km for both watches (FW-10's header gives the computed bound).
+#
+# NOT COVERED: the alarm list's Switch To (`AlarmClockUIFrame.OnSwitchTo`, same routing,
+# no seam verb drives that list); a Jump to ANOTHER vessel (the post-teardown gated replay,
+# 12.2: this host has no second vessel the pod's tree does not own).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-2's prefix and epoch; both alarm facts share one load.
+#   2 no idle waits: explicit-UT WarpToUT legs.
+#   3 minimal dwells: the 1x leg after the Jump is sized for the hand-back (a few seconds
+#     on a landed ship: the terrain wait plus 10 ticks); tighten after a flight.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: recordings count is FW-2's window until measured.
+#   8 tier: operator until measured. Estimated wall about 6 min.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch and the stock alarm clock on FW-2's host kerbin-splashdown-recorded: the alarm dialog's Jump to the landed pod during a far watch ends the watch first (reason SwitchRequested), and an alarm bound to the pod 400 s ahead ends the next watch under warp 60 s before it with the forced-return message. Never flown (tag pending-flight)."
+instanceProfile = "stock-minimal"
+tags = ["FW-12", "far-watch", "loop-playback", "warp", "alarm", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21984" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "21994", maxRate = "1" },                 expect = "OK", budget = 120 },
+  # 1. The alarm dialog's Jump to the ship during a far watch.
+  { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "AlarmJump", args = { pid = "2708531065", jump = "always" },        expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "22020", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  # 2. An alarm on the ship 400 s ahead: the return point is 340 s ahead.
+  { cmd = "FarWatch", args = { op = "alarm", dt = "400" },                   expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "22400" },                               expect = "OK", budget = 540 },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  # 1. The Jump: through the alarm patch to the far watch, then the hand-back.
+  "alarmjump start targetPid=2708531065 ",
+  "\\[FarWatch\\] switch requested during far watch target=2708531065 toShip=True ",
+  "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SwitchRequested ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SwitchRequested ",
+  # 2. The alarm lead.
+  "farwatch alarm added ut=[0-9.]+ dt=400\\.0 vessel=2708531065 alarmId=[0-9]+",
+  "\\[FarWatchSafety\\] verdict=AllowedWithReturn reason=None .* returnCause=Alarm ",
+  "\\[FarWatch\\] return point set returnUT=[0-9.]+ cause=Alarm ",
+  "\\[FarWatch\\] return point reached ut=[0-9.]+ returnUT=[0-9.]+ cause=Alarm",
+  "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=ReturnPoint ",
+  "\\[FarWatch\\] forced-return screen message: Back to .+: an alarm for it is coming up",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "far-watch-active",
+  "farwatch rejected reason=",
+  "reason=GhostNearShip",
+  "reason=ShipLost",
+  "follow watch lost its watch-mode target",
+  "warp-limit patch threw",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

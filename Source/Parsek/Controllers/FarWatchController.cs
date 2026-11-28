@@ -114,6 +114,11 @@ namespace Parsek
         // Per-tick batch counters, one summary every TickSummaryIntervalSeconds.
         private int winTicks, winWrites, winSkips, winFloorClamps, winHoldRenewals;
         private double winMaxDev;
+        // The drone against the ghost the engine drew (16.2), per watch: an independent check of
+        // the mover's playback clock, sampled in LateUpdate after the engine placed the ghosts.
+        private double ghostDevMax;
+        private int ghostDevSamples, ghostDevSkips;
+        private bool droneFollowWritten;
 
         // Admission (8.1 / 8.2): the last verdict, the cached one the greyed controls poll, and the
         // baseline the in-watch re-check compares against (8.4).
@@ -620,6 +625,10 @@ namespace Parsek
             lastVObt = Vector3d.zero;
             followSampled = false;
             followJumpPending = true;
+            droneFollowWritten = false;
+            ghostDevMax = 0.0;
+            ghostDevSamples = 0;
+            ghostDevSkips = 0;
             lastBodyMatchKey = null;
             winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = 0;
             winMaxDev = 0.0;
@@ -786,6 +795,7 @@ namespace Parsek
             if (host.IsRecorderBackgroundedOrIdleForFarWatch())
             {
                 Transition(FarWatchTrigger.SwitchedToDrone, FarWatchEndReason.None);
+                LogShipRecording("hand-over out");
                 return;
             }
             recorderWaitUpdates++;
@@ -906,7 +916,8 @@ namespace Parsek
 
             ParsekLog.VerboseRateLimited(DroneTag, "far-watch-tick",
                 FarWatchTransitions.FormatTickSummary(
-                    winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals),
+                    winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals,
+                    ghostDevMax, ghostDevSamples, ghostDevSkips),
                 TickSummaryIntervalSeconds);
         }
 
@@ -967,6 +978,7 @@ namespace Parsek
             RemoveInputLock();
             RestartAutosave();
             Transition(FarWatchTrigger.TeardownComplete, endReason);
+            LogShipRecording("hand-back");
             CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckTeardown, CameraDroneIdentity.DronePid);
             CameraDroneIdentity.Clear("teardown");
             FarWatchAwardScope.Clear();
@@ -1045,6 +1057,51 @@ namespace Parsek
             settleShip = null;
             shipSpotCaptured = false;
             shipSpotBody = null;
+        }
+
+        /// <summary>
+        /// The ship's recording at a hand-over (7.4, ruled "an ordinary vessel switch"): the id
+        /// and where the tree holds it, so a lane can read that the hand-back resumes the same
+        /// recording. Report-only.
+        /// </summary>
+        private void LogShipRecording(string moment)
+        {
+            if (ship == null)
+                return;
+            string tracked;
+            string recId = host.DescribeShipRecordingForFarWatch(ship.persistentId, out tracked);
+            ParsekLog.Info(Tag, FarWatchTransitions.FormatShipRecordingLine(moment, recId, tracked, ship.persistentId));
+        }
+
+        /// <summary>
+        /// One LateUpdate sample of the drone against the ghost the engine drew this frame
+        /// (16.2 <c>ghostDevM</c>): after the engine and the late re-apply placed the ghosts, so
+        /// both positions are in this frame's world.
+        /// </summary>
+        internal void SampleGhostDeviation()
+        {
+            if (state != FarWatchState.Following || !followGhost || drone == null)
+                return;
+            Vector3d ghostWorld;
+            bool rendered;
+            bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
+            bool watchingFollowed = host.IsWatchingGhost && host.WatchedRecordingIndex == ghostIndex;
+            if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
+                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,
+                    TimeWarp.CurrentRate, WarpThresholds.GhostHide))
+            {
+                ghostDevSkips++;
+                return;
+            }
+            double dev = (drone.GetWorldPos3D() - ghostWorld).magnitude;
+            if (double.IsNaN(dev) || double.IsInfinity(dev))
+            {
+                ghostDevSkips++;
+                return;
+            }
+            ghostDevSamples++;
+            if (dev > ghostDevMax)
+                ghostDevMax = dev;
         }
 
         private void TickFollow()
@@ -1195,6 +1252,7 @@ namespace Parsek
                         "drone first follow write at the ghost jumpM={0} body={1} rec=#{2}",
                         dev.ToString("F1", ic), body.bodyName, index));
                 }
+                droneFollowWritten = true;
                 if (pendingWatchEntryIndex >= 0)
                     pendingWatchEntryReady = true;
             }
@@ -1254,6 +1312,9 @@ namespace Parsek
                     ghostIndex = watchedIndex;
                     ghostRecordingId = watchedId;
                     followJumpPending = true;
+                    // The drone still stands at the old ghost until the next write: no
+                    // deviation sample until it has been written to the new one.
+                    droneFollowWritten = false;
                     prevBody = null;
                     prevUT = double.NaN;
                     invalidStreak = 0;
@@ -1406,6 +1467,10 @@ namespace Parsek
         private void BeginHandoverBack()
         {
             TimeWarp.SetRate(0, true);
+            // Samples are taken only while Following, so the watch's deviation is complete here.
+            if (followGhost)
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatGhostDeviationLine(
+                    ghostDevMax, ghostDevSamples, ghostDevSkips, ghostRecordingId));
             followGhost = false;
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)

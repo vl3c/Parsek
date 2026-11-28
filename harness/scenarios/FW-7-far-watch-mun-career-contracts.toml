@@ -2,7 +2,17 @@ schema = 1
 id = "FW-7-far-watch-mun-career-contracts"
 # =====================================================================================
 # FAR WATCH STEP 4: A FAR WATCH AT THE MUN IN A CAREER WITH ACTIVE CONTRACTS PAYS NOTHING
-# AND MOVES NO CONTRACT.
+# AND MOVES NO CONTRACT. SMOKE TEST ONLY.
+#
+# SMOKE TEST (relabelled 2026-11-28, branch `far-watch-lanes`): this lane does NOT prove the
+# far-watch fence (design 10). On this host nothing at the Mun is due to anyone even with
+# no fence: the Mun flyby milestone was paid in CS-5 and none of the six Active contracts
+# targets the Mun, so the zero `MilestoneAchieved` / `ContractParameterCompleted` /
+# `ContractCompleted` / `ContractFailed` it requires would also read zero with every fence
+# removed. What it does prove is a smoke run: a far watch at another body in a Career
+# starts, follows and stops cleanly, with no Parsek ERROR and no fence Warn. A fence proof
+# needs a derived fixture whose drone position WOULD pay (an unpaid Mun milestone, or a
+# contract that targets the Mun); that fixture is owed (todo FAR-WATCH-FENCE-PROOF-FIXTURE).
 #
 # AUTHORED 2026-11-28 (branch `far-watch-step4`, design `docs/dev/design-far-watch.md`
 # 10 / 17.4 row FW-7). NEVER FLOWN (tag `pending-flight`): every token below is read from
@@ -25,7 +35,10 @@ id = "FW-7-far-watch-mun-career-contracts"
 #
 # WHAT IT PROVES:
 #   1. A far watch at another body in a Career: verdict, Following, the drone at the Mun.
-#   2. Nothing is paid or moved for the drone: zero `Game state: MilestoneAchieved`,
+#   2. (smoke only, see above) Nothing is paid or moved WHILE THE DRONE IS ACTIVE (the
+#      forbids are windowed from the switch to the drone to the hand-back's start; the
+#      Flea's own part-test completions before and after the watch are outside it, and the
+#      one before it is required as a positive control): zero `Game state: MilestoneAchieved`,
 #      `ContractParameterCompleted`, `ContractCompleted`, `ContractFailed`, zero stock
 #      Rendezvous tracking, zero `[FarWatchFence]` Warn (a fence that had to act Warns).
 #   3. The watch stops cleanly back to the ship.
@@ -47,7 +60,7 @@ id = "FW-7-far-watch-mun-career-contracts"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 4 on CS-6b's career host cs-career-mun2: a Jumping Flea launched unrecorded follows the looped CS Mun Flyby ghost inside the Mun SOI; with six Active contracts and the drone at the Mun, no milestone, contract parameter or Rendezvous is paid and no far-watch fence has to act. NEVER FLOWN (tag pending-flight); the epochs are computed from the fixture."
+description = "Smoke test (proves no fence: nothing at the Mun is due on this host). Far watch step 4 on CS-6b's career host cs-career-mun2: a Jumping Flea launched unrecorded follows the looped CS Mun Flyby ghost inside the Mun SOI; with six Active contracts and the drone at the Mun, no milestone, contract parameter or Rendezvous is paid and no far-watch fence has to act. NEVER FLOWN (tag pending-flight); the epochs are computed from the fixture."
 instanceProfile = "stock-tree"
 tags = ["FW-7", "far-watch", "career", "contracts", "loop-playback", "watch-mode", "mun", "editor", "pending-flight"]
 
@@ -98,14 +111,26 @@ required = [
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle ",
   "farwatch stop complete ",
+  # Positive control (MEASURED, flight 2026-11-28_1528): the contract system is live on
+  # this host and logs a parameter completion on the Flea before the watch, so a zero
+  # inside the drone window is a reading, not a silent logger.
+  "(?s)Game state: ContractParameterCompleted .*?\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
-  "Game state: MilestoneAchieved",
-  "Game state: ContractParameterCompleted",
-  "Game state: ContractCompleted ",
-  "Game state: ContractFailed ",
+  # The game-state forbids are scoped to the drone window: from the switch to the drone to
+  # the hand-back's start (the drone is the active vessel throughout). The host's accepted
+  # part test ("Test RT-10 Hammer ... in flight over Kerbin") completes a parameter on the
+  # Flea outside it (flight 2026-11-28_1528: once before the watch, once just after the
+  # hand-back made the Flea active), which a whole-log forbid read as a leak. The window
+  # ends at `to=HandoverBack`, not at the switch back to the ship, so a stock completion
+  # raised synchronously inside that switch can never fall inside it; the few frames the
+  # drone stays active during HandoverBack are not covered (stated, not hidden).
+  "(?s)\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True(?:(?!\\[FarWatch\\] FarWatch transition from=\\S+ to=HandoverBack ).)*?Game state: MilestoneAchieved",
+  "(?s)\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True(?:(?!\\[FarWatch\\] FarWatch transition from=\\S+ to=HandoverBack ).)*?Game state: ContractParameterCompleted",
+  "(?s)\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True(?:(?!\\[FarWatch\\] FarWatch transition from=\\S+ to=HandoverBack ).)*?Game state: ContractCompleted ",
+  "(?s)\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True(?:(?!\\[FarWatch\\] FarWatch transition from=\\S+ to=HandoverBack ).)*?Game state: ContractFailed ",
   "Now tracking .*Parsek Camera Drone",
   "far-watch-active",
   "farwatch rejected reason=",

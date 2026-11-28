@@ -109,6 +109,9 @@ required = [
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[CameraDrone\\] cross-body frame after: from=Kerbin fromInverseRotation=False to=Mun toInverseRotation=\\S+ dominant=Mun ",
   "farwatch stop complete ",
+  # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
+  # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
 ]
 forbidden = [
   "far-watch-active",
@@ -117,6 +120,8 @@ forbidden = [
   "follow watch lost its watch-mode target",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
   "timejump refused reason=backward-jump",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
 ]
 
 [runtime]

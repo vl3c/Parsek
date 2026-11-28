@@ -20,6 +20,9 @@ namespace Parsek.TestCommands
         private FarWatchOp farWatchPendingOp;
         private bool farWatchPendingFollow;
         private int farWatchPendingIndex = -1;
+        // op=autosave: persistent.sfs's write time before the loop ran, and the intervals to restore.
+        private DateTime farWatchAutosaveMtime;
+        private float farWatchAutosaveOldLong, farWatchAutosaveOldShort;
 
         // The physics-hold defer of a start head: which head first saw the ship's hold, and
         // when (wall seconds), so the dispatcher's bound is measured per head.
@@ -62,12 +65,15 @@ namespace Parsek.TestCommands
             string treeArg = ArgOrNull(cmd, TestCommandFarWatch.TreeKey);
             string modeArg = ArgOrNull(cmd, TestCommandFarWatch.ModeKey);
             string viaArg = ArgOrNull(cmd, TestCommandFarWatch.ViaKey);
+            string recArg = ArgOrNull(cmd, TestCommandFarWatch.RecKey);
+            string dtArg = ArgOrNull(cmd, TestCommandFarWatch.DtKey);
             string argReason = TestCommandFarWatch.TryParseArgs(opArg, indexArg, treeArg, modeArg, viaArg,
-                out TestCommandFarWatch.Args args);
+                recArg, dtArg, out TestCommandFarWatch.Args args);
             if (argReason != null)
             {
                 RejectFarWatch(argReason, $"op={opArg ?? string.Empty} index={indexArg ?? string.Empty} "
-                    + $"tree={treeArg ?? string.Empty} mode={modeArg ?? string.Empty} via={viaArg ?? string.Empty}");
+                    + $"tree={treeArg ?? string.Empty} mode={modeArg ?? string.Empty} via={viaArg ?? string.Empty} "
+                    + $"rec={recArg ?? string.Empty} dt={dtArg ?? string.Empty}");
                 return;
             }
 
@@ -102,11 +108,30 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.Cycle)
+            {
+                FarWatchCycle(flight, fw);
+                return;
+            }
+
+            if (args.Op == FarWatchOp.Autosave)
+            {
+                FarWatchAutosave(fw);
+                return;
+            }
+
             if (fw.IsRunning || CameraDroneIdentity.Exists)
             {
                 RejectFarWatch(TestCommandFarWatch.AlreadyRunningReason, "state=" + fw.State);
                 return;
             }
+
+            if (args.Op == FarWatchOp.Node || args.Op == FarWatchOp.Alarm)
+            {
+                FarWatchPlantReturnPoint(args.Op, args.Dt);
+                return;
+            }
+
             if (!TryResolveTreeHandleArg("farwatch", args.Tree, out string treeId))
                 return;
 
@@ -114,6 +139,25 @@ namespace Parsek.TestCommands
             // [ERS-exempt] - committed-LIST indices, the same contract EnterWatchMode reads.
             IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
             int count = committed != null ? committed.Count : 0;
+            if (args.Rec != null)
+            {
+                for (int i = 0; i < count && index < 0; i++)
+                {
+                    if (committed[i] != null && committed[i].RecordingId == args.Rec)
+                        index = i;
+                }
+                if (index < 0)
+                {
+                    RejectFarWatch(TestCommandFarWatch.RecMissingReason, "rec=" + args.Rec);
+                    return;
+                }
+            }
+            if (args.ViaButton == "missions")
+            {
+                ParsekLog.Info(Tag, $"farwatch start via=missions tree={treeId ?? string.Empty} mode=follow");
+                StartFarWatchViaMissionsButton(flight, fw, treeId);
+                return;
+            }
             if (index < 0)
             {
                 RecordingTree scope = FindCommittedTreeById(treeId);
@@ -150,11 +194,17 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            string via = args.ViaMap ? "map" : (args.ViaButton ?? "seam");
             ParsekLog.Info(Tag, $"farwatch start index={index.ToString(CultureInfo.InvariantCulture)} "
-                + $"mode={(args.Follow ? "follow" : "hold")} via={(args.ViaMap ? "map" : "seam")} tree={treeId ?? string.Empty}");
+                + $"mode={(args.Follow ? "follow" : "hold")} via={via} tree={treeId ?? string.Empty}");
             if (args.ViaMap)
             {
                 StartFarWatchViaMap(flight, fw, index);
+                return;
+            }
+            if (args.ViaButton != null)
+            {
+                StartFarWatchViaRowButton(flight, fw, index, args.ViaButton);
                 return;
             }
             // A follow start on a ghost past the near-watch range or at another body starts the
@@ -215,9 +265,273 @@ namespace Parsek.TestCommands
             SetExecResult(PendingVerdict, null, null);
         }
 
+        /// <summary>
+        /// <c>via=recordings|timeline</c>: the row's W button, read with the inputs the row draws
+        /// it from (<c>RecordingsTableUI.IsWatchButtonEnabled</c> /
+        /// <c>TimelineWindowUI.BuildWatchButtonDescriptor</c>) and pressed through its click body
+        /// (<c>ParsekFlight.EnterWatchMode</c>), design-far-watch.md 12.2. The window need not be
+        /// open: the seam presses the button's logic, not its pixels.
+        /// </summary>
+        private void StartFarWatchViaRowButton(ParsekFlight flight, FarWatchController fw, int index, string window)
+        {
+            // [ERS-exempt] - committed-LIST index, the row buttons' own key.
+            Recording rec = RecordingStore.CommittedRecordings[index];
+            bool hasGhost = flight.HasActiveGhost(index);
+            bool sameBody = flight.IsGhostOnWatchableBody(index);
+            string farRefusal;
+            bool inRange = flight.IsGhostWatchableAtRange(index, out farRefusal);
+            bool bodyReadingCurrent = flight.IsGhostBodyReadingCurrent(index);
+            bool isWatching = flight.WatchedRecordingIndex == index;
+            bool enabled;
+            string label;
+            if (window == "timeline")
+            {
+                TimelineWindowUI.TimelineWatchButtonDescriptor d = TimelineWindowUI.BuildWatchButtonDescriptor(
+                    isWatching, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent, farRefusal);
+                enabled = d.Enabled;
+                label = d.Label;
+            }
+            else
+            {
+                bool canWatch = RecordingsTableUI.IsWatchButtonEnabled(hasGhost, sameBody, inRange, rec.IsDebris);
+                enabled = RecordingsTableUI.ShouldEnableWatchButton(canWatch, isWatching);
+                label = RecordingsTableUI.RecordingWatchLabel(isWatching);
+            }
+            string reason = enabled ? null : RecordingsTableUI.GetWatchButtonReason(
+                false, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent);
+            LogAndPressButtonEntry(flight, fw, index, window, label, enabled, isWatching,
+                reason ?? farRefusal, () => flight.EnterWatchMode(index));
+        }
+
+        /// <summary>
+        /// <c>via=missions</c>: the mission row's Watch button for the tree's original mission,
+        /// its target picked by <c>MissionsWindowUI.PickMissionWatchTarget</c> as the row picks
+        /// it and pressed through the row's click body (<c>PressMissionWatch</c>).
+        /// </summary>
+        private void StartFarWatchViaMissionsButton(ParsekFlight flight, FarWatchController fw, string treeId)
+        {
+            ParsekUI ui = ParsekUI.ActiveInstance;
+            MissionsWindowUI missions = ui != null ? ParsekWindowSet.Of(ui).GetMissionsUI() : null;
+            Mission mission = null;
+            bool isWatching = false;
+            string farRefusal = null;
+            int target = missions != null
+                ? missions.ResolveMissionWatchTargetForTree(treeId, flight, out mission, out isWatching, out farRefusal)
+                : -1;
+            if (mission == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.UnknownTreeReason, "tree=" + (treeId ?? string.Empty) + " mission=(none)");
+                return;
+            }
+            bool canWatch = target >= 0 || isWatching;
+            string reason = canWatch ? null : MissionsWindowUI.MissionWatchDisabledReason(true, false, farRefusal);
+            Mission pressed = mission;
+            LogAndPressButtonEntry(flight, fw, target, "missions", isWatching ? "W*" : "Watch", canWatch, isWatching,
+                reason, () => MissionsWindowUI.PressMissionWatch(pressed, target, false, flight));
+        }
+
+        private void LogAndPressButtonEntry(ParsekFlight flight, FarWatchController fw, int index, string window,
+            string label, bool enabled, bool isWatching, string reason, Action press)
+        {
+            ParsekLog.Info(Tag, $"farwatch button entry via={window} index={index.ToString(CultureInfo.InvariantCulture)} "
+                + $"label={label} enabled={enabled} watching={isWatching} "
+                + $"reason={(string.IsNullOrEmpty(reason) ? "(none)" : reason)}");
+            string refusal = TestCommandFarWatch.ButtonEntryRefusal(enabled, isWatching, reason);
+            if (refusal != null)
+            {
+                RejectFarWatch(refusal, "via=" + window + " index=" + index.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
+            press();
+            if (!fw.IsRunning)
+            {
+                RejectFarWatch(TestCommandFarWatch.ButtonEntryNotFarReason,
+                    $"via={window} index={index.ToString(CultureInfo.InvariantCulture)} watched={flight.WatchedRecordingIndex.ToString(CultureInfo.InvariantCulture)}");
+                return;
+            }
+            farWatchPendingOp = FarWatchOp.Start;
+            farWatchPendingFollow = true;
+            farWatchPendingIndex = index;
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>
+        /// <c>op=cycle</c>: the W key's body during a watch (13 #16): watch mode's own cycle to
+        /// the next watchable ghost. Single-phase; the far watch re-keys on its next tick.
+        /// </summary>
+        private void FarWatchCycle(ParsekFlight flight, FarWatchController fw)
+        {
+            int before = flight.WatchedRecordingIndex;
+            if (!flight.CycleWatchLikeTheWKey())
+            {
+                RejectFarWatch(TestCommandFarWatch.NotWatchingReason, "state=" + fw.State);
+                return;
+            }
+            int after = flight.WatchedRecordingIndex;
+            ParsekLog.Info(Tag, $"farwatch cycle state={fw.State} watched={before.ToString(CultureInfo.InvariantCulture)}"
+                + $"->{after.ToString(CultureInfo.InvariantCulture)} advanced={(before != after)}");
+            var payload = BuildFarWatchPayload(fw);
+            payload.Add(new KeyValuePair<string, string>("watchedBefore", before.ToString(CultureInfo.InvariantCulture)));
+            payload.Add(new KeyValuePair<string, string>("watchedAfter", after.ToString(CultureInfo.InvariantCulture)));
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>
+        /// <c>op=node|alarm dt=</c>: a maneuver node (zero delta-v) on the active ship's live
+        /// solver, or a stock alarm bound to it with no message and no warp action, <c>dt</c>
+        /// seconds ahead, so the next start reads the return point of 8.5.
+        /// </summary>
+        private void FarWatchPlantReturnPoint(FarWatchOp op, double dt)
+        {
+            Vessel v = FlightGlobals.ActiveVessel;
+            if (v == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoActiveVesselReason, "op=" + op);
+                return;
+            }
+            double ut = Planetarium.GetUniversalTime() + dt;
+            string utText = ut.ToString("F1", CultureInfo.InvariantCulture);
+            if (op == FarWatchOp.Node)
+            {
+                if (v.patchedConicSolver == null)
+                {
+                    RejectFarWatch(TestCommandFarWatch.NoNodeSolverReason, "vessel=" + v.persistentId);
+                    return;
+                }
+                try
+                {
+                    ManeuverNode node = v.patchedConicSolver.AddManeuverNode(ut);
+                    node.DeltaV = Vector3d.zero;
+                    v.patchedConicSolver.UpdateFlightPlan();
+                }
+                catch (Exception ex)
+                {
+                    RejectFarWatch(TestCommandFarWatch.NodeAddFailedReason, ex.GetType().Name + ": " + ex.Message);
+                    return;
+                }
+                int nodes = v.patchedConicSolver.maneuverNodes != null ? v.patchedConicSolver.maneuverNodes.Count : 0;
+                ParsekLog.Info(Tag, $"farwatch node added ut={utText} dt={dt.ToString("F1", CultureInfo.InvariantCulture)} "
+                    + $"vessel={v.persistentId} nodes={nodes.ToString(CultureInfo.InvariantCulture)}");
+                SetExecResult("OK", new List<KeyValuePair<string, string>>
+                {
+                    new KeyValuePair<string, string>("ut", utText),
+                    new KeyValuePair<string, string>("nodes", nodes.ToString(CultureInfo.InvariantCulture)),
+                }, null);
+                return;
+            }
+            if (AlarmClockScenario.Instance == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoAlarmClockReason, "vessel=" + v.persistentId);
+                return;
+            }
+            var alarm = new AlarmTypeRaw
+            {
+                title = "Parsek far watch return point",
+                description = "Automation-only alarm on " + v.vesselName,
+                ut = ut,
+                vesselId = v.persistentId,
+                vesselName = v.vesselName,
+                actions = new AlarmActions(AlarmActions.WarpEnum.DoNothing, AlarmActions.MessageEnum.No, false, true),
+            };
+            bool added;
+            try { added = AlarmClockScenario.AddAlarm(alarm); }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"farwatch AddAlarm threw: {ex.GetType().Name}: {ex.Message}");
+                added = false;
+            }
+            if (!added)
+            {
+                RejectFarWatch(TestCommandFarWatch.AlarmAddFailedReason, "vessel=" + v.persistentId);
+                return;
+            }
+            ParsekLog.Info(Tag, $"farwatch alarm added ut={utText} dt={dt.ToString("F1", CultureInfo.InvariantCulture)} "
+                + $"vessel={v.persistentId} alarmId={alarm.Id}");
+            SetExecResult("OK", new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("ut", utText),
+                new KeyValuePair<string, string>("alarmId", alarm.Id.ToString(CultureInfo.InvariantCulture)),
+            }, null);
+        }
+
+        /// <summary>
+        /// <c>op=autosave</c>: stock's own autosave loop (<c>FlightAutoSave</c>, which the far
+        /// watch stopped at the hand-over out, 9.2) restarted with a short interval while the
+        /// drone exists, until persistent.sfs is written (13 #23); two-phase. The completion
+        /// restores the intervals and stops the loop again, as the watch keeps it.
+        /// </summary>
+        private void FarWatchAutosave(FarWatchController fw)
+        {
+            if (!fw.IsRunning || !CameraDroneIdentity.Exists)
+            {
+                RejectFarWatch(TestCommandFarWatch.NotRunningReason, "state=" + fw.State);
+                return;
+            }
+            FlightAutoSave fas = FlightAutoSave.fetch;
+            if (fas == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoAutosaveReason, "state=" + fw.State);
+                return;
+            }
+            farWatchAutosaveMtime = PersistentSfsWriteTime();
+            farWatchAutosaveOldLong = GameSettings.AUTOSAVE_INTERVAL;
+            farWatchAutosaveOldShort = GameSettings.AUTOSAVE_SHORT_INTERVAL;
+            GameSettings.AUTOSAVE_INTERVAL = TestCommandFarWatch.AutosaveIntervalSeconds;
+            GameSettings.AUTOSAVE_SHORT_INTERVAL = TestCommandFarWatch.AutosaveIntervalSeconds;
+            fas.StopAllCoroutines();
+            fas.Start();
+            ParsekLog.Info(Tag, $"farwatch autosave loop restarted interval={TestCommandFarWatch.AutosaveIntervalSeconds.ToString("F0", CultureInfo.InvariantCulture)}s "
+                + $"state={fw.State} clearToSave={FlightGlobals.ClearToSave(false)}");
+            farWatchPendingOp = FarWatchOp.Autosave;
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        private static DateTime PersistentSfsWriteTime()
+        {
+            try
+            {
+                string path = System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "saves", HighLogic.SaveFolder, "persistent.sfs");
+                return System.IO.File.Exists(path) ? System.IO.File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            }
+            catch (Exception)
+            {
+                return DateTime.MinValue;
+            }
+        }
+
+        private void TryCompleteFarWatchAutosave(double elapsed)
+        {
+            bool written = PersistentSfsWriteTime() != farWatchAutosaveMtime;
+            FarWatchCompletionDecision d = TestCommandFarWatch.DecideAutosaveCompletion(
+                written, elapsed, TestCommandFarWatch.AutosaveBudgetSeconds);
+            if (d == FarWatchCompletionDecision.KeepWaiting)
+                return;
+            string id = completionId; long seq = completionSeq; string verb = completionVerb;
+            ClearTwoPhase();
+            GameSettings.AUTOSAVE_INTERVAL = farWatchAutosaveOldLong;
+            GameSettings.AUTOSAVE_SHORT_INTERVAL = farWatchAutosaveOldShort;
+            FlightAutoSave fas = FlightAutoSave.fetch;
+            ParsekFlight flight = ParsekFlight.Instance;
+            FarWatchController fw = flight != null ? flight.farWatch : null;
+            // The watch keeps the loop stopped (9.2); after an Idle the teardown restarted it.
+            if (fas != null && fw != null && fw.IsRunning)
+                fas.StopAllCoroutines();
+            ParsekLog.Info(Tag, $"farwatch autosave {(written ? "complete" : "error")} written={written} "
+                + $"droneExists={CameraDroneIdentity.Exists} elapsed={elapsed.ToString("F1", CultureInfo.InvariantCulture)}s");
+            if (d == FarWatchCompletionDecision.CompleteOk)
+                EmitExecutedTerminal(id, seq, verb, "OK", BuildFarWatchPayload(fw), null, dequeueHead: true);
+            else
+                EmitExecutedTerminal(id, seq, verb, "ERROR", null, TestCommandFarWatch.AutosaveNotWrittenReason, dequeueHead: true);
+        }
+
         private void TryCompleteFarWatch(double now)
         {
             double elapsed = now - completionStartedAt;
+            if (farWatchPendingOp == FarWatchOp.Autosave)
+            {
+                TryCompleteFarWatchAutosave(elapsed);
+                return;
+            }
             double budget = DeferralBudget.BudgetSeconds(TestCommandFarWatch.Verb);
             ParsekFlight flight = ParsekFlight.Instance;
             FarWatchController fw = flight != null ? flight.farWatch : null;

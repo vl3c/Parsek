@@ -1,0 +1,161 @@
+schema = 1
+id = "FW-11-far-watch-node-return-ship-recording"
+# =====================================================================================
+# FAR WATCH: A MANEUVER NODE ON THE SHIP BRINGS THE CAMERA BACK BEFORE IT, AND THE SHIP'S
+# OWN RECORDING RUNS ON THROUGH THE WATCH AS THE SAME RECORDING.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
+# 7.1 step 5 / 7.2 step 4 / 7.4 / 8.5 / 13 #19 / 13 #22 / 13 #27 / 17.4). NEVER FLOWN (tag
+# `pending-flight`): every token below is read from the code, none from a flight.
+#
+# HOST AND GEOMETRY: FW-5's (TP-1's / V6M's) `mun-orbit-recorded`: the Kerbal X parked in
+# Mun orbit (the ship; an orbit clear of any atmosphere, so the ship-safety check allows a
+# watch), tree d18969d6121444c1a30e4a55ae87a442 looped. Cycle 1 relaunches at UT
+# 280176.95 (MEASURED by V6M) and the ghost enters the Mun SOI at about UT 296548 (TP-1's
+# arrival). The load-time optimizer splits the parent recording at UT 212.2, and the
+# looped transfer ghost is index 1 (MEASURED by V6M: `ghostIndex=1`, a per-run child id,
+# so the lane names the index, never the id). At UT 296620 the ghost is about 70 s inside
+# the Mun SOI, 2,000+ km from the ship: the ship's body, past 300 km, so the start is a
+# direct far start on the SAME body (it does not touch the other-body start defect another
+# branch fixes, which FW-5 depends on).
+#
+# TIMELINE (game time):
+#   296620     TimeJump; WarpToUT 1x to 296630 (the ship unpacks first; see FW-10 for why).
+#   ~296630    StartRecording: a fresh tree with one recording of the Kerbal X.
+#   ~296631    `FarWatch op=node dt=400`: a zero delta-v node at about 297031 on the ship's
+#              live solver (8.5: the return point is the node minus 180 s, about 296851,
+#              220 s ahead: over the 120 s refusal). Admission then reads
+#              `verdict=AllowedWithReturn ... returnCause=ManeuverNode`.
+#   ~296632    `FarWatch op=start index=1 mode=follow` -> Following. The node signature
+#              survives the switch: `MakeInactive` detaches the solver into
+#              `Vessel.flightPlanNode` (decompiled), which the in-watch re-check reads.
+#   -> 297000  WarpToUT during the watch, under the ghost's limit. At about 296851 the
+#              return point comes: the warp drops, the watch hands back (Idle, reason
+#              ReturnPoint), and the forced-return message names the node; the leg then
+#              runs on as a normal warp (FW-4's measured behaviour for the Danger return).
+#   then       SpinVessel 0.2 (an attitude change, the post-switch trigger the hand-back
+#              re-armed), WarpToUT 1x for 60 s, RecordingState, StopRecording, CommitTree.
+#
+# WHAT IT PROVES:
+#   1. 13 #22 / 8.5: a maneuver node on the ship sets the return point (`return point set
+#      ... cause=ManeuverNode`), the watch ends there under warp (`return point reached ...
+#      cause=ManeuverNode`, Idle reason=ReturnPoint) with the one forced-return message
+#      `its maneuver node is coming up`.
+#   2. 13 #19 / #27 and 7.4 (C): the ship's recording is backgrounded at the hand-over out
+#      and is the SAME recording at the hand-back and after it: `ship recording at the
+#      hand-over out recId=X tracked=background`, `ship recording at the hand-back recId=X
+#      tracked=background`, then `Promoted recording 'X' from background` on the post-switch
+#      trigger. No fresh recording starts (`decision=StartFreshRecording` forbidden).
+#   3. The commit lands exactly ONE more recording than the fixture's measured 9 (V6M's
+#      pin: 8 committed + the load-time split): 10. The recording is one Mun-orbit coast
+#      with no burn and no body change, so no split rule applies to it. A clean analyzer
+#      over the produced save is the default gating row (no `[expectations.analyzer]`
+#      demotion).
+#   4. ghostDevM under 10 km (FW-10's header gives the computed bound).
+#
+# NOT COVERED: an alarm return point (FW-12); a node added DURING a watch (no UI exists
+# for it with the solver detached, design 12.4); the recording's on-rails body between
+# the two hand-overs (packed vessels emit no env-classified sections, CLAUDE.md).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-5's host and epochs; a separate lane because FW-5 discards the ship's
+#     tree and starts on another body.
+#   2 no idle waits: explicit-UT WarpToUT legs.
+#   3 minimal dwells: the 60 s 1x leg after the promotion gives the recorder samples to
+#     commit; tighten after a flight.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: recordings count pinned at 10 (computed above).
+#   8 tier: operator until measured. Estimated wall about 7 min (load, TimeJump, the
+#     return point at about 220 s of game time under warp, a 60 s 1x leg, commit).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch return point on a maneuver node, and the ship's recording through the watch, on FW-5's host mun-orbit-recorded: a fresh recording of the Kerbal X in Mun orbit, a zero delta-v node 400 s ahead, a direct far start on the looped transfer ghost inside the Mun SOI; the warp ends at the node minus 180 s with the forced-return message, the hand-back resumes the same recording on the next attitude change, and the commit adds exactly one recording. Never flown (tag pending-flight)."
+instanceProfile = "stock-minimal"
+tags = ["FW-11", "far-watch", "loop-playback", "warp", "recorder", "mun", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
+  # The ghost about 70 s inside the Mun SOI, on the ship's body.
+  { cmd = "TimeJump", args = { ut = "296620" },                              expect = "OK", budget = 300 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "296630", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  # A zero delta-v node 400 s ahead: the return point is 220 s ahead.
+  { cmd = "FarWatch", args = { op = "node", dt = "400" },                    expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "297000" },                              expect = "OK", budget = 540 },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  # The post-switch trigger the hand-back re-armed: an attitude change.
+  { cmd = "SpinVessel", args = { rate = "0.2" },                             expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "297060", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "farwatch node added ut=[0-9.]+ dt=400\\.0 vessel=[0-9]+ nodes=1",
+  "\\[FarWatchSafety\\] verdict=AllowedWithReturn reason=None .* returnCause=ManeuverNode ",
+  "\\[FarWatch\\] return point set returnUT=[0-9.]+ cause=ManeuverNode ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch start complete ",
+  "\\[FarWatch\\] return point reached ut=[0-9.]+ returnUT=[0-9.]+ cause=ManeuverNode",
+  "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=ReturnPoint ",
+  "\\[FarWatch\\] forced-return screen message: Back to .+: its maneuver node is coming up",
+  # C: the same recording before, across and after the watch.
+  "(?s)\\[FarWatch\\] ship recording at the hand-over out recId=(\\S+) tracked=background .*?\\[FarWatch\\] ship recording at the hand-back recId=\\1 tracked=background .*?Promoted recording '\\1' from background",
+  "Post-switch trigger accepted: vessel='[^']*' pid=[0-9]+ trigger=\\S+ decision=PromoteTrackedRecording",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+]
+forbidden = [
+  "decision=StartFreshRecording",
+  "far-watch-active",
+  "farwatch rejected reason=",
+  "reason=ShipLost",
+  "reason=GhostNearShip",
+  "follow watch lost its watch-mode target",
+  "warp-limit patch threw",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

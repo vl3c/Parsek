@@ -10,6 +10,14 @@ namespace Parsek.TestCommands
         Start,
         Stop,
         Status,
+        /// <summary>The W key during a watch: watch mode's own cycle to the next watchable ghost.</summary>
+        Cycle,
+        /// <summary>Setup: a maneuver node on the active ship <c>dt</c> seconds ahead (8.5).</summary>
+        Node,
+        /// <summary>Setup: a stock Alarm Clock alarm for the active ship <c>dt</c> seconds ahead (8.5).</summary>
+        Alarm,
+        /// <summary>Stock's autosave loop run once while the drone exists (9.2, 13 #23).</summary>
+        Autosave,
     }
 
     /// <summary>What a pending FarWatch step does on this poll.</summary>
@@ -24,7 +32,17 @@ namespace Parsek.TestCommands
     /// The <c>FarWatch</c> seam verb (docs/dev/design-far-watch.md 17.4, H7), pure half.
     /// Grammar:
     /// <c>FarWatch op=start (index=&lt;n&gt; | tree=&lt;id|handle&gt;) [mode=follow|hold] [via=seam|map]</c>,
-    /// <c>FarWatch op=stop</c>, <c>FarWatch op=status</c>. FLIGHT, TWO-PHASE for start and
+    /// <c>FarWatch op=stop</c>, <c>FarWatch op=status</c>, <c>FarWatch op=cycle</c>,
+    /// <c>FarWatch op=node|alarm dt=&lt;s&gt;</c>, <c>FarWatch op=autosave</c>. Start also takes
+    /// <c>rec=&lt;recordingId&gt;</c> (exactly one of index / tree / rec) and
+    /// <c>via=recordings|timeline|missions</c>, which reads that window's W / Watch button the
+    /// way its row draws it and runs the button's click body (recordings and timeline take an
+    /// index or rec, missions a tree). Cycle runs the W key's body during a watch (13 #16);
+    /// node and alarm are setup steps (no watch may run) that put a maneuver node, or a stock
+    /// alarm, on the active ship <c>dt</c> seconds ahead, so a start reads the return point of
+    /// 8.5; autosave (a watch must run) restarts stock's own autosave loop with a short
+    /// interval until persistent.sfs is written, then stops it again as the watch keeps it
+    /// (9.2, 13 #23). FLIGHT, TWO-PHASE for start, stop and autosave
     /// stop (120 s): start answers OK once the watch reaches Following, stop once it is back
     /// to Idle; status answers at once (with the return point and the warp limit). Follow moves
     /// the drone with the ghost at any body (step 4), starting the far watch directly on a
@@ -37,7 +55,7 @@ namespace Parsek.TestCommands
     ///
     /// While a far watch runs, the dispatcher refuses every verb that could change a vessel,
     /// the scene or a save other than a named residual save (WarpToUT, the player's own rails
-    /// warp, passes), with <c>far-watch-active</c>
+    /// warp, and AlarmJump, the stock alarm dialog's Jump the far watch routes, pass), with <c>far-watch-active</c>
     /// (<see cref="IsAllowedDuringFarWatch"/>).
     /// </summary>
     internal static class TestCommandFarWatch
@@ -48,6 +66,8 @@ namespace Parsek.TestCommands
         internal const string TreeKey = "tree";
         internal const string ModeKey = "mode";
         internal const string ViaKey = "via";
+        internal const string RecKey = "rec";
+        internal const string DtKey = "dt";
 
         internal const double BudgetSeconds = 120.0;
 
@@ -70,11 +90,33 @@ namespace Parsek.TestCommands
         internal const string NoControllerReason = "no-far-watch-controller";
         internal const string EndedReasonPrefix = "far-watch-ended:";
         internal const string TimeoutReason = "far-watch-timeout";
+        internal const string ViaButtonNeedsFollowReason = "via-button-needs-follow";
+        internal const string ViaMissionsNeedsTreeReason = "via-missions-needs-tree";
+        internal const string DtMissingReason = "dt-missing";
+        internal const string DtInvalidReason = "dt-invalid";
+        internal const string RecMissingReason = "rec-unknown";
+        internal const string ButtonEntryRefusedReasonPrefix = "button-entry-refused:";
+        internal const string ButtonEntryNotFarReason = "button-entry-not-far";
+        internal const string NotWatchingReason = "not-watching";
+        internal const string NoActiveVesselReason = "no-active-vessel";
+        internal const string NoNodeSolverReason = "no-maneuver-solver";
+        internal const string NodeAddFailedReason = "node-add-failed";
+        internal const string NoAlarmClockReason = "no-alarm-clock";
+        internal const string AlarmAddFailedReason = "alarm-add-failed";
+        internal const string NoAutosaveReason = "no-autosave";
+        internal const string AutosaveNotWrittenReason = "autosave-not-written";
 
-        internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via" };
-        internal static readonly string[] OpValues = { "start", "stop", "status" };
+        /// <summary>Upper bound on <c>dt</c> (a day of game time): a setup node or alarm is minutes ahead.</summary>
+        internal const double MaxDtSeconds = 21600.0;
+        /// <summary>The short autosave interval <c>op=autosave</c> runs stock's loop with.</summary>
+        internal const float AutosaveIntervalSeconds = 5f;
+        /// <summary>How long <c>op=autosave</c> waits for persistent.sfs (real seconds).</summary>
+        internal const double AutosaveBudgetSeconds = 60.0;
+
+        internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt" };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave" };
         internal static readonly string[] ModeValues = { "follow", "hold" };
-        internal static readonly string[] ViaValues = { "seam", "map" };
+        internal static readonly string[] ViaValues = { "seam", "map", "recordings", "timeline", "missions" };
 
         /// <summary>Save names a far watch never lets the seam write (9.2: quicksave and autosave off).</summary>
         internal static readonly string[] ForbiddenSaveNames = { "persistent", "quicksave" };
@@ -87,6 +129,12 @@ namespace Parsek.TestCommands
             internal bool Follow;
             /// <summary>Started through the map ghost menu's Watch entry (<c>via=map</c>).</summary>
             internal bool ViaMap;
+            /// <summary>The window button the start presses (<c>via=recordings|timeline|missions</c>), or null.</summary>
+            internal string ViaButton;
+            /// <summary>The watched recording by id (<c>rec=</c>), or null.</summary>
+            internal string Rec;
+            /// <summary>Seconds ahead for <c>op=node</c> / <c>op=alarm</c>.</summary>
+            internal double Dt;
         }
 
         /// <summary>Parses the args with no <c>via</c>.</summary>
@@ -95,10 +143,17 @@ namespace Parsek.TestCommands
             return TryParseArgs(op, index, tree, mode, null, out args);
         }
 
-        /// <summary>Parses the args; returns null and fills <paramref name="args"/>, or a refusal reason.</summary>
+        /// <summary>Parses the args with no <c>rec</c> or <c>dt</c>.</summary>
         internal static string TryParseArgs(string op, string index, string tree, string mode, string via, out Args args)
         {
-            args = new Args { Index = -1, Follow = true };
+            return TryParseArgs(op, index, tree, mode, via, null, null, out args);
+        }
+
+        /// <summary>Parses the args; returns null and fills <paramref name="args"/>, or a refusal reason.</summary>
+        internal static string TryParseArgs(string op, string index, string tree, string mode, string via,
+            string rec, string dt, out Args args)
+        {
+            args = new Args { Index = -1, Follow = true, Dt = double.NaN };
             if (string.IsNullOrEmpty(op))
                 return OpMissingReason;
             switch (op)
@@ -106,7 +161,22 @@ namespace Parsek.TestCommands
                 case "start": args.Op = FarWatchOp.Start; break;
                 case "stop": args.Op = FarWatchOp.Stop; break;
                 case "status": args.Op = FarWatchOp.Status; break;
+                case "cycle": args.Op = FarWatchOp.Cycle; break;
+                case "node": args.Op = FarWatchOp.Node; break;
+                case "alarm": args.Op = FarWatchOp.Alarm; break;
+                case "autosave": args.Op = FarWatchOp.Autosave; break;
                 default: return OpInvalidReason;
+            }
+            if (args.Op == FarWatchOp.Node || args.Op == FarWatchOp.Alarm)
+            {
+                if (string.IsNullOrEmpty(dt))
+                    return DtMissingReason;
+                double d;
+                if (!double.TryParse(dt, NumberStyles.Float, CultureInfo.InvariantCulture, out d)
+                    || double.IsNaN(d) || double.IsInfinity(d) || d <= 0.0 || d > MaxDtSeconds)
+                    return DtInvalidReason;
+                args.Dt = d;
+                return null;
             }
             if (!string.IsNullOrEmpty(mode))
             {
@@ -117,18 +187,30 @@ namespace Parsek.TestCommands
             if (!string.IsNullOrEmpty(via))
             {
                 if (via == "map") args.ViaMap = true;
+                else if (via == "recordings" || via == "timeline" || via == "missions") args.ViaButton = via;
                 else if (via != "seam") return ViaInvalidReason;
             }
             if (args.ViaMap && !args.Follow)
                 return ViaMapNeedsFollowReason;
+            if (args.ViaButton != null && !args.Follow)
+                return ViaButtonNeedsFollowReason;
             if (args.Op != FarWatchOp.Start)
                 return null;
             bool hasIndex = !string.IsNullOrEmpty(index);
             bool hasTree = !string.IsNullOrEmpty(tree);
-            if (hasIndex && hasTree)
+            bool hasRec = !string.IsNullOrEmpty(rec);
+            int targets = (hasIndex ? 1 : 0) + (hasTree ? 1 : 0) + (hasRec ? 1 : 0);
+            if (targets > 1)
                 return TargetAmbiguousReason;
-            if (!hasIndex && !hasTree)
+            if (targets == 0)
                 return TargetMissingReason;
+            if (args.ViaButton == "missions" && !hasTree)
+                return ViaMissionsNeedsTreeReason;
+            if (hasRec)
+            {
+                args.Rec = rec;
+                return null;
+            }
             if (hasIndex)
             {
                 int n;
@@ -182,7 +264,7 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Pure H7 rule: while a far watch runs, only the FarWatch verb itself, the
-        /// non-mutating verbs, a SaveGame to a residual name and WarpToUT pass. WarpToUT is a
+        /// non-mutating verbs, a SaveGame to a residual name, AlarmJump and WarpToUT pass. WarpToUT is a
         /// real rails warp through <c>TimeWarp.SetRate</c>, the player's own warp, so stock's
         /// limit (read at the watched ghost, 8.4) and the return-point ceiling bound it.
         /// </summary>
@@ -197,6 +279,10 @@ namespace Parsek.TestCommands
             if (verb == "SaveGame")
                 return IsResidualSaveName(saveName);
             if (verb == "WarpToUT")
+                return true;
+            // The stock alarm dialog's Jump is a player's switch the far watch routes itself
+            // (8.5, ruled): it hands back first, then today's switch rules run.
+            if (verb == "AlarmJump")
                 return true;
             return false;
         }
@@ -222,6 +308,29 @@ namespace Parsek.TestCommands
                 && shipPhysicsHold
                 && !double.IsNaN(heldSeconds)
                 && heldSeconds < TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds;
+        }
+
+        /// <summary>
+        /// The window button's refusal for a <c>via=recordings|timeline|missions</c> start, or
+        /// null when the press may go ahead: the button must be enabled and not the W* exit.
+        /// </summary>
+        internal static string ButtonEntryRefusal(bool enabled, bool isWatching, string reason)
+        {
+            if (enabled && !isWatching)
+                return null;
+            return ButtonEntryRefusedReasonPrefix + (isWatching ? "already-watching"
+                : (string.IsNullOrEmpty(reason) ? "disabled" : reason));
+        }
+
+        /// <summary>
+        /// What a pending autosave does on this poll: OK once persistent.sfs changed, ERROR
+        /// <see cref="AutosaveNotWrittenReason"/> when the budget ran out, else wait.
+        /// </summary>
+        internal static FarWatchCompletionDecision DecideAutosaveCompletion(bool written, double elapsed, double budget)
+        {
+            if (written) return FarWatchCompletionDecision.CompleteOk;
+            if (elapsed >= budget) return FarWatchCompletionDecision.CompleteEnded;
+            return FarWatchCompletionDecision.KeepWaiting;
         }
 
         /// <summary>A save the far watch allows: named, and neither persistent nor quicksave.</summary>

@@ -5003,17 +5003,26 @@ FARWATCH_INDEX_KEY = "index"
 FARWATCH_TREE_KEY = "tree"
 FARWATCH_MODE_KEY = "mode"
 FARWATCH_VIA_KEY = "via"
-FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via")
-FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status")
+FARWATCH_REC_KEY = "rec"
+FARWATCH_DT_KEY = "dt"
+FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt")
+FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
-FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map")
+FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
+# The window buttons a start can press (follow only; missions takes a tree).
+FARWATCH_VIA_BUTTONS: Tuple[str, ...] = ("recordings", "timeline", "missions")
+# The setup ops that take dt= (seconds ahead, > 0 and <= FARWATCH_MAX_DT_SECONDS).
+FARWATCH_DT_OPS: Tuple[str, ...] = ("node", "alarm")
+FARWATCH_MAX_DT_SECONDS = 21600.0
 
 
 def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``FarWatch`` step, the C# TryParseArgs rules: op from
-    its closed set (required), mode follow / hold, via seam / map (map needs follow, which
-    is the default mode), and for op=start exactly one of index (a non-negative integer or
-    a ${ref}) and tree; no other key."""
+    its closed set (required); node / alarm need dt (a positive number of seconds, at most
+    a quarter day) and read nothing else; mode follow / hold; via seam / map / recordings /
+    timeline / missions (every via but seam needs follow, which is the default mode, and
+    missions needs a tree); and for op=start exactly one of index (a non-negative integer
+    or a ${ref}), tree and rec; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
@@ -5022,27 +5031,53 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     elif str(op) not in FARWATCH_OPS:
         errors.append("%s.%s: %r is not one of %s (the seam would refuse op-invalid)"
                       % (where, FARWATCH_OP_KEY, op, ", ".join(FARWATCH_OPS)))
+    if str(op) in FARWATCH_DT_OPS:
+        raw = step_args.get(FARWATCH_DT_KEY)
+        if raw is None or str(raw) == "":
+            errors.append("%s.%s: required for op=%s (the seam would refuse dt-missing)"
+                          % (where, FARWATCH_DT_KEY, op))
+        elif not str(raw).startswith("${"):
+            try:
+                dt = float(str(raw))
+            except ValueError:
+                dt = float("nan")
+            if isinstance(raw, bool) or not (0.0 < dt <= FARWATCH_MAX_DT_SECONDS):
+                errors.append("%s.%s: %r is not a number of seconds in (0, %s] (the seam would "
+                              "refuse dt-invalid)" % (where, FARWATCH_DT_KEY, raw,
+                                                      int(FARWATCH_MAX_DT_SECONDS)))
+    elif FARWATCH_DT_KEY in step_args:
+        errors.append("%s.%s: only op=node / op=alarm read dt, so it would be silently ignored"
+                      % (where, FARWATCH_DT_KEY))
     if FARWATCH_MODE_KEY in step_args and str(step_args.get(FARWATCH_MODE_KEY)) not in FARWATCH_MODES:
         errors.append("%s.%s: %r is not one of %s (the seam would refuse mode-invalid)"
                       % (where, FARWATCH_MODE_KEY, step_args.get(FARWATCH_MODE_KEY),
                          ", ".join(FARWATCH_MODES)))
     if FARWATCH_VIA_KEY in step_args:
         via = str(step_args.get(FARWATCH_VIA_KEY))
+        hold = str(step_args.get(FARWATCH_MODE_KEY, "follow")) == "hold"
         if via not in FARWATCH_VIA_VALUES:
             errors.append("%s.%s: %r is not one of %s (the seam would refuse via-invalid)"
                           % (where, FARWATCH_VIA_KEY, step_args.get(FARWATCH_VIA_KEY),
                              ", ".join(FARWATCH_VIA_VALUES)))
-        elif via == "map" and str(step_args.get(FARWATCH_MODE_KEY, "follow")) == "hold":
+        elif via == "map" and hold:
             errors.append("%s.%s: the map entry is follow only (the seam would refuse "
                           "via-map-needs-follow)" % (where, FARWATCH_VIA_KEY))
+        elif via in FARWATCH_VIA_BUTTONS and hold:
+            errors.append("%s.%s: a window button entry is follow only (the seam would refuse "
+                          "via-button-needs-follow)" % (where, FARWATCH_VIA_KEY))
+        elif via == "missions" and FARWATCH_TREE_KEY not in step_args:
+            errors.append("%s.%s: the Missions Watch button takes a tree (the seam would refuse "
+                          "via-missions-needs-tree)" % (where, FARWATCH_VIA_KEY))
     if str(op) == "start":
         has_index = FARWATCH_INDEX_KEY in step_args
         has_tree = FARWATCH_TREE_KEY in step_args
-        if has_index and has_tree:
-            errors.append("%s: start takes index or tree, not both (the seam would refuse "
+        has_rec = FARWATCH_REC_KEY in step_args
+        targets = int(has_index) + int(has_tree) + int(has_rec)
+        if targets > 1:
+            errors.append("%s: start takes one of index, tree and rec (the seam would refuse "
                           "target-ambiguous)" % where)
-        elif not has_index and not has_tree:
-            errors.append("%s: start needs index or tree (the seam would refuse "
+        elif targets == 0:
+            errors.append("%s: start needs index, tree or rec (the seam would refuse "
                           "target-missing)" % where)
         elif has_index:
             raw = step_args.get(FARWATCH_INDEX_KEY)

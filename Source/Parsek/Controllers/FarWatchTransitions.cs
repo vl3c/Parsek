@@ -333,5 +333,61 @@ namespace Parsek
                 ticks, writes, skips, floorClamps,
                 maxDeviationMeters.ToString("F1", CultureInfo.InvariantCulture), holdRenewals);
         }
+
+        /// <summary>
+        /// The tick summary plus the drone-to-ghost check (16.2): <c>maxDevM</c> measures the
+        /// drone against the mover's own target, so a wrong playback clock moves both and stays
+        /// invisible to it; <c>ghostDevM</c> measures the drone against the ghost the engine
+        /// drew this frame (an independent clock), max over the current watch.
+        /// </summary>
+        internal static string FormatTickSummary(
+            int ticks, int writes, int skips, int floorClamps, double maxDeviationMeters, int holdRenewals,
+            double ghostDeviationMeters, int ghostDevSamples, int ghostDevSkips)
+        {
+            return FormatTickSummary(ticks, writes, skips, floorClamps, maxDeviationMeters, holdRenewals)
+                + string.Format(CultureInfo.InvariantCulture, " ghostDevM={0} ghostDevSamples={1} ghostDevSkips={2}",
+                    FormatGhostDeviation(ghostDeviationMeters, ghostDevSamples), ghostDevSamples, ghostDevSkips);
+        }
+
+        /// <summary>The ship's recording at a hand-over (7.4), report-only.</summary>
+        internal static string FormatShipRecordingLine(string moment, string recordingId, string tracked, uint shipPid)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ship recording at the {0} recId={1} tracked={2} shipPid={3}",
+                moment ?? "(none)", string.IsNullOrEmpty(recordingId) ? "none" : recordingId,
+                string.IsNullOrEmpty(tracked) ? "none" : tracked, shipPid);
+        }
+
+        /// <summary>The per-watch drone-to-ghost line at the end of a watch (Info, 16.2).</summary>
+        internal static string FormatGhostDeviationLine(
+            double maxGhostDeviationMeters, int samples, int skips, string ghostRecordingId)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ghost deviation over the watch samples={0} skips={1} maxGhostDevM={2} ghostRec={3}",
+                samples, skips, FormatGhostDeviation(maxGhostDeviationMeters, samples),
+                string.IsNullOrEmpty(ghostRecordingId) ? "(none)" : ghostRecordingId);
+        }
+
+        private static string FormatGhostDeviation(double meters, int samples)
+        {
+            return samples > 0 && !double.IsNaN(meters) && !double.IsInfinity(meters)
+                ? meters.ToString("F1", CultureInfo.InvariantCulture)
+                : "n/a";
+        }
+
+        /// <summary>
+        /// Whether this frame's drone-to-ghost distance is a fair sample (16.2): a follow watch
+        /// in Following whose drone has taken at least one follow write, watch mode on the
+        /// followed recording, a ghost the engine drew this frame (a hidden or retired ghost is
+        /// not repositioned), and warp at or under the ghost-hide rate (above it the engine stops
+        /// placing the ghost while the drone keeps its path, design 13 #7).
+        /// </summary>
+        internal static bool ShouldSampleGhostDeviation(
+            FarWatchState state, bool followGhost, bool droneWritten, bool pendingWatchEntry,
+            bool watchingFollowedRecording, bool ghostRendered, float warpRate, float ghostHideRate)
+        {
+            return state == FarWatchState.Following && followGhost && droneWritten && !pendingWatchEntry
+                && watchingFollowedRecording && ghostRendered && warpRate <= ghostHideRate;
+        }
     }
 }

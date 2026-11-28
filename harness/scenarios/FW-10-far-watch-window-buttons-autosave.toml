@@ -1,0 +1,168 @@
+schema = 1
+id = "FW-10-far-watch-window-buttons-autosave"
+# =====================================================================================
+# FAR WATCH: THE RECORDINGS, TIMELINE AND MISSIONS WATCH BUTTONS START A FAR WATCH, AND
+# STOCK'S OWN AUTOSAVE WHILE THE DRONE EXISTS WRITES A SAVE THAT LOADS ONTO THE SHIP.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
+# 12.2 / 13 #14 / 13 #23 / 9.1 / 9.2 / 17.4). NEVER FLOWN (tag `pending-flight`): every
+# token below is read from the code, none from a flight.
+#
+# HOST AND GEOMETRY: FW-2's (W1's) `kerbin-splashdown-recorded`, verbatim: the B4 pod
+# (pid 2708531065) LANDED 161 deg of arc east of KSC, tree
+# c05c834cd2754892b4588e7ce9220c3f looped, loopUT = UT - 21549.425. The coast member is
+# index 1, live over UT [21761.6, 22403.1], and 1,069.7 km from the pod at UT 21984
+# (MEASURED by W1). FW-2 flew this start green through the seam's own path.
+#
+# TIMELINE (game time; every step here runs at 1x, so it moves a few seconds per step):
+#   21984      TimeJump (FW-2's epoch).
+#   -> 21994   WarpToUT maxRate=1: the pod unpacks before the first start. A far start on a
+#              ship that has not unpacked since a load or TimeJump can leave warp locked
+#              (the physicsHold defect another branch fixes, seen on FW-7); this lane does
+#              not warp during a watch, but the 10 s leg keeps it off that path.
+#   ~21995+    three starts, one per window button, each stopped at once. The coast member
+#              stays past 300 km and past the 250 km hand-back for all of them (it is still
+#              about 1,000 km out at 22100 by W1's points, and its approach starts only on
+#              the descent member after 22403.1).
+#
+# WHAT IT PROVES (13 #14, 12.2): each window's W / Watch button, read with the inputs its
+# row draws it from and pressed through its click body, starts the far watch directly:
+#   1. via=recordings: `farwatch button entry via=recordings index=1 ... enabled=True
+#      watching=False reason=(none)`, the one W decision (`watch request rec=#1
+#      decision=FarWatchDirect`), Following.
+#   2. via=timeline: the same through `TimelineWindowUI.BuildWatchButtonDescriptor`.
+#   3. via=missions: the Missions row's Watch for the tree's original mission (target
+#      picked by `MissionsWindowUI.ResolveMissionWatchTarget`, pressed through
+#      `PressMissionWatch`).
+#   4. 13 #23: during the timeline-started watch, `FarWatch op=autosave` restarts stock's
+#      own autosave loop (`FlightAutoSave`, which the watch stopped at the hand-over out)
+#      with a 5 s interval and answers OK once persistent.sfs is written. The write runs
+#      the save strip (`droneStripped=True targetByGuid=True`). After the stop, the seam
+#      loads that persistent.sfs: FLIGHT focuses the pod by pid and the loaded game holds
+#      no drone (`loaded-game drone check drones=0`).
+#   5. The drone stood at the ghost the engine drew: the independent drone-to-ghost check
+#      (design 16.2 `ghostDevM`, sampled in LateUpdate against the watched ghost's
+#      transform) logs samples and a maximum under 10 km for each watch, and no tick
+#      summary reads 10 km or more. The bound is COMPUTED, not measured: at the highest
+#      sampled rate (50x, the ghost-hide threshold) a 2.3 km/s ghost moves 2.3 km per
+#      physics tick, so a one-tick lag stays under 10 km, and a wrong playback clock
+#      (1,000 km and more, the fault the check exists for) reds by two orders.
+#
+# NOT COVERED: the Recordings table's group-header W (same decision, not a separate path);
+# the windows' pixels (the seam presses the button's logic, not a drawn rect: a GUI census
+# lane photographs them); the autosave's own interval timing (a 5 s interval is set for the
+# op; the default interval is not waited for).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-2's prefix and epoch; the three button starts and the autosave share one
+#     load. A separate lane from FW-2 because FW-2's warp legs would end the coast member.
+#   2 no idle waits: the only game-time wait is the 10 s unpack leg.
+#   3 minimal dwells: each start is stopped at once; the autosave answers on the write.
+#   4/5 not applicable.
+#   6 fail fast: retry "none"; every step expects OK.
+#   7 tight windows: recordings count is FW-2's window until measured.
+#   8 tier: operator until measured. Estimated wall about 6 min (two loads, a TimeJump,
+#     three start / stop pairs of a few seconds each, the autosave at about 5 s).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch from the window buttons on FW-2's host kerbin-splashdown-recorded: the Recordings W, the Timeline W and the Missions Watch, each read and pressed through its own button logic on the coast member 1,069.7 km from the landed pod, start the far watch directly; stock's autosave, restarted during a watch, writes persistent.sfs with the drone stripped, and its load focuses the pod with no drone. Never flown (tag pending-flight)."
+instanceProfile = "stock-minimal"
+tags = ["FW-10", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21984" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  # The pod unpacks before the first start (see the header).
+  { cmd = "WarpToUT", args = { ut = "21994", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  # 1. The Recordings table's W on the coast member.
+  { cmd = "FarWatch", args = { op = "start", index = "1", via = "recordings" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
+  # 2. The Timeline's W, and stock's autosave while the drone exists.
+  { cmd = "FarWatch", args = { op = "start", index = "1", via = "timeline" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "autosave" },                            expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
+  # 3. The Missions window's Watch for the tree's original mission.
+  { cmd = "FarWatch", args = { op = "start", tree = "c05c834cd2754892b4588e7ce9220c3f", via = "missions" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
+  # The save stock's autosave wrote during the watch, loaded back.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  # 1. Recordings.
+  "farwatch start index=1 mode=follow via=recordings tree=",
+  "farwatch button entry via=recordings index=1 label=\\S+ enabled=True watching=False reason=\\(none\\)",
+  # 2. Timeline.
+  "farwatch start index=1 mode=follow via=timeline tree=",
+  "farwatch button entry via=timeline index=1 label=\\S+ enabled=True watching=False reason=\\(none\\)",
+  # 3. Missions: the target is the row's own pick, logged as the index it pressed.
+  "farwatch start via=missions tree=c05c834cd2754892b4588e7ce9220c3f mode=follow",
+  "farwatch button entry via=missions index=[0-9]+ label=Watch enabled=True watching=False reason=\\(none\\)",
+  # Every button routes through the one W decision and starts the far watch directly.
+  "(?s)farwatch button entry via=recordings .*?\\[FarWatch\\] watch request rec=#1 decision=FarWatchDirect .*?FarWatch transition from=HandoverOut to=Following ",
+  "(?s)farwatch button entry via=timeline .*?\\[FarWatch\\] watch request rec=#1 decision=FarWatchDirect .*?FarWatch transition from=HandoverOut to=Following ",
+  "(?s)farwatch button entry via=missions .*?\\[FarWatch\\] watch request rec=#[0-9]+ decision=FarWatchDirect .*?FarWatch transition from=HandoverOut to=Following ",
+  # 4. Stock's autosave during the watch: the loop restarted, the save stripped, the write seen.
+  "farwatch autosave loop restarted interval=5s state=Following clearToSave=\\S+",
+  "(?s)farwatch autosave loop restarted .*?\\[CameraDrone\\] activeVesselIdx -?[0-9]+ -> [0-9]+ ghostsStripped=[0-9]+ droneStripped=True targetByGuid=True .*?farwatch autosave complete written=True droneExists=True ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  # The load of the autosave: the pod focused, no drone.
+  "(?s)farwatch autosave complete .*?Flight ready focus: pid=2708531065 .*?\\[CameraDrone\\] loaded-game drone check drones=0 ",
+  "farwatch status state=Idle ",
+  # A: the drone stood at the ghost the engine drew (16.2 ghostDevM, bound 10 km).
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+]
+forbidden = [
+  "far-watch-active",
+  "farwatch rejected reason=",
+  "farwatch autosave error ",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

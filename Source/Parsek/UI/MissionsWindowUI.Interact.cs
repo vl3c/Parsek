@@ -151,20 +151,45 @@ namespace Parsek
             bool missionWatchClicked = GUILayout.Button(label, style, GUILayout.Width(width));
             DisabledHoverEcho.CarryLastControl(canWatch, MissionWatchDisabledReason(true, canWatch, farRefusal));
             if (missionWatchClicked)
-            {
-                if (isWatchingThisMission)
-                {
-                    flight.ExitWatchMode();
-                    ParsekLog.Info("Mission", $"Watch exited for mission '{mission.Name}'");
-                }
-                else if (watchTarget >= 0)
-                {
-                    flight.EnterWatchMode(watchTarget);
-                    ParsekLog.Info("Mission",
-                        $"Watch entered for mission '{mission.Name}' on member recording #{watchTarget}");
-                }
-            }
+                PressMissionWatch(mission, watchTarget, isWatchingThisMission, flight);
             GUI.enabled = true;
+        }
+
+        /// <summary>The mission Watch button's click body (the row's and the seam's press).</summary>
+        internal static void PressMissionWatch(Mission mission, int watchTarget, bool isWatchingThisMission,
+            ParsekFlight flight)
+        {
+            if (isWatchingThisMission)
+            {
+                flight.ExitWatchMode();
+                ParsekLog.Info("Mission", $"Watch exited for mission '{mission.Name}'");
+            }
+            else if (watchTarget >= 0)
+            {
+                flight.EnterWatchMode(watchTarget);
+                ParsekLog.Info("Mission",
+                    $"Watch entered for mission '{mission.Name}' on member recording #{watchTarget}");
+            }
+        }
+
+        /// <summary>
+        /// The mission Watch button's state for a tree's original mission, read the way the row
+        /// reads it (the seam's <c>FarWatch op=start via=missions</c>, design-far-watch.md 12.2):
+        /// the target, whether a member is watched, the greyed button's reason. Null mission when
+        /// the tree has none.
+        /// </summary>
+        internal int ResolveMissionWatchTargetForTree(string treeId, ParsekFlight flight, out Mission mission,
+            out bool isWatchingThisMission, out string farRefusal)
+        {
+            isWatchingThisMission = false;
+            farRefusal = null;
+            mission = MissionStore.FindOriginalMission(treeId);
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, treeId);
+            if (mission == null || tree == null || flight == null)
+                return -1;
+            var (_, view) = GetMissionView(tree);
+            return ResolveMissionWatchTarget(mission, view, RecordingStore.CommittedRecordings, flight,
+                out isWatchingThisMission, out farRefusal);
         }
 
         /// <summary>

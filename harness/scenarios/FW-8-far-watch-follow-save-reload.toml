@@ -108,6 +108,9 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
   # The load of fw8-follow: FLIGHT focused on the ship, no drone in the loaded game.
   "(?s)savegame name=fw8-follow folder=\\S+ saved=true.*?Flight ready focus: pid=2905720181 .*?\\[CameraDrone\\] loaded-game drone check drones=0 ",
+  # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
+  # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
@@ -117,6 +120,8 @@ forbidden = [
   "player ship lost during far watch",
   "takeover refused reason=",
   "timejump refused reason=backward-jump",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
 ]
 
 [runtime]
