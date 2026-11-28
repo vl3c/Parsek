@@ -54,13 +54,32 @@ namespace Parsek
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, GhostSplashTrigger trigger,
             bool suppressVisualFx, bool allowTransientEffects)
         {
-            if (state == null || state.ghost == null) return;
+            if (state == null) return;
+            state.splashWaterDeathPids?.Clear();
+            if (state.ghost == null) return;
+
+            // The parts that die with this evaluation's pose: the Destroyed events the walk applies
+            // next (both triggers: a loop copy's end replays its last events too), and at a
+            // Destroyed ending every part. Owner ruling Q1 (b) needs to know which are in the water
+            // whatever the splash gates say, because the explosion is played on frames the splash
+            // skips (an in-view crash at high warp).
+            splashDyingScratch.Clear();
+            CollectDestroyedPartsDueThisFrame(traj, state, ut, splashDyingScratch);
+            bool destroyedEnd = trigger == GhostSplashTrigger.End
+                && traj != null && traj.TerminalStateValue == TerminalState.Destroyed;
+            bool judgeWaterDeaths = GhostPlaybackLogic.GhostSplashReplacesWaterDeathExplosion
+                && (splashDyingScratch.Count > 0 || destroyedEnd);
+
             // Standing conditions, not logged: FX off (high warp, out of range) or a frame that
             // must not start effects (a seek, a hidden prime, a watch sync).
-            if (suppressVisualFx || !allowTransientEffects) return;
+            bool fxOn = !suppressVisualFx && allowTransientEffects;
+            if (!fxOn && !judgeWaterDeaths) return;
             if (!TryReadGhostSplashFrame(state, out CelestialBody body, out double rootAltitude,
                     out Vector3 downAxis, out bool onMainBody))
                 return;
+            if (judgeWaterDeaths)
+                JudgeWaterDeaths(state, body, destroyedEnd, downAxis, rootAltitude, ut);
+            if (!fxOn) return;
 
             GhostSplashInfo info = state.splashInfo;
             if (info == null)
@@ -113,10 +132,6 @@ namespace Parsek
                 LogGhostSplashGate(index, state, GhostPlaybackLogic.SplashReseedReason(mode),
                     GhostPlaybackLogic.FormatGhostSplashReseedDetail(info.lastUT, ut, GhostPlaybackLogic.SplashTriggerToken(trigger)));
 
-            splashDyingScratch.Clear();
-            if (trigger == GhostSplashTrigger.Edge && mode == GhostSplashFrameMode.Step)
-                CollectDestroyedPartsDueThisFrame(traj, state, ut, splashDyingScratch);
-
             splashFiredScratch.Clear();
             var refused = new GhostSplashRefusals();
             splashBody = body;
@@ -144,7 +159,7 @@ namespace Parsek
                     index, state.vesselName, state.loopCycleIndex, ut,
                     anyDying ? GhostSplashTrigger.PartDestroyed : trigger,
                     splashFiredScratch, refused.Total, motion.source,
-                    GhostVisualBuilder.ReadLiveFxMongerSplashPrefabCount()));
+                    GhostVisualBuilder.ReadLiveFxMongerSplashPrefabCount(), state.splashWaterDeathPids));
             }
             else if (refused.Total > 0 && ParsekLog.IsVerboseEnabled)
             {
@@ -155,6 +170,73 @@ namespace Parsek
                 ParsekLog.WarnRateLimited("SplashFx", "splash-stock-call-failed-" + index.ToString(CultureInfo.InvariantCulture),
                     "FXMonger.Splash threw for ghost #" + index.ToString(CultureInfo.InvariantCulture) + " \""
                     + (state.vesselName ?? "?") + "\": " + (refused.lastFailure ?? "?"), 30.0);
+        }
+
+        /// <summary>
+        /// Owner ruling Q1 (b): which dying parts are in the water at this pose (deepest point
+        /// within the end margin of the datum, the sea under it), into
+        /// <c>state.splashWaterDeathPids</c>. The dying parts are <c>splashDyingScratch</c>, and
+        /// every drawn part at a Destroyed ending. A part not in the splash cache (none built yet)
+        /// is measured as stock's 1 m box at its origin. Logs nothing: the consumers log the
+        /// suppressed explosion.
+        /// </summary>
+        private void JudgeWaterDeaths(
+            GhostPlaybackState state, CelestialBody body, bool destroyedEnd, Vector3 downAxis,
+            double rootAltitude, double ut)
+        {
+            GhostSplashInfo info = state.splashInfo;
+            GhostSplashMotion motion = GhostPlaybackLogic.ResolveSplashMotion(
+                state.lastInterpolatedSurfaceVelocitySource, state.lastInterpolatedSurfaceVelocity,
+                state.lastInterpolatedVelocity, downAxis,
+                info != null ? info.lastRootAltitude : double.NaN, rootAltitude,
+                info != null ? info.lastUT : double.NaN, ut);
+            double margin = GhostPlaybackLogic.SplashEndMargin(motion.descent);
+            splashBody = body;
+            try
+            {
+                if (destroyedEnd)
+                {
+                    if (info != null)
+                        for (int i = 0; i < info.parts.Length; i++)
+                            JudgeWaterDeath(state, info.parts[i], margin);
+                    else if (state.logicalPartIds != null)
+                        foreach (uint pid in state.logicalPartIds)
+                            JudgeWaterDeath(state, ResolveSplashPartForJudgement(state, info, pid), margin);
+                }
+                for (int i = 0; i < splashDyingScratch.Count; i++)
+                    JudgeWaterDeath(state, ResolveSplashPartForJudgement(state, info, splashDyingScratch[i]), margin);
+            }
+            finally
+            {
+                splashBody = null;
+            }
+        }
+
+        private void JudgeWaterDeath(GhostPlaybackState state, GhostSplashPart part, double margin)
+        {
+            if (part == null) return;
+            IGhostSplashWorld world = this;
+            if (!world.TryReadPart(part, out Vector3 centre, out _, out double deepest)) return;
+            if (!GhostPlaybackLogic.IsPartDestroyedInWater(true, deepest, margin, world.IsSeaUnder(centre))) return;
+            if (state.splashWaterDeathPids == null) state.splashWaterDeathPids = new HashSet<uint>();
+            state.splashWaterDeathPids.Add(part.pid);
+        }
+
+        // The cache's part for a pid, else stock's 1 m default box at the part's ghost transform.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static GhostSplashPart ResolveSplashPartForJudgement(GhostPlaybackState state, GhostSplashInfo info, uint pid)
+        {
+            if (info != null)
+                for (int i = 0; i < info.parts.Length; i++)
+                    if (info.parts[i] != null && info.parts[i].pid == pid) return info.parts[i];
+            Transform t = GhostVisualBuilder.FindGhostPartTransform(state.ghost, pid);
+            if (t == null) return null;
+            GhostPlaybackLogic.GhostSplashBox box = GhostPlaybackLogic.DefaultSplashBox();
+            return new GhostSplashPart
+            {
+                pid = pid, transform = t, boxCenter = box.center, boxSize = box.size,
+                maxDimension = GhostPlaybackLogic.StockSplashMaxDimension(box.size),
+            };
         }
 
         private static void LogGhostSplashGate(int index, GhostPlaybackState state, string reason, string detail)

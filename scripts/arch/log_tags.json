@@ -2983,14 +2983,14 @@
   },
   "SplashFx": {
    "levels": {
-    "INFO": 2,
+    "INFO": 4,
     "VERBOSE": 4,
     "WARN": 1
    },
    "modules": {
-    "Ghost": 7
+    "Ghost": 9
    },
-   "sites": 7
+   "sites": 9
   },
   "SplitParentLinks": {
    "levels": {
@@ -3505,7 +3505,7 @@
  "totals": {
   "forwarders": 55,
   "nonLiteralSites": 144,
-  "sites": 9998,
+  "sites": 10000,
   "tags": 302
  }
 }

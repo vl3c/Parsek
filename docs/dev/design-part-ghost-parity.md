@@ -5550,18 +5550,24 @@ through the production evaluator, both FXMonger queues read) come later with X8 
   the successor seeds wet. SPL-1's host is exactly a row seam, so its first flight answers it.
 - Prefab drag cubes: if `WeightedSize` / the cube list is empty on the prefab before flight, every
   part reads the 1 m default; the build line's `dragcube=` count shows it.
-- A Destroyed ending in water draws the splash AND today's blasts (Q1).
+- A Destroyed ending in water: answered by Q1 (b), the parts in the water splash and do not explode.
 - Per-frame cost on a floating fleet: bounded, three dots per part; the frame cap bounds FXMonger.
 
 #### G.10.7 Open questions for the owner
 
-- Q1 A ghost part destroyed in water. By reading, stock splashes and the part vanishes with no
-  explosion (`Part.Die`, no `explode`); the ghost explodes every Destroyed part event and, at a
-  Destroyed ending, every part left (Y7). Options: (a) keep the blasts, add the splash on top;
-  (b) a part whose END-margin test is wet at its death splashes instead of exploding, for part
-  events and the Destroyed ending alike (debris ending at the sea on a predicted tail included);
-  (c) decide after one captured real water crash. Recommended: (c), then (b) if the capture shows
-  no stock fireball: one real crash into the sea, cheap on the burst rig or an AIR-1 dive.
+- Q1 A ghost part destroyed in water. RULED (b), owner ruling 2026-11-28, filmed in SCR-1 (run
+  `2026-11-28_1619`): seven stock parts crashed into the sea (a girder at 15 and 300 m/s, an
+  FL-T400 at 15, 60, 150 and 300 m/s, a Mk1 pod at 150 m/s) each logged exactly one
+  `FXMonger.Splash` (howHard 1.8 to 29, clamped to 1) and no `FXMonger.Explode` /
+  `ExplodeWithDebris`; six died through `onPartDie` and `onCrashSplashdown` (SPLASHDOWN_CRASH),
+  the 15 m/s girder survived; the pictures show a white plume and no fire. So where the ghost
+  would explode a part (a Destroyed part event, the Y7 per-part blasts at a Destroyed ending),
+  a part at or below the sea at that moment (its deepest point within the end margin of the
+  datum, the sea under it, an ocean body) plays no explosion and splashes under the usual gates
+  (speed above 2 m/s, the camera within 5000 m, no rails warp; none when it already splashed); a
+  part above the water explodes as before. The options were: (a) keep the blasts, add the splash
+  on top; (b) the splash instead of the explosion; (c) decide after one captured real water
+  crash, which SCR-1 was.
 - Q2 The Space Center. (a) No splash there (stock simulates nothing and its 5000 m camera gate
   would refuse almost every splash the KSC camera could see); (b) silent copies of
   `FXMonger.splashes` kept beside the explosion copies, snapped to sea level, with a one-shot
@@ -5580,10 +5586,21 @@ world), `GhostVisualBuilder.TryTriggerStockSplashFx` (kind `StockSplash = 5`), t
 `GhostPlayback.MaxGhostSplashesPerFrame` (8) and `SplashMaxStepSeconds` (0.5), tests
 `GhostSplashTests`, lane `SPL-1-ghost-splash-mallard`.
 
-Owner defaults (G.10.7 rulings pending), each in one place in `GhostPlaybackLogic.Splash.cs`,
-region "Owner defaults": Q1 (a) `GhostSplashKeepsWaterDeathExplosion = true` (the explosions are
-untouched; the splash is evaluated first; end and part-destroyed firing lines say
-`explosion=kept`); Q2 (a) `ResolveGhostSplashSceneGate` (flight only; `ParsekKSC.Start` and
+Owner answers, each in one place in `GhostPlaybackLogic.Splash.cs`, region "Owner defaults": Q1
+(b), RULED 2026-11-28 (SCR-1): `GhostSplashReplacesWaterDeathExplosion = true`, read through
+`ShouldReplaceExplosionWithSplash`. Every splash evaluation first judges the parts that die with
+its pose, whatever the splash gates say (the Destroyed events the walk applies next, from the
+cursor up to the UT, and at a Destroyed ending every drawn part): `IsPartDestroyedInWater`
+(deepest point within `SplashEndMargin` of the datum, the sea under it, an ocean body) fills
+`GhostPlaybackState.splashWaterDeathPids`, cleared at the start of each evaluation. The
+Destroyed part event (`SkipExplosionForWaterDeath`, before `PlayPartDestroyedFxAtPart`) and the
+Destroyed ending's per-part blasts (`CollectVesselEndBlastParts`' exclusion; an ending whose
+every part is in the water returns drawn, so no length-sized blast replaces them) play no
+explosion for those parts and log `Ghost explosion suppressed: ... reason=destroyed-in-water`;
+their splash, when the gates pass and the part was not already wet, carries
+`reason=destroyed-in-water` in its bracket on the `Ghost splash: ` line. The early-debris
+completion runs the end evaluation before its explosion too. The Space Center path keeps its
+explosions (no splash there, Q2), an open point for the owner. Pending: Q2 (a) `ResolveGhostSplashSceneGate` (flight only; `ParsekKSC.Start` and
 `ParsekTrackingStation.Start` log `Ghost splash gate: scene=... reason=ksc-scene|tracking-station`
 once per scene through `LogGhostSplashSceneSkip`, not once per ghost); Q3 (a)
 `GhostSplashOnRailsWarp = false`.

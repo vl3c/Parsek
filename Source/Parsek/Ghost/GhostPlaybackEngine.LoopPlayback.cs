@@ -578,7 +578,7 @@ namespace Parsek
                 bool loopEndpointRetired = RelativeAnchorResolution.ShouldSkipPostPositionPipeline(
                     state.anchorRetiredThisFrame);
 
-                // P9 Y6: the cycle's last pose, before the explosion (owner Q1, interim a).
+                // P9 Y6: the cycle's last pose, before the explosion (owner ruling Q1 b spares parts in the water).
                 if (!loopEndpointRetired)
                     EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
                         GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);

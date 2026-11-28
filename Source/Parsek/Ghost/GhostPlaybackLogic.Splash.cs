@@ -131,14 +131,23 @@ namespace Parsek
         #region Owner defaults (G.10.7, rulings pending; each one flips here)
 
         /// <summary>
-        /// Owner question Q1, interim answer (a): a ghost part destroyed in water splashes AND
-        /// keeps today's explosion (its Destroyed part event and a Destroyed ending explode as
-        /// before; the splash is evaluated first, as stock fires its splash before the crash
-        /// check). Option (b), the splash instead of the explosion, would read this flag at
-        /// <c>GhostPlaybackEngine.EvaluateGhostSplashAtEnd</c> and in the Destroyed part path; it is
-        /// written on every end and part-destroyed firing line as <c>explosion=kept</c>.
+        /// Owner ruling Q1 (b), 2026-11-28, filmed in SCR-1 (run 2026-11-28_1619): a stock part
+        /// destroyed by hitting the water draws ONLY the splash, never an explosion (seven stock
+        /// parts, 15 to 300 m/s: one <c>FXMonger.Splash</c> each, no <c>Explode</c>). So a ghost
+        /// part at or below the sea (its deepest point within the end margin of the datum, the sea
+        /// under it, an ocean body) when its Destroyed part event applies, or when a Destroyed
+        /// ending explodes it, plays no explosion; it splashes under the usual splash gates (and
+        /// not at all when it already splashed). A part above the water explodes as before.
+        /// Read by <see cref="ShouldReplaceExplosionWithSplash"/>; false restores answer (a).
         /// </summary>
-        internal const bool GhostSplashKeepsWaterDeathExplosion = true;
+        internal const bool GhostSplashReplacesWaterDeathExplosion = true;
+
+        /// <summary>
+        /// Whether a dying part's explosion is replaced by its splash (owner ruling Q1 b): only when
+        /// it is in the water at its death and the ruling's flag is on.
+        /// </summary>
+        internal static bool ShouldReplaceExplosionWithSplash(bool destroyedInWater)
+            => destroyedInWater && GhostSplashReplacesWaterDeathExplosion;
 
         /// <summary>
         /// Owner question Q3, answer (a): like stock, no splash during rails (on-rails) warp,
@@ -442,6 +451,29 @@ namespace Parsek
             return 0;
         }
 
+        /// <summary>
+        /// Whether a dying part is in the water (owner ruling Q1 b): its deepest point at or below
+        /// <paramref name="margin"/> over the sea datum (the end margin, <see cref="SplashEndMargin"/>)
+        /// with the sea under it, on an ocean body. A NaN depth is not in the water.
+        /// </summary>
+        internal static bool IsPartDestroyedInWater(bool oceanBody, double deepestAltitude, double margin, bool seaUnder)
+        {
+            if (!oceanBody || !seaUnder || double.IsNaN(deepestAltitude)) return false;
+            double m = double.IsNaN(margin) ? 0.0 : margin;
+            return deepestAltitude <= m;
+        }
+
+        /// <summary>The explosion-suppressed line of a part that died in the water (owner ruling Q1 b).</summary>
+        internal static string FormatWaterDeathExplosionSuppressedLine(
+            string context, uint pid, string partName, double deepestAltitude)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "Ghost explosion suppressed: " + (context ?? "?") + " pid=" + pid.ToString(ic)
+                + " part='" + (partName ?? "?") + "'"
+                + (double.IsNaN(deepestAltitude) ? "" : " deepest=" + deepestAltitude.ToString("F2", ic))
+                + " reason=destroyed-in-water (stock shows only the splash, owner ruling Q1 2026-11-28)";
+        }
+
         /// <summary>Whether a part name is an EVA kerbal (stock measures its depth at its centre).</summary>
         internal static bool IsSplashKerbalPartName(string partName)
             => partName != null && partName.StartsWith("kerbalEVA", StringComparison.Ordinal);
@@ -659,14 +691,16 @@ namespace Parsek
 
         /// <summary>
         /// The firing line, one per ghost per firing frame: <c>Ghost splash: ghost #N "vessel"
-        /// cycle=C ut=U trigger=T fired=K skipped=S speedSource=X route=fxmonger</c>, an
-        /// <c>explosion=kept</c> token on an end or part-destroyed firing (owner Q1, interim a), then
-        /// per splash <c>[pid= part= speed= descent= maxDim= dimSource= howHard= prefabIndex=I/n
-        /// camDist= deepest= pos=(x,y,z)]</c>. Invariant culture.
+        /// cycle=C ut=U trigger=T fired=K skipped=S speedSource=X route=fxmonger</c>, then per
+        /// splash <c>[pid= part= speed= descent= maxDim= dimSource= howHard= prefabIndex=I/n
+        /// camDist= deepest= pos=(x,y,z)]</c>, with <c>reason=destroyed-in-water</c> before the
+        /// bracket's end for a part that died in the water (its explosion replaced, owner ruling
+        /// Q1 b). Invariant culture.
         /// </summary>
         internal static string FormatGhostSplashLine(
             int recIdx, string vesselName, long cycle, double ut, GhostSplashTrigger trigger,
-            IList<GhostSplashFiring> fired, int skipped, GhostSplashSpeedSource speedSource, int prefabCount)
+            IList<GhostSplashFiring> fired, int skipped, GhostSplashSpeedSource speedSource, int prefabCount,
+            ICollection<uint> waterDeathPids = null)
         {
             var ic = CultureInfo.InvariantCulture;
             var sb = new StringBuilder(160);
@@ -680,8 +714,6 @@ namespace Parsek
                 .Append(" skipped=").Append(skipped.ToString(ic))
                 .Append(" speedSource=").Append(SplashSpeedSourceToken(speedSource))
                 .Append(" route=fxmonger");
-            if (trigger != GhostSplashTrigger.Edge)
-                sb.Append(" explosion=").Append(GhostSplashKeepsWaterDeathExplosion ? "kept" : "replaced");
             if (fired != null)
             {
                 for (int i = 0; i < fired.Count; i++)
@@ -700,7 +732,10 @@ namespace Parsek
                         .Append(" deepest=").Append(f.deepestAltitude.ToString("F2", ic))
                         .Append(" pos=(").Append(f.position.x.ToString("F1", ic))
                         .Append(",").Append(f.position.y.ToString("F1", ic))
-                        .Append(",").Append(f.position.z.ToString("F1", ic)).Append(")]");
+                        .Append(",").Append(f.position.z.ToString("F1", ic)).Append(")");
+                    if (waterDeathPids != null && waterDeathPids.Contains(f.pid))
+                        sb.Append(" reason=destroyed-in-water");
+                    sb.Append("]");
                 }
             }
             return sb.ToString();

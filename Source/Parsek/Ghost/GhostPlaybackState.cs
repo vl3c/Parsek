@@ -136,6 +136,10 @@ namespace Parsek
         // ocean body. Holds part transforms, so it goes with the ghost's visuals; a rebuilt ghost
         // starts with none and reseeds (no splash for a ghost that appears already afloat).
         internal GhostSplashInfo splashInfo;
+        // Owner ruling Q1 (b): the pids judged in the water at their death by the latest splash
+        // evaluation (cleared at the start of each one), read by the Destroyed part event and the
+        // Destroyed ending's per-part blasts, which then play no explosion. Null until first used.
+        internal HashSet<uint> splashWaterDeathPids;
         // S4 EVA: the three recorded flags plus the lazily-built jetpack puff. The flags live on
         // the state rather than being re-derived from the event stream each frame so the plume gate
         // is a pure read of three bools (GhostPlaybackLogic.ShouldEmitEvaJetpackPlume) and the
@@ -307,6 +311,7 @@ namespace Parsek
             launchDustLogSignature = int.MinValue;
             launchDustLogKind = int.MinValue;
             splashInfo = null;
+            splashWaterDeathPids = null;
             // S4: same contract as launchDustInfo - DestroyEvaJetpackPlume has already released the
             // Material and the generated Texture2D by the time this runs.
             evaJetpackPlumeInfo = null;

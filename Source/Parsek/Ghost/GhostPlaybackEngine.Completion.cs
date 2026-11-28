@@ -27,7 +27,12 @@ namespace Parsek
             earlyDestroyedDebrisCompleted.Add(index);
 
             if (ghostActive)
+            {
+                // P9 Y6, owner ruling Q1 (b): debris that dies in the sea splashes instead of exploding.
+                EvaluateGhostSplashAtEnd(index, traj, state, explosionUT,
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
                 TriggerExplosionIfDestroyed(state, traj, index, ctx.warpRate);
+            }
 
             deferredCompletedEvents.Add(new PlaybackCompletedEvent
             {
@@ -167,8 +172,8 @@ namespace Parsek
                 GhostPlaybackLogic.ApplyFlagEventsAtTimelineEnd(state, traj, ctx.currentUT, "flight");
 
                 // P9 Y6: the row's last pose may have its lowest part at the water (a row seam,
-                // a Destroyed ending): the end evaluation, before the explosion (owner Q1, interim
-                // a: the explosion is kept).
+                // a Destroyed ending): the end evaluation, before the explosion, which spares the
+                // parts it finds in the water (owner ruling Q1 b).
                 EvaluateGhostSplashAtEnd(i, traj, state, ResolveRecordingEndpointPlaybackUT(traj),
                     GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
 

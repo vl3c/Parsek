@@ -29,7 +29,9 @@ namespace Parsek
             double surfaceSpeedMps,
             List<uint> pids,
             List<Vector3d> positions,
-            List<double> powers)
+            List<double> powers,
+            ICollection<uint> waterDeathPids = null,
+            List<uint> inWaterPids = null)
         {
             int skipped = 0;
             if (snapshot == null || logicalPartIds == null || logicalPartIds.Count == 0 || positionOf == null)
@@ -49,6 +51,12 @@ namespace Parsek
                 if (!pos.HasValue)
                 {
                     skipped++;
+                    continue;
+                }
+                // Owner ruling Q1 (b): a part in the water at the ending draws its splash, no blast.
+                if (waterDeathPids != null && ShouldReplaceExplosionWithSplash(waterDeathPids.Contains(pid)))
+                {
+                    inWaterPids?.Add(pid);
                     continue;
                 }
                 string name = GhostVisualBuilder.TryExtractPartName(
@@ -149,8 +157,18 @@ namespace Parsek
             var pids = new List<uint>();
             var positions = new List<Vector3d>();
             var powers = new List<double>();
+            var inWater = new List<uint>();
             int skipped = CollectVesselEndBlastParts(snapshot, state.logicalPartIds,
-                pid => ResolveVisibleGhostPartPosition(ghost, pid), null, speed, pids, positions, powers);
+                pid => ResolveVisibleGhostPartPosition(ghost, pid), null, speed, pids, positions, powers,
+                state.splashWaterDeathPids, inWater);
+            if (inWater.Count > 0)
+                ParsekLog.Info("SplashFx", FormatVesselEndWaterDeathLine(context, inWater, positions.Count));
+            if (positions.Count == 0 && inWater.Count > 0)
+            {
+                // Every part left is in the water: the ending is the splash alone, never the
+                // caller's single length-sized blast.
+                return true;
+            }
             if (positions.Count == 0)
             {
                 ParsekLog.VerboseRateLimited("ExplosionFx", $"vessel-end-no-parts-{context}",
@@ -201,6 +219,30 @@ namespace Parsek
                 $"End explosion for {context}: " +
                 FormatVesselEndBlastPlan(positions.Count, skipped, speed, speedSource, route, plan), 10.0);
             return true;
+        }
+
+        /// <summary>
+        /// The one line of a Destroyed ending whose parts in the water play no blast (owner ruling
+        /// Q1 b): how many, their pids (at most <see cref="VesselEndBlastLogLimit"/>), and how many
+        /// parts above the water still explode.
+        /// </summary>
+        internal static string FormatVesselEndWaterDeathLine(string context, IList<uint> inWaterPids, int exploding)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder();
+            sb.Append("Ghost explosion suppressed: end of ").Append(context ?? "?")
+                .Append(" inWater=").Append((inWaterPids?.Count ?? 0).ToString(ic))
+                .Append(" exploding=").Append(exploding.ToString(ic))
+                .Append(" pids=[");
+            int n = inWaterPids == null ? 0 : Math.Min(inWaterPids.Count, VesselEndBlastLogLimit);
+            for (int i = 0; i < n; i++)
+            {
+                if (i > 0) sb.Append(",");
+                sb.Append(inWaterPids[i].ToString(ic));
+            }
+            if (inWaterPids != null && inWaterPids.Count > n) sb.Append(",...");
+            sb.Append("] reason=destroyed-in-water (stock shows only the splash, owner ruling Q1 2026-11-28)");
+            return sb.ToString();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

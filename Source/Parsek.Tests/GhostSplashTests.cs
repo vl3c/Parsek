@@ -40,8 +40,11 @@ namespace Parsek.Tests
         [Fact]
         public void OwnerDefaults_AreTheInterimAnswers()
         {
-            // Q1 (a): the explosion is kept; Q3 (a): no splash on rails warp; Q2 (a): flight only.
-            Assert.True(GhostPlaybackLogic.GhostSplashKeepsWaterDeathExplosion);
+            // Q1 (b), owner ruling 2026-11-28 (SCR-1): the splash replaces the explosion in water;
+            // Q3 (a): no splash on rails warp; Q2 (a): flight only.
+            Assert.True(GhostPlaybackLogic.GhostSplashReplacesWaterDeathExplosion);
+            Assert.True(GhostPlaybackLogic.ShouldReplaceExplosionWithSplash(true));
+            Assert.False(GhostPlaybackLogic.ShouldReplaceExplosionWithSplash(false));
             Assert.False(GhostPlaybackLogic.GhostSplashOnRailsWarp);
             Assert.Null(GhostPlaybackLogic.ResolveGhostSplashSceneGate(GhostSplashScene.Flight));
             Assert.Equal("ksc-scene", GhostPlaybackLogic.ResolveGhostSplashSceneGate(GhostSplashScene.SpaceCenter));
@@ -316,6 +319,60 @@ namespace Parsek.Tests
                 new[] { Vector3.zero, new Vector3(0f, 3f, 0f) },
                 new[] { new Vector3(2f, 0f, 0f), new Vector3(0f, 0f, 4f) });
             Assert.Equal(5.0, e, 5);
+        }
+
+        [Fact]
+        public void IsPartDestroyedInWater_AtOrBelowTheMarginOverSeaOnAnOceanBody()
+        {
+            Assert.True(GhostPlaybackLogic.IsPartDestroyedInWater(true, -0.5, 1.0, true));
+            Assert.True(GhostPlaybackLogic.IsPartDestroyedInWater(true, 1.0, 1.0, true));
+            Assert.False(GhostPlaybackLogic.IsPartDestroyedInWater(true, 1.01, 1.0, true));
+            // Below the datum on land (no sea under it), or a body with no ocean: it explodes.
+            Assert.False(GhostPlaybackLogic.IsPartDestroyedInWater(true, -3.0, 1.0, false));
+            Assert.False(GhostPlaybackLogic.IsPartDestroyedInWater(false, -3.0, 1.0, true));
+            Assert.False(GhostPlaybackLogic.IsPartDestroyedInWater(true, double.NaN, 1.0, true));
+            Assert.True(GhostPlaybackLogic.IsPartDestroyedInWater(true, 0.0, double.NaN, true));
+        }
+
+        [Fact]
+        public void CollectVesselEndBlastParts_PartsInTheWaterPlayNoBlast()
+        {
+            var snap = new ConfigNode("VESSEL");
+            foreach (var (name, pid) in new[] { ("probe", 11u), ("tank", 22u), ("engine", 33u) })
+            {
+                ConfigNode part = snap.AddNode("PART");
+                part.AddValue("name", name);
+                part.AddValue("persistentId", pid.ToString(CultureInfo.InvariantCulture));
+            }
+            var pids = new List<uint>();
+            var positions = new List<Vector3d>();
+            var powers = new List<double>();
+            var inWater = new List<uint>();
+            GhostPlaybackLogic.CollectVesselEndBlastParts(snap, new HashSet<uint> { 11, 22, 33 },
+                pid => new Vector3d(pid, 0, 0), _ => 0.5f, 0.0, pids, positions, powers,
+                new HashSet<uint> { 22, 33 }, inWater);
+            Assert.Equal(new uint[] { 11 }, pids);
+            Assert.Equal(new uint[] { 22, 33 }, inWater);
+
+            // Without the set (the Space Center, the part parity rig) every part explodes as before.
+            pids.Clear(); positions.Clear(); powers.Clear();
+            GhostPlaybackLogic.CollectVesselEndBlastParts(snap, new HashSet<uint> { 11, 22, 33 },
+                pid => new Vector3d(pid, 0, 0), _ => 0.5f, 0.0, pids, positions, powers);
+            Assert.Equal(new uint[] { 11, 22, 33 }, pids);
+        }
+
+        [Fact]
+        public void SkipExplosionForWaterDeath_OnlyForAPartJudgedInTheWater_WithItsLine()
+        {
+            var state = new GhostPlaybackState { vesselName = "Flea", splashWaterDeathPids = new HashSet<uint> { 100000u } };
+            var inWater = new PartEvent { ut = 10.0, eventType = PartEventType.Destroyed, partPersistentId = 100000u, partName = "fuelTank" };
+            var dry = new PartEvent { ut = 10.0, eventType = PartEventType.Destroyed, partPersistentId = 101111u, partName = "probe" };
+            Assert.True(GhostPlaybackLogic.SkipExplosionForWaterDeath(state, inWater));
+            Assert.False(GhostPlaybackLogic.SkipExplosionForWaterDeath(state, dry));
+            Assert.False(GhostPlaybackLogic.SkipExplosionForWaterDeath(new GhostPlaybackState(), inWater));
+            Assert.Single(logLines, l => l.Contains("[SplashFx]")
+                && l.Contains("Ghost explosion suppressed: destroyed part of \"Flea\" pid=100000 part='fuelTank'")
+                && l.Contains("reason=destroyed-in-water"));
         }
 
         #endregion
@@ -644,9 +701,27 @@ namespace Parsek.Tests
                 string line = GhostPlaybackLogic.FormatGhostSplashLine(
                     3, "Mallard", 0, 803.144, GhostSplashTrigger.End, fired, 1, GhostSplashSpeedSource.Positions, 5);
                 Assert.StartsWith("Ghost splash: ghost #3 \"Mallard\" cycle=0 ut=803.14 trigger=end fired=1 skipped=1 " +
-                                  "speedSource=positions route=fxmonger explosion=kept [pid=601857151 part='MallardHull' " +
+                                  "speedSource=positions route=fxmonger [pid=601857151 part='MallardHull' " +
                                   "speed=41.3 descent=3.5 maxDim=2.75 dimSource=dragcube howHard=0.964 prefabIndex=3/5 " +
                                   "camDist=88 deepest=-0.12 pos=(1.5,-2.3,3.0)]", line);
+                Assert.DoesNotContain("destroyed-in-water", line);
+
+                // A part that died in the water: its splash carries the reason (owner ruling Q1 b).
+                string dying = GhostPlaybackLogic.FormatGhostSplashLine(
+                    3, "Mallard", 0, 803.144, GhostSplashTrigger.PartDestroyed, fired, 0,
+                    GhostSplashSpeedSource.Positions, 5, new HashSet<uint> { 601857151 });
+                Assert.Contains("trigger=part-destroyed", dying);
+                Assert.EndsWith("pos=(1.5,-2.3,3.0) reason=destroyed-in-water]", dying);
+
+                Assert.Equal("Ghost explosion suppressed: destroyed part of \"Mallard\" pid=7 part='fuelTank' " +
+                             "deepest=-0.40 reason=destroyed-in-water (stock shows only the splash, owner ruling Q1 2026-11-28)",
+                    GhostPlaybackLogic.FormatWaterDeathExplosionSuppressedLine(
+                        "destroyed part of \"Mallard\"", 7, "fuelTank", -0.4));
+                Assert.DoesNotContain("Ghost splash: ", GhostPlaybackLogic.FormatWaterDeathExplosionSuppressedLine(
+                    "x", 7, null, double.NaN));
+                Assert.Equal("Ghost explosion suppressed: end of ghost #2 \"Flea\" inWater=2 exploding=1 pids=[11,22] " +
+                             "reason=destroyed-in-water (stock shows only the splash, owner ruling Q1 2026-11-28)",
+                    GhostPlaybackLogic.FormatVesselEndWaterDeathLine("ghost #2 \"Flea\"", new List<uint> { 11, 22 }, 1));
                 // The harness lane's regex.
                 Assert.Matches("Ghost splash: ghost #[0-9]+ \"Mallard\" .*trigger=(edge|end) fired=[1-9]", line);
                 Assert.Contains("route=fxmonger", line);
@@ -742,6 +817,25 @@ namespace Parsek.Tests
             Assert.DoesNotContain("ActiveVessel", logic);
             Assert.Contains("FXMonger.Splash(", fx);
             Assert.Contains("GhostVisualBuilder.TryTriggerStockSplashFx(", engine);
+        }
+
+        [Fact]
+        public void SourceGate_TheWaterDeathCheckGuardsBothExplosionPaths()
+        {
+            string events = StripLineComments(ReadGhostSource("GhostPlaybackLogic.PartEvents.cs"));
+            int destroyed = events.IndexOf("private static GhostPartEventOutcome ApplyDestroyedPartEvent(", StringComparison.Ordinal);
+            int check = events.IndexOf("SkipExplosionForWaterDeath(state, evt)", destroyed, StringComparison.Ordinal);
+            int boom = events.IndexOf("PlayPartDestroyedFxAtPart(", destroyed, StringComparison.Ordinal);
+            Assert.True(destroyed >= 0 && check > destroyed && boom > check);
+
+            string blasts = StripLineComments(ReadGhostSource("GhostPlaybackLogic.VesselEndBlasts.cs"));
+            Assert.Contains("state.splashWaterDeathPids, inWater);", blasts);
+
+            string completion = StripLineComments(ReadGhostSource("GhostPlaybackEngine.Completion.cs"));
+            int early = completion.IndexOf("private bool TryHandleEarlyDestroyedDebrisCompletion(", StringComparison.Ordinal);
+            int eEnd = completion.IndexOf("EvaluateGhostSplashAtEnd(", early, StringComparison.Ordinal);
+            int eBoom = completion.IndexOf("TriggerExplosionIfDestroyed(", early, StringComparison.Ordinal);
+            Assert.True(early >= 0 && eEnd > early && eBoom > eEnd);
         }
 
         #endregion
