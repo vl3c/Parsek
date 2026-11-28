@@ -1031,7 +1031,7 @@ Ruled or designed, not built:
 - The resource panel and crew portraits are left to stock, which shows the drone's empty state (12.1).
 - W's newer-copy step for a plain overlap loop of one recording (item 30).
 
-Built, proven only by code reading or by an owner's watch: the loop items 30-31 (FW-14 `2026-11-28_2223` flew item 31's no-copy-flying step, `step=NoCopyFlying` and the WatchExit hand-back; the move to a newest copy is not flown); the ship-lost screen (no lane); the W key and the W buttons during a far watch (the owner's second WL-1 watch saw W re-key between two recordings; lanes owed, 17.6); the overlay's distance to the ship (built after that watch, which read 0 m, and not yet watched); the warp risks (1) and (2) of 8.4; a landed ship's settle anywhere but Kerbin's pad (FW-9). The in-game `FarWatch` category (17.3, lane FW-20) is not flown yet. The 19.1 points are unruled.
+Built, proven only by code reading or by an owner's watch: the loop items 30-31 (FW-14 `2026-11-28_2223` flew item 31's no-copy-flying step, `step=NoCopyFlying` and the WatchExit hand-back; the move to a newest copy is not flown); the ship-lost screen (no lane); the W key and the W buttons during a far watch (the owner's second WL-1 watch saw W re-key between two recordings; lanes owed, 17.6); the overlay's distance to the ship (built after that watch, which read 0 m, and not yet watched); the warp risks (1) and (2) of 8.4; a landed ship's settle anywhere but Kerbin's pad (FW-9). The in-game `FarWatch` category (17.3, lane FW-20) is live-proven (`2026-11-28_1742`). The 19.1 points are unruled.
 
 ---
 
