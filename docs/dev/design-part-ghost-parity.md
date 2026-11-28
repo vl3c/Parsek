@@ -3704,7 +3704,7 @@ already.
 | 6 | Reentry fire | `GhostVisualBuilder.TryBuildReentryFx` (`HeatAndReentryFx.cs:582`): mesh-surface additive particles (world space, 0.1 to 0.35 s) + an additive shell redrawn 4 times behind the ghost with `Graphics.DrawMesh` | `ComputeReentryIntensity` (`HeatAndReentryFx.cs:1083`) above 0.02, from the ghost's surface speed, `body.GetDensity` at its altitude and Mach | `AerodynamicsFX`, from the ACTIVE vessel's conditions but drawn on whatever the camera sees near it (below): `FxScalar = min(1, (0.5 d' v^3.5 - p0) / (5 p0))`, `p0 = 8e6`, `d' = 0.0091 rho^0.5 + 0.09 rho^2` (faded toward 0 below rho 0.0015); colour and length blend from condensation (white) to plasma (orange) by `state = InverseLerp(2.5, 3.75, Mach)`; in air thinner than 0.25 kg/m3 the condensation share fades (`FxScalar *= Lerp(a, 1, state)`, `a = (rho - 0.0875) / 0.1625`, 0 below 0.0875), so there stock too is dark below Mach 2.5; drawn by `FXCamera`, a camera parented to the flight camera that re-renders what it sees with replacement shaders extruded along the active vessel's -velocity, so a staged booster or any other part in view near the camera wears the same fire, plus an `fxLight` lighting the vessel | the intensity curve is not stock's (G.8); no light |
 | 7 | Reentry glow | Layer A of the same build (`CollectReentryGlowMaterials`, `ReentryFx.cs` `DriveReentryLayers`): every non-heat-managed material's emissive pushed toward a hot colour above `ReentryLayerAThreshold` | the same intensity | blackbody glow of every hot part of ANY loaded vessel: `_TemperatureColor` from `PhysicsGlobals.GetBlackBodyRadiation(skinTemperature)` above about 798 K, per part, from its own heating history | intensity-driven and uniform over the ghost, where stock is per part and lags the heating |
 | 8 | Ablator char | `GhostPlaybackLogic.ApplyColorChangerCharState` from the same intensity | the same intensity | `ModuleAblator`'s char colour changer from the ablator's own state (8 parts on stock-minimal, 12 modded) | intensity-driven, not ablation-driven |
-| 9 | (none) condensation / Mach effects | - | never: intensity is 0 below Mach 2.5 | `AerodynamicsFX` with `state < 1`: white condensation streaks whenever `FxScalar > 0` in air denser than 0.0875 kg/m3 (full strength above 0.25), on the active vessel | missing on the ghost |
+| 9 | (none) condensation / Mach effects | - | never: intensity is 0 below Mach 2.5 | `AerodynamicsFX` with `state < 1`: white condensation streaks whenever `FxScalar > 0` in air denser than 0.0875 kg/m3 (full strength above 0.25), on the active vessel | missing on the ghost (drawn since Y1: G.7 "Condensation as built") |
 | 10 | (none) water splash | - | never: no `FXMonger.Splash` call in `Source/Parsek` | `PartBuoyancy` calls `FXMonger.Splash` when a part enters water, sized by speed and part size | missing on the ghost |
 | 11 | EVA jetpack puff | `GhostVisualBuilder.TryBuildEvaJetpackPlume` (`TransientFx.cs:607`): one small local-space additive puff behind the pack | a recorded jetpack event | `KerbalEVA`'s 12 thruster FXGroups (pitch, yaw, roll, x, y, z, each sign) fire with the input | one puff for every direction |
 
@@ -4836,6 +4836,62 @@ Y1 replaces the sparks and the shell with stock's own effect, driven by the ghos
   (owner ruling "look correct first, perf later"), recordings made before the fix keeping the
   fairing, and the decoupler's debris ghost lacking the fairing it carried away.
 
+
+Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
+`GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new
+draw path: Y1 already draws it.
+- Stock's rule (decompiled `AerodynamicsFX`, KSP 1.12.5; dump
+  `<umbrella>/logs/decompile/condensation/AerodynamicsFX.cs`). There is one effect, not two:
+  `Update` (lines 233 to 250) takes the density factor and sets
+  `state = InverseLerp(aeroFXStartThermalFX 2.5, aeroFXFullThermalFX 3.75, mach)`; `LateUpdate`
+  (lines 280 to 321) computes `FxScalar = min(1, (0.5 d' v^3.5 - p0) / (5 p0))` and, while
+  `state < 1` and the density is under `aeroFXMachFXFadeStart` (0.25), multiplies it by
+  `Lerp(a, 1, state)`, `a` running from 1 at 0.25 to 0 at `aeroFXMachFXFadeEnd` (0.0875); then
+  every look value is `Lerp(Condensation.x.GetLerp(FxScalar), ReentryHeat.x.GetLerp(FxScalar),
+  state)` (lines 411 to 419 for `FXCamera`, 531 and 532 for `fxLight`, 652 and 654 for the
+  airspeed noise). `AeroFXState` (dump `AeroFXState.cs`) holds a `MinMaxColor` and nine
+  `MinMaxFloat`s (`GetLerp(t)` is `Mathf.Lerp(min, max, t)`), prefab data. So condensation
+  is the same `FXCamera`, the same replacement shaders and the same globals (`FXCamera.OnPreRender`,
+  dump `FXCamera.cs`) as the flames; only the look set the blend weights differs. Below Mach 2.5
+  it is the `Condensation` set alone, from Mach 3.75 the `ReentryHeat` set alone. In dense air it
+  starts where the heat flux crosses `p0`: about 198 m/s at Kerbin sea level, 395 m/s at 0.3 kg/m3,
+  80 m/s at Eve sea level; under 0.0875 kg/m3 there is none below Mach 2.5.
+- What the ghost does. Y1's `GhostAeroFx.ComputeFxScalar` is that arithmetic on the ghost's own
+  density, stock-read speed and Mach, and `GhostAeroFx.Blend` is that lerp over the two sets
+  `GhostAeroFxRenderer` reads from stock's live `AerodynamicsFX` (`Condensation`, `ReentryHeat`),
+  for the sheath block and the light, so a ghost below Mach 2.5 in dense air already wears the
+  condensation set with its own direction and strength, with Y1's per-ghost submission, depth map
+  and light and no extra cost. The glow and char read only the heat share (`ThermalShare`), dark
+  under condensation as stock's hull stays. Proof from a flight already flown: WL-1
+  (`2026-11-28_1354`, the Kerbal X ascent ghost) logs `state=0.00` with `rawFx` 0.131 at 3.9 km,
+  0.323 at 6.4 km, 0.519 at 10.4 km, the blend from 13 km (state 0.02) and the flames from about
+  19 km; each line's logged rho, speed and Mach give its `rawFx` under stock's arithmetic (xUnit).
+  It was never on screen because every harness profile sets `AERO_FX_QUALITY = 0`, where stock
+  and the ghost both draw no sheath (`DetailOff`, logged on those lines).
+- Added: `GhostAeroRegime` and `GhostAeroFx.ClassifyRegime` (none at a scalar of 0 or below,
+  condensation at state 0, mixed between, flames at state 1) and `CondensationShare` (scalar times
+  1 - state, the twin of `ThermalShare`); `GhostAeroFx.NoteRegime`, called from every
+  `DriveReentryLayers`, logs `Ghost #<n> aero regime: <regime> (was <regime>, changes=<n>) fx=
+  state= white= heat= speed= ... rho= ... mach= rawFx=` when the regime differs from the one last
+  logged for that ghost, at most once a second per ghost (`TryClaimRateLimitSlot`; a change inside
+  the second is counted and the next line reports the regime then current), and a stable regime
+  costs two compares and no string; `GhostAeroFxRenderer` logs once per resolve `Ghost aero FX
+  looks from stock's AerodynamicsFX: condensation color=(...)->(...) length= edgeFade= falloff=
+  intensity= wobble= lightPower= | reentryHeat ...`, the prefab values no reference DLL holds.
+  Fidelity fix: the density fade under 0.0015 kg/m3 now clamps its lerp as `UtilMath.Lerp` does
+  (dump `UtilMath.cs`; stock's multiplier is `ceil(1 / 0.0015) = 667`, so just under 0.0015 its t
+  is 1.00017; the ghost was 0.02 % strong there).
+- Not on the ghost: stock's airspeed noise (`airspeedNoiseVolume` / `airspeedNoisePitch` sets),
+  an `AudioSource` on stock's effect for the active vessel; the camera wobble (`machCameraFX`),
+  which shakes the player's camera, not a craft.
+- The first picture: a liftoff with a brisk ascent through the lower atmosphere, which every
+  stock launch to orbit is (the Kerbal X passes Mach 1 at about 5 km and Mach 2 at about
+  10 km), on an install with `AERO_FX_QUALITY` above 0, as the PPS-20c rig sets it (that rig reaches only
+  Mach 2 in thin air, under 0.0875 kg/m3, where stock draws no condensation). WL-1
+  (`harness/scenarios/WL-1-liftoff-kerbin.toml`, fixture `refly-a-recorded`) flies such an
+  ascent; no low pass is needed. The real side for a comparison is the same ascent flown as the
+  active vessel; the frame line to read is `aero regime: Condensation` beside `sheath drawn:`.
+
 X4 as built (2026-11-27, no flight; C# only, compiled and unit-tested, never run in KSP). The live
 driver is `Source/Parsek/TestCommands/PartParityBurstDriver.cs` (the burst wave) and
 `PartParityBurstDriver.Dust.cs` (the dust wave); every decision it takes is in the pure
@@ -5294,6 +5350,8 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
 6. Missing on the ghost: the water splash (no `FXMonger.Splash` in `Source/Parsek`), condensation
    (item 1) and the reentry light (`AerodynamicsFX`'s `fxLight`, which lights the active vessel and
    its surroundings in the effect's colour).
+   Status 2026-11-28: condensation and the reentry light are drawn since Y1 (G.7 "Y1 design",
+   "Condensation as built").
 
 ### G.9 Owner rulings (2026-11-26)
 
