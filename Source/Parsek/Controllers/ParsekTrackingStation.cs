@@ -282,6 +282,8 @@ namespace Parsek
                 $"fixed {renderersFixed} orbit renderer(s), " +
                 $"trackingStationSuppressed={suppressedForGhosts}, " +
                 "orbitSourceDiagnostics=aggregated");
+            // Owner default Q2a: no ghost water splash here (no ghost meshes); the reason, once per scene.
+            GhostPlaybackLogic.LogGhostSplashSceneSkip(GhostSplashScene.TrackingStation);
         }
 
         void Update()
