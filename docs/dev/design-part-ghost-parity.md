@@ -4860,8 +4860,8 @@ burning ghosts within stock's fire range; every other burning ghost wears a chea
   One `Graphics.DrawMesh` per glowing ghost, one shared property block, no depth render, no shell
   pass; the quad, material and texture are built once per scene and destroyed with the renderer.
   Map view, thermal-colour debug, detail level 0 and missing stock pieces draw no glow either.
-- Light. The one ghost light now goes to the nearest ghost that draws the full fire; a glowing
-  ghost lights nothing.
+- Light. The one ghost light keeps stock's own rule (`DecideLight`, so detail level 0 and
+  thermal-colour debug still light), except that a ghost over the cap glows and lights nothing.
 - Logs (`ReentryFx`). The rate-limited frame line gains `candidates= drawn= cap=4 outOfReach=
   overCap= glow=` (`Ghost aero FX frame: offers=...`); a ghost's change to or from `OverCap` writes
   the usual `Ghost #<n> reentry sheath: OverCap (...)` line; `Ghost aero glow built: shader=...

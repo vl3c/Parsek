@@ -686,10 +686,12 @@ namespace Parsek
                     glows++;
                 NoteDecision(o, decision, e.distance, reach);
 
-                // The light goes with the full fire: a glowing ghost lights nothing.
+                // A ghost over the cap glows and lights nothing. Every other ghost keeps stock's own
+                // light rule (DecideLight: stock lights at any detail level, thermal debug included).
                 GhostAeroLightDecision light = GhostAeroFx.DecideLight(o.fx, mapView,
                     stockLightAvailable, e.inReach, e.visibleMeshes);
-                if (decision == GhostAeroSheathDecision.Draw && light == GhostAeroLightDecision.Offer
+                if (decision != GhostAeroSheathDecision.OverCap && !o.isolated
+                    && light == GhostAeroLightDecision.Offer
                     && GhostAeroFx.LightOfferWins(haveLight, lightDistance, e.distance))
                 {
                     haveLight = true;
