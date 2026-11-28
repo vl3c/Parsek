@@ -1,0 +1,45 @@
+
+== 180f542da8e140f98651dfda9c6b2e4d (1 Decoupled events)
+    ut=67.500 pid=2954407544 part=pointyNoseConeB value=2 (not-fired)  (not fired: non-decoupler joint child, e.g. clamp / torn part)
+
+== 1d988d12c8e0415e8a7226dd0ff5ad12 (10 Decoupled events)
+    ut=31.000 pid=1696482355 part=launchClamp1 value=2 (not-fired)  (not fired: non-decoupler joint child, e.g. clamp / torn part)
+    ut=31.000 pid=2448645546 part=launchClamp1 value=2 (not-fired)  (not fired: non-decoupler joint child, e.g. clamp / torn part)
+    ut=31.000 pid=4218587858 part=launchClamp1 value=2 (not-fired)  (not fired: non-decoupler joint child, e.g. clamp / torn part)
+    ut=62.000 pid=1837294693 part=radialDecoupler1-2 value=1 (fired)
+    ut=62.000 pid=3560278526 part=radialDecoupler1-2 value=1 (fired)
+    ut=64.160 pid=104415233 part=radialDecoupler1-2 value=1 (fired)
+    ut=64.160 pid=3467718280 part=radialDecoupler1-2 value=1 (fired)
+    ut=66.320 pid=2520489354 part=radialDecoupler1-2 value=1 (fired)
+    ut=66.320 pid=3089190462 part=radialDecoupler1-2 value=1 (fired)
+    ut=131.960 pid=2923926328 part=Decoupler.2 value=1 (fired)
+
+== ab75f55874a3486d88468d6050336830 (1 Decoupled events)
+    ut=67.480 pid=2691839885 part=pointyNoseConeB value=2 (not-fired)  (not fired: non-decoupler joint child, e.g. clamp / torn part)
+
+TOTAL Decoupled value0=0 value1=7 value2=5 other=0 (value2 on decouplers=0, on other parts=5)
+
+KSP.log results/2026-11-28_1936_GPOS-1-kerbalx-ascent-ghost-position_shots/KSP.log
+  'Decouple fire recorded:' (active)      = 7
+  'Decouple fire recorded on background'  = 0
+  'Stage separation names no waiting joint' = 0
+  'Decoupler fired:' total                = 6 (fire=fired+burst=played 6, no fire= token 0)
+  'Joint break draws nothing:'            = 2
+  'Decouple burst skipped:'               = 0
+  'reason=decoupler-torn-off'             = 0
+    [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=3560278526 events=1
+    [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=1837294693 events=1
+    [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=3467718280 events=1
+    [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=104415233 events=1
+    [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=3089190462 events=1
+    [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=2520489354 events=1
+    [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'Decoupler.2' pid=2923926328 events=1
+    [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=3560278526 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=3560278526 parent pid=4280493048 reason=child-decoupler-fired fire=fired u
+    [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=1837294693 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=1837294693 parent pid=4280493048 reason=child-decoupler-fired fire=fired u
+    [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=3467718280 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=3467718280 parent pid=4280493048 reason=child-decoupler-fired fire=fired u
+    [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=104415233 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=104415233 parent pid=4280493048 reason=child-decoupler-fired fire=fired ut=
+    [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=3089190462 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=3089190462 parent pid=4280493048 reason=child-decoupler-fired fire=fired u
+    [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=2520489354 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=2520489354 parent pid=4280493048 reason=child-decoupler-fired fire=fired u
+    [Parsek][VERBOSE][DecoupleFx] Joint break draws nothing: 'Kerbal X Debris' child pid=2954407544 part='pointyNoseConeB' parent pid=250803065 reason=plain-joint-break fire=not-fired ut=67.50
+    [Parsek][VERBOSE][DecoupleFx] Joint break draws nothing: 'Kerbal X Debris' child pid=2691839885 part='pointyNoseConeB' parent pid=2203773128 reason=plain-joint-break fire=not-fired ut=67.48
+PASS

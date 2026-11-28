@@ -1,0 +1,15 @@
+[LOG 21:37:33.218] [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=3560278526 events=1
+[LOG 21:37:33.228] [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=1837294693 events=1
+[LOG 21:37:35.400] [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=3467718280 events=1
+[LOG 21:37:35.409] [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=104415233 events=1
+[LOG 21:37:37.569] [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=3089190462 events=1
+[LOG 21:37:37.575] [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'radialDecoupler1-2' pid=2520489354 events=1
+[LOG 21:38:43.269] [Parsek][VERBOSE][Recorder] Decouple fire recorded: decoupler 'Decoupler.2' pid=2923926328 events=1
+[LOG 21:39:46.049] [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=3560278526 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=3560278526 parent pid=4280493048 reason=child-decoupler-fired fire=fired ut=62.00 burst=played
+[LOG 21:39:46.050] [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=1837294693 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=1837294693 parent pid=4280493048 reason=child-decoupler-fired fire=fired ut=62.00 burst=played
+[LOG 21:39:46.481] [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=3467718280 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=3467718280 parent pid=4280493048 reason=child-decoupler-fired fire=fired ut=64.16 burst=played
+[LOG 21:39:46.481] [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=104415233 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=104415233 parent pid=4280493048 reason=child-decoupler-fired fire=fired ut=64.16 burst=played
+[LOG 21:39:46.916] [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=3089190462 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=3089190462 parent pid=4280493048 reason=child-decoupler-fired fire=fired ut=66.32 burst=played
+[LOG 21:39:46.917] [Parsek][VERBOSE][DecoupleFx] Decoupler fired: 'Kerbal X' decoupler pid=2520489354 part='radialDecoupler1-2' module=ModuleAnchoredDecoupler node=srf omni=F child pid=2520489354 parent pid=4280493048 reason=child-decoupler-fired fire=fired ut=66.32 burst=played
+[LOG 21:39:47.137] [Parsek][VERBOSE][DecoupleFx] Joint break draws nothing: 'Kerbal X Debris' child pid=2954407544 part='pointyNoseConeB' parent pid=250803065 reason=plain-joint-break fire=not-fired ut=67.50
+[LOG 21:39:47.138] [Parsek][VERBOSE][DecoupleFx] Joint break draws nothing: 'Kerbal X Debris' child pid=2691839885 part='pointyNoseConeB' parent pid=2203773128 reason=plain-joint-break fire=not-fired ut=67.48
