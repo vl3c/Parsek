@@ -1420,6 +1420,11 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "pad-runway-pair": (
             95298807,     # `rover fuel 0`, PRELAUNCH on the runway
         ),
+        # FXC-1 removes the index-0 asteroid (the X0 reentry rig's recipe, PPS-20c) so the
+        # pad craft (2905720181, activeVessel = 1) is the only vessel the rig's legs see.
+        "b1-pad-craft": (
+            2774188063,   # `Ast. OTI-107`, FLIGHTSTATE index 0
+        ),
     }
 
     def _specs(self):

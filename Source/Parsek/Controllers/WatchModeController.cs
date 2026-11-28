@@ -1056,6 +1056,12 @@ namespace Parsek
             return IsWatchBodyReadingCurrent(state.lastInterpolatedBodyName, state.currentZone);
         }
 
+        // The watch overlay box in scaled-root units; the FXC flight rig masks the same box out
+        // of its frame comparisons (FxFlightComparePlan.WatchOverlayMaskPx).
+        internal const float WatchOverlayBoxWidth = 300f;
+        internal const float WatchOverlayBoxHeight = 50f;
+        internal const float WatchOverlayBoxTop = 10f;
+
         /// <summary>
         /// Draws the on-screen overlay when in watch mode: vessel name and return hint.
         /// Called from OnGUI when watchedRecordingIndex >= 0.
@@ -1100,9 +1106,9 @@ namespace Parsek
                     distText = (dist / 1000).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " km";
             }
 
-            float boxW = 300f, boxH = 50f;
+            float boxW = WatchOverlayBoxWidth, boxH = WatchOverlayBoxHeight;
             float x = (ParsekUiScale.ScaledScreenWidth * 0.5f - boxW) / 2f; // centered in the left half of the screen (scaled-root units)
-            float y = 10f;
+            float y = WatchOverlayBoxTop;
             Rect bgRect = new Rect(x, y, boxW, boxH);
 
             GUI.color = new Color(0f, 0f, 0f, 0.5f);
