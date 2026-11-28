@@ -121,10 +121,13 @@ required = [
   "(?s)camera holding at explosion for #[0-9]+.*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
   # The hold anchor is destroyed only after the camera left it for the drone (flight
   # 2026-11-28_1736 lost the camera here: the anchor went with the camera under it; fixed on
-  # branch far-watch-fix2, not re-flown).
+  # branch far-watch-fix2; live-proven by 2026-11-28_1902).
   "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekOverlapCameraAnchor' target=ActiveVessel watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
+  # 2026-11-28_1902 (DLL from 345d75dd7) failed this line alone: verdict=Moved driftM=0.08
+  # maxSrfSpeed=0.54 after the Flea sat unloaded about 2107 s (FW-9 read 0.18). Open as todo
+  # FAR-WATCH-HANDBACK-UNPACK-BOUNCE; the 0.5 m/s bound and this line stay as they are.
   "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
   "farwatch status state=Idle ",
 ]
