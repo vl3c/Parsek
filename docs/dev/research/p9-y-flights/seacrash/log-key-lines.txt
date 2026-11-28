@@ -1,0 +1,409 @@
+[LOG 18:20:08.505] [Parsek][INFO][SeaCrashRig] hooks: Splash=ok splash=ok Explode=ok ExplodeWithDebris=ok
+[LOG 18:20:08.508] [Parsek][INFO][SeaCrashRig] env: host=#autoLOC_501224 pid=2905720181 sit=PRELAUNCH lat=-0.09721 lon=-74.55768 body=Kerbin ocean=True screen=1280x720 fixedDt=0.0200 maxDt=0.0300 buoyancyCrashToleranceMult=1.2 buoyancyMinCrashMult=0.1 fxMonger=True splashMonger=True splashes=3 explosions=7 minSqrSplash=2.25 surfaceFx=True hooks=Splash=ok splash=ok Explode=ok ExplodeWithDebris=ok kraken=0.00
+[LOG 18:20:08.508] [Parsek][INFO][SeaCrashRig] water probe: [east=5000m lon=-74.08004 terrain=-742.8m] [east=6000m lon=-73.98454 terrain=-724.6m] [east=4000m lon=-74.17553 terrain=-682.3m] [east=8000m lon=-73.79356 terrain=-878.2m] [east=10000m lon=-73.60257 terrain=-844.1m] [east=3000m lon=-74.27102 terrain=-484.5m] -> base lat=-0.09720 lon=-74.08004
+[LOG 18:20:08.510] [Parsek][INFO][SeaCrashRig] case=girder-15 begin part=trussPiece1x title=Modular Girder Segment crashTolerance=80 effectiveWaterTolerance=96 targetSpeed=15 exceeds=False lat=-0.09720 lon=-74.08004 terrain=-742.8m mass=0.125
+[LOG 18:20:08.522] [Parsek][INFO][SeaCrashRig] spawn scr-girder-15: pid=3604927572 in the air lat=-0.09720 lon=-74.08004 alt=300m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 18:20:08.524] [Parsek][INFO][SeaCrashRig] case=girder-15 ranges set load/unload/pack/unpack=15000/16000/15500/14500 loaded=False packed=True
+[LOG 18:20:08.527] [Parsek][INFO][SeaCrashRig] event case=none onVesselSituationChange frame=7538 ut=10.740 vessel=SCR girder-15 from=0 to=FLYING ours=False
+[LOG 18:20:08.952] [Parsek][INFO][SeaCrashRig] case=girder-15 live pid=3604927572 alt=299.0 parts=1 liveCrashTolerance=80 distToHost=5008m
+[LOG 18:20:09.963] [Parsek][INFO][SeaCrashRig] case=girder-15 drive start ut=12.200 startAlt=40.0 bottomOffset=0.79 releaseAboveWater=1.00 predictedImpactUt=14.814 camToPoint=92.2 camPosToPart=92.2 shotsPlanned=39
+[LOG 18:20:12.287] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s00-close-tm0.30.png t=-0.294 late=0.006 frame=7762 alive=True alt=5.2
+[LOG 18:20:12.337] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s01-wide-tm0.25.png t=-0.234 late=0.016 frame=7765 alive=True alt=4.3
+[LOG 18:20:12.369] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s02-close-tm0.20.png t=-0.194 late=0.006 frame=7767 alive=True alt=3.7
+[LOG 18:20:12.470] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s03-close-tm0.10.png t=-0.094 late=0.006 frame=7773 alive=True alt=2.2
+[LOG 18:20:12.520] [Parsek][INFO][SeaCrashRig] driver: released frame=7776 ut=14.760 bottomAlt=0.81 speed=15.0 waterContact=False camDist=91.9
+[LOG 18:20:12.537] [Parsek][INFO][SeaCrashRig] driver: free step=1 frame=7777 ut=14.780 speed=15.4 descent=15.4 bottomAlt=0.50
+[LOG 18:20:12.555] [Parsek][INFO][SeaCrashRig] driver: free step=2 frame=7778 ut=14.800 speed=15.6 descent=15.6 bottomAlt=0.19
+[LOG 18:20:12.571] [Parsek][INFO][SeaCrashRig] driver: free step=3 frame=7779 ut=14.820 speed=15.8 descent=15.8 bottomAlt=-0.13
+[LOG 18:20:12.571] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s04-close-tp0.00.png t=0.006 late=0.006 frame=7779 alive=True alt=0.7
+[LOG 18:20:12.588] [Parsek][INFO][SeaCrashRig] driver: free step=4 frame=7780 ut=14.840 speed=16.0 descent=16.0 bottomAlt=-0.45
+[LOG 18:20:12.622] [Parsek][INFO][SeaCrashRig] FXMonger.Splash case=girder-15 frame=7782 ut=14.860 howHard=1.8009 clamped=1.000 splashMonger=True pos=(-2746.7,0.2,-4181.2) distToCasePoint=1.0 alt=-1.0
+[LOG 18:20:12.622] [Parsek][INFO][SeaCrashRig] driver: water contact step=5 frame=7782 ut=14.860 speedNow=15.1 lastSpeed=16.0 lastDescent=16.0 bottomAlt=-0.75
+[LOG 18:20:12.622] [Parsek][INFO][SeaCrashRig] case=girder-15 impact seen how=water-contact frame=7782 ut=14.860 vsPredicted=0.046s lastSpeed=16.0 lastDescent=16.0 lastBottomAlt=-0.45 released=True alive=True
+[LOG 18:20:12.625] [Parsek][INFO][SeaCrashRig] event case=girder-15 onVesselSituationChange frame=7782 ut=14.860 vessel=SCR girder-15 from=FLYING to=SPLASHED ours=True
+[LOG 18:20:12.653] [Parsek][INFO][SeaCrashRig] fx object new name=fx_splashdownLarge(Clone) t=0.066 frame=7783 pos=(-2747.6,0.2,-4180.7) sound=ExplosionWaterSpl EXP026401
+[LOG 18:20:12.676] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s05-close-tp0.10.png t=0.106 late=0.006 frame=7785 alive=True alt=-0.5
+[LOG 18:20:12.777] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s06-close-tp0.20.png t=0.206 late=0.006 frame=7791 alive=True alt=-0.8
+[LOG 18:20:12.828] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s07-wide-tp0.25.png t=0.266 late=0.016 frame=7794 alive=True alt=-1.0
+[LOG 18:20:12.879] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s08-close-tp0.30.png t=0.306 late=0.006 frame=7797 alive=True alt=-1.1
+[LOG 18:20:12.978] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s09-close-tp0.40.png t=0.406 late=0.006 frame=7803 alive=True alt=-1.3
+[LOG 18:20:13.080] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s10-close-tp0.50.png t=0.506 late=0.006 frame=7809 alive=True alt=-1.4
+[LOG 18:20:13.181] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s11-close-tp0.60.png t=0.606 late=0.006 frame=7815 alive=True alt=-1.6
+[LOG 18:20:13.282] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s12-close-tp0.70.png t=0.706 late=0.006 frame=7821 alive=True alt=-1.8
+[LOG 18:20:13.383] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s13-close-tp0.80.png t=0.806 late=0.006 frame=7827 alive=True alt=-2.0
+[LOG 18:20:13.468] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s14-close-tp0.90.png t=0.906 late=0.006 frame=7832 alive=True alt=-2.1
+[LOG 18:20:13.569] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s15-close-tp1.00.png t=1.006 late=0.006 frame=7838 alive=True alt=-2.3
+[LOG 18:20:13.635] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s16-wide-tp1.05.png t=1.066 late=0.016 frame=7842 alive=True alt=-2.4
+[LOG 18:20:13.670] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s17-close-tp1.10.png t=1.106 late=0.006 frame=7844 alive=True alt=-2.5
+[LOG 18:20:13.770] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s18-close-tp1.20.png t=1.206 late=0.006 frame=7850 alive=True alt=-2.7
+[LOG 18:20:13.871] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s19-close-tp1.30.png t=1.306 late=0.006 frame=7856 alive=True alt=-2.8
+[LOG 18:20:13.971] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s20-close-tp1.40.png t=1.406 late=0.006 frame=7862 alive=True alt=-3.0
+[LOG 18:20:14.072] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s21-close-tp1.50.png t=1.506 late=0.006 frame=7868 alive=True alt=-3.2
+[LOG 18:20:14.172] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s22-close-tp1.60.png t=1.606 late=0.006 frame=7874 alive=True alt=-3.3
+[LOG 18:20:14.275] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s23-close-tp1.70.png t=1.706 late=0.006 frame=7880 alive=True alt=-3.5
+[LOG 18:20:14.375] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s24-close-tp1.80.png t=1.806 late=0.006 frame=7886 alive=True alt=-3.7
+[LOG 18:20:14.477] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s25-close-tp1.90.png t=1.906 late=0.006 frame=7892 alive=True alt=-3.9
+[LOG 18:20:14.577] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s26-close-tp2.00.png t=2.006 late=0.006 frame=7898 alive=True alt=-4.0
+[LOG 18:20:14.627] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s27-wide-tp2.05.png t=2.066 late=0.016 frame=7901 alive=True alt=-4.1
+[LOG 18:20:14.678] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s28-close-tp2.10.png t=2.106 late=0.006 frame=7904 alive=True alt=-4.2
+[LOG 18:20:14.779] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s29-close-tp2.20.png t=2.206 late=0.006 frame=7910 alive=True alt=-4.4
+[LOG 18:20:14.881] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s30-close-tp2.30.png t=2.306 late=0.006 frame=7916 alive=True alt=-4.5
+[LOG 18:20:14.981] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s31-close-tp2.40.png t=2.406 late=0.006 frame=7922 alive=True alt=-4.7
+[LOG 18:20:15.082] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s32-close-tp2.50.png t=2.506 late=0.006 frame=7928 alive=True alt=-4.9
+[LOG 18:20:15.182] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s33-close-tp2.60.png t=2.606 late=0.006 frame=7934 alive=True alt=-5.1
+[LOG 18:20:15.284] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s34-close-tp2.70.png t=2.706 late=0.006 frame=7940 alive=True alt=-5.2
+[LOG 18:20:15.368] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s35-close-tp2.80.png t=2.806 late=0.006 frame=7945 alive=True alt=-5.4
+[LOG 18:20:15.469] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s36-close-tp2.90.png t=2.906 late=0.006 frame=7951 alive=True alt=-5.6
+[LOG 18:20:15.569] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s37-close-tp3.00.png t=3.006 late=0.006 frame=7957 alive=True alt=-5.7
+[LOG 18:20:15.637] [Parsek][INFO][SeaCrashRig] shot scr-0-girder-15-s38-wide-tp3.05.png t=3.066 late=0.016 frame=7961 alive=True alt=-5.8
+[LOG 18:20:16.645] [Parsek][INFO][SeaCrashRig] case=girder-15 speed=15 destroyed=False splashCalls=1 explodeCalls=0 shots=39 | part=trussPiece1x crashTolerance=80 effTol=96 impactSpeed=16.0 descentSpeed=16.0 impactHow=water-contact impactFrame=7782 impactVsPredicted=0.046 splashInstantiated=0 explodeWithDebris=0 fxObjectsNew=1 fxObjectsAliveAtEnd=1 fx=[fx_splashdownLarge(Clone)@t0.07/f7783] events=[onVesselSituationChange frame=7782 ut=14.860 vessel=SCR girder-15 from=FLYING to=SPLASHED ours=True] sitEnd=SPLASHED
+[LOG 18:20:16.645] [Parsek][INFO][SeaCrashRig] case=girder-15 cleanup: removing surviving vessel pid=3604927572 sit=SPLASHED parts=1
+[LOG 18:20:17.662] [Parsek][INFO][SeaCrashRig] case=t400-15 begin part=fuelTank title=FL-T400 Fuel Tank crashTolerance=6 effectiveWaterTolerance=7.2 targetSpeed=15 exceeds=True lat=-0.07333 lon=-74.08004 terrain=-753.2m mass=0.25
+[LOG 18:20:17.665] [Parsek][INFO][SeaCrashRig] spawn scr-t400-15: pid=1130267642 in the air lat=-0.07333 lon=-74.08004 alt=300m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 18:20:17.665] [Parsek][INFO][SeaCrashRig] case=t400-15 ranges set load/unload/pack/unpack=15000/16000/15500/14500 loaded=False packed=True
+[LOG 18:20:17.665] [Parsek][INFO][SeaCrashRig] event case=none onVesselSituationChange frame=8082 ut=19.900 vessel=SCR t400-15 from=0 to=FLYING ours=False
+[LOG 18:20:18.098] [Parsek][INFO][SeaCrashRig] case=t400-15 live pid=1130267642 alt=299.1 parts=1 liveCrashTolerance=6 distToHost=5015m
+[LOG 18:20:19.104] [Parsek][INFO][SeaCrashRig] case=t400-15 drive start ut=21.340 startAlt=40.0 bottomOffset=1.47 releaseAboveWater=1.00 predictedImpactUt=23.908 camToPoint=92.2 camPosToPart=92.2 shotsPlanned=39
+[LOG 18:20:21.368] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s00-close-tm0.30.png t=-0.288 late=0.012 frame=8303 alive=True alt=5.8
+[LOG 18:20:21.418] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s01-wide-tm0.25.png t=-0.248 late=0.002 frame=8306 alive=True alt=5.2
+[LOG 18:20:21.468] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s02-close-tm0.20.png t=-0.188 late=0.012 frame=8309 alive=True alt=4.3
+[LOG 18:20:21.568] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s03-close-tm0.10.png t=-0.088 late=0.012 frame=8315 alive=True alt=2.8
+[LOG 18:20:21.619] [Parsek][INFO][SeaCrashRig] driver: released frame=8318 ut=23.860 bottomAlt=0.73 speed=15.0 waterContact=False camDist=91.7
+[LOG 18:20:21.635] [Parsek][INFO][SeaCrashRig] driver: free step=1 frame=8319 ut=23.880 speed=15.4 descent=15.4 bottomAlt=0.42
+[LOG 18:20:21.652] [Parsek][INFO][SeaCrashRig] driver: free step=2 frame=8320 ut=23.900 speed=15.6 descent=15.6 bottomAlt=0.10
+[LOG 18:20:21.669] [Parsek][INFO][SeaCrashRig] driver: free step=3 frame=8321 ut=23.920 speed=15.8 descent=15.8 bottomAlt=-0.21
+[LOG 18:20:21.669] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s04-close-tp0.00.png t=0.012 late=0.012 frame=8321 alive=True alt=1.3
+[LOG 18:20:21.702] [Parsek][INFO][SeaCrashRig] driver: free step=4 frame=8323 ut=23.940 speed=16.0 descent=16.0 bottomAlt=-0.53
+[LOG 18:20:21.718] [Parsek][INFO][SeaCrashRig] driver: free step=5 frame=8324 ut=23.960 speed=16.2 descent=16.2 bottomAlt=-0.85
+[LOG 18:20:21.735] [Parsek][INFO][SeaCrashRig] FXMonger.Splash case=t400-15 frame=8325 ut=23.980 howHard=3.1505 clamped=1.000 splashMonger=True pos=(-2746.9,250.2,-4181.1) distToCasePoint=1.1 alt=-1.1
+[LOG 18:20:21.736] [Parsek][INFO][SeaCrashRig] event case=t400-15 onCrashSplashdown frame=8325 ut=23.980 type=SPLASHDOWN_CRASH origin=fuelTank#3107813152 ours=True msg= other=an unidentified object
+[LOG 18:20:21.737] [PartBuoyancy]: Part FL-T400 Fuel Tank splashed at 16.1644802093506 m/s total, 16.16448 down, effective 16.16448, with tolerance 7.2
+[LOG 18:20:21.740] [Parsek][INFO][SeaCrashRig] event case=t400-15 onPartDie frame=8325 ut=23.980 part=fuelTank#3107813152 ours=True
+[LOG 18:20:21.741] [Parsek][INFO][SeaCrashRig] driver: part dead at step frame=8325 ut=23.980 mode=Released lastSpeed=16.2 lastBottomAlt=-0.85
+[LOG 18:20:21.742] [Parsek][INFO][SeaCrashRig] case=t400-15 impact seen how=part-dead frame=8325 ut=23.980 vsPredicted=0.072s lastSpeed=16.2 lastDescent=16.2 lastBottomAlt=-0.85 released=False alive=False
+[LOG 18:20:21.742] [Parsek][INFO][SeaCrashRig] case=t400-15 vessel destroyed seen frame=8325 t=0.072
+[LOG 18:20:21.752] [Parsek][INFO][SeaCrashRig] fx object new name=fx_splashdownLarge(Clone) t=0.092 frame=8326 pos=(-2747.9,250.2,-4180.4) sound=ExplosionWaterSpl EXP026401
+[LOG 18:20:21.770] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s05-close-tp0.10.png t=0.112 late=0.012 frame=8327 alive=False alt=NaN
+[LOG 18:20:21.869] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s06-close-tp0.20.png t=0.212 late=0.012 frame=8333 alive=False alt=NaN
+[LOG 18:20:21.919] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s07-wide-tp0.25.png t=0.252 late=0.002 frame=8336 alive=False alt=NaN
+[LOG 18:20:21.969] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s08-close-tp0.30.png t=0.312 late=0.012 frame=8339 alive=False alt=NaN
+[LOG 18:20:22.070] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s09-close-tp0.40.png t=0.412 late=0.012 frame=8345 alive=False alt=NaN
+[LOG 18:20:22.171] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s10-close-tp0.50.png t=0.512 late=0.012 frame=8351 alive=False alt=NaN
+[LOG 18:20:22.271] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s11-close-tp0.60.png t=0.612 late=0.012 frame=8357 alive=False alt=NaN
+[LOG 18:20:22.371] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s12-close-tp0.70.png t=0.712 late=0.012 frame=8363 alive=False alt=NaN
+[LOG 18:20:22.473] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s13-close-tp0.80.png t=0.812 late=0.012 frame=8369 alive=False alt=NaN
+[LOG 18:20:22.572] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s14-close-tp0.90.png t=0.912 late=0.012 frame=8375 alive=False alt=NaN
+[LOG 18:20:22.672] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s15-close-tp1.00.png t=1.012 late=0.012 frame=8381 alive=False alt=NaN
+[LOG 18:20:22.725] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s16-wide-tp1.05.png t=1.052 late=0.002 frame=8384 alive=False alt=NaN
+[LOG 18:20:22.774] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s17-close-tp1.10.png t=1.112 late=0.012 frame=8387 alive=False alt=NaN
+[LOG 18:20:22.876] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s18-close-tp1.20.png t=1.212 late=0.012 frame=8393 alive=False alt=NaN
+[LOG 18:20:22.976] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s19-close-tp1.30.png t=1.312 late=0.012 frame=8399 alive=False alt=NaN
+[LOG 18:20:23.076] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s20-close-tp1.40.png t=1.412 late=0.012 frame=8405 alive=False alt=NaN
+[LOG 18:20:23.176] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s21-close-tp1.50.png t=1.512 late=0.012 frame=8411 alive=False alt=NaN
+[LOG 18:20:23.277] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s22-close-tp1.60.png t=1.612 late=0.012 frame=8417 alive=False alt=NaN
+[LOG 18:20:23.378] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s23-close-tp1.70.png t=1.712 late=0.012 frame=8423 alive=False alt=NaN
+[LOG 18:20:23.478] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s24-close-tp1.80.png t=1.812 late=0.012 frame=8429 alive=False alt=NaN
+[LOG 18:20:23.579] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s25-close-tp1.90.png t=1.912 late=0.012 frame=8435 alive=False alt=NaN
+[LOG 18:20:23.679] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s26-close-tp2.00.png t=2.012 late=0.012 frame=8441 alive=False alt=NaN
+[LOG 18:20:23.712] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s27-wide-tp2.05.png t=2.052 late=0.002 frame=8443 alive=False alt=NaN
+[LOG 18:20:23.780] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s28-close-tp2.10.png t=2.112 late=0.012 frame=8447 alive=False alt=NaN
+[LOG 18:20:23.880] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s29-close-tp2.20.png t=2.212 late=0.012 frame=8453 alive=False alt=NaN
+[LOG 18:20:23.981] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s30-close-tp2.30.png t=2.312 late=0.012 frame=8459 alive=False alt=NaN
+[LOG 18:20:24.080] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s31-close-tp2.40.png t=2.412 late=0.012 frame=8465 alive=False alt=NaN
+[LOG 18:20:24.183] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s32-close-tp2.50.png t=2.512 late=0.012 frame=8471 alive=False alt=NaN
+[LOG 18:20:24.283] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s33-close-tp2.60.png t=2.612 late=0.012 frame=8477 alive=False alt=NaN
+[LOG 18:20:24.368] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s34-close-tp2.70.png t=2.712 late=0.012 frame=8482 alive=False alt=NaN
+[LOG 18:20:24.469] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s35-close-tp2.80.png t=2.812 late=0.012 frame=8488 alive=False alt=NaN
+[LOG 18:20:24.569] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s36-close-tp2.90.png t=2.912 late=0.012 frame=8494 alive=False alt=NaN
+[LOG 18:20:24.670] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s37-close-tp3.00.png t=3.012 late=0.012 frame=8500 alive=False alt=NaN
+[LOG 18:20:24.721] [Parsek][INFO][SeaCrashRig] shot scr-1-t400-15-s38-wide-tp3.05.png t=3.052 late=0.002 frame=8503 alive=False alt=NaN
+[LOG 18:20:25.726] [Parsek][INFO][SeaCrashRig] case=t400-15 speed=15 destroyed=True splashCalls=1 explodeCalls=0 shots=39 | part=fuelTank crashTolerance=6 effTol=7.2 impactSpeed=16.2 descentSpeed=16.2 impactHow=part-dead impactFrame=8325 impactVsPredicted=0.072 splashInstantiated=0 explodeWithDebris=0 fxObjectsNew=1 fxObjectsAliveAtEnd=1 fx=[fx_splashdownLarge(Clone)@t0.09/f8326] events=[onCrashSplashdown frame=8325 ut=23.980 type=SPLASHDOWN_CRASH origin=fuelTank#3107813152 ours=True msg= other=an unidentified object; onPartDie frame=8325 ut=23.980 part=fuelTank#3107813152 ours=True] sitEnd=dead
+[LOG 18:20:26.733] [Parsek][INFO][SeaCrashRig] case=t400-60 begin part=fuelTank title=FL-T400 Fuel Tank crashTolerance=6 effectiveWaterTolerance=7.2 targetSpeed=60 exceeds=True lat=-0.04945 lon=-74.08004 terrain=-759.8m mass=0.25
+[LOG 18:20:26.734] [Parsek][INFO][SeaCrashRig] spawn scr-t400-60: pid=3888491739 in the air lat=-0.04945 lon=-74.08004 alt=300m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 18:20:26.734] [Parsek][INFO][SeaCrashRig] case=t400-60 ranges set load/unload/pack/unpack=15000/16000/15500/14500 loaded=False packed=True
+[LOG 18:20:26.735] [Parsek][INFO][SeaCrashRig] event case=none onVesselSituationChange frame=8623 ut=28.980 vessel=SCR t400-60 from=0 to=FLYING ours=False
+[LOG 18:20:27.168] [Parsek][INFO][SeaCrashRig] case=t400-60 live pid=3888491739 alt=299.1 parts=1 liveCrashTolerance=6 distToHost=5033m
+[LOG 18:20:28.172] [Parsek][INFO][SeaCrashRig] case=t400-60 drive start ut=30.420 startAlt=150.0 bottomOffset=1.47 releaseAboveWater=2.40 predictedImpactUt=32.895 camToPoint=92.2 camPosToPart=158.1 shotsPlanned=39
+[LOG 18:20:30.351] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s00-close-tm0.30.png t=-0.295 late=0.005 frame=8839 alive=True alt=19.2
+[LOG 18:20:30.418] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s01-wide-tm0.25.png t=-0.235 late=0.015 frame=8843 alive=True alt=15.6
+[LOG 18:20:30.452] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s02-close-tm0.20.png t=-0.195 late=0.005 frame=8845 alive=True alt=13.2
+[LOG 18:20:30.551] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s03-close-tm0.10.png t=-0.095 late=0.005 frame=8851 alive=True alt=7.2
+[LOG 18:20:30.619] [Parsek][INFO][SeaCrashRig] driver: released frame=8855 ut=32.860 bottomAlt=2.13 speed=60.0 waterContact=False camDist=91.5
+[LOG 18:20:30.635] [Parsek][INFO][SeaCrashRig] driver: free step=1 frame=8856 ut=32.880 speed=60.4 descent=60.4 bottomAlt=0.92
+[LOG 18:20:30.652] [Parsek][INFO][SeaCrashRig] driver: free step=2 frame=8857 ut=32.900 speed=60.5 descent=60.5 bottomAlt=-0.29
+[LOG 18:20:30.653] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s04-close-tp0.00.png t=0.005 late=0.005 frame=8857 alive=True alt=1.2
+[LOG 18:20:30.669] [Parsek][INFO][SeaCrashRig] driver: free step=3 frame=8858 ut=32.920 speed=60.7 descent=60.7 bottomAlt=-1.51
+[LOG 18:20:30.703] [Parsek][INFO][SeaCrashRig] FXMonger.Splash case=t400-60 frame=8860 ut=32.940 howHard=11.8332 clamped=1.000 splashMonger=True pos=(-2746.6,500.2,-4181.3) distToCasePoint=1.8 alt=-1.8
+[LOG 18:20:30.703] [Parsek][INFO][SeaCrashRig] event case=t400-60 onCrashSplashdown frame=8860 ut=32.940 type=SPLASHDOWN_CRASH origin=fuelTank#2551726114 ours=True msg= other=an unidentified object
+[LOG 18:20:30.703] [PartBuoyancy]: Part FL-T400 Fuel Tank splashed at 60.7141952514648 m/s total, 60.71419 down, effective 60.71419, with tolerance 7.2
+[LOG 18:20:30.703] [Parsek][INFO][SeaCrashRig] event case=t400-60 onPartDie frame=8860 ut=32.940 part=fuelTank#2551726114 ours=True
+[LOG 18:20:30.703] [Parsek][INFO][SeaCrashRig] driver: part dead at step frame=8860 ut=32.940 mode=Released lastSpeed=60.7 lastBottomAlt=-1.51
+[LOG 18:20:30.704] [Parsek][INFO][SeaCrashRig] case=t400-60 impact seen how=part-dead frame=8860 ut=32.940 vsPredicted=0.045s lastSpeed=60.7 lastDescent=60.7 lastBottomAlt=-1.51 released=False alive=False
+[LOG 18:20:30.704] [Parsek][INFO][SeaCrashRig] case=t400-60 vessel destroyed seen frame=8860 t=0.045
+[LOG 18:20:30.720] [Parsek][INFO][SeaCrashRig] fx object new name=fx_splashdownLarge(Clone) t=0.065 frame=8861 pos=(-2748.1,500.2,-4180.3) sound=ExplosionWaterSpl EXP026401
+[LOG 18:20:30.754] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s05-close-tp0.10.png t=0.105 late=0.005 frame=8863 alive=False alt=NaN
+[LOG 18:20:30.853] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s06-close-tp0.20.png t=0.205 late=0.005 frame=8869 alive=False alt=NaN
+[LOG 18:20:30.922] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s07-wide-tp0.25.png t=0.265 late=0.015 frame=8873 alive=False alt=NaN
+[LOG 18:20:30.954] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s08-close-tp0.30.png t=0.305 late=0.005 frame=8875 alive=False alt=NaN
+[LOG 18:20:31.054] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s09-close-tp0.40.png t=0.405 late=0.005 frame=8881 alive=False alt=NaN
+[LOG 18:20:31.156] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s10-close-tp0.50.png t=0.505 late=0.005 frame=8887 alive=False alt=NaN
+[LOG 18:20:31.257] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s11-close-tp0.60.png t=0.605 late=0.005 frame=8893 alive=False alt=NaN
+[LOG 18:20:31.357] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s12-close-tp0.70.png t=0.705 late=0.005 frame=8899 alive=False alt=NaN
+[LOG 18:20:31.460] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s13-close-tp0.80.png t=0.805 late=0.005 frame=8905 alive=False alt=NaN
+[LOG 18:20:31.560] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s14-close-tp0.90.png t=0.905 late=0.005 frame=8911 alive=False alt=NaN
+[LOG 18:20:31.661] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s15-close-tp1.00.png t=1.005 late=0.005 frame=8917 alive=False alt=NaN
+[LOG 18:20:31.711] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s16-wide-tp1.05.png t=1.065 late=0.015 frame=8920 alive=False alt=NaN
+[LOG 18:20:31.762] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s17-close-tp1.10.png t=1.105 late=0.005 frame=8923 alive=False alt=NaN
+[LOG 18:20:31.862] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s18-close-tp1.20.png t=1.205 late=0.005 frame=8929 alive=False alt=NaN
+[LOG 18:20:31.963] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s19-close-tp1.30.png t=1.305 late=0.005 frame=8935 alive=False alt=NaN
+[LOG 18:20:32.048] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s20-close-tp1.40.png t=1.405 late=0.005 frame=8940 alive=False alt=NaN
+[LOG 18:20:32.149] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s21-close-tp1.50.png t=1.505 late=0.005 frame=8946 alive=False alt=NaN
+[LOG 18:20:32.249] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s22-close-tp1.60.png t=1.605 late=0.005 frame=8952 alive=False alt=NaN
+[LOG 18:20:32.349] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s23-close-tp1.70.png t=1.705 late=0.005 frame=8958 alive=False alt=NaN
+[LOG 18:20:32.450] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s24-close-tp1.80.png t=1.805 late=0.005 frame=8964 alive=False alt=NaN
+[LOG 18:20:32.550] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s25-close-tp1.90.png t=1.905 late=0.005 frame=8970 alive=False alt=NaN
+[LOG 18:20:32.650] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s26-close-tp2.00.png t=2.005 late=0.005 frame=8976 alive=False alt=NaN
+[LOG 18:20:32.717] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s27-wide-tp2.05.png t=2.065 late=0.015 frame=8980 alive=False alt=NaN
+[LOG 18:20:32.751] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s28-close-tp2.10.png t=2.105 late=0.005 frame=8982 alive=False alt=NaN
+[LOG 18:20:32.851] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s29-close-tp2.20.png t=2.205 late=0.005 frame=8988 alive=False alt=NaN
+[LOG 18:20:32.951] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s30-close-tp2.30.png t=2.305 late=0.005 frame=8994 alive=False alt=NaN
+[LOG 18:20:33.053] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s31-close-tp2.40.png t=2.405 late=0.005 frame=9000 alive=False alt=NaN
+[LOG 18:20:33.153] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s32-close-tp2.50.png t=2.505 late=0.005 frame=9006 alive=False alt=NaN
+[LOG 18:20:33.253] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s33-close-tp2.60.png t=2.605 late=0.005 frame=9012 alive=False alt=NaN
+[LOG 18:20:33.355] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s34-close-tp2.70.png t=2.705 late=0.005 frame=9018 alive=False alt=NaN
+[LOG 18:20:33.455] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s35-close-tp2.80.png t=2.805 late=0.005 frame=9024 alive=False alt=NaN
+[LOG 18:20:33.556] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s36-close-tp2.90.png t=2.905 late=0.005 frame=9030 alive=False alt=NaN
+[LOG 18:20:33.657] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s37-close-tp3.00.png t=3.005 late=0.005 frame=9036 alive=False alt=NaN
+[LOG 18:20:33.707] [Parsek][INFO][SeaCrashRig] shot scr-2-t400-60-s38-wide-tp3.05.png t=3.065 late=0.015 frame=9039 alive=False alt=NaN
+[LOG 18:20:34.730] [Parsek][INFO][SeaCrashRig] case=t400-60 speed=60 destroyed=True splashCalls=1 explodeCalls=0 shots=39 | part=fuelTank crashTolerance=6 effTol=7.2 impactSpeed=60.7 descentSpeed=60.7 impactHow=part-dead impactFrame=8860 impactVsPredicted=0.045 splashInstantiated=0 explodeWithDebris=0 fxObjectsNew=1 fxObjectsAliveAtEnd=1 fx=[fx_splashdownLarge(Clone)@t0.06/f8861] events=[onCrashSplashdown frame=8860 ut=32.940 type=SPLASHDOWN_CRASH origin=fuelTank#2551726114 ours=True msg= other=an unidentified object; onPartDie frame=8860 ut=32.940 part=fuelTank#2551726114 ours=True] sitEnd=dead
+[LOG 18:20:35.734] [Parsek][INFO][SeaCrashRig] case=t400-150 begin part=fuelTank title=FL-T400 Fuel Tank crashTolerance=6 effectiveWaterTolerance=7.2 targetSpeed=150 exceeds=True lat=-0.02558 lon=-74.08004 terrain=-772.2m mass=0.25
+[LOG 18:20:35.736] [Parsek][INFO][SeaCrashRig] spawn scr-t400-150: pid=1708490448 in the air lat=-0.02558 lon=-74.08004 alt=300m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 18:20:35.736] [Parsek][INFO][SeaCrashRig] case=t400-150 ranges set load/unload/pack/unpack=15000/16000/15500/14500 loaded=False packed=True
+[LOG 18:20:35.737] [Parsek][INFO][SeaCrashRig] event case=none onVesselSituationChange frame=9160 ut=37.980 vessel=SCR t400-150 from=0 to=FLYING ours=False
+[LOG 18:20:36.171] [Parsek][INFO][SeaCrashRig] case=t400-150 live pid=1708490448 alt=299.1 parts=1 liveCrashTolerance=6 distToHost=5064m
+[LOG 18:20:37.177] [Parsek][INFO][SeaCrashRig] case=t400-150 drive start ut=39.420 startAlt=280.0 bottomOffset=1.47 releaseAboveWater=6.00 predictedImpactUt=41.277 camToPoint=92.2 camPosToPart=275.1 shotsPlanned=39
+[LOG 18:20:38.734] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s00-close-tm0.30.png t=-0.297 late=0.003 frame=9339 alive=True alt=46.0
+[LOG 18:20:38.802] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s01-wide-tm0.25.png t=-0.237 late=0.013 frame=9343 alive=True alt=37.0
+[LOG 18:20:38.836] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s02-close-tm0.20.png t=-0.197 late=0.003 frame=9345 alive=True alt=31.0
+[LOG 18:20:38.936] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s03-close-tm0.10.png t=-0.097 late=0.003 frame=9351 alive=True alt=16.0
+[LOG 18:20:39.003] [Parsek][INFO][SeaCrashRig] driver: released frame=9355 ut=41.240 bottomAlt=5.53 speed=150.0 waterContact=False camDist=90.9
+[LOG 18:20:39.020] [Parsek][INFO][SeaCrashRig] driver: free step=1 frame=9356 ut=41.260 speed=150.2 descent=150.2 bottomAlt=2.52
+[LOG 18:20:39.037] [Parsek][INFO][SeaCrashRig] driver: free step=2 frame=9357 ut=41.280 speed=150.3 descent=150.3 bottomAlt=-0.48
+[LOG 18:20:39.037] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s04-close-tp0.00.png t=0.003 late=0.003 frame=9357 alive=True alt=1.0
+[LOG 18:20:39.053] [Parsek][INFO][SeaCrashRig] driver: free step=3 frame=9358 ut=41.300 speed=150.4 descent=150.4 bottomAlt=-3.49
+[LOG 18:20:39.070] [Parsek][INFO][SeaCrashRig] FXMonger.Splash case=t400-150 frame=9359 ut=41.320 howHard=29.3175 clamped=1.000 splashMonger=True pos=(-2745.1,750.2,-4182.3) distToCasePoint=3.8 alt=-3.8
+[LOG 18:20:39.070] [Parsek][INFO][SeaCrashRig] event case=t400-150 onCrashSplashdown frame=9359 ut=41.320 type=SPLASHDOWN_CRASH origin=fuelTank#144758380 ours=True msg= other=an unidentified object
+[LOG 18:20:39.070] [PartBuoyancy]: Part FL-T400 Fuel Tank splashed at 150.42333984375 m/s total, 150.4233 down, effective 150.4233, with tolerance 7.2
+[LOG 18:20:39.070] [Parsek][INFO][SeaCrashRig] event case=t400-150 onPartDie frame=9359 ut=41.320 part=fuelTank#144758380 ours=True
+[LOG 18:20:39.070] [Parsek][INFO][SeaCrashRig] driver: part dead at step frame=9359 ut=41.320 mode=Released lastSpeed=150.4 lastBottomAlt=-3.49
+[LOG 18:20:39.071] [Parsek][INFO][SeaCrashRig] case=t400-150 impact seen how=part-dead frame=9359 ut=41.320 vsPredicted=0.043s lastSpeed=150.4 lastDescent=150.4 lastBottomAlt=-3.49 released=False alive=False
+[LOG 18:20:39.071] [Parsek][INFO][SeaCrashRig] case=t400-150 vessel destroyed seen frame=9359 t=0.043
+[LOG 18:20:39.085] [Parsek][INFO][SeaCrashRig] fx object new name=fx_splashdownLarge(Clone) t=0.043 frame=9360 pos=(-2748.2,750.2,-4180.2) sound=ExplosionWaterSpl EXP026401
+[LOG 18:20:39.137] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s05-close-tp0.10.png t=0.103 late=0.003 frame=9363 alive=False alt=NaN
+[LOG 18:20:39.238] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s06-close-tp0.20.png t=0.203 late=0.003 frame=9369 alive=False alt=NaN
+[LOG 18:20:39.289] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s07-wide-tp0.25.png t=0.263 late=0.013 frame=9372 alive=False alt=NaN
+[LOG 18:20:39.340] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s08-close-tp0.30.png t=0.303 late=0.003 frame=9375 alive=False alt=NaN
+[LOG 18:20:39.443] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s09-close-tp0.40.png t=0.403 late=0.003 frame=9381 alive=False alt=NaN
+[LOG 18:20:39.543] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s10-close-tp0.50.png t=0.503 late=0.003 frame=9387 alive=False alt=NaN
+[LOG 18:20:39.627] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s11-close-tp0.60.png t=0.603 late=0.003 frame=9392 alive=False alt=NaN
+[LOG 18:20:39.730] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s12-close-tp0.70.png t=0.703 late=0.003 frame=9398 alive=False alt=NaN
+[LOG 18:20:39.830] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s13-close-tp0.80.png t=0.803 late=0.003 frame=9404 alive=False alt=NaN
+[LOG 18:20:39.931] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s14-close-tp0.90.png t=0.903 late=0.003 frame=9410 alive=False alt=NaN
+[LOG 18:20:40.031] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s15-close-tp1.00.png t=1.003 late=0.003 frame=9416 alive=False alt=NaN
+[LOG 18:20:40.098] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s16-wide-tp1.05.png t=1.063 late=0.013 frame=9420 alive=False alt=NaN
+[LOG 18:20:40.132] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s17-close-tp1.10.png t=1.103 late=0.003 frame=9422 alive=False alt=NaN
+[LOG 18:20:40.233] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s18-close-tp1.20.png t=1.203 late=0.003 frame=9428 alive=False alt=NaN
+[LOG 18:20:40.333] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s19-close-tp1.30.png t=1.303 late=0.003 frame=9434 alive=False alt=NaN
+[LOG 18:20:40.433] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s20-close-tp1.40.png t=1.403 late=0.003 frame=9440 alive=False alt=NaN
+[LOG 18:20:40.533] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s21-close-tp1.50.png t=1.503 late=0.003 frame=9446 alive=False alt=NaN
+[LOG 18:20:40.634] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s22-close-tp1.60.png t=1.603 late=0.003 frame=9452 alive=False alt=NaN
+[LOG 18:20:40.734] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s23-close-tp1.70.png t=1.703 late=0.003 frame=9458 alive=False alt=NaN
+[LOG 18:20:40.835] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s24-close-tp1.80.png t=1.803 late=0.003 frame=9464 alive=False alt=NaN
+[LOG 18:20:40.936] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s25-close-tp1.90.png t=1.903 late=0.003 frame=9470 alive=False alt=NaN
+[LOG 18:20:41.037] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s26-close-tp2.00.png t=2.003 late=0.003 frame=9476 alive=False alt=NaN
+[LOG 18:20:41.105] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s27-wide-tp2.05.png t=2.063 late=0.013 frame=9480 alive=False alt=NaN
+[LOG 18:20:41.138] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s28-close-tp2.10.png t=2.103 late=0.003 frame=9482 alive=False alt=NaN
+[LOG 18:20:41.240] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s29-close-tp2.20.png t=2.203 late=0.003 frame=9488 alive=False alt=NaN
+[LOG 18:20:41.341] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s30-close-tp2.30.png t=2.303 late=0.003 frame=9494 alive=False alt=NaN
+[LOG 18:20:41.440] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s31-close-tp2.40.png t=2.403 late=0.003 frame=9500 alive=False alt=NaN
+[LOG 18:20:41.541] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s32-close-tp2.50.png t=2.503 late=0.003 frame=9506 alive=False alt=NaN
+[LOG 18:20:41.641] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s33-close-tp2.60.png t=2.603 late=0.003 frame=9512 alive=False alt=NaN
+[LOG 18:20:41.742] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s34-close-tp2.70.png t=2.703 late=0.003 frame=9518 alive=False alt=NaN
+[LOG 18:20:41.842] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s35-close-tp2.80.png t=2.803 late=0.003 frame=9524 alive=False alt=NaN
+[LOG 18:20:41.942] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s36-close-tp2.90.png t=2.903 late=0.003 frame=9530 alive=False alt=NaN
+[LOG 18:20:42.044] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s37-close-tp3.00.png t=3.003 late=0.003 frame=9536 alive=False alt=NaN
+[LOG 18:20:42.093] [Parsek][INFO][SeaCrashRig] shot scr-3-t400-150-s38-wide-tp3.05.png t=3.063 late=0.013 frame=9539 alive=False alt=NaN
+[LOG 18:20:43.117] [Parsek][INFO][SeaCrashRig] case=t400-150 speed=150 destroyed=True splashCalls=1 explodeCalls=0 shots=39 | part=fuelTank crashTolerance=6 effTol=7.2 impactSpeed=150.4 descentSpeed=150.4 impactHow=part-dead impactFrame=9359 impactVsPredicted=0.043 splashInstantiated=0 explodeWithDebris=0 fxObjectsNew=1 fxObjectsAliveAtEnd=1 fx=[fx_splashdownLarge(Clone)@t0.04/f9360] events=[onCrashSplashdown frame=9359 ut=41.320 type=SPLASHDOWN_CRASH origin=fuelTank#144758380 ours=True msg= other=an unidentified object; onPartDie frame=9359 ut=41.320 part=fuelTank#144758380 ours=True] sitEnd=dead
+[LOG 18:20:44.123] [Parsek][INFO][SeaCrashRig] case=t400-300 begin part=fuelTank title=FL-T400 Fuel Tank crashTolerance=6 effectiveWaterTolerance=7.2 targetSpeed=300 exceeds=True lat=-0.00171 lon=-74.08004 terrain=-780.7m mass=0.25
+[LOG 18:20:44.125] [Parsek][INFO][SeaCrashRig] spawn scr-t400-300: pid=2125608055 in the air lat=-0.00171 lon=-74.08004 alt=300m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 18:20:44.125] [Parsek][INFO][SeaCrashRig] case=t400-300 ranges set load/unload/pack/unpack=15000/16000/15500/14500 loaded=False packed=True
+[LOG 18:20:44.125] [Parsek][INFO][SeaCrashRig] event case=none onVesselSituationChange frame=9660 ut=46.360 vessel=SCR t400-300 from=0 to=FLYING ours=False
+[LOG 18:20:44.560] [Parsek][INFO][SeaCrashRig] case=t400-300 live pid=2125608055 alt=299.1 parts=1 liveCrashTolerance=6 distToHost=5107m
+[LOG 18:20:45.566] [Parsek][INFO][SeaCrashRig] case=t400-300 drive start ut=47.800 startAlt=280.0 bottomOffset=1.47 releaseAboveWater=12.00 predictedImpactUt=48.728 camToPoint=92.2 camPosToPart=275.1 shotsPlanned=39
+[LOG 18:20:46.203] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s00-close-tm0.30.png t=-0.288 late=0.012 frame=9784 alive=True alt=88.0
+[LOG 18:20:46.236] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s01-wide-tm0.25.png t=-0.248 late=0.002 frame=9786 alive=True alt=76.0
+[LOG 18:20:46.303] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s02-close-tm0.20.png t=-0.188 late=0.012 frame=9790 alive=True alt=58.0
+[LOG 18:20:46.389] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s03-close-tm0.10.png t=-0.088 late=0.012 frame=9795 alive=True alt=28.0
+[LOG 18:20:46.455] [Parsek][INFO][SeaCrashRig] driver: released frame=9799 ut=48.700 bottomAlt=8.53 speed=300.0 waterContact=False camDist=90.6
+[LOG 18:20:46.471] [Parsek][INFO][SeaCrashRig] driver: free step=1 frame=9800 ut=48.720 speed=299.7 descent=299.7 bottomAlt=2.54
+[LOG 18:20:46.488] [Parsek][INFO][SeaCrashRig] driver: free step=2 frame=9801 ut=48.740 speed=299.5 descent=299.5 bottomAlt=-3.45
+[LOG 18:20:46.488] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s04-close-tp0.00.png t=0.012 late=0.012 frame=9801 alive=True alt=-2.0
+[LOG 18:20:46.522] [Parsek][INFO][SeaCrashRig] FXMonger.Splash case=t400-300 frame=9803 ut=48.760 howHard=58.3731 clamped=1.000 splashMonger=True pos=(-2745.2,1000.2,-4182.2) distToCasePoint=3.7 alt=-3.7
+[LOG 18:20:46.522] [Parsek][INFO][SeaCrashRig] event case=t400-300 onCrashSplashdown frame=9803 ut=48.760 type=SPLASHDOWN_CRASH origin=fuelTank#260419048 ours=True msg= other=an unidentified object
+[LOG 18:20:46.522] [PartBuoyancy]: Part FL-T400 Fuel Tank splashed at 299.502685546875 m/s total, 299.5027 down, effective 299.5027, with tolerance 7.2
+[LOG 18:20:46.522] [Parsek][INFO][SeaCrashRig] event case=t400-300 onPartDie frame=9803 ut=48.760 part=fuelTank#260419048 ours=True
+[LOG 18:20:46.523] [Parsek][INFO][SeaCrashRig] driver: part dead at step frame=9803 ut=48.760 mode=Released lastSpeed=299.5 lastBottomAlt=-3.45
+[LOG 18:20:46.523] [Parsek][INFO][SeaCrashRig] case=t400-300 impact seen how=part-dead frame=9803 ut=48.760 vsPredicted=0.032s lastSpeed=299.5 lastDescent=299.5 lastBottomAlt=-3.45 released=False alive=False
+[LOG 18:20:46.523] [Parsek][INFO][SeaCrashRig] case=t400-300 vessel destroyed seen frame=9803 t=0.032
+[LOG 18:20:46.538] [Parsek][INFO][SeaCrashRig] fx object new name=fx_splashdownLarge(Clone) t=0.052 frame=9804 pos=(-2748.3,1000.2,-4180.2) sound=ExplosionWaterSpl EXP026401
+[LOG 18:20:46.589] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s05-close-tp0.10.png t=0.112 late=0.012 frame=9807 alive=False alt=NaN
+[LOG 18:20:46.689] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s06-close-tp0.20.png t=0.212 late=0.012 frame=9813 alive=False alt=NaN
+[LOG 18:20:46.740] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s07-wide-tp0.25.png t=0.252 late=0.002 frame=9816 alive=False alt=NaN
+[LOG 18:20:46.790] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s08-close-tp0.30.png t=0.312 late=0.012 frame=9819 alive=False alt=NaN
+[LOG 18:20:46.890] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s09-close-tp0.40.png t=0.412 late=0.012 frame=9825 alive=False alt=NaN
+[LOG 18:20:46.991] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s10-close-tp0.50.png t=0.512 late=0.012 frame=9831 alive=False alt=NaN
+[LOG 18:20:47.091] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s11-close-tp0.60.png t=0.612 late=0.012 frame=9837 alive=False alt=NaN
+[LOG 18:20:47.192] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s12-close-tp0.70.png t=0.712 late=0.012 frame=9843 alive=False alt=NaN
+[LOG 18:20:47.293] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s13-close-tp0.80.png t=0.812 late=0.012 frame=9849 alive=False alt=NaN
+[LOG 18:20:47.393] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s14-close-tp0.90.png t=0.912 late=0.012 frame=9855 alive=False alt=NaN
+[LOG 18:20:47.494] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s15-close-tp1.00.png t=1.012 late=0.012 frame=9861 alive=False alt=NaN
+[LOG 18:20:47.545] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s16-wide-tp1.05.png t=1.052 late=0.002 frame=9864 alive=False alt=NaN
+[LOG 18:20:47.595] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s17-close-tp1.10.png t=1.112 late=0.012 frame=9867 alive=False alt=NaN
+[LOG 18:20:47.696] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s18-close-tp1.20.png t=1.212 late=0.012 frame=9873 alive=False alt=NaN
+[LOG 18:20:47.796] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s19-close-tp1.30.png t=1.312 late=0.012 frame=9879 alive=False alt=NaN
+[LOG 18:20:47.896] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s20-close-tp1.40.png t=1.412 late=0.012 frame=9885 alive=False alt=NaN
+[LOG 18:20:47.997] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s21-close-tp1.50.png t=1.512 late=0.012 frame=9891 alive=False alt=NaN
+[LOG 18:20:48.097] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s22-close-tp1.60.png t=1.612 late=0.012 frame=9897 alive=False alt=NaN
+[LOG 18:20:48.198] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s23-close-tp1.70.png t=1.712 late=0.012 frame=9903 alive=False alt=NaN
+[LOG 18:20:48.300] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s24-close-tp1.80.png t=1.812 late=0.012 frame=9909 alive=False alt=NaN
+[LOG 18:20:48.400] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s25-close-tp1.90.png t=1.912 late=0.012 frame=9915 alive=False alt=NaN
+[LOG 18:20:48.499] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s26-close-tp2.00.png t=2.012 late=0.012 frame=9921 alive=False alt=NaN
+[LOG 18:20:48.533] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s27-wide-tp2.05.png t=2.052 late=0.002 frame=9923 alive=False alt=NaN
+[LOG 18:20:48.601] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s28-close-tp2.10.png t=2.112 late=0.012 frame=9927 alive=False alt=NaN
+[LOG 18:20:48.701] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s29-close-tp2.20.png t=2.212 late=0.012 frame=9933 alive=False alt=NaN
+[LOG 18:20:48.801] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s30-close-tp2.30.png t=2.312 late=0.012 frame=9939 alive=False alt=NaN
+[LOG 18:20:48.902] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s31-close-tp2.40.png t=2.412 late=0.012 frame=9945 alive=False alt=NaN
+[LOG 18:20:49.003] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s32-close-tp2.50.png t=2.512 late=0.012 frame=9951 alive=False alt=NaN
+[LOG 18:20:49.103] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s33-close-tp2.60.png t=2.612 late=0.012 frame=9957 alive=False alt=NaN
+[LOG 18:20:49.203] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s34-close-tp2.70.png t=2.712 late=0.012 frame=9963 alive=False alt=NaN
+[LOG 18:20:49.287] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s35-close-tp2.80.png t=2.812 late=0.012 frame=9968 alive=False alt=NaN
+[LOG 18:20:49.389] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s36-close-tp2.90.png t=2.912 late=0.012 frame=9974 alive=False alt=NaN
+[LOG 18:20:49.489] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s37-close-tp3.00.png t=3.012 late=0.012 frame=9980 alive=False alt=NaN
+[LOG 18:20:49.538] [Parsek][INFO][SeaCrashRig] shot scr-4-t400-300-s38-wide-tp3.05.png t=3.052 late=0.002 frame=9983 alive=False alt=NaN
+[LOG 18:20:50.543] [Parsek][INFO][SeaCrashRig] case=t400-300 speed=300 destroyed=True splashCalls=1 explodeCalls=0 shots=39 | part=fuelTank crashTolerance=6 effTol=7.2 impactSpeed=299.5 descentSpeed=299.5 impactHow=part-dead impactFrame=9803 impactVsPredicted=0.032 splashInstantiated=0 explodeWithDebris=0 fxObjectsNew=1 fxObjectsAliveAtEnd=1 fx=[fx_splashdownLarge(Clone)@t0.05/f9804] events=[onCrashSplashdown frame=9803 ut=48.760 type=SPLASHDOWN_CRASH origin=fuelTank#260419048 ours=True msg= other=an unidentified object; onPartDie frame=9803 ut=48.760 part=fuelTank#260419048 ours=True] sitEnd=dead
+[LOG 18:20:51.545] [Parsek][INFO][SeaCrashRig] case=pod-150 begin part=mk1pod.v2 title=Mk1 Command Pod crashTolerance=14 effectiveWaterTolerance=16.8 targetSpeed=150 exceeds=True lat=0.02217 lon=-74.08004 terrain=-800.1m mass=0.706
+[LOG 18:20:51.547] [Parsek][INFO][SeaCrashRig] spawn scr-pod-150: pid=66878851 in the air lat=0.02217 lon=-74.08004 alt=300m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 18:20:51.547] [Parsek][INFO][SeaCrashRig] case=pod-150 ranges set load/unload/pack/unpack=15000/16000/15500/14500 loaded=False packed=True
+[LOG 18:20:51.547] [Parsek][INFO][SeaCrashRig] event case=none onVesselSituationChange frame=10103 ut=53.780 vessel=SCR pod-150 from=0 to=FLYING ours=False
+[LOG 18:20:51.990] [Parsek][INFO][SeaCrashRig] case=pod-150 live pid=66878851 alt=299.0 parts=1 liveCrashTolerance=14 distToHost=5162m
+[LOG 18:20:52.998] [Parsek][INFO][SeaCrashRig] case=pod-150 drive start ut=55.240 startAlt=280.0 bottomOffset=0.98 releaseAboveWater=6.00 predictedImpactUt=57.100 camToPoint=92.2 camPosToPart=275.1 shotsPlanned=39
+[LOG 18:20:54.576] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s00-close-tm0.30.png t=-0.280 late=0.020 frame=10283 alive=True alt=43.0
+[LOG 18:20:54.609] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s01-wide-tm0.25.png t=-0.240 late=0.010 frame=10285 alive=True alt=37.0
+[LOG 18:20:54.677] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s02-close-tm0.20.png t=-0.180 late=0.020 frame=10289 alive=True alt=28.0
+[LOG 18:20:54.776] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s03-close-tm0.10.png t=-0.080 late=0.020 frame=10295 alive=True alt=13.0
+[LOG 18:20:54.843] [Parsek][INFO][SeaCrashRig] driver: released frame=10299 ut=57.080 bottomAlt=3.02 speed=150.0 waterContact=False camDist=91.4
+[LOG 18:20:54.860] [Parsek][INFO][SeaCrashRig] driver: free step=1 frame=10300 ut=57.100 speed=150.1 descent=150.1 bottomAlt=0.01
+[LOG 18:20:54.877] [Parsek][INFO][SeaCrashRig] driver: free step=2 frame=10301 ut=57.120 speed=150.1 descent=150.1 bottomAlt=-2.99
+[LOG 18:20:54.878] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s04-close-tp0.00.png t=0.020 late=0.020 frame=10301 alive=True alt=-2.0
+[LOG 18:20:54.893] [Parsek][INFO][SeaCrashRig] FXMonger.Splash case=pod-150 frame=10302 ut=57.140 howHard=18.7606 clamped=1.000 splashMonger=True pos=(-2746.2,1250.2,-4181.6) distToCasePoint=2.5 alt=-2.5
+[LOG 18:20:54.893] [Parsek][INFO][SeaCrashRig] event case=pod-150 onCrashSplashdown frame=10302 ut=57.140 type=SPLASHDOWN_CRASH origin=mk1pod.v2#1790465910 ours=True msg= other=an unidentified object
+[LOG 18:20:54.893] [PartBuoyancy]: Part Mk1 Command Pod splashed at 150.085021972656 m/s total, 150.085 down, effective 150.085, with tolerance 16.8
+[LOG 18:20:54.895] [Parsek][INFO][SeaCrashRig] event case=pod-150 onPartDie frame=10302 ut=57.140 part=mk1pod.v2#1790465910 ours=True
+[LOG 18:20:54.896] [Parsek][INFO][SeaCrashRig] driver: part dead at step frame=10302 ut=57.140 mode=Released lastSpeed=150.1 lastBottomAlt=-2.99
+[LOG 18:20:54.899] [Parsek][INFO][SeaCrashRig] case=pod-150 impact seen how=part-dead frame=10302 ut=57.140 vsPredicted=0.040s lastSpeed=150.1 lastDescent=150.1 lastBottomAlt=-2.99 released=False alive=False
+[LOG 18:20:54.899] [Parsek][INFO][SeaCrashRig] case=pod-150 vessel destroyed seen frame=10302 t=0.040
+[LOG 18:20:54.910] [Parsek][INFO][SeaCrashRig] fx object new name=fx_splashdownLarge(Clone) t=0.060 frame=10303 pos=(-2748.2,1250.2,-4180.2) sound=ExplosionWaterSpl EXP026401
+[LOG 18:20:54.977] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s05-close-tp0.10.png t=0.120 late=0.020 frame=10307 alive=False alt=NaN
+[LOG 18:20:55.078] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s06-close-tp0.20.png t=0.220 late=0.020 frame=10313 alive=False alt=NaN
+[LOG 18:20:55.111] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s07-wide-tp0.25.png t=0.260 late=0.010 frame=10315 alive=False alt=NaN
+[LOG 18:20:55.178] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s08-close-tp0.30.png t=0.320 late=0.020 frame=10319 alive=False alt=NaN
+[LOG 18:20:55.279] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s09-close-tp0.40.png t=0.420 late=0.020 frame=10325 alive=False alt=NaN
+[LOG 18:20:55.379] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s10-close-tp0.50.png t=0.520 late=0.020 frame=10331 alive=False alt=NaN
+[LOG 18:20:55.479] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s11-close-tp0.60.png t=0.620 late=0.020 frame=10337 alive=False alt=NaN
+[LOG 18:20:55.579] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s12-close-tp0.70.png t=0.720 late=0.020 frame=10343 alive=False alt=NaN
+[LOG 18:20:55.679] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s13-close-tp0.80.png t=0.820 late=0.020 frame=10349 alive=False alt=NaN
+[LOG 18:20:55.780] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s14-close-tp0.90.png t=0.920 late=0.020 frame=10355 alive=False alt=NaN
+[LOG 18:20:55.882] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s15-close-tp1.00.png t=1.020 late=0.020 frame=10361 alive=False alt=NaN
+[LOG 18:20:55.915] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s16-wide-tp1.05.png t=1.060 late=0.010 frame=10363 alive=False alt=NaN
+[LOG 18:20:55.981] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s17-close-tp1.10.png t=1.120 late=0.020 frame=10367 alive=False alt=NaN
+[LOG 18:20:56.082] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s18-close-tp1.20.png t=1.220 late=0.020 frame=10373 alive=False alt=NaN
+[LOG 18:20:56.184] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s19-close-tp1.30.png t=1.320 late=0.020 frame=10379 alive=False alt=NaN
+[LOG 18:20:56.268] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s20-close-tp1.40.png t=1.420 late=0.020 frame=10384 alive=False alt=NaN
+[LOG 18:20:56.368] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s21-close-tp1.50.png t=1.520 late=0.020 frame=10390 alive=False alt=NaN
+[LOG 18:20:56.469] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s22-close-tp1.60.png t=1.620 late=0.020 frame=10396 alive=False alt=NaN
+[LOG 18:20:56.570] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s23-close-tp1.70.png t=1.720 late=0.020 frame=10402 alive=False alt=NaN
+[LOG 18:20:56.671] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s24-close-tp1.80.png t=1.820 late=0.020 frame=10408 alive=False alt=NaN
+[LOG 18:20:56.771] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s25-close-tp1.90.png t=1.920 late=0.020 frame=10414 alive=False alt=NaN
+[LOG 18:20:56.872] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s26-close-tp2.00.png t=2.020 late=0.020 frame=10420 alive=False alt=NaN
+[LOG 18:20:56.923] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s27-wide-tp2.05.png t=2.060 late=0.010 frame=10423 alive=False alt=NaN
+[LOG 18:20:56.973] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s28-close-tp2.10.png t=2.120 late=0.020 frame=10426 alive=False alt=NaN
+[LOG 18:20:57.074] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s29-close-tp2.20.png t=2.220 late=0.020 frame=10432 alive=False alt=NaN
+[LOG 18:20:57.176] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s30-close-tp2.30.png t=2.320 late=0.020 frame=10438 alive=False alt=NaN
+[LOG 18:20:57.277] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s31-close-tp2.40.png t=2.420 late=0.020 frame=10444 alive=False alt=NaN
+[LOG 18:20:57.376] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s32-close-tp2.50.png t=2.520 late=0.020 frame=10450 alive=False alt=NaN
+[LOG 18:20:57.478] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s33-close-tp2.60.png t=2.620 late=0.020 frame=10456 alive=False alt=NaN
+[LOG 18:20:57.578] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s34-close-tp2.70.png t=2.720 late=0.020 frame=10462 alive=False alt=NaN
+[LOG 18:20:57.679] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s35-close-tp2.80.png t=2.820 late=0.020 frame=10468 alive=False alt=NaN
+[LOG 18:20:57.780] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s36-close-tp2.90.png t=2.920 late=0.020 frame=10474 alive=False alt=NaN
+[LOG 18:20:57.880] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s37-close-tp3.00.png t=3.020 late=0.020 frame=10480 alive=False alt=NaN
+[LOG 18:20:57.913] [Parsek][INFO][SeaCrashRig] shot scr-5-pod-150-s38-wide-tp3.05.png t=3.060 late=0.010 frame=10482 alive=False alt=NaN
+[LOG 18:20:58.934] [Parsek][INFO][SeaCrashRig] case=pod-150 speed=150 destroyed=True splashCalls=1 explodeCalls=0 shots=39 | part=mk1pod.v2 crashTolerance=14 effTol=16.8 impactSpeed=150.1 descentSpeed=150.1 impactHow=part-dead impactFrame=10302 impactVsPredicted=0.040 splashInstantiated=0 explodeWithDebris=0 fxObjectsNew=1 fxObjectsAliveAtEnd=1 fx=[fx_splashdownLarge(Clone)@t0.06/f10303] events=[onCrashSplashdown frame=10302 ut=57.140 type=SPLASHDOWN_CRASH origin=mk1pod.v2#1790465910 ours=True msg= other=an unidentified object; onPartDie frame=10302 ut=57.140 part=mk1pod.v2#1790465910 ours=True] sitEnd=dead
+[LOG 18:20:59.942] [Parsek][INFO][SeaCrashRig] case=girder-300 begin part=trussPiece1x title=Modular Girder Segment crashTolerance=80 effectiveWaterTolerance=96 targetSpeed=300 exceeds=True lat=0.04604 lon=-74.08004 terrain=-807.7m mass=0.125
+[LOG 18:20:59.944] [Parsek][INFO][SeaCrashRig] spawn scr-girder-300: pid=3949257243 in the air lat=0.04604 lon=-74.08004 alt=300m descent=0.0m/s orbitalSpeed=175.0m/s body=Kerbin
+[LOG 18:20:59.944] [Parsek][INFO][SeaCrashRig] case=girder-300 ranges set load/unload/pack/unpack=15000/16000/15500/14500 loaded=False packed=True
+[LOG 18:20:59.945] [Parsek][INFO][SeaCrashRig] event case=none onVesselSituationChange frame=10603 ut=62.180 vessel=SCR girder-300 from=0 to=FLYING ours=False
+[LOG 18:21:00.378] [Parsek][INFO][SeaCrashRig] case=girder-300 live pid=3949257243 alt=299.1 parts=1 liveCrashTolerance=80 distToHost=5228m
+[LOG 18:21:01.381] [Parsek][INFO][SeaCrashRig] case=girder-300 drive start ut=63.620 startAlt=280.0 bottomOffset=0.79 releaseAboveWater=12.00 predictedImpactUt=64.551 camToPoint=92.2 camPosToPart=275.1 shotsPlanned=39
+[LOG 18:21:02.018] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s00-close-tm0.30.png t=-0.291 late=0.009 frame=10727 alive=True alt=88.0
+[LOG 18:21:02.069] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s01-wide-tm0.25.png t=-0.231 late=0.019 frame=10730 alive=True alt=70.0
+[LOG 18:21:02.119] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s02-close-tm0.20.png t=-0.191 late=0.009 frame=10733 alive=True alt=58.0
+[LOG 18:21:02.220] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s03-close-tm0.10.png t=-0.091 late=0.009 frame=10739 alive=True alt=28.0
+[LOG 18:21:02.270] [Parsek][INFO][SeaCrashRig] driver: released frame=10742 ut=64.520 bottomAlt=9.21 speed=300.0 waterContact=False camDist=90.6
+[LOG 18:21:02.304] [Parsek][INFO][SeaCrashRig] driver: free step=1 frame=10744 ut=64.540 speed=299.1 descent=299.1 bottomAlt=3.24
+[LOG 18:21:02.320] [Parsek][INFO][SeaCrashRig] driver: free step=2 frame=10745 ut=64.560 speed=298.7 descent=298.7 bottomAlt=-2.74
+[LOG 18:21:02.321] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s04-close-tp0.00.png t=0.009 late=0.009 frame=10745 alive=True alt=-1.9
+[LOG 18:21:02.337] [Parsek][INFO][SeaCrashRig] FXMonger.Splash case=girder-300 frame=10746 ut=64.580 howHard=33.6904 clamped=1.000 splashMonger=True pos=(-2745.4,1500.2,-4182.1) distToCasePoint=3.3 alt=-3.3
+[LOG 18:21:02.337] [Parsek][INFO][SeaCrashRig] event case=girder-300 onCrashSplashdown frame=10746 ut=64.580 type=SPLASHDOWN_CRASH origin=trussPiece1x#3518525151 ours=True msg= other=an unidentified object
+[LOG 18:21:02.337] [PartBuoyancy]: Part Modular Girder Segment splashed at 298.674011230469 m/s total, 298.674 down, effective 298.674, with tolerance 96
+[LOG 18:21:02.337] [Parsek][INFO][SeaCrashRig] event case=girder-300 onPartDie frame=10746 ut=64.580 part=trussPiece1x#3518525151 ours=True
+[LOG 18:21:02.338] [Parsek][INFO][SeaCrashRig] driver: part dead at step frame=10746 ut=64.580 mode=Released lastSpeed=298.7 lastBottomAlt=-2.74
+[LOG 18:21:02.338] [Parsek][INFO][SeaCrashRig] case=girder-300 impact seen how=part-dead frame=10746 ut=64.580 vsPredicted=0.029s lastSpeed=298.7 lastDescent=298.7 lastBottomAlt=-2.74 released=False alive=False
+[LOG 18:21:02.338] [Parsek][INFO][SeaCrashRig] case=girder-300 vessel destroyed seen frame=10746 t=0.029
+[LOG 18:21:02.354] [Parsek][INFO][SeaCrashRig] fx object new name=fx_splashdownLarge(Clone) t=0.049 frame=10747 pos=(-2748.1,1500.2,-4180.3) sound=ExplosionWaterSpl EXP026401
+[LOG 18:21:02.422] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s05-close-tp0.10.png t=0.109 late=0.009 frame=10751 alive=False alt=NaN
+[LOG 18:21:02.522] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s06-close-tp0.20.png t=0.209 late=0.009 frame=10757 alive=False alt=NaN
+[LOG 18:21:02.571] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s07-wide-tp0.25.png t=0.269 late=0.019 frame=10760 alive=False alt=NaN
+[LOG 18:21:02.623] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s08-close-tp0.30.png t=0.309 late=0.009 frame=10763 alive=False alt=NaN
+[LOG 18:21:02.723] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s09-close-tp0.40.png t=0.409 late=0.009 frame=10769 alive=False alt=NaN
+[LOG 18:21:02.824] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s10-close-tp0.50.png t=0.509 late=0.009 frame=10775 alive=False alt=NaN
+[LOG 18:21:02.923] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s11-close-tp0.60.png t=0.609 late=0.009 frame=10781 alive=False alt=NaN
+[LOG 18:21:03.024] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s12-close-tp0.70.png t=0.709 late=0.009 frame=10787 alive=False alt=NaN
+[LOG 18:21:03.108] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s13-close-tp0.80.png t=0.809 late=0.009 frame=10792 alive=False alt=NaN
+[LOG 18:21:03.208] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s14-close-tp0.90.png t=0.909 late=0.009 frame=10798 alive=False alt=NaN
+[LOG 18:21:03.309] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s15-close-tp1.00.png t=1.009 late=0.009 frame=10804 alive=False alt=NaN
+[LOG 18:21:03.375] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s16-wide-tp1.05.png t=1.069 late=0.019 frame=10808 alive=False alt=NaN
+[LOG 18:21:03.409] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s17-close-tp1.10.png t=1.109 late=0.009 frame=10810 alive=False alt=NaN
+[LOG 18:21:03.510] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s18-close-tp1.20.png t=1.209 late=0.009 frame=10816 alive=False alt=NaN
+[LOG 18:21:03.611] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s19-close-tp1.30.png t=1.309 late=0.009 frame=10822 alive=False alt=NaN
+[LOG 18:21:03.711] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s20-close-tp1.40.png t=1.409 late=0.009 frame=10828 alive=False alt=NaN
+[LOG 18:21:03.812] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s21-close-tp1.50.png t=1.509 late=0.009 frame=10834 alive=False alt=NaN
+[LOG 18:21:03.913] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s22-close-tp1.60.png t=1.609 late=0.009 frame=10840 alive=False alt=NaN
+[LOG 18:21:04.013] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s23-close-tp1.70.png t=1.709 late=0.009 frame=10846 alive=False alt=NaN
+[LOG 18:21:04.114] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s24-close-tp1.80.png t=1.809 late=0.009 frame=10852 alive=False alt=NaN
+[LOG 18:21:04.215] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s25-close-tp1.90.png t=1.909 late=0.009 frame=10858 alive=False alt=NaN
+[LOG 18:21:04.317] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s26-close-tp2.00.png t=2.009 late=0.009 frame=10864 alive=False alt=NaN
+[LOG 18:21:04.383] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s27-wide-tp2.05.png t=2.069 late=0.019 frame=10868 alive=False alt=NaN
+[LOG 18:21:04.417] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s28-close-tp2.10.png t=2.109 late=0.009 frame=10870 alive=False alt=NaN
+[LOG 18:21:04.517] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s29-close-tp2.20.png t=2.209 late=0.009 frame=10876 alive=False alt=NaN
+[LOG 18:21:04.617] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s30-close-tp2.30.png t=2.309 late=0.009 frame=10882 alive=False alt=NaN
+[LOG 18:21:04.717] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s31-close-tp2.40.png t=2.409 late=0.009 frame=10888 alive=False alt=NaN
+[LOG 18:21:04.819] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s32-close-tp2.50.png t=2.509 late=0.009 frame=10894 alive=False alt=NaN
+[LOG 18:21:04.920] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s33-close-tp2.60.png t=2.609 late=0.009 frame=10900 alive=False alt=NaN
+[LOG 18:21:05.020] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s34-close-tp2.70.png t=2.709 late=0.009 frame=10906 alive=False alt=NaN
+[LOG 18:21:05.121] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s35-close-tp2.80.png t=2.809 late=0.009 frame=10912 alive=False alt=NaN
+[LOG 18:21:05.222] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s36-close-tp2.90.png t=2.909 late=0.009 frame=10918 alive=False alt=NaN
+[LOG 18:21:05.322] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s37-close-tp3.00.png t=3.009 late=0.009 frame=10924 alive=False alt=NaN
+[LOG 18:21:05.372] [Parsek][INFO][SeaCrashRig] shot scr-6-girder-300-s38-wide-tp3.05.png t=3.069 late=0.019 frame=10927 alive=False alt=NaN
+[LOG 18:21:06.395] [Parsek][INFO][SeaCrashRig] case=girder-300 speed=300 destroyed=True splashCalls=1 explodeCalls=0 shots=39 | part=trussPiece1x crashTolerance=80 effTol=96 impactSpeed=298.7 descentSpeed=298.7 impactHow=part-dead impactFrame=10746 impactVsPredicted=0.029 splashInstantiated=0 explodeWithDebris=0 fxObjectsNew=1 fxObjectsAliveAtEnd=1 fx=[fx_splashdownLarge(Clone)@t0.05/f10747] events=[onCrashSplashdown frame=10746 ut=64.580 type=SPLASHDOWN_CRASH origin=trussPiece1x#3518525151 ours=True msg= other=an unidentified object; onPartDie frame=10746 ut=64.580 part=trussPiece1x#3518525151 ours=True] sitEnd=dead
+[LOG 18:21:07.417] [Parsek][INFO][SeaCrashRig] hooks removed
+[LOG 18:21:07.419] [Parsek][INFO][SeaCrashRig] SeaCrashRig DONE cases=7 of=7 shots=273 ut=69.64
