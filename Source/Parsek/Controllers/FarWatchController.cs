@@ -80,6 +80,8 @@ namespace Parsek
         private Vector3d lastVObt;
         // False until the watch's first follow sample: that tick has no finite difference yet.
         private bool followSampled;
+        // True until the watch's (or a re-key's) first follow write, which moves the drone to the ghost.
+        private bool followJumpPending;
         private string lastBodyMatchKey;
         private int invalidStreak;
 
@@ -617,7 +619,10 @@ namespace Parsek
             lastVDiff = Vector3d.zero;
             lastVObt = Vector3d.zero;
             followSampled = false;
+            followJumpPending = true;
             lastBodyMatchKey = null;
+            winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = 0;
+            winMaxDev = 0.0;
             invalidStreak = 0;
             switchCameraCaptured = false;
             shipCameraSaved = false;
@@ -1068,15 +1073,25 @@ namespace Parsek
                 winSkips++;
                 return;
             }
-            CelestialBody body = FlightGlobals.getMainBody(world);
+            // Any body (step 4, 6.3 step 2): the drone follows the ghost in the body its
+            // recording is played back in, across an SOI boundary and from a ship at another
+            // body (the first write hops the drone there); getMainBody only when the recording
+            // names no body this game has.
+            CelestialBody mainBody = FlightGlobals.getMainBody(world);
+            string recordingBody = ResolveRecordingBodyName(rec, playbackUT);
+            CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
+                ? null : FlightGlobals.GetBodyByName(recordingBody);
+            FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(
+                recordingBody, recordingCelestial != null, mainBody != null);
+            CelestialBody body = bodySource == FarWatchFollowBodySource.Recording ? recordingCelestial
+                : bodySource == FarWatchFollowBodySource.MainBody ? mainBody : null;
             if (body == null)
             {
                 winSkips++;
                 return;
             }
-            // Any body (step 4, 6.3 step 2): the drone follows the ghost across an SOI boundary.
-            string recordingBody = ResolveRecordingBodyName(rec, playbackUT);
-            LogRecordingBodyMatch(index, body.bodyName, recordingBody);
+            LogRecordingBodyMatch(index, body.bodyName, recordingBody,
+                mainBody != null ? mainBody.bodyName : null, bodySource);
 
             Vector3d r = world - body.position;
             if (FarWatchDecisions.ShouldSeedFollowSample(followSampled))
@@ -1089,12 +1104,21 @@ namespace Parsek
                 prevUT = ut;
                 prevBody = body;
                 winSkips++;
+                string droneBody = drone.orbit != null && drone.orbit.referenceBody != null
+                    ? drone.orbit.referenceBody.bodyName : null;
                 ParsekLog.Verbose(Tag, string.Format(ic,
-                    "follow seeded body={0} rec=#{1}; the first write follows next tick", body.bodyName, index));
+                    "follow seeded body={0} droneBody={1} hop={2} rec=#{3}; the first write follows next tick",
+                    body.bodyName, droneBody ?? "(none)",
+                    FarWatchDecisions.IsCrossBodyWrite(droneBody, body.bodyName), index));
                 return;
             }
+            // vSrf reads the follow body's own rotation; the finite difference is corrected by
+            // the rotation of the frame itself, which turns with stock's dominant body (the
+            // drone's), not the follow body, on the first write of a watch at another body.
             Vector3d rfrm = body.getRFrmVel(world);
             bool rotating = FlightGlobals.RefFrameIsRotating;
+            CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;
+            Vector3d frameRfrm = FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r);
             Vector3d vObt;
             if (prevBody != null && prevBody != body)
             {
@@ -1114,9 +1138,9 @@ namespace Parsek
                 Vector3d vDiff = lastVDiff;
                 if (prevBody == body && !double.IsNaN(prevUT) && ut > prevUT)
                     vDiff = (r - prevR) / (ut - prevUT);
-                vObt = rotating ? vDiff + rfrm : vDiff;
+                vObt = vDiff + frameRfrm;
             }
-            lastVDiff = rotating ? vObt - rfrm : vObt;
+            lastVDiff = vObt - frameRfrm;
             lastVObt = vObt;
             prevR = r;
             prevUT = ut;
@@ -1156,10 +1180,21 @@ namespace Parsek
             }
             invalidStreak = 0;
             double dev = (drone.GetWorldPos3D() - world).magnitude;
-            if (dev > winMaxDev) winMaxDev = dev;
+            // The first write of a watch (and after a re-key) moves the drone from beside the
+            // ship to the ghost by design: logged once, kept out of maxDevM, which is the follow
+            // error from then on.
+            bool jump = followJumpPending;
+            if (!jump && dev > winMaxDev) winMaxDev = dev;
             if (CameraDrone.WriteState(drone, body, world, vObt, recordingBody))
             {
                 winWrites++;
+                if (jump)
+                {
+                    followJumpPending = false;
+                    ParsekLog.Info(DroneTag, string.Format(ic,
+                        "drone first follow write at the ghost jumpM={0} body={1} rec=#{2}",
+                        dev.ToString("F1", ic), body.bodyName, index));
+                }
                 if (pendingWatchEntryIndex >= 0)
                     pendingWatchEntryReady = true;
             }
@@ -1176,19 +1211,23 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The drone's body follows getMainBody at the ghost (6.3 step 2); a mismatch with the
-        /// recording's own body (an SOI boundary the recorder placed a little elsewhere) is
-        /// logged once per change of the pair.
+        /// The follow body, the recording's own body and <c>getMainBody</c> at the ghost (6.3
+        /// step 2), logged once per change of the set: a loop-shifted ghost can lie inside
+        /// another body's SOI sphere (<c>mainBody</c> differs), and a recording with no body
+        /// this game has falls back to <c>getMainBody</c> (<c>source=MainBody</c>, match False).
         /// </summary>
-        private void LogRecordingBodyMatch(int index, string body, string recordingBody)
+        private void LogRecordingBodyMatch(int index, string body, string recordingBody, string mainBody,
+            FarWatchFollowBodySource source)
         {
-            string key = FarWatchDecisions.RecordingBodyMatchKey(body, recordingBody);
+            string key = FarWatchDecisions.FollowBodyKey(body, recordingBody, mainBody, source);
             if (key == lastBodyMatchKey)
                 return;
             lastBodyMatchKey = key;
-            ParsekLog.Info(Tag, string.Format(ic, "follow body={0} recordingBody={1} match={2} rec=#{3}",
+            ParsekLog.Info(Tag, string.Format(ic,
+                "follow body={0} recordingBody={1} match={2} rec=#{3} mainBody={4} source={5}",
                 body ?? "(none)", recordingBody ?? "none",
-                recordingBody == null ? "n/a" : (recordingBody == body ? "True" : "False"), index));
+                recordingBody == null ? "n/a" : (recordingBody == body ? "True" : "False"), index,
+                mainBody ?? "(none)", source));
         }
 
         /// <summary>
@@ -1214,6 +1253,7 @@ namespace Parsek
                         ghostIndex, ghostRecordingId ?? "(null)", watchedIndex, watchedId ?? "(null)"));
                     ghostIndex = watchedIndex;
                     ghostRecordingId = watchedId;
+                    followJumpPending = true;
                     prevBody = null;
                     prevUT = double.NaN;
                     invalidStreak = 0;

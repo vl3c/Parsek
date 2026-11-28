@@ -613,7 +613,8 @@ namespace Parsek.InGameTests
         /// The ghost's motion as the camera sees it: its body-relative position on consecutive
         /// physics ticks (the floating origin cancels in the body-relative vector), differenced
         /// over the game time between them, plus the frame's own rotation while the frame
-        /// rotates, which is the orbital velocity the navball reads in Orbit mode.
+        /// rotates (the dominant body's), which is the orbital velocity the navball reads in
+        /// Orbit mode relative to the drone's body.
         /// </summary>
         private sealed class NavballProbe
         {
@@ -630,7 +631,10 @@ namespace Parsek.InGameTests
                 Vector3d world;
                 if (drone == null || !fx.TryGhostWorld(fx.Watch.GhostIndex, out world))
                     return false;
-                CelestialBody body = FlightGlobals.getMainBody(world);
+                // The navball reads the drone's own body, which is the ghost's recording body
+                // and not always getMainBody at the ghost (a loop-shifted ghost can lie inside
+                // another body's SOI sphere).
+                CelestialBody body = drone.mainBody ?? FlightGlobals.getMainBody(world);
                 if (body == null)
                     return false;
                 double ut = Planetarium.GetUniversalTime();
@@ -642,8 +646,8 @@ namespace Parsek.InGameTests
                 prevBody = body;
                 if (!have)
                     return false;
-                if (FlightGlobals.RefFrameIsRotating)
-                    v += body.getRFrmVel(world);
+                CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;
+                v += FarWatchDecisions.FrameRotationVelocity(FlightGlobals.RefFrameIsRotating, frameBody.angularVelocity, r);
                 s.DistanceM = (drone.GetWorldPos3D() - world).magnitude;
                 s.DroneSpeedMps = drone.obt_speed;
                 s.GhostSpeedMps = v.magnitude;
