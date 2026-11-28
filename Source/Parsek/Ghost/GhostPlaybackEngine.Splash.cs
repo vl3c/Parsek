@@ -262,7 +262,7 @@ namespace Parsek
                 Vector3d radial = (Vector3d)state.ghost.transform.position - body.position;
                 rootAltitude = radial.magnitude - body.Radius;
                 downAxis = -(Vector3)radial.normalized;
-                onMainBody = ReferenceEquals(body, FlightGlobals.currentMainBody);
+                onMainBody = ReferenceEquals(body, ReadCurrentMainBodyCore());
                 return true;
             }
             catch (Exception)
@@ -364,8 +364,23 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         float IGhostSplashWorld.CameraDistance(Vector3 point)
         {
-            try { return Vector3.Distance(point, FlightGlobals.camera_position); }
+            try { return Vector3.Distance(point, ReadCameraPositionCore()); }
             catch (Exception) { return float.NaN; }
+        }
+
+        // FlightGlobals reads live in their own cores: mono runs FlightGlobals' static initializer
+        // when it compiles the method that names the type, before that method's try is entered, so
+        // a headless caller's catch only sees the failure when the read sits one call deeper.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static CelestialBody ReadCurrentMainBodyCore()
+        {
+            return FlightGlobals.currentMainBody;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Vector3 ReadCameraPositionCore()
+        {
+            return FlightGlobals.camera_position;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
