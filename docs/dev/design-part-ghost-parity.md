@@ -3943,7 +3943,7 @@ the SMK flights (each 10 to 14 minutes for a recorded flight and two replays).
 | --- | --- | --- | --- | --- | --- |
 | PP-11 (new), labels `pp11burst` and `pp11dust` | stock-minimal | burst: 4 part-power buckets (potential 0, 0.1, 0.5, 1.0 on the install) + 4 vessel stacks + 9 custom / puff stand-ins + the 30 decouplers + 2 joint breaks + 8 controls; dust: 39 `ModuleSurfaceFX` engines x 3 slots (117, heights per part) + 3 controls | burst about 10 s per case (one wave per case) = about 550 s; dust about 8 s per rocket case and about 80 s per wave of 4 jets = about 1200 s; with the boot about 1850 s | 6 | 3600 |
 | PP-12 (new), the same labels | modded-restock | ReStock's decouplers and 53 engines, about 1.3 x | about 2400 s | 8 | 4200 |
-| FXC-1 (new) | stock-minimal | reentry and splash, 7 marks | parked orbit to splash about 9 min, the replay about 9 min, two loads: about 1500 s | flight (3 legs) | 2400 |
+| FXC-1 (new) | stock-minimal | reentry and splash, 8 marks | X8 as built: the rig's teleport instead of a parked orbit; PPS-20c (two 1x legs to UT 260) took 568 s, FXC-1's legs run 1x to UT 110, physics 2x to 330, 1x to 430: about 750 s | flight (2 legs) | 1500 |
 | FXC-2 (new) | stock-minimal | pad launch and crash | about 800 s (SMK-like) | flight (2 legs) | 1500 |
 
 modded-compat adds nothing: Waterfall patches no decoupler, no `ModuleSurfaceFX` and no Parsek
@@ -5229,6 +5229,85 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
   6. `ctl-dust-above-reach` reads `ok`; the X4 dust wave's controls stay `ok`.
   7. Frame time with several ghosts launching at once (the build is capped per frame; the
      per-particle push runs only while a surface is drawn).
+
+X8 as built (2026-11-28, branch `p9-fxc1`; C# compiled and unit-tested, never run in KSP; lane
+FXC-1 only, FXC-2 and its mission shell not started). The rig is
+`Source/Parsek/InGameTests/FxFlightCompareRig.cs`, its pure half `FxFlightComparePlan.cs` (xUnit
+`FxFlightComparePlanTests`: mark selection over X0's descent, the shot lists, the camera
+placement, the surface basis, the rects and the watch-overlay mask, the differences, the two
+controls, the index). It is the X0 rig (`fx-x0-spike`, as re-flown on `p9-y1-rig-after`) made
+committed, with these decisions:
+
+- Started by MissionMark labels `fxc1-real` / `fxc1-ghost` (`ParsekTestCommandAddon.MissionMarkImpl`
+  calls `FxFlightCompareRig.OnMark`; any other label only stamps its line).
+- Fixture (X0 U7): the rig's own teleport on `b1-pad-craft`, the entry X0 and the five Y1 flights
+  flew (95 km, 50 km west of the pad, 2.2 km/s, 35 degrees down; peak Mach 7.84, heat shield
+  leading, Mach 3.75 at 21 km), not a parked-orbit fixture: it is deterministic to a second, it
+  puts every mark 50 to 76 km from the pad host (U10) with no deorbit mission, and a
+  Rewind-to-Launch of a parked-orbit tree would replay the orbit too. The splash lands in the sea
+  east of KSC, under the descent.
+- Marks: `above` (75 km, ctl-aero-cold), `m6` (stands for "peak heating": FxScalar 1.000 from
+  Mach 7.17 to 4.13 on X0), `m375` (ctl-aero-hot), `m3`, `m25`, `m2`, `m15`, `splash` (the first
+  frame a part touches the water or the vessel reads SPLASHED). Each Mach mark needs a higher
+  Mach first; a mark the descent skipped is recorded `missed`, one never reached `not-reached`.
+  The booster drops at 45 km; the chute arms after `m15` (or below 5 km), so it never opens in
+  the plasma.
+- Shots per aero mark: A1..A8 (eight consecutive frames, the distribution), B (real: stock aero
+  off; ghost: `ReentryIsolation.FireAndShell`), C (real: and every loaded part's blackbody alpha
+  0; ghost: `FireShellAndGlow`), D (real only: restored), rA (rear quarter), bA / bB with the
+  booster loaded (bB real only). Layers: aero = A1 - B, glow = B - C, body = C. Splash: S1..S8
+  from the splash frame, then t05 / t10 / t20 and h30 at 0.5 / 1 / 2 / 3 s; the recording runs
+  4 s past the splash, then the rig commits it (by UT 415 at the latest).
+- The real aero switch that holds (X0 U6): `AerodynamicsFX.detailLevel = 0` for the isolation
+  frame. Its LateUpdate then takes the disable branch and keeps `fxCamera` and `fxDepthCamera` off
+  through the render (decompiled: it re-enables them every frame only while `detailLevel > 0`,
+  which is what undid X0's one-frame camera switch). Its light is enabled whenever `FxScalar > 0`
+  at any detail level, so the rig turns it off in `Camera.onPreCull` of the main camera, after
+  that LateUpdate. Untested in KSP: ctl-aero-hot (A1 - B above the largest A1 - Ak) reads whether
+  it holds.
+- Poses (fixed to the vessel, the same spec on both sides): main side-on along the root part's
+  +X at 32 m, focus on the part (X0 aimed 5 m toward the side ghost); rear (0.8, 0.6, 0.2) at
+  40 m; booster side-on to the tank at 60 m; splash 12 degrees above the local horizon from the
+  east at 30 m and h30 50 degrees up at 40 m, in the local vertical frame so a bobbing vessel does
+  not swing the horizon. The ghost frame is the ghost part of the root part's pid.
+- Framing: X0's first-flight "ghost framed much smaller" was the real rect's union with the side
+  ghost parented to the probe; the re-flight's probe-only rect agreed to 2 px. FXC-1 builds no
+  side ghost (U8's question went to Y1) and logs `framingDeltaPx` (largest edge offset between
+  the real and the ghost rect) on every ghost shot. The 'above' frame missing on X0's first
+  flight is covered as the re-flight did: the main recording covering the UT is watched by its
+  committed index before a visible ghost exists.
+- U9's watch label: the overlay box (`WatchModeController.WatchOverlayBox*`, now named
+  constants) is a mask in every real-vs-ghost background difference; it stays in the ghost
+  pictures (the overlay ignores the UI hide, a product behaviour this lane does not change).
+- The replay ends quietly: after the commit the probe's recordings end Recovered and the
+  booster's Destroyed, all with no snapshot, so no vessel spawns and no end blast plays beside
+  the splash mark.
+- Output (the reference page's input, every file in `results/<runId>_shots/`):
+  `fxc1-<real|ghost>-<mark>-<kind>.png`, `fxc1-<side>-<mark>-layer-<aero|glow>.png`,
+  `fxc1-diff-<mark>-<kind>.png` (kept shots A1, rA, bA and the splash S1 / t05 / t10 / t20 / h30)
+  and the index `fxc1-real.fxc.json` (after the real leg) / `fxc1-index.fxc.json` (both legs;
+  schema `parsek-fxc/1`: per mark its status, UT, altitude, Mach, density, stock FxScalar and the
+  ghost-to-host distance; per shot side, mark, kind, file, pose, isolation, UT and wanted UT,
+  rects and framing delta; per control its verdict). `hlib.ARTIFACT_SHOTS_SUFFIXES` harvests
+  `.fxc.json`, pinned against `FxFlightComparePlan.OutputSuffix` by
+  `test_contact_sheet.test_the_fxc_index_suffix_is_the_one_the_rig_writes`.
+- The splash on the ghost side needs PR #2878 (branch `p9-splash`, Y6). On a build without it the
+  ghost frames show the probe ghost meeting the water with nothing around it and no `[SplashFx]`
+  line; with it the ghost logs `Ghost splash: ghost #N "FXC Probe" ... route=fxmonger` within
+  the S1 frame's UT (chute descent about 4 to 6 m/s, above stock's 2 m/s gate). The lane reads
+  the splash, never gates it.
+
+What the first flight must show (report-only, nothing gated but both legs finishing):
+  1. Every mark shot on the real side (`mark <m> begin` for all 8, or a `missed` /
+     `not reached` line naming why), the splash near UT 385, `real end: reason=SplashDwellDone`.
+  2. `control ctl-aero-cold mark=above verdict=ok` and `control ctl-aero-hot mark=m375
+     verdict=ok` (the detailLevel switch holds), and an m6 `real layers` aero count well above
+     its noise.
+  3. `GHOST DONE captured=N late=0 missing=0`, every ghost shot within 0.1 s of its real UT,
+     `framingDeltaPx` 0 to 2 on the main pose.
+  4. The background difference outside the masks near X0's 0.45 to 0.5 % at the quiet marks,
+     without the 4100 px of the watch label.
+  5. The 2x descent leg's wall time (`flight_efficiency.py`); 4x needs a chute-stability reading.
 
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 

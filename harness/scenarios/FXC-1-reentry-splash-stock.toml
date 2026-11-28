@@ -1,0 +1,141 @@
+schema = 1
+id = "FXC-1-reentry-splash-stock"
+tier = "operator"
+# =====================================================================================
+# FXC-1: REENTRY AND SPLASH, REAL AGAINST GHOST (part parity P9 X8, REPORT-ONLY).
+# AUTHORED 2026-11-28 on branch `p9-fxc1` (design `docs/dev/design-part-ghost-parity.md`
+# G.2.3, G.4 controls ctl-aero-cold / ctl-aero-hot, G.5, G.6 "X0 as run", G.7 "X8 as
+# built"). NEVER FLOWN (tag `pending-flight`).
+# =====================================================================================
+#
+# WHAT IT DOES. The rig `Source/Parsek/InGameTests/FxFlightCompareRig.cs` (pure half
+# `FxFlightComparePlan.cs`) runs inside KSP, started by the two MissionMark labels below:
+#   fxc1-real   spawns a probe stack beside the pad host (chute, probe core, HeatShield1,
+#               TD-12, FL-T400, LV-T45), makes it active, teleports it to 95 km, 50 km west
+#               of the pad, 2.2 km/s, 35 degrees down, heading east, records it, drops the
+#               booster at 45 km, arms the chute after Mach 1.5, and grabs the composited
+#               flight-camera frame (ScreenCapture, FXCamera included) at 8 marks: above
+#               (75 km), m6, m375, m3, m25, m2, m15 (Mach), splash. Per aero mark: A1..A8
+#               (eight consecutive frames), B (stock aero off: AerodynamicsFX detailLevel 0
+#               and its light), C (and blackbody off), D (restored), rA (rear quarter), and
+#               with the booster loaded bA / bB. Splash: S1..S8 from the frame a part touches
+#               the water, then t05 / t10 / t20 and h30 (from above) at 0.5 / 1 / 2 / 3 s.
+#               It commits the tree 4 s after the splash (by UT 415 at the latest).
+#   fxc1-ghost  after the rewind (the pad host active and at rest), watches the probe's ghost
+#               and grabs it at the same UTs from the same poses (ghost B / C through the
+#               engine's isolation seam: sheath off, then sheath and Layer A glow off).
+# Poses are fixed to the root part (main: side-on along its +X, 32 m; rear: (0.8, 0.6, 0.2),
+# 40 m; booster: side-on to the tank, 60 m) or, at the splash, to the local vertical (12
+# degrees up from the east, 30 m; h30 50 degrees up, 40 m). The rig raises AERO_FX_QUALITY
+# from the profile pin 0 to 3 for each leg and puts it back; camera shake off for both legs.
+#
+# THE FIXTURE (X0 U7, decided here): the rig's own teleport on `b1-pad-craft`, not a
+# parked-orbit fixture. The teleport is the entry X0 and the five Y1 flights flew (peak Mach
+# 7.84, heat shield leading, Mach 3.75 at 21 km), deterministic to a second, with every mark
+# 50 to 76 km from the pad host (U10), inside the 120 km visual range and the 300 km watch
+# cutoff by construction. A parked-orbit fixture needs a deorbit mission and its splash timed
+# under the host's ground track; Rewind-to-Launch would then replay the orbit too. B4's flight
+# (shallow, a 1900 s mission) is not reusable (fast-lane item 1).
+#
+# THE CLOCK. Measured on PPS-20c (`2026-11-27_2122`, the X0 re-flight, 568 s wall with two 1x
+# waits to UT 260): the probe enters at UT ~29 (above), Mach 2 at ~79, the chute arms at Mach
+# 1.5 (~82), and it was at 482 m falling 3.9 m/s at UT 260, so the splash is near UT 385. Each
+# leg waits 1x to 110 (every aero mark), physics 2x to 330 (the chute descent, the cap every
+# other physics-ladder lane uses), 1x to 430 (the splash, 4 s of dwell, the timed frames).
+# Estimate: 2 x (100 + 110 + 100) s of waits + about 60 s of boot / loads (PPS-20c's) + PNG
+# writes (about 230 files) = about 750 s; budgetSeconds 1500.
+#
+# REPORT-ONLY. The only gated lines are the rig finishing both legs and the index. Every
+# picture measure, both aero controls and the splash are READ from the log, never gated:
+#   [FxFlightCompare] control ctl-aero-cold mark=above verdict=ok|bad aero=N noiseMax=N (report-only)
+#   [FxFlightCompare] control ctl-aero-hot mark=m375 verdict=ok|bad aero=N noiseMax=N (report-only)
+#   [FxFlightCompare] mark <m> real layers: aero(A1-B) ... glow(B-C) ... noise(A1-A2..A8) ...
+#   [FxFlightCompare] mark <m> ghost layers: aero(A1-B) ... | glow(B-C) ...
+#   [FxFlightCompare] ghost shot <m>-<kind> ... framingDeltaPx=N ... real-vs-ghost outside masks: ...
+#   [FxFlightCompare] mark splash begin waterContact=... / real mark splash not reached
+#   [SplashFx] Ghost splash: ghost #N "FXC Probe" ... route=fxmonger   (only once PR #2878,
+#     branch p9-splash, is on the flown build; before it the ghost draws no splash, and the
+#     ghost S1..h30 frames show the ghost touching the water with nothing around it)
+# Pictures and the index land in results/<runId>_shots/: fxc1-<real|ghost>-<mark>-<kind>.png,
+# fxc1-<side>-<mark>-layer-<aero|glow>.png, fxc1-diff-<mark>-<kind>.png, fxc1-real.fxc.json
+# (after the real leg) and fxc1-index.fxc.json (schema parsek-fxc/1: marks, shots, controls).
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 no host to reuse (above); 2 explicit-UT WarpToUT
+# waits only; 3 the 4 s splash dwell covers the 3 s frame plus a margin; 4 no burn; 5 no SOI
+# coast; 6 the rig stops a leg at its own timeout (UT 415) and the lane is deterministic, so
+# `[retry] policy = "none"`; 7 the count window stays wide until the first flight measures it;
+# 8 tier operator (report-only, a reference lane); 9 flight_efficiency.py after the first
+# green flight (the 2x descent is the one candidate, 4x needs a chute-stability reading first).
+description = "P9 X8 reentry and splash: a heat-shielded probe on a steep Kerbin entry, real against ghost at 8 marks (report-only)."
+instanceProfile = "stock-minimal"
+tags = ["pending-flight", "screenshots", "ghost-visual", "reentry", "part-parity"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+# The fixture's asteroid (as the SMK rig specs and PPS-20c).
+[[fixture.liveState]]
+pid    = 2774188063
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The real leg.
+  { cmd = "MissionMark", args = { label = "fxc1-real" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 300 },
+  # The replay: rewind to the launch, reload (PPS-20c's order), the pad host active.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "fxc1-rw1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The ghost leg, same clock.
+  { cmd = "MissionMark", args = { label = "fxc1-ghost" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 60 }
+
+[expectations.logContracts]
+# The rig finished both legs and wrote the full index; nothing about the pictures is gated.
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] REAL DONE shots=[1-9][0-9]*",
+  "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] GHOST DONE captured=[1-9][0-9]*",
+  "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] index written: Screenshots/fxc1-index\\.fxc\\.json",
+]
+forbidden = [
+  "\\[Parsek\\]\\[WARN\\]\\[FxFlightCompare\\] (real|ghost): ABORT",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

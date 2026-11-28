@@ -16022,7 +16022,10 @@ ARTIFACT_LOG_TAIL_BYTES = 56 * 1024 * 1024
 # geometry to `Screenshots/<label>.map.json` for the same reason
 # (docs/dev/design-map-geometry-dump.md); its size is bounded by the dump's own point
 # caps (on the order of 20 MB at the 262144-point cap), well under the byte cap below.
-ARTIFACT_SHOTS_SUFFIXES: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".gui.json", ".map.json")
+# The FXC flight rig (part parity P9 X8, lane FXC-1) writes its index of marks, shots and
+# controls to `Screenshots/fxc1-*.fxc.json` beside its PNGs, so the reference page finds
+# every picture it names in the same `_shots` folder (a few hundred KB).
+ARTIFACT_SHOTS_SUFFIXES: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".gui.json", ".map.json", ".fxc.json")
 # P1b (GUI state gallery). RAISED FROM 64, which was the single highest-leverage
 # number in the design: a capture PAIR is TWO files (both `.png` and `.gui.json` are in
 # ARTIFACT_SHOTS_SUFFIXES above), so a 64-file cap harvested at most 32 STATES and
