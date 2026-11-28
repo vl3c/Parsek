@@ -1,0 +1,735 @@
+{
+  "admission": {
+    "admitted": true,
+    "diff": [],
+    "subkind": ""
+  },
+  "artifacts": {
+    "kspLog": true,
+    "kspLogTruncated": false,
+    "ran": true,
+    "renderManifest": false,
+    "screenshots": 5,
+    "screenshotsSkipped": 0,
+    "shotsDir": "2026-11-28_1930_P9-shroud-debris_shots"
+  },
+  "attempt": 1,
+  "attemptsWallSeconds": 267,
+  "collectLogs": {
+    "path": null,
+    "ran": false
+  },
+  "driver": {
+    "allExpectedMet": true,
+    "steps": [
+      {
+        "captured": {
+          "save": "refly-a-recorded",
+          "scene": "FLIGHT",
+          "ut": "701.35999999999876"
+        },
+        "cmd": "LoadGame",
+        "expect": "OK",
+        "id": "0001",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "idle": "true",
+          "stopped": "false",
+          "ut": "701.51999999999862"
+        },
+        "cmd": "StopRecording",
+        "expect": "OK",
+        "id": "0002",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "nothing": "true",
+          "ut": "701.55999999999858"
+        },
+        "cmd": "DiscardTree",
+        "expect": "OK",
+        "id": "0003",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "name": "autoRecordOnLaunch",
+          "ut": "701.57999999999856",
+          "value": "false"
+        },
+        "cmd": "SetSetting",
+        "expect": "OK",
+        "id": "0004",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "name": "ghostRenderTracing",
+          "ut": "701.61999999999853",
+          "value": "true"
+        },
+        "cmd": "SetSetting",
+        "expect": "OK",
+        "id": "0005",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "name": "verboseLogging",
+          "ut": "701.63999999999851",
+          "value": "true"
+        },
+        "cmd": "SetSetting",
+        "expect": "OK",
+        "id": "0006",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "anchorUt": "701.65999999999849",
+          "autoLoopIntervalSeconds": "30",
+          "cadenceSeconds": "21549.425183089825",
+          "compressedSpanSeconds": "1405.3538111218281",
+          "intervalSeconds": "10",
+          "loiterCutCount": "0",
+          "loiterCuts": "",
+          "loop": "true",
+          "mission": "Kerbal X With Probe",
+          "overlapCadenceSeconds": "21549.425183089825",
+          "phaseAnchorUt": "21582.365183089823",
+          "spanSeconds": "1405.3538111218281",
+          "spanStartUt": "32.93999999999955",
+          "tree": "47cea2fe7d9e4e9eb6a729a7e280cc41",
+          "unit": "sec",
+          "unitBuilt": "true",
+          "ut": "701.65999999999849"
+        },
+        "cmd": "MissionConfig",
+        "expect": "OK",
+        "id": "0007",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "mission": "Kerbal X With Probe",
+          "reachedUt": "21567.425183089825",
+          "relaunchUt": "21582.365183089823",
+          "tree": "47cea2fe7d9e4e9eb6a729a7e280cc41",
+          "ut": "21567.425183089825"
+        },
+        "cmd": "StartLoopPlayback",
+        "expect": "OK",
+        "id": "0008",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "delta": "19.919999999998254",
+          "maxRate": "1",
+          "target": "21587.365183089823",
+          "ut": "21587.145183090255"
+        },
+        "cmd": "WarpToUT",
+        "expect": "OK",
+        "id": "0009",
+        "met": true,
+        "substitutions": [
+          {
+            "arg": "ut",
+            "ref": "${slp.relaunchUt+5}",
+            "value": "21587.365183089823"
+          }
+        ],
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "index": "0",
+          "recId": "32ca55469ac1400da66fcebb3c791d65",
+          "ut": "21587.265183090258",
+          "watching": "true"
+        },
+        "cmd": "EnterWatchMode",
+        "expect": "OK",
+        "id": "0010",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "delta": "155.05999999956475",
+          "maxRate": "1",
+          "target": "21742.365183089823",
+          "ut": "21742.165183093639"
+        },
+        "cmd": "WarpToUT",
+        "expect": "OK",
+        "id": "0011",
+        "met": true,
+        "substitutions": [
+          {
+            "arg": "ut",
+            "ref": "${slp.relaunchUt+160}",
+            "value": "21742.365183089823"
+          }
+        ],
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "index": "9",
+          "recId": "rec_d4b696b61b544c1e8013073c611c8477",
+          "ut": "21742.325183093642",
+          "watching": "true"
+        },
+        "cmd": "EnterWatchMode",
+        "expect": "OK",
+        "id": "0012",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "bytes": "294940",
+          "label": "debris-t160",
+          "overwrote": "false",
+          "path": "Screenshots/debris-t160.png",
+          "superSize": "1",
+          "ut": "21742.425183093645"
+        },
+        "cmd": "CaptureScreenshot",
+        "expect": "OK",
+        "id": "0013",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "delta": "3.919999996178376",
+          "maxRate": "1",
+          "target": "21746.365183089823",
+          "ut": "21746.145183093726"
+        },
+        "cmd": "WarpToUT",
+        "expect": "OK",
+        "id": "0014",
+        "met": true,
+        "substitutions": [
+          {
+            "arg": "ut",
+            "ref": "${slp.relaunchUt+164}",
+            "value": "21746.365183089823"
+          }
+        ],
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "bytes": "318641",
+          "label": "debris-t164",
+          "overwrote": "false",
+          "path": "Screenshots/debris-t164.png",
+          "superSize": "1",
+          "ut": "21746.245183093728"
+        },
+        "cmd": "CaptureScreenshot",
+        "expect": "OK",
+        "id": "0015",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "delta": "6.079999996094557",
+          "maxRate": "1",
+          "target": "21752.365183089823",
+          "ut": "21752.165183093857"
+        },
+        "cmd": "WarpToUT",
+        "expect": "OK",
+        "id": "0016",
+        "met": true,
+        "substitutions": [
+          {
+            "arg": "ut",
+            "ref": "${slp.relaunchUt+170}",
+            "value": "21752.365183089823"
+          }
+        ],
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "bytes": "366441",
+          "label": "debris-t170",
+          "overwrote": "false",
+          "path": "Screenshots/debris-t170.png",
+          "superSize": "1",
+          "ut": "21752.345183093861"
+        },
+        "cmd": "CaptureScreenshot",
+        "expect": "OK",
+        "id": "0017",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "delta": "7.9999999959618435",
+          "maxRate": "1",
+          "target": "21760.365183089823",
+          "ut": "21760.165183094032"
+        },
+        "cmd": "WarpToUT",
+        "expect": "OK",
+        "id": "0018",
+        "met": true,
+        "substitutions": [
+          {
+            "arg": "ut",
+            "ref": "${slp.relaunchUt+178}",
+            "value": "21760.365183089823"
+          }
+        ],
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "bytes": "465221",
+          "label": "debris-t178",
+          "overwrote": "false",
+          "path": "Screenshots/debris-t178.png",
+          "superSize": "1",
+          "ut": "21760.425183094037"
+        },
+        "cmd": "CaptureScreenshot",
+        "expect": "OK",
+        "id": "0019",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "delta": "9.8999999957850378",
+          "maxRate": "1",
+          "target": "21770.365183089823",
+          "ut": "21770.16518309425"
+        },
+        "cmd": "WarpToUT",
+        "expect": "OK",
+        "id": "0020",
+        "met": true,
+        "substitutions": [
+          {
+            "arg": "ut",
+            "ref": "${slp.relaunchUt+188}",
+            "value": "21770.365183089823"
+          }
+        ],
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "bytes": "569955",
+          "label": "debris-t188",
+          "overwrote": "false",
+          "path": "Screenshots/debris-t188.png",
+          "superSize": "1",
+          "ut": "21770.305183094253"
+        },
+        "cmd": "CaptureScreenshot",
+        "expect": "OK",
+        "id": "0021",
+        "met": true,
+        "verdict": "OK"
+      },
+      {
+        "captured": {
+          "saved": "true",
+          "ut": "21770.345183094254"
+        },
+        "cmd": "FlushAndQuit",
+        "expect": "OK",
+        "id": "0022",
+        "met": true,
+        "verdict": "OK"
+      }
+    ]
+  },
+  "endedUtc": "2026-11-28T19:35:23Z",
+  "expectedFail": {
+    "bugId": "",
+    "matched": false
+  },
+  "instanceProfile": "stock-minimal",
+  "kspExit": {
+    "code": 0,
+    "killed": false
+  },
+  "missionWallSeconds": null,
+  "note": "",
+  "runId": "2026-11-28_1930_P9-shroud-debris",
+  "scenarioId": "P9-shroud-debris",
+  "schema": 1,
+  "snapshot": {
+    "bytes": 934919,
+    "files": 58,
+    "path": "2026-11-28_1930_P9-shroud-debris_save",
+    "ran": true,
+    "reason": "every-verdict-default verdict=PASS"
+  },
+  "startedUtc": "2026-11-28T19:30:55Z",
+  "subkind": "",
+  "tier": "operator",
+  "verdict": "PASS",
+  "verifiers": {
+    "analyzer": {
+      "failNonBaselined": 0,
+      "gating": true,
+      "red": 0,
+      "reportJson": "C:\\Users\\vlad3\\Documents\\Code\\Parsek\\automation\\stock-minimal\\saves\\refly-a-recorded\\analysis\\refly-a-recorded.analysis.json",
+      "reportTxt": "C:\\Users\\vlad3\\Documents\\Code\\Parsek\\automation\\stock-minimal\\saves\\refly-a-recorded\\analysis\\refly-a-recorded.analysis.txt",
+      "staleNonBaselined": 0,
+      "status": "PASS",
+      "subkind": "",
+      "topRule": null,
+      "triageOnly": false
+    },
+    "anomalySweep": {
+      "allowed": [],
+      "hitCounts": {},
+      "hits": [],
+      "status": "PASS",
+      "unlistedReasons": []
+    },
+    "batchComplete": {
+      "aggregateMissing": false,
+      "category": null,
+      "categoryCountMismatch": false,
+      "duplicateAggregate": false,
+      "expectedCategoryCount": null,
+      "expectedRuns": 1,
+      "failed": null,
+      "found": false,
+      "matchedRuns": 0,
+      "multi": false,
+      "perCategoryCount": 0,
+      "runsShort": false,
+      "status": "SKIPPED"
+    },
+    "driverValidity": {
+      "allExpectedMet": true,
+      "status": "PASS",
+      "subkind": ""
+    },
+    "expectations": {
+      "mismatches": [],
+      "observed": {
+        "recordings": {
+          "count": 10
+        }
+      },
+      "reserved": [],
+      "status": "PASS"
+    },
+    "ghostLifecycle": {
+      "armedBlocks": [],
+      "blocks": [],
+      "declared": null,
+      "gating": false,
+      "mismatches": [],
+      "observed": {
+        "ghostLifecycle": {
+          "aliveAtQuit": [
+            {
+              "rec": "rec_d4b6",
+              "recId": "rec_d4b696b61b544c1e8013073c611c8477",
+              "vessel": "Kerbal X With Probe"
+            },
+            {
+              "rec": "8da7c2c2",
+              "recId": "8da7c2c2a6d84505b4bc121fdb9f528f",
+              "vessel": "Kerbal X With Probe"
+            }
+          ],
+          "attitude": {
+            "afterUpdateLines": 22849,
+            "legacyLines": 0,
+            "maxRotDeg": 0.0,
+            "maxRotDegAt": {
+              "path": "non-loop",
+              "playbackUT": "33.100",
+              "rec": "32ca5546",
+              "rotRef": "surface"
+            },
+            "perRef": {
+              "body-fixed": {
+                "maxRotDeg": 0.0,
+                "maxRotDegAt": {
+                  "path": "non-loop",
+                  "playbackUT": "47.120",
+                  "rec": "11ac7fa8",
+                  "rotRef": "body-fixed"
+                },
+                "resolvedLines": 1716,
+                "sweepDeg": 179.92,
+                "sweepRec": "213962a5"
+              },
+              "checkpoint-orbit-ofr": {
+                "maxRotDeg": 0.0,
+                "maxRotDegAt": {
+                  "path": "overlap-primary",
+                  "playbackUT": "216.700",
+                  "rec": "8da7c2c2",
+                  "rotRef": "checkpoint-orbit-ofr"
+                },
+                "resolvedLines": 119,
+                "sweepDeg": 0.276,
+                "sweepRec": "8da7c2c2"
+              },
+              "points": {
+                "maxRotDeg": 0.0,
+                "maxRotDegAt": {
+                  "path": "non-loop",
+                  "playbackUT": "191.040",
+                  "rec": "32ca5546",
+                  "rotRef": "points"
+                },
+                "resolvedLines": 2,
+                "sweepDeg": 0.0,
+                "sweepRec": ""
+              },
+              "surface": {
+                "maxRotDeg": 0.0,
+                "maxRotDegAt": {
+                  "path": "non-loop",
+                  "playbackUT": "33.100",
+                  "rec": "32ca5546",
+                  "rotRef": "surface"
+                },
+                "resolvedLines": 21012,
+                "sweepDeg": 179.995,
+                "sweepRec": "fce975a9"
+              }
+            },
+            "resolvedLines": 22849,
+            "sweepDeg": 179.994,
+            "sweepRec": "rec_d4b6",
+            "unresolvedLines": 0,
+            "unresolvedRefs": {}
+          },
+          "cycleCensus": {},
+          "cycleLines": 0,
+          "cycleModes": {},
+          "cycleRecordings": 0,
+          "destroyLines": 7,
+          "destroyedReasons": {
+            "chain-loop unit member outside its window": 1,
+            "outside debris UT range in parent loop": 6
+          },
+          "destroyedRecordings": 7,
+          "malformed": 0,
+          "peakLive": 1,
+          "peakLiveFrame": 9111,
+          "peakLiveRecording": "32ca55469ac1400da66fcebb3c791d65",
+          "perVessel": {
+            "Kerbal X With Probe": {
+              "destroyLines": 1,
+              "spawnLines": 3,
+              "spawned": 3
+            },
+            "Kerbal X With Probe Debris": {
+              "destroyLines": 6,
+              "spawnLines": 6,
+              "spawned": 6
+            }
+          },
+          "spawnLines": 9,
+          "spawnReasons": {
+            "ghost-created": 9
+          },
+          "spawned": 9,
+          "spawnedRecordingIds": [
+            "32ca55469ac1400da66fcebb3c791d65",
+            "11ac7fa82e4a4d6e9f4b9217fe40af8f",
+            "1e89a803a31b48c5a4521533837db819",
+            "fce975a9bb2a492eb013db97f3fec11e",
+            "213962a5d9c04a47be88d2c0421231ff",
+            "06fc4d2c917549379d8a04f4125dae63",
+            "0fc1a8340b7849b7956b82e2541dfb07",
+            "rec_d4b696b61b544c1e8013073c611c8477",
+            "8da7c2c2a6d84505b4bc121fdb9f528f"
+          ],
+          "unbalanced": [],
+          "vessels": [
+            "Kerbal X With Probe",
+            "Kerbal X With Probe Debris"
+          ]
+        }
+      },
+      "parseError": "",
+      "parsed": true,
+      "reason": "",
+      "status": "REPORT"
+    },
+    "ledgerOracle": {
+      "reason": "no-ledger-block-declared",
+      "status": "SKIPPED"
+    },
+    "logValidate": {
+      "killedRunMode": false,
+      "recRulesSuppressed": true,
+      "status": "PASS"
+    },
+    "renderCompose": {
+      "armedBlocks": [],
+      "blocks": [],
+      "declared": null,
+      "findings": [],
+      "gating": false,
+      "mismatches": [],
+      "observed": {},
+      "parseError": "missing parsek-render-manifest.txt",
+      "parsed": null,
+      "reason": "",
+      "status": "REPORT",
+      "unevaluable": {}
+    },
+    "saveParse": {
+      "armedBlocks": [],
+      "armedMismatches": [],
+      "blocks": [],
+      "gating": false,
+      "mismatches": [],
+      "observed": {
+        "recordings": {
+          "points": {
+            "largest": 300,
+            "recordings": 10,
+            "smallest": 5,
+            "total": 1099,
+            "trivialRecordings": 0,
+            "unparsed": 0
+          },
+          "structure": {
+            "branchPoints": {
+              "JointBreak": 5
+            },
+            "committedTrees": 1,
+            "crewAboard": {
+              "Jebediah Kerman": 1
+            },
+            "duplicateRecordingIds": [],
+            "ghostChainNodes": 0,
+            "inFlightCopyTrees": 0,
+            "recordingNames": {
+              "Kerbal X With Probe": 4,
+              "Kerbal X With Probe Debris": 6
+            },
+            "recordings": 10,
+            "spaceObjectParts": {
+              "Ast. AVH-446": 1,
+              "Ast. FYZ-417": 1,
+              "Ast. LVF-325": 1,
+              "Ast. NBB-915": 1,
+              "Ast. YBG-113": 1
+            },
+            "spawnedVessels": 1,
+            "terminalStates": {
+              "Destroyed": 8,
+              "Orbiting": 1,
+              "SubOrbital": 1
+            },
+            "treeNodes": 1,
+            "trees": 1,
+            "vesselNames": {
+              "#autoLOC_501224": 1,
+              "Kerbal X With Probe": 1
+            }
+          }
+        },
+        "rewind": {
+          "rewindPointFiles": 0,
+          "rewindPoints": 0,
+          "rewindRetirements": 0,
+          "supersedeRows": 1,
+          "tombstones": 0,
+          "unlistedRewindPointFiles": 0
+        },
+        "routes": {
+          "codecRejects": 0,
+          "completedCycles": 0,
+          "connectionKinds": {},
+          "count": 0,
+          "destinationBodies": {},
+          "destinationVesselPids": [],
+          "dismissedCandidates": 0,
+          "dormant": 0,
+          "holdKinds": {},
+          "ids": [],
+          "originBodies": {},
+          "promptedCandidates": 0,
+          "skippedCycles": 0,
+          "sourceRefs": 0,
+          "statuses": {},
+          "stops": 0,
+          "unknownConnectionKinds": 0,
+          "unknownStatuses": 0,
+          "unparsed": 0
+        },
+        "stockLoad": {
+          "findings": 0,
+          "first": [],
+          "kinds": {}
+        }
+      },
+      "parseError": "",
+      "parsed": true,
+      "reason": "",
+      "scenarioFound": true,
+      "status": "REPORT"
+    },
+    "subprocessRetry": [],
+    "testResults": {
+      "batchFailed": null,
+      "failures": 0,
+      "status": "PASS"
+    },
+    "unityExceptions": {
+      "afterQuit": 0,
+      "afterQuitFrameless": 0,
+      "counts": {
+        "ArgumentException: GUILayout": 0,
+        "IndexOutOfRangeException": 0,
+        "MissingReferenceException": 0,
+        "NullReferenceException": 0
+      },
+      "gating": false,
+      "maxParsekFrames": null,
+      "maxParsekThrowSite": null,
+      "maxTotal": null,
+      "mismatches": [],
+      "parsekCaller": 0,
+      "parsekFrameSites": {},
+      "parsekFrames": 0,
+      "parsekThrowSite": 0,
+      "parsekThrowSiteSites": {},
+      "quitMarkerSeen": true,
+      "status": "REPORT",
+      "total": 0,
+      "uncountedExceptions": 1
+    }
+  },
+  "wallSeconds": 267
+}

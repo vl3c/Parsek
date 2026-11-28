@@ -1,0 +1,92 @@
+schema = 1
+id = "P9-shroud-debris"
+# LOCAL P9 check of PR #2880 (a parent-anchored lower stage borrows the engine shroud its
+# parent's part lent to its bottom-node carrier). Never merged. Hand-written from
+# P9-shroud-wl1 (itself a copy of the generated WL-1 watch lane).
+#
+# refly-a-recorded, "Kerbal X With Probe" (tree 47cea2fe...). The launch recording
+# 32ca5546 starts at UT 32.94, which is the loop relaunchUt. Staging is at +157.5 s:
+# the lower stage (root Decoupler.2 pid 3087746488, parent-anchored to 32ca5546) was
+# re-flown, so its played recording is rec_d4b696b6 (committed index 9, start UT 190.4);
+# the original lower stage d096297d is superseded-by-relation and never plays a ghost.
+# The upper stage continues as 8da7c2c2 (index 8) and is what watch mode chain-transfers
+# to when 32ca5546 ends at +158.1.
+#
+# The lane enters watch on the launch ghost at +5 (the proven WL-1 entry), then at +160
+# switches the watch to index 9 (a switch keeps the 50 m watch framing) and photographs
+# the lower stage up to +188. The camera pivot is the ghost's bounds centre; no seam verb
+# sets the flight camera distance or pitch in watch mode, so the framing is the watch
+# entry's own (50 m, pitch 12).
+# Run: python harness/run.py --id P9-shroud-debris   (or --hold to watch it live).
+tier = "operator"
+description = "LOCAL P9 shroud check: loop tree 47cea2fe7d9e4e9eb6a729a7e280cc41 on refly-a-recorded; after staging the watch moves to the lower-stage ghost (index 9, rec_d4b696b6) and photographs the decoupler end, which must carry the Poodle shroud it borrowed from its parent."
+instanceProfile = "stock-minimal"
+tags = ["watch-lane", "loop-playback", "screenshots", "liftoff", "flight-view"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[watch]
+scene = "liftoff"
+treeHandle = "first"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+160}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "EnterWatchMode", args = { index = "9" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "debris-t160" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+164}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "debris-t164" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+170}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "debris-t170" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+178}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "debris-t178" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+188}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "debris-t188" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied:",
+  "startloopplayback initiated:",
+  "enterwatchmode complete: index=9 recId=rec_d4b696b61b544c1e8013073c611c8477",
+  "Inherited shroud scan 'Kerbal X With Probe' rec=rec_d4b696b61b544c1e8013073c611c8477: parent 32ca55469ac1400da66fcebb3c791d65 ",
+  "Inherited shroud: ",
+  "lends shroud",
+  "lends shroud '[^']*' \\([1-9][0-9]* transform\\(s\\)\\) to carrier pid=3087746488 on 'Kerbal X With Probe' rec=rec_d4b696b61b544c1e8013073c611c8477",
+  "capturescreenshot ok label=debris-t188 bytes=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=backward-jump",
+  "enterwatchmode rejected reason=",
+  "capturescreenshot rejected reason=",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
