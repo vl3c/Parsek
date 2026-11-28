@@ -4,9 +4,9 @@ tier = "operator"
 # =====================================================================================
 # SPL-1: A GHOST SPLASHES WHEN IT COMES DOWN ON THE SEA (part parity P9 Y6).
 # AUTHORED 2026-11-28 on branch `p9-splash` (design `docs/dev/design-part-ghost-parity.md`
-# G.10, todo GHOST-NO-WATER-SPLASH). Flown once red (`2026-11-28_1642`, see THE CLOCK); the
-# re-flight is owed (tag `pending-flight`); every token below is cut from the C# formatters
-# (GhostSplashTests pins them).
+# G.10, todo GHOST-NO-WATER-SPLASH). LIVE-PROVEN 2026-11-28: `2026-11-28_1711` PASS (134 s, deployed
+# DLL 22defc84 from 5417efa21; 10 `Ghost splash: ` lines at ut 391.8-394.2, none in the warp window),
+# after the first flight `2026-11-28_1642` red (see THE CLOCK); tokens cut from the C# formatters.
 # =====================================================================================
 #
 # WHAT IT PROVES:
@@ -46,7 +46,7 @@ tier = "operator"
 # FIRST FLIGHT 2026-11-28 `2026-11-28_1642`: PARSEK-FAIL(expectations) on the forbidden warp
 # window, a Parsek defect, filed under todo GHOST-NO-WATER-SPLASH: the afloat row's copy
 # re-fired tiny splashes as its parts bobbed across the waterline (fixed by the re-arm
-# hysteresis, G.10.8 item 10). Owed: the re-flight.
+# hysteresis, G.10.8 item 10). Re-flown green `2026-11-28_1711`.
 #
 # PRE-REGISTERED READINGS (check these first if the first flight reds):
 #   - no `Ghost splash info built` line: the ghost never came below 1000 m over an ocean body
@@ -73,7 +73,7 @@ tier = "operator"
 description = "Ghost water splash (part parity P9 Y6, todo GHOST-NO-WATER-SPLASH): on air-circuit-recorded the Mallard's circuit is looped at 120 s as in WRC-1 and launch 0 is watched; its copy of the descending row splashes at the sea at 1x through FXMonger.Splash (the cache built from the prefab drag cubes, the firing line at the row's end), and launch 1's copy crossing the same sea under rails warp (5x or 10x) draws none (owner default Q3a)."
 instanceProfile = "stock-minimal"
 tags = ["SPL", "SPL-1", "part-parity", "ghost-fx", "water-splash", "loop-playback", "mission-loop",
-        "watch-mode", "kerbin", "sandbox", "recorded-fixture", "pending-flight"]
+        "watch-mode", "kerbin", "sandbox", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/air-circuit-recorded"
