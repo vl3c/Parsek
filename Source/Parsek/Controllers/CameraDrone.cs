@@ -622,5 +622,64 @@ namespace Parsek
                 ParsekLog.Error(Tag, "drone Die threw " + ex.GetType().Name + ": " + ex.Message);
             }
         }
+
+        // ------------------------------------------------------------------ leak checks
+
+        /// <summary>
+        /// One line on whether a camera drone is in the flight's vessel list: after the teardown
+        /// (the identity still names the destroyed drone's pid) and at every flight-ready (the
+        /// identity is cleared on load, so only the name signature matches). Clean is Info at
+        /// the teardown and Verbose at a flight load; a drone found is a Warn (design 7.2, 9).
+        /// </summary>
+        internal static void LogDronesLeft(string context, uint dronePid)
+        {
+            int vessels;
+            int found;
+            string detail;
+            try
+            {
+                found = CountDronesInFlightCore(dronePid, out vessels, out detail);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, string.Format(ic, "{0} drone check read failed: {1}: {2}",
+                    context ?? "(none)", ex.GetType().Name, ex.Message));
+                return;
+            }
+            string line = FarWatchReturnChecks.FormatDroneCheckLine(context, found, vessels, detail);
+            if (found > 0)
+                ParsekLog.Warn(Tag, line);
+            else if (string.Equals(context, FarWatchReturnChecks.DroneCheckTeardown, StringComparison.Ordinal))
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Verbose(Tag, line);
+        }
+
+        // A ghost map vessel never carries the drone's name, so no ghost guard is needed here.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int CountDronesInFlightCore(uint dronePid, out int vessels, out string detail)
+        {
+            detail = null;
+            List<Vessel> list = FlightGlobals.Vessels;
+            vessels = list != null ? list.Count : 0;
+            if (list == null)
+                return 0;
+            int found = 0;
+            var parts = new List<string>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                Vessel v = list[i];
+                if (ReferenceEquals(v, null))
+                    continue;
+                if (!FarWatchReturnChecks.IsLeftDrone(v.vesselName, v.vesselType, v.persistentId, dronePid))
+                    continue;
+                found++;
+                if (parts.Count < 8)
+                    parts.Add(string.Format(ic, "pid={0} sit={1} state={2}", v.persistentId, v.situation, v.state));
+            }
+            if (parts.Count > 0)
+                detail = string.Join("; ", parts.ToArray());
+            return found;
+        }
     }
 }

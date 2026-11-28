@@ -1,0 +1,127 @@
+schema = 1
+id = "FW-8-far-watch-follow-save-reload"
+# =====================================================================================
+# FAR WATCH: THE SCENE AROUND THE GHOST AFTER THE TAKEOVER, AND A SAVE WRITTEN THERE
+# LOADED BACK ONTO THE SHIP AT ITS OWN SPOT.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-reload`, from `far-watch-step3`; design
+# `docs/dev/design-far-watch.md` 9.5 and 17.4). NEVER FLOWN (tag `pending-flight`).
+# Owner request: "make sure everything works fine when reloading the scene (at a distance
+# around the ghost after switching ...)".
+#
+# HOST AND GEOMETRY: WL-1-liftoff-kerbin's, verbatim up to its EnterWatchMode.
+# `refly-a-recorded`: the Jumping Flea (pid 2905720181) PRELAUNCH on the KSC pad is the
+# ship; tree 47cea2fe7d9e4e9eb6a729a7e280cc41 ("Kerbal X With Probe") looped, the near
+# watch entered 5 s after the relaunch. The ascent leaves the pad: its distance from the
+# pad crosses 290 km about 212 s after the relaunch (read from the committed recordings'
+# points, mission UT ~244.7 with relaunchUt mapping to mission UT 32.94), so the near
+# watch's takeover (design 8.4, `CheckTakeover`) starts the far watch with no seam start:
+# the camera drone is built beside the pad, takes focus and follows the ghost, and PQS and
+# the floating origin rebuild around a drone 290 km out while the ship stays packed on
+# the pad (design 6.3, 7.1).
+#
+# WHAT IT PROVES:
+#   1. The takeover path: `takeover requested`, HandoverOut -> Following, with the ship's
+#      camera saved from the near watch's watch-entry values (source=WatchEntry).
+#   2. A residual save written while following 290+ km out (seam `SaveGame fw8-follow`,
+#      the one save H7 allows) goes through the strip: drone removed, the active index
+#      re-derived by the ship's guid.
+#   3. The seam `LoadGame` is refused while the watch runs (expect REJECTED,
+#      `far-watch-active`).
+#   4. After `FarWatch stop`, the load of `fw8-follow` comes back into FLIGHT focused on
+#      the ship by pid, and the flight-ready drone check finds no drone in the loaded game.
+#
+# NOT COVERED: the hand-back's settle and the save after it (FW-9, same host); a player
+# `]` (the seam has no key; `op=stop` takes the same RequestEnd -> HandoverBack path with
+# reason SeamStop instead of PlayerStop); saveParse facets of the named save (saveparse
+# reads persistent.sfs only, as FW-1 notes).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: WL-1's setup prefix verbatim; WL-1 itself is a picture lane and stays as is.
+#   2 no idle waits: every game-time wait is an explicit-UT WarpToUT from the relaunch.
+#   3 minimal dwells: the 10x leg ends 32 s before the estimated takeover and the 1x leg
+#     48 s after it, a margin for the estimate (the takeover UT is computed, not
+#     measured); tighten both after the first flight reads `takeover requested ... ut=`.
+#   4/5 not applicable (no burn, no coast mission).
+#   6 fail fast: retry "none"; if the takeover never happens the expected-REJECTED
+#     LoadGame answers OK and the run stops there.
+#   7 tight windows: no counts pinned until measured.
+#   8 tier: operator until measured.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch reload on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km by the camera drone, a residual seam save is written while following, the seam LoadGame is refused during the watch, and after the stop the save loads back into FLIGHT on the Jumping Flea at the pad with no camera drone in the loaded game. Never flown (tag pending-flight)."
+instanceProfile = "stock-minimal"
+tags = ["FW-8", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
+  # The ascent to about 160 km from the pad, warped (the ship on the pad allows rails warp).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+180}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 290 km crossing (about relaunchUt+212): the takeover happens inside this leg.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  # The one save H7 allows during a far watch, written 290+ km from the ship.
+  { cmd = "SaveGame", args = { name = "fw8-follow" }, expect = "OK", budget = 120 },
+  # Every load is blocked while the watch runs (design 9.5).
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fw8-follow" }, expect = "REJECTED", budget = 60 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fw8-follow" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=[0-9a-f]{32} distToShipKm=[0-9.]+",
+  "\\[CameraFollow\\] far-watch saved the ship's camera source=WatchEntry ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch status state=Following ",
+  # The residual save while following: the drone stripped, the ship found by guid.
+  "(?s)\\[CameraDrone\\] activeVesselIdx -?[0-9]+ -> [0-9]+ ghostsStripped=[0-9]+ droneStripped=True targetByGuid=True [^\\r\\n]*\\r?\\n.*?savegame name=fw8-follow folder=\\S+ saved=true",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  # The load of fw8-follow: FLIGHT focused on the ship, no drone in the loaded game.
+  "(?s)savegame name=fw8-follow folder=\\S+ saved=true.*?Flight ready focus: pid=2905720181 .*?\\[CameraDrone\\] loaded-game drone check drones=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

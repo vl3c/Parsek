@@ -100,6 +100,15 @@ namespace Parsek
         private int terrainReadyTicks;
         private int teardownTicks;
 
+        // The landed ship's spot at the hand-over out and the settle check after the hand-back
+        // (7.2 step 6): stepped from Tick while Idle, outliving the watch by about a second.
+        private readonly FarWatchShipSettleWatch settleWatch = new FarWatchShipSettleWatch();
+        private bool shipSpotCaptured;
+        private CelestialBody shipSpotBody;
+        private double shipSpotLat, shipSpotLon, shipSpotAlt;
+        private Vessel settleShip;
+        private uint settleShipPid;
+
         // Per-tick batch counters, one summary every TickSummaryIntervalSeconds.
         private int winTicks, winWrites, winSkips, winFloorClamps, winHoldRenewals;
         private double winMaxDev;
@@ -581,6 +590,17 @@ namespace Parsek
 
         private void ResetPerWatchState()
         {
+            if (settleWatch.Armed)
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "ship settle check dropped: a new far watch started shipPid={0} ticks={1}",
+                    settleShipPid, settleWatch.Ticks));
+                settleWatch.Disarm();
+            }
+            settleShip = null;
+            settleShipPid = 0;
+            shipSpotCaptured = false;
+            shipSpotBody = null;
             shipLostScreenPending = false;
             drone = null;
             destroyingDrone = false;
@@ -724,6 +744,7 @@ namespace Parsek
             SetInputLock();
             host.DisarmPostSwitchAutoRecordForFarWatch();
             SaveShipCamera();
+            CaptureShipSpot();
 
             if (!drone.loaded)
             {
@@ -806,7 +827,7 @@ namespace Parsek
                 return;
             Transition(FarWatchTrigger.HandbackSwitched, endReason);
             RestoreShipCamera();
-            teardownWaitTerrain = ship.LandedOrSplashed;
+            teardownWaitTerrain = FarWatchReturnChecks.TeardownWaitsForTerrain(ship.Landed, ship.Splashed);
             terrainReadyTicks = 0;
             teardownTicks = 0;
             DestroyDrone("hand-back");
@@ -851,7 +872,10 @@ namespace Parsek
         internal void Tick()
         {
             if (!IsRunning)
+            {
+                TickShipSettle();
                 return;
+            }
             winTicks++;
             OrbitPhysicsManager.HoldVesselUnpack(2);
             winHoldRenewals++;
@@ -938,11 +962,84 @@ namespace Parsek
             RemoveInputLock();
             RestartAutosave();
             Transition(FarWatchTrigger.TeardownComplete, endReason);
+            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckTeardown, CameraDroneIdentity.DronePid);
             CameraDroneIdentity.Clear("teardown");
             FarWatchAwardScope.Clear();
             ParsekLog.Info(DroneTag, string.Format(ic, "hold released after {0} ticks (terrainWait={1})",
                 teardownTicks, teardownWaitTerrain));
+            ArmShipSettle();
             ClearRefs();
+        }
+
+        /// <summary>
+        /// The landed ship's surface spot at the hand-over out, read back by the settle check
+        /// once the ship unpacks after the hand-back (7.2 step 6).
+        /// </summary>
+        private void CaptureShipSpot()
+        {
+            shipSpotCaptured = false;
+            shipSpotBody = null;
+            if (ship == null || ship.mainBody == null)
+                return;
+            if (!FarWatchReturnChecks.ShouldCheckSettle(ship.Landed, ship.Splashed))
+            {
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "ship spot not captured: no settle check for this ship shipPid={0} landed={1} splashed={2} sit={3}",
+                    ship.persistentId, ship.Landed, ship.Splashed, ship.situation));
+                return;
+            }
+            shipSpotBody = ship.mainBody;
+            shipSpotLat = ship.latitude;
+            shipSpotLon = ship.longitude;
+            shipSpotAlt = ship.altitude;
+            shipSpotCaptured = true;
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "ship spot captured shipPid={0} body={1} lat={2} lon={3} alt={4}",
+                ship.persistentId, shipSpotBody.bodyName, shipSpotLat.ToString("F6", ic),
+                shipSpotLon.ToString("F6", ic), shipSpotAlt.ToString("F2", ic)));
+        }
+
+        /// <summary>The hand-back reached Idle with the ship active: watch it settle (landed ships only).</summary>
+        private void ArmShipSettle()
+        {
+            if (!shipSpotCaptured || ship == null)
+                return;
+            settleShip = ship;
+            settleShipPid = ship.persistentId;
+            settleWatch.Arm();
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "ship settle check armed shipPid={0} packed={1}", settleShipPid, ship.packed));
+        }
+
+        /// <summary>One physics tick of the settle check while Idle; logs the verdict once.</summary>
+        private void TickShipSettle()
+        {
+            if (!settleWatch.Armed)
+                return;
+            Vessel s = settleShip;
+            bool alive = IsVesselAliveCore(s);
+            bool packed = alive && s.packed;
+            double drift = double.NaN;
+            double speed = double.NaN;
+            if (alive && !packed && s.mainBody == shipSpotBody && shipSpotBody != null)
+            {
+                drift = FarWatchReturnChecks.SurfaceDriftMeters(shipSpotLat, shipSpotLon, shipSpotAlt,
+                    s.latitude, s.longitude, s.altitude, shipSpotBody.Radius);
+                speed = s.srfSpeed;
+            }
+            FarWatchShipSettle? verdict = settleWatch.Step(alive, packed, drift, speed);
+            if (verdict == null)
+                return;
+            string line = FarWatchReturnChecks.FormatSettleLine(verdict.Value, settleShipPid,
+                alive ? s.situation.ToString() : null, drift, speed, settleWatch.MaxSrfSpeed,
+                settleWatch.Ticks, settleWatch.TicksAfterUnpack);
+            if (verdict.Value == FarWatchShipSettle.Settled)
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Warn(Tag, line);
+            settleShip = null;
+            shipSpotCaptured = false;
+            shipSpotBody = null;
         }
 
         private void TickFollow()
@@ -1469,7 +1566,7 @@ namespace Parsek
                 {
                     Transition(FarWatchTrigger.AbortToTeardown, endReason);
                     RestoreShipCamera();
-                    teardownWaitTerrain = ship.LandedOrSplashed;
+                    teardownWaitTerrain = FarWatchReturnChecks.TeardownWaitsForTerrain(ship.Landed, ship.Splashed);
                     terrainReadyTicks = 0;
                     teardownTicks = 0;
                     return;
@@ -1590,20 +1687,39 @@ namespace Parsek
                 || mode == FlightCamera.Modes.ORBITAL || mode == FlightCamera.Modes.CHASE;
         }
 
+        /// <summary>
+        /// The ship's own camera values for the hand-back (7.1 step 2): the near watch's
+        /// watch-entry values when it captured them on the ship, else the live camera while it
+        /// still targets the ship (a direct far start), else none (the hand-back only retargets).
+        /// </summary>
         private void SaveShipCamera()
         {
             if (shipCameraSaved) return;
-            if (host.TryGetWatchSavedCameraForFarWatch(out Vessel v, out float dist, out float pitchDeg, out float hdgDeg)
-                && v == ship)
+            bool watchEntry = host.TryGetWatchSavedCameraForFarWatch(out Vessel v, out float dist, out float pitchDeg, out float hdgDeg)
+                && v == ship;
+            FlightCamera cam = FlightCamera.fetch;
+            bool liveOnShip = !watchEntry && cam != null && ship != null
+                && cam.targetMode == FlightCamera.TargetMode.Vessel && cam.vesselTarget == ship;
+            FarWatchShipCameraSource source = FarWatchReturnChecks.ChooseShipCameraSource(watchEntry, liveOnShip);
+            if (source == FarWatchShipCameraSource.LiveCamera)
             {
-                shipCameraDistance = dist;
-                shipCameraPitchDeg = pitchDeg;
-                shipCameraHeadingDeg = hdgDeg;
-                shipCameraSaved = true;
-                ParsekLog.Verbose(CameraTag, string.Format(ic,
-                    "far-watch saved the ship's watch-entry camera dist={0} pitchDeg={1} hdgDeg={2}",
-                    dist.ToString("F1", ic), pitchDeg.ToString("F1", ic), hdgDeg.ToString("F1", ic)));
+                dist = cam.Distance;
+                pitchDeg = cam.camPitch * Mathf.Rad2Deg;
+                hdgDeg = cam.camHdg * Mathf.Rad2Deg;
             }
+            if (source == FarWatchShipCameraSource.None)
+            {
+                ParsekLog.Verbose(CameraTag, string.Format(ic,
+                    "far-watch saved no ship camera source=None shipPid={0}", ship != null ? ship.persistentId : 0u));
+                return;
+            }
+            shipCameraDistance = dist;
+            shipCameraPitchDeg = pitchDeg;
+            shipCameraHeadingDeg = hdgDeg;
+            shipCameraSaved = true;
+            ParsekLog.Verbose(CameraTag, string.Format(ic,
+                "far-watch saved the ship's camera source={0} dist={1} pitchDeg={2} hdgDeg={3}",
+                source, dist.ToString("F1", ic), pitchDeg.ToString("F1", ic), hdgDeg.ToString("F1", ic)));
         }
 
         /// <summary>Hand-back: the watch-entry values go back onto the ship they were captured on (7.2 step 5).</summary>
