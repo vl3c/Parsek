@@ -4809,8 +4809,12 @@ Y1 replaces the sparks and the shell with stock's own effect, driven by the ghos
      the fairing at that UT. Logged once per transition (`Jettison shroud of '<part>' pid=
      carried off: carrier= carrierPart=`). A shroud re-parented onto a part still on the vessel
      stays shown. Recordings made before the fix keep the fairing on the ghost.
-  - Not fixed: the decoupler's debris ghost does not show the fairing it carried away (it is part
-     of the shield's model, not the decoupler's snapshot). Small, out of Y1's scope.
+  - Not fixed in Y1: the decoupler's debris ghost did not show the fairing it carried away (it is
+     part of the shield's model, not the decoupler's snapshot). Fixed later at playback (todo
+     GHOST-DEBRIS-LACKS-CARRIED-FAIRING): a parent-anchored ghost reads its parent's snapshot and
+     draws each shroud whose owner is off the ghost and whose bottom-node carrier is on it, under
+     the carrier's ghost part at the owner's pose in the carrier's frame
+     (`GhostVisualBuilder.PlanInheritedShroudLends`).
   - Review follow-ups in the same change: the three per-frame log lines pass their values in a
      struct to a non-capturing lambda under a cached key (`VerboseRateLimitedComposed<TState>`,
      the per-ghost keys composed once per recording index on the ghost's `ReentryFxInfo`), so a
