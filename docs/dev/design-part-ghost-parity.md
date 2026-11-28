@@ -2618,16 +2618,24 @@ Per route (event, start), FX view and layer:
 | Measure | Definition | Views | Fail (starting guess) | Warn |
 | --- | --- | --- | --- | --- |
 | presence | core px on each side; `fx-missing` / `fx-extra` when one side has at least `FxPresenceMinPx` = 64 and the other 0 | all | either | - |
-| origin | where the envelope starts along the axis, minus the nozzle point | side, far | more than max(4 px, 10 % of the real length) | half that |
-| lateral offset | distance of the core centroid from the axis line, ghost minus real | side, far | more than max(4 px, 5 % of the real length) | half that |
-| length | envelope extent along the axis from its origin | side, far | differs by more than 25 % of the real | 12.5 % |
-| width | largest envelope extent across the axis | side, far | 30 % | 15 % |
-| direction | angle between the axis and the line through the centroids of the core's upstream and downstream halves, ghost minus real (F1b as built; the rev 2 wording was the origin-to-core-centroid line) | side, far | 10 deg | 5 deg |
-| cross-section | core area ratio ghost / real, and the core centroid's offset from the nozzle point over the nozzle box diameter | bottom (the axis view: the axis projects to a point, so length, width and direction are not defined there) | area outside [0.6, 1.6]; offset over 0.1 | area outside [0.8, 1.25] |
-| colour | chromaticity distance of the core's mean colour; L1 distance of the hue histograms over the envelope; both over unsaturated pixels only (no channel at 255, E0 U4) | all | 0.06; 0.5 | a quarter of each |
+| origin | where the envelope starts along the axis, minus the nozzle point | side, far | more than max(4 px, 10 % of the real length) | three quarters of that |
+| lateral offset | distance of the core centroid from the axis line, ghost minus real | side, far | more than max(4 px, 5 % of the real length) | three quarters of that |
+| length | envelope extent along the axis from its origin | side, far | differs by more than 25 % of the real | 18.75 % |
+| width | largest envelope extent across the axis | side, far | 30 % | 22.5 % |
+| direction | angle between the axis and the line through the centroids of the core's upstream and downstream halves, ghost minus real (F1b as built; the rev 2 wording was the origin-to-core-centroid line) | side, far | 10 deg | 7.5 deg |
+| cross-section | core area ratio ghost / real, and the core centroid's offset from the nozzle point over the nozzle box diameter | bottom (the axis view: the axis projects to a point, so length, width and direction are not defined there) | area outside [0.6, 1.6]; offset over 0.1 | area outside [0.7, 1.4] |
+| colour | chromaticity distance of the core's mean colour; L1 distance of the hue histograms over the envelope; both over unsaturated pixels only (no channel at 255, E0 U4) | all | 0.06; 0.5 | half of each |
 | brightness | mean luminance ratio ghost / real over the core's unsaturated pixels, beside each side's saturated share | all | - | outside [0.5, 2.0] |
 | smoke | `smoke` layer core px on each side (`smoke-missing` / `smoke-extra` at `SmokeMinPx` = 256); an additive trail is judged in the flame layer | all | either | - |
-| core IoU | of the two cores | all | - | under 0.5 (sorting) |
+| core IoU | of the two cores | all | - | under 0.35 (sorting) |
+
+Warn lines (owner ruling 2026-11-28). The Warn column's geometric lines sat at half their fail
+lines, colour at a quarter and core IoU at 0.5, which held about 22 of PP-7's 128 cases yellow on
+differences the owner judged minor. They now sit at three quarters (origin, lateral, length, width,
+direction), [0.7, 1.4] for area, half for colour (bursts too) and 0.35 for IoU. The fail lines,
+the bands and the gate do not move. Re-judged offline, clean runs `2026-11-27_2025` / `_2042` go
+from 23 / 22 warn to 10 / 10, every remaining one a split-half-capped fail or a value at 0.5 to
+0.99 of its fail line, and mutation run `2026-11-27_2100` keeps its 12 reds.
 
 Weak cores (F6, 2026-11-23). Where neither side's core reaches `PresenceMinPx` (64), on either
 layer, only presence is judged: origin, length and width read the envelope, and the envelope of a
@@ -4833,7 +4841,8 @@ driver is `Source/Parsek/TestCommands/PartParityBurstDriver.cs` (the burst wave)
   each part config) with `PartParityBurstPlan.ExclusionApplies` (family of the run's words, in its
   context). Its wave kinds are `p9:burst` (one case per wave) and `p9:dust` (up to four), a control
   getting its kind from its id even with no subject (`ControlWaveKind`); the admission is
-  `PartParityBurstPlan.AdmitWave` (worst wave 60 s burst, 150 s dust). `PartParitySweepRunner`
+  `PartParityBurstPlan.AdmitWave` (worst wave 60 s burst, 180 s dust: 150 s before the spool-aware
+  ignition of the first live run's fixes). `PartParitySweepRunner`
   dispatches a `p9:burst` wave to `RunWave` and a `p9:dust` wave to `RunDustWave`; P8's
   `PartParityFxDriver.RunWave` and the air context's flow are not used (the air admission's pad
   check is, through `DecideAdmission`). A burst or dust control is judged by
@@ -4843,7 +4852,7 @@ driver is `Source/Parsek/TestCommands/PartParityBurstDriver.cs` (the burst wave)
   ghost 20 m east of its real slot (`BurstGhostSeparationM`), every real vessel held still by
   `PartParityFxHold.AttachAtSlot`, settled 1.5 s, then every trial triggered in one frame
   (`TriggerAll`, after Update so FXMonger's LateUpdate reads the queue). Real side: `explode` is
-  `Part.explode()`, `vessel-explode` every stacked part's `explode()` (stack of 1, 2, 3 or 6 tanks
+  `Part.explode()`, `vessel-explode` every stacked part's `explode()`, root first (stack of 1, 2, 3 or 6 tanks
   along their stack nodes), the `burst-custom` stand-ins have no vessel (`FXMonger.Explode(null,
   slot, potential)` for the real side, Parsek's `SpawnFallbackExplosionFx` / `SpawnPartPuffFx` for
   the ghost: the fallback is production's custom route since the kept stock copy, so the case
@@ -4907,6 +4916,240 @@ driver is `Source/Parsek/TestCommands/PartParityBurstDriver.cs` (the burst wave)
   9. Frame time and memory with 18 renders per frame (`[PartParity] memory` lines).
   10. Every control reads ok, and after teardown no trial vessel, ghost, hold or effect is left.
 - No CHANGELOG entry (test tooling only); no todo entry.
+- First live run (2026-11-28, `2026-11-28_1119`, throwaway lane `P9-burst-dust` on main 068c715c7,
+  evidence on branch `p9-y-flights`, `docs/dev/research/p9-y-flights/before/`) and the fixes
+  (branch `p9-x4-fix`):
+  1. Every burst case (47 of 47) logged `trigger: NullReferenceException` and then
+     `burst-not-triggered` (realTagged 0, no ghost event; the trial vessels survived to the
+     release). Cause: `TriggerAll` subscribed the STATIC `OnPartDie` / `OnJointBreak` to
+     `GameEvents.onPartDie` / `onPartJointBreak`; stock's `EventData.Add` builds an
+     `EvtDelegate` whose constructor runs `evt.Target.GetType().Name` (decompiled 1.12.5), so a
+     static handler throws inside `Add`, before the first trial's trigger and outside its
+     per-trial catch. No unit test reaches `TriggerAll` (it needs live vessels). Fix: the handlers
+     are instance methods of a `TriggerListener`; the new assembly-wide IL gate
+     `GameEventStaticHandlerIlGateTests` reds on any Parsek method that builds a stock
+     `OnEvent` delegate over a static method (`ldnull; ldftn static; newobj OnEvent`), the fourth
+     time this trap shipped. `PartParitySweepRunner.Guard` now also logs a case's first exception
+     whole (`<stage> exception stack: <type, message, stack>`, once per case), and the per-trial
+     trigger catches log the exception text with its stack.
+  2. Dust: 54 cases ok, 9 `state-timeout: engine not lit 5 s after the press` (the air-breathers
+     JetEngine, miniJetEngine, turboFanSize2, all three slots) and 27 `dust-no-stock-hit` (every
+     water slot). The jets spool (`useEngineResponseTime`: stock closes `currentThrottle` on the
+     request by `Lerp(current, requested, engineAccelerationSpeed * dt)`), so they were lit but
+     under the 0.5 throttle check at 5 s (turboFanEngine scraped through at 0.500, its ghost built
+     at half throttle). Fix: the dust ignition reuses P8's plume recipe: lit when the recorder's
+     ignition predicate holds and `currentThrottle` is within 0.01 of the request
+     (`PartParityBurstPlan.DustEngineLit`), with P8's spool press timeout for a spooling engine
+     (`DustIgnitionTimeoutFor`: 45 s, longer for a slow spool, capped at 120 s; 5 s otherwise); a
+     timeout's detail names the throttle, request, ignition, flameout, thrust and spool rate, and
+     the lit line logs the time it took. The dust wave's worst case in the time box rises from 150 s
+     to 180 s (the 120 s spool cap plus a minute).
+  4. The real side of a `vessel-explode` trial exploded its parts last to first while the ghost
+     explodes root first; FXMonger keeps a merged blast's first power and pulls its position
+     toward later blasts, so for x6 the two merged blasts landed up to about 5.7 m apart. The real
+     side now explodes root first, in the vessel's (and its snapshot's) PART order.
+  3. The water no-hit was a driver read bug, not stock: over an ocean stock's physics raycast
+     finds nothing and `ModuleSurfaceFX.Update` takes its ocean branch, which sets
+     `hit = Water`, `distance` (altitude over the cosine) and `point` while its private
+     `raycastHit` stays false; the driver required `raycastHit`, so it read stock's water dust
+     (distance 12.0 m, `ScaledFX` 0.19 in the sidecars) as a miss. Fix: a sample is a hit when
+     stock's own `hit` is not `None` (`PartParityBurstPlan.DustSampleHit`).
+
+Y4 as built (2026-11-28, branch `p9-y4`, no flight; C# compiled and unit-tested, never run in KSP;
+G.8 item 4, todo GHOST-DECOUPLE-PUFF-NOT-STOCK).
+- The stock rule (decompiled 1.12.5). `ModuleDecouple.OnDecouple` calls `fx.Burst()` on its FX
+  group (`fxGroupName`, default `decouple`) and then decouples the part on its explosive node
+  (`explosiveNodeID`, default `top`; `srf` is the surface attach node): `part.decouple()` when that
+  part is its parent, `attachedPart.decouple()` when it is a child; an omni decoupler decouples
+  every child and then itself. `ModuleAnchoredDecoupler` bursts only with a part on its explosive
+  node and has no omni branch. `isDecoupled` is set after the decouple. A joint that breaks with no
+  decoupler (a structural failure, a part pulled off) draws nothing. `FXGroup.Burst` is `Play()` on
+  each `fxEmittersNewSystem` system plus a `PlayOneShot` of its sound.
+- The signal: nothing new is recorded. A recorded `Decoupled` event names the joint child
+  (`FlightRecorder.BuildDecoupledPartEvent`), and the ghost's own vessel snapshot holds the rest.
+  `GhostDecoupleTopology` (`Source/Parsek/Ghost/GhostDecoupleBurst.cs`) parses it once per ghost,
+  lazily (`GhostPlaybackState.EnsureDecoupleTopology`, set by `SetDecoupleSnapshot` at each of the
+  three ghost builds: the flight engine, the KSC scene and the co-orbital rig): per part its name,
+  parent, `attN` / `srfN` lines and each module's `isDecoupled`. The decoupler facts (module index
+  and name, explosive node, omni, FX group) are read from the part PREFAB
+  (`GhostVisualBuilder.ReadPrefabDecouplerModules`, `ModuleDecouplerBase`, omni false for an
+  anchored decoupler). `ResolveFiredDecoupler` tries the child side, then the parent side: a side
+  fired when it has a decoupler module not already decoupled in the snapshot that is omni or has
+  the other part of the joint on its explosive node. Why not a recorded field: it would need a
+  generation-neutral additive key, a fallback for every recording made before it, and it would say
+  no more than stock's own rule over the snapshot does. Reasons logged when nothing fires:
+  `plain-joint-break`, `decoupler-faces-elsewhere`, `decoupler-already-fired`, `no-snapshot`,
+  `part-not-in-snapshot`.
+- What plays. `GhostVisualBuilder.SpawnDecoupleBurstFx` copies each emitter of the prefab's group
+  (skipping one on the part root, which would copy the part) at its own pose on the ghost
+  decoupler part, at the prefab emitter's world scale, under an unparented `GhostDecoupleBurstFx`
+  root; strips KSP's controllers (`StripKspFxControllers`); mutes any AudioSource; `Clear` and
+  `Play` once; attaches `GhostWorldSpaceEmitter.AttachOwn` so the cloud stays in the air it was made
+  in; destroys the root after the longest `duration + startLifetime + 0.5 s` (1 to 10 s). On stock
+  decouplers that is `fx_gasBurst_white`. A missing prefab, group or emitter logs the reason and
+  draws nothing. The burst runs before `HidePartSubtree` (the decoupler may be the joint child) and
+  only with transient effects allowed and no high warp (`ShouldSuppressVisualFx`). One burst per
+  decoupler per (UT, frame) (`IsRepeatBurst`), so an omni separator's several joints burst once; a
+  loop replay in a later frame bursts again. Every decision is one Verbose `DecoupleFx` line:
+  `Decoupler fired: ... burst=played|none (<reason>)`, `Joint break draws nothing: ... reason=`,
+  `Decouple burst already drawn this frame`, `Decouple burst skipped` (decoupler hidden or not on
+  the ghost), and `Decouple burst played: ... emitters= lifetime=`.
+- The smoke-and-sparks part puff (`SpawnPartPuffAtPart`) is no longer called for a joint break; it
+  stays only as the destroyed-part fallback (Y2's to replace). The X4 `burst-custom` stand-in still
+  calls `SpawnPartPuffFx` directly. The X4 `decouple` cases' ghost objects are now tagged
+  `GhostTransientFxKind.DecoupleBurst` (a fifth `GhostTransientFxRecord.Note` site), and the
+  `joint-break` cases' ghosts draw nothing.
+- Tests: xUnit `GhostDecoupleBurstTests` (topology reads, every rule branch both ways: stack child,
+  parent's bottom node, radial `srf`, omni, already fired, root decoupler, plain break, missing
+  snapshot or part; the repeat rule; the lifetime clamp; the state cache);
+  `PartParityGhostSeamTests`: the own-effects cell counts five Note sites, and
+  `ADecoupledEvent_PlaysTheDecouplersStockBurst_NeverThePartPuff` pins that the Decoupled arm calls
+  the burst before the hide and never a puff; `PartEventApplyCharacterizationTests`' every-family
+  golden re-pinned (`E057C172E64D18AD`, 437 lines: one `Joint break draws nothing ... no-snapshot`
+  line on the transient Decoupled arm).
+- Left open: a decoupler torn off by a structural failure at its own explosive joint still bursts
+  (the break force is only on the BranchPoint, not the part event); a decoupler that fires with
+  nothing on its explosive node writes no event, so the ghost draws nothing where stock bursts; the
+  decouple sound is not played on the ghost.
+- What the first in-game check must look at (the X4 burst wave, `ingame-burst`, from the pad):
+  1. A `decouple` case's ghost draws `fx_gasBurst_white(Clone)` on the decoupler, white and
+     additive, about 180 to 195 particles visible in the first second and gone after, at the same
+     place and size as the real one in the same view (same scale: the copy keeps the prefab's).
+  2. The radial decoupler case bursts on the radial decoupler, not on the tank it leaves.
+  3. A `joint-break` case's ghost draws nothing (0 ghost FX px), and KSP.log shows its
+     `Joint break draws nothing: ... reason=plain-joint-break` line.
+  4. Every `decouple` case logs `Decoupler fired: ... burst=played` with `emitters=` at least 1, and
+     no `burst=none`; an omni separator, if the install has one, bursts once per firing.
+  5. No Unity warning from the copy (a disabled AudioSource, a missing material), and the root is
+     gone within its logged lifetime.
+
+Y2 as built (2026-11-28, no flight; C# only, unit-tested; G.8 item 2, todo
+GHOST-PART-EXPLOSION-NO-SPEED-TERM).
+- Stock's rule, from the IL of `Part.explode(float)` (KSP 1.12.5, `ksp-refs`): `num = 0`; if
+  `ship_srfSpeed > 1000` then, if `ship_srfSpeed < 200`, `num = 0.12` and skip the next test; then
+  if `ship_srfSpeed >= 2000`, `num = 0.25`; then `FXMonger.Explode(this, pos, explosionPotential +
+  num)`, the sum in float. No speed is above 1000 and below 200, so the 0.12 step never runs:
+  stock adds 0.25 from 2000 m/s surface speed on and nothing below (G.8 item 2 and G.1 row 2 read
+  "0.12 or 0.25" from the decompiled C#, whose branch order is mangled). `ship_srfSpeed` is the
+  ACTIVE vessel's unsmoothed `srfSpeed`. `FXMonger.explode` raises a power below `minPower`
+  (0.001) to it; a merge (within 10 m, same frame) moves the queued blast's position only and keeps
+  its power (X0 U1); `LateUpdate` draws `explosions[(int)(Clamp01(power) * 6)]` of the seven.
+- The ghost (`GhostPlaybackLogic.PartExplosionPower.cs`): `StockPartExplosionSpeedOffset(speed)`
+  is that rule; `StockPartExplosionPower(potential, speed)` sums in float and clamps to [0, 1],
+  which keeps stock's prefab and sound index for every sum (a sum at or below 0 lands on index 0
+  either way); `ResolvePartExplosionPotential` (`PartEvents.cs`) returns the prefab's raw
+  potential, so the clamp now follows the sum instead of preceding it. The speed is the ghost's
+  OWN surface speed (G.8 item 2), `PartExplosionSurfaceSpeed(state)`: the speed its reentry fire
+  reads (`GhostSurfaceVelocity.SpeedForAeroFx`: the bracket's recorded speeds when they are
+  surface speeds, `speedSource=recorded`, else the position chord, `positions` / `orbit` /
+  `surfaceHold`), at this frame's UT, which the part-event walk reaches after positioning, so at
+  most one frame past the event; no known surface velocity reads 0 (`none`), so no term is
+  invented. Below 2000 m/s nothing changes; at or above it a default 0.5 part draws Explosion 4
+  (index 4) instead of Explosion 2, a 0 part Explosion 0 instead of Thud 0, a 0.1 part Explosion 1.
+  The Space Center fallback and the independent explosion sound take the same power. Per event:
+  one prefab lookup (as before), four field reads, one log string.
+- Log: every `FXMonger.Explode queued for destroyed part`, `FXMonger.Explode failed` and
+  `Fallback explosion spawned for destroyed part` (follow-up a below; was `Particle puff spawned
+  ...`) line now ends with
+  `potential= srfSpeed= speedSource= speedOffset= power= prefabIndex=`.
+- Tests: xUnit `PartExplosionSpeedTermTests` (the rule at every boundary of the IL, the index
+  against stock's own arithmetic, the float sum, the speed source, the invariant format, a source
+  cell that the destroyed-part path reads the ghost's speed and no active-vessel field) and the
+  reworked `GhostAudioTests` bucket cells. The X4 burst wave cannot witness the term: every trial
+  is held still, so both sides read 0 m/s and its plans, cases and pins are unchanged.
+- What the first in-game check must look at: a ghost whose parts are destroyed at or above 2000
+  m/s (a fast reentry breakup, e.g. a Mun return overheating) logs `speedOffset=0.25` with
+  `speedSource=recorded` and `prefabIndex=4` for a default part, and draws the larger blast; a
+  slower destroyed part logs `speedOffset=0` and its old index; a ghost whose `srfSpeed` sits
+  within a few m/s of 2000 is where the ghost's reading (lagged by stock's 10-frame smoothing,
+  about 0.1 s) and the real part's unsmoothed one can fall on different sides.
+- Y7 follows in its own commit ("Y7 as built" below).
+
+Y7 as built (2026-11-28, no flight; C# only, unit-tested; G.8 item 5, todo
+GHOST-CRASH-ONE-LENGTH-SIZED-BLAST). The coordinator's evidence run (`ghost-fx-9-evidence`, run
+`2026-11-27_2339`): a real 3-part crash shows small grey blasts, its ghost one Explosion 0
+(power 0.20 from `Clamp01(length / 20)`) with a dark cloud and chunks, bigger and darker.
+- Stock's crash (IL, as Y2 above): every dying part calls `Part.explode()` ->
+  `FXMonger.Explode(part, pos, explosionPotential + speed term)`; `FXMonger.explode` raises a power
+  below 0.001 to it, then merges the blast into the FIRST blast queued this frame whose squared
+  distance is below `minSqrBlast` (10 m squared): position to the power-weighted mean, power left
+  as the first's (never summed); `LateUpdate` spawns every queued blast and clears the queue. So a
+  crash's size shows as the number of blasts, never as a bigger prefab.
+- The ghost (`GhostPlaybackLogic.VesselEndBlasts.cs`, pure merge `FxMongerBlastMerge.cs`):
+  `PlayDestroyedExplosion` writes the explosion anchor to the root as before, then
+  `TryPlayVesselEndBlasts` explodes every part still on the ghost (`logicalPartIds`, active part
+  transform), in the snapshot's PART order (root first), each at its prefab potential plus the Y2
+  speed term from the ghost's own surface speed. In flight with FXMonger live and no pause menu it
+  calls `FXMonger.Explode` once per part in one frame, so stock's own merge makes the clusters.
+  Under the pause menu or with no live FXMonger it draws the planned blasts
+  as silent stock copies, one per part, which the copy path merges the same way (follow-up b below;
+  before the session's first flight the planned blasts of `FxMongerBlastMerge.Plan`, hand-built,
+  route suffix `-handbuilt`). When no part resolves it
+  falls back to the old single blast of `TerminalExplosionPower(length)` (that function, its
+  mirrors in `PartParityFxRules` / `partparity.py` and the `burst-custom` stand-ins at L = 1 to 20
+  m are unchanged: they still describe that fallback). One summary line per crash:
+  `End explosion for ...: parts= skipped= srfSpeed= speedSource= speedOffset= route= blasts=` then
+  `[i] power= prefabIndex= sources=` for at most 20 blasts. Cost per crash: one snapshot walk, one
+  prefab lookup per distinct part name, one transform lookup and one `FXMonger.Explode` per part,
+  as stock pays.
+- The X4 `vessel-explode` ghost side now calls `TryPlayVesselEndBlasts` on the trial ghost (the
+  length-sized blast only when no part resolves), so the case compares the production route.
+- Before and after, default (0.5) parts below 2000 m/s, every part dying in one frame:
+
+  | Craft | Stock | Ghost before Y7 | Ghost after Y7 |
+  | --- | --- | --- | --- |
+  | 1 part, 2 m probe | 1 blast, 0.5, Explosion 2 (index 3) | 1 blast, 0.1, Thud 0 (index 0) | 1 blast, 0.5, Explosion 2 |
+  | 3 parts, 6 m rocket | 1 merged blast, 0.5, Explosion 2 (3 when they die in 3 frames) | 1 blast, 0.3, Explosion 0 (index 1) | 1 merged blast, 0.5, Explosion 2 |
+  | 20 parts, 30 m rocket (1.5 m apart) | 1 blast that chases the stack (each merge moves it halfway to the new part), 0.5, Explosion 2; more when the parts die over several frames | 1 blast, 1.0, Explosion 6 (index 6) | 1 blast, 0.5, Explosion 2 |
+
+  At or above 2000 m/s every blast is 0.75, Explosion 4 (index 4); a part of potential 0 or 0.1
+  draws index 0 (1 or 2 at speed).
+- Residual: stock's parts die over the frames of the impact (a part per contact), so a long craft
+  can make several blasts where the ghost, which knows only that the vessel ended, makes them all
+  in one frame and so merges more. The recording holds no per-part death time for the parts still
+  on the vessel at its end.
+- What the first in-game check must look at: a crash ghost logs `End explosion for ghost #N ...
+  route=fxmonger blasts=K` with every blast `prefabIndex=3` for default parts, and draws the same
+  small grey blasts as the real crash beside it (the 3-part case of run `2026-11-27_2339`); the
+  pause menu logs `route=copy-paused`; a ghost whose parts were all removed earlier logs `no ghost
+  part to explode` and plays the old single blast.
+
+Y2 follow-ups as built (2026-11-28, from a review of the merged ghost FX work; no flight).
+- (a) A destroyed part whose `FXMonger.Explode` cannot run (Space Center, pause menu, a failed
+  call) draws `SpawnFallbackExplosionFx(part position, Y2 power, part size)`, the silent stock copy
+  (the hand-built explosion before the session's first flight), not the part puff (G.1 row 4
+  case b; todo GHOST-PART-DESTROYED-FALLBACK-PUFF). The puff helper stays for the decouple (Y4).
+  First check: a part destroyed at the Space Center logs `Fallback explosion spawned for destroyed
+  part ... prefabIndex=3` for a default part and draws a full copy, not a 5 px puff.
+- (b) The copy path merges as FXMonger does (todo GHOST-STOCK-COPY-NO-MERGE). Stock queues a
+  blast in `explode` and spawns the queue in `LateUpdate`; the copy path spawns at once, so
+  `StockExplosionPrefabCache.TrySpawn` keeps this frame's copies in a pure
+  `FxMongerFrameQueue<GameObject>` (keyed by `Time.frameCount`, emptied by a spawn in a later
+  frame): a blast within 10 m of one of them (first match, strictly below 100 m squared, power
+  floored at 0.001) moves that copy to the power-weighted mean and returns it with `merged`
+  true (its prefab, the first blast's power, stays); `SpawnFallbackExplosionFx` records only a
+  new copy. A copy is moved in the frame it was made, before its particles first update, so it
+  draws from the merged position. First check: a crash at the Space Center logs `Stock explosion
+  copy merged a blast` for parts closer than 10 m and draws as many copies as FXMonger would.
+- (c) `StockExplosionPrefabCache`'s two catch blocks destroy what their try made: the
+  DontDestroyOnLoad holder with its partial copies in `CaptureFrom`, the instance in `TrySpawn`
+  (todo GHOST-STOCK-COPY-CACHE-LEAKS). No player-visible change; no CHANGELOG line.
+- (d) Owner rulings on Y2 / Y7 (2026-11-28): Q1 the speed term copies stock exactly (only +0.25
+  from 2000 m/s; stock's dead 0.12 step stays dead); Q2 each ghost reads its own recorded surface
+  speed, never the player's ship (as the reentry fire); Q3 a crash's blasts stay in one frame, the
+  residual under "Y7 as built" accepted; Q4 the Space Center and manual preview end explosions take
+  the Y7 route. `ParsekKSC.TriggerExplosionIfDestroyed` and the manual preview's end in
+  `ParsekFlightPlaybackHost.UpdatePlayback` call `TryPlayVesselEndBlasts` first (same planner,
+  merge, routes and `End explosion for` line) and keep the length-sized blast only when no part
+  resolves. The Space Center passes its pause flag as flight does, and its overload returns
+  whether FXMonger took a part blast and the loudest planned power
+  (`VesselEndBlastLoudestPower`): FXMonger plays its own sound then, otherwise the Space
+  Center's one-shot plays at the loudest power. Residual: a Space Center ghost has no surface
+  speed source (`PartExplosionSurfaceSpeed` reads `none`), so its blasts and its destroyed parts
+  carry no speed term. The manual preview cannot start in the current tree (`isPlaying` is never
+  set and `previewRecording` never assigned), so its branch is wired for parity but unreachable.
+  First check: a crash replayed at the Space Center logs `End explosion for KSC ghost #N ...
+  route=copy-no-fxmonger blasts=K` (or `route=fxmonger`) with `prefabIndex=3` for default parts.
 
 Y3 as built (2026-11-28, branch `p9-y3`; C# compiled and unit-tested, never run in KSP; G.8
 item 3, todo GHOST-LAUNCH-DUST-NOT-STOCK). Launch dust follows stock's `ModuleSurfaceFX` /
@@ -5005,7 +5248,8 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
      `body.GetDensity` at the standard temperature (`GhostPlaybackEngine.ReentryFx.cs:140`), stock
      the vessel's `atmDensity`. The streaks were tuned by eye against the current curve (todo
      GHOST-TRANSIENT-FX-RIDE-ACTIVE-VESSEL says so), so a fix re-tunes both together.
-2. A ghost part explosion has no speed term (`GhostPlaybackLogic.PartEvents.cs:863`); stock adds
+2. (Fixed by Y2, "Y2 as built" in G.7: stock's 0.12 step never runs, so the term is 0.25 from
+   2000 m/s on.) A ghost part explosion has no speed term (`GhostPlaybackLogic.PartEvents.cs:863`); stock adds
    0.12 or 0.25 to every part's potential by the active vessel's surface speed (`Part.explode`),
    which is the crashing vessel itself when the player flew it. With most parts at the default
    0.5, that can move the prefab index. The faithful input for a ghost is its own recorded surface
@@ -5035,7 +5279,9 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
    child and fires for every recorded joint break (`FlightRecorder.PartEvents.cs:475`), with sparks
    and a size from the child's renderer bounds (line 1151); stock bursts a white gas cloud
    (`fx_gasBurst_white`) on the decoupler that fired, and nothing for a joint that just broke.
-5. The vessel end explosion's power is `Clamp01(length / 20)`
+   Done by Y4 (G.7 "Y4 as built").
+5. (Fixed by Y7, "Y7 as built" in G.7: one blast per part, merged as FXMonger merges; a merge
+   keeps the first blast's power, it never sums.) The vessel end explosion's power is `Clamp01(length / 20)`
    (`GhostPlaybackEngine.SpawnDestroy.cs:809`), so every ghost of 20 m or more takes the largest
    prefab; stock's merged part potentials (0.5 each, summed within 10 m, then clamped) also reach 1
    for any cluster of two or more default parts that merge (how long a queued blast can absorb
