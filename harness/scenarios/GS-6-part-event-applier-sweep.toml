@@ -47,6 +47,9 @@ id = "GS-6-part-event-applier-sweep"
 # docking variant, which is why this list is derived here):
 #
 #     RCSBlock.v2 x8 + rcsTankRadialLong x4  -> RCS                          SWEPT
+#                                               (230 units MonoPropellant: 4 x 50 in
+#                                               the tanks + 30 in the pod; the sweep
+#                                               fires it by rcs-translate)
 #     mediumDishAntenna x1                   -> DeployableExtended/Retracted SWEPT
 #     liquidEngine2 x7 + liquidEngineMainsail.v2 x1 -> Engine*        SWEPT + ascent
 #     Decoupler.2 x2 + radialDecoupler1 x6   -> Decoupled / Destroyed  ascent staging
@@ -255,6 +258,8 @@ partSweepSteps = [
   "engines-on",
   "deployables-out",
   "rcs-on",
+  "rcs-translate",
+  "rcs-translate-stop",
   "throttle-up",
   "throttle-zero",
   "rcs-off",
@@ -267,8 +272,15 @@ partSweepSteps = [
 ]
 # 12 frames at the machine's 0.5 s poll is ~6 s between steps: comfortably more than one
 # physics frame (the coalescing risk the gap exists for) and cheap against the coast.
+# It also sizes the RCS run (the recorder books RCS FIRING, not the toggle, since todo
+# GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION): `rcs-translate` holds forward
+# translation for one window, ~6 s at 1x = ~300 physics frames against the 8 firing
+# frames RCSActivated needs, and `rcs-translate-stop` then leaves a whole window
+# (~300 frames) before `throttle-up` against the 25 quiet frames (0.5 s) after which
+# RCSStopped records with the toggle still on. If SAS keeps a thruster firing through
+# that window instead, `rcs-off` stops the run at once; either way RCSStopped is booked.
 partSweepSettleFrames = 12
-# The whole sweep's SILENCE bound: 6 steps x 12 frames = 72 nominal; 600 is the stall
+# The whole sweep's SILENCE bound: 17 steps x 12 frames = 204 nominal; 600 is the stall
 # backstop, not a target.
 partSweepFrames = 600
 # The sweep runs AFTER the coast budget is spent, so this only has to leave the recorder
@@ -293,7 +305,10 @@ D6 = ["basic-playback", "mesh-lifecycle-derender"]
 #                                  aboard is a legacy `fx_*` part)
 #   `panels-antennas-radiators` <- family=DeployableExtended surface=deployable, driven
 #                                  by the sweep's mediumDishAntenna step
-#   `rcs`                       <- family=RCSActivated surface=rcs-fx
+#   `rcs`                       <- family=RCSActivated surface=rcs-fx, from the sweep's
+#                                  rcs-translate (real thruster firing; the toggle alone
+#                                  records no RCS event since todo
+#                                  GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 # NOT claimed, because the craft carries no such part: `chute-two-phase`, `chute-cut`,
 # `shroud`, `fairing`, `gear`, `bays`, `lights`, `engine-fx-effects`.
 # REVISION 2 CLAIMS NOTHING NEW YET. `gear`, `lights`, `fairing`, `converters` and
@@ -378,7 +393,12 @@ count = { min = 8 }
 #   Decoupled          - four splits on the ascent; the handler is unconditional, so a
 #                        missing token here means the applier itself did not run.
 #   EngineIgnited      - the sweep's throttle-up on the unlit top stage.
-#   RCSActivated       - the sweep's rcs-on.
+#   RCSActivated       - the sweep's rcs-translate (forward 0.5 with RCS on). Until
+#                        2026-11-28 it was rcs-on: the recorder booked the toggle, at
+#                        value 0, and never a quiet stop. It now books FIRING, so
+#                        RCSStopped comes from the 25-frame quiet window after
+#                        rcs-translate-stop (KSP.log `RCS stopped firing:`), or from
+#                        rcs-off if SAS kept a thruster firing.
 #   DeployableExtended - the sweep's deployables-out (the mediumDishAntenna).
 #
 # GHOST ENDINGS (2026-11-24, todo GHOST-ENDING-TOKENS-MET-BY-THE-QUIT). Quitting destroys

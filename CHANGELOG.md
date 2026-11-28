@@ -15,6 +15,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
+  switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 - **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
   instead of exploding. (GHOST-NO-WATER-SPLASH)
 - **Upper stage ghosts lose the engine shroud at staging.** Older recordings and craft saved with

@@ -2222,8 +2222,9 @@ RCS (orbit):
   the strongest or more, then the smallest spread between the fired nozzles' forces, then the
   largest mean; ties go to the earlier direction in a fixed order. It runs on the prefab, before
   the spawn, so the search fires NOTHING: no `RCSActivated` / `RCSThrottle` from a trial input can
-  reach the event route (with the group on, `rcs_active` is true even at zero input and the
-  8-frame debounce would book it). The press sets the chosen input with the group; the stowed
+  reach the event route (a trial input that fires 8 frames would be booked by the debounce; the
+  group alone at zero input books nothing, since the recorder books firing thrusters, not the
+  group: todo GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION). The press sets the chosen input with the group; the stowed
   inputs (snapshot, seeds) are taken before it, the poll sink runs from it. The rule transcribes
   stock exactly (E0 U2): it skips the thruster transforms stock skips (inactive, or at the world
   origin: 5 of the 9 on `RCSBlock.v2`), maps the direction through the vessel's
@@ -3380,7 +3381,7 @@ One clean-context review of rev 1; each finding was checked against the code or 
 | The ghost inventory from the log loses lines | `GhostFxFingerprint.LogInfo`: `VerboseRateLimited("FxFingerprint", "fp-<kind>-<part>-<midx>", ..., 5 s)` | Fixed: `FormatEntry` over `state.engineInfos` / `rcsInfos` through `BuildEntries` (E.4, F2) |
 | A dark plate cannot fail | no floor in rev 1 | Fixed: `PlateLitMinPct` floor -> `plate-not-lit`, U9, a point-light control (E.2, E.5) |
 | A misplaced plume can pass; `fx-bottom` undefined | no origin / offset measure | Fixed: origin and lateral offset gate, the axis view judges the cross-section (E.4), `ctl-fx-plume-shift` |
-| RCS input and the search's events | `ModuleRCS.FixedUpdate`: `rcs_active` follows the RCS group; the recorder reads `rcs.rcs_active && rcs.rcsEnabled` with an 8-frame debounce (`RcsDebounceFrameThreshold`) | Fixed: the input is chosen on the prefab before the spawn (no trial firing), the most nozzles evenly (R4, E.2) |
+| RCS input and the search's events | `ModuleRCS.FixedUpdate`: `rcs_active` follows the RCS group; the recorder reads `rcs.rcs_active && rcs.rcsEnabled` with an 8-frame debounce (`RcsDebounceFrameThreshold`), and since GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION books only frames whose thrusters fire (`FlightRecorder.IsRcsFiring`) | Fixed: the input is chosen on the prefab before the spawn (no trial firing), the most nozzles evenly (R4, E.2) |
 | `fx=` must reach every state-run site | `IsStateRun` (`ControlSetFor`, `PlanCases`, `PartParitySweepRunner`), `StateSettings`; Python `control_set`, the writer cross-check, the viewer's `control_set_kind` | Fixed: `IsFxRun`, `settings.fx` on both sides in F1 (E.5) |
 | `plate` and heat must not change PP-3 / PP-4 | `PartParityStateRules.OrbitContexts`, the D.1 `p8-heat` exclusion | Fixed: both live in `PartParityFxRules`; P6's tables untouched; pins named (E.1) |
 | The culling mask must include FX layers | `PartParityCaseCapture` builds it from mesh record layers | Fixed (E.3) |

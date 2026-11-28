@@ -620,9 +620,43 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when an RCS module's thrusters fire this frame: the module's RCS toggle is on
+        /// (<paramref name="active"/>: <c>rcs_active &amp;&amp; rcsEnabled</c>) AND some thruster
+        /// produces force. Stock's <c>ModuleRCS.rcs_active</c> is only the vessel's RCS action
+        /// group (decompiled <c>ModuleRCS.FixedUpdate</c>, KSP 1.12.5), which stays on while the
+        /// thrusters are silent; <c>FixedUpdate</c> zeroes <c>thrustForces</c> every frame and
+        /// writes a nonzero force only for a thruster whose input clears its <c>EPSILON</c>
+        /// (0.05) deadzone, so a positive power is exactly "a thruster fired".
+        /// </summary>
+        internal static bool IsRcsFiring(bool active, float power)
+        {
+            return active && power > 0f;
+        }
+
+        /// <summary>
+        /// True when a recording RCS module has been quiet (toggle on, no thruster firing) for
+        /// long enough to record RCSStopped (<see cref="RcsStopQuietFrameThreshold"/>).
+        /// </summary>
+        internal static bool ShouldStopQuietRcs(int quietFrames, int threshold)
+        {
+            return quietFrames >= threshold;
+        }
+
+        /// <summary>
         /// Shared RCS debounce state machine. Manages frame counting, debounce
         /// threshold crossing, throttle change detection, and micro-correction
         /// filtering. Returns any part events produced this frame.
+        ///
+        /// <para>
+        /// The recorded signal is "thrusters firing" (<see cref="IsRcsFiring"/>), not the RCS
+        /// toggle: a module starts recording after <see cref="RcsDebounceFrameThreshold"/>
+        /// consecutive firing frames and, once recording (a member of
+        /// <paramref name="activeSet"/>, by this debounce or by a seed), records RCSStopped at
+        /// once when the toggle goes off, or after <see cref="RcsStopQuietFrameThreshold"/>
+        /// consecutive quiet frames while it stays on. A firing frame inside the quiet window
+        /// cancels it. While a recording key is quiet its <paramref name="frameCountMap"/> entry
+        /// holds the NEGATED quiet-frame count; otherwise it is the consecutive firing count.
+        /// </para>
         /// </summary>
         internal static void ProcessRcsDebounce(
             ulong key, uint pid, int moduleIndex, string partName,
@@ -631,52 +665,73 @@ namespace Parsek
             HashSet<ulong> activeSet, Dictionary<ulong, float> throttleMap,
             List<PartEvent> events)
         {
-            if (active)
-            {
-                int count;
-                frameCountMap.TryGetValue(key, out count);
-                count++;
-                frameCountMap[key] = count;
+            float power = ComputeRcsPower(thrustForces, thrusterPower);
+            bool firing = IsRcsFiring(active, power);
+            int count;
+            frameCountMap.TryGetValue(key, out count);
 
-                if (ShouldStartRcsRecording(count, RcsDebounceFrameThreshold))
-                {
-                    // Debounce threshold crossed — emit RCSActivated
-                    float power = ComputeRcsPower(thrustForces, thrusterPower);
-                    CheckRcsTransition(
-                        key, pid, moduleIndex, partName,
-                        true, power, activeSet, throttleMap, ut, events);
-                }
-                else if (count > RcsDebounceFrameThreshold)
-                {
-                    // Already recording — check for throttle changes
-                    float power = ComputeRcsPower(thrustForces, thrusterPower);
-                    CheckRcsTransition(
-                        key, pid, moduleIndex, partName,
-                        true, power, activeSet, throttleMap, ut, events);
-                }
-                // else: count < threshold, still debouncing — skip
-            }
-            else
+            if (activeSet.Contains(key))
             {
-                // RCS not active this frame
-                int count;
-                if (frameCountMap.TryGetValue(key, out count))
+                if (firing)
                 {
-                    if (IsRcsRecordingSustained(count, RcsDebounceFrameThreshold))
+                    // Recording and firing: a quiet window (negative count) or a seeded key with
+                    // no count resumes at the threshold; check for throttle changes.
+                    frameCountMap[key] = count > 0 ? count + 1 : RcsDebounceFrameThreshold;
+                    CheckRcsTransition(
+                        key, pid, moduleIndex, partName,
+                        true, power, activeSet, throttleMap, ut, events);
+                }
+                else if (!active)
+                {
+                    // RCS toggled off (or the module disabled): stop at once.
+                    CheckRcsTransition(
+                        key, pid, moduleIndex, partName,
+                        false, 0f, activeSet, throttleMap, ut, events);
+                    frameCountMap.Remove(key);
+                }
+                else
+                {
+                    int quiet = count < 0 ? 1 - count : 1;
+                    if (ShouldStopQuietRcs(quiet, RcsStopQuietFrameThreshold))
                     {
-                        // Was a sustained activation — emit RCSStopped
                         CheckRcsTransition(
                             key, pid, moduleIndex, partName,
                             false, 0f, activeSet, throttleMap, ut, events);
+                        frameCountMap.Remove(key);
+                        ParsekLog.Verbose("Recorder",
+                            $"RCS stopped firing: '{partName}' pid={pid} midx={moduleIndex} " +
+                            $"quietFrames={quiet} (RCS toggle still on) " +
+                            $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)}");
                     }
                     else
                     {
-                        // Filtered micro-correction — clean up any stale state
-                        activeSet.Remove(key);
-                        throttleMap.Remove(key);
+                        frameCountMap[key] = -quiet;
                     }
-                    frameCountMap.Remove(key);
                 }
+                return;
+            }
+
+            if (firing)
+            {
+                count = count > 0 ? count + 1 : 1;
+                frameCountMap[key] = count;
+
+                if (ShouldStartRcsRecording(count, RcsDebounceFrameThreshold)
+                    || count > RcsDebounceFrameThreshold)
+                {
+                    // Debounce threshold crossed (or a seeded count already past it) - emit RCSActivated
+                    CheckRcsTransition(
+                        key, pid, moduleIndex, partName,
+                        true, power, activeSet, throttleMap, ut, events);
+                }
+                // else: count < threshold, still debouncing - skip
+            }
+            else
+            {
+                // Not firing and not recording: a filtered micro-correction or an idle module.
+                // Drop any stale per-key state.
+                frameCountMap.Remove(key);
+                throttleMap.Remove(key);
             }
         }
 
