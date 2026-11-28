@@ -15,6 +15,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
+  switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 - **Upper stage ghosts lose the engine shroud at staging.** Older recordings and craft saved with
   other variant mods included. (GHOST-SHROUD-KEPT-AFTER-STAGING)
 - **Looped missions show their dropped boosters.** A looping launch's debris now shows on every

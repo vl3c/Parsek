@@ -244,6 +244,10 @@ namespace Parsek
         private HashSet<ulong> loggedRcsModuleKeys = new HashSet<ulong>();
         // RCS debounce: filters SAS micro-corrections (1-3 frames) while preserving intentional burns (>0.15s)
         internal const int RcsDebounceFrameThreshold = 8; // ~0.15s at 50Hz
+        // RCS stop debounce: a recording module whose thrusters fall silent (RCS still toggled on)
+        // records RCSStopped only after this many consecutive quiet frames, so the gaps between
+        // SAS pulses do not write a stop / start pair each.
+        internal const int RcsStopQuietFrameThreshold = 25; // ~0.5s at 50Hz
         private Dictionary<ulong, int> rcsActiveFrameCount = new Dictionary<ulong, int>();
         // Robotics state tracking (Breaking Ground; sparse sampling to limit event volume)
         private List<(Part part, PartModule module, int moduleIndex, string moduleName)> cachedRoboticModules;
