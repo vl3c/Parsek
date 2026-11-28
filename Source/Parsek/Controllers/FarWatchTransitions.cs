@@ -69,8 +69,11 @@ namespace Parsek
         WatchNearGhost,
         /// <summary>A switch to another vessel was asked for: hand back, then switch (8.5).</summary>
         SwitchRequested,
-        /// <summary>The vessel the watched ghost became, which the camera stayed on, is gone (item 17).</summary>
-        EndedVesselGone,
+        /// <summary>
+        /// The watched ghost ended as a real vessel beside the drone: focus goes straight from the
+        /// drone to it, no hand-back to the ship (item 17, owner ruling 2026-11-28 17:38Z).
+        /// </summary>
+        EndSpawnSwitch,
     }
 
     /// <summary>How the in-game test runner's between-run reset ends a far watch at once.</summary>

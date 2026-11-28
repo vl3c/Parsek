@@ -8,19 +8,19 @@ using UnityEngine;
 namespace Parsek
 {
     /// <summary>
-    /// The far-watch rules built after step 4 (design-far-watch.md 19.4): the ended ghost keeps
-    /// the camera (item 17), loop copies (items 30 and 31), the camera at the lost ship's place
+    /// The far-watch rules built after step 4 (design-far-watch.md 19.4): the ended ghost's
+    /// spawn takes the focus (item 17), loop copies (items 30 and 31), the camera at the lost ship's place
     /// (7.6), the drone's attitude (6.3 step 5) and the stock panels (12.1). Pure halves in
     /// <see cref="FarWatchGapDecisions"/>.
     /// </summary>
     internal sealed partial class FarWatchController
     {
         // Item 17: the watched ghost ends as a real vessel.
-        private string endedKeepArmedRecordingId;
-        private bool viewingEndedVessel;
-        private uint endedVesselPid;
-        private bool endedVesselTargeted;
-        private int endedViewWaitTicks;
+        private string endSpawnArmedRecordingId;
+        private bool endSpawnPending;
+        private Vessel endSpawnTarget;
+        private bool endSpawnSwitched;
+        private int endSpawnLoadedFrames;
 
         // Items 30 / 31: the copy the follow is on.
         private long followedCycle = long.MinValue;
@@ -41,15 +41,13 @@ namespace Parsek
         private bool stageStackHidden;
         private bool stageStackVisibleBefore;
 
-        internal bool IsViewingEndedVessel => viewingEndedVessel;
-
         private void ResetGapState()
         {
-            endedKeepArmedRecordingId = null;
-            viewingEndedVessel = false;
-            endedVesselPid = 0;
-            endedVesselTargeted = false;
-            endedViewWaitTicks = 0;
+            endSpawnArmedRecordingId = null;
+            endSpawnPending = false;
+            endSpawnTarget = null;
+            endSpawnSwitched = false;
+            endSpawnLoadedFrames = 0;
             followedCycle = long.MinValue;
             lastFollowSource = FarWatchFollowSource.Trajectory;
             lastDrawnSampleFrame = -1;
@@ -64,135 +62,165 @@ namespace Parsek
 
         /// <summary>
         /// The policy is about to leave the watch because the watched ghost ends in a spawn: a far
-        /// watch following that recording keeps its camera instead of handing back (item 17).
+        /// watch following that recording ends by a switch to the spawned vessel, as the near
+        /// watch does (item 17, owner ruling 2026-11-28 17:38Z).
         /// </summary>
-        internal void ArmEndedGhostKeep(int index, string recordingId)
+        internal void ArmEndSpawnSwitch(int index, string recordingId)
         {
             if (!IsRunning)
                 return;
-            if (state != FarWatchState.Following || !followGhost || recordingId != ghostRecordingId)
+            if (!FarWatchGapDecisions.ShouldHoldForEndSpawn(state, followGhost, recordingId, ghostRecordingId))
             {
                 ParsekLog.Verbose(Tag, string.Format(ic,
-                    "ended-ghost keep not armed state={0} followGhost={1} rec=#{2} id={3} followed={4}",
+                    "end-spawn switch not armed state={0} followGhost={1} rec=#{2} id={3} followed={4}",
                     state, followGhost, index, recordingId ?? "(null)", ghostRecordingId ?? "(null)"));
                 return;
             }
-            endedKeepArmedRecordingId = recordingId;
+            endSpawnArmedRecordingId = recordingId;
             ParsekLog.Info(Tag, string.Format(ic,
-                "watched ghost ends as a real vessel rec=#{0} id={1}; the far watch keeps the camera",
+                "watched ghost ends as a real vessel rec=#{0} id={1}; the far watch ends by a switch to it",
                 index, recordingId ?? "(null)"));
         }
 
         /// <summary>
-        /// The watch exit of an armed end spawn: the drone stops following and holds where it is,
-        /// the ship stays parked, and the camera waits for the spawned vessel. False for any other
-        /// watch exit (the caller ends the far watch).
+        /// The watch exit of an armed end spawn: the far watch does not hand back yet; the drone
+        /// stops following and holds where it is until the policy names the spawned vessel, in the
+        /// same frame (<see cref="TryEndBySwitchToSpawned"/>), or the next tick hands back to the
+        /// ship (<see cref="TickEndSpawnPending"/>). False for any other watch exit.
         /// </summary>
-        internal bool TryKeepCameraForEndedGhost()
+        internal bool TryHoldForEndSpawn()
         {
-            string armed = endedKeepArmedRecordingId;
-            endedKeepArmedRecordingId = null;
-            if (!FarWatchGapDecisions.ShouldKeepCameraForEndedGhost(state, followGhost, armed, ghostRecordingId))
+            string armed = endSpawnArmedRecordingId;
+            endSpawnArmedRecordingId = null;
+            if (!FarWatchGapDecisions.ShouldHoldForEndSpawn(state, followGhost, armed, ghostRecordingId))
             {
                 if (armed != null)
                     ParsekLog.Info(Tag, string.Format(ic,
-                        "ended-ghost keep dropped state={0} followGhost={1} armed={2} followed={3}",
+                        "end-spawn switch dropped state={0} followGhost={1} armed={2} followed={3}",
                         state, followGhost, armed, ghostRecordingId ?? "(null)"));
                 return false;
             }
             followGhost = false;
-            viewingEndedVessel = true;
-            endedVesselPid = 0;
-            endedVesselTargeted = false;
-            endedViewWaitTicks = 0;
+            endSpawnPending = true;
             if (drone != null && drone.mainBody != null)
                 SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
             ParsekLog.Info(Tag, string.Format(ic,
-                "ended-ghost view: follow stopped, drone held at its spot body={0} rec=#{1} id={2}; waiting for the spawned vessel",
-                drone != null && drone.mainBody != null ? drone.mainBody.bodyName : "(none)", ghostIndex, armed));
+                "end spawn pending: follow stopped, drone held rec=#{0} id={1}; waiting for the spawned vessel",
+                ghostIndex, armed));
             return true;
         }
 
         /// <summary>
-        /// The policy's "activate the spawned vessel" after the end spawn: in the ended-ghost view
-        /// the vessel is adopted as the camera target instead (no focus move, item 17).
+        /// The policy's "activate the spawned vessel" after the end spawn: while the end spawn is
+        /// pending, the far watch ends with focus going straight from the drone to that vessel
+        /// (reason <see cref="FarWatchEndReason.EndSpawnSwitch"/>, no hand-back to the ship, as the
+        /// near watch switches to it). With no such vessel, or when a gate refuses the switch, it
+        /// hands back to the ship (<see cref="FarWatchEndReason.WatchExit"/>). False when no end
+        /// spawn is pending (the caller activates the near-watch way).
         /// </summary>
-        internal bool TryAdoptEndedVessel(uint pid)
+        internal bool TryEndBySwitchToSpawned(uint pid)
         {
-            if (!IsRunning || !viewingEndedVessel || state != FarWatchState.Following || endedVesselPid != 0)
+            if (!IsRunning || !endSpawnPending)
                 return false;
-            endedVesselPid = pid;
+            endSpawnPending = false;
+            Vessel v = pid != 0 ? FindRealVesselByPid(pid) : null;
+            FarWatchEndSpawnStep step = FarWatchGapDecisions.DecideEndSpawnStep(true, pid, v != null);
+            if (step != FarWatchEndSpawnStep.SwitchToSpawned)
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "end spawn: no spawned vessel pid={0}; handing back to the ship", pid));
+                RequestEnd(FarWatchEndReason.WatchExit);
+                return true;
+            }
+            string block = host.DescribeEndSpawnSwitchBlockForFarWatch(pid);
+            if (block != null)
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "end spawn: switch to the spawned vessel pid={0} refused reason={1}; handing back to the ship",
+                    pid, block));
+                RequestEnd(FarWatchEndReason.WatchExit);
+                return true;
+            }
+            endSpawnTarget = v;
+            endSpawnSwitched = false;
+            endSpawnLoadedFrames = 0;
             ParsekLog.Info(Tag, string.Format(ic,
-                "ended-ghost view: spawned vessel pid={0} adopted as the camera target (no focus switch)", pid));
+                "end spawn: switching from the drone to the spawned vessel pid={0} '{1}' loaded={2}; no hand-back to the ship",
+                pid, v.vesselName, v.loaded));
+            RequestEnd(FarWatchEndReason.EndSpawnSwitch);
             return true;
         }
 
-        private void TickEndedView()
+        /// <summary>
+        /// HandoverBack toward the end spawn's vessel (item 17): wait for it to load beside the
+        /// drone, re-read the gates, then switch focus to it with the token and tear the drone
+        /// down. The camera stays stock's on the new active vessel (no ship camera restore). A
+        /// vessel that goes, never loads or is refused falls back to the hand-back to the ship.
+        /// </summary>
+        private void UpdateEndSpawnSwitch()
         {
-            endedViewWaitTicks++;
-            Vessel v = endedVesselPid != 0 ? FindVesselByPid(endedVesselPid) : null;
-            FarWatchEndedViewStep step = FarWatchGapDecisions.DecideEndedViewStep(endedVesselPid, v != null,
-                v != null && v.loaded, endedVesselTargeted, endedViewWaitTicks, FarWatchGapDecisions.EndedViewMaxWaitTicks);
-            switch (step)
+            Vessel v = endSpawnTarget;
+            bool alive = IsVesselAliveCore(v);
+            bool loaded = alive && v.loaded;
+            endSpawnLoadedFrames = loaded ? endSpawnLoadedFrames + 1 : 0;
+            string block = alive && loaded ? host.DescribeEndSpawnSwitchBlockForFarWatch(v.persistentId) : null;
+            FarWatchEndSpawnSwitchStep step = FarWatchGapDecisions.DecideEndSpawnSwitchStep(alive, loaded, block,
+                endSpawnLoadedFrames, framesInState, ShipLoadedSettleFrames, ShipLoadMaxFrames);
+            if (step == FarWatchEndSpawnSwitchStep.Wait)
+                return;
+            if (step == FarWatchEndSpawnSwitchStep.Switch && ForceSwitch(v, "spawned"))
             {
-                case FarWatchEndedViewStep.Adopt:
-                    endedVesselTargeted = true;
-                    PlaceDroneNear(v.mainBody, ReadVesselWorld(v), ReadVesselVelocity(v), v.LandedOrSplashed,
-                        CameraDrone.SpawnOffsetMeters, "ended-vessel");
-                    TargetCameraOnVessel(v);
-                    ParsekLog.Info(CameraTag, string.Format(ic,
-                        "ended-ghost view: camera on the spawned vessel pid={0} '{1}' landed={2} waitedTicks={3}",
-                        v.persistentId, v.vesselName, v.LandedOrSplashed, endedViewWaitTicks));
-                    break;
-                case FarWatchEndedViewStep.Timeout:
-                    ParsekLog.Warn(Tag, string.Format(ic,
-                        "ended-ghost view: no spawned vessel loaded in {0} ticks pid={1}; ending the far watch",
-                        endedViewWaitTicks, endedVesselPid));
-                    viewingEndedVessel = false;
-                    RequestEnd(FarWatchEndReason.WatchExit);
-                    break;
-                case FarWatchEndedViewStep.Gone:
-                    ParsekLog.Info(Tag, string.Format(ic,
-                        "ended-ghost view: the spawned vessel pid={0} is gone or unloaded; ending the far watch",
-                        endedVesselPid));
-                    viewingEndedVessel = false;
-                    RequestEnd(FarWatchEndReason.EndedVesselGone);
-                    break;
+                endSpawnSwitched = true;
+                Transition(FarWatchTrigger.HandbackSwitched, endReason);
+                teardownWaitTerrain = FarWatchReturnChecks.TeardownWaitsForTerrain(v.Landed, v.Splashed);
+                terrainReadyTicks = 0;
+                teardownTicks = 0;
+                // The ship's leg left the far watch's guarantees (7.4): from here it is an
+                // ordinary background leg, so its kept run manifest goes as on any switch.
+                if (ship != null)
+                    host.VoidShipRunManifestForEndSpawnSwitch(ship.persistentId);
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "end spawn: the spawned vessel pid={0} '{1}' is active; the ship shipPid={2} stays on rails",
+                    v.persistentId, v.vesselName, ship != null ? ship.persistentId : 0u));
+                DestroyDrone("end-spawn-switch");
+                return;
             }
+            string why = step == FarWatchEndSpawnSwitchStep.Switch ? "switch-failed"
+                : FarWatchGapDecisions.EndSpawnSwitchFallbackReason(alive, loaded, block);
+            ParsekLog.Info(Tag, string.Format(ic,
+                "end spawn: switch to the spawned vessel pid={0} not made reason={1} frames={2}; handing back to the ship",
+                v != null ? v.persistentId : 0u, why, framesInState));
+            endSpawnTarget = null;
+            endSpawnLoadedFrames = 0;
+            endReason = FarWatchEndReason.WatchExit;
+            shipLoadedFrames = 0;
+            framesInState = 0;
+            PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
         }
 
+        /// <summary>
+        /// The tick after a pending end spawn that named no vessel (the spawn failed, was held, or
+        /// the policy does not switch): the far watch hands back to the ship as on a watch exit.
+        /// </summary>
+        private void TickEndSpawnPending()
+        {
+            if (FarWatchGapDecisions.DecideEndSpawnStep(endSpawnPending, 0, false) != FarWatchEndSpawnStep.HandBackNoVessel)
+                return;
+            endSpawnPending = false;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "end spawn: no spawned vessel came rec=#{0} id={1}; handing back to the ship",
+                ghostIndex, ghostRecordingId ?? "(null)"));
+            RequestEnd(FarWatchEndReason.WatchExit);
+        }
+
+        /// <summary>A live vessel by pid, never a ghost map ProtoVessel (as the near watch's activation).</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Vessel FindVesselByPid(uint pid)
+        private static Vessel FindRealVesselByPid(uint pid)
         {
             Vessel v;
-            return FlightGlobals.FindVessel(pid, out v) ? v : null;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Vector3d ReadVesselWorld(Vessel v)
-        {
-            CelestialBody body = v.mainBody;
-            if (v.LandedOrSplashed || v.orbit == null)
-                return body.GetWorldSurfacePosition(v.latitude, v.longitude, v.altitude);
-            return v.orbit.getPositionAtUT(Planetarium.GetUniversalTime());
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Vector3d ReadVesselVelocity(Vessel v)
-        {
-            if (v.LandedOrSplashed || v.orbit == null)
-                return v.mainBody.getRFrmVel(ReadVesselWorld(v));
-            return v.orbit.getOrbitalVelocityAtUT(Planetarium.GetUniversalTime()).xzy;
-        }
-
-        /// <summary>The camera in Vessel mode on a vessel that is not active (its destroy rescue re-targets the drone).</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void TargetCameraOnVessel(Vessel v)
-        {
-            FlightCamera cam = FlightCamera.fetch;
-            if (cam == null || v == null)
-                return;
-            cam.SetTargetVessel(v);
+            if (!FlightGlobals.FindVessel(pid, out v) || v == null)
+                return null;
+            return GhostMapPresence.IsGhostMapVessel(v.persistentId) ? null : v;
         }
 
         /// <summary>
@@ -455,7 +483,7 @@ namespace Parsek
             }
             shipLastPlacePending = false;
             followGhost = false;
-            viewingEndedVessel = false;
+            endSpawnPending = false;
             if (host.IsWatchingGhost)
                 host.ExitWatchMode(skipCameraRestore: true);
             PlaceDroneNear(shipLastBody, shipLastWorld, Vector3d.zero, true, CameraDrone.HandbackOffsetMeters,
