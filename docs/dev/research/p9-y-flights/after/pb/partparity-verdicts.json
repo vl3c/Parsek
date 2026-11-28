@@ -1,0 +1,6035 @@
+{
+ "burst": {
+  "cases": 47,
+  "families": {
+   "burst-custom": {
+    "error": 0,
+    "fail": 2,
+    "pass": 0,
+    "warn": 6
+   },
+   "decouple": {
+    "error": 29,
+    "fail": 1,
+    "pass": 2,
+    "warn": 0
+   },
+   "explode": {
+    "error": 0,
+    "fail": 0,
+    "pass": 0,
+    "warn": 3
+   },
+   "vessel-explode": {
+    "error": 0,
+    "fail": 2,
+    "pass": 0,
+    "warn": 2
+   }
+  },
+  "flags": {
+   "burst-structure-not-measured": 8,
+   "burst-unsettled": 18,
+   "burst-weak-core": 36
+  },
+  "kinds": {
+   "burst": 47,
+   "dust": 0
+  },
+  "thresholds": {
+   "burstCentroidOffsetFail": 0.3,
+   "burstCentroidOffsetWarn": 0.15,
+   "burstDurationFailFraction": 0.4,
+   "burstDurationWarnFraction": 0.2,
+   "burstOnsetFailBins": 1,
+   "burstPeakAreaFailMax": 1.6,
+   "burstPeakAreaFailMin": 0.6,
+   "burstPeakAreaWarnMax": 1.25,
+   "burstPeakAreaWarnMin": 0.8,
+   "burstPeakTimeFailBins": 2,
+   "burstPeakTimeWarnBins": 1,
+   "burstRadiusFailMax": 1.4,
+   "burstRadiusFailMin": 0.7,
+   "burstRadiusPercentile": 0.95,
+   "burstRadiusWarnMax": 1.18,
+   "burstRadiusWarnMin": 0.85,
+   "burstSchedulePositionToleranceM": 1.0,
+   "burstSchedulePowerEpsilon": 0.0001
+  }
+ },
+ "cases": [
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     }
+    ],
+    "family": "explode",
+    "flags": [
+     "burst-unsettled",
+     "burst-weak-core:event:burst-far:smoke:real=57,ghost=59"
+    ],
+    "reasons": [
+     "flag:burst-weak-core:event:burst-far:smoke:real=57,ghost=59"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 1,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": 1.2409350761635992e-05,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-far:smoke:ghost peakCorePx 52/60"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "advancedcanard--default--explode--air--cbf1cff7",
+   "context": "air",
+   "family": "explode",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "AdvancedCanard",
+   "reasons": [
+    "flag:burst-weak-core:event:burst-far:smoke:real=57,ghost=59"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "explode",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "fail",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 0.002"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "fail",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 0.004"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured",
+     "burst-weak-core:event:burst-side:flame:real=0,ghost=0",
+     "burst-weak-core:event:burst-side:smoke:real=451,ghost=1",
+     "burst-weak-core:event:burst-top:flame:real=0,ghost=1",
+     "burst-weak-core:event:burst-top:smoke:real=732,ghost=3",
+     "burst-weak-core:event:burst-far:flame:real=0,ghost=0",
+     "burst-weak-core:event:burst-far:smoke:real=56,ghost=0"
+    ],
+    "reasons": [
+     "event:burst-side:smoke:smoke=peak-area 0.002",
+     "event:burst-top:smoke:smoke=peak-area 0.004",
+     "flag:burst-structure-not-measured",
+     "flag:burst-weak-core:event:burst-side:flame:real=0,ghost=0",
+     "flag:burst-weak-core:event:burst-side:smoke:real=451,ghost=1",
+     "flag:burst-weak-core:event:burst-top:flame:real=0,ghost=1",
+     "flag:burst-weak-core:event:burst-top:smoke:real=732,ghost=3",
+     "flag:burst-weak-core:event:burst-far:flame:real=0,ghost=0",
+     "flag:burst-weak-core:event:burst-far:smoke:real=56,ghost=0"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:ghost peakCorePx 0/1",
+     "event:burst-top:flame:ghost peakCorePx 1/2",
+     "event:burst-top:smoke:real peakCorePx 857/725",
+     "event:burst-far:smoke:real peakCorePx 63/51"
+    ],
+    "verdict": "fail"
+   },
+   "caseId": "advancedcanard--default--puff--air--e01c0413",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "AdvancedCanard",
+   "reasons": [
+    "event:burst-side:smoke:smoke=peak-area 0.002",
+    "event:burst-top:smoke:smoke=peak-area 0.004",
+    "flag:burst-structure-not-measured",
+    "flag:burst-weak-core:event:burst-side:flame:real=0,ghost=0",
+    "flag:burst-weak-core:event:burst-side:smoke:real=451,ghost=1",
+    "flag:burst-weak-core:event:burst-top:flame:real=0,ghost=1",
+    "flag:burst-weak-core:event:burst-top:smoke:real=732,ghost=3",
+    "flag:burst-weak-core:event:burst-far:flame:real=0,ghost=0",
+    "flag:burst-weak-core:event:burst-far:smoke:real=56,ghost=0"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "puff",
+   "stateFlags": [],
+   "verdict": "fail",
+   "worstView": "burst-side:smoke"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.337"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.458"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=-1bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.356"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "explode",
+    "flags": [
+     "burst-unsettled"
+    ],
+    "reasons": [
+     "event:burst-side:flame:centroid-offset=0.337",
+     "event:burst-top:flame:centroid-offset=0.458",
+     "event:burst-far:flame:peak-time=-1bins",
+     "event:burst-far:flame:centroid-offset=0.356",
+     "burst-unsettled:capped at warn"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 1,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": 1.2409350761635992e-05,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:real peakCorePx 2893/3314",
+     "event:burst-side:smoke:real peakCorePx 4793/5475",
+     "event:burst-top:flame:real peakCorePx 2390/2916",
+     "event:burst-top:smoke:real peakCorePx 4686/5992",
+     "event:burst-far:flame:ghost peakCorePx 433/387"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "cargostorageunit--default--explode--air--69788d0d",
+   "context": "air",
+   "family": "explode",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "CargoStorageUnit",
+   "reasons": [
+    "event:burst-side:flame:centroid-offset=0.337",
+    "event:burst-top:flame:centroid-offset=0.458",
+    "event:burst-far:flame:peak-time=-1bins",
+    "event:burst-far:flame:centroid-offset=0.356",
+    "burst-unsettled:capped at warn"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "explode",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": "burst-side:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=-4bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=-0.857"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=0.000"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "colour",
+        "reason": "colour=mean chroma 0.1249 hueL1 0.3399"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 0.000"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "fail",
+        "measure": "presence",
+        "reason": "burst-missing"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "fail",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 0.000"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "presence",
+        "reason": "burst-missing"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke-missing"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured",
+     "burst-weak-core:event:burst-side:flame:real=2914,ghost=1",
+     "burst-weak-core:event:burst-side:smoke:real=5078,ghost=2",
+     "burst-weak-core:event:burst-top:smoke:real=5914,ghost=2"
+    ],
+    "reasons": [
+     "event:burst-side:flame:peak-time=-4bins",
+     "event:burst-side:flame:duration=-0.857",
+     "event:burst-side:flame:peak-area=0.000",
+     "event:burst-side:flame:colour=mean chroma 0.1249 hueL1 0.3399",
+     "event:burst-side:smoke:smoke=peak-area 0.000",
+     "event:burst-top:flame:burst-missing",
+     "event:burst-top:smoke:smoke=peak-area 0.000",
+     "event:burst-far:flame:burst-missing",
+     "event:burst-far:smoke:smoke-missing",
+     "flag:burst-structure-not-measured",
+     "flag:burst-weak-core:event:burst-side:flame:real=2914,ghost=1",
+     "flag:burst-weak-core:event:burst-side:smoke:real=5078,ghost=2",
+     "flag:burst-weak-core:event:burst-top:smoke:real=5914,ghost=2"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:real peakCorePx 3072/3736",
+     "event:burst-side:smoke:real peakCorePx 5844/4957",
+     "event:burst-top:smoke:real peakCorePx 5923/5274",
+     "event:burst-far:flame:real peakCorePx 432/481",
+     "event:burst-far:smoke:ghost peakCorePx 1/0"
+    ],
+    "verdict": "fail"
+   },
+   "caseId": "cargostorageunit--default--puff--air--b6aec2d9",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "CargoStorageUnit",
+   "reasons": [
+    "event:burst-side:flame:peak-time=-4bins",
+    "event:burst-side:flame:duration=-0.857",
+    "event:burst-side:flame:peak-area=0.000",
+    "event:burst-side:flame:colour=mean chroma 0.1249 hueL1 0.3399",
+    "event:burst-side:smoke:smoke=peak-area 0.000",
+    "event:burst-top:flame:burst-missing",
+    "event:burst-top:smoke:smoke=peak-area 0.000",
+    "event:burst-far:flame:burst-missing",
+    "event:burst-far:smoke:smoke-missing",
+    "flag:burst-structure-not-measured",
+    "flag:burst-weak-core:event:burst-side:flame:real=2914,ghost=1",
+    "flag:burst-weak-core:event:burst-side:smoke:real=5078,ghost=2",
+    "flag:burst-weak-core:event:burst-top:smoke:real=5914,ghost=2"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "puff",
+   "stateFlags": [],
+   "verdict": "fail",
+   "worstView": "burst-top:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "decoupler.0--basic--decouple--air--aabc5928",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Decoupler.0",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "decoupler.1--basic--decouple--air--f8cfacb1",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Decoupler.1",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "decoupler.1p5--basic--decouple--air--ffc68414",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Decoupler.1p5",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "decoupler.2--basic--decouple--air--844ff77a",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Decoupler.2",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "decoupler.3--basic--decouple--air--022de8db",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Decoupler.3",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "decoupler.4--basic--decouple--air--6b7e560c",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Decoupler.4",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-unsettled",
+     "burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [
+     "event:burst-side:flame:real peakCorePx 23/26"
+    ],
+    "verdict": "error"
+   },
+   "caseId": "engineplate1p5--long--decouple--air--50021a37",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "EnginePlate1p5",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "engineplate2--long--decouple--air--97a2145d",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "EnginePlate2",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=24,ghost=23",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=23",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "engineplate3--long--decouple--air--231e532a",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "EnginePlate3",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=23",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=26",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=26",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "engineplate4--long--decouple--air--5e9de177",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "EnginePlate4",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=26",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "engineplate5--long--decouple--air--2bf3bc14",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "EnginePlate5",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "heatshield1p5--default--decouple--air--d258fcd5",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "HeatShield1p5",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "heatshield2--default--decouple--air--4a4d030b",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "HeatShield2",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "heatshield3--default--decouple--air--576bc0ea",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "HeatShield3",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=-4bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=-0.625"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=0.012"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "colour",
+        "reason": "colour=mean chroma 0.0803 hueL1 1.9550"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke-missing"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=-2bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=-0.625"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=0.010"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "colour",
+        "reason": "colour=mean chroma 0.0775 hueL1 1.9247"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke-missing"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=-3bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=-0.625"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=0.013"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "colour",
+        "reason": "colour=mean chroma 0.0852 hueL1 2.0000"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke-missing"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-unsettled",
+     "burst-weak-core:event:burst-side:flame:real=2156,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=2534,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=313,ghost=4"
+    ],
+    "reasons": [
+     "event:burst-side:flame:peak-time=-4bins",
+     "event:burst-side:flame:duration=-0.625",
+     "event:burst-side:flame:peak-area=0.012",
+     "event:burst-side:flame:colour=mean chroma 0.0803 hueL1 1.9550",
+     "event:burst-side:smoke:smoke-missing",
+     "event:burst-top:flame:peak-time=-2bins",
+     "event:burst-top:flame:duration=-0.625",
+     "event:burst-top:flame:peak-area=0.010",
+     "event:burst-top:flame:colour=mean chroma 0.0775 hueL1 1.9247",
+     "event:burst-top:smoke:smoke-missing",
+     "event:burst-far:flame:peak-time=-3bins",
+     "event:burst-far:flame:duration=-0.625",
+     "event:burst-far:flame:peak-area=0.013",
+     "event:burst-far:flame:colour=mean chroma 0.0852 hueL1 2.0000",
+     "event:burst-far:smoke:smoke-missing",
+     "missing-burst:Explosion 2",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=2156,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=2534,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=313,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "Explosion 2",
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [
+     "event:burst-side:flame:real peakCorePx 2646/1917",
+     "event:burst-side:smoke:real peakCorePx 5154/6775",
+     "event:burst-top:flame:real peakCorePx 3329/2514",
+     "event:burst-top:smoke:real peakCorePx 5176/7003",
+     "event:burst-far:flame:real peakCorePx 380/272",
+     "event:burst-far:smoke:real peakCorePx 713/817"
+    ],
+    "verdict": "fail"
+   },
+   "caseId": "inflatableheatshield--default--decouple--air--7f3e4789",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "InflatableHeatShield",
+   "reasons": [
+    "event:burst-side:flame:peak-time=-4bins",
+    "event:burst-side:flame:duration=-0.625",
+    "event:burst-side:flame:peak-area=0.012",
+    "event:burst-side:flame:colour=mean chroma 0.0803 hueL1 1.9550",
+    "event:burst-side:smoke:smoke-missing",
+    "event:burst-top:flame:peak-time=-2bins",
+    "event:burst-top:flame:duration=-0.625",
+    "event:burst-top:flame:peak-area=0.010",
+    "event:burst-top:flame:colour=mean chroma 0.0775 hueL1 1.9247",
+    "event:burst-top:smoke:smoke-missing",
+    "event:burst-far:flame:peak-time=-3bins",
+    "event:burst-far:flame:duration=-0.625",
+    "event:burst-far:flame:peak-area=0.013",
+    "event:burst-far:flame:colour=mean chroma 0.0852 hueL1 2.0000",
+    "event:burst-far:smoke:smoke-missing",
+    "missing-burst:Explosion 2",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=2156,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=2534,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=313,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "fail",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     }
+    ],
+    "family": "explode",
+    "flags": [
+     "burst-unsettled",
+     "burst-weak-core:event:burst-far:smoke:real=60,ghost=54"
+    ],
+    "reasons": [
+     "flag:burst-weak-core:event:burst-far:smoke:real=60,ghost=54"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 1,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": 1.2409350761635992e-05,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-far:smoke:ghost peakCorePx 49/60"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "mpoprobe--default--explode--air--ee65c4c2",
+   "context": "air",
+   "family": "explode",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "MpoProbe",
+   "reasons": [
+    "flag:burst-weak-core:event:burst-far:smoke:real=60,ghost=54"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "explode",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 0.002"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 0.001"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured",
+     "burst-weak-core:event:burst-side:flame:real=0,ghost=0",
+     "burst-weak-core:event:burst-side:smoke:real=452,ghost=1",
+     "burst-weak-core:event:burst-top:flame:real=0,ghost=0",
+     "burst-weak-core:event:burst-top:smoke:real=775,ghost=1",
+     "burst-weak-core:event:burst-far:flame:real=0,ghost=0",
+     "burst-weak-core:event:burst-far:smoke:real=53,ghost=0"
+    ],
+    "reasons": [
+     "event:burst-side:smoke:smoke=peak-area 0.002",
+     "event:burst-top:smoke:smoke=peak-area 0.001",
+     "flag:burst-structure-not-measured",
+     "flag:burst-weak-core:event:burst-side:flame:real=0,ghost=0",
+     "flag:burst-weak-core:event:burst-side:smoke:real=452,ghost=1",
+     "flag:burst-weak-core:event:burst-top:flame:real=0,ghost=0",
+     "flag:burst-weak-core:event:burst-top:smoke:real=775,ghost=1",
+     "flag:burst-weak-core:event:burst-far:flame:real=0,ghost=0",
+     "flag:burst-weak-core:event:burst-far:smoke:real=53,ghost=0",
+     "burst-unsettled:capped at warn"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:ghost peakCorePx 1/0",
+     "event:burst-side:smoke:real peakCorePx 445/531",
+     "event:burst-top:flame:ghost peakCorePx 1/0",
+     "event:burst-top:smoke:real peakCorePx 743/865",
+     "event:burst-far:smoke:real peakCorePx 52/62"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "mpoprobe--default--puff--air--1fbcbb44",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "MpoProbe",
+   "reasons": [
+    "event:burst-side:smoke:smoke=peak-area 0.002",
+    "event:burst-top:smoke:smoke=peak-area 0.001",
+    "flag:burst-structure-not-measured",
+    "flag:burst-weak-core:event:burst-side:flame:real=0,ghost=0",
+    "flag:burst-weak-core:event:burst-side:smoke:real=452,ghost=1",
+    "flag:burst-weak-core:event:burst-top:flame:real=0,ghost=0",
+    "flag:burst-weak-core:event:burst-top:smoke:real=775,ghost=1",
+    "flag:burst-weak-core:event:burst-far:flame:real=0,ghost=0",
+    "flag:burst-weak-core:event:burst-far:smoke:real=53,ghost=0",
+    "burst-unsettled:capped at warn"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "puff",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": "burst-side:smoke"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "separator.0--basic--decouple--air--3817ba50",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Separator.0",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "separator.1--basic--decouple--air--61f01e19",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Separator.1",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "separator.1p5--basic--decouple--air--7a70fc9c",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Separator.1p5",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "separator.2--basic--decouple--air--b0b93e82",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Separator.2",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "separator.3--basic--decouple--air--0b6f18e3",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Separator.3",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "separator.4--basic--decouple--air--7a4de154",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Separator.4",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=24",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=24",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "size1p5.strut.decoupler--basic--decouple--air--1efedcc5",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "Size1p5.Strut.Decoupler",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=24",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [],
+    "reasons": [],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [],
+    "verdict": "pass"
+   },
+   "caseId": "fueltank--basic--joint-break--air--f8ca5d02",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "fuelTank",
+   "reasons": [],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "joint-break",
+   "stateFlags": [],
+   "verdict": "pass",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=+0.500"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.780"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=1.278"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=1.371"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=+1bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=1.067"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "vessel-explode",
+    "flags": [
+     "burst-unsettled"
+    ],
+    "reasons": [
+     "event:burst-side:flame:duration=+0.500",
+     "event:burst-side:flame:centroid-offset=0.780",
+     "event:burst-top:flame:peak-area=1.278",
+     "event:burst-top:flame:centroid-offset=1.371",
+     "event:burst-far:flame:peak-time=+1bins",
+     "event:burst-far:flame:centroid-offset=1.067",
+     "burst-unsettled:capped at warn"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 1,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": 1.2409350761635992e-05,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:real peakCorePx 2271/3448",
+     "event:burst-side:smoke:ghost peakCorePx 4984/5925",
+     "event:burst-top:flame:real peakCorePx 2448/3102",
+     "event:burst-top:smoke:ghost peakCorePx 5124/6243",
+     "event:burst-far:flame:real peakCorePx 314/458",
+     "event:burst-far:smoke:real peakCorePx 796/710"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "fueltank--basic--vessel-explode-x1--air--c6746fce",
+   "context": "air",
+   "family": "vessel-explode",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "fuelTank",
+   "reasons": [
+    "event:burst-side:flame:duration=+0.500",
+    "event:burst-side:flame:centroid-offset=0.780",
+    "event:burst-top:flame:peak-area=1.278",
+    "event:burst-top:flame:centroid-offset=1.371",
+    "event:burst-far:flame:peak-time=+1bins",
+    "event:burst-far:flame:centroid-offset=1.067",
+    "burst-unsettled:capped at warn"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "vessel-explode-x1",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": "burst-side:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=-1bins"
+       },
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=1.274"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.579"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=+1bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.625"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "fail",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.913"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "fail",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "vessel-explode",
+    "flags": [
+     "burst-unsettled"
+    ],
+    "reasons": [
+     "event:burst-side:flame:peak-time=-1bins",
+     "event:burst-side:flame:peak-area=1.274",
+     "event:burst-side:flame:centroid-offset=0.579",
+     "event:burst-top:flame:peak-time=+1bins",
+     "event:burst-top:flame:centroid-offset=0.625",
+     "event:burst-far:flame:centroid-offset=0.913"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 1,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": 0.0038383494113371076,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:real peakCorePx 2974/2218",
+     "event:burst-side:smoke:real peakCorePx 5151/5827",
+     "event:burst-top:flame:real peakCorePx 3056/2516",
+     "event:burst-top:smoke:real peakCorePx 4790/6824",
+     "event:burst-far:smoke:ghost peakCorePx 630/733"
+    ],
+    "verdict": "fail"
+   },
+   "caseId": "fueltank--basic--vessel-explode-x2--air--e8072d17",
+   "context": "air",
+   "family": "vessel-explode",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "fuelTank",
+   "reasons": [
+    "event:burst-side:flame:peak-time=-1bins",
+    "event:burst-side:flame:peak-area=1.274",
+    "event:burst-side:flame:centroid-offset=0.579",
+    "event:burst-top:flame:peak-time=+1bins",
+    "event:burst-top:flame:centroid-offset=0.625",
+    "event:burst-far:flame:centroid-offset=0.913"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "vessel-explode-x2",
+   "stateFlags": [],
+   "verdict": "fail",
+   "worstView": "burst-far:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=+1bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=+0.429"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.419"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "fail",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.574"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "fail",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=+1bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.445"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "vessel-explode",
+    "flags": [
+     "burst-unsettled"
+    ],
+    "reasons": [
+     "event:burst-side:flame:peak-time=+1bins",
+     "event:burst-side:flame:duration=+0.429",
+     "event:burst-side:flame:centroid-offset=0.419",
+     "event:burst-top:flame:centroid-offset=0.574",
+     "event:burst-far:flame:peak-time=+1bins",
+     "event:burst-far:flame:centroid-offset=0.445"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 1,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": 0.008756401125472312,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:ghost peakCorePx 3730/3214",
+     "event:burst-side:smoke:real peakCorePx 6398/4932",
+     "event:burst-top:smoke:real peakCorePx 6415/5059",
+     "event:burst-far:flame:real peakCorePx 394/442",
+     "event:burst-far:smoke:real peakCorePx 802/591"
+    ],
+    "verdict": "fail"
+   },
+   "caseId": "fueltank--basic--vessel-explode-x3--air--37d70448",
+   "context": "air",
+   "family": "vessel-explode",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "fuelTank",
+   "reasons": [
+    "event:burst-side:flame:peak-time=+1bins",
+    "event:burst-side:flame:duration=+0.429",
+    "event:burst-side:flame:centroid-offset=0.419",
+    "event:burst-top:flame:centroid-offset=0.574",
+    "event:burst-far:flame:peak-time=+1bins",
+    "event:burst-far:flame:centroid-offset=0.445"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "vessel-explode-x3",
+   "stateFlags": [],
+   "verdict": "fail",
+   "worstView": "burst-top:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.498"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.801"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=+1bins"
+       },
+       {
+        "capped": true,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.643"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "vessel-explode",
+    "flags": [
+     "burst-unsettled"
+    ],
+    "reasons": [
+     "event:burst-side:flame:centroid-offset=0.498",
+     "event:burst-top:flame:centroid-offset=0.801",
+     "event:burst-far:flame:peak-time=+1bins",
+     "event:burst-far:flame:centroid-offset=0.643",
+     "burst-unsettled:capped at warn"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 1,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": 0.01890898970546176,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:ghost peakCorePx 3064/2462",
+     "event:burst-side:smoke:real peakCorePx 5851/5154",
+     "event:burst-top:flame:ghost peakCorePx 3347/2870",
+     "event:burst-top:smoke:real peakCorePx 6077/5239",
+     "event:burst-far:flame:ghost peakCorePx 467/367"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "fueltank--basic--vessel-explode-x6--air--50a6fdbb",
+   "context": "air",
+   "family": "vessel-explode",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "fuelTank",
+   "reasons": [
+    "event:burst-side:flame:centroid-offset=0.498",
+    "event:burst-top:flame:centroid-offset=0.801",
+    "event:burst-far:flame:peak-time=+1bins",
+    "event:burst-far:flame:centroid-offset=0.643",
+    "burst-unsettled:capped at warn"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "vessel-explode-x6",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": "burst-side:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "kv1pod--default--decouple--air--956881f9",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "kv1Pod",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=23",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "kv2pod--default--decouple--air--5b61d054",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "kv2Pod",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "kv3pod--default--decouple--air--6ca7f05f",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "kv3Pod",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=23,ghost=24",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "SquadExpansion",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured",
+     "burst-weak-core:event:burst-far:smoke:real=52,ghost=57"
+    ],
+    "reasons": [
+     "flag:burst-structure-not-measured",
+     "flag:burst-weak-core:event:burst-far:smoke:real=52,ghost=57"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:smoke:real peakCorePx 408/557",
+     "event:burst-top:smoke:real peakCorePx 624/875",
+     "event:burst-far:smoke:real peakCorePx 48/61"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "parsek.customexplosion--default--custom-l1--air--6fd31c7a",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "parsek.customExplosion",
+   "reasons": [
+    "flag:burst-structure-not-measured",
+    "flag:burst-weak-core:event:burst-far:smoke:real=52,ghost=57"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": null,
+   "state": "custom-l1",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-time",
+        "reason": "peak-time=-1bins"
+       },
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=-0.222"
+       },
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.218"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=+0.286"
+       },
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "centroid-offset",
+        "reason": "centroid-offset=0.221"
+       },
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "colour",
+        "reason": "colour=mean chroma 0.0376 hueL1 0.0262"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured"
+    ],
+    "reasons": [
+     "event:burst-side:flame:peak-time=-1bins",
+     "event:burst-side:flame:duration=-0.222",
+     "event:burst-side:flame:centroid-offset=0.218",
+     "event:burst-far:flame:duration=+0.286",
+     "event:burst-far:flame:centroid-offset=0.221",
+     "event:burst-far:flame:colour=mean chroma 0.0376 hueL1 0.0262",
+     "flag:burst-structure-not-measured"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:flame:real peakCorePx 2371/3623",
+     "event:burst-top:flame:real peakCorePx 2768/3563",
+     "event:burst-top:smoke:real peakCorePx 6252/5276",
+     "event:burst-far:flame:real peakCorePx 388/495"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "parsek.customexplosion--default--custom-l10--air--fc000474",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "parsek.customExplosion",
+   "reasons": [
+    "event:burst-side:flame:peak-time=-1bins",
+    "event:burst-side:flame:duration=-0.222",
+    "event:burst-side:flame:centroid-offset=0.218",
+    "event:burst-far:flame:duration=+0.286",
+    "event:burst-far:flame:centroid-offset=0.221",
+    "event:burst-far:flame:colour=mean chroma 0.0376 hueL1 0.0262",
+    "flag:burst-structure-not-measured"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": null,
+   "state": "custom-l10",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": "burst-side:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=1.381"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 1.279"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "peak-area",
+        "reason": "peak-area=1.380"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 1.311"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured"
+    ],
+    "reasons": [
+     "event:burst-side:flame:peak-area=1.381",
+     "event:burst-side:smoke:smoke=peak-area 1.279",
+     "event:burst-top:flame:peak-area=1.380",
+     "event:burst-top:smoke:smoke=peak-area 1.311",
+     "flag:burst-structure-not-measured"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:smoke:real peakCorePx 1520/2537",
+     "event:burst-top:smoke:real peakCorePx 1499/2554",
+     "event:burst-far:flame:real peakCorePx 1909/1681",
+     "event:burst-far:smoke:real peakCorePx 590/481"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "parsek.customexplosion--default--custom-l15--air--74493e9f",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "parsek.customExplosion",
+   "reasons": [
+    "event:burst-side:flame:peak-area=1.381",
+    "event:burst-side:smoke:smoke=peak-area 1.279",
+    "event:burst-top:flame:peak-area=1.380",
+    "event:burst-top:smoke:smoke=peak-area 1.311",
+    "flag:burst-structure-not-measured"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": null,
+   "state": "custom-l15",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": "burst-side:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "duration",
+        "reason": "duration=-0.222"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [
+       {
+        "capped": false,
+        "level": "warn",
+        "measure": "smoke",
+        "reason": "smoke=peak-area 0.753"
+       }
+      ],
+      "reference": false,
+      "route": "event",
+      "verdict": "warn",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured"
+    ],
+    "reasons": [
+     "event:burst-side:flame:duration=-0.222",
+     "event:burst-side:smoke:smoke=peak-area 0.753",
+     "flag:burst-structure-not-measured"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:smoke:real peakCorePx 5310/4050",
+     "event:burst-top:flame:ghost peakCorePx 4875/4386"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "parsek.customexplosion--default--custom-l20--air--c43ff01b",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "parsek.customExplosion",
+   "reasons": [
+    "event:burst-side:flame:duration=-0.222",
+    "event:burst-side:smoke:smoke=peak-area 0.753",
+    "flag:burst-structure-not-measured"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": null,
+   "state": "custom-l20",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": "burst-side:flame"
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "burst-custom",
+    "flags": [
+     "burst-unsettled",
+     "burst-structure-not-measured"
+    ],
+    "reasons": [
+     "flag:burst-structure-not-measured"
+    ],
+    "schedule": {
+     "findings": [
+      {
+       "level": "fail",
+       "reason": "schedule=count 1/0"
+      }
+     ],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": false,
+     "level": "fail",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 1
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [
+     "event:burst-side:smoke:real peakCorePx 740/968",
+     "event:burst-top:smoke:real peakCorePx 738/992",
+     "event:burst-far:smoke:real peakCorePx 157/140"
+    ],
+    "verdict": "warn"
+   },
+   "caseId": "parsek.customexplosion--default--custom-l5--air--ac16bfe6",
+   "context": "air",
+   "family": "burst-custom",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "parsek.customExplosion",
+   "reasons": [
+    "flag:burst-structure-not-measured"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": null,
+   "state": "custom-l5",
+   "stateFlags": [],
+   "verdict": "warn",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=23,ghost=24",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=23,ghost=24",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "radialdecoupler--default--decouple--air--683f52a8",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "radialDecoupler",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=23,ghost=24",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "radialdecoupler1-2--default--decouple--air--16c70a0e",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "radialDecoupler1-2",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-unsettled",
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=23,ghost=23",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=23,ghost=23",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [
+     "event:burst-top:flame:real peakCorePx 25/22"
+    ],
+    "verdict": "error"
+   },
+   "caseId": "radialdecoupler2--default--decouple--air--8f0199b0",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "radialDecoupler2",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=23,ghost=23",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=24,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=24,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "smallhardpoint--default--decouple--air--556cb4f4",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "smallHardpoint",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=24,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=24,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "skipped",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [
+     "burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "reasons": [
+     "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+     "missing-burst:fx_gasBurst_white",
+     "extra-burst:GhostDecoupleBurstFx",
+     "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+     "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+    ],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [
+      "GhostDecoupleBurstFx"
+     ],
+     "missing": [
+      "fx_gasBurst_white"
+     ]
+    },
+    "unsettled": [],
+    "verdict": "error"
+   },
+   "caseId": "structuralpylon--default--decouple--air--ff0c2389",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "structuralPylon",
+   "reasons": [
+    "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+    "missing-burst:fx_gasBurst_white",
+    "extra-burst:GhostDecoupleBurstFx",
+    "flag:burst-weak-core:event:burst-side:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-top:flame:real=25,ghost=25",
+    "flag:burst-weak-core:event:burst-far:flame:real=4,ghost=4"
+   ],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "decouple",
+   "stateFlags": [],
+   "verdict": "error",
+   "worstView": null
+  },
+  {
+   "burst": {
+    "entries": [
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-side"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-top"
+     },
+     {
+      "layer": "flame",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     },
+     {
+      "layer": "smoke",
+      "reasons": [],
+      "reference": false,
+      "route": "event",
+      "verdict": "pass",
+      "view": "burst-far"
+     }
+    ],
+    "family": "decouple",
+    "flags": [],
+    "reasons": [],
+    "schedule": {
+     "findings": [],
+     "ghostCount": 0,
+     "indexDiffers": false,
+     "judged": true,
+     "level": "ok",
+     "maxOffsetDeltaM": null,
+     "powerDiffers": false,
+     "realCount": 0
+    },
+    "structure": {
+     "extra": [],
+     "missing": []
+    },
+    "unsettled": [],
+    "verdict": "pass"
+   },
+   "caseId": "trusspiece1x--default--joint-break--air--c2be041b",
+   "context": "air",
+   "family": "decouple",
+   "maxColorBlobPx": 0,
+   "maxShapeBlobPct": null,
+   "maxShapeBlobPx": 0,
+   "part": "trussPiece1x",
+   "reasons": [],
+   "routes": {},
+   "setupStatus": "ok",
+   "skin": null,
+   "source": "Squad",
+   "state": "joint-break",
+   "stateFlags": [],
+   "verdict": "pass",
+   "worstView": null
+  }
+ ],
+ "completeness": {
+  "complete": 47,
+  "ok": true,
+  "planned": 47,
+  "problems": [],
+  "setupFaults": 0
+ },
+ "controls": {
+  "ok": false,
+  "outcomes": {},
+  "problems": [
+   "ctl-burst-empty:absent",
+   "ctl-burst-real-vs-real:absent",
+   "ctl-burst-off:absent",
+   "ctl-burst-late:absent",
+   "ctl-burst-power:absent",
+   "ctl-burst-shift:absent",
+   "ctl-burst-hue:absent",
+   "progress.controls=off"
+  ],
+  "state": "off"
+ },
+ "counts": {
+  "cases": 47,
+  "error": 29,
+  "fail": 5,
+  "pass": 2,
+  "warn": 11
+ },
+ "gate": {
+  "accepted": [],
+  "baselineRuns": [],
+  "counts": {
+   "drift": 0,
+   "gone": 0,
+   "no-baseline": 1,
+   "setup-fault": 29,
+   "unaccepted-fail": 0
+  },
+  "label": "pb",
+  "notes": [
+   {
+    "caseId": "decoupler.0--basic--decouple--air--aabc5928",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "decoupler.1--basic--decouple--air--f8cfacb1",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "decoupler.1p5--basic--decouple--air--ffc68414",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "decoupler.2--basic--decouple--air--844ff77a",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "decoupler.3--basic--decouple--air--022de8db",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "decoupler.4--basic--decouple--air--6b7e560c",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "engineplate1p5--long--decouple--air--50021a37",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "engineplate2--long--decouple--air--97a2145d",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "engineplate3--long--decouple--air--231e532a",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "engineplate4--long--decouple--air--5e9de177",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "engineplate5--long--decouple--air--2bf3bc14",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "heatshield1p5--default--decouple--air--d258fcd5",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "heatshield2--default--decouple--air--4a4d030b",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "heatshield3--default--decouple--air--576bc0ea",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "separator.0--basic--decouple--air--3817ba50",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "separator.1--basic--decouple--air--61f01e19",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "separator.1p5--basic--decouple--air--7a70fc9c",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "separator.2--basic--decouple--air--b0b93e82",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "separator.3--basic--decouple--air--0b6f18e3",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "separator.4--basic--decouple--air--7a4de154",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "size1p5.strut.decoupler--basic--decouple--air--1efedcc5",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "kv1pod--default--decouple--air--956881f9",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "kv2pod--default--decouple--air--5b61d054",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "kv3pod--default--decouple--air--6ca7f05f",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "radialdecoupler--default--decouple--air--683f52a8",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "radialdecoupler1-2--default--decouple--air--16c70a0e",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "radialdecoupler2--default--decouple--air--8f0199b0",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "smallhardpoint--default--decouple--air--556cb4f4",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   },
+   {
+    "caseId": "structuralpylon--default--decouple--air--ff0c2389",
+    "detail": "the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered), missing-burst:fx_gasBurst_white",
+    "kind": "setup-fault"
+   }
+  ],
+  "ok": false,
+  "profile": "stock-minimal",
+  "reds": [
+   {
+    "caseId": null,
+    "detail": "no baseline section for label pb in baseline-stock-minimal.json",
+    "kind": "no-baseline"
+   }
+  ],
+  "tolerances": {
+   "blobRel": 0.5,
+   "colorAbsPx": 192,
+   "fxAbs": 0.5,
+   "fxRel": 0.5,
+   "iouAbs": 0.01,
+   "shapeAbsPx": 48
+  },
+  "unmeasured": []
+ },
+ "gating": false,
+ "invalidSubkind": "parity-controls",
+ "label": "pb",
+ "problems": [
+  "controls: ctl-burst-empty:absent, ctl-burst-real-vs-real:absent, ctl-burst-off:absent, ctl-burst-late:absent, ctl-burst-power:absent, ctl-burst-shift:absent, ctl-burst-hue:absent, progress.controls=off",
+  "recompute: 29 mismatch(es): decoupler.0--basic--decouple--air--aabc5928 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered); decoupler.1--basic--decouple--air--f8cfacb1 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered); decoupler.1p5--basic--decouple--air--ffc68414 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered); decoupler.2--basic--decouple--air--844ff77a the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered); decoupler.3--basic--decouple--air--022de8db the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered) ..."
+ ],
+ "recompute": {
+  "cases": [
+   "heatshield2--default--decouple--air--4a4d030b.burst"
+  ],
+  "mismatches": [
+   "decoupler.0--basic--decouple--air--aabc5928 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "decoupler.1--basic--decouple--air--f8cfacb1 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "decoupler.1p5--basic--decouple--air--ffc68414 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "decoupler.2--basic--decouple--air--844ff77a the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "decoupler.3--basic--decouple--air--022de8db the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "decoupler.4--basic--decouple--air--6b7e560c the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "engineplate1p5--long--decouple--air--50021a37 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "engineplate2--long--decouple--air--97a2145d the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "engineplate3--long--decouple--air--231e532a the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "engineplate4--long--decouple--air--5e9de177 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "engineplate5--long--decouple--air--2bf3bc14 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "heatshield1p5--default--decouple--air--d258fcd5 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "heatshield2--default--decouple--air--4a4d030b the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "heatshield3--default--decouple--air--576bc0ea the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "separator.0--basic--decouple--air--3817ba50 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "separator.1--basic--decouple--air--61f01e19 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "separator.1p5--basic--decouple--air--7a70fc9c the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "separator.2--basic--decouple--air--b0b93e82 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "separator.3--basic--decouple--air--0b6f18e3 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "separator.4--basic--decouple--air--7a4de154 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "size1p5.strut.decoupler--basic--decouple--air--1efedcc5 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "kv1pod--default--decouple--air--956881f9 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "kv2pod--default--decouple--air--5b61d054 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "kv3pod--default--decouple--air--6ca7f05f the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "radialdecoupler--default--decouple--air--683f52a8 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "radialdecoupler1-2--default--decouple--air--16c70a0e the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "radialdecoupler2--default--decouple--air--8f0199b0 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "smallhardpoint--default--decouple--air--556cb4f4 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)",
+   "structuralpylon--default--decouple--air--ff0c2389 the real side drew nothing on an ok decouple case (envelope=true realTagged=0 realBlasts=0; the writer records burst-not-triggered)"
+  ]
+ },
+ "runId": "2026-11-28_1325_P9-burst-dust",
+ "schema": "parsek-part-parity-verdicts/1",
+ "stateFlags": {},
+ "statePress": {
+  "families": {
+   "burst-custom": {
+    "cases": 8,
+    "pressFailed": 0
+   },
+   "decouple": {
+    "cases": 32,
+    "pressFailed": 0
+   },
+   "explode": {
+    "cases": 3,
+    "pressFailed": 0
+   },
+   "vessel-explode": {
+    "cases": 4,
+    "pressFailed": 0
+   }
+  },
+  "ok": true,
+  "problems": []
+ },
+ "status": "INVALID",
+ "thresholds": {
+  "colorBlobFailPx": 256,
+  "recomputeSampleFraction": 0.02,
+  "shapeBlobFailPct": 0.2,
+  "shapeBlobFailPx": 64,
+  "warnFraction": 0.25
+ },
+ "worst": [
+  "decoupler.0--basic--decouple--air--aabc5928",
+  "decoupler.1--basic--decouple--air--f8cfacb1",
+  "decoupler.1p5--basic--decouple--air--ffc68414",
+  "decoupler.2--basic--decouple--air--844ff77a",
+  "decoupler.3--basic--decouple--air--022de8db"
+ ]
+}
