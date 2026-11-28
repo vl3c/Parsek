@@ -36,18 +36,22 @@ id = "FW-16-far-watch-end-spawn-switch"
 # spawn, then `DeferredActivateVesselFromPolicy` -> `TryEndBySwitchToSpawned` in the same
 # frame, and `UpdateEndSpawnSwitch` (3 loaded frames, at most 300) switches with the token.
 #
-# KNOWN RISK, BY CODE READING (todo FAR-WATCH-END-SPAWN-ORBIT-HOLD): the end-spawn hold point
-# is BODY-FIXED (`SetHoldPoint` stores lat / lon / alt, `WriteHoldPoint` writes
-# `GetWorldSurfacePosition` with `getRFrmVel`). At 540 km that co-rotates at about 330 m/s
-# while the spawned vessel orbits at about 1,760 m/s, so they drift apart at about 1.4 km/s
-# and leave the 2.25 km load range in about 1.6 s. If the spawned vessel has not loaded for
-# 3 frames by then, the fallback line `end spawn: switch to the spawned vessel pid=...
-# not made reason=... ; handing back to the ship` fires and this lane reds on its forbids.
-# That reading is the lane's question; do not loosen it to pass.
+# THE HOLD (todo FAR-WATCH-END-SPAWN-ORBIT-HOLD, fixed 2026-11-28 by code reading, this lane
+# is its first flight): a body-fixed hold point (`SetHoldPoint` / `WriteHoldPoint`) at 540 km
+# would co-rotate at about 330 m/s while the spawned vessel orbits at about 1,760 m/s, about
+# 1.4 km/s apart and out of the 2.25 km load range in about 1.6 s, before the 3-frame load
+# wait. `TryHoldForEndSpawn` now reads the recording's ending
+# (`FarWatchGapDecisions.ChooseEndSpawnHold`): Orbiting holds Inertial (no write, the drone
+# coasts on rails on the orbit its last follow write gave it, the ghost's), Landed / Splashed
+# keep the body-fixed hold. The lane requires `end spawn pending: drone hold=Inertial
+# terminal=Orbiting` and forbids `drone hold=BodyFixed`; a fallback line (`end spawn: switch
+# to the spawned vessel pid=... not made reason=...; handing back to the ship`) reds it on the
+# forbids. Do not loosen it to pass.
 #
 # WHAT IT PROVES (13 #17):
 #   1. The policy arms the switch for the followed recording before it leaves the watch, and
-#      the watch exit holds the far watch instead of handing back.
+#      the watch exit holds the far watch instead of handing back, the drone coasting on the
+#      ghost's orbit (Inertial) for an orbital end.
 #   2. The far watch ends with reason EndSpawnSwitch: Following -> HandoverBack, the focus
 #      switch to the spawned vessel (`ForceSetActiveVessel target=spawned ... result=True`),
 #      HandoverBack -> Teardown, the drone destroyed while not active, Teardown -> Idle.
@@ -114,12 +118,13 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "farwatch start complete ",
   "ghostDevM=[0-9]{1,4}\\.[0-9] ghostDevSamples=[1-9][0-9]* ",
-  "(?s)\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; the far watch ends by a switch to it.*?\\[FarWatch\\] end spawn pending: follow stopped, drone held rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; waiting for the spawned vessel.*?\\[FarWatch\\] end spawn: switching from the drone to the spawned vessel pid=([0-9]+) '[^'\\n]*' loaded=(True|False); no hand-back to the ship.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=EndSpawnSwitch .*?\\[FarWatch\\] ForceSetActiveVessel target=spawned loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=HandoverBack to=Teardown reason=EndSpawnSwitch .*?\\[FarWatch\\] end spawn: the spawned vessel pid=\\1 '[^'\\n]*' is active; the ship shipPid=2905720181 stays on rails.*?\\[CameraDrone\\] destroying drone pid=[0-9]+ active=False reason=end-spawn-switch.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=EndSpawnSwitch .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\S+ tracked=background shipPid=2905720181",
+  "(?s)\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; the far watch ends by a switch to it.*?\\[FarWatch\\] end spawn pending: drone hold=Inertial terminal=Orbiting rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 body=Kerbin.*?\\[FarWatch\\] end spawn pending: follow stopped, drone held rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; waiting for the spawned vessel.*?\\[FarWatch\\] end spawn: switching from the drone to the spawned vessel pid=([0-9]+) '[^'\\n]*' loaded=(True|False); no hand-back to the ship.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=EndSpawnSwitch .*?\\[FarWatch\\] ForceSetActiveVessel target=spawned loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=HandoverBack to=Teardown reason=EndSpawnSwitch .*?\\[FarWatch\\] end spawn: the spawned vessel pid=\\1 '[^'\\n]*' is active; the ship shipPid=2905720181 stays on rails.*?\\[CameraDrone\\] destroying drone pid=[0-9]+ active=False reason=end-spawn-switch.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=EndSpawnSwitch .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\S+ tracked=background shipPid=2905720181",
   "(?s)\\[FarWatch\\] ship recording at the hand-over out recId=(\\S+) tracked=background .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\1 tracked=background ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "farwatch status state=Idle ",
 ]
 forbidden = [
+  "end spawn pending: drone hold=BodyFixed",
   "end-spawn switch not armed",
   "end-spawn switch dropped",
   "; handing back to the ship",

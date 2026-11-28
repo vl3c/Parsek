@@ -132,6 +132,34 @@ namespace Parsek.Tests
             Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, "", ""));
         }
 
+        // catches: todo FAR-WATCH-END-SPAWN-ORBIT-HOLD, an orbital end held body-fixed (the
+        // drone co-rotates away from the vessel spawned on its orbit and the switch falls back),
+        // or a surface end left coasting on a Kepler arc into the terrain; an unknown ending
+        // must keep the body-fixed hold.
+        [Theory]
+        [InlineData((int)TerminalState.Landed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Splashed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Orbiting, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData((int)TerminalState.SubOrbital, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData((int)TerminalState.Docked, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData(-1, (int)FarWatchEndSpawnHold.BodyFixed)]
+        public void EndSpawnHold_BodyFixedOnTheSurface_ElseInertial(int terminal, int want)
+        {
+            TerminalState? t = terminal < 0 ? (TerminalState?)null : (TerminalState)terminal;
+            Assert.Equal((FarWatchEndSpawnHold)want, FarWatchGapDecisions.ChooseEndSpawnHold(t));
+        }
+
+        // catches: the hold line FW-16 pins losing a field, or printing the mode in another form.
+        [Fact]
+        public void EndSpawnHoldLine_NamesModeTerminalRecordingAndBody()
+        {
+            Assert.Equal("end spawn pending: drone hold=Inertial terminal=Orbiting rec=#3 id=rec_a body=Kerbin",
+                FarWatchGapDecisions.FormatEndSpawnHoldLine(FarWatchEndSpawnHold.Inertial, TerminalState.Orbiting,
+                    3, "rec_a", "Kerbin"));
+            Assert.Equal("end spawn pending: drone hold=BodyFixed terminal=none rec=#0 id=(null) body=(none)",
+                FarWatchGapDecisions.FormatEndSpawnHoldLine(FarWatchEndSpawnHold.BodyFixed, null, 0, null, null));
+        }
+
         // catches: item 17, a pending end spawn that names no vessel keeping the watch (no
         // hand-back), or a switch to a pid that resolves to nothing.
         [Theory]
@@ -286,6 +314,24 @@ namespace Parsek.Tests
             string follow = Body(Read("Controllers/FarWatchController.cs"), "private void TickFollow()");
             Assert.Contains("TryResolveFollowTarget(index, rec, playbackUT", follow);
             Assert.DoesNotContain("TryResolvePlaybackWorldPosition", follow);
+        }
+
+        // catches: the end-spawn hold going back to an unconditional body-fixed hold point, or the
+        // inertial branch writing a position (any write replaces the ghost's orbit the drone coasts on).
+        [Fact]
+        public void TryHoldForEndSpawn_ChoosesTheHold_AndSetsTheHoldPointOnlyForBodyFixed()
+        {
+            string hold = Body(Read("Controllers/FarWatchController.Gaps.cs"), "internal bool TryHoldForEndSpawn()");
+            int choose = hold.IndexOf("FarWatchGapDecisions.ChooseEndSpawnHold(", StringComparison.Ordinal);
+            int bodyFixed = hold.IndexOf("if (hold == FarWatchEndSpawnHold.BodyFixed)", StringComparison.Ordinal);
+            int set = hold.IndexOf("SetHoldPoint(", StringComparison.Ordinal);
+            int inertial = hold.IndexOf("else", bodyFixed, StringComparison.Ordinal);
+            Assert.True(choose >= 0 && choose < bodyFixed && bodyFixed < set && set < inertial,
+                "the hold choice must gate the body-fixed hold point");
+            Assert.Equal(set, hold.LastIndexOf("SetHoldPoint(", StringComparison.Ordinal));
+            Assert.DoesNotContain("WriteState(", hold);
+            Assert.DoesNotContain("WriteHoldPoint(", hold);
+            Assert.Contains("FormatEndSpawnHoldLine(", hold);
         }
 
         // catches: item 17 (owner ruling 2026-11-28 17:38Z), the end-spawn watch exit handing

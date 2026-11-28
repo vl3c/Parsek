@@ -46,6 +46,15 @@ namespace Parsek
         HandBackNoVessel,
     }
 
+    /// <summary>How the drone holds while an end spawn is pending (item 17, todo FAR-WATCH-END-SPAWN-ORBIT-HOLD).</summary>
+    internal enum FarWatchEndSpawnHold
+    {
+        /// <summary>A surface end: the drone holds its spot body-fixed, as every surface hold does.</summary>
+        BodyFixed,
+        /// <summary>An end off the surface: no write, the drone coasts on the orbit its last follow write gave it (the ghost's).</summary>
+        Inertial,
+    }
+
     /// <summary>One frame of the switch from the drone to the end spawn's vessel (item 17).</summary>
     internal enum FarWatchEndSpawnSwitchStep
     {
@@ -172,6 +181,35 @@ namespace Parsek
         {
             return state == FarWatchState.Following && followingGhost
                 && !string.IsNullOrEmpty(armedRecordingId) && armedRecordingId == followedRecordingId;
+        }
+
+        /// <summary>
+        /// The drone's hold while the end spawn is pending. A landed or splashed end spawns the
+        /// vessel on the ground, so the drone holds body-fixed (a packed drone left on its last
+        /// Kepler arc beside a landed ghost falls into the terrain, 6.3). Any other end spawns the
+        /// vessel on its orbit, and a body-fixed hold there co-rotates with the body while the
+        /// vessel keeps its orbital speed (about 1.4 km/s apart at 540 km above Kerbin, out of
+        /// the load range in under 2 s), so the drone coasts on the ghost's last orbit instead.
+        /// An unknown ending keeps the body-fixed hold: in orbit its worst case is the
+        /// hand-back to the ship, near the ground the inertial one is a drone in the terrain.
+        /// </summary>
+        internal static FarWatchEndSpawnHold ChooseEndSpawnHold(TerminalState? terminal)
+        {
+            if (!terminal.HasValue)
+                return FarWatchEndSpawnHold.BodyFixed;
+            return terminal.Value == TerminalState.Landed || terminal.Value == TerminalState.Splashed
+                ? FarWatchEndSpawnHold.BodyFixed
+                : FarWatchEndSpawnHold.Inertial;
+        }
+
+        /// <summary>The one line naming the hold mode of a pending end spawn.</summary>
+        internal static string FormatEndSpawnHoldLine(FarWatchEndSpawnHold hold, TerminalState? terminal,
+            int index, string recordingId, string bodyName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "end spawn pending: drone hold={0} terminal={1} rec=#{2} id={3} body={4}",
+                hold, terminal.HasValue ? terminal.Value.ToString() : "none", index,
+                recordingId ?? "(null)", bodyName ?? "(none)");
         }
 
         /// <summary>

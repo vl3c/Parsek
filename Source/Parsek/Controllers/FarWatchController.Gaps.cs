@@ -102,12 +102,43 @@ namespace Parsek
             }
             followGhost = false;
             endSpawnPending = true;
-            if (drone != null && drone.mainBody != null)
-                SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+            TerminalState? terminal = EndSpawnTerminalOf(armed);
+            FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChooseEndSpawnHold(terminal);
+            CelestialBody holdAt = drone != null ? drone.mainBody : null;
+            if (holdAt != null)
+            {
+                if (hold == FarWatchEndSpawnHold.BodyFixed)
+                {
+                    SetHoldPoint(holdAt, drone.GetWorldPos3D());
+                }
+                else
+                {
+                    // No write: the drone keeps the orbit its last follow write gave it, the
+                    // ghost's, and coasts on rails beside the vessel spawned on that orbit.
+                    surfaceHeld = false;
+                    holdBody = holdAt;
+                }
+            }
+            ParsekLog.Info(Tag, FarWatchGapDecisions.FormatEndSpawnHoldLine(hold, terminal, ghostIndex, armed,
+                holdAt != null ? holdAt.bodyName : null));
             ParsekLog.Info(Tag, string.Format(ic,
                 "end spawn pending: follow stopped, drone held rec=#{0} id={1}; waiting for the spawned vessel",
                 ghostIndex, armed));
             return true;
+        }
+
+        /// <summary>The armed recording's terminal state, read from the committed list by id (null when gone).</summary>
+        private TerminalState? EndSpawnTerminalOf(string recordingId)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            if (ghostIndex >= 0 && ghostIndex < committed.Count && committed[ghostIndex].RecordingId == recordingId)
+                return committed[ghostIndex].TerminalStateValue;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                if (committed[i].RecordingId == recordingId)
+                    return committed[i].TerminalStateValue;
+            }
+            return null;
         }
 
         /// <summary>
