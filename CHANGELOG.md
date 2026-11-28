@@ -56,6 +56,8 @@ Not released yet.
 - **A far watch starts on a ghost at another body, and time warp works in it.** Right after a
   launch it waits a moment for your ship to settle first. (FAR-WATCH-CAMERA-DRONE)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
+- **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
+  double-click puts it back. Its default spot no longer covers the time warp dial.
 
 ## 1.0.3
 
