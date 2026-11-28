@@ -5,8 +5,10 @@ id = "FW-9-far-watch-hand-back-reload"
 # AFTER IT THAT SEE NO WATCH.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-reload`, from `far-watch-step3`; design
-# `docs/dev/design-far-watch.md` 7.2 steps 5 and 6, 9.5, 17.4, 18.1 item 9). NEVER FLOWN
-# (tag `pending-flight`). Owner request: "make sure everything works fine when reloading
+# `docs/dev/design-far-watch.md` 7.2 steps 5 and 6, 9.5, 17.4, 18.1 item 9). FLOWN GREEN
+# 2026-11-28 (tag `flown`): `2026-11-28_1426` PASS (216 s; DLL built from far-watch-step4
+# 7fa173907; the takeover at UT 21793.16, the settle line `verdict=Settled sit=LANDED
+# driftM=0.01 srfSpeed=0.00 maxSrfSpeed=0.18 ticks=52 ticksAfterUnpack=50`). Owner request: "make sure everything works fine when reloading
 # the scene (... at the original spot when exiting watch)".
 #
 # HOST AND GEOMETRY: FW-8's (WL-1's setup prefix on `refly-a-recorded`): the Jumping Flea
@@ -48,9 +50,9 @@ id = "FW-9-far-watch-hand-back-reload"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch hand-back on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km, the stop hands back to the Jumping Flea on the pad (terrain wait, no drone left, the ship's camera restored), the ship settles within 2 m and 0.5 m/s of its spot, and a save and load after the hand-back see no watch and no drone. Never flown (tag pending-flight)."
+description = "Far watch hand-back on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km, the stop hands back to the Jumping Flea on the pad (terrain wait, no drone left, the ship's camera restored), the ship settles within 2 m and 0.5 m/s of its spot, and a save and load after the hand-back see no watch and no drone. Flown green 2026-11-28 (tag flown)."
 instanceProfile = "stock-minimal"
-tags = ["FW-9", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "pending-flight"]
+tags = ["FW-9", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"

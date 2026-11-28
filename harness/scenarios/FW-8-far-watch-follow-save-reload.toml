@@ -5,7 +5,9 @@ id = "FW-8-far-watch-follow-save-reload"
 # LOADED BACK ONTO THE SHIP AT ITS OWN SPOT.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-reload`, from `far-watch-step3`; design
-# `docs/dev/design-far-watch.md` 9.5 and 17.4). NEVER FLOWN (tag `pending-flight`).
+# `docs/dev/design-far-watch.md` 9.5 and 17.4). FLOWN GREEN 2026-11-28 (tag `flown`):
+# `2026-11-28_1423` PASS (178 s; DLL built from far-watch-step4 7fa173907, which carries 375d57171;
+# the takeover at UT 21793.15).
 # Owner request: "make sure everything works fine when reloading the scene (at a distance
 # around the ghost after switching ...)".
 #
@@ -50,9 +52,9 @@ id = "FW-8-far-watch-follow-save-reload"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch reload on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km by the camera drone, a residual seam save is written while following, the seam LoadGame is refused during the watch, and after the stop the save loads back into FLIGHT on the Jumping Flea at the pad with no camera drone in the loaded game. Never flown (tag pending-flight)."
+description = "Far watch reload on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km by the camera drone, a residual seam save is written while following, the seam LoadGame is refused during the watch, and after the stop the save loads back into FLIGHT on the Jumping Flea at the pad with no camera drone in the loaded game. Flown green 2026-11-28 (tag flown)."
 instanceProfile = "stock-minimal"
-tags = ["FW-8", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "pending-flight"]
+tags = ["FW-8", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
