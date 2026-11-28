@@ -14,7 +14,8 @@ namespace Parsek
         StockExplosion = 0,
         /// <summary>Parsek's hand-built explosion (<c>GhostVisualBuilder.SpawnExplosionFx</c>).</summary>
         CustomExplosion = 1,
-        /// <summary>Parsek's part puff (<c>GhostVisualBuilder.SpawnPartPuffFx</c>).</summary>
+        /// <summary>Parsek's former part puff. Nothing draws it since the puff was deleted; the value
+        /// stays so the other kinds keep their numbers.</summary>
         PartPuff = 2,
         /// <summary>A silent copy of stock's own explosion (<c>GhostVisualBuilder.SpawnFallbackExplosionFx</c>).</summary>
         StockCopyExplosion = 3,

@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 377
+bound = 376
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -167,7 +167,6 @@ keys = [
     "Parsek.GhostTransientFxRecord::Disarm()",
     "Parsek.GhostTransientFxRecord::get_Entries()",
     "Parsek.GhostTransientFxRecord::get_IsArmed()",
-    "Parsek.GhostVisualBuilder::SpawnPartPuffFx(UnityEngine.Vector3,float32)",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",
     "Parsek.IRecordingsTableWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",

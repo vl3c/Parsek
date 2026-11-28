@@ -1260,42 +1260,14 @@ namespace Parsek
                && GhostVisualBuilder.FindGhostPartTransform(state.ghost, persistentId) != null;
 
         /// <summary>
-        /// Spawns a small smoke puff + spark FX at a ghost part's world position.
-        /// Called before hiding the part on Decoupled/Destroyed events.
-        /// </summary>
-        /// <summary>
         /// A ghost part's size for an explosion that falls back to the part's length (half its
-        /// first renderer's bounds diagonal, as the part puff sizes itself; 1 m with no renderer).
+        /// first renderer's bounds diagonal; 1 m with no renderer).
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static float ResolveGhostPartScale(Transform t)
         {
             var renderer = t != null ? t.GetComponentInChildren<Renderer>() : null;
             return renderer != null ? renderer.bounds.size.magnitude * 0.5f : 1f;
-        }
-
-        internal static void SpawnPartPuffAtPart(GameObject ghost, uint persistentId)
-        {
-            if (ghost == null) return;
-            if (ShouldSuppressVisualFx(TimeWarp.CurrentRate)) return;
-            var t = GhostVisualBuilder.FindGhostPartTransform(ghost, persistentId);
-            if (t == null)
-            {
-                return;
-            }
-            if (!t.gameObject.activeSelf)
-            {
-                return;
-            }
-
-            // Estimate part scale from its renderer bounds
-            float partScale = 1f;
-            var renderer = t.GetComponentInChildren<Renderer>();
-            if (renderer != null)
-                partScale = renderer.bounds.size.magnitude * 0.5f;
-
-            var pos = t.position;
-            GhostVisualBuilder.SpawnPartPuffFx(pos, partScale);
         }
 
         /// <summary>
