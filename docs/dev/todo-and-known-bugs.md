@@ -20,6 +20,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY~~: the Profile's orbit row after an SOI exit started on the previous body's orbit [FILED 2026-11-29 from the owner's Steam playtest `2026-11-29_0125_steam-c1-1128` (mission P1, a Mun flyby back to Kerbin orbit); FIXED 2026-11-29, branch `steam-session-1128`; xUnit `MissionPhaseAnalyzerTests.SoiExitOrbitPhase_StartsOnItsOwnBodysOrbit`; display only, low]
+
+The hover read `Kerbin orbit: 2m 12s, Ap -, Pe 2,160 km then 15,396 x 521 km`: `Ap -, Pe 2,160 km` is the Mun flyby hyperbola (recording `93013366`, Mun segment ending at UT 22888.4457, the same UT the Kerbin segment and the `soi-into-orbit` phase start). `MissionPhaseAnalyzer.ReadPhaseNumbers` takes the coast that ends at a phase's start as its first orbit (the departure orbit a burn-opened phase should show), so across an SOI change it took the other body's coast. Fix: a coast that only touches a non-transfer phase's start or end and is on another body is skipped (`IsOtherBodyBoundaryCoast`); a transfer keeps both cross-body ends.
+
+## SOLVER-UNAVAILABLE-WARN-EARLY-CAREER: every flight in a career without patched conics logs `SnapshotPatchedConicChain: vessel=X solver unavailable` at Warn [FILED 2026-11-29 from `2026-11-29_0125_steam-c1-1128` (Tracking Station level 0: 106 Warn lines, 560 more suppressed, on piloted craft R1 / P1 too); OPEN; log noise, low]
+
+With the Tracking Station at level 0 stock attaches no patched conic solver, so the finalizer cache's snapshot falls back to the live orbit on every refresh (`TryFinalizeRecording: ... NullSolver; falling back to live orbit state`), which is the designed path. The Warn (rate-limited per vessel, #576) then reads as a defect on every early-career log. Fix direction: read Info / Verbose when the career has not unlocked patched conics, keep Warn otherwise.
+
+## KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT: after a revert to the VAB, the next rollout's funds check counts the reverted rollout too [FILED 2026-11-29 from `2026-11-29_0125_steam-c1-1128`; OPEN; diagnostic Warn only, the ledger is right; low]
+
+`KSC reconciliation (funds): action FundsSpending expected delta=-14016.1 ... vs observed=-26712.2 across 2 event(s) keyed 'VesselRollout' ... at ut=4775.0` (23:54:54). The revert pruned the first rollout's ledger row (`Revert (Prelaunch): pruned 1 untagged ledger action(s)`), but its untagged `FundsChanged VesselRollout` store event (cseq 231, same UT 4775.0 because a revert to the VAB restores the launch UT) stays and is summed with the new one. Funds are correct in game; only the Warn is false.
+
 ## FXC1-FIRST-FLIGHT-READINGS: two report-only readings of FXC-1's first flight do not read as designed [FILED 2026-11-28 from `2026-11-28_1908_FXC-1-reentry-splash-stock` (PASS, DLL f99d23f6); OPEN, needs a look; instrument, not a product bug; the pictures match]
 
 - **The ghost side's isolation layers read `all=-1`** on most marks (`mark <m> ghost layers:`; measured only at m375 aero 9634, m2 81, m15 57 / glow 1379). `FxFlightComparePlan.DiffAll` returns -1 when either frame is missing, and the ghost leg drops a LATE shot without keeping a frame, so A1, B or C missing from a mark's ghost buffer gives exactly this; the run logged `late=10`. First check: which `ghost shot <m>-<kind> LATE` lines the log holds (B / C are taken one to two frames after A8 on the real side, so a ghost frame advanced past them by a stall, the immediate A1 diff PNG write, would read late), then why.
