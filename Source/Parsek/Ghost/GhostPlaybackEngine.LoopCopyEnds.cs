@@ -35,9 +35,12 @@ namespace Parsek
         {
             if (state?.ghost == null || state.endedCopyHeld)
                 return;
+            bool allowTransient = !suppressVisualFx && overshootSeconds <= EndEventEffectsMaxOvershootSeconds;
+            // P9 Y6: the copy's own end, placed at its last pose: the end splash evaluation, before
+            // the end's part events (a Destroyed one hides its part).
+            EvaluateGhostSplashAtEnd(index, traj, state, endUT, suppressVisualFx, allowTransient);
             ApplyPartStateForFrame(index, traj, state, endUT,
-                allowTransientEffects: !suppressVisualFx
-                    && overshootSeconds <= EndEventEffectsMaxOvershootSeconds);
+                allowTransientEffects: allowTransient);
         }
 
         /// <summary>

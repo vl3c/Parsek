@@ -276,7 +276,8 @@ namespace Parsek.Tests
             // Player discard paths must not idle a committed vessel: re-adoption is the
             // product rule there. The callers are the seam verb and the in-game batch's
             // FLIGHT baseline restore, which carries that verb's suppression across its own
-            // reloads.
+            // reloads, and the FXC flight rig (lane FXC-1, started only by a seam MissionMark),
+            // which commits the probe it recorded while that probe is still the active vessel.
             string root = LocateRepoRoot();
             string sourceDir = Path.Combine(root, "Source", "Parsek");
             var callers = new List<string>();
@@ -288,7 +289,7 @@ namespace Parsek.Tests
                     callers.Add(Path.GetFileName(file));
             }
             callers.Sort(StringComparer.Ordinal);
-            Assert.Equal(new[] { "InGameTestRunner.cs", "ParsekTestCommandAddon.cs" }, callers.ToArray());
+            Assert.Equal(new[] { "FxFlightCompareRig.cs", "InGameTestRunner.cs", "ParsekTestCommandAddon.cs" }, callers.ToArray());
         }
 
         private static string ReadStripped(params string[] relative)

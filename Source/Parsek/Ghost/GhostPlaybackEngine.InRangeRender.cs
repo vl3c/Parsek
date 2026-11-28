@@ -701,6 +701,10 @@ namespace Parsek
         {
             state.audioPaused = ghostAudioPaused;
 
+            // P9 Y6: the water splash before the part events, so a part destroyed on its water
+            // entry this frame splashes first (stock fires the splash before its crash check).
+            UpdateGhostSplash(index, traj, state, ut, suppressVisualFx, allowTransientEffects);
+
             if (!skipPartEvents)
             {
                 ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects);

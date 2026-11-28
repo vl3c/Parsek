@@ -176,6 +176,8 @@ namespace Parsek
         // fires onPartDeCouple(part) before destroying the same attachJoint; the decouple
         // handler notes that part in the same slot.
         private uint pendingBackgroundUndockPartPid;
+        // Decoupled events of this call waiting for stock's decoupler fire signal.
+        private readonly DecoupleFireWatch decoupleFireWatch = new DecoupleFireWatch();
         private double pendingBackgroundUndockUT = double.NaN;
 
         // Pre-break snapshot of all vessel PIDs in FlightGlobals, per parent vessel.

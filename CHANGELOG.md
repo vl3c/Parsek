@@ -15,8 +15,14 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
+  switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
+- **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
+  instead of exploding. (GHOST-NO-WATER-SPLASH)
 - **Upper stage ghosts lose the engine shroud at staging.** Older recordings and craft saved with
   other variant mods included. (GHOST-SHROUD-KEPT-AFTER-STAGING)
+- **The dropped stage's ghost keeps the shroud or heat shield fairing it carried away**, as stock
+  shows it on the falling piece; older recordings too. (GHOST-DEBRIS-LACKS-CARRIED-FAIRING)
 - **Looped missions show their dropped boosters.** A looping launch's debris now shows on every
   loop, not only after a rewind. (MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL)
 - **Ghost explosions, puffs, launch dust and reentry fire stay in the air they were made in.**
@@ -42,14 +48,18 @@ Not released yet.
 - **Ghost lamps fade on and off as the real lamp does** instead of snapping.
 - **A ghost's decoupler puffs like the real one.** It plays its own white gas burst when it fires;
   a part that just breaks off draws nothing. (GHOST-DECOUPLE-PUFF-NOT-STOCK)
+- **A ghost decoupler torn off by a crash or overload stays silent,** as the real one does; new
+  flights only. (GHOST-DECOUPLER-TORN-OFF-BURSTS)
 - **F9 loads onto the vessel you saved on.** With a ghost replaying in orbit, a quickload or far
   Switch-To could focus a later vessel, such as your flag. (SAVE-ACTIVE-INDEX-AFTER-GHOST-STRIP)
 - **Watching a looped mission follows a docking.** The camera goes with your ship into the docked
   vessel and back out when it undocks. (LOOP-WATCH-STAYS-ON-THE-DOCKED-SHIP)
 - **Part states survive a takeover mid-flight.** Panels, chutes, wheels and lights that changed
   while nothing recorded now show on the replay. (PART-STATES-LOST-AT-PROMOTION)
-- **Ghost reentry fire looks like stock's.** Each ghost wears stock's flame sheath with its own
-  direction and strength, even beside your hot ship. (GHOST-REENTRY-FIRE-NOT-STOCK)
+- **Many burning ghosts no longer slow the game.** Only the 4 nearest wear full reentry fire; the
+  rest show a faint glow. (GHOST-REENTRY-FIRE-PERF)
+- **Ghost reentry fire looks like stock's,** and a fast ghost in thick air shows stock's white
+  condensation, each with its own direction and strength. (GHOST-REENTRY-FIRE-NOT-STOCK)
 - **A heat shield's ghost drops its fairing at staging**, as the real one does, instead of keeping
   it and wearing fire on it. (GHOST-REENTRY-FIRE-NOT-STOCK)
 - **Ghosts of resizable B9PartSwitch parts keep the size you picked.** A Utility Weight set to

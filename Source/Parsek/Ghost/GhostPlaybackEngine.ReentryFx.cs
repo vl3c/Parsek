@@ -323,6 +323,9 @@ namespace Parsek
                 if (ParsekLog.IsVerboseEnabled)
                     LogReentryIntensity(info, recIdx, intensity, altitude);
             }
+            // Which of stock's looks the sheath wears (white condensation below Mach 2.5, the
+            // flames from Mach 3.75, a blend between), logged per ghost on a change.
+            GhostAeroFx.NoteRegime(info, recIdx, intensity);
 
             // Test-only isolation frame; None (and nothing hidden) unless a test armed it.
             ReentryIsolation isolation = ConsumeReentryIsolation(info, recIdx);

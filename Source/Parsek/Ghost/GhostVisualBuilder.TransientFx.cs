@@ -207,6 +207,9 @@ namespace Parsek
         internal static List<GhostDecouplerModuleFacts> ReadPrefabDecouplerModules(string partName)
         {
             var list = new List<GhostDecouplerModuleFacts>();
+            // No part loader (headless tests): stock's getPartInfoByName dereferences the
+            // instance, so read no modules rather than throw.
+            if ((object)PartLoader.Instance == null) return list;
             Part prefab = ResolveAvailablePart(partName)?.partPrefab;
             if (prefab == null || prefab.Modules == null) return list;
             for (int i = 0; i < prefab.Modules.Count; i++)
@@ -397,6 +400,79 @@ namespace Parsek
                 GhostTransientFxKind.StockExplosion, worldPosition, power, float.NaN, null);
             failureReason = null;
             return true;
+        }
+
+        /// <summary>The failure reason of a splash or explosion with no live FXMonger.</summary>
+        internal const string NoLiveFxMongerReason = "no live FXMonger instance";
+
+        /// <summary>
+        /// Queues stock's water splash, the call stock's <c>PartBuoyancy</c> makes at a part's dry to
+        /// wet edge: <c>FXMonger.Splash(pos, howHard)</c> with <paramref name="howHard"/> unclamped
+        /// (FXMonger clamps it, picks the prefab and the sound, turns the effect to the body's up and
+        /// moves it to sea level; with <c>splashMonger</c> on, the default, it queues and merges
+        /// splashes closer than 1.5 m). False with <paramref name="unavailable"/> set when no
+        /// FXMonger is live, false with the message when the call threw.
+        /// </summary>
+        internal static bool TryTriggerStockSplashFx(
+            Vector3 worldPosition,
+            float howHard,
+            out bool unavailable,
+            out string failureReason,
+            System.Func<bool> isFxMongerAvailable = null,
+            System.Action<Vector3, float> splash = null)
+        {
+            unavailable = false;
+            bool stockFxAvailable = isFxMongerAvailable != null
+                ? isFxMongerAvailable()
+                : IsFxMongerLive();
+            if (!stockFxAvailable)
+            {
+                unavailable = true;
+                failureReason = NoLiveFxMongerReason;
+                return false;
+            }
+
+            try
+            {
+                if (splash != null)
+                    splash(worldPosition, howHard);
+                else
+                    CallStockSplash(worldPosition, howHard);
+            }
+            catch (System.Exception ex)
+            {
+                failureReason = ex.Message;
+                return false;
+            }
+
+            GhostTransientFxRecord.Note(
+                GhostTransientFxKind.StockSplash, worldPosition, howHard, float.NaN, null);
+            failureReason = null;
+            return true;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void CallStockSplash(Vector3 worldPosition, float howHard)
+        {
+            FXMonger.Splash(worldPosition, howHard);
+        }
+
+        /// <summary>
+        /// The number of splash prefabs the live FXMonger holds (<c>FXMonger.splashes</c>), for the
+        /// firing line's prefab index; 0 with no live FXMonger.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static int ReadLiveFxMongerSplashPrefabCount()
+        {
+            try
+            {
+                FXMonger fetch = ResolveLiveFxMonger();
+                return fetch != null && fetch.splashes != null ? fetch.splashes.Length : 0;
+            }
+            catch (System.Exception)
+            {
+                return 0;
+            }
         }
 
         /// <summary>

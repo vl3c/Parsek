@@ -1000,6 +1000,9 @@ namespace Parsek
         public float vesselLength;
         // The last sheath decision GhostAeroFxRenderer logged for this ghost.
         public GhostAeroSheathDecision? lastSheathDecision;
+        // The renderer frame this ghost last won a full-sheath slot (the cap's hysteresis reads
+        // it); int.MinValue until it first does.
+        public int fullFireFrame = int.MinValue;
         // GhostAeroFxRenderer logged this build's sheath materials (once per info, so the
         // renderer holds no reference that would keep a destroyed ghost's info alive).
         public bool sheathMaterialsLogged;
@@ -1009,6 +1012,14 @@ namespace Parsek
         public int sheathLogKeyIdx = -1;
         public string intensityLogKey;
         public int intensityLogKeyIdx = -1;
+        // The aero regime (none / condensation / mixed / flames) of the last drive, the one last
+        // written to the log, the changes since that line and the line's cached key
+        // (GhostAeroFx.NoteRegime).
+        public GhostAeroRegime lastSeenAeroRegime;
+        public GhostAeroRegime lastLoggedAeroRegime;
+        public int aeroRegimeChangesUnlogged;
+        public string regimeLogKey;
+        public int regimeLogKeyIdx = -1;
         // Test-only isolation frame (GhostPlaybackEngine.ArmReentryIsolationForOneFrame): the
         // mode the next DriveReentryLayers of this ghost applies, consumed by that drive; None
         // unless a test or the parity rig armed it.

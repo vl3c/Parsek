@@ -833,7 +833,7 @@ namespace Parsek
             StopEngineFxForPart(state, evt.partPersistentId);
             StopRcsFxForPart(state, evt.partPersistentId);
             StopAudioForPart(state, evt.partPersistentId);
-            if (allowTransientEffects)
+            if (allowTransientEffects && !SkipExplosionForWaterDeath(state, evt))
             {
                 double surfaceSpeed = PartExplosionSurfaceSpeed(state, out string speedSource);
                 PlayPartDestroyedFxAtPart(
@@ -854,6 +854,22 @@ namespace Parsek
             visibilityChanged = true;
             needsReentryMeshRebuild = true;
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// Owner ruling Q1 (b): true, with the explosion-suppressed line, when the destroyed part
+        /// was judged in the water by the splash evaluation that ran before this walk (it drew the
+        /// part's splash, under its own gates), so the part plays no explosion.
+        /// </summary>
+        internal static bool SkipExplosionForWaterDeath(GhostPlaybackState state, PartEvent evt)
+        {
+            if (state == null || !ShouldReplaceExplosionWithSplash(
+                    state.splashWaterDeathPids != null && state.splashWaterDeathPids.Contains(evt.partPersistentId)))
+                return false;
+            ParsekLog.Info("SplashFx", FormatWaterDeathExplosionSuppressedLine(
+                "destroyed part of \"" + (state.vesselName ?? "?") + "\"", evt.partPersistentId, evt.partName,
+                double.NaN));
+            return true;
         }
 
         /// <summary>
@@ -1295,14 +1311,20 @@ namespace Parsek
             if (ShouldSuppressVisualFx(TimeWarp.CurrentRate)) return;
             uint childPid = evt.partPersistentId;
             GhostDecoupleBurstChoice choice = GhostDecoupleBurst.ResolveFiredDecoupler(
-                state.EnsureDecoupleTopology(GhostVisualBuilder.TryExtractPartName), childPid, GhostVisualBuilder.ReadPrefabDecouplerModules);
+                state.EnsureDecoupleTopology(GhostVisualBuilder.TryExtractPartName), childPid,
+                GhostVisualBuilder.ReadPrefabDecouplerModules, DecoupleFire.Read(evt));
             string ut = evt.ut.ToString("F2", CultureInfo.InvariantCulture);
+            // A recording without the fire state keeps the Y4 line as it was.
+            string fire = choice.Fire == DecoupleFireState.Unrecorded
+                ? "" : $" fire={DecoupleFire.Word(choice.Fire)}";
             if (!choice.Fires)
             {
+                string torn = choice.Reason == GhostDecoupleBurstReason.DecouplerTornOff
+                    ? $" decoupler='{choice.DecouplerPartName}'" : "";
                 ParsekLog.Verbose("DecoupleFx",
                     $"Joint break draws nothing: '{state.vesselName}' child pid={childPid} " +
                     $"part='{evt.partName ?? "?"}' parent pid={choice.ParentPid} " +
-                    $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)} ut={ut}");
+                    $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{torn}{fire} ut={ut}");
                 return;
             }
             int frame = ReadDecoupleBurstFrame();
@@ -1333,7 +1355,7 @@ namespace Parsek
                 $"part='{choice.DecouplerPartName}' module={choice.Module.ModuleName} " +
                 $"node={choice.Module.ExplosiveNodeId} omni={(choice.Module.IsOmni ? "T" : "F")} " +
                 $"child pid={childPid} parent pid={choice.ParentPid} " +
-                $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)} ut={ut} " +
+                $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{fire} ut={ut} " +
                 (fx != null ? "burst=played" : $"burst=none ({failure})"));
         }
 

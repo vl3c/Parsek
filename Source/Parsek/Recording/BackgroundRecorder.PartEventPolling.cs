@@ -113,6 +113,7 @@ namespace Parsek
         ///   GAME-EVENT DRIVEN (via SubscribePartEvents):
         ///     [x] onPartDie                   - Destroyed / ParachuteDestroyed (OnBackgroundPartDie)
         ///     [x] onPartJointBreak            - Decoupled (OnBackgroundPartJointBreak)
+        ///     [x] onStageSeparation           - the Decoupled event's fire state (OnBackgroundStageSeparation)
         ///
         ///   NOT APPLICABLE to background vessels (handled elsewhere):
         ///     [-] Docked / Undocked           - branch management in ParsekFlight

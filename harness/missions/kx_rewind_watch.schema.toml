@@ -360,7 +360,12 @@ max = 30.0
 #                                   the same family pair)
 #   bays-open / bays-close         [CargoBayOpened / CargoBayClosed]
 #   converters-on / -off           [ConverterActivated / ConverterDeactivated]
-#   rcs-on / rcs-off               [RCSActivated / RCSStopped]
+#   rcs-on / rcs-off               the RCS toggle (no family by itself: the
+#                                  recorder books FIRING, not the toggle)
+#   rcs-translate / -translate-stop [RCSActivated / RCSThrottle / RCSStopped]
+#                                  forward translation 0.5, then zero; written
+#                                  between rcs-on and rcs-off. The stop records
+#                                  after 25 quiet frames, inside one settle window
 #   chutes-arm / -deploy / -cut    [ParachuteSemiDeployed / ParachuteDeployed /
 #                                   ParachuteCut]
 #   throttle-up / throttle-zero    [EngineIgnited / EngineThrottle / EngineShutdown]
@@ -393,7 +398,7 @@ required = false
 type = "list"
 # PINNED EQUAL to mlib.KXRW_SWEEP_STEP_NAMES by SweepStepVocabularyTests; edit
 # there and here together or the cell reds.
-values = ["ag1", "ag10", "ag2", "ag3", "ag4", "ag5", "ag6", "ag7", "ag8", "ag9", "bays-close", "bays-open", "brakes-off", "brakes-on", "chutes-arm", "chutes-cut", "chutes-deploy", "converters-off", "converters-on", "deployables-in", "deployables-out", "engines-off", "engines-on", "gear-down", "gear-up", "lights-off", "lights-on", "rcs-off", "rcs-on", "throttle-up", "throttle-zero"]
+values = ["ag1", "ag10", "ag2", "ag3", "ag4", "ag5", "ag6", "ag7", "ag8", "ag9", "bays-close", "bays-open", "brakes-off", "brakes-on", "chutes-arm", "chutes-cut", "chutes-deploy", "converters-off", "converters-on", "deployables-in", "deployables-out", "engines-off", "engines-on", "gear-down", "gear-up", "lights-off", "lights-on", "rcs-off", "rcs-on", "rcs-translate", "rcs-translate-stop", "throttle-up", "throttle-zero"]
 
 # Frames held between two sweep steps. NOT a tuning knob: two part actions issued
 # inside one physics frame can coalesce into a single recorded event, which would
