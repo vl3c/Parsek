@@ -32,7 +32,7 @@ namespace Parsek
         private const string InputLockId = "Parsek_MissionProfileWindow";
         private const string LogName = "Profile window";
 
-        internal const float DefaultWindowWidth = 960f;
+        internal const float DefaultWindowWidth = 1000f;
         internal const float DefaultWindowHeight = 640f;
         internal const float MinWindowWidth = 480f;
         internal const float MinWindowHeight = 160f;
@@ -45,8 +45,8 @@ namespace Parsek
         internal const float ColW_Time = 100f;
         internal const float ColW_Location = 150f;
         internal const float ColW_Duration = 80f;
-        internal const float ColW_Spent = 74f;
-        internal const float ColW_Left = 74f;
+        internal const float ColW_Spent = 80f;
+        internal const float ColW_Left = 104f;
         internal const float ColW_Result = 190f;
         // One tree level of indent in the Element cell, and the caret's slot.
         internal const float IndentPerDepth = 14f;
@@ -510,8 +510,8 @@ namespace Parsek
             GUILayout.Label("Element", header, GUILayout.ExpandWidth(true));
             GUILayout.Label("Location", header, GUILayout.Width(ColW_Location));
             GUILayout.Label("Duration", header, GUILayout.Width(ColW_Duration));
-            GUILayout.Label("Spent", header, GUILayout.Width(ColW_Spent));
-            GUILayout.Label("Left", header, GUILayout.Width(ColW_Left));
+            GUILayout.Label("Spent Dv", header, GUILayout.Width(ColW_Spent));
+            GUILayout.Label("Remaining Dv", header, GUILayout.Width(ColW_Left));
             GUILayout.Label("Orbit / result", header, GUILayout.Width(ColW_Result));
             GUILayout.EndHorizontal();
         }
