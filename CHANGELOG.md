@@ -50,6 +50,8 @@ Not released yet.
   vessel and back out when it undocks. (LOOP-WATCH-STAYS-ON-THE-DOCKED-SHIP)
 - **Part states survive a takeover mid-flight.** Panels, chutes, wheels and lights that changed
   while nothing recorded now show on the replay. (PART-STATES-LOST-AT-PROMOTION)
+- **Many burning ghosts no longer slow the game.** Only the 4 nearest wear full reentry fire; the
+  rest show a faint glow. (GHOST-REENTRY-FIRE-PERF)
 - **Ghost reentry fire looks like stock's,** and a fast ghost in thick air shows stock's white
   condensation, each with its own direction and strength. (GHOST-REENTRY-FIRE-NOT-STOCK)
 - **A heat shield's ghost drops its fairing at staging**, as the real one does, instead of keeping

@@ -90,6 +90,11 @@ namespace Parsek
         NoStockAssets = 7,
         NoMeshes = 8,
         Isolated = 9,
+        /// <summary>
+        /// In reach and burning, but not one of the <see cref="GhostAeroFx.FullFireCap"/> nearest:
+        /// the ghost wears the faint glow instead of the sheath.
+        /// </summary>
+        OverCap = 10,
     }
 
     /// <summary>
@@ -193,6 +198,36 @@ namespace Parsek
 
         /// <summary><c>FXCamera.farClipPlaneBuffer</c>'s field default.</summary>
         internal const float StockFxReachBuffer = 100f;
+
+        // --- The fire cap (owner ruling 2026-11-28 18:15, "Nearest 4, faint glow beyond";
+        // todo GHOST-REENTRY-FIRE-PERF). Full fire is drawn only within StockReach (stock's own
+        // limit, its FX camera's far clip above) and on at most FullFireCap ghosts, the nearest
+        // to the camera; every other burning ghost wears one additive glow quad. ---
+
+        /// <summary>The most ghosts that draw the full sheath in one frame.</summary>
+        internal const int FullFireCap = 4;
+
+        /// <summary>
+        /// A ghost that drew the full sheath last frame keeps its place unless a challenger is
+        /// nearer by this share of the incumbent's distance (or <see cref="FullFireHysteresisMinMeters"/>,
+        /// whichever is more), so two ghosts at about the same distance do not swap every frame.
+        /// </summary>
+        internal const float FullFireHysteresisFraction = 0.15f;
+
+        /// <summary>The smallest lead (m) a challenger needs over an incumbent.</summary>
+        internal const float FullFireHysteresisMinMeters = 5f;
+
+        /// <summary>The glow's brightness at a full scalar, against the sheath's: faint.</summary>
+        internal const float GlowBrightness = 0.35f;
+
+        /// <summary>The glow quad's half size, in ghost bounds radii.</summary>
+        internal const float GlowRadiusFactor = 1.6f;
+
+        /// <summary>How far behind the ghost's centre, in bounds radii, the glow sits (the flame trails).</summary>
+        internal const float GlowTrailFactor = 0.35f;
+
+        /// <summary>The glow's layer: TransparentFX, which the flight cameras draw and stock's FX cameras do not.</summary>
+        internal const int GlowLayer = 1;
 
         /// <summary><c>FXCamera.projectionRange</c>: the velocity camera's minimum far clip.</summary>
         internal const float StockVelocityCamRange = 50f;
@@ -532,11 +567,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a ghost draws its own sheath this frame (owner rulings 2026-11-28 01:06 and
-        /// 01:07: every ghost always wears its own fire, with its own direction and strength, even
-        /// while stock's fire is on; no ghost cap). Stock's gates come first (scalar above 0, map
-        /// closed, thermal-colour debug off, detail level above 0), then stock's reach (its FX
-        /// camera's far clip), visible meshes and the isolation test mode.
+        /// Whether a ghost may draw its own sheath this frame (owner ruling 2026-11-28 01:06: every
+        /// ghost wears its own fire, with its own direction and strength, even while stock's fire
+        /// is on). Stock's gates come first (scalar above 0, map closed, thermal-colour debug off,
+        /// detail level above 0), then stock's reach (its FX camera's far clip), visible meshes
+        /// and the isolation test mode. A <see cref="GhostAeroSheathDecision.Draw"/> is a
+        /// candidate: the renderer then keeps the <see cref="FullFireCap"/> nearest
+        /// (<see cref="SelectNearest"/>) and turns the rest into
+        /// <see cref="GhostAeroSheathDecision.OverCap"/>.
         /// </summary>
         internal static GhostAeroSheathDecision DecideSheath(float fxScalar, bool mapView,
             bool thermalColorsDebug, int detailLevel, bool assetsReady, bool withinReach,
@@ -568,6 +606,76 @@ namespace Parsek
             if (!withinReach) return GhostAeroLightDecision.OutOfReach;
             if (visibleMeshCount <= 0) return GhostAeroLightDecision.NoMeshes;
             return GhostAeroLightDecision.Offer;
+        }
+
+        /// <summary>
+        /// The distance a full-fire candidate is ranked by: its camera distance, less the
+        /// hysteresis lead when it drew the full sheath last frame. An unknown distance ranks last.
+        /// </summary>
+        internal static float FullFireRankDistance(float cameraDistance, bool drewLastFrame)
+        {
+            if (float.IsNaN(cameraDistance) || float.IsInfinity(cameraDistance)) return float.MaxValue;
+            if (cameraDistance < 0f) cameraDistance = 0f;
+            if (!drewLastFrame) return cameraDistance;
+            return cameraDistance - Mathf.Max(FullFireHysteresisMinMeters,
+                cameraDistance * FullFireHysteresisFraction);
+        }
+
+        /// <summary>
+        /// Picks the <paramref name="cap"/> smallest of the first <paramref name="count"/> rank
+        /// distances into <paramref name="chosen"/> (indices, nearest first; a tie keeps the lower
+        /// index) and returns how many it picked. One insertion pass over a buffer of the cap's
+        /// size: no sort of every candidate and no allocation.
+        /// </summary>
+        internal static int SelectNearest(float[] rank, int count, int cap, int[] chosen)
+        {
+            if (rank == null || chosen == null) return 0;
+            if (count > rank.Length) count = rank.Length;
+            if (cap > chosen.Length) cap = chosen.Length;
+            if (count <= 0 || cap <= 0) return 0;
+            int picked = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float r = rank[i];
+                if (picked == cap && !(r < rank[chosen[picked - 1]])) continue;
+                int at = picked < cap ? picked++ : cap - 1;
+                while (at > 0 && r < rank[chosen[at - 1]])
+                {
+                    chosen[at] = chosen[at - 1];
+                    at--;
+                }
+                chosen[at] = i;
+            }
+            return picked;
+        }
+
+        /// <summary>
+        /// Whether a burning ghost that draws no sheath wears the faint glow: only one stock's
+        /// gates passed that lost on distance (<see cref="GhostAeroSheathDecision.OutOfReach"/>)
+        /// or on the cap (<see cref="GhostAeroSheathDecision.OverCap"/>), with a visible mesh and
+        /// no isolation frame (which hides the fire, glow included).
+        /// </summary>
+        internal static bool DecideGlow(GhostAeroSheathDecision decision, int visibleMeshCount, bool isolated)
+            => (decision == GhostAeroSheathDecision.OutOfReach || decision == GhostAeroSheathDecision.OverCap)
+                && visibleMeshCount > 0 && !isolated;
+
+        /// <summary>
+        /// The glow's additive tint: the sheath's blended colour, premultiplied by the scalar and
+        /// <see cref="GlowBrightness"/> (an additive pass reads black as nothing).
+        /// </summary>
+        internal static Color GlowTint(Color fireColor, float fxScalar)
+        {
+            float k = Mathf.Clamp01(fxScalar) * GlowBrightness;
+            return new Color(Mathf.Clamp01(fireColor.r) * k, Mathf.Clamp01(fireColor.g) * k,
+                Mathf.Clamp01(fireColor.b) * k, k);
+        }
+
+        /// <summary>The glow quad's half size (m) for a ghost of this bounds radius (at least 1 m).</summary>
+        internal static float GlowHalfSize(float boundsRadius)
+        {
+            if (float.IsNaN(boundsRadius) || float.IsInfinity(boundsRadius) || boundsRadius < 1f)
+                boundsRadius = 1f;
+            return boundsRadius * GlowRadiusFactor;
         }
 
         /// <summary>The nearer offer wins the one light; ties keep the first.</summary>

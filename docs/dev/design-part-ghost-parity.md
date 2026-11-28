@@ -4513,7 +4513,8 @@ Y1 replaces the sparks and the shell with stock's own effect, driven by the ghos
     simulation, one batched draw) and the shell, 4 `DrawMesh` passes over every mesh (4 x N draw
     calls a frame); the build combined every ghost mesh into one emission mesh.
   - After, only for a ghost whose scalar is above 0 and within stock's reach of the camera (300 m,
-    or camera distance + 100), whether or not stock's own effect is on, with no ghost cap: no
+    or camera distance + 100), whether or not stock's own effect is on, then capped to the 4
+    nearest (see "Y1 cap as built" below; uncapped when first built): no
     particles; one draw call per submesh with a material (about N) on the shared FX camera; one
     depth render of the ghost's box into its own depth texture at stock's occlusion size (512 px,
     1 MB of 32-bit depth, at quality 1 up to 2048 px, 16 MB, at quality 3; depth only, the
@@ -4836,6 +4837,42 @@ Y1 replaces the sparks and the shell with stock's own effect, driven by the ghos
   (owner ruling "look correct first, perf later"), recordings made before the fix keeping the
   fairing, and the decoupler's debris ghost lacking the fairing it carried away.
 
+Y1 cap as built (2026-11-28, todo GHOST-REENTRY-FIRE-PERF; C# only; flown green 2026-11-28 run `2026-11-28_1853_PPS-20c-fire-cap`: 8 burning ghosts draw 4 sheaths and 4 glows, 8-ghost cost 0.87 to 0.93 ms).
+Owner ruling 2026-11-28 18:15, "Nearest 4, faint glow beyond": full fire on at most the 4 nearest
+burning ghosts within stock's fire range; every other burning ghost wears a cheap faint glow.
+- Range. Stock's own limit, already the gate: its FX camera's far clip,
+  `max(FXCamera.startFarClipPlane 300, FlightCamera.Distance + farClipPlaneBuffer 100)`
+  (`GhostAeroFx.StockReach`, `WithinReach` counting the ghost's bounds radius). Stock has no other
+  distance rule for the fire; the U8 sweep saw it on a booster 2.8 km off because that far plane
+  follows the camera out.
+- Cap. `GhostAeroFx.FullFireCap = 4`. The renderer works out every offer's gates and distance
+  first (`EvaluateOffers`), ranks each `Draw` candidate by its camera distance, less a lead of
+  `max(5 m, 15 %)` when it drew the full fire on the previous selection frame
+  (`FullFireRankDistance`, stamped on `ReentryFxInfo.fullFireFrame`), keeps the 4 smallest by one
+  insertion pass into a 4-slot buffer (`SelectNearest`: no sort of every ghost, no allocation;
+  ties keep the earlier offer), and turns the rest into the new decision `OverCap`. The lead is the
+  hysteresis: two ghosts trading places by a few per cent do not swap the fire every frame.
+- Glow. A burning ghost whose decision is `OutOfReach` or `OverCap`, with a visible mesh and no
+  isolation frame (`DecideGlow`), gets one camera-facing additive quad (`KSP/Particles/Additive`,
+  Parsek's soft circle texture, layer 1 TransparentFX so stock's FX cameras, layers 0 and 17, never
+  see it), half size 1.6 bounds radii, set 0.35 radii behind the centre along the flow, tinted
+  with the sheath's own blended colour times `FxScalar` times 0.35 (`GlowTint`, `GlowHalfSize`).
+  One `Graphics.DrawMesh` per glowing ghost, one shared property block, no depth render, no shell
+  pass; the quad, material and texture are built once per scene and destroyed with the renderer.
+  Map view, thermal-colour debug, detail level 0 and missing stock pieces draw no glow either.
+- Light. The one ghost light keeps stock's own rule (`DecideLight`, so detail level 0 and
+  thermal-colour debug still light), except that a ghost over the cap glows and lights nothing.
+- Logs (`ReentryFx`). The rate-limited frame line gains `candidates= drawn= cap=4 outOfReach=
+  overCap= glow=` (`Ghost aero FX frame: offers=...`); a ghost's change to or from `OverCap` writes
+  the usual `Ghost #<n> reentry sheath: OverCap (...)` line; `Ghost aero glow built: shader=...
+  layer=1 cap=4` once per scene, or one Warn if the shader is missing.
+- Tests: `GhostAeroFxCapTests` (the rank lead, the selection with ties and buffer clamps, a
+  frame-by-frame swap that must not flicker and a clear overtake that must, the glow gate over
+  every decision, the tint and size).
+- First flight check: with 5 or more burning ghosts in reach, the frame line reads `drawn=4`,
+  `overCap=` the rest and `glow=` the overCap plus outOfReach count, the `deltaMs` with 8 ghosts
+  falls to about the 4-ghost figure (+0.75 to +0.9 ms), and the glow is visible but faint on the
+  capped ghosts.
 
 Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
 `GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new

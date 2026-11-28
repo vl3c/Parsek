@@ -187,16 +187,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void DecideSheath_HasNoStockOwnershipGateAndNoGhostCap()
+        public void DecideSheath_HasNoStockOwnershipGateAndLeavesTheCapToTheSelection()
         {
-            // Owner rulings 2026-11-28 01:06 / 01:07: a ghost draws its own fire whether or not
-            // stock's is on, and every ghost in reach draws (the signature has neither input).
+            // Owner ruling 2026-11-28 01:06: a ghost draws its own fire whether or not stock's is
+            // on. The cap (ruling 18:15) is applied after this gate by SelectNearest, so the gate
+            // itself reads neither stock's state nor a drawn count.
             var parameters = typeof(GhostAeroFx).GetMethod("DecideSheath",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetParameters();
             Assert.DoesNotContain(parameters, p => p.Name.IndexOf("stock", System.StringComparison.OrdinalIgnoreCase) >= 0);
             Assert.DoesNotContain(parameters, p => p.Name.IndexOf("drawn", System.StringComparison.OrdinalIgnoreCase) >= 0);
             Assert.False(System.Enum.IsDefined(typeof(GhostAeroSheathDecision), "StockDraws"));
-            Assert.False(System.Enum.IsDefined(typeof(GhostAeroSheathDecision), "FrameCap"));
+            Assert.True(System.Enum.IsDefined(typeof(GhostAeroSheathDecision), "OverCap"));
         }
 
         // --- DecideLight and the nearest offer ---
