@@ -167,6 +167,54 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the carrier of the ONE module whose shroud the owner's build carries. The build
+        /// (ResolveJettisonTransforms) takes the first module stock carries at all and drops any
+        /// later module with another carrier, so the lend reads that same module: when its
+        /// carrier is not on this ghost the part lends nothing, and a later module whose carrier
+        /// is on the ghost is refused as "carrier-module-mismatch" (its shroud is not the one the
+        /// donor build would hand over).
+        /// </summary>
+        internal static uint ResolveBuildCarriedModuleCarrierPid(
+            ConfigNode ownerNode, ConfigNode[] parentParts, HashSet<uint> ghostPids,
+            List<JettisonModuleFacts> facts, out string reason)
+        {
+            reason = "no-jettison-module";
+            if (facts == null) return 0;
+            List<ConfigNode> snapshotJettisons = SnapshotModulesNamed(ownerNode, "ModuleJettison");
+            for (int m = 0; m < facts.Count; m++)
+            {
+                uint carrierPid = ResolveModuleCarrier(ownerNode, parentParts, ghostPids, facts, snapshotJettisons, m, out reason);
+                if (carrierPid != 0) return carrierPid;
+                // Only a module stock does not carry (or starts hidden) lets the next one decide.
+                if (reason == "not-carried" || reason.StartsWith("hidden-at-start-", System.StringComparison.Ordinal))
+                    continue;
+                if (reason == "carrier-not-on-ghost" || reason == "carrier-unresolved")
+                {
+                    for (int later = m + 1; later < facts.Count; later++)
+                    {
+                        if (ResolveModuleCarrier(ownerNode, parentParts, ghostPids, facts, snapshotJettisons, later, out string _) != 0)
+                        {
+                            reason = "carrier-module-mismatch";
+                            break;
+                        }
+                    }
+                }
+                return 0;
+            }
+            return 0;
+        }
+
+        private static uint ResolveModuleCarrier(ConfigNode ownerNode, ConfigNode[] parentParts,
+            HashSet<uint> ghostPids, List<JettisonModuleFacts> facts, List<ConfigNode> snapshotJettisons,
+            int m, out string reason)
+        {
+            ConfigNode snapJettison = m < snapshotJettisons.Count ? snapshotJettisons[m] : null;
+            return ResolveInheritedShroudCarrierPid(ownerNode, parentParts, ghostPids,
+                facts[m].isFairing, facts[m].decoupleEnabled, facts[m].ignoreNodes,
+                facts[m].bottomNodeName, snapJettison, out reason);
+        }
+
+        /// <summary>
         /// Pure apart from the log: which parent parts lend a carried shroud to this ghost, with
         /// the owner's pose in the carrier's frame. <paramref name="jettisonFactsByPartName"/>
         /// returns the part's ModuleJettison facts in module order (null or empty for a part
@@ -196,16 +244,8 @@ namespace Parsek
                 if (facts == null || facts.Count == 0) continue;
                 candidates++;
 
-                List<ConfigNode> snapshotJettisons = SnapshotModulesNamed(ownerNode, "ModuleJettison");
-                uint carrierPid = 0;
-                string reason = null;
-                for (int m = 0; m < facts.Count && carrierPid == 0; m++)
-                {
-                    ConfigNode snapJettison = m < snapshotJettisons.Count ? snapshotJettisons[m] : null;
-                    carrierPid = ResolveInheritedShroudCarrierPid(ownerNode, parentParts, ghostPids,
-                        facts[m].isFairing, facts[m].decoupleEnabled, facts[m].ignoreNodes,
-                        facts[m].bottomNodeName, snapJettison, out reason);
-                }
+                uint carrierPid = ResolveBuildCarriedModuleCarrierPid(
+                    ownerNode, parentParts, ghostPids, facts, out string reason);
                 int carrierIndex = carrierPid != 0 ? FindSnapshotPartIndexByPid(parentParts, carrierPid) : -1;
                 Vector3 localPos = Vector3.zero;
                 Quaternion localRot = Quaternion.identity;

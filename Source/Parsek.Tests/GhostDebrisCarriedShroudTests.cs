@@ -289,6 +289,71 @@ namespace Parsek.Tests
             Near(0.3f, lend.localPos.y);
         }
 
+        // ---------- a part with two shroud modules ---------------------------
+
+        private static List<GhostVisualBuilder.JettisonModuleFacts> TwoModuleFacts(string partName)
+        {
+            if (partName != "twoShroudPart") return null;
+            return new List<GhostVisualBuilder.JettisonModuleFacts>
+            {
+                new GhostVisualBuilder.JettisonModuleFacts
+                    { isFairing = true, decoupleEnabled = true, bottomNodeName = "bottom" },
+                new GhostVisualBuilder.JettisonModuleFacts
+                    { isFairing = true, decoupleEnabled = true, bottomNodeName = "bottom2" },
+            };
+        }
+
+        /// <summary>[0] two-shroud owner (bottom -> 1, bottom2 -> 2), [1] decoupler A, [2] decoupler B.</summary>
+        private static ConfigNode[] TwoModuleParent()
+        {
+            ConfigNode owner = Part("twoShroudPart", 50, "0,0,0", "0,0,0,1", "bottom, 1", "bottom2, 2");
+            WithJettisonModule(owner);
+            WithJettisonModule(owner);
+            return new[]
+            {
+                owner,
+                Part("Decoupler.1", 51, "0,-1,0", "0,0,0,1", "top, 0"),
+                Part("Decoupler.1", 52, "1,-1,0", "0,0,0,1", "top, 0"),
+            };
+        }
+
+        [Fact]
+        public void TwoModules_FirstCarrierOnGhost_LendsModuleZero()
+        {
+            var debris = new[] { Part("Decoupler.1", 51, "0,0,0", "0,0,0,1", "top, -1") };
+            var lend = Assert.Single(GhostVisualBuilder.PlanInheritedShroudLends(
+                "rec-two-a", "A", "rec-two-parent", debris, TwoModuleParent(), TwoModuleFacts));
+            Assert.Equal(51u, lend.carrierPid);
+        }
+
+        [Fact]
+        public void TwoModules_OnlySecondCarrierOnGhost_IsRefusedAsAMismatch()
+        {
+            // The donor build carries module 0's shroud only; drawing it on module 1's carrier
+            // would put the wrong shroud on the wrong part.
+            var debris = new[] { Part("Decoupler.1", 52, "0,0,0", "0,0,0,1", "top, -1") };
+            Assert.Empty(GhostVisualBuilder.PlanInheritedShroudLends(
+                "rec-two-b", "B", "rec-two-parent", debris, TwoModuleParent(), TwoModuleFacts));
+            Assert.Contains(logLines, l => l.Contains("rec=rec-two-b") && l.Contains("reason=carrier-module-mismatch"));
+        }
+
+        [Fact]
+        public void TwoModules_FirstNotCarried_SecondDecides()
+        {
+            var facts = new List<GhostVisualBuilder.JettisonModuleFacts>
+            {
+                new GhostVisualBuilder.JettisonModuleFacts
+                    { isFairing = false, decoupleEnabled = true, bottomNodeName = "bottom" },
+                new GhostVisualBuilder.JettisonModuleFacts
+                    { isFairing = true, decoupleEnabled = true, bottomNodeName = "bottom2" },
+            };
+            ConfigNode[] parent = TwoModuleParent();
+            uint carrier = GhostVisualBuilder.ResolveBuildCarriedModuleCarrierPid(
+                parent[0], parent, new HashSet<uint> { 52 }, facts, out string reason);
+            Assert.Equal(52u, carrier);
+            Assert.Equal(GhostVisualBuilder.InheritedShroudCarried, reason);
+        }
+
         // ---------- the reported recording ------------------------------------
 
         private const string ParentRecordingId = "32ca55469ac1400da66fcebb3c791d65";
