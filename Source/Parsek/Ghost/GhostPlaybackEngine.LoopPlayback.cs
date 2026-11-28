@@ -578,6 +578,11 @@ namespace Parsek
                 bool loopEndpointRetired = RelativeAnchorResolution.ShouldSkipPostPositionPipeline(
                     state.anchorRetiredThisFrame);
 
+                // P9 Y6: the cycle's last pose, before the explosion (owner ruling Q1 b spares parts in the water).
+                if (!loopEndpointRetired)
+                    EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
+                        GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
+
                 bool needsExplosion = !loopEndpointRetired
                 && !state.explosionFired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
@@ -1196,6 +1201,12 @@ namespace Parsek
                     if (ends.AtOwnEnd && !overlapExpiryRetired)
                         ApplyEndPartEvents(
                             index, traj, ovState, endUT, phase - duration, suppressVisualFx);
+                    else if (!overlapExpiryRetired)
+                        // P9 Y6: a copy that expires at a trimmed or windowed end still ends on
+                        // its last pose; owner ruling Q1 (b) spares its parts in the water from
+                        // the explosion below.
+                        EvaluateGhostSplashAtEnd(index, traj, ovState, endUT, suppressVisualFx,
+                            allowTransientEffects: true);
                     bool triggerExplosionAtExpiry = !overlapExpiryRetired && explodesAtEnd;
                     if (overlapExpiryRetired)
                     {
@@ -1360,6 +1371,12 @@ namespace Parsek
             // Skip TriggerExplosionIfDestroyed; if the recording's loop endpoint
             // really was a destruction, the next replay with a resolvable
             // anchor will produce the explosion at the real position.
+            // P9 Y6: the end splash evaluation first, on the pause window's first frame only (the
+            // parts are hidden from the second on, and the explosion fires once).
+            if (GhostPlaybackLogic.ShouldEvaluateLoopPauseEndSplash(
+                    loopPauseRetired, state.pauseHidden, state.explosionFired))
+                EvaluateGhostSplashAtEnd(index, traj, state, ResolveLoopPlaybackEndpointUT(traj),
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate), allowTransientEffects: true);
             if (!loopPauseRetired
                 && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                     traj, ResolveLoopPlaybackEndpointUT(traj)))

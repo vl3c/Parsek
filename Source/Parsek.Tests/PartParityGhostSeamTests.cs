@@ -499,13 +499,16 @@ namespace Parsek.Tests
                 Body(text, "internal static GameObject SpawnFallbackExplosionFx("));
             Assert.Matches(@"GhostTransientFxRecord\.Note\(\s*GhostTransientFxKind\.DecoupleBurst, root\.transform\.position, double\.NaN, copied, root\);\s*return root;\s*\}$",
                 Body(text, "internal static GameObject SpawnDecoupleBurstFx("));
-            // Every Note in production is one of these five starts.
+            // The stock water splash (P9 Y6) is noted after FXMonger.Splash took it, with no object.
+            Assert.Matches(@"GhostTransientFxRecord\.Note\(\s*GhostTransientFxKind\.StockSplash, worldPosition, howHard, float\.NaN, null\);\s*failureReason = null;\s*return true;",
+                Body(text, "internal static bool TryTriggerStockSplashFx("));
+            // Every Note in production is one of these six starts.
             int notes = 0;
             string src = Path.Combine(Root(), "Source", "Parsek");
             foreach (string file in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories))
                 notes += Regex.Matches(PartParityStateRulesTests.StripComments(File.ReadAllText(file)),
                     @"GhostTransientFxRecord\.Note\(").Count;
-            Assert.Equal(5, notes);
+            Assert.Equal(6, notes);
         }
 
         [Fact]
