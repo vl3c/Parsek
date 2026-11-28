@@ -354,17 +354,71 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A reseeded part's wet flag: wet when its deepest point is within the larger of its re-arm
-        /// clearance and the end margin of the datum, so a part that appears at the waterline (a
-        /// ghost already afloat, the successor row of a seam whose end margin already splashed it)
-        /// is not armed to splash on the next frame's jitter. A NaN depth keeps the flag.
+        /// A reseeded part's wet flag: wet when its deepest point is within its re-arm clearance of
+        /// the datum, so a part that appears at the waterline (a ghost already afloat) is not armed
+        /// to splash on the next frame's jitter. Only on a first evaluation
+        /// (<paramref name="firstEvaluation"/>: a new ghost, the successor row of a seam whose end
+        /// margin already splashed it) the end margin widens it; a jump or a backward step reseeds a
+        /// ghost that may be diving at the water, which must stay armed (a 250 m/s dive reseeding
+        /// 20 m up after a rails warp exit still splashes). A NaN depth keeps the flag.
         /// </summary>
-        internal static bool ResolveSplashReseedWet(bool wasWet, double deepestAltitude, double rearmClearance, double endMargin)
+        internal static bool ResolveSplashReseedWet(
+            bool wasWet, double deepestAltitude, double rearmClearance, double endMargin, bool firstEvaluation)
         {
             if (double.IsNaN(deepestAltitude)) return wasWet;
             double clear = double.IsNaN(rearmClearance) ? SplashRearmMinMeters : rearmClearance;
-            double end = double.IsNaN(endMargin) ? 0.0 : endMargin;
+            double end = firstEvaluation && !double.IsNaN(endMargin) ? endMargin : 0.0;
             return deepestAltitude <= Math.Max(clear, end);
+        }
+
+        /// <summary>
+        /// The descent rate at <paramref name="ut"/> from a trajectory's own samples: the altitude
+        /// step between the last sample at or before it and the one before, in m/s (positive down).
+        /// NaN when there are not two samples, they are on different bodies or at one UT, or either
+        /// sits in a Relative track section (whose altitude field is an anchor-local metre offset).
+        /// For a scene with no per-frame velocity (the Space Center).
+        /// </summary>
+        internal static double EstimateSplashDescentFromPoints(
+            IList<TrajectoryPoint> points, IList<TrackSection> sections, double ut)
+        {
+            if (points == null || points.Count < 2) return double.NaN;
+            int lo = 0, hi = points.Count - 1, found = -1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) >> 1;
+                if (points[mid].ut <= ut) { found = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            if (found < 1) return double.NaN;
+            TrajectoryPoint a = points[found - 1], b = points[found];
+            double dt = b.ut - a.ut;
+            if (!(dt > 0.0) || !string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal)) return double.NaN;
+            if (IsRelativeSectionAt(sections, a.ut) || IsRelativeSectionAt(sections, b.ut)) return double.NaN;
+            return (a.altitude - b.altitude) / dt;
+        }
+
+        private static bool IsRelativeSectionAt(IList<TrackSection> sections, double ut)
+        {
+            if (sections == null) return false;
+            for (int i = 0; i < sections.Count; i++)
+                if (sections[i].referenceFrame == ReferenceFrame.Relative
+                    && ut >= sections[i].startUT && ut <= sections[i].endUT)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The Space Center's Destroyed-ending line: the explosion it plays, or, when every part
+        /// left was in the water (owner ruling Q1 b with Q2 a), that nothing is drawn.
+        /// </summary>
+        internal static string FormatKscEndingLine(int recIdx, string vesselName, float vesselLength, bool onlyWater)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            string head = onlyWater
+                ? "Ending for ghost #" + recIdx.ToString(ic) + " \"" + (vesselName ?? "?") + "\" in the water: nothing drawn"
+                  + " (no splash in the Space Center, no explosion in the water, owner ruling Q1 2026-11-28)"
+                : "Explosion for ghost #" + recIdx.ToString(ic) + " \"" + (vesselName ?? "?") + "\"";
+            return head + " vesselLength=" + vesselLength.ToString("F1", ic) + "m";
         }
 
         /// <summary>
@@ -642,7 +696,8 @@ namespace Parsek
                 double rearm = SplashRearmClearance(part.maxDimension);
                 if (reseed)
                 {
-                    part.wet = ResolveSplashReseedWet(part.wet, deepest, rearm, endMargin);
+                    part.wet = ResolveSplashReseedWet(part.wet, deepest, rearm, endMargin,
+                        mode == GhostSplashFrameMode.ReseedFirst);
                     continue;
                 }
                 double margin = trigger == GhostSplashTrigger.End || ContainsPid(dyingPids, part.pid)

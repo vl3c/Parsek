@@ -42,11 +42,15 @@ namespace Parsek
                 state.splashInfo = GhostPlaybackEngine.BuildGhostSplashInfo(state, rec);
             if (state.splashWaterDeathPids == null) state.splashWaterDeathPids = new HashSet<uint>();
             int inWater;
+            // The descent at the death, from the recording's own last two samples, so a fast sea
+            // crash whose last pose is a few metres up is judged with the same end margin as in
+            // flight (max(1 m, descent * 0.1 s)).
+            double descent = GhostPlaybackLogic.EstimateSplashDescentFromPoints(rec.Points, rec.TrackSections, ut);
             kscSplashBody = body;
             try
             {
                 inWater = GhostPlaybackLogic.JudgeWaterDeaths(this, state.splashInfo, kscSplashDying, destroyedEnd,
-                    GhostPlaybackLogic.SplashEndMargin(double.NaN), state.splashWaterDeathPids);
+                    GhostPlaybackLogic.SplashEndMargin(descent), state.splashWaterDeathPids);
             }
             finally
             {

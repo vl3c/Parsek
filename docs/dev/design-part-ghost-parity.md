@@ -5553,7 +5553,7 @@ through the production evaluator, both FXMonger queues read) come later with X8 
 - A Destroyed ending in water: answered by Q1 (b), the parts in the water splash and do not explode.
 - Per-frame cost on a floating fleet: bounded, three dots per part; the frame cap bounds FXMonger.
 
-#### G.10.7 Open questions for the owner
+#### G.10.7 Owner questions (all three ruled 2026-11-28)
 
 - Q1 A ghost part destroyed in water. RULED (b), owner ruling 2026-11-28, filmed in SCR-1 (run
   `2026-11-28_1619`): seven stock parts crashed into the sea (a girder at 15 and 300 m/s, an
@@ -5568,11 +5568,11 @@ through the production evaluator, both FXMonger queues read) come later with X8 
   part above the water explodes as before. The options were: (a) keep the blasts, add the splash
   on top; (b) the splash instead of the explosion; (c) decide after one captured real water
   crash, which SCR-1 was.
-- Q2 The Space Center. (a) No splash there (stock simulates nothing and its 5000 m camera gate
+- Q2 The Space Center. RULED (a), owner decision card 2026-11-28 15:55Z: no ghost splash there (and, with Q1 b, no explosion for a part lost in the water). The options were: (a) No splash there (stock simulates nothing and its 5000 m camera gate
   would refuse almost every splash the KSC camera could see); (b) silent copies of
   `FXMonger.splashes` kept beside the explosion copies, snapped to sea level, with a one-shot
   sound, as ruling Q4 did for the explosion. Recommended: (a).
-- Q3 Warp. Stock draws no splash under on-rails warp (packed vessels); a watched ghost crossing the
+- Q3 Warp. RULED (a), owner decision card 2026-11-28 15:55Z: no splash under rails warp, as stock. The question: stock draws no splash under on-rails warp (packed vessels); a watched ghost crossing the
   water at 5x or 10x would then show none. (a) copy stock (no splash on rails warp); (b) splash at
   rails warp too while FX are not suppressed (up to 10x). Recommended: (a), the stock rule.
 
@@ -5604,9 +5604,13 @@ Station (owner ruling 2026-11-28, SCR-1, with Q2 a): a part lost in the water dr
 no splash and no explosion. `ParsekKSC.JudgeKscWaterDeaths` (`Controllers/ParsekKSC.Splash.cs`)
 runs the same `GhostPlaybackLogic.JudgeWaterDeaths` before each of its four part-event walks and
 before its Destroyed ending's per-part blasts (the scene is the judge's live world; its splash call
-always refuses), so the shared paths skip those parts, and an ending left with only parts in the
+always refuses; the end margin uses the descent from the recording's own last two samples,
+`EstimateSplashDescentFromPoints`, NaN in a Relative section, so a fast sea crash whose last pose
+is a few metres up is judged as in flight), so the shared paths skip those parts, and an ending left with only parts in the
 water also plays no explosion sound (`TryPlayVesselEndBlasts`' `onlyWater`); the scene logs
-`Ghost splash gate: ghost #N "<vessel>" reason=ksc-scene inWater=K ... drawn=nothing`. Parts lost
+`Ghost splash gate: ghost #N "<vessel>" reason=ksc-scene inWater=K ... drawn=nothing`, and its
+ending line reads `Ending for ghost #N "<vessel>" in the water: nothing drawn` instead of
+`Explosion for ghost #N`. Parts lost
 above the water still explode there as today (Y7 ruling Q4). The Tracking Station draws no ghost
 meshes, so it has no explosion to suppress. Pending: Q2 (a) `ResolveGhostSplashSceneGate` (flight only; `ParsekKSC.Start` and
 `ParsekTrackingStation.Start` log `Ghost splash gate: scene=... reason=ksc-scene|tracking-station`
@@ -5659,11 +5663,14 @@ Where the code differs from the text above, and why:
    is; the ghost reads its pose from interpolated recorded samples whose waterline jitters by
    centimetres to decimetres (the flight's afloat row crossed 0 at -0.06..0.00 every few frames and
    re-fired), and a large part rocks further, so the clearance scales with size. A reseed seeds a
-   part wet within the larger of that clearance and the end margin (`ResolveSplashReseedWet`), so
-   a ghost that appears at the waterline is never armed by the next frame's jitter.
+   part wet within that clearance (`ResolveSplashReseedWet`), so a ghost that appears at the
+   waterline is never armed by the next frame's jitter; only a first evaluation (`ReseedFirst`: a
+   new ghost, a seam's successor row) widens it to the end margin. A jump or a backward step does
+   not, because it can reseed a ghost diving at the sea (250 m/s, 20 m up after a rails warp exit),
+   which must stay armed to splash on the next step.
 11. Row seams: the end margin can splash a part up to `max(1 m, descent * 0.1 s)` above the water
-   on the descending row's last pose. The successor row's first evaluation is a reseed, and the
-   reseed's wet test reaches the same end margin, so a part the seam just splashed seeds wet and
+   on the descending row's last pose. The successor row's first evaluation is a `ReseedFirst`,
+   whose wet test reaches the same end margin, so a part the seam just splashed seeds wet and
    does not splash again on real contact. A second splash is left only when the successor row's
    first pose has the part higher than that margin (a seam whose rows do not share a pose).
 12. The water-death judge (Q1 b) reads the splash cache, building it on the spot if needed (deaths

@@ -198,13 +198,84 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ResolveSplashReseedWet_WithinTheClearanceOrTheEndMargin()
+        public void ResolveSplashReseedWet_TheClearance_AndTheEndMarginOnAFirstEvaluationOnly()
         {
-            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 0.4, 0.5, 1.0));
-            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 0.9, 0.5, 1.0));
-            Assert.False(GhostPlaybackLogic.ResolveSplashReseedWet(true, 1.1, 0.5, 1.0));
-            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 2.0, 0.5, 2.5));
-            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(true, double.NaN, 0.5, 1.0));
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 0.4, 0.5, 1.0, true));
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 0.9, 0.5, 1.0, true));
+            Assert.False(GhostPlaybackLogic.ResolveSplashReseedWet(true, 1.1, 0.5, 1.0, true));
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 2.0, 0.5, 2.5, true));
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(true, double.NaN, 0.5, 1.0, true));
+            // A jump or a backward step: the clearance only, so a diving ghost stays armed.
+            Assert.True(GhostPlaybackLogic.ResolveSplashReseedWet(false, 0.4, 0.5, 25.0, false));
+            Assert.False(GhostPlaybackLogic.ResolveSplashReseedWet(false, 20.0, 0.5, 25.0, false));
+        }
+
+        [Fact]
+        public void Evaluate_AFastDiveReseededAboveTheSea_StillSplashes()
+        {
+            // A 250 m/s dive reseeding 20 m up after a rails warp exit (ReseedJump): the end margin
+            // (25 m) must not seed it wet, so the next step into the water fires.
+            var info = MakeInfo(1);
+            var world = new FakeWorld();
+            uint pid = info.parts[0].pid;
+            int frame = 0;
+            var fired = new List<GhostSplashFiring>();
+            var refused = new GhostSplashRefusals();
+            world.deepest[pid] = 20.0;
+            Evaluate(info, world, GhostSplashFrameMode.ReseedJump, ref frame, fired, ref refused, Fast(250f, 250f));
+            Assert.False(info.parts[0].wet);
+            world.deepest[pid] = -1.0;
+            Assert.Equal(1, Evaluate(info, world, GhostSplashFrameMode.Step, ref frame, fired, ref refused, Fast(250f, 250f)));
+
+            // The same pose on a first evaluation (a seam's successor row) seeds wet.
+            var seam = MakeInfo(1);
+            var w2 = new FakeWorld();
+            w2.deepest[seam.parts[0].pid] = 20.0;
+            Evaluate(seam, w2, GhostSplashFrameMode.ReseedFirst, ref frame, fired, ref refused, Fast(250f, 250f));
+            Assert.True(seam.parts[0].wet);
+        }
+
+        [Fact]
+        public void JudgeWaterDeaths_AFastCrashFiveMetresUpIsWetWithTheDescentMargin()
+        {
+            var info = MakeInfo(1);
+            var world = new FakeWorld();
+            world.deepest[info.parts[0].pid] = 5.0;
+            var into = new HashSet<uint>();
+            Assert.Equal(0, GhostPlaybackLogic.JudgeWaterDeaths(world, info, null, true,
+                GhostPlaybackLogic.SplashEndMargin(double.NaN), into));
+            Assert.Equal(1, GhostPlaybackLogic.JudgeWaterDeaths(world, info, null, true,
+                GhostPlaybackLogic.SplashEndMargin(100.0), into));
+        }
+
+        [Fact]
+        public void EstimateSplashDescentFromPoints_TheLastAltitudeStep()
+        {
+            var pts = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 10, altitude = 300, bodyName = "Kerbin" },
+                new TrajectoryPoint { ut = 11, altitude = 200, bodyName = "Kerbin" },
+                new TrajectoryPoint { ut = 13, altitude = 20, bodyName = "Kerbin" },
+            };
+            Assert.Equal(90.0, GhostPlaybackLogic.EstimateSplashDescentFromPoints(pts, null, double.MaxValue), 6);
+            Assert.Equal(100.0, GhostPlaybackLogic.EstimateSplashDescentFromPoints(pts, null, 12.0), 6);
+            Assert.True(double.IsNaN(GhostPlaybackLogic.EstimateSplashDescentFromPoints(pts, null, 10.5)));
+            Assert.True(double.IsNaN(GhostPlaybackLogic.EstimateSplashDescentFromPoints(pts.GetRange(0, 1), null, 20)));
+            // A Relative section's altitude is an anchor-local offset: no estimate from it.
+            var rel = new List<TrackSection> { new TrackSection { referenceFrame = ReferenceFrame.Relative, startUT = 12, endUT = 14 } };
+            Assert.True(double.IsNaN(GhostPlaybackLogic.EstimateSplashDescentFromPoints(pts, rel, double.MaxValue)));
+            pts[2] = new TrajectoryPoint { ut = 13, altitude = 20, bodyName = "Mun" };
+            Assert.True(double.IsNaN(GhostPlaybackLogic.EstimateSplashDescentFromPoints(pts, null, double.MaxValue)));
+        }
+
+        [Fact]
+        public void FormatKscEndingLine_ExplosionOrNothingInTheWater()
+        {
+            Assert.Equal("Explosion for ghost #2 \"AIR Drone\" vesselLength=17.7m",
+                GhostPlaybackLogic.FormatKscEndingLine(2, "AIR Drone", 17.7f, false));
+            string water = GhostPlaybackLogic.FormatKscEndingLine(2, "Flea", 3.0f, true);
+            Assert.StartsWith("Ending for ghost #2 \"Flea\" in the water: nothing drawn", water);
+            Assert.DoesNotContain("Explosion for ghost", water);
         }
 
         [Fact]
@@ -1012,6 +1083,10 @@ namespace Parsek.Tests
             Assert.Contains("if (!onlyWater && ShouldQueueKscExplicitExplosionAudio(", ksc);
             string splash = StripLineComments(File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers", "ParsekKSC.Splash.cs")));
             Assert.Contains("GhostPlaybackLogic.JudgeWaterDeaths(this,", splash);
+            // The Space Center's end margin follows the recorded descent, never the bare 1 m floor.
+            Assert.DoesNotContain("SplashEndMargin(double.NaN)", splash);
+            Assert.Contains("GhostPlaybackLogic.SplashEndMargin(descent)", splash);
+            Assert.Contains("EstimateSplashDescentFromPoints(rec.Points, rec.TrackSections, ut)", splash);
             Assert.DoesNotContain("TryTriggerStockSplashFx", splash);
         }
 

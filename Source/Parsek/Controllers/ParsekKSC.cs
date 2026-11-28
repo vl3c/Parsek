@@ -2263,10 +2263,6 @@ namespace Parsek
             string vesselName = rec.VesselName ?? "Unknown";
             string context = $"KSC ghost #{recIdx} \"{vesselName}\"";
 
-            ParsekLog.Info("KSCGhost",
-                $"Explosion for ghost #{recIdx} \"{vesselName}\" " +
-                $"vesselLength={vesselLength:F1}m");
-
             double power;
             GhostPlaybackLogic.StockExplosionFxResult stockResult =
                 GhostPlaybackLogic.StockExplosionFxResult.StockFailedCustomVisualSpawned;
@@ -2275,10 +2271,11 @@ namespace Parsek
             // as FXMonger merges; the length-sized single blast only when no part resolves.
             // Owner ruling 2026-11-28 (SCR-1) with Q2 (a): a part lost in the water draws nothing here.
             JudgeKscWaterDeaths(recIdx, rec, state, double.MaxValue, destroyedEnd: true);
-            bool onlyWater = false;
-            if (GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(rec),
-                    vesselLength, pauseMenuOpen, context, out bool fxMongerQueued, out double loudestPower,
-                    out onlyWater))
+            bool perPartBlasts = GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(rec),
+                vesselLength, pauseMenuOpen, context, out bool fxMongerQueued, out double loudestPower,
+                out bool onlyWater);
+            ParsekLog.Info("KSCGhost", GhostPlaybackLogic.FormatKscEndingLine(recIdx, vesselName, vesselLength, onlyWater));
+            if (perPartBlasts)
             {
                 power = loudestPower;
                 if (fxMongerQueued)
