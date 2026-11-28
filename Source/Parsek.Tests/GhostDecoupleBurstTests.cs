@@ -152,6 +152,105 @@ namespace Parsek.Tests
             Assert.Equal("decouple", c.Module.FxGroupName);
         }
 
+        // ----- the recorded fire state -----
+
+        [Fact]
+        public void RecordedFired_StackDecoupler_Bursts()
+        {
+            GhostDecoupleBurstChoice c = GhostDecoupleBurst.ResolveFiredDecoupler(
+                Stack(), 200, Modules(On("Decoupler.1", Mod(1, "top"))), DecoupleFireState.Fired);
+            Assert.True(c.Fires);
+            Assert.Equal(GhostDecoupleBurstReason.ChildDecouplerFired, c.Reason);
+            Assert.Equal(200u, c.DecouplerPid);
+            Assert.Equal(DecoupleFireState.Fired, c.Fire);
+        }
+
+        [Fact]
+        public void RecordedNotFired_StackDecoupler_IsTornOff_AndDrawsNothing()
+        {
+            // DCF-1 td12-force: the TD-12's own joint broke with no OnDecouple and no Burst.
+            GhostDecoupleBurstChoice c = GhostDecoupleBurst.ResolveFiredDecoupler(
+                Stack(), 200, Modules(On("Decoupler.1", Mod(1, "top"))), DecoupleFireState.NotFired);
+            Assert.False(c.Fires);
+            Assert.Equal(GhostDecoupleBurstReason.DecouplerTornOff, c.Reason);
+            Assert.Equal(0u, c.DecouplerPid);
+            Assert.Equal("Decoupler.1", c.DecouplerPartName);
+            Assert.Equal(100u, c.ParentPid);
+            Assert.Equal(DecoupleFireState.NotFired, c.Fire);
+        }
+
+        [Fact]
+        public void RecordedNotFired_ParentDecoupler_IsTornOff()
+        {
+            GhostDecoupleBurstChoice c = GhostDecoupleBurst.ResolveFiredDecoupler(
+                Stack(), 300, Modules(On("Decoupler.1", Mod(1, "bottom"))), DecoupleFireState.NotFired);
+            Assert.False(c.Fires);
+            Assert.Equal(GhostDecoupleBurstReason.DecouplerTornOff, c.Reason);
+        }
+
+        [Fact]
+        public void RecordedNotFired_RadialDecoupler_IsTornOff()
+        {
+            GhostDecoupleTopology t = ParseSnap(Snapshot(
+                new P { Name = "fuelTank", Pid = 1, Parent = 0 },
+                new P { Name = "radialDecoupler", Pid = 2, Parent = 0, Srf = "srfAttach, 0,COL",
+                    Modules = new[] { "ModuleAnchoredDecoupler" } }));
+            var mods = Modules(On("radialDecoupler", Mod(0, "srf", name: "ModuleAnchoredDecoupler")));
+            Assert.True(GhostDecoupleBurst.ResolveFiredDecoupler(t, 2, mods, DecoupleFireState.Fired).Fires);
+            GhostDecoupleBurstChoice c = GhostDecoupleBurst.ResolveFiredDecoupler(t, 2, mods, DecoupleFireState.NotFired);
+            Assert.False(c.Fires);
+            Assert.Equal(GhostDecoupleBurstReason.DecouplerTornOff, c.Reason);
+        }
+
+        [Fact]
+        public void RecordedNotFired_PlainJointOrFacingElsewhere_KeepsItsStructuralReason()
+        {
+            GhostDecoupleTopology plain = ParseSnap(Snapshot(
+                new P { Name = "fuelTank", Pid = 1, Parent = 0, Att = new[] { "bottom, 1" } },
+                new P { Name = "fuelTank", Pid = 2, Parent = 0, Att = new[] { "top, 0" } }));
+            Assert.Equal(GhostDecoupleBurstReason.PlainJointBreak, GhostDecoupleBurst.ResolveFiredDecoupler(
+                plain, 2, Modules(), DecoupleFireState.NotFired).Reason);
+            Assert.Equal(GhostDecoupleBurstReason.DecouplerFacesElsewhere, GhostDecoupleBurst.ResolveFiredDecoupler(
+                Stack(), 300, Modules(On("Decoupler.1", Mod(1, "top"))), DecoupleFireState.NotFired).Reason);
+        }
+
+        [Fact]
+        public void RecordedFired_WhereNoDecouplerFaces_StillDrawsNothing()
+        {
+            GhostDecoupleBurstChoice c = GhostDecoupleBurst.ResolveFiredDecoupler(
+                Stack(), 300, Modules(On("Decoupler.1", Mod(1, "top"))), DecoupleFireState.Fired);
+            Assert.False(c.Fires);
+            Assert.Equal(GhostDecoupleBurstReason.DecouplerFacesElsewhere, c.Reason);
+        }
+
+        [Fact]
+        public void Unrecorded_KeepsTheStructuralRule()
+        {
+            GhostDecoupleBurstChoice legacy = GhostDecoupleBurst.ResolveFiredDecoupler(
+                Stack(), 200, Modules(On("Decoupler.1", Mod(1, "top"))), DecoupleFireState.Unrecorded);
+            GhostDecoupleBurstChoice byDefault = GhostDecoupleBurst.ResolveFiredDecoupler(
+                Stack(), 200, Modules(On("Decoupler.1", Mod(1, "top"))));
+            Assert.True(legacy.Fires);
+            Assert.Equal(GhostDecoupleBurstReason.ChildDecouplerFired, legacy.Reason);
+            Assert.Equal(legacy.DecouplerPid, byDefault.DecouplerPid);
+            Assert.Equal(DecoupleFireState.Unrecorded, byDefault.Fire);
+        }
+
+        [UnityEntryFact]
+        public void SpawnDecoupleBurstForJoint_TornEvent_LogsDrawsNothing()
+        {
+            var state = new GhostPlaybackState { vesselName = "DCF td12-force" };
+            state.SetDecoupleSnapshot(Snapshot(
+                new P { Name = "fuelTank", Pid = 100, Parent = 0, Att = new[] { "top, -1", "bottom, 1" } },
+                new P { Name = "Decoupler.1", Pid = 200, Parent = 0, Att = new[] { "top, 0", "bottom, 2" },
+                    Modules = new[] { "ModuleDecouple" } }));
+            PartEvent evt = DecoupleFire.With(
+                FlightRecorder.BuildDecoupledPartEvent(200u, "Decoupler.1", 19.54), DecoupleFireState.NotFired);
+            GhostPlaybackLogic.SpawnDecoupleBurstForJoint(state, PartEventApplyCharacterizationTests.FakeLiveGhost(), evt);
+            Assert.Contains(logLines, l => l.Contains("[DecoupleFx]") && l.Contains("Joint break draws nothing:")
+                && l.Contains("fire=not-fired"));
+        }
+
         [Fact]
         public void StackDecoupler_ExplosiveNodeOnTheOtherSide_DoesNotFireForThatJoint()
         {

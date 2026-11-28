@@ -105,6 +105,7 @@ namespace Parsek
             GameEvents.onPartDie.Add(OnPartDie);
             GameEvents.onPartJointBreak.Add(OnPartJointBreak);
             GameEvents.onPartDeCouple.Add(OnPartDeCouple);
+            GameEvents.onStageSeparation.Add(OnStageSeparation);
             partEventsSubscribed = true;
             ParsekLog.Verbose("Recorder", "Subscribed part event hooks");
         }
@@ -115,6 +116,8 @@ namespace Parsek
             GameEvents.onPartDie.Remove(OnPartDie);
             GameEvents.onPartJointBreak.Remove(OnPartJointBreak);
             GameEvents.onPartDeCouple.Remove(OnPartDeCouple);
+            GameEvents.onStageSeparation.Remove(OnStageSeparation);
+            decoupleFireWatch.Clear();
             partEventsSubscribed = false;
             ParsekLog.Verbose("Recorder", "Unsubscribed part event hooks");
         }
@@ -509,8 +512,28 @@ namespace Parsek
         {
             PartEvents.Add(BuildDecoupledPartEvent(
                 joint.Child.persistentId, joint.Child.partInfo?.name, jointBreakUT));
+            decoupleFireWatch.Note(PartEvents, PartEvents.Count - 1, joint.Parent != null ? joint.Parent.persistentId : 0u);
             ActivateHighFidelitySampling(jointBreakUT, "joint-break");
             ParsekLog.Verbose("Recorder", $"Part event: Decoupled '{joint.Child.partInfo?.name}' pid={joint.Child.persistentId}");
+        }
+
+        /// <summary>
+        /// Stock's fire signal for a decoupler (<c>onStageSeparation</c>, raised inside the
+        /// decoupler's own <c>OnDecouple</c> right after the joint break this recorder wrote):
+        /// the waiting Decoupled events of that joint read fired (<see cref="DecoupleFireWatch"/>).
+        /// </summary>
+        private void OnStageSeparation(EventReport data)
+        {
+            Part origin = data?.origin;
+            if (origin == null || decoupleFireWatch.WaitingCount == 0) return;
+            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime());
+            if (marked > 0)
+                ParsekLog.Verbose("Recorder",
+                    $"Decouple fire recorded: decoupler '{origin.partInfo?.name}' pid={origin.persistentId} " +
+                    $"events={marked}");
+            else
+                ParsekLog.VerboseRateLimited("Recorder", $"stage-separation-no-joint-{origin.persistentId}",
+                    $"Stage separation names no waiting joint: origin '{origin.partInfo?.name}' pid={origin.persistentId}");
         }
 
         /// <summary>

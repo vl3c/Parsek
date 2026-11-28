@@ -23,8 +23,9 @@ namespace Parsek
             GameEvents.onPartJointBreak.Add(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Add(OnBackgroundPartUndock);
             GameEvents.onPartDeCouple.Add(OnBackgroundPartDeCouple);
+            GameEvents.onStageSeparation.Add(OnBackgroundStageSeparation);
             partEventsSubscribed = true;
-            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartDie, onPartJointBreak, onPartUndock and onPartDeCouple for background vessels");
+            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple and onStageSeparation for background vessels");
         }
 
         internal void UnsubscribePartEvents()
@@ -34,10 +35,12 @@ namespace Parsek
             GameEvents.onPartJointBreak.Remove(OnBackgroundPartJointBreak);
             GameEvents.onPartUndock.Remove(OnBackgroundPartUndock);
             GameEvents.onPartDeCouple.Remove(OnBackgroundPartDeCouple);
+            GameEvents.onStageSeparation.Remove(OnBackgroundStageSeparation);
+            decoupleFireWatch.Clear();
             partEventsSubscribed = false;
             pendingBackgroundUndockPartPid = 0;
             pendingBackgroundUndockUT = double.NaN;
-            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartDie, onPartJointBreak, onPartUndock and onPartDeCouple");
+            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple and onStageSeparation");
         }
 
         /// <summary>
@@ -95,6 +98,23 @@ namespace Parsek
                 $"pid={p.persistentId} vesselPid={vesselPid}");
             RefreshFinalizationCacheForVessel(p.vessel, recordingId, FinalizationCacheOwner.BackgroundLoaded,
                 "background_part_die", force: true);
+        }
+
+        /// <summary>
+        /// Stock's decoupler fire signal (<c>onStageSeparation</c>, inside the decoupler's own
+        /// <c>OnDecouple</c>, after the joint break): the background events waiting on that joint
+        /// read fired. The joint-break handler already marked the recording's files dirty in
+        /// the same call.
+        /// </summary>
+        internal void OnBackgroundStageSeparation(EventReport data)
+        {
+            Part origin = data?.origin;
+            if (origin == null || decoupleFireWatch.WaitingCount == 0) return;
+            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime());
+            if (marked > 0)
+                ParsekLog.Verbose("BgRecorder",
+                    $"Decouple fire recorded on background vessel: decoupler '{origin.partInfo?.name}' " +
+                    $"pid={origin.persistentId} events={marked}");
         }
 
         /// <summary>
@@ -256,6 +276,8 @@ namespace Parsek
 
             treeRec.PartEvents.Add(FlightRecorder.BuildDecoupledPartEvent(
                 joint.Child.persistentId, joint.Child.partInfo?.name, jointBreakUT));
+            decoupleFireWatch.Note(treeRec.PartEvents, treeRec.PartEvents.Count - 1,
+                joint.Parent != null ? joint.Parent.persistentId : 0u);
             treeRec.MarkFilesDirty();
 
             ParsekLog.Verbose("BgRecorder",
