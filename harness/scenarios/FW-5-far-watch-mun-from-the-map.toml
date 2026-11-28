@@ -5,8 +5,12 @@ id = "FW-5-far-watch-mun-from-the-map"
 # WATCH, AND THE DRONE CROSSES INTO THE MUN SOI WITH THE GHOST.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-step4`, design `docs/dev/design-far-watch.md`
-# 6.3 / 12.2 / 16.2 / 17.4). NEVER FLOWN (tag `pending-flight`): every token below is read
-# from the code, none from a flight.
+# 6.3 / 12.2 / 16.2 / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_1857` PASS
+# (114 s, stock-minimal-3, DLL built from far-watch-fix2 345d75dd7; one SoiHop jump of
+# 1178785.5 m with windowMaxDevM=53.5, two SameBody jumps of about 236.8 km 34 ms apart,
+# maxGhostDevM=9.1 over 1212 samples with followJumps=3 jumpSkips=8; the first flight,
+# `_1725`, was PARSEK-FAIL on the jump read as follow error). Until it flew: every token
+# below is read from the code, none from a flight.
 #
 # HOST AND GEOMETRY: TP-1's / V6M's, verbatim. `mun-orbit-recorded`, the Kerbal X parked
 # in Mun orbit (the ship: in an orbit clear of any atmosphere, so the ship-safety check
@@ -53,9 +57,9 @@ id = "FW-5-far-watch-mun-from-the-map"
 #     ghost's warp limit (a ghost in high space, so high rates are expected).
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 4 on TP-1's host mun-orbit-recorded: with the Kerbal X in Mun orbit and the looped transfer ghost still in Kerbin's SOI, the map ghost menu's Watch reads plain Watch (enabled) and starts a follow watch; the drone hops Mun -> Kerbin to the ghost and back Kerbin -> Mun at the seam with the frame cleared and the Mun dominant, and stock never moves the drone itself. NEVER FLOWN (tag pending-flight)."
+description = "Far watch step 4 on TP-1's host mun-orbit-recorded: with the Kerbal X in Mun orbit and the looped transfer ghost still in Kerbin's SOI, the map ghost menu's Watch reads plain Watch (enabled) and starts a follow watch; the drone hops Mun -> Kerbin to the ghost and back Kerbin -> Mun at the seam with the frame cleared and the Mun dominant, and stock never moves the drone itself. LIVE-PROVEN 2026-11-28 (2026-11-28_1857)."
 instanceProfile = "stock-minimal"
-tags = ["FW-5", "far-watch", "loop-playback", "map-view", "cross-soi", "watch-mode", "mun", "pending-flight"]
+tags = ["FW-5", "far-watch", "loop-playback", "map-view", "cross-soi", "watch-mode", "mun", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-orbit-recorded"

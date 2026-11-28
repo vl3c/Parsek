@@ -5,8 +5,10 @@ id = "FW-13-far-watch-w-cycle"
 # FOLLOWS IT.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
-# 8.4 / 12.2 / 13 #16 / 17.4). NEVER FLOWN (tag `pending-flight`): every token below is
-# read from the code, none from a flight.
+# 8.4 / 12.2 / 13 #16 / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_1859` PASS
+# (212 s, stock-minimal-3, DLL built from far-watch-fix2 345d75dd7; maxGhostDevM=1956.9; the
+# first flight, `_1729`, was PARSEK-FAIL on a spec pattern). Until it flew: every token
+# below is read from the code, none from a flight.
 #
 # HOST AND GEOMETRY: FW-9's prefix on WL-1's host `refly-a-recorded`, verbatim: the
 # Jumping Flea (pid 2905720181) PRELAUNCH on the pad, tree 47cea2fe7d9e4e9eb6a729a7e280cc41
@@ -55,9 +57,9 @@ id = "FW-13-far-watch-w-cycle"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch W cycle on FW-9's host refly-a-recorded: after the 290 km takeover of the Kerbal X pod tip, the W key's body cycles to the separated probe beside it and the drone re-keys onto it, a second W wraps back to the pod, the drone stays within 10 km of the ghost it follows, and the stop hands back. Never flown (tag pending-flight)."
+description = "Far watch W cycle on FW-9's host refly-a-recorded: after the 290 km takeover of the Kerbal X pod tip, the W key's body cycles to the separated probe beside it and the drone re-keys onto it, a second W wraps back to the pod, the drone stays within 10 km of the ghost it follows, and the stop hands back. LIVE-PROVEN 2026-11-28 (2026-11-28_1859)."
 instanceProfile = "stock-minimal"
-tags = ["FW-13", "far-watch", "loop-playback", "watch-mode", "kerbin", "pending-flight"]
+tags = ["FW-13", "far-watch", "loop-playback", "watch-mode", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
