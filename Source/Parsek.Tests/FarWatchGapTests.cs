@@ -146,6 +146,50 @@ namespace Parsek.Tests
             Assert.Equal((FarWatchEndSpawnStep)want, FarWatchGapDecisions.DecideEndSpawnStep(pending, pid, found));
         }
 
+        // catches: item 17, the drone-to-spawn switch running past a Re-Fly refusal or a
+        // pending merge, or a gate reason lost from the log.
+        [Theory]
+        [InlineData(false, null, false, false, false, false, null)]
+        [InlineData(true, "notSessionVessel", false, false, false, false, "refly-notSessionVessel")]
+        [InlineData(true, null, false, false, false, false, "refly-refused")]
+        [InlineData(false, null, true, false, false, false, "merge-dialog-pending")]
+        [InlineData(false, null, false, true, false, false, "pending-tree")]
+        [InlineData(false, null, false, false, true, false, "pending-dock-merge")]
+        [InlineData(false, null, false, false, false, true, "restoring-active-tree")]
+        [InlineData(true, "targetUnknown", true, true, true, true, "refly-targetUnknown")]
+        public void EndSpawnSwitchBlock_NamesTheFirstGate(bool refly, string reason, bool dialog, bool pending,
+            bool dock, bool restoring, string want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.DescribeEndSpawnSwitchBlock(refly, reason, dialog, pending, dock, restoring));
+        }
+
+        // catches: item 17, a switch to an unloaded or unsettled vessel (a far switch), a wait
+        // that never ends, or a refused or gone vessel switched to anyway.
+        [Theory]
+        [InlineData(false, false, null, 0, 1, (int)FarWatchEndSpawnSwitchStep.FallBackToShip)]
+        [InlineData(true, true, "pending-tree", 5, 5, (int)FarWatchEndSpawnSwitchStep.FallBackToShip)]
+        [InlineData(true, false, null, 0, 10, (int)FarWatchEndSpawnSwitchStep.Wait)]
+        [InlineData(true, false, null, 0, 300, (int)FarWatchEndSpawnSwitchStep.Wait)]
+        [InlineData(true, false, null, 0, 301, (int)FarWatchEndSpawnSwitchStep.FallBackToShip)]
+        [InlineData(true, true, null, 2, 2, (int)FarWatchEndSpawnSwitchStep.Wait)]
+        [InlineData(true, true, null, 3, 3, (int)FarWatchEndSpawnSwitchStep.Switch)]
+        [InlineData(true, true, null, 3, 900, (int)FarWatchEndSpawnSwitchStep.Switch)]
+        public void EndSpawnSwitchStep_WaitsForLoad_SwitchesOrFallsBack(bool alive, bool loaded, string block,
+            int loadedFrames, int frames, int want)
+        {
+            Assert.Equal((FarWatchEndSpawnSwitchStep)want, FarWatchGapDecisions.DecideEndSpawnSwitchStep(alive, loaded,
+                block, loadedFrames, frames, FarWatchController.ShipLoadedSettleFrames, FarWatchController.ShipLoadMaxFrames));
+        }
+
+        [Theory]
+        [InlineData(false, false, null, "vessel-gone")]
+        [InlineData(true, true, "refly-notSessionVessel", "refly-notSessionVessel")]
+        [InlineData(true, false, null, "never-loaded")]
+        public void EndSpawnSwitchFallbackReason_NamesWhy(bool alive, bool loaded, string block, string want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.EndSpawnSwitchFallbackReason(alive, loaded, block));
+        }
+
         // catches: 7.6, the camera staying on the far ghost after the ship is lost, or moving
         // in a state where the drone is not the active vessel.
         [Fact]
@@ -245,34 +289,55 @@ namespace Parsek.Tests
         }
 
         // catches: item 17 (owner ruling 2026-11-28 17:38Z), the end-spawn watch exit handing
-        // back before the spawn is known, the switch to the spawn bypassing the far watch's
-        // end-by-switch path (a bare focus move while the drone is active), the replay skipping
-        // the Switch-To gates, a failed spawn leaving the watch held, or an arm site lost.
+        // back before the spawn is known; the end going through a hand-back to the ship (or a
+        // far Switch-To replay) instead of the drone-to-spawn switch; the switch skipping its
+        // gates; the ship camera restored onto the wrong vessel; the ship's settle armed for a
+        // ship left on rails; a failed spawn leaving the watch held; or an arm site lost.
         [Fact]
-        public void EndSpawn_HoldsTheExit_AndEndsBySwitchingToTheSpawn()
+        public void EndSpawn_HoldsTheExit_AndSwitchesFromTheDroneToTheSpawn()
         {
             string flight = Read("Controllers/ParsekFlight.cs");
             string exit = Body(flight, "internal void EndFarWatchOnWatchExit()");
             Assert.True(exit.IndexOf("TryHoldForEndSpawn", StringComparison.Ordinal)
                 < exit.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
             string act = Body(flight, "internal void DeferredActivateVesselFromPolicy(uint vesselPid)");
-            int end = act.IndexOf("TryEndBySwitchToSpawned", StringComparison.Ordinal);
+            int end = act.IndexOf("TryEndBySwitchToSpawned(vesselPid)", StringComparison.Ordinal);
             Assert.True(end >= 0 && end < act.IndexOf("StartCoroutine", StringComparison.Ordinal));
-            string token = Body(Read("Patches/CameraDronePatches.cs"), "static bool Prepare()");
-            Assert.Contains("FarWatchSwitchReplay.Register(", token);
-            Assert.Contains("ReplayOwnedVesselSwitch(", token);
-            Assert.Contains("ReFlySwitchGate.PathMapSwitchTo", token);
+            Assert.DoesNotContain("ReplayOwnedVesselSwitch", act);
+            string gate = Body(flight, "internal string DescribeEndSpawnSwitchBlockForFarWatch(uint targetPid)");
+            Assert.Contains("ReFlySwitchGate.IsRefused(", gate);
+            Assert.Contains("ParsekScenario.MergeDialogPending", gate);
+            Assert.Contains("PendingTreeSlot.HasPendingTree", gate);
 
             string gaps = Read("Controllers/FarWatchController.Gaps.cs");
             string sw = Body(gaps, "internal bool TryEndBySwitchToSpawned(uint pid)");
-            Assert.Contains("FarWatchSwitchReplay.Gated", sw);
-            Assert.True(sw.IndexOf("RequestEndThenSwitch(v, \"ended-ghost-spawn\",", StringComparison.Ordinal)
-                < sw.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
-            Assert.DoesNotContain("ForceSetActiveVessel", sw);
+            Assert.DoesNotContain("RequestEndThenSwitch", sw);
+            int block = sw.IndexOf("DescribeEndSpawnSwitchBlockForFarWatch(pid)", StringComparison.Ordinal);
+            int arm = sw.IndexOf("endSpawnTarget = v;", StringComparison.Ordinal);
+            Assert.True(block >= 0 && block < arm);
+            Assert.True(arm < sw.IndexOf("RequestEnd(FarWatchEndReason.EndSpawnSwitch)", StringComparison.Ordinal));
+            string upd = Body(gaps, "private void UpdateEndSpawnSwitch()");
+            int force = upd.IndexOf("ForceSwitch(v, \"spawned\")", StringComparison.Ordinal);
+            Assert.True(force >= 0 && force < upd.IndexOf("DestroyDrone(\"end-spawn-switch\")", StringComparison.Ordinal));
+            Assert.Contains("host.VoidShipRunManifestForEndSpawnSwitch(", upd);
+            Assert.DoesNotContain("RestoreShipCamera", upd);
+            Assert.True(upd.IndexOf("endReason = FarWatchEndReason.WatchExit;", StringComparison.Ordinal)
+                < upd.IndexOf("PlaceBesideShip(CameraDrone.HandbackOffsetMeters)", StringComparison.Ordinal));
             string tick = Body(gaps, "private void TickEndSpawnPending()");
             Assert.Contains("endSpawnPending = false;", tick);
             Assert.Contains("RequestEnd(FarWatchEndReason.WatchExit)", tick);
-            Assert.Contains("TickEndSpawnPending();", Read("Controllers/FarWatchController.cs"));
+
+            string main = Read("Controllers/FarWatchController.cs");
+            Assert.Contains("TickEndSpawnPending();", main);
+            string back = Body(main, "private void BeginHandoverBack()");
+            Assert.True(back.IndexOf("if (endSpawnTarget != null)", StringComparison.Ordinal)
+                < back.IndexOf("PlaceBesideShip(", StringComparison.Ordinal));
+            string hb = Body(main, "private void UpdateHandoverBack()");
+            Assert.True(hb.IndexOf("UpdateEndSpawnSwitch();", StringComparison.Ordinal)
+                < hb.IndexOf("RestoreShipCamera();", StringComparison.Ordinal));
+            string finish = Body(main, "private void FinishTeardown()");
+            Assert.Contains("if (!endSpawnSwitched)", finish);
+            Assert.Contains("Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;", Body(main, "private void TickTeardown()"));
 
             string policy = Read("Controllers/ParsekPlaybackPolicy.cs");
             int arm1 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);", StringComparison.Ordinal);

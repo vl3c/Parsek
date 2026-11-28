@@ -46,6 +46,17 @@ namespace Parsek
         HandBackNoVessel,
     }
 
+    /// <summary>One frame of the switch from the drone to the end spawn's vessel (item 17).</summary>
+    internal enum FarWatchEndSpawnSwitchStep
+    {
+        /// <summary>The vessel is not loaded or not settled yet.</summary>
+        Wait,
+        /// <summary>The vessel is loaded and settled and no gate refuses: switch to it.</summary>
+        Switch,
+        /// <summary>Gone, never loaded, or refused: hand back to the ship instead.</summary>
+        FallBackToShip,
+    }
+
     /// <summary>
     /// Pure decisions of the far-watch rules built after step 4: the ended ghost's spawn (item 17),
     /// the loop copies (items 30 and 31), the camera at the lost ship's place (7.6), the drone's
@@ -173,6 +184,52 @@ namespace Parsek
                 return FarWatchEndSpawnStep.NotPending;
             return spawnedPid != 0 && vesselFound ? FarWatchEndSpawnStep.SwitchToSpawned
                 : FarWatchEndSpawnStep.HandBackNoVessel;
+        }
+
+        /// <summary>
+        /// Why the switch from the drone to the end spawn's vessel is refused, or null: a Re-Fly
+        /// session that may not fly it (design section 2.12 Rule 3), a merge dialog or a pending
+        /// tree waiting for one, a dock merge in flight, or the active tree's restore running.
+        /// </summary>
+        internal static string DescribeEndSpawnSwitchBlock(bool reFlyRefused, string reFlyReason,
+            bool mergeDialogPending, bool pendingTree, bool dockMergePending, bool restoringActiveTree)
+        {
+            if (reFlyRefused)
+                return "refly-" + (string.IsNullOrEmpty(reFlyReason) ? "refused" : reFlyReason);
+            if (mergeDialogPending)
+                return "merge-dialog-pending";
+            if (pendingTree)
+                return "pending-tree";
+            if (dockMergePending)
+                return "pending-dock-merge";
+            if (restoringActiveTree)
+                return "restoring-active-tree";
+            return null;
+        }
+
+        /// <summary>
+        /// One HandoverBack frame toward the end spawn's vessel: gone or refused falls back at
+        /// once, an unloaded vessel waits up to <paramref name="maxFrames"/>, a loaded one switches
+        /// after <paramref name="settleFrames"/> loaded frames (the ship's hand-back numbers).
+        /// </summary>
+        internal static FarWatchEndSpawnSwitchStep DecideEndSpawnSwitchStep(bool targetAlive, bool targetLoaded,
+            string blockReason, int loadedFrames, int framesWaited, int settleFrames, int maxFrames)
+        {
+            if (!targetAlive || blockReason != null)
+                return FarWatchEndSpawnSwitchStep.FallBackToShip;
+            if (!targetLoaded)
+                return framesWaited > maxFrames ? FarWatchEndSpawnSwitchStep.FallBackToShip : FarWatchEndSpawnSwitchStep.Wait;
+            return loadedFrames >= settleFrames ? FarWatchEndSpawnSwitchStep.Switch : FarWatchEndSpawnSwitchStep.Wait;
+        }
+
+        /// <summary>The log reason of a fallback from <see cref="DecideEndSpawnSwitchStep"/>.</summary>
+        internal static string EndSpawnSwitchFallbackReason(bool targetAlive, bool targetLoaded, string blockReason)
+        {
+            if (!targetAlive)
+                return "vessel-gone";
+            if (blockReason != null)
+                return blockReason;
+            return targetLoaded ? "none" : "never-loaded";
         }
 
         /// <summary>

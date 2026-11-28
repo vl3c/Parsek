@@ -1870,6 +1870,36 @@ namespace Parsek
             RouteProofCapture.VoidRunManifestForFarWatchShipChange(activeTree, recId);
         }
 
+        /// <summary>
+        /// Item 17: the far watch switched from the drone to the end spawn's vessel, so the ship's
+        /// background leg is an ordinary one from here; the run manifest it kept across the
+        /// hand-over is voided as any background transition voids it (7.4).
+        /// </summary>
+        internal void VoidShipRunManifestForEndSpawnSwitch(uint shipPid)
+        {
+            string recId = null;
+            if (activeTree != null)
+                activeTree.BackgroundMap.TryGetValue(shipPid, out recId);
+            ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "end spawn switch: the ship's leg is an ordinary background leg shipPid={0} rec={1}; voiding its kept run manifest",
+                shipPid, recId ?? "(none)"));
+            if (recId != null)
+                RouteProofCapture.VoidRunManifestForBackgroundTransition(activeTree, recId);
+        }
+
+        /// <summary>
+        /// Item 17: why the switch from the far-watch drone to the end spawn's vessel is refused,
+        /// or null (<see cref="FarWatchGapDecisions.DescribeEndSpawnSwitchBlock"/>).
+        /// </summary>
+        internal string DescribeEndSpawnSwitchBlockForFarWatch(uint targetPid)
+        {
+            string reFlyReason;
+            bool reFlyRefused = ReFlySwitchGate.IsRefused(targetPid, ReFlySwitchGate.PathMapSwitchTo, true, out reFlyReason);
+            return FarWatchGapDecisions.DescribeEndSpawnSwitchBlock(reFlyRefused, reFlyReason,
+                ParsekScenario.MergeDialogPending, PendingTreeSlot.HasPendingTree, pendingTreeDockMerge,
+                restoringActiveTree);
+        }
+
         /// <summary>HandoverOut: a post-switch watch armed for the ship is disarmed (the hand-back re-arms it).</summary>
         internal void DisarmPostSwitchAutoRecordForFarWatch()
         {
@@ -3510,9 +3540,9 @@ namespace Parsek
         /// <summary>Called by policy to switch camera to a spawned vessel after watch-mode spawn.</summary>
         internal void DeferredActivateVesselFromPolicy(uint vesselPid)
         {
-            // Item 17 (owner ruling 2026-11-28 17:38Z): a far watch on the ended ghost ends by a
-            // switch to the spawned vessel, replayed through the Switch-To gates after the drone
-            // is torn down, as every other switch out of a far watch (8.5).
+            // Item 17 (owner ruling 2026-11-28 17:38Z): a far watch on the ended ghost ends with
+            // focus going straight from the drone to the spawned vessel, as the near watch's
+            // switch below; no hand-back to the ship.
             if (farWatch != null && farWatch.TryEndBySwitchToSpawned(vesselPid))
                 return;
             StartCoroutine(DeferredActivateVessel(vesselPid));

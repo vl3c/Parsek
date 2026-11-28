@@ -792,11 +792,6 @@ reason = "the far-watch state machine is an instance per flight scene; only the 
 setModeMethod = "process: reflection cache of stock's private TimeWarp.setMode"
 
 [[type]]
-name = "Parsek.FarWatchSwitchReplay"
-default = "process"
-reason = "the Switch-To gated replay the switch-token patch registers when Harmony applies the patches (its Prepare), once per process"
-
-[[type]]
 name = "Parsek.FarWatchWarpLimitPatch"
 reason = "the warp-limit patch; only the static below is tagged"
 [type.fields]

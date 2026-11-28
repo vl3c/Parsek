@@ -16,15 +16,6 @@ namespace Parsek
     [HarmonyPatch]
     internal static class CameraDroneSwitchTokenPatch
     {
-        // Registers the Switch-To gated replay the far watch uses for a switch it starts itself
-        // (the end spawn, item 17), the same replay this patch hands it for a refused switch.
-        static bool Prepare()
-        {
-            FarWatchSwitchReplay.Register((target, label) => Patches.MapFocusObjectOnSelectPatch.ReplayOwnedVesselSwitch(
-                target, ReFlySwitchGate.PathMapSwitchTo, label, stockFarSwitchRule: false));
-            return true;
-        }
-
         static MethodBase TargetMethod()
         {
             return AccessTools.Method(typeof(FlightGlobals), "setActiveVessel",

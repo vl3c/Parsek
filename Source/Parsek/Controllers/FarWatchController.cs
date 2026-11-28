@@ -815,6 +815,11 @@ namespace Parsek
 
         private void UpdateHandoverBack()
         {
+            if (endSpawnTarget != null)
+            {
+                UpdateEndSpawnSwitch();
+                return;
+            }
             if (ship == null)
                 return;
             if (!ship.loaded)
@@ -959,10 +964,12 @@ namespace Parsek
         private void TickTeardown()
         {
             teardownTicks++;
-            if (teardownWaitTerrain && ship != null && ship.mainBody != null)
+            // The vessel that took focus: the ship, or the end spawn's vessel (item 17).
+            Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;
+            if (teardownWaitTerrain && tv != null && tv.mainBody != null)
             {
-                Vector3d sp = ship.GetWorldPos3D();
-                Vector3d up = (sp - ship.mainBody.position).normalized;
+                Vector3d sp = tv.GetWorldPos3D();
+                Vector3d up = (sp - tv.mainBody.position).normalized;
                 RaycastHit hit;
                 bool hitTerrain = Physics.Raycast((Vector3)(sp + up * 20.0), (Vector3)(-up), out hit, 200f, 1 << 15);
                 terrainReadyTicks = hitTerrain ? terrainReadyTicks + 1 : 0;
@@ -970,7 +977,8 @@ namespace Parsek
                     return;
                 if (terrainReadyTicks < HoldTicksAfterTerrain)
                     ParsekLog.Warn(Tag, string.Format(ic,
-                        "terrain under the ship never answered in {0} ticks; releasing the hold", teardownTicks));
+                        "terrain under the {0} never answered in {1} ticks; releasing the hold",
+                        endSpawnSwitched ? "spawned vessel" : "ship", teardownTicks));
             }
             else if (teardownTicks < HoldTicksAfterTerrain)
             {
@@ -985,13 +993,15 @@ namespace Parsek
             RemoveInputLock();
             RestartAutosave();
             Transition(FarWatchTrigger.TeardownComplete, endReason);
-            LogShipRecording("hand-back");
+            LogShipRecording(endSpawnSwitched ? "end-spawn-switch" : "hand-back");
             CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckTeardown, CameraDroneIdentity.DronePid);
             CameraDroneIdentity.Clear("teardown");
             FarWatchAwardScope.Clear();
             ParsekLog.Info(DroneTag, string.Format(ic, "hold released after {0} ticks (terrainWait={1})",
                 teardownTicks, teardownWaitTerrain));
-            ArmShipSettle();
+            // After the end spawn's switch the ship stays on rails, far away: no settle to watch.
+            if (!endSpawnSwitched)
+                ArmShipSettle();
             ClearRefs();
         }
 
@@ -1490,6 +1500,9 @@ namespace Parsek
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)
                 host.ExitWatchMode(skipCameraRestore: true);
+            // Item 17: the end spawn's vessel is beside the drone; focus goes straight to it.
+            if (endSpawnTarget != null)
+                return;
             PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
         }
 
@@ -1747,6 +1760,9 @@ namespace Parsek
             surfaceHeld = false;
             holdBody = null;
             endSpawnPending = false;
+            endSpawnTarget = null;
+            endSpawnSwitched = false;
+            endSpawnLoadedFrames = 0;
         }
 
         // ------------------------------------------------------------------ camera
