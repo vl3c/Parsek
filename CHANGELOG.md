@@ -17,6 +17,8 @@ Not released yet.
 
 - **Upper stage ghosts lose the engine shroud at staging.** Older recordings and craft saved with
   other variant mods included. (GHOST-SHROUD-KEPT-AFTER-STAGING)
+- **The dropped stage's ghost keeps the shroud or heat shield fairing it carried away**, as stock
+  shows it on the falling piece; older recordings too. (GHOST-DEBRIS-LACKS-CARRIED-FAIRING)
 - **Looped missions show their dropped boosters.** A looping launch's debris now shows on every
   loop, not only after a rewind. (MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL)
 - **Ghost explosions, puffs, launch dust and reentry fire stay in the air they were made in.**
