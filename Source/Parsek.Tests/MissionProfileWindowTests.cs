@@ -60,7 +60,7 @@ namespace Parsek.Tests
             Rect profile = MissionProfileWindowUI.DefaultWindowRect(main);
             Assert.Equal(log.x + 80f, profile.x);
             Assert.Equal(log.y + 80f, profile.y);
-            Assert.Equal(960f, profile.width);
+            Assert.Equal(1160f, profile.width);
             Assert.Equal(640f, profile.height);
             Assert.Equal(480f, MissionProfileWindowUI.MinWindowWidth);
             Assert.Equal(160f, MissionProfileWindowUI.MinWindowHeight);
