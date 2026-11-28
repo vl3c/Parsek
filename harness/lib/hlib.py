@@ -1191,6 +1191,10 @@ LOGVALIDATE_MARKER_PAIRING_RULES: Tuple[str, ...] = (
     "SES-000", "SES-001", "REC-001", "REC-003",
 )
 LOGVALIDATE_RECORDING_RULES: Tuple[str, ...] = ("REC-001", "REC-003")
+# The one rule a live-recording run whose recording legitimately ends in the
+# background suppresses (`[expectations] recordingEndsInBackground = true`).
+LOGVALIDATE_RECORDING_STOP_RULE: str = "REC-003"
+RECORDING_ENDS_IN_BACKGROUND_KEY: str = "recordingEndsInBackground"
 LOGVALIDATE_ALWAYS_MANDATORY: Tuple[str, ...] = ("FMT-001", "FMT-002", "WRN-001")
 
 # The seam's own fallback deferral ceiling (design S8). Spec validation caps a
@@ -9714,6 +9718,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # Optional per-run window size (`screenResolution`) plus the known-key check
     # that keeps a misspelled opt-in from silently reading as "not declared".
     errors.extend(validate_screen_resolution(runtime))
+    errors.extend(validate_recording_ends_in_background(spec))
 
     retry = spec.get("retry", {}) or {}
     if retry.get("policy") not in RETRY_POLICIES:
@@ -10424,6 +10429,40 @@ class LogValidateProfile:
     killed_run_mode: bool           # S13: a KILLED attempt truncates the tail
     suppressed_rules: Tuple[str, ...]
     mandatory_rules: Tuple[str, ...]
+    # A live-recording run whose recording ends in the background: REC-003 only.
+    suppress_recording_stop_rule: bool = False
+
+
+def spec_recording_ends_in_background(spec: Dict) -> bool:
+    """True when the spec declares ``[expectations] recordingEndsInBackground = true``:
+    the run records live, but its recording legitimately ends as a BACKGROUND
+    recording the quit never stops (always-tree mode: a switch away from the
+    recorded vessel backgrounds its recorder and nothing stops it; `FlushAndQuit`
+    never commits, and `OnDestroy`'s ForceStop and `FinalizeTreeRecordings` print
+    the Recorder `Recording stopped` line only for a live recorder that is not
+    backgrounded). REC-003 then has no line to find; REC-001 stays mandatory, so a
+    recording that never started still reds. Only an exact ``True`` counts."""
+    expectations = (spec or {}).get("expectations") or {}
+    return expectations.get(RECORDING_ENDS_IN_BACKGROUND_KEY) is True
+
+
+def validate_recording_ends_in_background(spec: Dict) -> List[str]:
+    """Spec errors for ``expectations.recordingEndsInBackground``: it must be a
+    bool, and true only on a spec that records live (without a live recording the
+    B1 profile already suppresses both REC rules, so the key would be inert)."""
+    expectations = (spec or {}).get("expectations") or {}
+    if not isinstance(expectations, dict) or RECORDING_ENDS_IN_BACKGROUND_KEY not in expectations:
+        return []
+    value = expectations[RECORDING_ENDS_IN_BACKGROUND_KEY]
+    if not isinstance(value, bool):
+        return ["expectations.%s: %r must be true or false"
+                % (RECORDING_ENDS_IN_BACKGROUND_KEY, value)]
+    if value and not spec_expects_live_recording(spec):
+        return ["expectations.%s = true on a spec that records nothing live (no "
+                "StartRecording step, no autoRecordOnLaunch / autoRecordOnEva = true): "
+                "REC-001 and REC-003 are already suppressed, so the key is inert"
+                % (RECORDING_ENDS_IN_BACKGROUND_KEY,)]
+    return []
 
 
 def spec_expects_live_recording(spec: Dict) -> bool:
@@ -10451,7 +10490,8 @@ def spec_expects_live_recording(spec: Dict) -> bool:
     return False
 
 
-def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> LogValidateProfile:
+def select_logvalidate_profile(live_recording_expected: bool, killed: bool,
+                               recording_ends_in_background: bool = False) -> LogValidateProfile:
     """Select the two orthogonal log-validation suppression profiles by run shape.
 
     - Recording-rules suppression (B1, REVISED after the first live run): IFF
@@ -10465,12 +10505,19 @@ def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> L
     - Killed-run mode (S13): a KILLED attempt adds ``-KilledRun``, suppressing the
       marker-pairing rules SES-000/SES-001/REC-001/REC-003 (a kill legitimately
       truncates the tail) while FMT/WRN stay mandatory.
-    The two are independent (a run can be in one, both, or neither).
+    - Background-end mode: a live-recording run that declares
+      ``recordingEndsInBackground`` (``spec_recording_ends_in_background``)
+      suppresses REC-003 alone; REC-001 stays mandatory. Inert without a live
+      recording (B1 already suppresses both).
+    The profiles are independent (a run can be in any combination).
     """
     suppress_rec = not live_recording_expected
+    suppress_stop = bool(live_recording_expected and recording_ends_in_background)
     suppressed: set = set()
     if suppress_rec:
         suppressed.update(LOGVALIDATE_RECORDING_RULES)
+    if suppress_stop:
+        suppressed.add(LOGVALIDATE_RECORDING_STOP_RULE)
     if killed:
         suppressed.update(LOGVALIDATE_MARKER_PAIRING_RULES)
     all_rules = set(LOGVALIDATE_MARKER_PAIRING_RULES) | set(LOGVALIDATE_ALWAYS_MANDATORY)
@@ -10480,6 +10527,7 @@ def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> L
         killed_run_mode=bool(killed),
         suppressed_rules=tuple(sorted(suppressed)),
         mandatory_rules=tuple(mandatory),
+        suppress_recording_stop_rule=suppress_stop,
     )
 
 

@@ -582,7 +582,7 @@ class Runtime:
         return self._run(args, timeout, cwd=WORKTREE_ROOT)
 
     def run_log_validate(self, log_path: str, killed: bool, no_recording: bool,
-                         timeout: float) -> ToolResult:
+                         timeout: float, background_end: bool = False) -> ToolResult:
         args = ["pwsh", "-NoProfile", "-File",
                 os.path.join(SCRIPTS_DIR, "validate-ksp-log.ps1"),
                 "-LogPath", log_path]
@@ -590,6 +590,8 @@ class Runtime:
             args.append("-KilledRun")
         if no_recording:
             args.append("-NoRecordingRun")
+        if background_end:
+            args.append("-RecordingEndsInBackground")
         if self.tests_prebuilt:
             args.append("-NoBuild")
         return self._run(args, timeout, cwd=WORKTREE_ROOT)
@@ -3885,13 +3887,15 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
     # the chain reaches row 4, so the verdict, the report rows, the subprocess-retry
     # record order and the log order are all exactly the sequential chain's. On a
     # short-circuit it is joined and discarded.
-    lv_profile = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording(spec), False)
+    lv_profile = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording(spec), False,
+                                                 hlib.spec_recording_ends_in_background(spec))
     lv_background = None
     if driver_valid and hlib.verifiers_may_overlap(getattr(runtime, "tests_prebuilt", False)):
         lv_background = _BackgroundVerifier(
             "logValidate",
             lambda lg: _run_log_validate_retrying(
-                runtime, log_path, lv_profile.suppress_recording_rules, lg))
+                runtime, log_path, lv_profile.suppress_recording_rules, lg,
+                lv_profile.suppress_recording_stop_rule))
     analyzer_wall = None
     if driver_valid:
         t_analyzer = time.monotonic()
@@ -3956,7 +3960,8 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             lv_wall = lv_background.wall
         else:
             t_lv = time.monotonic()
-            lv, lv_retry = _run_log_validate_retrying(runtime, log_path, no_rec, logger)
+            lv, lv_retry = _run_log_validate_retrying(runtime, log_path, no_rec, logger,
+                                                      prof.suppress_recording_stop_rule)
             lv_wall = time.monotonic() - t_lv
         logger.info("Verify", "verify timing analyzer=%.1fs logValidate=%.1fs mode=%s"
                     % (analyzer_wall or 0.0, lv_wall or 0.0,
@@ -3973,11 +3978,13 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             verifiers["log_validate_failed"] = failed
             detail["logValidate"] = {"status": "FAIL" if failed else "PASS",
                                      "recRulesSuppressed": prof.suppress_recording_rules,
+                                     "recStopSuppressed": prof.suppress_recording_stop_rule,
                                      "killedRunMode": False}
             if failed:
                 short_circuited = True
-        logger.info("Verify", "verify logValidate status=%s recRulesSuppressed=%s killedRunMode=False"
-                    % (detail["logValidate"]["status"], prof.suppress_recording_rules))
+        logger.info("Verify", "verify logValidate status=%s recRulesSuppressed=%s recStopSuppressed=%s killedRunMode=False"
+                    % (detail["logValidate"]["status"], prof.suppress_recording_rules,
+                       prof.suppress_recording_stop_rule))
     else:
         detail.setdefault("logValidate", {"status": "SKIPPED", "reason": "short-circuit"})
         if lv_background is not None:
@@ -4670,14 +4677,17 @@ def _run_analyzer_retrying(save_dir, runtime, logger):
     return verdict, detail, retry_info
 
 
-def _run_log_validate_retrying(runtime, log_path, no_rec, logger):
+def _run_log_validate_retrying(runtime, log_path, no_rec, logger, background_end=False):
     """`runtime.run_log_validate` (non-killed) with the M-A5.1 subprocess-scoped retry.
     A log-validate TIMEOUT is a tooling flake (re-run once); a clean PASS or a genuine
     validation FAIL (a Parsek verdict) is returned as-is, never re-run. Returns
-    ``(lv, retry_info)`` (retry_info None when no subprocess retry fired)."""
+    ``(lv, retry_info)`` (retry_info None when no subprocess retry fired).
+    ``background_end`` (REC-003 alone suppressed, `recordingEndsInBackground`) is
+    passed only when set, so a runtime written before it keeps its signature."""
     def invoke():
+        extra = {"background_end": True} if background_end else {}
         return runtime.run_log_validate(log_path, killed=False, no_recording=no_rec,
-                                        timeout=LOGVALIDATE_TIMEOUT_SECONDS)
+                                        timeout=LOGVALIDATE_TIMEOUT_SECONDS, **extra)
 
     def classify(lv):
         tooling = lv.timed_out

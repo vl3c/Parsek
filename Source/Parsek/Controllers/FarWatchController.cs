@@ -648,6 +648,7 @@ namespace Parsek
             ghostDevSkipUntilFrame = -1;
             followJumps = 0;
             ghostDevJumpSkips = 0;
+            pastEndHeldRecordingId = null;
             ghostDevJumpWindowMax = 0.0;
             postJumpSamplePending = false;
             lastFollowJumpKind = null;

@@ -160,6 +160,54 @@ namespace Parsek.Tests
                 FarWatchGapDecisions.FormatEndSpawnHoldLine(FarWatchEndSpawnHold.BodyFixed, null, 0, null, null));
         }
 
+        // catches: FW-15, the follow resolving a target past the recording's end (the positioner's
+        // after-end clamp to the last flat point, 1,638 km from where the ghost ended), or a hold
+        // taken while the clock is still inside the recording (its last instant included).
+        [Theory]
+        [InlineData(2348.60, 100.0, 2348.55, true)]
+        [InlineData(2348.55, 100.0, 2348.55, false)]
+        [InlineData(2000.00, 100.0, 2348.55, false)]
+        [InlineData(50.00, 100.0, 2348.55, false)]
+        [InlineData(2400.00, 0.0, 0.0, false)]
+        [InlineData(double.NaN, 100.0, 2348.55, false)]
+        [InlineData(2400.00, 100.0, double.NaN, false)]
+        public void PastRecordingEnd_OnlyAfterTheLastAuthoredUT(double playbackUT, double startUT, double endUT, bool want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, startUT, endUT));
+        }
+
+        // catches: a destroyed or landed end held on the ghost's last Kepler arc (the drone falls
+        // into the terrain), or an orbiting end held body-fixed (a past-end tick before the end-spawn
+        // switch would overwrite the orbit the end-spawn hold keeps): the two holds must agree on
+        // every spawnable ending.
+        [Theory]
+        [InlineData(null, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Orbiting, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData((int)TerminalState.Landed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Splashed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Destroyed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.SubOrbital, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Recovered, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Docked, (int)FarWatchEndSpawnHold.BodyFixed)]
+        public void PastEndHold_InertialOnlyForAnOrbit(int? terminal, int want)
+        {
+            TerminalState? t = terminal.HasValue ? (TerminalState?)terminal.Value : null;
+            Assert.Equal((FarWatchEndSpawnHold)want, FarWatchGapDecisions.ChoosePastEndHold(t));
+            if (t.HasValue && GhostPlaybackLogic.IsSpawnableTerminal(t.Value))
+                Assert.Equal(FarWatchGapDecisions.ChooseEndSpawnHold(t), FarWatchGapDecisions.ChoosePastEndHold(t));
+        }
+
+        // catches: the past-end line FW-15 pins losing a field, or printing in another form.
+        [Fact]
+        public void PastEndHoldLine_NamesModeTerminalRecordingClockAndBody()
+        {
+            Assert.Equal("follow past the recording end: drone hold=BodyFixed terminal=Destroyed rec=#8 id=rec_b playbackUT=2348.60 endUT=2348.55 body=Kerbin",
+                FarWatchGapDecisions.FormatPastEndHoldLine(FarWatchEndSpawnHold.BodyFixed, TerminalState.Destroyed,
+                    8, "rec_b", 2348.6, 2348.55, "Kerbin"));
+            Assert.Equal("follow past the recording end: drone hold=Inertial terminal=none rec=#0 id=(null) playbackUT=1.00 endUT=0.50 body=(none)",
+                FarWatchGapDecisions.FormatPastEndHoldLine(FarWatchEndSpawnHold.Inertial, null, 0, null, 1.0, 0.5, null));
+        }
+
         // catches: item 17, a pending end spawn that names no vessel keeping the watch (no
         // hand-back), or a switch to a pid that resolves to nothing.
         [Theory]
@@ -332,6 +380,33 @@ namespace Parsek.Tests
             Assert.DoesNotContain("WriteState(", hold);
             Assert.DoesNotContain("WriteHoldPoint(", hold);
             Assert.Contains("FormatEndSpawnHoldLine(", hold);
+        }
+
+        // catches: FW-15, the trajectory follow resolving past the recording's end again (the check
+        // moved after the resolve, or onto another source), the past-end hold choosing its own
+        // mode or writing a follow state, or the release not restarting the velocity sample.
+        [Fact]
+        public void FollowResolve_HoldsPastTheRecordingEnd_BeforeTheTrajectoryResolve()
+        {
+            string src = Read("Controllers/FarWatchController.Gaps.cs");
+            string resolve = Body(src, "private bool TryResolveFollowTarget(");
+            int past = resolve.IndexOf("src == FarWatchFollowSource.Trajectory", StringComparison.Ordinal);
+            int isPast = resolve.IndexOf("FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, rec.EndUT)", StringComparison.Ordinal);
+            int hold = resolve.IndexOf("HoldPastRecordingEnd(index, rec, playbackUT);", StringComparison.Ordinal);
+            int release = resolve.IndexOf("ReleasePastEndHold(index, rec, playbackUT);", StringComparison.Ordinal);
+            int trajectory = resolve.IndexOf("TryResolvePlaybackWorldPosition(", StringComparison.Ordinal);
+            Assert.True(past >= 0 && past < isPast && isPast < hold && hold < release && release < trajectory,
+                "the past-end hold must gate the trajectory resolve");
+            string holdBody = Body(src, "private void HoldPastRecordingEnd(");
+            Assert.Contains("FarWatchGapDecisions.ChoosePastEndHold(terminal)", holdBody);
+            Assert.Contains("FormatPastEndHoldLine(", holdBody);
+            Assert.DoesNotContain("WriteState(", holdBody);
+            string releaseBody = Body(src, "private void ReleasePastEndHold(");
+            Assert.Contains("followSampled = false;", releaseBody);
+            Assert.Contains("followJumpPending = true;", releaseBody);
+            Assert.Contains("pastEndHeldRecordingId = null;", releaseBody);
+            string reset = Body(Read("Controllers/FarWatchController.cs"), "private void ResetPerWatchState()");
+            Assert.Contains("pastEndHeldRecordingId = null;", reset);
         }
 
         // catches: item 17 (owner ruling 2026-11-28 17:38Z), the end-spawn watch exit handing

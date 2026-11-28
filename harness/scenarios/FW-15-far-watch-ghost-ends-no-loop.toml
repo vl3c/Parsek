@@ -47,6 +47,19 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 #   2. The ghost's end ends the watch through the one teardown: the hold, its expiry,
 #      Following -> HandoverBack reason=WatchExit -> Idle, no drone left, the ship settled.
 #
+# FLIGHT `2026-11-28_2030` on the derived host (DLL a57675e94, 521 s): PARSEK-FAIL. The
+# follow was clean to the end (ghostDevM=22.3 at UT about 2348.5), then the watch clock passed
+# the pod tip's end (UT 2348.55) while the watch-end hold kept the far watch Following: the
+# trajectory resolve clamped to the last flat POINT (`[Engine] Pending playback interpolation
+# ... resolved from point after-end clamp ... altitude=540710.0`; the descent is the predicted
+# tail, so the last point is where the tail starts), the drone jumped there
+# (`drone follow target jumped kind=SameBody droneMoveM=1638067.9`) and the watch's
+# maxGhostDevM read 1637957.3. Fixed (todo FAR-WATCH-FOLLOW-PAST-RECORDING-END): past the
+# followed recording's end the follow resolves nothing and the drone holds where it last
+# followed the ghost, body-fixed for this Destroyed end (the near watch's camera stays on the
+# ended ghost until the hold expires). The lane now requires the hold line and forbids the
+# follow-target jump.
+#
 # NOT COVERED: 13 #17 (a far ghost whose recording ends as a real vessel that is not yet
 # spawned): no committed fixture had a watchable ghost far from the ship that ends in a
 # spawnable state (the probe here ends Orbiting but was already spawned when the fixture
@@ -65,7 +78,7 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch on a plain (not looped) playback on refly-a-recorded-replay-scope (refly-a-recorded plus the replay-scope latch on the pod tip; the first flight on refly-a-recorded was INVALID ghost-not-resolvable): a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Never flown (tag pending-flight)."
+description = "Far watch on a plain (not looped) playback on refly-a-recorded-replay-scope (refly-a-recorded plus the replay-scope latch on the pod tip; the first flight on refly-a-recorded was INVALID ghost-not-resolvable): a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Flight 2026-11-28_2030 red (the follow clamped past the end and the drone jumped 1,638 km; fixed, the drone now holds there); not yet green (tag pending-flight)."
 instanceProfile = "stock-minimal"
 tags = ["FW-15", "far-watch", "watch-mode", "warp", "kerbin", "pending-flight"]
 
@@ -108,6 +121,7 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "farwatch start complete ",
   "(?s)Watch hold timer set: holdUntilRealTime=[0-9.]+ .*?Watch hold expired for #[0-9]+ .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  "\\[FarWatch\\] follow past the recording end: drone hold=BodyFixed terminal=Destroyed rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
@@ -128,6 +142,8 @@ forbidden = [
   "invalid drone state",
   "reason=InvalidState",
   "maxGhostDevM=[0-9]{5,}",
+  "drone follow target jumped",
+  "follow past the recording end: drone hold=Inertial",
   "ghostDevM=[0-9]{5,}",
   "timejump refused reason=backward-jump",
 ]

@@ -325,6 +325,16 @@ namespace Parsek
                     watchedCycle, slotCycle));
                 lastFollowSource = src;
             }
+            // Past the followed recording's end nothing is authored: the drone holds where it
+            // last followed the ghost, as the near watch's camera stays on the ended ghost.
+            if (src == FarWatchFollowSource.Trajectory
+                && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, rec.EndUT))
+            {
+                HoldPastRecordingEnd(index, rec, playbackUT);
+                return false;
+            }
+            if (pastEndHeldRecordingId != null)
+                ReleasePastEndHold(index, rec, playbackUT);
             if (src != FarWatchFollowSource.HoldLast && surfaceHeld)
             {
                 surfaceHeld = false;
@@ -356,6 +366,59 @@ namespace Parsek
                 default:
                     return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, playbackUT, out world);
             }
+        }
+
+        /// <summary>The recording the drone holds past the end of (null when the follow is not held there).</summary>
+        private string pastEndHeldRecordingId;
+
+        /// <summary>
+        /// The follow tick past the followed recording's end: the first tick picks the hold
+        /// (<see cref="FarWatchGapDecisions.ChoosePastEndHold"/>) and logs it once; a body-fixed
+        /// hold writes the hold point each tick, an inertial one writes nothing (the drone keeps
+        /// the ghost's orbit its last follow write gave it).
+        /// </summary>
+        private void HoldPastRecordingEnd(int index, Recording rec, double playbackUT)
+        {
+            if (drone == null || drone.mainBody == null)
+                return;
+            if (pastEndHeldRecordingId != rec.RecordingId)
+            {
+                pastEndHeldRecordingId = rec.RecordingId;
+                TerminalState? terminal = rec.TerminalStateValue;
+                FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChoosePastEndHold(terminal);
+                if (hold == FarWatchEndSpawnHold.BodyFixed)
+                {
+                    SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+                }
+                else
+                {
+                    surfaceHeld = false;
+                    holdBody = drone.mainBody;
+                }
+                ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPastEndHoldLine(hold, terminal, index,
+                    rec.RecordingId, playbackUT, rec.EndUT, drone.mainBody.bodyName));
+            }
+            if (surfaceHeld)
+                WriteHoldPoint();
+        }
+
+        /// <summary>
+        /// The watch clock is back inside a recording (a loop restart, a rewind, another recording
+        /// followed): the hold ends and the velocity sample restarts, so the drone's move from the
+        /// hold point back to the ghost is not taken as speed.
+        /// </summary>
+        private void ReleasePastEndHold(int index, Recording rec, double playbackUT)
+        {
+            ParsekLog.Info(Tag, string.Format(ic,
+                "follow resumed inside a recording after the past-end hold of id={0} rec=#{1} id={2} playbackUT={3:F2}; velocity sample restarts",
+                pastEndHeldRecordingId, index, rec.RecordingId, playbackUT));
+            pastEndHeldRecordingId = null;
+            followSampled = false;
+            followJumpPending = true;
+            droneFollowWritten = false;
+            prevBody = null;
+            prevUT = double.NaN;
+            invalidStreak = 0;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

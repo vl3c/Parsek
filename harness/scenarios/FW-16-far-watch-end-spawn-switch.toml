@@ -61,6 +61,20 @@ id = "FW-16-far-watch-end-spawn-switch"
 # NOT COVERED: the warp-end deferred spawn and the held ghost's retry spawn (the two other
 # arm sites); a landed end spawn (terrain wait on the spawned vessel).
 #
+# FIRST FLIGHT `2026-11-28_2038` (DLL a57675e94): PARSEK-FAIL on logValidate alone,
+# `[REC-003] Latest session is missing a Recorder 'Recording stopped' line`; the expectations
+# row passed (every EndSpawnSwitch line, the Inertial hold). Production is right: in
+# always-tree mode a switch away from the recorded vessel backgrounds its recorder and nothing
+# stops it (an ordinary vessel switch and the near watch's end-spawn switch do the same), the
+# switch logs `the ship's leg is an ordinary background leg`, `StopRecording` is a no-op with
+# no live recorder, `FlushAndQuit` never commits, and the quit's ForceStop prints the line only
+# for a live recorder that is not backgrounded. Switching back to the Flea (a far switch, a
+# scene reload) only to stop it would fly something this lane is not about, so the spec
+# declares `recordingEndsInBackground = true`: the harness passes
+# `validate-ksp-log.ps1 -RecordingEndsInBackground`, which suppresses REC-003 alone; REC-001
+# stays mandatory, and the lane still requires the ship's recording as the same background
+# recording at both hand-overs.
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-15's prefix on a sibling derived host; the end spawn needs its own host.
 #   2 no idle waits: explicit-UT WarpToUT legs.
@@ -73,7 +87,7 @@ id = "FW-16-far-watch-end-spawn-switch"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch on a ghost whose recording ends as a real vessel, on refly-a-recorded-end-spawn (refly-a-recorded with the probe recording put back to not yet spawned and latched into replay scope): a direct far start by recording id on the probe past 450 km from the Jumping Flea, followed to its Orbiting end at 1x; the end spawn ends the far watch by a switch from the drone to the spawned vessel (reason EndSpawnSwitch), with no hand-back to the ship. Never flown (tag pending-flight)."
+description = "Far watch on a ghost whose recording ends as a real vessel, on refly-a-recorded-end-spawn (refly-a-recorded with the probe recording put back to not yet spawned and latched into replay scope): a direct far start by recording id on the probe past 450 km from the Jumping Flea, followed to its Orbiting end at 1x; the end spawn ends the far watch by a switch from the drone to the spawned vessel (reason EndSpawnSwitch), with no hand-back to the ship. First flight 2026-11-28_2038 red on REC-003 only (the ship's recording ends in the background; the spec now declares it); not yet green (tag pending-flight)."
 instanceProfile = "stock-minimal"
 tags = ["FW-16", "far-watch", "watch-mode", "warp", "kerbin", "spawn", "pending-flight"]
 
@@ -109,6 +123,8 @@ steps = [
 
 [expectations]
 allowedAnomalies = []
+# The ship's recording ends in the background (header, FIRST FLIGHT): REC-003 only.
+recordingEndsInBackground = true
 
 [expectations.logContracts]
 required = [

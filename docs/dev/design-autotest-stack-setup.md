@@ -1076,7 +1076,7 @@ them across the submodule boundary, exactly as it calls them across the
 
 - `scripts/analyze-recordings.ps1` (`-FreshSaveGate` / baseline modes) -- the
   offline recording analyzer verifier.
-- `scripts/validate-ksp-log.ps1` (`-KilledRun` / `-NoRecordingRun`,
+- `scripts/validate-ksp-log.ps1` (`-KilledRun` / `-NoRecordingRun` / `-RecordingEndsInBackground`,
   `PARSEK_LIVE_SUPPRESS_RULES`) -- the log-pipeline verifier.
 - `scripts/inject-recordings.ps1` -- the synthetic-recording stage seam.
 - `scripts/collect-logs.py` -- the on-non-PASS snapshot collector.

@@ -213,6 +213,44 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The watch clock is past the followed recording's last authored UT: nothing is left to
+        /// follow. The positioner would clamp to the last flat point there, which for a descent on
+        /// the predicted tail is the point where the tail starts, far from where the ghost ended
+        /// (FW-15: 1,638 km). False for a recording with no span or an unknown clock.
+        /// </summary>
+        internal static bool IsPastRecordingEnd(double playbackUT, double startUT, double endUT)
+        {
+            return !double.IsNaN(playbackUT) && !double.IsNaN(endUT) && endUT > startUT
+                && playbackUT > endUT;
+        }
+
+        /// <summary>
+        /// The drone's hold past the followed recording's end. The near watch keeps its camera on
+        /// the ghost where playback ended until the watch hold expires, so the drone stays where
+        /// it last followed the ghost: body-fixed for every ending but an orbit (a destroyed,
+        /// landed or splashed end is on or near the ground, where a packed drone on its last
+        /// Kepler arc falls into the terrain). An orbiting end keeps the ghost's last orbit, the
+        /// same hold the end spawn takes (<see cref="ChooseEndSpawnHold"/>), so a past-end tick
+        /// just before the end-spawn switch never overwrites that orbit with a surface write.
+        /// </summary>
+        internal static FarWatchEndSpawnHold ChoosePastEndHold(TerminalState? terminal)
+        {
+            return terminal.HasValue && terminal.Value == TerminalState.Orbiting
+                ? FarWatchEndSpawnHold.Inertial
+                : FarWatchEndSpawnHold.BodyFixed;
+        }
+
+        /// <summary>The one line naming the drone's hold past the followed recording's end.</summary>
+        internal static string FormatPastEndHoldLine(FarWatchEndSpawnHold hold, TerminalState? terminal,
+            int index, string recordingId, double playbackUT, double endUT, string bodyName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "follow past the recording end: drone hold={0} terminal={1} rec=#{2} id={3} playbackUT={4:F2} endUT={5:F2} body={6}",
+                hold, terminal.HasValue ? terminal.Value.ToString() : "none", index,
+                recordingId ?? "(null)", playbackUT, endUT, bodyName ?? "(none)");
+        }
+
+        /// <summary>
         /// A pending end spawn ends by a switch to the spawned vessel when one exists, else by the
         /// hand-back to the ship (a failed or held spawn, or no pid).
         /// </summary>

@@ -9320,6 +9320,63 @@ class LogValidateProfileTests(unittest.TestCase):
         self.assertTrue(p.suppress_recording_rules and p.killed_run_mode)
         self.assertEqual(set(p.suppressed_rules), {"SES-000", "SES-001", "REC-001", "REC-003"})
 
+    # catches: FW-16 (2026-11-28_2038), a live-recording run whose recording ends in the
+    # background redding on REC-003, or the background-end mode also dropping REC-001.
+    def test_background_end_suppresses_the_stop_rule_only(self):
+        p = hlib.select_logvalidate_profile(True, killed=False, recording_ends_in_background=True)
+        self.assertFalse(p.suppress_recording_rules)
+        self.assertTrue(p.suppress_recording_stop_rule)
+        self.assertEqual(p.suppressed_rules, ("REC-003",))
+        self.assertIn("REC-001", p.mandatory_rules)
+
+    def test_background_end_is_inert_without_a_live_recording(self):
+        p = hlib.select_logvalidate_profile(False, killed=False, recording_ends_in_background=True)
+        self.assertFalse(p.suppress_recording_stop_rule)
+        self.assertEqual(set(p.suppressed_rules), {"REC-001", "REC-003"})
+
+    def test_background_end_composes_with_a_kill(self):
+        p = hlib.select_logvalidate_profile(True, killed=True, recording_ends_in_background=True)
+        self.assertEqual(set(p.suppressed_rules), {"SES-000", "SES-001", "REC-001", "REC-003"})
+
+    def test_the_default_keeps_every_rec_rule(self):
+        self.assertFalse(hlib.select_logvalidate_profile(True, killed=False).suppress_recording_stop_rule)
+
+
+class RecordingEndsInBackgroundSpecTests(unittest.TestCase):
+    """The spec key behind the background-end log-validate mode."""
+
+    def _spec(self, value=None, live=True):
+        steps = [{"cmd": "LoadGame", "expect": "OK"}]
+        if live:
+            steps.append({"cmd": "StartRecording", "expect": "OK"})
+        exp = {}
+        if value is not None:
+            exp[hlib.RECORDING_ENDS_IN_BACKGROUND_KEY] = value
+        return {"driver": {"kind": "seam", "steps": steps}, "expectations": exp}
+
+    def test_only_an_exact_true_counts(self):
+        self.assertTrue(hlib.spec_recording_ends_in_background(self._spec(True)))
+        self.assertFalse(hlib.spec_recording_ends_in_background(self._spec(False)))
+        self.assertFalse(hlib.spec_recording_ends_in_background(self._spec("true")))
+        self.assertFalse(hlib.spec_recording_ends_in_background(self._spec()))
+        self.assertFalse(hlib.spec_recording_ends_in_background({}))
+
+    def test_validation(self):
+        self.assertEqual([], hlib.validate_recording_ends_in_background(self._spec()))
+        self.assertEqual([], hlib.validate_recording_ends_in_background(self._spec(True)))
+        self.assertEqual([], hlib.validate_recording_ends_in_background(self._spec(False, live=False)))
+        errs = hlib.validate_recording_ends_in_background(self._spec("yes"))
+        self.assertEqual(1, len(errs))
+        self.assertIn("must be true or false", errs[0])
+        errs = hlib.validate_recording_ends_in_background(self._spec(True, live=False))
+        self.assertEqual(1, len(errs))
+        self.assertIn("records nothing live", errs[0])
+
+    def test_the_committed_fw16_spec_declares_it(self):
+        spec = load_spec("FW-16-far-watch-end-spawn-switch.toml")
+        self.assertTrue(hlib.spec_expects_live_recording(spec))
+        self.assertTrue(hlib.spec_recording_ends_in_background(spec))
+
 
 # ---------------------------------------------------------------------------
 # Budget arithmetic.

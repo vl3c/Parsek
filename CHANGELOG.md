@@ -63,6 +63,8 @@ Not released yet.
 - **A watched ghost that explodes no longer takes the flight camera with it.** The camera moves to
   your ship or the view first, and a far watch that cannot hand back ends cleanly. (FW-14)
 - **A far watch crossing into a moon's SOI no longer reads the ghost's jump as drift.** (FW-5)
+- **A far-watched ghost that ends stays in view until the watch ends.** The camera no longer
+  jumps far away at the ghost's crash. (FAR-WATCH-FOLLOW-PAST-RECORDING-END)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
   double-click puts it back. Its default spot no longer covers the time warp dial.

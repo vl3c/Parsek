@@ -2137,6 +2137,16 @@ runs sequentially and each script builds for itself.
      `REC-001`/`REC-003` (a kill legitimately truncates the tail mid-session) while
      keeping `FMT-001`/`FMT-002`/`WRN-001`. In killed-run mode only those
      format/level/warning rules can fail.
+   - **Background-end mode (2026-11-28, lane FW-16).** A spec that records live
+     (`spec_expects_live_recording`) and declares `[expectations]
+     recordingEndsInBackground = true` gets `-RecordingEndsInBackground`, which
+     suppresses `REC-003` alone. Always-tree mode never stops a recorder at a switch
+     away from its vessel (it goes background), `FlushAndQuit` never commits, and the
+     quit's ForceStop prints `Recording stopped` only for a live recorder that is not
+     backgrounded, so a run whose recording legitimately ends in the background has no
+     stop line. `REC-001` stays mandatory. `validate_spec` refuses a non-bool value and
+     a true one on a spec that records nothing live (inert there: B1 already suppresses
+     both). The result row carries `recStopSuppressed`.
 5. **parsek-test-results.txt parse** (any `FAIL` rows in the autorun categories)
    -> PARSEK-FAIL. Cross-checked against the BATCH_COMPLETE `failed=` count; a
    disagreement between the two is itself a PARSEK-FAIL (the runner's own
