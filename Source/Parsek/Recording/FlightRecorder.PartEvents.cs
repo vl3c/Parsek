@@ -512,7 +512,8 @@ namespace Parsek
         {
             PartEvents.Add(BuildDecoupledPartEvent(
                 joint.Child.persistentId, joint.Child.partInfo?.name, jointBreakUT));
-            decoupleFireWatch.Note(PartEvents, PartEvents.Count - 1, joint.Parent != null ? joint.Parent.persistentId : 0u);
+            decoupleFireWatch.Note(PartEvents, PartEvents.Count - 1, joint.Parent != null ? joint.Parent.persistentId : 0u,
+                DecoupleFireWatch.ReadCallScope());
             ActivateHighFidelitySampling(jointBreakUT, "joint-break");
             ParsekLog.Verbose("Recorder", $"Part event: Decoupled '{joint.Child.partInfo?.name}' pid={joint.Child.persistentId}");
         }
@@ -526,7 +527,8 @@ namespace Parsek
         {
             Part origin = data?.origin;
             if (origin == null || decoupleFireWatch.WaitingCount == 0) return;
-            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime());
+            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime(),
+                DecoupleFireWatch.ReadCallScope());
             if (marked > 0)
                 ParsekLog.Verbose("Recorder",
                     $"Decouple fire recorded: decoupler '{origin.partInfo?.name}' pid={origin.persistentId} " +

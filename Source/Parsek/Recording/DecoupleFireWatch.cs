@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -60,7 +62,12 @@ namespace Parsek
     /// <c>GameEvents.onStageSeparation</c> with the decoupler as origin, all in one call at one UT.
     /// A joint that breaks under force (<c>PartJoint.OnJointBreak</c> -&gt;
     /// <c>Part.OnPartJointBreak</c> -&gt; <c>Part.decouple</c>) fires no stage separation, so its
-    /// event keeps <see cref="DecoupleFireState.NotFired"/>. Pure: holds list references only.
+    /// event keeps <see cref="DecoupleFireState.NotFired"/>. Several Update frames can share one UT
+    /// between physics steps, so a joint torn in the physics step and a decoupler the player stages
+    /// on one side of it before UT moves would otherwise read as one call: each wait carries the
+    /// call scope it was written in (frame and physics-step phase, <see cref="ReadCallScope"/>) and
+    /// only a fire in the same scope marks it; every wait is dropped once a fire has been handled.
+    /// Pure apart from <see cref="ReadCallScope"/>: holds list references only.
     /// </summary>
     internal sealed class DecoupleFireWatch
     {
@@ -71,6 +78,7 @@ namespace Parsek
             public uint ChildPid;
             public uint ParentPid;
             public double UT;
+            public long Scope;
         }
 
         private readonly List<Waiting> waiting = new List<Waiting>();
@@ -83,7 +91,7 @@ namespace Parsek
         /// earlier UT can no longer be fired and are dropped. Returns false (nothing stamped) for
         /// an index that is not a Decoupled event.
         /// </summary>
-        internal bool Note(List<PartEvent> events, int index, uint parentPid)
+        internal bool Note(List<PartEvent> events, int index, uint parentPid, long scope)
         {
             if (events == null || index < 0 || index >= events.Count) return false;
             PartEvent evt = events[index];
@@ -97,34 +105,49 @@ namespace Parsek
                 ChildPid = evt.partPersistentId,
                 ParentPid = parentPid,
                 UT = evt.ut,
+                Scope = scope,
             });
             return true;
         }
 
         /// <summary>
-        /// Stock fired the decoupler <paramref name="decouplerPid"/> at <paramref name="ut"/>:
-        /// every waiting event of that UT whose joint has it on either side reads fired. Returns
-        /// how many events changed.
+        /// Stock fired the decoupler <paramref name="decouplerPid"/> at <paramref name="ut"/> in
+        /// call scope <paramref name="scope"/>: every waiting event of that UT and scope whose joint
+        /// has it on either side reads fired. A decoupler's joints all break inside its own call,
+        /// before its fire, so no wait left after a fire can belong to a later one: all are dropped.
+        /// Returns how many events changed.
         /// </summary>
-        internal int MarkFired(uint decouplerPid, double ut)
+        internal int MarkFired(uint decouplerPid, double ut, long scope)
         {
-            DropOtherThan(ut);
-            if (decouplerPid == 0) return 0;
             int marked = 0;
-            for (int i = waiting.Count - 1; i >= 0; i--)
+            for (int i = 0; decouplerPid != 0 && i < waiting.Count; i++)
             {
                 Waiting w = waiting[i];
+                if (w.UT != ut || w.Scope != scope) continue;
                 if (w.ChildPid != decouplerPid && w.ParentPid != decouplerPid) continue;
                 int at = Locate(w);
-                if (at >= 0)
-                {
-                    w.Events[at] = DecoupleFire.With(w.Events[at], DecoupleFireState.Fired);
-                    marked++;
-                }
-                waiting.RemoveAt(i);
+                if (at < 0) continue;
+                w.Events[at] = DecoupleFire.With(w.Events[at], DecoupleFireState.Fired);
+                marked++;
             }
+            waiting.Clear();
             return marked;
         }
+
+        /// <summary>
+        /// The call scope of a joint break or a fire: Unity's frame and whether it runs in the
+        /// physics step (a joint torn by physics or a crash) or outside it (staging, an action
+        /// group, a click). 0 where Unity cannot be read (the headless test host).
+        /// </summary>
+        internal static long ReadCallScope()
+        {
+            try { return ReadCallScopeCore(); }
+            catch (Exception) { return 0; }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static long ReadCallScopeCore()
+            => (long)UnityEngine.Time.frameCount * 2 + (UnityEngine.Time.inFixedTimeStep ? 1 : 0);
 
         internal void Clear() => waiting.Clear();
 

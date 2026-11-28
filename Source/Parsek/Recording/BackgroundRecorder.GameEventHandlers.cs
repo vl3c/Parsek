@@ -110,7 +110,8 @@ namespace Parsek
         {
             Part origin = data?.origin;
             if (origin == null || decoupleFireWatch.WaitingCount == 0) return;
-            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime());
+            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime(),
+                DecoupleFireWatch.ReadCallScope());
             if (marked > 0)
                 ParsekLog.Verbose("BgRecorder",
                     $"Decouple fire recorded on background vessel: decoupler '{origin.partInfo?.name}' " +
@@ -277,7 +278,7 @@ namespace Parsek
             treeRec.PartEvents.Add(FlightRecorder.BuildDecoupledPartEvent(
                 joint.Child.persistentId, joint.Child.partInfo?.name, jointBreakUT));
             decoupleFireWatch.Note(treeRec.PartEvents, treeRec.PartEvents.Count - 1,
-                joint.Parent != null ? joint.Parent.persistentId : 0u);
+                joint.Parent != null ? joint.Parent.persistentId : 0u, DecoupleFireWatch.ReadCallScope());
             treeRec.MarkFilesDirty();
 
             ParsekLog.Verbose("BgRecorder",

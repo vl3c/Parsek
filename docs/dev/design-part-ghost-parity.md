@@ -5062,8 +5062,12 @@ and a decouple stays silent).
   `BackgroundRecorder.OnBackgroundPartJointBreak`) hand the event they just wrote to their
   `DecoupleFireWatch` (stamped not fired, with the joint's parent pid); their `onStageSeparation`
   handlers (`OnStageSeparation`, `OnBackgroundStageSeparation`) mark every waiting event of that
-  UT whose joint has the origin on either side fired (an omni decoupler's several joints all),
-  and a wait from an earlier UT is dropped. One Verbose line per fire:
+  UT and call scope whose joint has the origin on either side fired (an omni decoupler's several
+  joints all), then drop every wait: a decoupler's joints all break inside its own call, before
+  its fire. The call scope (`DecoupleFireWatch.ReadCallScope`: Unity's frame and whether it runs
+  in the physics step) keeps apart a joint torn by physics and a decoupler staged on one side of
+  it in the same frame's Update before UT moves, which share a UT; a wait from an earlier UT is
+  dropped too. One Verbose line per fire:
   `Decouple fire recorded: decoupler '<name>' pid=<pid> events=<n>` (`Recorder`) or
   `Decouple fire recorded on background vessel: ...` (`BgRecorder`).
 - Playback: `GhostDecoupleBurst.ResolveFiredDecoupler` takes the event's state. The structural
@@ -5073,7 +5077,8 @@ and a decouple stays silent).
   structural answer, so recordings without the state behave as before, and the log lines of an
   unrecorded event are byte-identical to Y4's (`fire=` is written only for a recorded state).
 - Tests: `DecoupleFireWatchTests` (encoding, the wait: child side, parent side, omni, another
-  decoupler, a later UT, a shifted or emptied list; the binary and text sidecar round trips;
+  decoupler, a later UT, a tear in the physics step then the decoupler staged at the same UT, a
+  tear then a stage in a later frame, two decouplers of one stage, a shifted or emptied list; the binary and text sidecar round trips;
   `RecordingBuilder.AddDecoupledEvent`), `GhostDecoupleBurstTests` (fired bursts, not fired is
   torn off for a stack child, a stack parent and a radial decoupler, a plain joint keeps its
   reason, unrecorded keeps the structural rule, the playback line carries `fire=not-fired`).
