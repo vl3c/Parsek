@@ -1,0 +1,163 @@
+schema = 1
+id = "SPL-1-ghost-splash-mallard"
+tier = "operator"
+# =====================================================================================
+# SPL-1: A GHOST SPLASHES WHEN IT COMES DOWN ON THE SEA (part parity P9 Y6).
+# AUTHORED 2026-11-28 on branch `p9-splash` (design `docs/dev/design-part-ghost-parity.md`
+# G.10, todo GHOST-NO-WATER-SPLASH). NEVER FLOWN (tag `pending-flight`): the first flight is
+# the reading run; every token below is cut from the C# formatters (GhostSplashTests pins
+# them), none from a log.
+# =====================================================================================
+#
+# WHAT IT PROVES:
+#   1. the ghost's per-ghost splash cache builds from the prefab drag cubes
+#      (`Ghost splash info built for ghost #N "Mallard": ... dragcube=K`, K > 0; G.10.6's
+#      "every part reads the 1 m default" risk reds here);
+#   2. launch 0's copy of the descending row splashes at the sea at 1x: one
+#      `Ghost splash: ghost #N "Mallard" cycle=0 ut=3xx.xx trigger=edge|end fired=K ...
+#      route=fxmonger` line (Info), its ut the copy's own recording UT near the row's end
+#      393.14 (the edge on a normal frame, or the end margin at the copy's own end, the row
+#      seam G.10.6 names);
+#   3. owner default Q3 (a): launch 1's copy reaches the same sea under 10x rails warp and
+#      draws none: the `Ghost splash gate: ghost #N "Mallard" reason=rails-warp` line and no
+#      `Ghost splash: ` line in that window.
+# A screenshot at the splash for the before / after pictures (`spl1-splash`).
+#
+# THE HOST. AIR-1's harvest `air-circuit-recorded` (SANDBOX, save UT 427.46), exactly WRC-1's:
+# tree d07b9a6f945d418fa80b4268dc1aa3fc, the stock Mallard (pid 601857151) in two chain rows,
+# row 0 d563455e 30.74 -> 393.14 (take-off, circuit, the glide to the splash), row 1 aacb1976
+# 393.14 -> 427.36 (afloat). The real Mallard floats at the splash point, so the ghost
+# splashes within a few metres of the active vessel and of the watch camera (stock's 5000 m
+# camera gate).
+#
+# WHY THE OVERLAP STAYS (G.10 said "without the overlap"; changed in "Y6 as built"): a
+# non-overlapping mission unit hides a member the frame its window ends, with no end pose, so
+# only the overlapping copy path (`ApplyEndPartEvents`, a copy placed at its own end) runs the
+# end-margin evaluation a row seam needs. The 120 s cadence is WRC-1's, measured.
+#
+# THE CLOCK (WRC-1's measurements, `2026-11-26_2012`): the MissionConfig arm at 438 puts launch
+# 0 at A = 440.74 (PhaseLock P = 5 s, pinned on `phaseAnchorUt=440.7`), so launch 0's row 0
+# ends at 440.74 + 362.40 = 803.14 and launch 1's at 923.14. Steps: WarpToUT 790 at 10x, then
+# 1x through the splash (WarpToUT 803.5, the screenshot, WarpToUT 806), then WarpToUT 935 at 10x
+# (rails: the active vessel floats, WRC-1 reached 10x on the same save) across launch 1's splash.
+#
+# PRE-REGISTERED READINGS (check these first if the first flight reds):
+#   - no `Ghost splash info built` line: the ghost never came below 1000 m over an ocean body
+#     on a drawn frame (read the `GhostVisual` / `Zone` lines for FX suppression).
+#   - `dragcube=0 default=N`: prefab drag cubes empty before flight (G.10.6); the splash still
+#     fires, sized 1 m.
+#   - a `Ghost splash gate: ... reason=reseed-jump` line at loopUT 393.1x and no firing line:
+#     the copy end came more than 0.5 s after the last drawn frame.
+#   - `reason=slow` / `camera-far` / `not-sea` / `not-main-body` with counts: the candidate
+#     was refused by that stock gate; the counts are on the line.
+#   - no `reason=rails-warp` line in the warp window: stock was in physics warp, or launch 1's
+#     copy never came into the band while drawn (read `TimeWarp` lines).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) reuse: no flight is
+# flown, the host is AIR-1's harvest; WRC-1 flies a superset of the clock but its 1x window
+# (785 -> 850) has no warp control and adding SPL-1's warp leg and screenshot there would put a
+# second subject into a green lane, so this is its own lane, the same steps to 790 then its
+# own; (2) every wait is an explicit-UT WarpToUT; (3) the 1x dwell is 16 s (790 -> 806): the
+# glide's last seconds, the splash at 803.14, its copy end; (4) no burn; (5) no coast; (6)
+# deterministic seam steps, retry `once`; (7) recordings pinned 2..2 (the host's two); (8)
+# operator until flown, about 75 s of seam steps predicted; (9) flight_efficiency.py after the
+# first green flight.
+# =====================================================================================
+description = "Ghost water splash (part parity P9 Y6, todo GHOST-NO-WATER-SPLASH): on air-circuit-recorded the Mallard's circuit is looped at 120 s as in WRC-1 and launch 0 is watched; its copy of the descending row splashes at the sea at 1x through FXMonger.Splash (the cache built from the prefab drag cubes, the firing line at the row's end), and launch 1's copy crossing the same sea under 10x rails warp draws none (owner default Q3a)."
+instanceProfile = "stock-minimal"
+tags = ["SPL", "SPL-1", "part-parity", "ghost-fx", "water-splash", "loop-playback", "mission-loop",
+        "watch-mode", "kerbin", "sandbox", "recorded-fixture", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/air-circuit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 120 + 120 + 180 WarpToUT (10x) + 120 EnterWatchMode +
+# 60 + 60 WarpToUT (1x) + 120 WarpToUT (10x) = 1080; runtime 1500 adds the inert steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "601857151" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                               expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },         expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" },            expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },              expect = "OK" },
+
+  # ---- WRC-1's loop: 120 s launches over a 396 s span, launch 0 at 440.74 ----
+  { cmd = "WarpToUT",      args = { ut = "438", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "d07b9a6f945d418fa80b4268dc1aa3fc", loop = "true", unit = "sec", intervalSeconds = "120" }, expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "460", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "d07b9a6f945d418fa80b4268dc1aa3fc" },        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",   args = { label = "spl1-watching" },                           expect = "OK" },
+
+  # ---- the circuit at 10x, then launch 0's splash (803.14) at 1x with a screenshot ----
+  { cmd = "WarpToUT",      args = { ut = "790", maxRate = "10" },                        expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "spl1-splash-window" },                      expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "803.5", maxRate = "1" },                       expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "spl1-splash" },                         expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "806", maxRate = "1" },                         expect = "OK", budget = 60 },
+  { cmd = "MissionMark",   args = { label = "spl1-splash-done" },                        expect = "OK" },
+
+  # ---- the warp control: launch 1's splash (923.14) under 10x rails warp ----
+  { cmd = "MissionMark",   args = { label = "spl1-warp-start" },                         expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "935", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",   args = { label = "spl1-warp-done" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # THE ARM: WRC-1's overlapping mission, the anchor pinned.
+  "missionconfig applied: mission='[^'\\r\\n]*' tree=d07b9a6f945d418fa80b4268dc1aa3fc loop=True intervalSeconds=120 [^\\r\\n]*unitBuilt=True phaseAnchorUt=440\\.7[0-9]* ",
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=d07b9a6f945d418fa80b4268dc1aa3fc members=2 [^\\r\\n]*overlaps=yes ",
+  "enterwatchmode complete: index=[0-9]+ recId=d563455e5c8942079f50b6caecffee70",
+  # 1. THE CACHE: built from the prefab drag cubes.
+  "\\[SplashFx\\] Ghost splash info built for ghost #[0-9]+ \"Mallard\": parts=[1-9][0-9]* kerbals=0 extent=[0-9]+\\.[0-9]{2} dragcube=[1-9][0-9]* ",
+  # 2. THE SPLASH: launch 0's copy (cycle 0) at the end of its descending row, at 1x.
+  "(?s)MISSIONMARK label=spl1-splash-window (?:(?!MISSIONMARK label=spl1-splash-done ).)*\\[Parsek\\]\\[INFO\\]\\[SplashFx\\] Ghost splash: ghost #[0-9]+ \"Mallard\" cycle=0 ut=3[89][0-9]\\.[0-9]{2} trigger=(?:edge|end) fired=[1-9][0-9]* skipped=[0-9]+ speedSource=[a-z-]+ route=fxmonger",
+  "\\[TestCommands\\] capturescreenshot ok label=spl1-splash",
+  # 3. THE WARP CONTROL (owner default Q3a): the rails-warp gate on launch 1's crossing.
+  "(?s)MISSIONMARK label=spl1-warp-start (?:(?!MISSIONMARK label=spl1-warp-done ).)*Ghost splash gate: ghost #[0-9]+ \"Mallard\" reason=rails-warp ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "enterwatchmode (?:rejected|timeout|already-watching)",
+  "warptout refused",
+  # No splash under rails warp, and no late splash after it (the continuity rule reseeds).
+  "(?s)MISSIONMARK label=spl1-warp-start (?:(?!MISSIONMARK label=spl1-warp-done ).)*Ghost splash: ",
+  "Ghost splash gate: [^\\r\\n]*reason=stock-call-failed",
+  "FXMonger\\.Splash threw",
+]
+
+# Report-only reading of the produced save: nothing writes a rewind row, and the committed
+# tree leaves as it came in.
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+trees          = { min = 1, max = 1 }
+recordings     = { min = 2, max = 2 }
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
