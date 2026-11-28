@@ -6,8 +6,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The far-watch rules built after step 4 (design-far-watch.md 19.4): the ended ghost keeps
-    /// the camera (item 17), loop copies on the W list and in the follow (items 30, 31), the
+    /// The far-watch rules built after step 4 (design-far-watch.md 19.4): the ended ghost's
+    /// spawn takes the focus (item 17), loop copies on the W list and in the follow (items 30, 31), the
     /// camera at the lost ship's place (7.6), the drone's attitude (6.3 step 5) and the stock
     /// panels (12.1).
     /// </summary>
@@ -119,32 +119,31 @@ namespace Parsek.Tests
             Assert.Equal(want, FarWatchGapDecisions.IsNewerMissionCopyForW(following, resolved, newest, watched));
         }
 
-        // catches: item 17, the end spawn of the followed ghost handing the camera back to the
-        // ship; or the keep firing for another recording or a hold watch.
+        // catches: item 17, the end spawn of the followed ghost ending by the watch exit's
+        // hand-back instead of the switch to the spawn; or the hold firing for another recording.
         [Fact]
-        public void EndedGhostKeep_OnlyForTheFollowedRecordingInFollowing()
+        public void EndSpawnHold_OnlyForTheFollowedRecordingInFollowing()
         {
-            Assert.True(FarWatchGapDecisions.ShouldKeepCameraForEndedGhost(FarWatchState.Following, true, "a", "a"));
-            Assert.False(FarWatchGapDecisions.ShouldKeepCameraForEndedGhost(FarWatchState.Following, true, "a", "b"));
-            Assert.False(FarWatchGapDecisions.ShouldKeepCameraForEndedGhost(FarWatchState.Following, false, "a", "a"));
-            Assert.False(FarWatchGapDecisions.ShouldKeepCameraForEndedGhost(FarWatchState.HandoverBack, true, "a", "a"));
-            Assert.False(FarWatchGapDecisions.ShouldKeepCameraForEndedGhost(FarWatchState.Following, true, null, null));
+            Assert.True(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, "a", "a"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, "a", "b"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, false, "a", "a"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.HandoverBack, true, "a", "a"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, null, null));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, "", ""));
         }
 
+        // catches: item 17, a pending end spawn that names no vessel keeping the watch (no
+        // hand-back), or a switch to a pid that resolves to nothing.
         [Theory]
-        [InlineData(0u, false, false, false, 1, (int)FarWatchEndedViewStep.Wait)]
-        [InlineData(0u, false, false, false, 500, (int)FarWatchEndedViewStep.Timeout)]
-        [InlineData(7u, true, false, false, 10, (int)FarWatchEndedViewStep.Wait)]
-        [InlineData(7u, false, false, false, 500, (int)FarWatchEndedViewStep.Timeout)]
-        [InlineData(7u, true, true, false, 10, (int)FarWatchEndedViewStep.Adopt)]
-        [InlineData(7u, true, true, true, 900, (int)FarWatchEndedViewStep.Hold)]
-        [InlineData(7u, false, false, true, 20, (int)FarWatchEndedViewStep.Gone)]
-        [InlineData(7u, true, false, true, 20, (int)FarWatchEndedViewStep.Gone)]
-        public void EndedView_WaitsAdoptsHoldsOrEnds(uint pid, bool found, bool loaded, bool targeted, int ticks,
-            int want)
+        [InlineData(false, 7u, true, (int)FarWatchEndSpawnStep.NotPending)]
+        [InlineData(false, 0u, false, (int)FarWatchEndSpawnStep.NotPending)]
+        [InlineData(true, 7u, true, (int)FarWatchEndSpawnStep.SwitchToSpawned)]
+        [InlineData(true, 7u, false, (int)FarWatchEndSpawnStep.HandBackNoVessel)]
+        [InlineData(true, 0u, true, (int)FarWatchEndSpawnStep.HandBackNoVessel)]
+        [InlineData(true, 0u, false, (int)FarWatchEndSpawnStep.HandBackNoVessel)]
+        public void EndSpawn_SwitchesToTheSpawn_ElseHandsBack(bool pending, uint pid, bool found, int want)
         {
-            Assert.Equal((FarWatchEndedViewStep)want, FarWatchGapDecisions.DecideEndedViewStep(pid, found, loaded, targeted, ticks,
-                FarWatchGapDecisions.EndedViewMaxWaitTicks));
+            Assert.Equal((FarWatchEndSpawnStep)want, FarWatchGapDecisions.DecideEndSpawnStep(pending, pid, found));
         }
 
         // catches: 7.6, the camera staying on the far ghost after the ship is lost, or moving
@@ -245,23 +244,43 @@ namespace Parsek.Tests
             Assert.DoesNotContain("TryResolvePlaybackWorldPosition", follow);
         }
 
-        // catches: item 17, the end-spawn watch exit handing back, or the policy's focus switch
-        // to the spawned vessel running during a far watch.
+        // catches: item 17 (owner ruling 2026-11-28 17:38Z), the end-spawn watch exit handing
+        // back before the spawn is known, the switch to the spawn bypassing the far watch's
+        // end-by-switch path (a bare focus move while the drone is active), the replay skipping
+        // the Switch-To gates, a failed spawn leaving the watch held, or an arm site lost.
         [Fact]
-        public void EndedGhost_KeepsTheCamera_AndAdoptsTheSpawn()
+        public void EndSpawn_HoldsTheExit_AndEndsBySwitchingToTheSpawn()
         {
             string flight = Read("Controllers/ParsekFlight.cs");
             string exit = Body(flight, "internal void EndFarWatchOnWatchExit()");
-            Assert.True(exit.IndexOf("TryKeepCameraForEndedGhost", StringComparison.Ordinal)
+            Assert.True(exit.IndexOf("TryHoldForEndSpawn", StringComparison.Ordinal)
                 < exit.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
             string act = Body(flight, "internal void DeferredActivateVesselFromPolicy(uint vesselPid)");
-            Assert.True(act.IndexOf("TryAdoptEndedVessel", StringComparison.Ordinal)
-                < act.IndexOf("StartCoroutine", StringComparison.Ordinal));
+            int end = act.IndexOf("TryEndBySwitchToSpawned", StringComparison.Ordinal);
+            Assert.True(end >= 0 && end < act.IndexOf("StartCoroutine", StringComparison.Ordinal));
+            string token = Body(Read("Patches/CameraDronePatches.cs"), "static bool Prepare()");
+            Assert.Contains("FarWatchSwitchReplay.Register(", token);
+            Assert.Contains("ReplayOwnedVesselSwitch(", token);
+            Assert.Contains("ReFlySwitchGate.PathMapSwitchTo", token);
+
+            string gaps = Read("Controllers/FarWatchController.Gaps.cs");
+            string sw = Body(gaps, "internal bool TryEndBySwitchToSpawned(uint pid)");
+            Assert.Contains("FarWatchSwitchReplay.Gated", sw);
+            Assert.True(sw.IndexOf("RequestEndThenSwitch(v, \"ended-ghost-spawn\",", StringComparison.Ordinal)
+                < sw.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
+            Assert.DoesNotContain("ForceSetActiveVessel", sw);
+            string tick = Body(gaps, "private void TickEndSpawnPending()");
+            Assert.Contains("endSpawnPending = false;", tick);
+            Assert.Contains("RequestEnd(FarWatchEndReason.WatchExit)", tick);
+            Assert.Contains("TickEndSpawnPending();", Read("Controllers/FarWatchController.cs"));
+
             string policy = Read("Controllers/ParsekPlaybackPolicy.cs");
-            int arm1 = policy.IndexOf("ArmFarWatchEndedGhostKeep(evt.Index, committed[evt.Index]);", StringComparison.Ordinal);
+            int arm1 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);", StringComparison.Ordinal);
             Assert.True(arm1 >= 0 && policy.IndexOf("host.ExitWatchModeFromPolicy();", arm1, StringComparison.Ordinal) > arm1);
-            int arm2 = policy.IndexOf("ArmFarWatchEndedGhostKeep(i, rec);", StringComparison.Ordinal);
-            Assert.True(arm2 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"deferred-spawn\")", arm2, StringComparison.Ordinal) > arm2);
+            int arm2 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", StringComparison.Ordinal);
+            Assert.True(arm2 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"already-spawned-or-no-snapshot\")", arm2, StringComparison.Ordinal) > arm2);
+            int arm3 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", arm2 + 1, StringComparison.Ordinal);
+            Assert.True(arm3 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"deferred-spawn\")", arm3, StringComparison.Ordinal) > arm3);
         }
 
         // catches: item 30, W in a far watch never offering the newer copy.

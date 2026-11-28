@@ -67,8 +67,6 @@ namespace Parsek
         WatchNearGhost,
         /// <summary>A switch to another vessel was asked for: hand back, then switch (8.5).</summary>
         SwitchRequested,
-        /// <summary>The vessel the watched ghost became, which the camera stayed on, is gone (item 17).</summary>
-        EndedVesselGone,
     }
 
     /// <summary>How the in-game test runner's between-run reset ends a far watch at once.</summary>

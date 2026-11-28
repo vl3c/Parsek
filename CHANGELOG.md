@@ -55,8 +55,8 @@ Not released yet.
   a ship floating at sea no longer keeps you waiting 30 s. (FAR-WATCH-CAMERA-DRONE)
 - **A far watch starts on a ghost at another body, and time warp works in it.** Right after a
   launch it waits a moment for your ship to settle first. (FAR-WATCH-CAMERA-DRONE)
-- **A far-watched ghost that ends as a real ship keeps the camera on it.** [ or ] brings you
-  back; if your ship is lost, the camera goes to where it was. (FAR-WATCH-CAMERA-DRONE)
+- **A far-watched ghost that ends as a real ship switches you to it, as a near watch does.**
+  If your ship is lost, the camera goes to where it was. (FAR-WATCH-CAMERA-DRONE)
 - **During a far watch the Alarm Clock cannot add an alarm for the camera.** Its Add button is
   greyed for vessel alarms and says to stop watching first. (FAR-WATCH-CAMERA-DRONE)
 - **In a far watch the navball shows the ghost's attitude, and W reaches the mission's newer copy.**

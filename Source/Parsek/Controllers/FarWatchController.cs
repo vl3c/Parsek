@@ -910,8 +910,8 @@ namespace Parsek
             }
             if (state == FarWatchState.Following)
                 CheckReturnAndRecheck();
-            if (state == FarWatchState.Following && viewingEndedVessel && drone != null && !destroyingDrone)
-                TickEndedView();
+            if (state == FarWatchState.Following && endSpawnPending)
+                TickEndSpawnPending();
             if (state != FarWatchState.Teardown && drone != null && !destroyingDrone)
             {
                 if (state == FarWatchState.Following && followGhost)
@@ -1746,7 +1746,7 @@ namespace Parsek
             followGhost = false;
             surfaceHeld = false;
             holdBody = null;
-            viewingEndedVessel = false;
+            endSpawnPending = false;
         }
 
         // ------------------------------------------------------------------ camera

@@ -2943,11 +2943,11 @@ namespace Parsek
         /// </summary>
         internal void EndFarWatchOnWatchExit()
         {
-            // Item 17: the exit that comes with the watched ghost's end spawn keeps the far watch,
-            // and the camera stays near the drone until the spawned vessel is adopted.
-            if (farWatch != null && farWatch.IsRunning && farWatch.TryKeepCameraForEndedGhost())
+            // Item 17: the exit that comes with the watched ghost's end spawn holds the far watch
+            // for the switch to the spawned vessel the policy names next, in this frame.
+            if (farWatch != null && farWatch.IsRunning && farWatch.TryHoldForEndSpawn())
             {
-                FarWatchController.RetargetCameraToDrone("ended-ghost-kept");
+                FarWatchController.RetargetCameraToDrone("end-spawn-pending");
                 return;
             }
             // Item 31: the far watch left the watch itself to follow a mission copy not drawn yet.
@@ -3510,17 +3510,19 @@ namespace Parsek
         /// <summary>Called by policy to switch camera to a spawned vessel after watch-mode spawn.</summary>
         internal void DeferredActivateVesselFromPolicy(uint vesselPid)
         {
-            // Item 17: in a far watch's ended-ghost view the camera takes the vessel; no focus move.
-            if (farWatch != null && farWatch.TryAdoptEndedVessel(vesselPid))
+            // Item 17 (owner ruling 2026-11-28 17:38Z): a far watch on the ended ghost ends by a
+            // switch to the spawned vessel, replayed through the Switch-To gates after the drone
+            // is torn down, as every other switch out of a far watch (8.5).
+            if (farWatch != null && farWatch.TryEndBySwitchToSpawned(vesselPid))
                 return;
             StartCoroutine(DeferredActivateVessel(vesselPid));
         }
 
         /// <summary>Called by policy just before it leaves a watch whose ghost ends in a spawn (item 17).</summary>
-        internal void ArmFarWatchEndedGhostKeepFromPolicy(int index, string recordingId)
+        internal void ArmFarWatchEndSpawnSwitchFromPolicy(int index, string recordingId)
         {
             if (farWatch != null)
-                farWatch.ArmEndedGhostKeep(index, recordingId);
+                farWatch.ArmEndSpawnSwitch(index, recordingId);
         }
 
 
