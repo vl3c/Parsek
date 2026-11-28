@@ -4,8 +4,13 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 # FAR WATCH: THE WATCHED GHOST OF A PLAIN (NOT LOOPED) PLAYBACK ENDS DURING A FAR WATCH.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
-# 8.4 / 13 #28 / 17.4). NEVER FLOWN (tag `pending-flight`): every token below is read from
-# the code, none from a flight.
+# 8.4 / 13 #28 / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`): `2026-11-28_2125` PASS
+# (batch 5, 184 s, stock-minimal, DLL built from far-watch-step4 467458f63; the past-end
+# hold `follow past the recording end: drone hold=BodyFixed terminal=Destroyed rec=#8
+# id=8da7c2c2a6d84505b4bc121fdb9f528f playbackUT=2348.62 endUT=2348.55 body=Kerbin`, then a
+# clean Following -> HandoverBack -> Teardown -> Idle with reason WatchExit;
+# `samples=4123 skips=721 maxGhostDevM=222.7 ... followJumps=0 jumpSkips=0`, no follow-target
+# jump). Until it flew: every token below is read from the code, none from a flight.
 #
 # HOST (flight 2026-11-28_1741 on `refly-a-recorded`, INVALID: `farwatch rejected
 # reason=ghost-not-resolvable` at UT 710): a plain (not looped) committed recording draws a
@@ -25,7 +30,7 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 # else hides the pod tip: no supersede row or rewind retirement names it, no live vessel
 # carries its pid 2708531065, it is the last member of its chain, its mission is not looped,
 # its ending is Destroyed (no end spawn), and the engine builds a ghost state on first spawn
-# at any distance. Not yet flown on the derived host (tag `pending-flight`).
+# at any distance. Flown green on the derived host in `2026-11-28_2125`.
 #
 # HOST AND GEOMETRY: `refly-a-recorded-replay-scope` with NO loop
 # (the fixture's missions carry `loopPlayback = False`): the save's own clock (UT 700) inside
@@ -58,7 +63,8 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 # followed recording's end the follow resolves nothing and the drone holds where it last
 # followed the ghost, body-fixed for this Destroyed end (the near watch's camera stays on the
 # ended ghost until the hold expires). The lane now requires the hold line and forbids the
-# follow-target jump.
+# follow-target jump. Batch 5 flight `2026-11-28_2125` (DLL 467458f63) PASS: the hold line
+# fired with `playbackUT=2348.62 endUT=2348.55`, `followJumps=0`, maxGhostDevM 222.7.
 #
 # NOT COVERED: 13 #17 (a far ghost whose recording ends as a real vessel that is not yet
 # spawned): no committed fixture had a watchable ghost far from the ship that ends in a
@@ -75,12 +81,12 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 #   7 tight windows: none pinned.
 #   8 tier: operator until measured. Estimated wall about 8 min (a load, 1,470 s of game
 #     time under the ghost's limit, about 220 s around the descent).
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2125`, 184 s).
 # =====================================================================================
 tier = "operator"
-description = "Far watch on a plain (not looped) playback on refly-a-recorded-replay-scope (refly-a-recorded plus the replay-scope latch on the pod tip; the first flight on refly-a-recorded was INVALID ghost-not-resolvable): a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Flight 2026-11-28_2030 red (the follow clamped past the end and the drone jumped 1,638 km; fixed, the drone now holds there); not yet green (tag pending-flight)."
+description = "Far watch on a plain (not looped) playback on refly-a-recorded-replay-scope (refly-a-recorded plus the replay-scope latch on the pod tip; the first flight on refly-a-recorded was INVALID ghost-not-resolvable): a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Flight 2026-11-28_2030 red (the follow clamped past the end and the drone jumped 1,638 km; fixed, the drone now holds there). LIVE-PROVEN 2026-11-28 (2026-11-28_2125)."
 instanceProfile = "stock-minimal"
-tags = ["FW-15", "far-watch", "watch-mode", "warp", "kerbin", "pending-flight"]
+tags = ["FW-15", "far-watch", "watch-mode", "warp", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded-replay-scope"
