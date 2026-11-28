@@ -110,6 +110,12 @@ required = [
   "\\[FarWatch\\] ghost came near the ship distToShipKm=[0-9.]+ rec=#[0-9]+; handing back to the near watch",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=GhostNearShip ",
   "\\[FarWatch\\] near watch resumes after the hand-back id=[0-9a-f]{32} rec=#[0-9]+",
+  # D: the coast -> descent member hop during the watch moves the follow to the descent
+  # member (the hop at UT 22403.1 is before the 250 km crossing at about UT 22510.8).
+  "\\[FarWatch\\] follow re-keyed to the watched recording from=#1 id=[0-9a-f]{32} to=#2 id=[0-9a-f]{32}",
+  # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
+  # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
 ]
 forbidden = [
   "far-watch-active",
@@ -118,6 +124,8 @@ forbidden = [
   "follow watch lost its watch-mode target",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
   "timejump refused reason=backward-jump",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
 ]
 
 [runtime]

@@ -1417,6 +1417,8 @@ namespace Parsek
 
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate);
             ghostLateUpdateReapplyFrame = Time.frameCount;
+            // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
+            farWatch?.SampleGhostDeviation();
 
             PlaybackHost.LogReFlySettleActiveVesselPoseIfArmed("late-update", Time.frameCount);
 
@@ -1866,6 +1868,48 @@ namespace Parsek
             PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("far-watch hand-over");
         }
 
+        /// <summary>
+        /// The ship's recording id for the far watch's hand-over lines (7.4): background when the
+        /// tree holds it in <c>BackgroundMap</c>, active when the live recorder records the ship.
+        /// </summary>
+        internal string DescribeShipRecordingForFarWatch(uint shipPid, out string tracked)
+        {
+            tracked = "none";
+            if (activeTree == null)
+                return null;
+            string bg;
+            if (activeTree.BackgroundMap != null && activeTree.BackgroundMap.TryGetValue(shipPid, out bg))
+            {
+                tracked = "background";
+                return bg;
+            }
+            if (recorder != null && recorder.IsRecording && !recorder.IsBackgrounded
+                && recorder.RecordingVesselId == shipPid)
+            {
+                tracked = "active";
+                return activeTree.ActiveRecordingId;
+            }
+            return null;
+        }
+
+        /// <summary>The watched ghost as the engine drew it this frame (the far watch's ghostDevM).</summary>
+        internal bool TryGetWatchedGhostAnchorForFarWatch(out Vector3d worldPosition, out bool rendered)
+        {
+            return watchMode.TryGetWatchedGhostAnchorWorldPosition(out worldPosition, out rendered);
+        }
+
+        /// <summary>
+        /// The W key's body (<see cref="HandleInput"/>) for the seam's <c>FarWatch op=cycle</c>:
+        /// the watch-mode cycle, run only while a ghost is watched, as the key is.
+        /// </summary>
+        internal bool CycleWatchLikeTheWKey()
+        {
+            if (!watchMode.IsWatchingGhost)
+                return false;
+            watchMode.CycleToNextWatchable();
+            return true;
+        }
+
         /// <summary>HandoverOut -> Following: the ship's recorder is backgrounded (or there is none).</summary>
         internal bool IsRecorderBackgroundedOrIdleForFarWatch()
         {
@@ -2093,7 +2137,11 @@ namespace Parsek
                 $"Flight ready focus: pid={active.persistentId.ToString(CultureInfo.InvariantCulture)} " +
                 $"name='{active.vesselName}' type={active.vesselType} " +
                 $"index={FlightGlobals.Vessels.IndexOf(active).ToString(CultureInfo.InvariantCulture)} " +
-                $"vessels={count.ToString(CultureInfo.InvariantCulture)}");
+                $"vessels={count.ToString(CultureInfo.InvariantCulture)} " +
+                $"sit={active.situation} body={(active.mainBody != null ? active.mainBody.bodyName : "(none)")} " +
+                $"lat={active.latitude.ToString("F4", CultureInfo.InvariantCulture)} " +
+                $"lon={active.longitude.ToString("F4", CultureInfo.InvariantCulture)} " +
+                $"alt={active.altitude.ToString("F1", CultureInfo.InvariantCulture)}");
         }
 
         void OnFlightReady()

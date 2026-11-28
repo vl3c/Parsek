@@ -362,6 +362,7 @@ namespace Parsek.Tests
         [InlineData("LoadGame", "fw1-probe", false)]
         [InlineData("TimeJump", null, false)]
         [InlineData("WarpToUT", null, true)]
+        [InlineData("AlarmJump", null, true)]
         [InlineData("EnterWatchMode", null, false)]
         [InlineData(null, null, false)]
         public void AllowedDuringFarWatch(string verb, string save, bool allowed)

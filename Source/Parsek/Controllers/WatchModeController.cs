@@ -3434,6 +3434,17 @@ namespace Parsek
         /// </summary>
         internal bool TryGetWatchedGhostAnchorWorldPosition(out Vector3d worldPosition)
         {
+            return TryGetWatchedGhostAnchorWorldPosition(out worldPosition, out _);
+        }
+
+        /// <summary>
+        /// The same anchor, plus whether the watched ghost's own object is active this frame
+        /// (<paramref name="rendered"/>): a hidden or retired ghost keeps its last transform,
+        /// which the far watch's drone-to-ghost check must not read as the ghost's place.
+        /// </summary>
+        internal bool TryGetWatchedGhostAnchorWorldPosition(out Vector3d worldPosition, out bool rendered)
+        {
+            rendered = false;
             worldPosition = Vector3d.zero;
             if (watchedRecordingIndex < 0 || host == null || host.Engine == null)
                 return false;
@@ -3472,6 +3483,7 @@ namespace Parsek
                 return false;
 
             worldPosition = (Vector3d)anchor.position;
+            rendered = state.ghost != null && state.ghost.activeInHierarchy;
             return true;
         }
 

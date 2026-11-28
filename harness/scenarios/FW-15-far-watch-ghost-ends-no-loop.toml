@@ -1,0 +1,121 @@
+schema = 1
+id = "FW-15-far-watch-ghost-ends-no-loop"
+# =====================================================================================
+# FAR WATCH: THE WATCHED GHOST OF A PLAIN (NOT LOOPED) PLAYBACK ENDS DURING A FAR WATCH.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
+# 8.4 / 13 #28 / 17.4). NEVER FLOWN (tag `pending-flight`): every token below is read from
+# the code, none from a flight.
+#
+# HOST AND GEOMETRY: `refly-a-recorded` with NO loop (the fixture's missions carry
+# `loopPlayback = False`): the save's own clock (UT 700) inside the Kerbal X tree's first
+# playback, so the ghosts play at their recorded UT. The pod tip
+# 8da7c2c2a6d84505b4bc121fdb9f528f (UT [191.04, 2348.55], Destroyed) is on its coast at UT
+# 700, past 300 km from the Jumping Flea on the pad (computed from its points), so
+# `FarWatch op=start rec=8da7c2c2...` is a direct far start on the ship's body. It enters
+# the atmosphere at UT 2186.6 and hits the ground at 2348.55, about 1,400 km from the pad.
+#
+# WHAT THE CODE DOES (read): a watched non-looped recording that ends gets the watch-end
+# hold (`Watch hold timer set`, real seconds), during which a continuation ghost would be
+# followed; the pod is a terminal leaf, so the hold expires (`Watch hold expired for #N ...
+# destroying ghost and exiting watch`), the watch exit ends the far watch with reason
+# WatchExit, and the drone hands back to the ship.
+#
+# WHAT IT PROVES (13 #28):
+#   1. The far watch follows a plain-playback ghost (no loop clock; the follow reads the
+#      game UT) from a `rec=` start, ghostDevM under 10 km (FW-10's header).
+#   2. The ghost's end ends the watch through the one teardown: the hold, its expiry,
+#      Following -> HandoverBack reason=WatchExit -> Idle, no drone left, the ship settled.
+#
+# NOT COVERED: 13 #29 (a far ghost whose recording ends as a real vessel that is not yet
+# spawned): no committed fixture has a watchable ghost far from the ship that ends in a
+# spawnable state (the probe here ends Orbiting but was already spawned when the fixture
+# was harvested, and its window ends 1,060 s in, inside the pod's).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-9's host; no loop, so a separate lane.
+#   2 no idle waits: explicit-UT WarpToUT legs.
+#   3 minimal dwells: the last leg ends 52 s after the impact (the watch-end hold is a few
+#     real seconds; the hand-back on the pad and its terrain wait).
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: none pinned.
+#   8 tier: operator until measured. Estimated wall about 8 min (a load, 1,470 s of game
+#     time under the ghost's limit, about 220 s around the descent).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch on a plain (not looped) playback on refly-a-recorded: a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Never flown (tag pending-flight)."
+instanceProfile = "stock-minimal"
+tags = ["FW-15", "far-watch", "watch-mode", "warp", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+  # The ship unpacks before the start (FW-10's header says why).
+  { cmd = "WarpToUT", args = { ut = "710", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "8da7c2c2a6d84505b4bc121fdb9f528f", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # The coast under the ghost's limit, to before the atmosphere entry (UT 2186.6).
+  { cmd = "WarpToUT", args = { ut = "2180" }, expect = "OK", budget = 540 },
+  # The descent and the end (UT 2348.55).
+  { cmd = "WarpToUT", args = { ut = "2400" }, expect = "OK", budget = 540 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch start complete ",
+  "(?s)Watch hold timer set: holdUntilRealTime=[0-9.]+ .*?Watch hold expired for #[0-9]+ .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+  "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "follow re-keyed to the watched recording",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
