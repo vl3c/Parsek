@@ -103,6 +103,41 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void RealVsReal_FliesEightTrials_FourASide_CentredOnTheSameLine()
+        {
+            Assert.Equal(2 * PartParityFxRules.BurstTrials, PartParityFxRules.BurstRealVsRealTrials);
+            int n = PartParityBurstPlan.BurstTrialCount(TestCommandPartParitySweep.ControlBurstRealVsReal);
+            Assert.Equal(PartParityFxRules.BurstRealVsRealTrials, n);
+            foreach (string c in new[] { null, TestCommandPartParitySweep.ControlBurstPower, TestCommandPartParitySweep.ControlBurstShift,
+                         TestCommandPartParitySweep.ControlDustRealVsReal })
+                Assert.Equal(PartParityFxRules.BurstTrials, PartParityBurstPlan.BurstTrialCount(c));
+            double s = PartParityFxRules.BurstTrialSpacingM;
+            Assert.Equal(-3.5 * s, PartParityBurstPlan.TrialNorthOffsetM(0, n), 9);
+            Assert.Equal(3.5 * s, PartParityBurstPlan.TrialNorthOffsetM(n - 1, n), 9);
+            Assert.Equal(PartParityBurstPlan.TrialNorthOffsetM(2), PartParityBurstPlan.TrialNorthOffsetM(2, PartParityFxRules.BurstTrials), 9);
+            int real = 0, ghost = 0;
+            var numbers = new HashSet<int>();
+            for (int t = 0; t < n; t++)
+            {
+                PartParityBurstPlan.RealVsRealTrial(t, out bool realSide, out int number);
+                if (realSide) { real++; numbers.Add(number); } else ghost++;
+            }
+            Assert.Equal(PartParityFxRules.BurstTrials, real);
+            Assert.Equal(PartParityFxRules.BurstTrials, ghost);
+            Assert.Equal(new HashSet<int> { 0, 1, 2, 3 }, numbers);
+        }
+
+        [Fact]
+        public void TrialOfFrame_RoundRobinOverTheCasesOwnTrials()
+        {
+            Assert.Equal(7, PartParityBurstPlan.TrialOfFrame(7, 8));
+            Assert.Equal(1, PartParityBurstPlan.TrialOfFrame(9, 8));
+            Assert.Equal(7, PartParityBurstPlan.TrialOfFrame(-1, 8));
+            Assert.Equal(PartParityBurstPlan.TrialOfFrame(13), PartParityBurstPlan.TrialOfFrame(13, PartParityFxRules.BurstTrials));
+            Assert.Equal(0, PartParityBurstPlan.TrialOfFrame(5, 0));
+        }
+
+        [Fact]
         public void BurstTile_ClampedTo16Through128()
         {
             Assert.Equal(128, PartParityBurstPlan.BurstTilePx(512));

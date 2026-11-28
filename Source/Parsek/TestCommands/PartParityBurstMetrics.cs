@@ -282,7 +282,8 @@ namespace Parsek.TestCommands
         /// <item>onset, peak time: bin deltas; duration: the last core bins' delta over the real
         /// duration, which runs from the trigger to the end of its last core bin (<c>last + 1</c> bins).</item>
         /// <item>peak area: the largest cores' ratio.</item>
-        /// <item>At the REAL peak bin: the radius ratio.</item>
+        /// <item>At the REAL peak bin: the radius ratio, 0 where a ghost that draws in the window
+        /// draws no envelope in that bin (<see cref="RadiusRatio"/>).</item>
         /// <item>The centroid offset at each side's OWN first core bin (each centroid from its own
         /// side's source point, ghost minus real, its length over the source part's box diameter):
         /// where the blast was placed, read before the cloud drifts. At the real peak bin a fuel
@@ -307,12 +308,8 @@ namespace Parsek.TestCommands
             if (real.LastCoreBin.HasValue && ghost.LastCoreBin.HasValue)
                 c.DurationDelta = (double)(ghost.LastCoreBin.Value - real.LastCoreBin.Value) / (real.LastCoreBin.Value + 1);
             if (real.PeakCorePx > 0) c.PeakAreaRatio = (double)ghost.PeakCorePx / real.PeakCorePx;
-            if (real.PeakBin.HasValue)
-            {
-                PartParityBurstBinMeasures r = real.Bins[real.PeakBin.Value], g = ghost.Bins[real.PeakBin.Value];
-                if (r != null && g != null && r.RadiusPx.HasValue && g.RadiusPx.HasValue && r.RadiusPx.Value > 0.0)
-                    c.RadiusRatio = g.RadiusPx.Value / r.RadiusPx.Value;
-            }
+            if (real.PeakBin.HasValue && ghost.OnsetBin.HasValue)
+                c.RadiusRatio = RadiusRatio(real.Bins[real.PeakBin.Value], ghost.Bins[real.PeakBin.Value]);
             int? realFirst = FirstCoreBin(real), ghostFirst = FirstCoreBin(ghost);
             if (realFirst.HasValue && ghostFirst.HasValue)
                 c.CentroidOffset = CentroidOffset(real.Bins[realFirst.Value]?.CoreCentroid, ghost.Bins[ghostFirst.Value]?.CoreCentroid, source);
@@ -344,6 +341,24 @@ namespace Parsek.TestCommands
             if (nc > 0) c.ChromaDistanceMean = chroma / nc;
             if (nh > 0) c.HueL1Mean = hue / nh;
             return c;
+        }
+
+        /// <summary>
+        /// The radius ratio at the real peak bin, ghost over real: null without a real radius; 0
+        /// when the ghost draws no envelope pixel in that bin (<see cref="Compare"/> asks only for
+        /// a ghost that draws somewhere in the window; one that draws nothing is presence's). A
+        /// ghost whose fire is already out (or not yet lit) when the real one is at its largest is
+        /// smaller there, not unmeasured: reading it as null let <c>ctl-burst-power</c> (one prefab index lower, a fire that is out
+        /// a bin before the real peak) pass the radius in flight <c>2026-11-28_1922</c>, where flight
+        /// <c>_1839</c> had read 0.63 to 0.68 at a real peak one bin earlier. A ghost bin whose
+        /// envelope has pixels but no radius (no source point) stays null.
+        /// </summary>
+        internal static double? RadiusRatio(PartParityBurstBinMeasures realPeak, PartParityBurstBinMeasures ghostAtRealPeak)
+        {
+            if (realPeak == null || ghostAtRealPeak == null || !realPeak.RadiusPx.HasValue || !(realPeak.RadiusPx.Value > 0.0))
+                return null;
+            if (ghostAtRealPeak.EnvelopePx == 0) return 0.0;
+            return ghostAtRealPeak.RadiusPx.HasValue ? ghostAtRealPeak.RadiusPx.Value / realPeak.RadiusPx.Value : (double?)null;
         }
 
         /// <summary>A side's first bin with a core pixel, or null when it draws no core.</summary>

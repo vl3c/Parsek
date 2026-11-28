@@ -295,6 +295,16 @@ namespace Parsek.TestCommands
         /// <summary>Trials per case: the four slots of one wave, each fires one trial.</summary>
         internal const int BurstTrials = 4;
 
+        /// <summary>
+        /// Trials of <c>ctl-burst-real-vs-real</c>: twice <see cref="BurstTrials"/>, so each of its
+        /// two real sides (the even trials against the odd ones) averages as many independent
+        /// blasts as a real case's side. With four trials each side held two, and a fuel tank's
+        /// first fire core lands about 0.2 of the part's box apart from blast to blast, so two-blast
+        /// means wander over the centroid line: flight <c>2026-11-28_1922</c> read the control's centroid offset 0.32 to 0.35 (over the
+        /// 0.3 line) while every real explosion case, four blasts a side, read 0.04 to 0.24.
+        /// </summary>
+        internal const int BurstRealVsRealTrials = 2 * BurstTrials;
+
         /// <summary>Each trial's slot pair from the next one.</summary>
         internal const double BurstTrialSpacingM = 40.0;
 
@@ -756,7 +766,7 @@ namespace Parsek.TestCommands
             switch (controlId)
             {
                 case TestCommandPartParitySweep.ControlBurstEmpty: return burst + ", a burst wave with nothing triggered";
-                case TestCommandPartParitySweep.ControlBurstRealVsReal: return burst + ", real trials 1 and 3 against 2 and 4";
+                case TestCommandPartParitySweep.ControlBurstRealVsReal: return burst + ", eight real trials, the odd-numbered four against the even-numbered four";
                 case TestCommandPartParitySweep.ControlBurstOff: return burst + ", intact ghost vs one whose event is dropped";
                 case TestCommandPartParitySweep.ControlBurstLate: return burst + ", intact ghost vs one triggered 0.5 s late";
                 case TestCommandPartParitySweep.ControlBurstPower: return burst + ", intact ghost vs one exploded one prefab index lower";

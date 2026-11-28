@@ -125,8 +125,19 @@ namespace Parsek.TestCommands
 
         /// <summary>A trial's real slot, metres north of the band centre: four slots
         /// <see cref="PartParityFxRules.BurstTrialSpacingM"/> apart, centred.</summary>
-        internal static double TrialNorthOffsetM(int trial)
-            => (trial - (PartParityFxRules.BurstTrials - 1) / 2.0) * PartParityFxRules.BurstTrialSpacingM;
+        internal static double TrialNorthOffsetM(int trial) => TrialNorthOffsetM(trial, PartParityFxRules.BurstTrials);
+
+        /// <summary>A trial's real slot of a case of <paramref name="trials"/> trials, metres north
+        /// of the band centre: the slots <see cref="PartParityFxRules.BurstTrialSpacingM"/> apart, centred.</summary>
+        internal static double TrialNorthOffsetM(int trial, int trials)
+            => (trial - (Math.Max(1, trials) - 1) / 2.0) * PartParityFxRules.BurstTrialSpacingM;
+
+        /// <summary>The trials of a burst case: <see cref="PartParityFxRules.BurstRealVsRealTrials"/>
+        /// for <c>ctl-burst-real-vs-real</c> (each of its sides averages as many blasts as a real
+        /// case's side), <see cref="PartParityFxRules.BurstTrials"/> for every other case and control.</summary>
+        internal static int BurstTrialCount(string control)
+            => control == TestCommandPartParitySweep.ControlBurstRealVsReal
+                ? PartParityFxRules.BurstRealVsRealTrials : PartParityFxRules.BurstTrials;
 
         /// <summary>The burst tile: the run's tile, at most <see cref="BurstMaxTilePx"/>.</summary>
         internal static int BurstTilePx(int runTile) => Math.Max(16, Math.Min(runTile, BurstMaxTilePx));
@@ -167,7 +178,14 @@ namespace Parsek.TestCommands
             => double.IsNaN(metres) || metres <= 0.0 || orthoM <= 0.0 || tile <= 0 ? (double?)null : metres * tile / (2.0 * orthoM);
 
         /// <summary>The trial a capture frame samples (one trial per frame, round robin).</summary>
-        internal static int TrialOfFrame(int frame) => ((frame % PartParityFxRules.BurstTrials) + PartParityFxRules.BurstTrials) % PartParityFxRules.BurstTrials;
+        internal static int TrialOfFrame(int frame) => TrialOfFrame(frame, PartParityFxRules.BurstTrials);
+
+        /// <summary>The trial a capture frame samples of a case of <paramref name="trials"/> trials.</summary>
+        internal static int TrialOfFrame(int frame, int trials)
+        {
+            int n = Math.Max(1, trials);
+            return ((frame % n) + n) % n;
+        }
 
         /// <summary>A new effect's tag radius: <see cref="PartParityFxRules.BurstTagRadiusM"/> plus
         /// half the source's extent (a stack's blasts merge anywhere along it).</summary>
@@ -242,8 +260,9 @@ namespace Parsek.TestCommands
         internal static bool IsRealVsReal(string control)
             => control == TestCommandPartParitySweep.ControlBurstRealVsReal || control == TestCommandPartParitySweep.ControlDustRealVsReal;
 
-        /// <summary><c>ctl-burst-real-vs-real</c>: trials 1 and 3 (0, 2) are the real side, 2 and 4
-        /// the ghost side; each renumbered within its side.</summary>
+        /// <summary><c>ctl-burst-real-vs-real</c>: the even 0-based trials are the real side, the odd
+        /// ones the ghost side, each renumbered within its side (of
+        /// <see cref="PartParityFxRules.BurstRealVsRealTrials"/> trials, four a side).</summary>
         internal static void RealVsRealTrial(int trial, out bool realSide, out int number)
         {
             realSide = trial % 2 == 0;

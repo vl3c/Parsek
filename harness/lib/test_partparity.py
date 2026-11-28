@@ -1549,6 +1549,8 @@ class PartParitySourceSyncTests(unittest.TestCase):
                 self.assertEqual(float(mirror), self._num_const(text, name))
         m = re.search(r"internal const int SurfaceFxDefaultThrustProviderModuleIndex = (-?[0-9]+);", text)
         self.assertEqual(pp.SURFACE_FX_DEFAULT_THRUST_PROVIDER_MODULE_INDEX, int(m.group(1)))
+        self.assertIsNotNone(re.search(r"internal const int BurstRealVsRealTrials = 2 \* BurstTrials;", text))
+        self.assertEqual(2 * pp.BURST_TRIALS, pp.BURST_REAL_VS_REAL_TRIALS)
         m = re.search(r"internal const bool DustAboveReachGhostJudged = (true|false);", text)
         self.assertEqual(pp.DUST_ABOVE_REACH_GHOST_JUDGED, m.group(1) == "true")
         # Every G.3 line has its mirror, none added on one side only.
@@ -5761,6 +5763,30 @@ class BurstControlMeasureTests(unittest.TestCase):
         wrong = _side_with(self.CORES, None, [None, red, red, red, white, white, None, None])
         self.assertIn("colour", pp.burst_failing_measures("flame", real, wrong, self._compare(real, wrong)))
 
+    def test_a_ghost_fire_out_at_the_real_peak_is_radius_zero(self):
+        # ctl-burst-power in flight 2026-11-28_1922: the lowered prefab's fire is out when the
+        # real one is at its largest, so the ghost bin there has no envelope. That is a radius
+        # of 0 (a fail), not an unmeasured one.
+        real = pp.burst_measure_side([{"corePx": c, "envelopePx": e, "radiusPx": r} for c, e, r in
+                                      ((467, 1696, 32.0), (1685, 4086, 52.5), (2964, 5552, 60.0),
+                                       (2528, 5933, 59.0), (329, 3396, 64.0), (0, 1364, 69.0))])
+        ghost = pp.burst_measure_side([{"corePx": c, "envelopePx": e, "radiusPx": r} for c, e, r in
+                                       ((743, 2452, 32.0), (2905, 5036, 42.0), (0, 3361, 36.0),
+                                        (0, 0, None), (0, 0, None), (0, 0, None))])
+        self.assertEqual(3, real["peakBin"])
+        c = self._compare(real, ghost, _SOURCE8)
+        self.assertEqual(0.0, c["radiusRatio"])
+        self.assertIn("radius", pp.burst_failing_measures("flame", real, ghost, c))
+        self.assertIsNone(pp.burst_radius_ratio({"radiusPx": None, "envelopePx": 10}, {"radiusPx": 5.0, "envelopePx": 3}))
+        self.assertIsNone(pp.burst_radius_ratio({"radiusPx": 40.0, "envelopePx": 10}, {"radiusPx": None, "envelopePx": 3}))
+        self.assertEqual(0.5, pp.burst_radius_ratio({"radiusPx": 40.0, "envelopePx": 10}, {"radiusPx": 20.0, "envelopePx": 3}))
+
+    def test_the_real_vs_real_control_flies_four_trials_a_side(self):
+        self.assertEqual(pp.BURST_REAL_VS_REAL_TRIALS, pp.burst_trial_count("ctl-burst-real-vs-real"))
+        for cid in ("ctl-burst-power", "ctl-dust-real-vs-real", "fueltank--basic--vessel-explode-x1--air--c6746fce", None):
+            with self.subTest(case=cid):
+                self.assertEqual(pp.BURST_TRIALS, pp.burst_trial_count(cid))
+
     def test_a_faint_dust_haze_covers_where_the_smoke_line_would_not(self):
         self.assertTrue(pp.fx_sample_covered("dust", 120, 110, 90, 26))
         self.assertFalse(pp.fx_sample_covered("smoke", 120, 110, 90, 26))
@@ -5950,7 +5976,7 @@ def _burst_case(case_id="fueltank--default--explode--air--0000c0de", ghost=None,
     doc["burst"] = {
         "family": family, "module": None, "moduleIndex": None, "potential": 0.5, "stackSize": None,
         "standIn": "custom" if family == "burst-custom" else None, "lengthM": None, "fxGroup": None,
-        "windowS": window, "binS": pp.BURST_BIN_S, "bins": bins, "trials": pp.BURST_TRIALS,
+        "windowS": window, "binS": pp.BURST_BIN_S, "bins": bins, "trials": pp.burst_trial_count(case_id),
         "samples": {"real": [BN] * bins, "ghost": [BN] * bins},
         "trigger": {"frame": 12, "ut": 100.5, "realTagged": 3, "ghostTagged": 3,
                     "ghostEvent": "Destroyed"} if trigger else None,

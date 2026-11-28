@@ -227,6 +227,75 @@ namespace Parsek.Tests
                 PartParityBurstMetrics.Compare(r, Side(cores, null, wrong), null, PartParityFxRules.LayerFlame)));
         }
 
+        // ----- the burst controls' measures (flight `2026-11-28_1922`) -----
+
+        private static PartParityBurstSideMeasures RadiusSide(int[] cores, int[] envelopes, double?[] radii)
+        {
+            var bins = new List<PartParityBurstBinMeasures>();
+            for (int b = 0; b < cores.Length; b++)
+                bins.Add(new PartParityBurstBinMeasures { Samples = 7, CorePx = cores[b], EnvelopePx = envelopes[b], RadiusPx = radii[b] });
+            return PartParityBurstMetrics.MeasureSide(bins);
+        }
+
+        [Fact]
+        public void AGhostFireOutAtTheRealPeak_IsRadiusZero_NotUnmeasured()
+        {
+            // ctl-burst-power, burst-side flame of the flight: the prefab one index lower is out
+            // (no envelope) at the real peak bin 3; the ratio read null there and the control's
+            // radius passed. Peak area alone (2905 / 2964) cannot see it.
+            PartParityBurstSideMeasures real = RadiusSide(new[] { 467, 1685, 2964, 2528, 329, 0 },
+                new[] { 1696, 4086, 5552, 5933, 3396, 1364 }, new double?[] { 32, 52.5, 60, 59, 64, 69 });
+            PartParityBurstSideMeasures ghost = RadiusSide(new[] { 743, 2905, 0, 0, 0, 0 },
+                new[] { 2452, 5036, 3361, 0, 0, 0 }, new double?[] { 32, 42, 36, null, null, null });
+            Assert.Equal(3, real.PeakBin);
+            PartParityBurstCompare c = PartParityBurstMetrics.Compare(real, ghost, Source8, PartParityFxRules.LayerFlame);
+            Assert.Equal(0.0, c.RadiusRatio);
+            List<string> failing = PartParityBurstMetrics.FailingMeasures(PartParityFxRules.LayerFlame, real, ghost, c);
+            Assert.Contains(PartParityFxRules.MeasureRadius, failing);
+            Assert.DoesNotContain(PartParityFxRules.MeasurePeakArea, failing);
+            // The judge reads it: the schedule's index and the radius.
+            var e = new PartParityBurstControlEvidence { RealBlasts = 1, GhostBlasts = 1, ScheduleIndexDiffers = true };
+            foreach (string m in failing) e.FailingMeasures.Add(m);
+            e.FailingMeasures.Add(PartParityFxRules.MeasureSchedule);
+            Assert.Equal(TestCommandPartParitySweep.ControlsOk,
+                PartParityFxRules.JudgeBurstControl(TestCommandPartParitySweep.ControlBurstPower, e, out string detail));
+            Assert.Null(detail);
+        }
+
+        [Fact]
+        public void TheRadiusRatio_StaysNullOnlyWhereNothingCanBeRead()
+        {
+            var realPeak = new PartParityBurstBinMeasures { CorePx = 100, EnvelopePx = 300, RadiusPx = 40.0 };
+            Assert.Equal(0.5, PartParityBurstMetrics.RadiusRatio(realPeak, new PartParityBurstBinMeasures { EnvelopePx = 50, RadiusPx = 20.0 }));
+            Assert.Equal(0.0, PartParityBurstMetrics.RadiusRatio(realPeak, new PartParityBurstBinMeasures { EnvelopePx = 0 }));
+            // A ghost envelope with no radius (no source point) and a real side with none stay null.
+            Assert.Null(PartParityBurstMetrics.RadiusRatio(realPeak, new PartParityBurstBinMeasures { EnvelopePx = 50 }));
+            Assert.Null(PartParityBurstMetrics.RadiusRatio(new PartParityBurstBinMeasures { EnvelopePx = 300 },
+                new PartParityBurstBinMeasures { EnvelopePx = 0 }));
+            Assert.Null(PartParityBurstMetrics.RadiusRatio(realPeak, null));
+            // A ghost the same size at the real peak still passes.
+            PartParityBurstSideMeasures same = RadiusSide(new[] { 400, 2000, 2800, 600 }, new[] { 1500, 4000, 5000, 3000 },
+                new double?[] { 30, 50, 58, 60 });
+            PartParityBurstCompare c = PartParityBurstMetrics.Compare(same, same, Source8, PartParityFxRules.LayerFlame);
+            Assert.Equal(1.0, c.RadiusRatio);
+            Assert.Empty(PartParityBurstMetrics.FailingMeasures(PartParityFxRules.LayerFlame, same, same, c));
+        }
+
+        [Fact]
+        public void TheRealVsRealControl_SpawnsAndSamplesItsOwnTrialCount()
+        {
+            string text = Driver();
+            string spawn = Body(text, "private static void SpawnTrials(");
+            Assert.Contains("int trials = PartParityBurstPlan.BurstTrialCount(run.Control);", spawn);
+            Assert.Contains("for (int i = 0; i < trials; i++)", spawn);
+            Assert.Contains("PartParityBurstPlan.TrialNorthOffsetM(i, trials)", spawn);
+            Assert.DoesNotContain("PartParityFxRules.BurstTrials", spawn);
+            string capture = Body(text, "private static void CaptureFrame(");
+            Assert.Contains("PartParityBurstPlan.TrialOfFrame(frame, run.Trials.Count)", capture);
+            Assert.Contains("{ \"trials\", PartParityJson.Int(run.Trials.Count) }", text);
+            Assert.DoesNotContain("PartParityFxRules.BurstTrials", text);
+        }
+
         // ----- the dust line -----
 
         [Fact]

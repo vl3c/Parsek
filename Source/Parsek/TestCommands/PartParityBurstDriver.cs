@@ -333,9 +333,10 @@ namespace Parsek.TestCommands
             double mpd = 2.0 * Math.PI * body.Radius / 360.0;
             double alt = PartParityStateRules.AirSpawnAltitudeM;
             bool standIn = o.StandIn != null;
-            for (int i = 0; i < PartParityFxRules.BurstTrials; i++)
+            int trials = PartParityBurstPlan.BurstTrialCount(run.Control);
+            for (int i = 0; i < trials; i++)
             {
-                double lat = PartParityAirPlan.PadLatitudeDeg + PartParityBurstPlan.TrialNorthOffsetM(i) / mpd;
+                double lat = PartParityAirPlan.PadLatitudeDeg + PartParityBurstPlan.TrialNorthOffsetM(i, trials) / mpd;
                 double lon = PartParityAirPlan.PadLongitudeDeg + PartParityAirPlan.BandEastOfPadM / mpd;
                 double glon = lon + PartParityFxRules.BurstGhostSeparationM / mpd;
                 Quaternion rot = GhostCoOrbitalRig.UprightRotation(body, lat, lon, alt, out Vector3 _);
@@ -922,7 +923,7 @@ namespace Parsek.TestCommands
             PartParityBurstRun run = wc.Burst;
             Tag8(wc);
             foreach (PartParityBurstTrial t in run.Trials) PoseGhost(t);
-            int trial = PartParityBurstPlan.TrialOfFrame(frame);
+            int trial = PartParityBurstPlan.TrialOfFrame(frame, run.Trials.Count);
             PartParityBurstTrial tr = run.Trials[trial];
             bool rvr = PartParityBurstPlan.IsRealVsReal(run.Control);
             var all = PartParityFxDriver.HideSet();
@@ -1105,7 +1106,7 @@ namespace Parsek.TestCommands
                 { "windowS", PartParityJson.Num(window) },
                 { "binS", PartParityJson.Num(PartParityFxRules.BurstBinSeconds) },
                 { "bins", PartParityJson.Int(run.Bins) },
-                { "trials", PartParityJson.Int(PartParityFxRules.BurstTrials) },
+                { "trials", PartParityJson.Int(run.Trials.Count) },
                 { "samples", PartParityJson.KeyedBlock(PartParityJson.BurstSideKeys, new Dictionary<string, string>
                     {
                         { "real", PartParityJson.IntArray(firstResult.RealSamples) },

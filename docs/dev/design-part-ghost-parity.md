@@ -3777,6 +3777,9 @@ vessel-scale crash, reentry or launch is a flight, not a part case.
 - Trials. N trials per case (default 4): the four slots of a wave fire one trial each in the same
   frame (each pair 40 m from the next), so one spawn, settle and teardown serves the case. Split
   halves are trials 1 and 3 against 2 and 4, independent draws, not alternate frames.
+  `ctl-burst-real-vs-real` flies 8 (`BurstRealVsRealTrials`, the same line, centred), so each of
+  its two real sides averages four blasts, as a real case's side does (G.7 "Burst and dust
+  controls", flight `_1922`).
 - Sampling. Every frame from t = 0 to the burst window (default 4 s; 2 s for a decouple burst), each
   view and layer rendered for each side (about 8 renders, 20 to 30 ms a frame, E.8), accumulated
   into time bins (default 0.25 s): a bin's tile is the E.4 tile over every frame of every trial
@@ -3881,7 +3884,7 @@ measures are radial around the source point, projected into the view.
 | peak time | bin of the largest envelope, ghost minus real | over 2 bins | 1 bin |
 | duration | last bin with core px, ghost minus real, over the real duration | over 40 % | 20 % |
 | peak area | largest core area, ghost over real | outside [0.6, 1.6] | outside [0.8, 1.25] |
-| radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real | outside [0.7, 1.4] | outside [0.85, 1.18] |
+| radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real; 0 where a ghost that draws in the window draws no envelope in that bin (since flight `_1922`) | outside [0.7, 1.4] | outside [0.85, 1.18] |
 | centroid offset | core centroid from the source point at each side's own first core bin (since flight `_1839`, G.7 "Burst and dust controls"), ghost minus real, over the source part's box diameter | over 0.3 | 0.15 |
 | colour | E.4's chromaticity and hue L1 over unsaturated core px, at each side's own peak bin and averaged over the bins paired by the onset delta (since flight `_1839`) | E.4's lines | E.4's |
 | brightness | E.4's ratio | - | outside [0.5, 2.0] |
@@ -3914,7 +3917,7 @@ from the engine's power.
 | Control | Subject | Required |
 | --- | --- | --- |
 | `ctl-burst-empty` | a burst wave with nothing triggered | zero coverage in every bin and layer |
-| `ctl-burst-real-vs-real` | one part, real trials 1 and 3 against 2 and 4 | passes every burst measure (the noise floor) |
+| `ctl-burst-real-vs-real` | one part, eight real trials, the odd-numbered four against the even-numbered four | passes every burst measure (the noise floor) |
 | `ctl-burst-off` | an intact ghost against one whose event is dropped | fails presence; the schedule reads one blast against none |
 | `ctl-burst-late` | an intact ghost against one triggered 0.5 s late | fails onset; passes peak area and colour |
 | `ctl-burst-power` | an intact ghost against one exploded one prefab index lower | fails the schedule (index) and peak area or radius |
@@ -5337,6 +5340,33 @@ Tests: `PartParityRigCaptureTests` (the centroid at the first core bin against a
 a shift and a late ghost; colour apart from timing against a late and a hue-rotated ghost; the
 dust line) and their Python twins `BurstControlMeasureTests`; the burst fixture rebuilt
 (`WriteBurstFixture`; the shifted synthetic's top-view offset 0.371 -> 0.366).
+The re-flight `2026-11-28_1922` (controls on) read every case right and went INVALID on two
+burst controls, both read from the flight's sidecars:
+- `ctl-burst-real-vs-real` failed `centroid-offset` 0.32 / 0.35 / 0.35 (side, top, far) at the
+  first core bin. The capture was sound (`ghostTagged=0` is by design: its ghost side is real
+  trials 2 and 4, whose blasts tag as real; both sides' bins are full). The cause is the trial
+  count: with four trials each side averaged two blasts, and a fuel tank's first fire core lands
+  about 0.2 of the part's box apart from blast to blast (on the side view the four trials'
+  first-core centroids sat 0.43 to 0.86 box widths to one side of the source). Every real
+  explosion case, four blasts a side, read 0.04 to 0.24 on that flight and 0.04 to 0.27 on
+  `_1839`. The control now flies eight trials (`BurstRealVsRealTrials`), four a side, so it
+  measures the noise floor at a real case's sample size; no line moved.
+- `ctl-burst-power` (one prefab index lower: must fail peak area or radius) read `peak area and
+  radius pass`. The lowered blast does differ: its fire is out by bin 3 to 4 (core 0 from bin 3,
+  envelope 0 from bin 4) where the real core lasts to bin 6 or 7, and its side-view radius at
+  bin 2 is 42 px against 58. Peak area is blind to it (0.98 / 1.10 / 0.99: the largest cores match), and the
+  radius is read at the real peak bin, which on this flight was bin 4 (envelope 5933 against 5552
+  at bin 3): the ghost bin there is empty, so the ratio read null and never failed. On `_1839` the
+  real peak was bin 3, where the ghost still drew, and the ratio read 0.63 to 0.68 (a fail). A
+  ghost that draws in the window but not at the real peak is now radius 0 (`RadiusRatio`), a fail;
+  a ghost that draws nothing stays presence's. Re-judged over the sidecars of all five P9 burst
+  flights (`_1119`, `_1305`, `_1325`, `_1839`, `_1922`) the rule adds `radius` to `ctl-burst-power`
+  on `_1922` and to two cases that already failed five or more measures (the inflatable heat
+  shield, the retired puff) and to nothing else.
+Tests: `PartParityRigCaptureTests` (the radius of a ghost fire out at the real peak, the radius
+ratio's null cases, the driver spawning and sampling its own trial count),
+`PartParityBurstPlanTests` (`BurstTrialCount`, the eight-trial slots and round robin) and the
+Python twins in `BurstControlMeasureTests`.
 
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 

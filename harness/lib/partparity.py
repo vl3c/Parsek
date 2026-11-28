@@ -701,6 +701,8 @@ BURST_WINDOW_S = 4.0
 DECOUPLE_BURST_WINDOW_S = 2.0
 BURST_BIN_S = 0.25
 BURST_TRIALS = 4
+# PartParityFxRules.BurstRealVsRealTrials: ctl-burst-real-vs-real's trials, four a side.
+BURST_REAL_VS_REAL_TRIALS = 2 * BURST_TRIALS
 BURST_TRIAL_SPACING_M = 40.0
 BURST_GHOST_SEPARATION_M = 20.0
 FXMONGER_MERGE_DISTANCE_M = 10.0
@@ -827,6 +829,12 @@ def burst_bin_index(t: float, window_s: float) -> int:
         return -1
     b = int(math.floor(t / BURST_BIN_S))
     return b if b < bins else -1
+
+
+def burst_trial_count(case_id: Optional[str]) -> int:
+    """PartParityBurstPlan.BurstTrialCount: BURST_REAL_VS_REAL_TRIALS for ctl-burst-real-vs-real,
+    BURST_TRIALS for every other burst case and control."""
+    return BURST_REAL_VS_REAL_TRIALS if case_id == "ctl-burst-real-vs-real" else BURST_TRIALS
 
 
 def is_even_trial(trial: int) -> bool:
@@ -6911,6 +6919,22 @@ def burst_first_core_bin(side: Dict[str, Any]) -> Optional[int]:
     return None
 
 
+def burst_radius_ratio(real_peak: Any, ghost_at_real_peak: Any) -> Optional[float]:
+    """PartParityBurstMetrics.RadiusRatio: ghost over real at the real peak bin; None without
+    a real radius; 0 when the ghost draws no envelope pixel in that bin (a fire already out is
+    smaller there, not unmeasured); None for a ghost envelope with no radius. burst_compare
+    asks it only for a ghost that draws somewhere in the window."""
+    if not isinstance(real_peak, dict) or not isinstance(ghost_at_real_peak, dict):
+        return None
+    rr = _num(real_peak.get("radiusPx"))
+    if rr is None or not rr > 0:
+        return None
+    if ghost_at_real_peak.get("envelopePx") == 0:
+        return 0.0
+    gr = _num(ghost_at_real_peak.get("radiusPx"))
+    return gr / rr if gr is not None else None
+
+
 def burst_compare(real: Dict[str, Any], ghost: Dict[str, Any], source: Any,
                   layer: str) -> Dict[str, Any]:
     """PartParityBurstMetrics.Compare: every BURST_COMPARE_KEYS key, ghost minus real."""
@@ -6925,12 +6949,8 @@ def burst_compare(real: Dict[str, Any], ghost: Dict[str, Any], source: Any,
     if real["peakCorePx"] > 0:
         c["peakAreaRatio"] = ghost["peakCorePx"] / real["peakCorePx"]
     p = real["peakBin"]
-    if p is not None:
-        r, g = real["bins"][p], ghost["bins"][p]
-        if isinstance(r, dict) and isinstance(g, dict):
-            rr, gr = _num(r.get("radiusPx")), _num(g.get("radiusPx"))
-            if rr is not None and gr is not None and rr > 0:
-                c["radiusRatio"] = gr / rr
+    if p is not None and ghost["onsetBin"] is not None:
+        c["radiusRatio"] = burst_radius_ratio(real["bins"][p], ghost["bins"][p])
     # The centroid at each side's own first core bin: where the blast was placed.
     rf, gf = burst_first_core_bin(real), burst_first_core_bin(ghost)
     if rf is not None and gf is not None:
@@ -7867,11 +7887,12 @@ def burst_block_problems(sidecar: Optional[Dict], control: bool = False) -> List
         problems.append("burst.family=%s" % family)
     window = burst_window_for(family)
     bins = burst_bin_count(window)
+    trials = burst_trial_count(_d(sidecar).get("caseId"))
     if (_num(burst["windowS"]) != window or _num(burst["binS"]) != BURST_BIN_S
-            or burst["bins"] != bins or type(burst["bins"]) is not int or burst["trials"] != BURST_TRIALS):
+            or burst["bins"] != bins or type(burst["bins"]) is not int or burst["trials"] != trials):
         problems.append("burst windowS=%s binS=%s bins=%s trials=%s (the %s family plans %s, %s, %d, %d)"
                         % (burst["windowS"], burst["binS"], burst["bins"], burst["trials"], family,
-                           window, BURST_BIN_S, bins, BURST_TRIALS))
+                           window, BURST_BIN_S, bins, trials))
     samples = burst["samples"]
     for side in BURST_SIDE_KEYS:
         n_of = _d(samples).get(side)
