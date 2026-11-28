@@ -1830,6 +1830,18 @@ class PartSweepTests(unittest.TestCase):
         self.assertIsNone(mlib.kxrw_sweep_action_for_step("nope"))
         self.assertIsNone(mlib.kxrw_sweep_action_for_step(""))
 
+    def test_the_rcs_translate_pair_fires_thrusters_and_then_zeroes_them(self):
+        # The recorder books RCS FIRING, not the toggle, so `rcs-on` alone records
+        # no RCS event: the translate step must command a nonzero input and its
+        # stop must zero every axis, or a lane's RCS run never starts or never ends.
+        go = mlib.kxrw_sweep_action_for_step("rcs-translate")
+        stop = mlib.kxrw_sweep_action_for_step("rcs-translate-stop")
+        self.assertEqual(mlib.ACTION_SET_TRANSLATION, go.kind)
+        self.assertEqual(mlib.ACTION_SET_TRANSLATION, stop.kind)
+        self.assertTrue(any(abs(c) > 0.05 for c in go.translation), go.translation)
+        self.assertTrue(all(-1.0 <= c <= 1.0 for c in go.translation))
+        self.assertEqual((0.0, 0.0, 0.0), tuple(stop.translation))
+
     def test_every_action_kind_the_sweep_can_emit_touches_a_vessel(self):
         # NONE of the sweep kinds may join VESSEL_FREE_ACTION_KINDS: every one
         # reads `v` / `control` in the runner, and a kind dispatched before the
