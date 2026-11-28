@@ -5309,6 +5309,24 @@ What the first flight must show (report-only, nothing gated but both legs finish
      without the 4100 px of the watch label.
   5. The 2x descent leg's wall time (`flight_efficiency.py`); 4x needs a chute-stability reading.
 
+First flight (2026-11-28, `2026-11-28_1908_FXC-1-reentry-splash-stock`, PASS attempt 1, 713 s
+wall, DLL f99d23f6, with PR #2878 merged into the branch): `REAL DONE shots=98 storedFrames=20
+files=112 marksShot=8 splash=True end=SplashDwellDone`, peak Mach 7.84, the splash at ut 381.84 (the
+probe into the sea at 3.6 m/s under the chute); `GHOST DONE captured=80 late=10 missing=0
+files=105`; the ghost's `[SplashFx] Ghost splash:` at ut 381.80 on HeatShield1. Real against ghost
+the pictures match at m6, m375, m3 and the splash (sheet on `p9-y-flights` a4028f4f1,
+`docs/dev/research/p9-y-flights/fxc1/`). Against the checklist above: item 1 holds (8 of 8 marks,
+the splash near the predicted UT); item 2 half: `ctl-aero-hot` read `ok` (the `detailLevel` switch
+holds at Mach 3.75), `ctl-aero-cold` read `bad`; item 3 not yet: 10 ghost shots late. Two open
+readings (todo FXC1-FIRST-FLIGHT-READINGS, not fixed):
+
+- The ghost layers read `all=-1` on most marks (measured only at m375 aero 9634, m2 81, m15 57 /
+  glow 1379): -1 is `DiffAll` on a missing frame, and a LATE ghost shot keeps none, which fits the
+  10 late shots; which shots were late, and why, is the first thing to read.
+- `ctl-aero-cold` at `above` read aero 5570 against noiseMax 4199: the plain frames themselves
+  differ there, so "exactly zero" is the wrong bound for this pose; the frames, then the control's
+  mask or threshold, need a look.
+
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 
 1. The reentry intensity is not stock's curve, although its comment says it is

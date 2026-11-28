@@ -5,7 +5,10 @@ tier = "operator"
 # FXC-1: REENTRY AND SPLASH, REAL AGAINST GHOST (part parity P9 X8, REPORT-ONLY).
 # AUTHORED 2026-11-28 on branch `p9-fxc1` (design `docs/dev/design-part-ghost-parity.md`
 # G.2.3, G.4 controls ctl-aero-cold / ctl-aero-hot, G.5, G.6 "X0 as run", G.7 "X8 as
-# built"). NEVER FLOWN (tag `pending-flight`).
+# built"). LIVE-PROVEN 2026-11-28: `2026-11-28_1908` PASS attempt 1 (713 s wall, DLL f99d23f6,
+# with PR #2878): 8 of 8 marks, splash at ut 381.84, ghost 80 shots (10 late, 0 missing), the ghost
+# splash at ut 381.80. Open readings: ctl-aero-cold `bad`, most ghost layers `-1` (todo
+# FXC1-FIRST-FLIGHT-READINGS).
 # =====================================================================================
 #
 # WHAT IT DOES. The rig `Source/Parsek/InGameTests/FxFlightCompareRig.cs` (pure half
@@ -68,7 +71,7 @@ tier = "operator"
 # green flight (the 2x descent is the one candidate, 4x needs a chute-stability reading first).
 description = "P9 X8 reentry and splash: a heat-shielded probe on a steep Kerbin entry, real against ghost at 8 marks (report-only)."
 instanceProfile = "stock-minimal"
-tags = ["pending-flight", "screenshots", "ghost-visual", "reentry", "part-parity"]
+tags = ["flown", "screenshots", "ghost-visual", "reentry", "part-parity"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"
