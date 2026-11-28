@@ -500,6 +500,11 @@ namespace Parsek
                 stockCamera.ReplacementShaders.Length, stockFx.detailLevel, SheathLayer,
                 LayerMask.LayerToName(SheathLayer), stockCameraComponent.cullingMask,
                 stockLight != null ? stockLight.type.ToString() : "none"));
+            // The prefab's two look sets every ghost sheath blends between (white condensation
+            // below Mach 2.5, the reentry flames from Mach 3.75), once per resolve.
+            ParsekLog.Info("ReentryFx", "Ghost aero FX looks from stock's AerodynamicsFX: "
+                + GhostAeroFx.FormatLook("condensation", condensation) + " | "
+                + GhostAeroFx.FormatLook("reentryHeat", heat));
             return true;
         }
 
