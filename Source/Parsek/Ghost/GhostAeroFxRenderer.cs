@@ -19,7 +19,9 @@ namespace Parsek
     /// meshes are submitted with <c>Graphics.DrawMesh</c> for that camera alone, each with a
     /// <c>MaterialPropertyBlock</c> carrying the values stock's <c>FXCamera.OnPreRender</c> sets as
     /// globals, computed from the ghost's own conditions, and each ghost renders its own velocity
-    /// depth map at stock's occlusion size. Every ghost wears its own fire even while stock's is
+    /// depth map at stock's occlusion size. Only the <see cref="GhostAeroFx.FullFireCap"/> nearest
+    /// burning ghosts in reach draw that sheath; the rest wear one faint additive glow quad
+    /// (owner ruling 2026-11-28 18:15, GhostAeroFxRenderer.FireCap.cs). Every ghost wears its own fire even while stock's is
     /// on (owner ruling 2026-11-28 01:06); stock's FX camera and velocity camera would also paint
     /// the active vessel's fire on a ghost in their reach, so while they are on, the ghost
     /// renderers in reach are switched off (<c>Renderer.forceRenderingOff</c>) for those two
@@ -29,7 +31,7 @@ namespace Parsek
     /// stock's <c>AerodynamicsFX.LateUpdate</c>, which decides whether stock's own effect is on.
     /// </summary>
     [DefaultExecutionOrder(10000)]
-    internal sealed class GhostAeroFxRenderer : MonoBehaviour
+    internal sealed partial class GhostAeroFxRenderer : MonoBehaviour
     {
         /// <summary>
         /// The layer the ghost sheath submissions use. Unity's built-in layer 6 has no name in
@@ -331,6 +333,7 @@ namespace Parsek
             Unsubscribe();
             RestoreMask("destroy");
             DestroyCopies();
+            DestroyGlowAssets();
             if (instance == this) instance = null;
             ParsekLog.Verbose("ReentryFx", "Ghost aero FX renderer destroyed");
         }
@@ -643,7 +646,12 @@ namespace Parsek
 
             int maskedGhosts = CollectMaskCandidates(stockOn, cameraPos, reach);
 
-            int drawn = 0, outOfReach = 0, isolated = 0, other = 0;
+            // Every offer's gates and distance first, then the cap keeps the nearest candidates
+            // (with hysteresis), then the sheaths and glows are drawn.
+            int candidates = EvaluateOffers(cameraPos, reach, mapView, thermalDebug, detailLevel, ready);
+            SelectFullFire(candidates, frame);
+
+            int drawn = 0, outOfReach = 0, overCap = 0, glows = 0, isolated = 0, other = 0;
             bool haveLight = false;
             float lightDistance = 0f;
             Offer lightOffer = default;
@@ -652,19 +660,12 @@ namespace Parsek
             for (int i = 0; i < offers.Count; i++)
             {
                 Offer o = offers[i];
-                if (o.root == null || o.info == null) continue;
-                int visibleMeshes = TryGhostBounds(o.info, fxLayerMask, out Bounds bounds);
-                bool haveBounds = visibleMeshes > 0;
-                Vector3 center = haveBounds ? bounds.center : o.root.position;
-                float radius = haveBounds ? bounds.extents.magnitude : Mathf.Max(1f, o.info.vesselLength * 0.5f);
-                float distance = Vector3.Distance(cameraPos, center);
-                bool inReach = GhostAeroFx.WithinReach(distance, radius, reach);
-
-                GhostAeroSheathDecision decision = GhostAeroFx.DecideSheath(o.fx, mapView, thermalDebug,
-                    detailLevel, ready, inReach, visibleMeshes, o.isolated);
+                OfferEval e = evals[i];
+                if (!e.valid) continue;
+                GhostAeroSheathDecision decision = e.decision;
                 if (decision == GhostAeroSheathDecision.Draw)
                 {
-                    if (DrawSheath(o, bounds, distance, drawn, stockOn, now))
+                    if (DrawSheath(o, e.bounds, e.distance, drawn, stockOn, now))
                     {
                         if (drawn == 0) { captureOffer = o; haveCaptureOffer = true; }
                         drawn++;
@@ -676,20 +677,25 @@ namespace Parsek
                 {
                     case GhostAeroSheathDecision.Draw: break;
                     case GhostAeroSheathDecision.OutOfReach: outOfReach++; break;
+                    case GhostAeroSheathDecision.OverCap: overCap++; break;
                     case GhostAeroSheathDecision.Isolated: isolated++; break;
                     default: other++; break;
                 }
-                NoteDecision(o, decision, distance, reach);
+                if (GhostAeroFx.DecideGlow(decision, e.visibleMeshes, o.isolated)
+                    && DrawGlow(o, e.bounds, cameraPos, mainCamera.transform.up))
+                    glows++;
+                NoteDecision(o, decision, e.distance, reach);
 
+                // The light goes with the full fire: a glowing ghost lights nothing.
                 GhostAeroLightDecision light = GhostAeroFx.DecideLight(o.fx, mapView,
-                    stockLightAvailable, inReach, visibleMeshes);
-                if (light == GhostAeroLightDecision.Offer && !o.isolated
-                    && GhostAeroFx.LightOfferWins(haveLight, lightDistance, distance))
+                    stockLightAvailable, e.inReach, e.visibleMeshes);
+                if (decision == GhostAeroSheathDecision.Draw && light == GhostAeroLightDecision.Offer
+                    && GhostAeroFx.LightOfferWins(haveLight, lightDistance, e.distance))
                 {
                     haveLight = true;
-                    lightDistance = distance;
+                    lightDistance = e.distance;
                     lightOffer = o;
-                    lightBounds = bounds;
+                    lightBounds = e.bounds;
                 }
             }
 
@@ -715,8 +721,9 @@ namespace Parsek
             frameWatch.Stop();
             int failedMaskWrites = mask.TakeFailedWrites();
             if (ParsekLog.IsVerboseEnabled)
-                LogFrame(offers.Count, drawn, outOfReach, isolated, other, haveLight, lightOffer.recIdx, reach,
-                    stockOn, ready, maskedGhosts, failedMaskWrites, frameWatch.Elapsed.TotalMilliseconds);
+                LogFrame(offers.Count, candidates, drawn, outOfReach, overCap, glows, isolated, other, haveLight,
+                    lightOffer.recIdx, reach, stockOn, ready, maskedGhosts, failedMaskWrites,
+                    frameWatch.Elapsed.TotalMilliseconds);
             offers.Clear();
             maskGhosts.Clear();
         }
@@ -727,7 +734,8 @@ namespace Parsek
 
         private struct AeroFrameLogState
         {
-            public int offerCount, drawn, outOfReach, isolated, other, lightRecIdx, maskedGhosts;
+            public int offerCount, candidates, drawn, outOfReach, overCap, glows, isolated, other;
+            public int lightRecIdx, maskedGhosts;
             public int maskRenderers, lastMasked, failedMaskWrites, depthMaps, depthRes;
             public int fxCopyRenders, depthCopyRenders, framesCopiesOn, submitted;
             public bool haveLight, stockOn, ready;
@@ -738,7 +746,8 @@ namespace Parsek
 
         private static readonly System.Func<AeroFrameLogState, string> FormatAeroFrame = st =>
             string.Format(CultureInfo.InvariantCulture,
-                "Ghost aero FX frame: offers={0} drawn={1} outOfReach={2} isolated={3} other={4} " +
+                "Ghost aero FX frame: offers={0} candidates={21} drawn={1} cap={22} outOfReach={2} " +
+                "overCap={23} glow={24} isolated={3} other={4} " +
                 "light={5} reach={6:F0}m stockOn={7} ready={8} maskGhosts={9} maskRenderers={10} " +
                 "lastMasked={11} maskWriteFailures={12} depthMaps={13} depthRes={14} cpuMs={15:F3} " +
                 "fxCopyRenders={16} depthCopyRenders={17} framesCopiesOn={18} mode={19} submitted={20}",
@@ -747,15 +756,16 @@ namespace Parsek
                 st.reach, st.stockOn, st.ready, st.maskedGhosts, st.maskRenderers, st.lastMasked,
                 st.failedMaskWrites, st.depthMaps, st.depthRes,
                 st.cpuMs, st.fxCopyRenders, st.depthCopyRenders, st.framesCopiesOn,
-                st.mode, st.submitted);
+                st.mode, st.submitted, st.candidates, GhostAeroFx.FullFireCap, st.overCap, st.glows);
 
-        private void LogFrame(int offerCount, int drawn, int outOfReach, int isolated, int other,
-            bool haveLight, int lightRecIdx, float reach, bool stockOn, bool ready, int maskedGhosts,
-            int failedMaskWrites, double cpuMs)
+        private void LogFrame(int offerCount, int candidates, int drawn, int outOfReach, int overCap, int glows,
+            int isolated, int other, bool haveLight, int lightRecIdx, float reach, bool stockOn, bool ready,
+            int maskedGhosts, int failedMaskWrites, double cpuMs)
         {
             var st = new AeroFrameLogState
             {
-                offerCount = offerCount, drawn = drawn, outOfReach = outOfReach, isolated = isolated,
+                offerCount = offerCount, candidates = candidates, drawn = drawn, outOfReach = outOfReach,
+                overCap = overCap, glows = glows, isolated = isolated,
                 other = other, haveLight = haveLight, lightRecIdx = lightRecIdx, reach = reach,
                 stockOn = stockOn, ready = ready, maskedGhosts = maskedGhosts,
                 maskRenderers = mask.CandidateCount, lastMasked = mask.LastMaskedCount,
