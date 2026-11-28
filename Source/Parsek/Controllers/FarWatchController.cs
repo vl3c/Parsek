@@ -622,6 +622,7 @@ namespace Parsek
             settleShipPid = 0;
             shipSpotCaptured = false;
             shipSpotBody = null;
+            ResetReleaseTraceState();
             shipLostScreenPending = false;
             drone = null;
             destroyingDrone = false;
@@ -804,6 +805,7 @@ namespace Parsek
                 return;
             }
             switchedOut = true;
+            MarkHandoverOutForReleaseTrace();
             recorderWaitUpdates = 0;
             try
             {
@@ -960,6 +962,7 @@ namespace Parsek
             winTicks++;
             OrbitPhysicsManager.HoldVesselUnpack(2);
             winHoldRenewals++;
+            TrackShipLoadForReleaseTrace();
 
             if (state == FarWatchState.Teardown)
             {
@@ -1021,6 +1024,8 @@ namespace Parsek
         private void TickTeardown()
         {
             teardownTicks++;
+            if (teardownTicks == 1)
+                ResetTeardownHitTrace();
             // The vessel that took focus: the ship, or the end spawn's vessel (item 17).
             Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;
             if (teardownWaitTerrain && tv != null && tv.mainBody != null)
@@ -1029,6 +1034,7 @@ namespace Parsek
                 Vector3d up = (sp - tv.mainBody.position).normalized;
                 RaycastHit hit;
                 bool hitTerrain = Physics.Raycast((Vector3)(sp + up * 20.0), (Vector3)(-up), out hit, 200f, 1 << 15);
+                RecordTeardownHit(hitTerrain, hit);
                 terrainReadyTicks = hitTerrain ? terrainReadyTicks + 1 : 0;
                 if (terrainReadyTicks < HoldTicksAfterTerrain && teardownTicks < TerrainWaitMaxTicks)
                     return;
@@ -1056,6 +1062,7 @@ namespace Parsek
             FarWatchAwardScope.Clear();
             ParsekLog.Info(DroneTag, string.Format(ic, "hold released after {0} ticks (terrainWait={1})",
                 teardownTicks, teardownWaitTerrain));
+            LogHoldReleaseGround();
             // After the end spawn's switch the ship stays on rails, far away: no settle to watch.
             if (!endSpawnSwitched)
                 ArmShipSettle();
@@ -1098,6 +1105,7 @@ namespace Parsek
             settleShip = ship;
             settleShipPid = ship.persistentId;
             settleWatch.Arm();
+            unpackTrace.Reset();
             ParsekLog.Verbose(Tag, string.Format(ic,
                 "ship settle check armed shipPid={0} packed={1}", settleShipPid, ship.packed));
         }
@@ -1118,9 +1126,11 @@ namespace Parsek
                     s.latitude, s.longitude, s.altitude, shipSpotBody.Radius);
                 speed = s.srfSpeed;
             }
+            SampleUnpackTrace(s, alive, packed);
             FarWatchShipSettle? verdict = settleWatch.Step(alive, packed, drift, speed);
             if (verdict == null)
                 return;
+            LogUnpackTrace();
             string line = FarWatchReturnChecks.FormatSettleLine(verdict.Value, settleShipPid,
                 alive ? s.situation.ToString() : null, drift, speed, settleWatch.MaxSrfSpeed,
                 settleWatch.Ticks, settleWatch.TicksAfterUnpack);

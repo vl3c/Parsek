@@ -125,6 +125,11 @@ required = [
   "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekOverlapCameraAnchor' target=ActiveVessel watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, measurement 1 (report-only content, presence
+  # required): at the hold release, what the terrain-wait ray hit and the ship's ground facts;
+  # after the first 10 unpacked ticks, their srfSpeed / altitude / ground contact.
+  "\\[FarWatch\\] hold release ground target=ship pid=2905720181 terrainWait=True ",
+  "\\[FarWatch\\] ship unpack trace shipPid=2905720181 ticks=10 ",
   # 2026-11-28_1902 (DLL from 345d75dd7) failed this line alone: verdict=Moved driftM=0.08
   # maxSrfSpeed=0.54 after the Flea sat unloaded about 2107 s (FW-9 read 0.18). Open as todo
   # FAR-WATCH-HANDBACK-UNPACK-BOUNCE; the 0.5 m/s bound and this line stay as they are.

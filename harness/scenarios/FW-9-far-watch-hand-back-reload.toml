@@ -108,6 +108,11 @@ required = [
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "\\[CameraDrone\\] hold released after [0-9]+ ticks \\(terrainWait=True\\)",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, measurement 1 (report-only content, presence
+  # required): at the hold release, what the terrain-wait ray hit and the ship's ground facts;
+  # after the first 10 unpacked ticks, their srfSpeed / altitude / ground contact.
+  "\\[FarWatch\\] hold release ground target=ship pid=2905720181 terrainWait=True ",
+  "\\[FarWatch\\] ship unpack trace shipPid=2905720181 ticks=10 ",
   "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
   # The save and load after the hand-back: the ship focused, no drone in the loaded game.
   "(?s)savegame name=fw9-after folder=\\S+ saved=true.*?Flight ready focus: pid=2905720181 .*?\\[CameraDrone\\] loaded-game drone check drones=0 ",
