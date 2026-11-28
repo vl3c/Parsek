@@ -166,7 +166,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 157 hosts serve 732 lanes.
+The host is the leaf of `fixture.saveTemplate`. 158 hosts serve 732 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -181,8 +181,8 @@ The host is the leaf of `fixture.saveTemplate`. 157 hosts serve 732 lanes.
 | rover-relay-c-recorded | 17 | RVR 10, GUI 3, IR 1, RCN 1, RS 1, RSF 1 |
 | kerbin-splashdown-recorded | 16 | EVA 4, FW 3, V 3, CX 2, FLY 1, RR 1, SE 1, W 1 |
 | fresh-career | 14 | L 5, AH 1, B 1, CS 1, GUI 1, H 1, HV 1, LAB 1, R 1, SN 1 |
-| refly-a-recorded | 12 | FW 6, RF 2, GUI 1, LDL 1, VN 1, WL 1 |
 | gs2-orbital-stack | 11 | RF 3, GS 2, H 2, SURV 2, PAD 1, ST 1 |
+| refly-a-recorded | 11 | FW 5, RF 2, GUI 1, LDL 1, VN 1, WL 1 |
 | bdock-forge-base | 10 | FORGE 9, LABX 1 |
 | b1-pad-craft | 9 | PP 3, B 1, EVA 1, GPOS 1, GUI 1, H 1, M 1 |
 | pad-runway-pair | 9 | SLM 3, LF 2, EX 1, LS 1, OC 1, RL 1 |
@@ -315,6 +315,7 @@ The host is the leaf of `fixture.saveTemplate`. 157 hosts serve 732 lanes.
 | preparsek-hold-career | 1 | PPB 1 |
 | preparsek-untouched-career | 1 | PPB 1 |
 | recording-quarantine-ksc | 1 | QR 1 |
+| refly-a-recorded-replay-scope | 1 | FW 1 |
 | refly-midsession-saved | 1 | RFP 1 |
 | rover-crash-watched | 1 | RVC 1 |
 | srv-hinge-rover | 1 | SRV 1 |
@@ -1237,7 +1238,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-12-far-watch-alarm-return-and-jump | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump, vessel-switch | - | LIVE-PROVEN 2026-11-28 |
 | FW-13-far-watch-w-cycle | operator | refly-a-recorded | seam | Kerbin | warp | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
 | FW-14-far-watch-loop-mission-end | operator | refly-a-recorded | seam | Kerbin | warp | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
-| FW-15-far-watch-ghost-ends-no-loop | operator | refly-a-recorded | seam | Kerbin | warp | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
+| FW-15-far-watch-ghost-ends-no-loop | operator | refly-a-recorded-replay-scope | seam | Kerbin | warp | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
 | FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
 | FW-20-far-watch-ingame-category | operator | refly-a-recorded | seam | Kerbin | warp | FarWatch | LIVE-PROVEN 2026-11-28 |
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |

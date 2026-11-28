@@ -7,24 +7,27 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 # 8.4 / 13 #28 / 17.4). NEVER FLOWN (tag `pending-flight`): every token below is read from
 # the code, none from a flight.
 #
-# HOST GAP (flight 2026-11-28_1741, INVALID: `farwatch rejected reason=ghost-not-resolvable`
-# at UT 710): NO COMMITTED HOST CAN FLY THIS LANE AS WRITTEN. A plain (not looped) committed
-# recording draws a ghost only once it is in replay scope (BUG-B, `PlaybackScopeTracker`):
-# the live playhead must have been seen at or before its activation start (a rewind or a load
-# to before it), or the save must carry the latch (`PLAYBACK_REPLAY_SCOPE` / `inScope`, written
-# by a save taken while it replays). `refly-a-recorded` loads at UT 700, past the pod tip's
-# start 191.04, with no latch node, so `ParsekFlightPlaybackHost` resolves
-# `HistoricalNotReplayed`, the engine skips the index, no ghost state exists, and the entry's
-# `GhostResolvable` (`ParsekFlight.BuildFarWatchEntryInputs`) is false. A scan of every
-# fixture under `fixtures/saves/` finds none with a plain recording longer than 600 s that
-# starts after the save's UT or carries the latch. The smallest change that makes the lane
-# flyable is a derived fixture: `refly-a-recorded` plus the one latch node
+# HOST (flight 2026-11-28_1741 on `refly-a-recorded`, INVALID: `farwatch rejected
+# reason=ghost-not-resolvable` at UT 710): a plain (not looped) committed recording draws a
+# ghost only once it is in replay scope (BUG-B, `PlaybackScopeTracker`): the live playhead
+# must have been seen at or before its activation start (a rewind or a load to before it), or
+# the save must carry the latch (`PLAYBACK_REPLAY_SCOPE` / `inScope`, written by a save taken
+# while it replays). `refly-a-recorded` loads at UT 700, past the pod tip's start 191.04, with
+# no latch, so `ParsekFlightPlaybackHost` resolves `HistoricalNotReplayed` and no ghost state
+# exists for `ParsekFlight.BuildFarWatchEntryInputs`. No committed fixture had a plain
+# recording longer than 600 s in scope, so the lane now flies the DERIVED host
+# `refly-a-recorded-replay-scope`: the source byte for byte plus the one latch node
 # `PLAYBACK_REPLAY_SCOPE { inScope = 8da7c2c2a6d84505b4bc121fdb9f528f }` in the PARSEK node
 # (the shape a save written while that recording replays carries, owner ruling 2026-11-01),
-# built by a script and asserted byte-identical like `career-earned-pad`. Until it exists the
-# steps below would refuse at the start again; the lane stays `pending-flight` and is not run.
+# built and drift-gated by `harness/tools/build_refly_a_recorded_replay_scope.py` (`--check`)
+# and `harness/lib/test_refly_a_recorded_replay_scope.py`. The Cold load installs it
+# (`Replay scope installed from the save (load Cold): inScope=1`). Read from the code, nothing
+# else hides the pod tip: no supersede row or rewind retirement names it, no live vessel
+# carries its pid 2708531065, it is the last member of its chain, its mission is not looped,
+# its ending is Destroyed (no end spawn), and the engine builds a ghost state on first spawn
+# at any distance. Not yet flown on the derived host (tag `pending-flight`).
 #
-# HOST AND GEOMETRY (as authored, waiting on that fixture): `refly-a-recorded` with NO loop
+# HOST AND GEOMETRY: `refly-a-recorded-replay-scope` with NO loop
 # (the fixture's missions carry `loopPlayback = False`): the save's own clock (UT 700) inside
 # the Kerbal X tree's first playback. The pod tip
 # 8da7c2c2a6d84505b4bc121fdb9f528f (UT [191.04, 2348.55], Destroyed) is on its coast at UT
@@ -50,7 +53,7 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 # was harvested, and its window ends 1,060 s in, inside the pod's).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
-#   1 reuse: FW-9's host; no loop, so a separate lane.
+#   1 reuse: FW-9's host plus the latch; no loop, so a separate lane.
 #   2 no idle waits: explicit-UT WarpToUT legs.
 #   3 minimal dwells: the last leg ends 52 s after the impact (the watch-end hold is a few
 #     real seconds; the hand-back on the pad and its terrain wait).
@@ -62,12 +65,12 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Blocked on a host: no committed fixture has a plain recording in replay scope (flight 2026-11-28_1741 INVALID ghost-not-resolvable). Far watch on a plain (not looped) playback on refly-a-recorded: a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Never flown (tag pending-flight)."
+description = "Far watch on a plain (not looped) playback on refly-a-recorded-replay-scope (refly-a-recorded plus the replay-scope latch on the pod tip; the first flight on refly-a-recorded was INVALID ghost-not-resolvable): a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Never flown (tag pending-flight)."
 instanceProfile = "stock-minimal"
 tags = ["FW-15", "far-watch", "watch-mode", "warp", "kerbin", "pending-flight"]
 
 [fixture]
-saveTemplate       = "fixtures/saves/refly-a-recorded"
+saveTemplate       = "fixtures/saves/refly-a-recorded-replay-scope"
 injectedRecordings = "none"
 craft              = []
 
@@ -99,6 +102,7 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
+  "\\[PlaybackScope\\] Replay scope installed from the save \\(load Cold\\): inScope=1 ",
   "farwatch start index=[0-9]+ mode=follow via=seam tree=",
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",

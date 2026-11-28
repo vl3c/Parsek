@@ -1304,6 +1304,21 @@ Two further things a future re-harvest must not lose, both asserted by the build
   defect shape is gone and the note above applies. The twin `refly-autopilot-recorded`
   reads `WARN=0`, which is the same pair stated in analyzer terms.
 
+### refly-a-recorded-replay-scope (GAME Mode = SANDBOX, derived from refly-a-recorded)
+
+`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/`, the loadmeta and every
+other line of `persistent.sfs`) plus one child node appended to the ParsekScenario node,
+after `RECORDING_SUPERSEDES`: `PLAYBACK_REPLAY_SCOPE { inScope = 8da7c2c2a6d84505b4bc121fdb9f528f }`,
+the replay-scope latch a save written while the Kerbal X pod tip replays carries
+(`PlaybackScopeTracker.SaveInto`). A plain (not looped) committed recording draws a ghost only
+in replay scope (BUG-B); the source loads at UT 700, past the pod tip's start 191.04, with no
+latch, so its pod tip never draws there (FW-15's first flight `2026-11-28_1741`, INVALID
+`ghost-not-resolvable`). A Cold load installs the latch (`Replay scope installed from the save
+(load Cold): inScope=1`) and the pod tip plays from UT 700 with no loop; every other recording
+stays historical as in the source. Built and drift-gated by
+`harness/tools/build_refly_a_recorded_replay_scope.py` (`--check`) and
+`harness/lib/test_refly_a_recorded_replay_scope.py`. Host of `FW-15-far-watch-ghost-ends-no-loop`.
+
 ### refly-autopilot-recorded (GAME Mode = SANDBOX, 2 real vessels + asteroids)
 
 `refly-a-recorded`'s FIXED-BEHAVIOUR TWIN, landed 2026-09-09. Produced by
