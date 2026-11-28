@@ -150,36 +150,6 @@ What: `missing-fx` 8 on `RCSBlock.v2`, `RCSblock.01.small`, `restock-rcs-block-m
 
 Fix: drawn real systems pair first (design E.4, "Drawn systems pair first"). Cells with the real shape, and with 1, 4 and 8 drawn systems really missing. The four cases keep their RCS fails (GHOST-RCS-FX-STOCK-RULES, RCS-PER-NOZZLE-RECORDING).
 
-## GHOST-RCS-FX-STOCK-RULES: a ghost's RCS puffs still follow the old linear power rule, not stock's effect curves [FOUND 2026-11-24 while triaging PP-7 / PP-8 / PP-9 `2026-11-24_0735` (`parity-noise`); OPEN, branch `ghost-fx-8`; low (visual only)]
-
-What: GHOST-ENGINE-FX-STOCK-RULES gave engine effects stock's own curves; RCS kept the S1 rule: particle rate and velocity times the recorded power, floored at 0.2 (`GhostPlaybackLogic.SetRcsEmissionWithOutcome` -> `ComputeFxMagnitudeRatio`), and the EFFECTS curves are never read (`[FxFingerprint] ... kind=rcs ... curves=em0/sp0`). Stock (`ModuleRCS` -> `UpdatePowerFX(running, i, clamp(force / thrusterPower, 0.1, 1))` -> `ModelMultiParticleFX`) scales the rate by the node's `emission` curve and the velocity by its `speed` curve: ReStock's blocks author `speed 0 -> 0.8, 1 -> 1`, so a nozzle at half force keeps about 0.9 of its speed.
-
-Seen: where the mean power is not the question at all. The triple-angled blocks fire all three nozzles at 0.50 / 0.50 / 0.71, the recorded 0.569 is their mean (ratio 1.000), and the ghost's systems read speed 2.85 of 5.00 (its inventory's `size=0.57 speed=2.85`). PP-9 `restock-rcs-block-triple-angled-mini-1` side-a origin -34 / -36 px (event / start), `restock-rcs-block-triple-angled-1` bottom offset 0.276; PP-8 `...-triple-angled-mini-1` side-b origin -36 / -30, direction 17.4 deg. Every single-nozzle block and linear port at power 1.0 is within its lines. The same rule sits inside the 19 other failing RCS cases (PP-7 2, PP-8 4, PP-9 13), beside R4's mean power, so none of them reads as a known difference until this is fixed (coordinator, 2026-11-24).
-
-Fix (not started here): give the RCS infos the engine effects' stock rule, at the recorded power. Note that stock's own curve draws nothing below a force of 0.1, so a block at mean power under it needs a decision with RCS-PER-NOZZLE-RECORDING.
-
-## GHOST-JET-THROTTLE-CLIP: a jet's variable nozzle never moves on its ghost [FOUND 2026-11-24 while triaging PP-5 / PP-10 (`parity-noise`); OPEN, branch `ghost-fx-8`; low to medium (visible on every Panther and Whiplash)]
-
-What: `FXModuleAnimateThrottle` plays `TurboRamJetNozzle` (Whiplash) and `TurboJetNozzleDry` / `TurboJetNozzleWet` (Panther), clips that move the nozzle petals, at the engine's throttle (decompiled). A ghost builds a throttle clip only for its colours: `ApplyAnimationRestStates` skips a clip that moves any transform (GHOST-ANIMATION-REST-STATE, closed) and the pose sampling never reads one. The petals stay at rest.
-
-Seen on both installs, both routes alike (PP-5 `2026-11-24_0628` pp5fx, PP-10 `_0758`): `turboJet` dry full side-a / side-b shape blob 1971 / 1973 px, bottom colour 12986; dry 30 % 625 / 627; wet 30 % 310 / 313; `turboFanEngine` 30 % 763 / 746. Earlier notes of it: PARTPARITY-FX-AIR-FIRST-READINGS-2026-11-23, Body.
-
-Fix (not started here): drive the clip's transforms from the recorded power at the module's response, as the heat clip's colours are.
-
-## GHOST-GOLIATH-FAN-STATIC: the Goliath's fan does not turn on its ghost [FOUND 2026-11-24 while triaging PP-5 / PP-10 (`parity-noise`); OPEN, branch `ghost-fx-8`; low (visual only)]
-
-What: `turboFanSize2`'s `FXModuleAnimateThrottle` plays `TF2FanSpin` with `animWrapMode = 2` (loop). Same cause as GHOST-JET-THROTTLE-CLIP: the ghost never plays it, so `FanCone` and `FanBlades` stand at rest on both routes (structure: rotation 21.5 deg off in PP-5 `2026-11-24_0628`). Top view colour 405 px (PP-5 full), 10654 (PP-5 30 %), 10457 and 470 (PP-10): the size is the real fan's phase at that moment.
-
-Fix (not started here): spin it at the module's rate. A still frame cannot judge the phase afterwards (PARTPARITY-SPIN-PHASE), so the case then needs the spin rate or an accepted entry.
-
-## GHOST-NOZZLE-GLOW-EVENT-RAMP: the Caravel's bell is hot at once on the real part and ramps on its ghost [FOUND 2026-11-24 while triaging PP-9 `2026-11-24_0735` (`parity-noise`); OPEN, branch `ghost-fx-8`; low (visual only, ReStock+)]
-
-What: `restock-engine-caravel-1` at full, event route `color-blob-px` bottom 3113, side-a 198; start route 4, so the real bell already stands at the hot end while the event ghost plays `heatColor`'s 0.025 /s ramp. `ghost-fx-8` (cfg and decompile): it is the one part of ReStock and ReStock+ whose `heatColor` `ModuleColorChanger` stands BEFORE its `FXModuleThrottleEffects`, and the setter writes in its `Update`, so stock's setter overwrites the ramp every frame; the ghost assumes the ramp writes last. Named before in GHOST-RESTOCK-NOZZLE-GLOW (48958 -> 2951 px).
-
-Not this: `MassiveBooster` at full, event bottom 466 px on PP-8 and PP-9, start 0. Both its ramps are done; the ghost holds the last recorded throttle 0.96 (the log's last `EngineThrottle`) where the real engine is at 0.99. That is ENGINE-THROTTLE-EVENT-STEP (PR #2821).
-
-Fix (not started here): the writer order of the part's modules decides which level shows.
-
 ## ~~GHOST-RCS-FX-STOCK-RULES~~: a ghost's RCS puffs follow the old linear power rule, not stock's effect curves [FOUND 2026-11-24 while triaging PP-7 / PP-8 / PP-9 `2026-11-24_0735` (`parity-noise`); FIXED 2026-11-24, branch `ghost-fx-8` (1.0.4), flown `2026-11-26_1829` / `_1834`; low (visual only)]
 
 What: GHOST-ENGINE-FX-STOCK-RULES gave engine effects stock's own curves; RCS kept the S1 rule: particle rate and velocity times the recorded power, floored at 0.2 (`GhostPlaybackLogic.SetRcsEmissionWithOutcome` -> `ComputeFxMagnitudeRatio`). The scan looked for the EFFECTS curves as sub-nodes, which a stock node writes as values, so they were never read (`curves=em0/sp0`). PP-9 `restock-rcs-block-triple-angled-1` (all three nozzles firing, recorded 0.569, ratio 1.000): particle speed real 6.78, ghost 4.08 (0.569 x 7).
