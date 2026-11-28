@@ -137,9 +137,6 @@ namespace Parsek.TestCommands
         /// <summary>The custom explosion of a vessel of L metres: <c>custom-l&lt;L&gt;</c>.</summary>
         internal const string StateCustomExplosionPrefix = "custom-l";
 
-        /// <summary>The part puff fallback against the prefab of the part's potential.</summary>
-        internal const string StatePuff = "puff";
-
         internal const string StateDecouple = "decouple";
         internal const string StateJointBreak = "joint-break";
         internal const string StateDustLow = "dust-low";
@@ -149,7 +146,7 @@ namespace Parsek.TestCommands
         /// <summary>Every fixed P9 state word, in canonical order; the stack and custom words are
         /// <see cref="VesselExplodeState"/> and <see cref="CustomExplosionState"/>.</summary>
         internal static readonly string[] BuiltStates =
-            { StateExplode, StatePuff, StateDecouple, StateJointBreak, StateDustLow, StateDustHigh, StateDustWater };
+            { StateExplode, StateDecouple, StateJointBreak, StateDustLow, StateDustHigh, StateDustWater };
 
         internal static string VesselExplodeState(int parts) => StateVesselExplodePrefix + parts.ToString(Ic);
 
@@ -271,7 +268,6 @@ namespace Parsek.TestCommands
         internal static readonly string[] JointBreakParts = { "fuelTank", "trussPiece1x" };
 
         internal const string StandInCustom = "custom";
-        internal const string StandInPuff = "puff";
 
         /// <summary>Parsek's end-explosion power for a vessel of this length.</summary>
         internal static double TerminalExplosionPower(double lengthM)
@@ -298,6 +294,16 @@ namespace Parsek.TestCommands
 
         /// <summary>Trials per case: the four slots of one wave, each fires one trial.</summary>
         internal const int BurstTrials = 4;
+
+        /// <summary>
+        /// Trials of <c>ctl-burst-real-vs-real</c>: twice <see cref="BurstTrials"/>, so each of its
+        /// two real sides (the even trials against the odd ones) averages as many independent
+        /// blasts as a real case's side. With four trials each side held two, and a fuel tank's
+        /// first fire core lands about 0.2 of the part's box apart from blast to blast, so two-blast
+        /// means wander over the centroid line: flight <c>2026-11-28_1922</c> read the control's centroid offset 0.32 to 0.35 (over the
+        /// 0.3 line) while every real explosion case, four blasts a side, read 0.04 to 0.24.
+        /// </summary>
+        internal const int BurstRealVsRealTrials = 2 * BurstTrials;
 
         /// <summary>Each trial's slot pair from the next one.</summary>
         internal const double BurstTrialSpacingM = 40.0;
@@ -362,6 +368,17 @@ namespace Parsek.TestCommands
         /// <c>ParsekLaunchDust</c>; the engine's plume stays in flame / smoke, unjudged here.</summary>
         internal const string LayerDust = "dust";
 
+        /// <summary>
+        /// Whether a layer's sample is a matte composed from a render over black and one over white
+        /// (<see cref="PartParityMetrics.ComposeMatte"/>), not one render over black. Every layer
+        /// but flame: <see cref="SampleCovered"/> reads a flame sample by its colour and every
+        /// other by its alpha byte, and a particle shader leaves the render target's alpha at the
+        /// clear's 0, so a dust or smoke layer rendered once over black covers no pixel at all
+        /// (the 2026-11-28 P9 flights: the stock and ghost dust rows empty on all 117 dust cases
+        /// while the warm-up's colour count saw the stock cloud).
+        /// </summary>
+        internal static bool LayerIsMatted(string layer) => !string.Equals(layer, LayerFlame, StringComparison.Ordinal);
+
         /// <summary>A burst case's layers: the explosion's additive fire and its smoke (<see cref="ClassifyFxRenderer"/>).</summary>
         internal static readonly string[] BurstLayers = { LayerFlame, LayerSmoke };
 
@@ -416,7 +433,10 @@ namespace Parsek.TestCommands
         internal const double BurstRadiusFailMax = 1.4;
         internal const double BurstRadiusWarnMin = 0.85;
         internal const double BurstRadiusWarnMax = 1.18;
-        internal const double BurstCentroidOffsetFail = 0.3;
+        // 0.5, not 0.3: a real blast against itself (ctl-burst-real-vs-real, four trials a side)
+        // reads up to 0.32 and real fuel tank cases up to 0.41 (P9-burst-dust 2026-11-28_2044),
+        // while a 3 m shift (ctl-burst-shift) still reads 1.60, three times the line.
+        internal const double BurstCentroidOffsetFail = 0.5;
         internal const double BurstCentroidOffsetWarn = 0.15;
 
         /// <summary>The schedule's position match (rig): a blast more than this from its
@@ -544,7 +564,10 @@ namespace Parsek.TestCommands
                         o.ExplosionPotential = stack.ExplosionPotential;
                     });
 
-            // stand-ins: the custom explosion (no part), then the puff on each bucket's part.
+            // stand-ins: the custom explosion (no part). The part puff stand-in is retired: no
+            // product path draws SpawnPartPuffFx any more (the destroyed-part fallback is
+            // SpawnFallbackExplosionFx, which these cases already photograph at the prefab indices
+            // 0, 1, 3, 4 and 6; a decouple plays the decoupler's own FX group).
             var custom = new PartParityBurstPart { BaseKey = new PartParityCaseKey { Part = BurstCustomPart } };
             foreach (double l in CustomExplosionLengthsM)
                 AddBurst(r, custom, FamilyBurstCustom, CustomExplosionState(l), o =>
@@ -552,12 +575,6 @@ namespace Parsek.TestCommands
                     o.StandIn = StandInCustom;
                     o.StandInLengthM = l;
                     o.ExplosionPotential = TerminalExplosionPower(l);
-                });
-            foreach (KeyValuePair<double, PartParityBurstPart> b in buckets)
-                AddBurst(r, b.Value, FamilyBurstCustom, StatePuff, o =>
-                {
-                    o.StandIn = StandInPuff;
-                    o.ExplosionPotential = b.Key;
                 });
 
             // decouplers, then the plain joint breaks.
@@ -752,7 +769,7 @@ namespace Parsek.TestCommands
             switch (controlId)
             {
                 case TestCommandPartParitySweep.ControlBurstEmpty: return burst + ", a burst wave with nothing triggered";
-                case TestCommandPartParitySweep.ControlBurstRealVsReal: return burst + ", real trials 1 and 3 against 2 and 4";
+                case TestCommandPartParitySweep.ControlBurstRealVsReal: return burst + ", eight real trials, the odd-numbered four against the even-numbered four";
                 case TestCommandPartParitySweep.ControlBurstOff: return burst + ", intact ghost vs one whose event is dropped";
                 case TestCommandPartParitySweep.ControlBurstLate: return burst + ", intact ghost vs one triggered 0.5 s late";
                 case TestCommandPartParitySweep.ControlBurstPower: return burst + ", intact ghost vs one exploded one prefab index lower";

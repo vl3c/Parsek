@@ -125,22 +125,67 @@ namespace Parsek.TestCommands
 
         /// <summary>A trial's real slot, metres north of the band centre: four slots
         /// <see cref="PartParityFxRules.BurstTrialSpacingM"/> apart, centred.</summary>
-        internal static double TrialNorthOffsetM(int trial)
-            => (trial - (PartParityFxRules.BurstTrials - 1) / 2.0) * PartParityFxRules.BurstTrialSpacingM;
+        internal static double TrialNorthOffsetM(int trial) => TrialNorthOffsetM(trial, PartParityFxRules.BurstTrials);
+
+        /// <summary>A trial's real slot of a case of <paramref name="trials"/> trials, metres north
+        /// of the band centre: the slots <see cref="PartParityFxRules.BurstTrialSpacingM"/> apart, centred.</summary>
+        internal static double TrialNorthOffsetM(int trial, int trials)
+            => (trial - (Math.Max(1, trials) - 1) / 2.0) * PartParityFxRules.BurstTrialSpacingM;
+
+        /// <summary>The trials of a burst case: <see cref="PartParityFxRules.BurstRealVsRealTrials"/>
+        /// for <c>ctl-burst-real-vs-real</c> (each of its sides averages as many blasts as a real
+        /// case's side), <see cref="PartParityFxRules.BurstTrials"/> for every other case and control.</summary>
+        internal static int BurstTrialCount(string control)
+            => control == TestCommandPartParitySweep.ControlBurstRealVsReal
+                ? PartParityFxRules.BurstRealVsRealTrials : PartParityFxRules.BurstTrials;
 
         /// <summary>The burst tile: the run's tile, at most <see cref="BurstMaxTilePx"/>.</summary>
         internal static int BurstTilePx(int runTile) => Math.Max(16, Math.Min(runTile, BurstMaxTilePx));
 
-        /// <summary>The ortho half-height of a burst view.</summary>
+        /// <summary>The ortho half-height of a burst view for an explosion (an FXMonger blast or a
+        /// stand-in fireball, metres to tens of metres across).</summary>
         internal static double BurstOrthoM(string view)
             => view == PartParityFxRules.ViewBurstFar ? BurstFarOrthoM : BurstNearOrthoM;
+
+        /// <summary>A decouple case's near-view half-height floor, metres. The decoupler's gas
+        /// burst (<c>fx_gasBurst_white</c>) is a cloud about a metre across: X0's U3 cell saw 189 to
+        /// 433 px a bin at 21 px a metre (6 m half-height, 256 px tile), while the explosion
+        /// framing (15 m at the 128 px burst tile, 4.3 px a metre) left 12 to 26 px, a few rings no
+        /// measure can read. 3 m at 128 px gives the U3 density back.</summary>
+        internal const double BurstDecoupleNearOrthoMinM = 3.0;
+
+        /// <summary>A decouple case's near-view half-height per metre of the decoupler's size, so a
+        /// 5 m decoupler's bigger burst stays in the frame.</summary>
+        internal const double BurstDecoupleNearOrthoPerSizeM = 1.2;
+
+        /// <summary>A decouple case's far view against its near view.</summary>
+        internal const double BurstDecoupleFarOverNear = 3.0;
+
+        /// <summary>The ortho half-height of a burst view for a case of <paramref name="family"/>
+        /// whose source part is <paramref name="sizeM"/> across: the decouple family frames its
+        /// gas burst (<see cref="BurstDecoupleNearOrthoMinM"/>), every other family the explosion
+        /// framing of <see cref="BurstOrthoM(string)"/>.</summary>
+        internal static double BurstOrthoM(string view, string family, double sizeM)
+        {
+            if (family != PartParityFxRules.FamilyDecouple) return BurstOrthoM(view);
+            double size = double.IsNaN(sizeM) || sizeM <= 0.0 ? 0.0 : sizeM;
+            double near = Math.Max(BurstDecoupleNearOrthoMinM, BurstDecoupleNearOrthoPerSizeM * size);
+            return view == PartParityFxRules.ViewBurstFar ? BurstDecoupleFarOverNear * near : near;
+        }
 
         /// <summary>A length in metres in a view's pixels; null for a senseless input.</summary>
         internal static double? MetresToPx(double metres, double orthoM, int tile)
             => double.IsNaN(metres) || metres <= 0.0 || orthoM <= 0.0 || tile <= 0 ? (double?)null : metres * tile / (2.0 * orthoM);
 
         /// <summary>The trial a capture frame samples (one trial per frame, round robin).</summary>
-        internal static int TrialOfFrame(int frame) => ((frame % PartParityFxRules.BurstTrials) + PartParityFxRules.BurstTrials) % PartParityFxRules.BurstTrials;
+        internal static int TrialOfFrame(int frame) => TrialOfFrame(frame, PartParityFxRules.BurstTrials);
+
+        /// <summary>The trial a capture frame samples of a case of <paramref name="trials"/> trials.</summary>
+        internal static int TrialOfFrame(int frame, int trials)
+        {
+            int n = Math.Max(1, trials);
+            return ((frame % n) + n) % n;
+        }
 
         /// <summary>A new effect's tag radius: <see cref="PartParityFxRules.BurstTagRadiusM"/> plus
         /// half the source's extent (a stack's blasts merge anywhere along it).</summary>
@@ -175,6 +220,21 @@ namespace Parsek.TestCommands
 
         private static double Dot(double[] a, double x, double y, double z) => a[0] * x + a[1] * y + a[2] * z;
 
+        /// <summary>
+        /// The one place a burst case counts a tagged effect: <paramref name="obj"/> counts once for
+        /// its side, the first time it enters that side's set, whichever pass put it there (the
+        /// FXMonger pass, the transient-record pass, a stand-in the ghost trigger spawned itself, a
+        /// decoupler emitter the real trigger read). A stand-in added straight to the set and then
+        /// seen again by the record pass used to be counted by neither, so a ghost that drew read
+        /// <c>ghostTagged=0</c>. Returns whether it counted.
+        /// </summary>
+        internal static bool TagOnce<T>(HashSet<T> side, T obj, ref int count) where T : class
+        {
+            if (side == null || obj == null || !side.Add(obj)) return false;
+            count++;
+            return true;
+        }
+
         /// <summary>An effect object's structure key: its name with Unity's <c>(Clone)</c> suffixes cut.</summary>
         internal static string StripClone(string name)
         {
@@ -200,8 +260,9 @@ namespace Parsek.TestCommands
         internal static bool IsRealVsReal(string control)
             => control == TestCommandPartParitySweep.ControlBurstRealVsReal || control == TestCommandPartParitySweep.ControlDustRealVsReal;
 
-        /// <summary><c>ctl-burst-real-vs-real</c>: trials 1 and 3 (0, 2) are the real side, 2 and 4
-        /// the ghost side; each renumbered within its side.</summary>
+        /// <summary><c>ctl-burst-real-vs-real</c>: the even 0-based trials are the real side, the odd
+        /// ones the ghost side, each renumbered within its side (of
+        /// <see cref="PartParityFxRules.BurstRealVsRealTrials"/> trials, four a side).</summary>
         internal static void RealVsRealTrial(int trial, out bool realSide, out int number)
         {
             realSide = trial % 2 == 0;

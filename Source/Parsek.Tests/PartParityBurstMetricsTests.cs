@@ -22,7 +22,7 @@ namespace Parsek.Tests
         private static string RepoRoot() => SyntheticRecordingTests.ResolveProjectRoot();
 
         private static PartParityBurstViewResult Measure(FxBurst real, FxBurst ghost, string layer = PartParityFxRules.LayerFlame,
-            double diameterPx = 8.0)
+            double diameterPx = 4.0)
             => PartParityBurstViewResult.Measure(PartParityFxRules.ViewBurstSide, layer, real.Source(diameterPx),
                 real.Accumulate(layer), ghost.Accumulate(layer));
 
@@ -176,7 +176,7 @@ namespace Parsek.Tests
             var real = new FxBurst();
             PartParityBurstViewResult r = Measure(real, Ghost(real, g => g.Dx = 3.0));
             Assert.Equal(new[] { "centroid-offset" }, r.FailingMeasures());
-            Assert.InRange(r.Compare.CentroidOffset.Value, 0.33, 0.42);
+            Assert.InRange(r.Compare.CentroidOffset.Value, 0.66, 0.84);
             Assert.Equal("ok", Level("peak-area", r.Compare.PeakAreaRatio));
             Assert.NotEqual("fail", Level("radius", r.Compare.RadiusRatio));
             Assert.Equal(0.0, r.Compare.OnsetDeltaBins);

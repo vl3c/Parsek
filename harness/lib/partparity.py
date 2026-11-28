@@ -566,6 +566,8 @@ FX_SAMPLES = 16
 FX_MAX_SAMPLES = 255
 FX_CORE_FRACTION = 0.5
 FX_ALPHA_COVERED = 128
+# The dust layer's matte line (PartParityFxRules.DustAlphaCovered): stock's dust is a faint haze.
+FX_DUST_ALPHA_COVERED = 16
 FX_FLAME_VALUE_MIN = 16
 FX_SATURATED_VALUE = 255
 FX_HUE_BINS = 12
@@ -612,9 +614,12 @@ def fx_is_core(k: int, n: int) -> bool:
 
 
 def fx_sample_covered(layer: str, r: int, g: int, b: int, a: int) -> bool:
-    """PartParityFxRules.SampleCovered: a flame sample by its max channel, a smoke one by alpha."""
+    """PartParityFxRules.SampleCovered: a flame sample by its max channel, a dust one by alpha
+    at the dust line, a smoke one by alpha."""
     if layer == "flame":
         return max(r, g, b) >= FX_FLAME_VALUE_MIN
+    if layer == "dust":
+        return a >= FX_DUST_ALPHA_COVERED
     return a >= FX_ALPHA_COVERED
 
 
@@ -652,7 +657,7 @@ FX_KNOWN_ARG_WORDS: Tuple[str, ...] = FX_ARG_KNOWN_WORDS + FX_BURST_ARG_WORDS + 
 
 # State words; a stack is vessel-explode-x<n>, a custom explosion custom-l<L>.
 BUILT_STATES: Tuple[str, ...] = (
-    "explode", "puff", "decouple", "joint-break", "dust-low", "dust-high", "dust-water",
+    "explode", "decouple", "joint-break", "dust-low", "dust-high", "dust-water",
 )
 STATE_VESSEL_EXPLODE_PREFIX = "vessel-explode-x"
 STATE_CUSTOM_EXPLOSION_PREFIX = "custom-l"
@@ -690,13 +695,14 @@ TERMINAL_EXPLOSION_LENGTH_DIVISOR_M = 20.0
 BURST_CUSTOM_PART = "parsek.customExplosion"
 JOINT_BREAK_PARTS: Tuple[str, ...] = ("fuelTank", "trussPiece1x")
 STAND_IN_CUSTOM = "custom"
-STAND_IN_PUFF = "puff"
 
 # The burst window, bins and trials (G.2.1).
 BURST_WINDOW_S = 4.0
 DECOUPLE_BURST_WINDOW_S = 2.0
 BURST_BIN_S = 0.25
 BURST_TRIALS = 4
+# PartParityFxRules.BurstRealVsRealTrials: ctl-burst-real-vs-real's trials, four a side.
+BURST_REAL_VS_REAL_TRIALS = 2 * BURST_TRIALS
 BURST_TRIAL_SPACING_M = 40.0
 BURST_GHOST_SEPARATION_M = 20.0
 FXMONGER_MERGE_DISTANCE_M = 10.0
@@ -731,7 +737,7 @@ BURST_THRESHOLDS: Dict[str, float] = {
     "burstRadiusPercentile": 0.95,
     "burstRadiusFailMin": 0.7, "burstRadiusFailMax": 1.4,
     "burstRadiusWarnMin": 0.85, "burstRadiusWarnMax": 1.18,
-    "burstCentroidOffsetFail": 0.3, "burstCentroidOffsetWarn": 0.15,
+    "burstCentroidOffsetFail": 0.5, "burstCentroidOffsetWarn": 0.15,
     "burstSchedulePositionToleranceM": 1.0, "burstSchedulePowerEpsilon": 0.0001,
 }
 LEVEL_OK = "ok"
@@ -823,6 +829,12 @@ def burst_bin_index(t: float, window_s: float) -> int:
         return -1
     b = int(math.floor(t / BURST_BIN_S))
     return b if b < bins else -1
+
+
+def burst_trial_count(case_id: Optional[str]) -> int:
+    """PartParityBurstPlan.BurstTrialCount: BURST_REAL_VS_REAL_TRIALS for ctl-burst-real-vs-real,
+    BURST_TRIALS for every other burst case and control."""
+    return BURST_REAL_VS_REAL_TRIALS if case_id == "ctl-burst-real-vs-real" else BURST_TRIALS
 
 
 def is_even_trial(trial: int) -> bool:
@@ -6899,6 +6911,30 @@ def burst_centroid_offset(real_centroid: Any, ghost_centroid: Any, source: Any) 
     return math.sqrt(dx * dx + dy * dy) / d
 
 
+def burst_first_core_bin(side: Dict[str, Any]) -> Optional[int]:
+    """PartParityBurstMetrics.FirstCoreBin: a side's first bin with a core pixel, or None."""
+    for b, m in enumerate(side.get("bins") or []):
+        if isinstance(m, dict) and (m.get("corePx") or 0) > 0:
+            return b
+    return None
+
+
+def burst_radius_ratio(real_peak: Any, ghost_at_real_peak: Any) -> Optional[float]:
+    """PartParityBurstMetrics.RadiusRatio: ghost over real at the real peak bin; None without
+    a real radius; 0 when the ghost draws no envelope pixel in that bin (a fire already out is
+    smaller there, not unmeasured); None for a ghost envelope with no radius. burst_compare
+    asks it only for a ghost that draws somewhere in the window."""
+    if not isinstance(real_peak, dict) or not isinstance(ghost_at_real_peak, dict):
+        return None
+    rr = _num(real_peak.get("radiusPx"))
+    if rr is None or not rr > 0:
+        return None
+    if ghost_at_real_peak.get("envelopePx") == 0:
+        return 0.0
+    gr = _num(ghost_at_real_peak.get("radiusPx"))
+    return gr / rr if gr is not None else None
+
+
 def burst_compare(real: Dict[str, Any], ghost: Dict[str, Any], source: Any,
                   layer: str) -> Dict[str, Any]:
     """PartParityBurstMetrics.Compare: every BURST_COMPARE_KEYS key, ghost minus real."""
@@ -6913,21 +6949,30 @@ def burst_compare(real: Dict[str, Any], ghost: Dict[str, Any], source: Any,
     if real["peakCorePx"] > 0:
         c["peakAreaRatio"] = ghost["peakCorePx"] / real["peakCorePx"]
     p = real["peakBin"]
-    if p is not None:
-        r, g = real["bins"][p], ghost["bins"][p]
+    if p is not None and ghost["onsetBin"] is not None:
+        c["radiusRatio"] = burst_radius_ratio(real["bins"][p], ghost["bins"][p])
+    # The centroid at each side's own first core bin: where the blast was placed.
+    rf, gf = burst_first_core_bin(real), burst_first_core_bin(ghost)
+    if rf is not None and gf is not None:
+        r, g = real["bins"][rf], ghost["bins"][gf]
+        c["centroidOffset"] = burst_centroid_offset(r.get("coreCentroid"), g.get("coreCentroid"), source)
+    # Colour and brightness at each side's own peak bin, the means over onset-paired bins.
+    if real["peakBin"] is not None and ghost["peakBin"] is not None:
+        r, g = real["bins"][real["peakBin"]], ghost["bins"][ghost["peakBin"]]
         if isinstance(r, dict) and isinstance(g, dict):
-            rr, gr = _num(r.get("radiusPx")), _num(g.get("radiusPx"))
-            if rr is not None and gr is not None and rr > 0:
-                c["radiusRatio"] = gr / rr
-            c["centroidOffset"] = burst_centroid_offset(r.get("coreCentroid"), g.get("coreCentroid"), source)
             c["chromaDistance"] = _burst_chroma(r.get("chromaticity"), g.get("chromaticity"))
             c["hueL1"] = _burst_hue_l1(r.get("hueHistogram"), g.get("hueHistogram"))
             rl, gl = _num(r.get("luminance")), _num(g.get("luminance"))
             if rl is not None and gl is not None and rl > 0:
                 c["brightnessRatio"] = gl / rl
+    shift = int(c["onsetDeltaBins"]) if c["onsetDeltaBins"] is not None else 0
     chroma = hue = 0.0
     nc = nh = 0
-    for r, g in zip(real["bins"], ghost["bins"]):
+    for b, r in enumerate(real["bins"]):
+        gb = b + shift
+        if gb < 0 or gb >= len(ghost["bins"]):
+            continue
+        g = ghost["bins"][gb]
         if not isinstance(r, dict) or not isinstance(g, dict):
             continue
         d = _burst_chroma(r.get("chromaticity"), g.get("chromaticity"))
@@ -7123,11 +7168,11 @@ def recompute_burst_case(sidecar: Dict, atlas: Tuple[int, int, int, bytes]) -> L
 
 # The one route of a P9 rig case (G.4: a recording that starts after a burst replays none).
 P9_ROUTE = ROUTE_EVENT
-STATE_BUILT_EXPLODE, STATE_BUILT_PUFF, STATE_BUILT_DECOUPLE, STATE_BUILT_JOINT_BREAK = BUILT_STATES[:4]
+STATE_BUILT_EXPLODE, STATE_BUILT_DECOUPLE, STATE_BUILT_JOINT_BREAK = BUILT_STATES[:3]
 # The families whose real side is FXMonger's (a schedule of blasts on the real side).
 BURST_FXMONGER_FAMILIES: Tuple[str, ...] = ("explode", "vessel-explode", "burst-custom")
-# The stand-ins' schedule is reported, never judged: the ghost draws a Parsek fireball or puff,
-# never an FXMonger blast, so its count always differs from the prefab it stands in for.
+# The stand-ins' schedule is reported, never judged: the ghost draws a kept copy of stock's
+# explosion (or Parsek's hand-built one), never an FXMonger blast, so its count always differs from the prefab it stands in for.
 BURST_SCHEDULE_REPORTED_FAMILIES: Tuple[str, ...] = ("burst-custom",)
 # The states whose stock side is meant to draw nothing (G.2: a plain joint break).
 BURST_DRAWS_NOTHING_STATES: Tuple[str, ...] = (STATE_BUILT_JOINT_BREAK,)
@@ -7185,7 +7230,7 @@ def built_family_for_state(state: Any) -> Optional[str]:
         return "explode"
     if word.startswith(STATE_VESSEL_EXPLODE_PREFIX):
         return "vessel-explode"
-    if word == STATE_BUILT_PUFF or word.startswith(STATE_CUSTOM_EXPLOSION_PREFIX):
+    if word.startswith(STATE_CUSTOM_EXPLOSION_PREFIX):
         return "burst-custom"
     if word in (STATE_BUILT_DECOUPLE, STATE_BUILT_JOINT_BREAK):
         return "decouple"
@@ -7842,11 +7887,12 @@ def burst_block_problems(sidecar: Optional[Dict], control: bool = False) -> List
         problems.append("burst.family=%s" % family)
     window = burst_window_for(family)
     bins = burst_bin_count(window)
+    trials = burst_trial_count(_d(sidecar).get("caseId"))
     if (_num(burst["windowS"]) != window or _num(burst["binS"]) != BURST_BIN_S
-            or burst["bins"] != bins or type(burst["bins"]) is not int or burst["trials"] != BURST_TRIALS):
+            or burst["bins"] != bins or type(burst["bins"]) is not int or burst["trials"] != trials):
         problems.append("burst windowS=%s binS=%s bins=%s trials=%s (the %s family plans %s, %s, %d, %d)"
                         % (burst["windowS"], burst["binS"], burst["bins"], burst["trials"], family,
-                           window, BURST_BIN_S, bins, BURST_TRIALS))
+                           window, BURST_BIN_S, bins, trials))
     samples = burst["samples"]
     for side in BURST_SIDE_KEYS:
         n_of = _d(samples).get(side)

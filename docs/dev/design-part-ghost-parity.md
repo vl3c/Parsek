@@ -3700,7 +3700,7 @@ already.
 | 1 | Vessel end explosion (flight) | `GhostPlaybackEngine.PlayDestroyedExplosion` (`SpawnDestroy.cs`) -> `GhostPlaybackLogic.TryTriggerStockExplosionFxOrCustom` -> stock `FXMonger.Explode(null, pos, power)` | a recording with a Destroyed ending reaches its end, at the clearance-checked anchor (`TryResolveExplosionAnchorPosition`); `power = Clamp01(vesselLength / 20)` (`GhostAudioPresets.VesselLengthPowerDivisor`) | each part dies on its own impact: `Part.explode()` -> `FXMonger.Explode(part, part position, explosionPotential + speed term)`; blasts within 10 m (`minDistanceFromOtherBlasts`) merge (power summed, position power-weighted); `LateUpdate` instantiates `explosions[(int)(Clamp01(power) * (n - 1))]` with `up = FlightGlobals.upAxis` | the same prefab family, but one blast whose power comes from the ghost's length, where stock makes one blast per merged cluster of parts from their `explosionPotential` |
 | 2 | Destroyed part (flight) | `GhostPlaybackLogic.PlayPartDestroyedFxAtPart` (`PartEvents.cs`) -> `FXMonger.Explode` at the ghost part | a recorded `Destroyed` part event, when FXMonger is live and the pause menu is closed | `Part.explode()` as row 1 | `ResolvePartExplosionPower` (`PartEvents.cs:863`) takes the prefab's `explosionPotential` only; stock adds 0.12 or 0.25 keyed on the ACTIVE vessel's surface speed (`FlightGlobals.ship_srfSpeed`; the decompiled branch order is mangled) |
 | 3 | Custom explosion | `GhostVisualBuilder.SpawnExplosionFx` (`TransientFx.cs:380`): additive fireball (200 to 300 particles, sized by vessel length, gravity 0.15, noise) + alpha-blended smoke child, destroyed after 5 s | always in the Space Center scene (`ParsekKSC.cs:2245`: FXMonger lives in FLIGHT only); in flight when the pause menu is open or `FXMonger.Explode` failed | none in the Space Center (stock simulates no vessel there); the look to match is the FXMonger prefab of the same power | a hand-built fireball, never compared with the prefab it stands in for |
-| 4 | Part puff | `GhostVisualBuilder.SpawnPartPuffFx` (`TransientFx.cs:113`): alpha smoke burst + additive sparks, sized by the part's first renderer (`bounds.size.magnitude * 0.5`), destroyed after 3 s | (a) every recorded `Decoupled` event, on the joint CHILD (`ApplyDecoupledPartEvent`, `PartEvents.cs:636`; the recorder writes it for the child of any joint break, `FlightRecorder.RecordJointBreakDecoupledEvent`, `FlightRecorder.PartEvents.cs:475`); (b) a destroyed part when FXMonger is not live, failed, or the pause menu is open | (a) a decoupler that fires bursts its `decouple` FXGroup (`ModuleDecouplerBase.fxGroupName`, `FXGroup.Burst`): the legacy `fx_gasBurst_white` plus `sound_decoupler_fire`, on the decoupler part (30 parts on stock-minimal); any other joint break draws nothing; (b) the FXMonger prefab of row 2 | (a) smoke and sparks at the child where stock shows a white gas burst at the decoupler, and a puff on breaks stock draws nothing for; (b) a puff where stock shows an explosion |
+| 4 | Part puff (DELETED 2026-11-28, branch `p9-rig-capture`: Y2 and Y4 left it with no caller, so `SpawnPartPuffFx` / `SpawnPartPuffAtPart` and their smoke and spark builders were removed; the row records what it was) | `GhostVisualBuilder.SpawnPartPuffFx` (`TransientFx.cs:113`): alpha smoke burst + additive sparks, sized by the part's first renderer (`bounds.size.magnitude * 0.5`), destroyed after 3 s | (a) every recorded `Decoupled` event, on the joint CHILD (`ApplyDecoupledPartEvent`, `PartEvents.cs:636`; the recorder writes it for the child of any joint break, `FlightRecorder.RecordJointBreakDecoupledEvent`, `FlightRecorder.PartEvents.cs:475`); (b) a destroyed part when FXMonger is not live, failed, or the pause menu is open | (a) a decoupler that fires bursts its `decouple` FXGroup (`ModuleDecouplerBase.fxGroupName`, `FXGroup.Burst`): the legacy `fx_gasBurst_white` plus `sound_decoupler_fire`, on the decoupler part (30 parts on stock-minimal); any other joint break draws nothing; (b) the FXMonger prefab of row 2 | (a) smoke and sparks at the child where stock shows a white gas burst at the decoupler, and a puff on breaks stock draws nothing for; (b) a puff where stock shows an explosion |
 | 5 | Launch dust | `GhostVisualBuilder.TryBuildLaunchDust` (`TransientFx.cs:509`), driven by `GhostPlaybackEngine.UpdateLaunchDust` (`ReentryFx.cs:179`) | any engine lit and the ghost ROOT within 40 m above a ground altitude latched once from the first trajectory point with a finite `recordedGroundClearance`; intensity `min(1, sum of engine powers * (1 - agl / 40))`; one additive particle disc (radius 4 m) at the ghost root | `ModuleSurfaceFX` per engine (39 parts on stock-minimal, 53 on modded-compat and modded-restock): a raycast from the thrust transform along its forward, up to `maxDistance` (50 m default); `ScaledFX = thrust / maxThrust * fxMax * (1 - d / maxDistance)^falloff`; a `SurfaceFX` prefab (cloud and dust systems) at the HIT POINT on terrain, a water prefab (wake) over the ocean, and on a collider tagged `LaunchpadFX` no dust but the pad's own FX | see G.8: placement, plane, shader, surface type, ground reference |
 | 6 | Reentry fire | `GhostVisualBuilder.TryBuildReentryFx` (`HeatAndReentryFx.cs:582`): mesh-surface additive particles (world space, 0.1 to 0.35 s) + an additive shell redrawn 4 times behind the ghost with `Graphics.DrawMesh` | `ComputeReentryIntensity` (`HeatAndReentryFx.cs:1083`) above 0.02, from the ghost's surface speed, `body.GetDensity` at its altitude and Mach | `AerodynamicsFX`, from the ACTIVE vessel's conditions but drawn on whatever the camera sees near it (below): `FxScalar = min(1, (0.5 d' v^3.5 - p0) / (5 p0))`, `p0 = 8e6`, `d' = 0.0091 rho^0.5 + 0.09 rho^2` (faded toward 0 below rho 0.0015); colour and length blend from condensation (white) to plasma (orange) by `state = InverseLerp(2.5, 3.75, Mach)`; in air thinner than 0.25 kg/m3 the condensation share fades (`FxScalar *= Lerp(a, 1, state)`, `a = (rho - 0.0875) / 0.1625`, 0 below 0.0875), so there stock too is dark below Mach 2.5; drawn by `FXCamera`, a camera parented to the flight camera that re-renders what it sees with replacement shaders extruded along the active vessel's -velocity, so a staged booster or any other part in view near the camera wears the same fire, plus an `fxLight` lighting the vessel | the intensity curve is not stock's (G.8); no light |
 | 7 | Reentry glow | Layer A of the same build (`CollectReentryGlowMaterials`, `ReentryFx.cs` `DriveReentryLayers`): every non-heat-managed material's emissive pushed toward a hot colour above `ReentryLayerAThreshold` | the same intensity | blackbody glow of every hot part of ANY loaded vessel: `_TemperatureColor` from `PhysicsGlobals.GetBlackBodyRadiation(skinTemperature)` above about 798 K, per part, from its own heating history | intensity-driven and uniform over the ghost, where stock is per part and lags the heating |
@@ -3778,6 +3778,9 @@ vessel-scale crash, reentry or launch is a flight, not a part case.
 - Trials. N trials per case (default 4): the four slots of a wave fire one trial each in the same
   frame (each pair 40 m from the next), so one spawn, settle and teardown serves the case. Split
   halves are trials 1 and 3 against 2 and 4, independent draws, not alternate frames.
+  `ctl-burst-real-vs-real` flies 8 (`BurstRealVsRealTrials`, the same line, centred), so each of
+  its two real sides averages four blasts, as a real case's side does (G.7 "Burst and dust
+  controls", flight `_1922`).
 - Sampling. Every frame from t = 0 to the burst window (default 4 s; 2 s for a decouple burst), each
   view and layer rendered for each side (about 8 renders, 20 to 30 ms a frame, E.8), accumulated
   into time bins (default 0.25 s): a bin's tile is the E.4 tile over every frame of every trial
@@ -3882,9 +3885,9 @@ measures are radial around the source point, projected into the view.
 | peak time | bin of the largest envelope, ghost minus real | over 2 bins | 1 bin |
 | duration | last bin with core px, ghost minus real, over the real duration | over 40 % | 20 % |
 | peak area | largest core area, ghost over real | outside [0.6, 1.6] | outside [0.8, 1.25] |
-| radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real | outside [0.7, 1.4] | outside [0.85, 1.18] |
-| centroid offset | core centroid from the source point, ghost minus real, over the source part's box diameter | over 0.3 | 0.15 |
-| colour | E.4's chromaticity and hue L1 over unsaturated core px, at the real peak bin and averaged over the bins | E.4's lines | E.4's |
+| radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real; 0 where a ghost that draws in the window draws no envelope in that bin (since flight `_1922`) | outside [0.7, 1.4] | outside [0.85, 1.18] |
+| centroid offset | core centroid from the source point at each side's own first core bin (since flight `_1839`, G.7 "Burst and dust controls"), ghost minus real, over the source part's box diameter | over 0.5 (0.3 until flight `_2044`, G.7 "Burst and dust controls") | 0.15 |
+| colour | E.4's chromaticity and hue L1 over unsaturated core px, at each side's own peak bin and averaged over the bins paired by the onset delta (since flight `_1839`) | E.4's lines | E.4's |
 | brightness | E.4's ratio | - | outside [0.5, 2.0] |
 | smoke | the smoke layer's presence and peak area, as above with `SmokeMinPx` | either / area as peak area | - |
 | schedule | per side the list of blasts; count, prefab index and power must match, positions within 1 m (rig) | count or index differs | power differs inside one index |
@@ -3915,7 +3918,7 @@ from the engine's power.
 | Control | Subject | Required |
 | --- | --- | --- |
 | `ctl-burst-empty` | a burst wave with nothing triggered | zero coverage in every bin and layer |
-| `ctl-burst-real-vs-real` | one part, real trials 1 and 3 against 2 and 4 | passes every burst measure (the noise floor) |
+| `ctl-burst-real-vs-real` | one part, eight real trials, the odd-numbered four against the even-numbered four | passes every burst measure (the noise floor) |
 | `ctl-burst-off` | an intact ghost against one whose event is dropped | fails presence; the schedule reads one blast against none |
 | `ctl-burst-late` | an intact ghost against one triggered 0.5 s late | fails onset; passes peak area and colour |
 | `ctl-burst-power` | an intact ghost against one exploded one prefab index lower | fails the schedule (index) and peak area or radius |
@@ -4111,7 +4114,10 @@ table, pinned by `PartParitySourceSyncTests`' `test_the_burst_*` cells and
     merge raises from 0.5 to 1.0 (G.8 item 5).
   - `burst-custom`: the custom explosion at L = 1, 5, 10, 15 and 20 m (Parsek's power 0.05 to 1;
     part name `parsek.customExplosion`), then the part puff on each explode bucket's part: 5 + 3 =
-    8 stand-ins (G.5's 9 assumed four buckets).
+    8 stand-ins (G.5's 9 assumed four buckets). The puff stand-in is retired (2026-11-28, branch
+    `p9-rig-capture`): no product path draws the part puff any more, and the custom stand-in
+    already photographs the destroyed-part fallback at every bucket's prefab index, so 5
+    `burst-custom` cases (G.7, "Rig capture fixes" item 6).
   - `decouple`: every module implementing `ModuleDecouplerBase` whose part names an FX group of its
     `fxGroupName` (`decouple` by default): 30 on stock-minimal, 50 on modded-restock; the two stock
     heat shields `HeatShield0` / `HeatShield1` carry none (`decouple-no-fx-group`). The plain joint
@@ -4143,7 +4149,7 @@ table, pinned by `PartParitySourceSyncTests`' `test_the_burst_*` cells and
 - G.3 lines (`BurstMeasureLevel`, `BurstColourLevel`). A bin delta fails over its fail line and
   warns at or over its warn line (onset fails at 2 bins; peak time warns at 1 or 2, fails at 3);
   duration fails over 40 % and warns over 20 %; peak area, radius and brightness are bands; the
-  centroid offset fails over 0.3 and warns over 0.15. G.3 leaves two numbers open: two schedule
+  centroid offset fails over 0.5 (0.3 as built, raised after flight `_2044`) and warns over 0.15. G.3 leaves two numbers open: two schedule
   powers inside one index differ beyond 0.0001 (`BurstSchedulePowerEpsilon`), and a schedule
   position more than 1 m off its counterpart fails (G.3 lists it among the musts, not the warns).
 - Views and layers. G.2.1 names no burst views: `burst-side`, `burst-top`, `burst-far`, layers
@@ -4185,7 +4191,9 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   starts); `peakAreaRatio`; at the REAL peak bin `radiusRatio`, `centroidOffset` (each centroid
   from its own side's source, ghost minus real, over `source.diameterPx`), `chromaDistance`,
   `hueL1`, `brightnessRatio`; and `chromaDistanceMean` / `hueL1Mean` over every bin where both
-  are defined (G.3's "averaged over the bins").
+  are defined (G.3's "averaged over the bins"). Changed after flight `_1839` (G.7, "Burst and
+  dust controls"): `centroidOffset` at each side's own first core bin, the colour and brightness
+  at each side's own peak bin, the means over the bins paired by the onset delta.
 - Presence is read over the WINDOW, not bin by bin (a G.3 wording changed): one side's largest
   core at `PresenceMinPx` (`SmokeMinPx` on the smoke layer) and the other side drawing no core
   in any bin is `burst-missing` / `burst-extra` (`smoke-missing` / `smoke-extra`). The per-bin
@@ -4205,7 +4213,7 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   a per-bin profile with one peak, brightness to half at the rim, a stochastic rim from a fixed
   LCG. Against another draw of itself every measure passes; a burst 2 bins late fails onset only
   (peak time warns), one at 0.6 scale fails peak area and radius only, one 3 px off its source
-  (0.375 of an 8 px box) fails centroid offset only, a hue-rotated one fails colour only with
+  (0.76 of a 4 px box; 0.375 of an 8 px box until flight `_2044`) fails centroid offset only, a hue-rotated one fails colour only with
   every shape and time measure equal to the intact ghost's, a missing one fails presence only; one
   cut off after bin 7 fails duration only, one peaking 3 bins late fails peak time only, one
   hue-rotated in every bin but the real peak bin fails colour on the mean only, a weak smoke
@@ -4267,7 +4275,9 @@ only the members below as changed or new.
   FXMonger instantiates in its `LateUpdate`) and a sequence number. Noted at the three starts:
   `TryTriggerStockExplosionFx` once the call returned (outside its try, so a note can never turn a
   queued blast into the fallback), `SpawnExplosionFx` and `SpawnPartPuffFx` just before they
-  return their object (so the puff `SpawnPartPuffAtPart` drops is recorded). Decision: it records
+  return their object (so the puff `SpawnPartPuffAtPart` drops is recorded). The puff and its
+  note were deleted on 2026-11-28 (branch `p9-rig-capture`); the `PartPuff` kind value stays so
+  the other kinds keep their numbers, and nothing notes it. Decision: it records
   only while armed (`Arm` opens a fresh record, `Disarm` drops it; readers get a read-only view),
   because an always-on list of GameObjects grows for the whole session; unarmed a start costs one
   null check. The X4 driver arms it for a run. Lifetimes: `entries` and `view` are `test-hook`
@@ -4307,7 +4317,7 @@ measured from its own atlas tile by the X3 transcription, so the recompute passe
   the FX run problems) now asks `is_fx_run and not` a P9 run.
 - Burst entries. Per (event route, view, layer) entry the G.3 findings, reasons
   `event:<view>:<layer>:<reason>` (`onset=+2bins`, `duration=-0.455`, `peak-area=0.494`,
-  `centroid-offset=0.400`, `colour=peak chroma 0.4010 hueL1 2.0000` and its `mean` twin,
+  `centroid-offset=1.000`, `colour=peak chroma 0.4010 hueL1 2.0000` and its `mean` twin,
   `brightness=` warn only, `smoke=peak-area 0.474`, the presence words `burst-missing`,
   `burst-extra`, `smoke-missing`, `smoke-extra`). An entry's fails are exactly
   `PartParityBurstMetrics.FailingMeasures` (a cell checks every fixture entry). Both largest cores
@@ -5391,6 +5401,155 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
   6. `ctl-dust-above-reach` reads `ok`; the X4 dust wave's controls stay `ok`.
   7. Frame time with several ghosts launching at once (the build is capped per frame; the
      per-particle push runs only while a surface is drawn).
+
+Rig capture fixes (2026-11-28, branch `p9-rig-capture`; C# and harness, compiled and unit-tested,
+not flown). The two P9-burst-dust flights of 2026-11-28 (`2026-11-28_1305` on main, `_1325` with
+Y2 / Y3 / Y4 / Y7; evidence `p9-y-flights/before2/` and `/after/`) ran all 47 burst and 117 dust
+cases and both read INVALID. Every gap was the instrument, not the ghost; no ghost visual changed.
+1. The decouple real side counted, but not in the sidecar. `TriggerReal` read the decoupler's
+   own FX group emitters (stock's whole decouple effect: `fx_gasBurst_white`, no FXMonger blast)
+   into `RealEmitters`, and `MeasureBurst` added their count to `realTagged` for the C# setup
+   status only; the sidecar's `trigger.realTagged` wrote `run.RealTagged`, which never held them,
+   so `burst_contradictions` read 0 on all 29 decouple cases (`the real side drew nothing on an
+   ok decouple case`, INVALID(parity-instrument)). Fix: every tag goes through one counter,
+   `PartParityBurstPlan.TagOnce` (counts an object once, the first time it enters its side's
+   set), the decoupler's emitters included, so the status and the sidecar read the same number.
+2. The ghost stand-ins were never counted. `TriggerGhost` put the custom explosion (and the puff)
+   straight into `GhostObjects`; the record pass counted only on a successful `Add`, which the
+   object already in the set never made, so every `custom-l*` and `puff` case logged
+   `ghostTagged=0` while its ghost drew (the atlases show it). Fix: `TagGhost` through `TagOnce`
+   from the trigger and from both passes; the record pass skips an object a trial already holds
+   (not a stray).
+3. The structure named roots. The real decouple effect is the emitter object
+   `fx_gasBurst_white`; the ghost's copy (Y4) carries the emitter's own name under a
+   `GhostDecoupleBurstFx` root, so every decouple read `missing-burst:fx_gasBurst_white` +
+   `extra-burst:GhostDecoupleBurstFx`. Fix: a tagged effect is named by the objects that hold its
+   renderers (`NoteNames`), on both sides; an object with no renderer keeps its own name. FXMonger
+   blasts are one prefab on both sides, so the explode families' structure does not move.
+4. The decouple gas burst was too small to read. The burst views framed every family for an
+   explosion: 15 m near / 45 m far half-height at the 128 px burst tile, 4.3 px a metre, so the
+   metre-wide gas cloud drew 12 to 26 px of rings (the atlases nearly empty), where X0's U3 cell
+   saw 189 to 433 px a bin at 21 px a metre. Fix: `BurstOrthoM(view, family, sizeM)` frames the
+   `decouple` family at `max(3 m, 1.2 x the decoupler's size)` near and 3 x that far (21 px a
+   metre for a 1.25 m decoupler, 10.7 for a 5 m one); every other family keeps 15 / 45 m. The
+   capture and the measure's `source.diameterPx` read the same framing; Python reads the
+   framing off the sidecar, so nothing there moved.
+5. The dust layer covered nothing. `DustRound` rendered the `dust` layer once over black; the
+   sample rule reads every layer but flame by its alpha byte (`SampleCovered`), and a particle
+   shader leaves the render target's alpha at the clear's 0, so stock's dust and the ghost's read
+   0 px on all 117 cases (the warm-up's colour count saw stock's cloud: 54k to 58k px on the
+   `liquidEngine2` `dust-low`), and the dust rows were empty. Fix: `PartParityFxRules.LayerIsMatted`
+   (every layer but flame) and `RenderLayer`: a matted layer is the matte of a render over black
+   and one over white (`ComposeMatte`), as the smoke layer always was.
+6. The part puff stand-in is retired (coordinator ruling, this branch): its real side is
+   `FXMonger.Explode` at the part's potential and its ghost `SpawnPartPuffFx`, which no product
+   path called any more (`SpawnPartPuffAtPart` had no caller; the destroyed-part fallback is
+   `SpawnFallbackExplosionFx` since Y2, a decouple plays the decoupler's group since Y4). With the
+   rig case gone both were dead code and are deleted, with `BuildPuffSmokeBurst` /
+   `BuildPuffSparkBurst`, so the `[uncalledInAssembly]` code-facts bound does not rise.
+   Re-pointing it at `SpawnFallbackExplosionFx` would duplicate `custom-l*`: the fallback's look
+   is by prefab index only (`FallbackExplosionLook.ResolveTier`, the stock copy by the same
+   index), and the custom lengths already reach indices 0, 1, 3, 4 and 6, the explode buckets
+   0, 0.1 and 0.5 indices 0, 0 and 3. The `puff` state, `StandInPuff` and the planner's loop are
+   gone on both sides (`BUILT_STATES`, `STAND_IN_PUFF`); `burst-custom` is 5 cases. Read before
+   retiring: the rig did draw and capture the ghost puff (10 to 17 px envelope in bins 0 and 1,
+   the X0 measure of the puff itself), it only failed to count it (item 2).
+7. Controls. `check_controls` reads a run with `controls=false` (state `off`) as INVALID by
+   design ("proves nothing about the instrument"), so the reading lane `P9-burst-dust` runs its
+   seven burst and three dust controls (`controls = "true"` on every run step; about 10 more
+   waves, inside the steps' slack).
+Tests: xUnit `PartParityRigCaptureTests` (the counter, the source pins of every tag site, the
+status-equals-sidecar count, the renderer naming, the decouple framing against U3's density, the
+matte rule with a dust pixel that a single over-black render misses, the dust round's matte, the
+retired puff and the custom indices covering the buckets); `PartParityBurstContractTests` re-pinned
+(`burst-custom=5`, no puff case).
+What a re-flight must show (`P9-burst-dust`, stock-minimal, controls on): `burst case decoupler...:
+captured ... realTagged=4 ... status=ok` on every decouple case (one emitter per trial), no
+`burst-not-triggered` on a decouple case, no `missing-burst:fx_gasBurst_white` /
+`extra-burst:GhostDecoupleBurstFx`; decouple atlases with a readable cloud (tens to hundreds of
+core px a bin in the first second on both sides); `custom-l*` lines with `ghostTagged=4`;
+44 burst cases (3 explode, 4 vessel-explode, 5 custom, 30 decouple, 2 joint-break) plus 7
+controls, 117 dust cases plus 3 controls; dust atlases with non-empty `real-dust` rows on every
+case stock's raycast hit and `ghost-dust` rows where the ghost drew; `controls=ok` on the final
+run step of both labels; no recompute mismatch.
+
+Burst and dust controls (2026-11-28, branch `p9-rig-capture`, after the re-flight `2026-11-28_1839`
+on the fixes above: every case read right, 0 recompute mismatches; INVALID on five controls only).
+Each control and what it catches:
+- `ctl-burst-real-vs-real` (the noise floor: a real blast against itself must pass every
+  measure) read `centroid-offset` 0.31 to 0.83: at the REAL peak bin a fuel tank's fire-and-smoke
+  cloud (30 to 57 px across) wanders a few metres between trial pairs, and the line is 0.3 of the
+  part's box (2.5 px). The measure is a placement measure, so it is read where the blast is
+  placed: each side's own first core bin. The flight's bins re-read that way: real-vs-real 0.16,
+  0.25, 0.15 (passes), `ctl-burst-shift` (3 m off its part: must fail centroid) still 1.62 in the
+  top view, the one that sees a north shift, every decouple case under 0.04.
+- `ctl-burst-late` (0.5 s late: must fail onset and pass peak area and colour) failed colour, and
+  `ctl-burst-hue` (rotated channels: must fail colour only) failed centroid too. Colour was read
+  at the REAL peak bin, so a late ghost was compared at a younger phase of the same fire (hue L1
+  1.23); its means paired bins by index. Colour and brightness are now read at each side's own
+  peak bin and the means over the bins paired by the onset delta, so timing stays onset's and peak
+  time's. Re-read: late fails onset, peak time and radius only; hue fails colour only; power and
+  shift keep their required failures; off and empty are unchanged.
+- `ctl-dust-real-vs-real` (the dust noise floor) read `no real dust core`, and `ctl-dust-off` (the
+  ghost's dust hidden: must fail dust presence) read `dust presence passes`: the LV-T45 at 0.2 of
+  its reach draws stock's faint haze (`ScaledFX` 0.27, start alpha about 0.14), whose matte never
+  reached the smoke line `AlphaCovered` 128; on the same flight every LV-T45 dust case read 0 dust
+  core while the warm-up's colour count saw 41k to 52k px. The dust layer now covers at
+  `DustAlphaCovered` 16 (the flame line's 16 of 255; nothing drawn composes to alpha 0 exactly).
+  Nothing was loosened: each control keeps its required outcome, and the shift, hue, late, power
+  and off controls still read their defects.
+Open, not a control: `dust-top` (straight down) read 0 dust px on both sides of every case,
+`massiveBooster`'s 89k side px included, so stock's `SurfaceFX` dust draws nothing seen from
+straight above (by reading, billboards that stay upright); the cross-section measures there
+are empty until the view is tilted.
+Tests: `PartParityRigCaptureTests` (the centroid at the first core bin against a drifting cloud,
+a shift and a late ghost; colour apart from timing against a late and a hue-rotated ghost; the
+dust line) and their Python twins `BurstControlMeasureTests`; the burst fixture rebuilt
+(`WriteBurstFixture`; the shifted synthetic's top-view offset 0.371 -> 0.366).
+The re-flight `2026-11-28_1922` (controls on) read every case right and went INVALID on two
+burst controls, both read from the flight's sidecars:
+- `ctl-burst-real-vs-real` failed `centroid-offset` 0.32 / 0.35 / 0.35 (side, top, far) at the
+  first core bin. The capture was sound (`ghostTagged=0` is by design: its ghost side is the real
+  trials of odd 0-based index, `PartParityBurstPlan.RealVsRealTrial` (trials 2 and 4 of that flight's
+  four; trials 2, 4, 6 and 8 of the eight it flies now), whose blasts tag as real; both sides' bins are full). The cause is the trial
+  count: with four trials each side averaged two blasts, and a fuel tank's first fire core lands
+  about 0.2 of the part's box apart from blast to blast (on the side view the four trials'
+  first-core centroids sat 0.43 to 0.86 box widths to one side of the source). Every real
+  explosion case, four blasts a side, read 0.04 to 0.24 on that flight and 0.04 to 0.27 on
+  `_1839`. The control now flies eight trials (`BurstRealVsRealTrials`), four a side, so it
+  measures the noise floor at a real case's sample size; no line moved.
+- `ctl-burst-power` (one prefab index lower: must fail peak area or radius) read `peak area and
+  radius pass`. The lowered blast does differ: its fire is out by bin 3 to 4 (core 0 from bin 3,
+  envelope 0 from bin 4) where the real core lasts to bin 6 or 7, and its side-view radius at
+  bin 2 is 42 px against 58. Peak area is blind to it (0.98 / 1.10 / 0.99: the largest cores match), and the
+  radius is read at the real peak bin, which on this flight was bin 4 (envelope 5933 against 5552
+  at bin 3): the ghost bin there is empty, so the ratio read null and never failed. On `_1839` the
+  real peak was bin 3, where the ghost still drew, and the ratio read 0.63 to 0.68 (a fail). A
+  ghost that draws in the window but not at the real peak is now radius 0 (`RadiusRatio`), a fail;
+  a ghost that draws nothing stays presence's. Re-judged over the sidecars of all five P9 burst
+  flights (`_1119`, `_1305`, `_1325`, `_1839`, `_1922`) the rule adds `radius` to `ctl-burst-power`
+  on `_1922` and to two cases that already failed five or more measures (the inflatable heat
+  shield, the retired puff) and to nothing else.
+Tests: `PartParityRigCaptureTests` (the radius of a ghost fire out at the real peak, the radius
+ratio's null cases, the driver spawning and sampling its own trial count),
+`PartParityBurstPlanTests` (`BurstTrialCount`, the eight-trial slots and round robin) and the
+Python twins in `BurstControlMeasureTests`.
+The re-flight `2026-11-28_2044` (controls on, eight real-vs-real trials) read every case right and
+failed one control, on centroid: `ctl-burst-real-vs-real` read `centroid-offset` 0.276 / 0.302 /
+0.047 / 0.298 / 0.318 / 0.312 (side flame, side smoke, top flame, top smoke, far flame, far smoke),
+the noise floor at four trials a side up to 0.32, over the 0.3 line. Real cases on the same flight
+read up to 0.35 on the fuel tanks and 0.41 on `cargostorageunit`, while `ctl-burst-shift` (3 m)
+read 1.60. The fail line rises 0.3 -> 0.5 of the source part's box (`BurstCentroidOffsetFail`,
+`burstCentroidOffsetFail`; the warn line stays 0.15): over every noise and real-case reading, with
+the shift control at three times the line. Re-judged offline over the `_2044` sidecars, not
+re-flown. The synthetic bursts follow the rig's proportions: the source box is 4 px against a
+16 px blast in C# (`FxBurst.Source`) and 4 px against a 10 px flame in Python (`BURST_SRC`), so
+the shifted ghosts read 0.76 and 1.0 with every disc, tile and other measure unchanged (a larger
+shift of the same discs crosses the radius fail line first: 1.48 at 6 px in Python). The burst
+fixture was rebuilt (`WriteBurstFixture`; atlas unchanged, `source.diameterPx` 8 -> 4, the
+shifted top-view offset 0.366 -> 0.733).
+Open: `custom-l20`'s far flame view read `peak-time=+2bins` (a fail) on `_2044`, possibly a bin
+edge on the biggest custom blast; not yet read.
 
 X8 as built (2026-11-28, branch `p9-fxc1`; C# compiled and unit-tested, never run in KSP; lane
 FXC-1 only, FXC-2 and its mission shell not started). The rig is

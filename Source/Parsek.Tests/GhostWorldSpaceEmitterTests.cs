@@ -205,7 +205,8 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("GhostVisualBuilder.TransientFx.cs", "GhostWorldSpaceEmitter.AttachOwn(obj);", 2)]
+        // The hand-built explosion; the part puff that also attached here is deleted.
+        [InlineData("GhostVisualBuilder.TransientFx.cs", "GhostWorldSpaceEmitter.AttachOwn(obj);", 1)]
         // Launch dust (part parity P9 Y3): the stock SurfaceFX / WaterFX copy and the built fallback.
         [InlineData("GhostVisualBuilder.LaunchDust.cs", "GhostWorldSpaceEmitter.AttachOwn(copy);", 1)]
         [InlineData("GhostVisualBuilder.LaunchDust.cs", "GhostWorldSpaceEmitter.AttachOwn(dustObj);", 1)]
@@ -219,16 +220,16 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_TheWorldSpaceSystemsParsekBuildsAreTheOnesAttached()
         {
-            // Three sites in TransientFx (the hand-built explosion's one part builder, which makes
-            // its smoke, flash, fire and sparks under one root; puff smoke and sparks: two
-            // AttachOwn roots) and one in LaunchDust (the built fallback dust; the stock SurfaceFX
+            // One site in TransientFx (the hand-built explosion's one part builder, which makes
+            // its smoke, flash, fire and sparks under one root; the part puff's two are deleted)
+            // and one in LaunchDust (the built fallback dust; the stock SurfaceFX
             // copy keeps stock's own spaces and is attached whole); the reentry fire is stock's
             // sheath since part parity P9 Y1 and builds none; the EVA plume is local. A new
             // world-space system reds here until it is attached.
             string transient = Source(Path.Combine("Ghost", "GhostVisualBuilder.TransientFx.cs"));
             string dust = Source(Path.Combine("Ghost", "GhostVisualBuilder.LaunchDust.cs"));
             string reentry = Source(Path.Combine("Ghost", "GhostVisualBuilder.HeatAndReentryFx.cs"));
-            Assert.Equal(3, Count(transient, "simulationSpace = ParticleSystemSimulationSpace.World;"));
+            Assert.Equal(1, Count(transient, "simulationSpace = ParticleSystemSimulationSpace.World;"));
             Assert.Equal(1, Count(dust, "simulationSpace = ParticleSystemSimulationSpace.World;"));
             Assert.Equal(0, Count(reentry, "simulationSpace = ParticleSystemSimulationSpace.World;"));
         }
