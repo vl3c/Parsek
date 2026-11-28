@@ -1486,7 +1486,11 @@ namespace Parsek
             // the pause menu never leaves the game input locked.
             ParsekUiScale.SweepStaleLocks();
             if (PauseMenuGate.IsPauseMenuOpen())
+            {
+                // The Watching box is hidden under the pause menu: free its click block.
+                watchMode.ReleaseWatchOverlayInput("pause-menu");
                 return;
+            }
 
             // Map markers and ghost labels are projected from world positions in
             // physical pixels and stay unscaled (UI-scale ruling 2026-11-04).
@@ -1497,6 +1501,10 @@ namespace Parsek
             {
                 using (ParsekUiScale.BeginHost("WatchOverlay"))
                     watchMode.DrawWatchModeOverlay();
+            }
+            else
+            {
+                watchMode.ReleaseWatchOverlayInput("not-drawn");
             }
 
             // Phase 6d: Ghost labels on chain ghost GOs (no-op when ghost GOs are null)
@@ -1625,6 +1633,7 @@ namespace Parsek
             PlaybackHost.StopPlayback();
             watchMode.ExitWatchMode();
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
+            WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
             // Phase 6b: Clean up ghost chain state
             PlaybackHost.ClearClaimedVesselHoldGhosts("scene-teardown");
@@ -1737,6 +1746,7 @@ namespace Parsek
                 ParsekLog.Info("CameraFollow", "Watch mode cleared on scene change");
             watchMode.ExitWatchMode();
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
+            WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
             // Clear ghost-icon sticky state and force atlas re-init so the next
             // scene loads its own sprite atlas (the tracking station and flight

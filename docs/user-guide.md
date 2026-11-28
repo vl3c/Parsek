@@ -227,6 +227,8 @@ In flight, click **W** on a recording in either the Timeline or the Recordings t
 
 Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with an active same-body in-range ghost.
 
+While watching, the **Watching:** box at the top of the screen shows the ghost's name, its distance from your ship and the camera mode. Drag it with the left mouse button to move it out of the way; it always stays fully on screen, clicks on it do not reach the game, and it keeps its spot across game restarts (stored in `GameData/Parsek/PluginData/settings.cfg`, not in your save). Double-click it to put it back in its default spot, just right of the time warp dial.
+
 Watch mode auto-exits when the ghost passes the fixed 300 km watch range, when the watched ghost despawns at the end of its playback, or when it leaves the current SOI.
 
 ### Rewind / Fast-Forward

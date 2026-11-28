@@ -54,6 +54,8 @@ Not released yet.
 - **A far watch hands your ship back as you left it.** The camera returns to your own view, and
   a ship floating at sea no longer keeps you waiting 30 s. (FAR-WATCH-CAMERA-DRONE)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
+- **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
+  double-click puts it back. Its default spot no longer covers the time warp dial.
 
 ## 1.0.3
 

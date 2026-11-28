@@ -129,6 +129,8 @@ namespace Parsek
         // Lazy-initialized GUI styles for the watch mode overlay
         private GUIStyle watchOverlayStyle;
         private GUIStyle watchOverlayHintStyle;
+        // Position, drag and click block of the Watching box (WatchOverlayBox).
+        private readonly WatchOverlayBox overlayBox = new WatchOverlayBox();
         private string lastLoggedWatchTargetMismatch;
         private string lastLoggedWatchFocusKey;
         private string lastLoggedHorizonVectorKey;
@@ -1060,6 +1062,18 @@ namespace Parsek
         /// Draws the on-screen overlay when in watch mode: vessel name and return hint.
         /// Called from OnGUI when watchedRecordingIndex >= 0.
         /// </summary>
+        /// <summary>
+        /// Frees the Watching box's click-block lock and cancels a drag in progress. Called
+        /// on watch exit and by ParsekFlight.OnGUI whenever the box is not drawn (pause menu
+        /// open, not watching); a no-op when nothing is held.
+        /// </summary>
+        internal void ReleaseWatchOverlayInput(string reason)
+        {
+            overlayBox.ReleaseInput(reason);
+        }
+
+        internal bool IsWatchOverlayLockHeldForTesting => overlayBox.IsLockHeld;
+
         internal void DrawWatchModeOverlay()
         {
             if (watchOverlayStyle == null)
@@ -1106,15 +1120,17 @@ namespace Parsek
             string farClause = host.BuildFarWatchOverlayClause();
             string modeLabel = currentCameraMode == WatchCameraMode.HorizonLocked
                 ? " [Horizon]" : " [Free]";
-            const float boxW = 300f;
+            const float boxW = WatchOverlayBox.BoxWidth;
             GUIStyle titleStyle = watchOverlayStyle;
             string[] titleLines = BuildWatchOverlayTitleLines(vesselName, distText, modeLabel,
                 text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding);
             float titleH = 22f * titleLines.Length;
             float boxH = titleH + 28f + (string.IsNullOrEmpty(farClause) ? 0f : 18f);
-            float x = (ParsekUiScale.ScaledScreenWidth * 0.5f - boxW) / 2f; // centered in the left half of the screen (scaled-root units)
-            float y = 10f;
-            Rect bgRect = new Rect(x, y, boxW, boxH);
+            // The player can drag the box; the stored or default spot is clamped so the
+            // whole box stays on screen at this height (WatchOverlayBox).
+            Rect bgRect = overlayBox.Resolve(boxW, boxH);
+            float x = bgRect.x;
+            float y = bgRect.y;
 
             GUI.color = new Color(0f, 0f, 0f, 0.5f);
             GUI.DrawTexture(bgRect, Texture2D.whiteTexture);
@@ -2286,6 +2302,9 @@ namespace Parsek
         /// </summary>
         internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false)
         {
+            // The Watching box stops drawing with watch mode: free its click block and drop
+            // any drag before anything else, even when no ghost is watched.
+            ReleaseWatchOverlayInput("watch-exit");
             if (watchedRecordingIndex < 0) return;
             // While the camera drone is the active vessel the normal restore would go to the drone
             // or a ghost transform: skip it and re-target the drone in this same frame below; the

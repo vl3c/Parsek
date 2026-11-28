@@ -640,6 +640,7 @@ The no-new-UI rule (`.claude/CLAUDE.md`, Hard rules) applies in full. The only m
 | W buttons (Recordings, Timeline, group headers), map Watch entry | enabled for any flying ghost when `Admission()` allows; greyed with the safety reason otherwise | "Your ship must be landed, on the pad, or in an orbit clear of the atmosphere to follow this far" (ruled), or stock's ClearToSave text |
 | Map Switch To / double-click on a real vessel, alarm Jump / Switch To | the click is taken as "end the watch, then switch" (ruled) | none needed |
 | Watch overlay | unchanged in form; adds the return time when there is one, and the reason warp is held below the requested rate (8.4) (ruled) | n/a (overlay text) |
+| (all watches) the overlay box itself | the player can drag it (left button) and double-click it back; it stays fully on screen as it grows a line, at any UI scale, and keeps its spot in settings.cfg (`WatchOverlayBox`) | n/a |
 
 Every greyed Parsek control ships with its click-block (D1: "a mark on a live control misleads"). The new hover strings (the safety reason, "Not available while watching far away") are added to the `TooltipEchoBudgetTests` rows of the windows that carry them (Recordings and Missions are single-line windows; each is checked against its budget in step 3 and shortened there if it does not fit).
 
