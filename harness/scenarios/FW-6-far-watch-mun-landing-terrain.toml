@@ -5,8 +5,9 @@ id = "FW-6-far-watch-mun-landing-terrain"
 # ITS TERRAIN FLOOR OVER THE MUN, AND THE STOP HANDS BACK ACROSS BODIES.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-step4`, design `docs/dev/design-far-watch.md`
-# 6.3 step 3 / 17.4 row FW-6 / 19 item 21). NEVER FLOWN (tag `pending-flight`): every
-# token below is read from the code, none from a flight.
+# 6.3 step 3 / 17.4 row FW-6 / 19 item 21). FLOWN GREEN 2026-11-28 (tag `flown`):
+# `2026-11-28_1525` PASS, its second flight (the first, `_1431`, was a driver-gate INVALID:
+# GoToEditor refused in FLIGHT). The tokens below were read from the code before it flew.
 #
 # HOST AND GEOMETRY: V23M's `mun-landing-recorded`, tree 0da22482a8a648c6835b7bcd6b0f200d
 # looped. The fixture's own active vessel is the landed Kerbal X on the Mun, AT the
@@ -48,9 +49,9 @@ id = "FW-6-far-watch-mun-landing-terrain"
 #     under test.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 291 s before touchdown to 59 s after it; the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and the stop hands the camera back across bodies to the ship on Kerbin. NEVER FLOWN (tag pending-flight)."
+description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 291 s before touchdown to 59 s after it; the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and the stop hands the camera back across bodies to the ship on Kerbin. LIVE-PROVEN 2026-11-28 (2026-11-28_1525)."
 instanceProfile = "stock-minimal"
-tags = ["FW-6", "far-watch", "loop-playback", "landing", "terrain", "watch-mode", "mun", "airless", "editor", "pending-flight"]
+tags = ["FW-6", "far-watch", "loop-playback", "landing", "terrain", "watch-mode", "mun", "airless", "editor", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded"

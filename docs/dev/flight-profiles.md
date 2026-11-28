@@ -19,8 +19,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 165 |
 | seam-only lanes | 567 |
-| LIVE-PROVEN date in status row | 605 |
-| no LIVE-PROVEN date | 127 |
+| LIVE-PROVEN date in status row | 606 |
+| no LIVE-PROVEN date | 126 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -65,7 +65,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | FLG | 2 | - | 2 | - | - | - | 2 |
 | FLY | 5 | - | 5 | - | - | - | 5 |
 | FORGE | 10 | - | - | 10 | - | 9 | 5 |
-| FW | 16 | - | - | 16 | - | - | 6 |
+| FW | 16 | - | - | 16 | - | - | 7 |
 | FXR | 1 | - | - | 1 | - | - | 1 |
 | GC | 2 | - | 1 | 1 | - | - | 2 |
 | GM | 1 | - | - | 1 | - | - | 1 |
@@ -367,7 +367,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
 | Kerbin | 471 | 134 | 397 | RF 29, V 26, RW 25, B 24, QL 22, GUI 19, LAB 18, EVA 17 +101 |
-| Mun | 77 | 15 | 63 | RW 22, V 8, B 5, CS 5, FW 4, RSQ 4, TP 4, SOI 3, CT 2 +17 |
+| Mun | 77 | 15 | 64 | RW 22, V 8, B 5, CS 5, FW 4, RSQ 4, TP 4, SOI 3, CT 2 +17 |
 | Minmus | 13 | 5 | 9 | V 6, B 5, AP 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -1243,7 +1243,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
-| FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
+| FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-28 |
 | FW-7-far-watch-mun-career-contracts | operator | cs-career-mun2 | seam | Mun | warp, time-jump, scene-change | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
 | FW-8-far-watch-follow-save-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-9-far-watch-hand-back-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-28 |
