@@ -2011,7 +2011,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| SPL-1-ghost-splash-mallard | operator | air-circuit-recorded | seam | Kerbin | warp | - | AUTHORED 2026-11-28, NEVER FLOWN |
+| SPL-1-ghost-splash-mallard | operator | air-circuit-recorded | seam | Kerbin | warp | - | AUTHORED 2026-11-28; FIRST FLIGHT 2026-11... |
 
 ### SPW (11)
 
