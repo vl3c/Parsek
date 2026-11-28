@@ -5293,7 +5293,7 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
    small craft and for spread-out breakups. To measure, not yet a finding.
 6. Missing on the ghost: the water splash (no `FXMonger.Splash` in `Source/Parsek`), condensation
    (item 1) and the reentry light (`AerodynamicsFX`'s `fxLight`, which lights the active vessel and
-   its surroundings in the effect's colour).
+   its surroundings in the effect's colour). The splash: Y6 design in G.10 (not built).
 
 ### G.9 Owner rulings (2026-11-26)
 
@@ -5308,6 +5308,266 @@ raycasts and the drive `GhostPlaybackEngine.LaunchDust.cs`, the emitters
 - Build. The comparison is built, then each mismatch it reads is fixed in its own PR with before /
   after pictures (Y1 to Y7), X0 first and X2 after ghost-fx-9 merges; flights run on the
   operator's go only.
+
+### G.10 Y6 design: the ghost water splash (2026-11-28, not built)
+
+Status: DESIGN, nothing built or flown; G.8 item 6, G.7 fix Y6. A ghost that comes down on water
+shows no splash; stock shows one. Goal: the smallest change that makes a ghost part splash the way
+stock's does, for every existing recording (no new recorded data), cheap with many ghosts.
+
+Stock (decompile of the harness install, `<umbrella>/logs/decompile/splash/`; file:line below is
+in `PartBuoyancy.cs` and `FXMonger.cs` there, `PartBuoyancy.il` is the class's IL, `Part.cs` is
+`../p9-x1/Part.cs`).
+- Trigger, per PART, in `PartBuoyancy.FixedUpdate` (physics parts only, so never on a packed or
+  on-rails vessel): only on an ocean body (535); the part's DEEPEST point is under the water
+  (`maxDepth > 0`, 1196; `maxDepth` is the depth of the lowest of the 8 corners of the part's drag
+  cube box, `WeightedCenter` / `WeightedSize` or the override cube, in part space, 611-896; a kerbal
+  uses its centre, 611); the part is not dead and was not splashed last tick (`!splashed`, 1219).
+  Then, once: `localVelocityMag = |rb.velocity| + |Krakensbane frame velocity|` (910),
+  `num7 = dot(velocity direction, downAxis) * localVelocityMag`, the descent rate (911, 924, 1233);
+  the splash only if `localVelocityMag > 2` m/s (1234) and the part is within 5000 m of
+  `FlightGlobals.camera_position` (1245). `splashed` is set either way (1285) and is cleared only
+  when the part is clear of the water (1393-1405), so a bobbing part does not re-splash and a part
+  that leaves the water and comes back does.
+- Strength: `FXMonger.Splash(pos, num7 * 0.1 * maxDimension)` (1282). `maxDimension` is
+  `max(size.x, size.y)` of the drag cube size: the IL compares `y` against it twice and stores `z`
+  on the second compare (`PartBuoyancy.il:696-726`, the decompiled 386-412), so `z` never wins; the
+  collider fallback has the same shape (464-489) and the default is 1 m (311).
+- Place: the centre of buoyancy moved along the down axis (1282), then `FXMonger` turns the effect
+  to the body's up and translates it to altitude 0 on `FlightGlobals.currentMainBody` (1031-1034,
+  and 678-683 for the queued path). Only the horizontal position survives the snap.
+- `FXMonger.Splash` (991-1019): with `splashMonger` on (106, the default) the splash is queued
+  (`splashMongered`, 1043-1118): `howHard` clamped to 0..1, merged into a queued splash closer than
+  `minDistanceFromOtherSplashes` (1.5 m default, 88; `GameSettings.MIN_DISTANCE_FROM_OTHER_SPLASHES`,
+  124-127) by power-weighted position, the power kept, or dropped against that splash's timing
+  (`minTimeBetweenSplashes`, 90, 1065); `LateUpdate` spawns `splashes[(int)(p * (n - 1))]` with the
+  matching `splashSounds` clip (600-720) and adds it to `explosionObjects`, which Parsek's pause walk
+  already reaches (`GhostPlaybackLogic.Audio.cs:531`).
+- Water crash: the splash is fired BEFORE the crash check (1282, then 1286); a part over the
+  crash tolerance is marked dead (1299) and goes through `Part.Die()` (1835-1871), whose body
+  (`Part.cs:11615-11912`) calls no `explode()` or `FXMonger` (its `onPartExplode` is the empty
+  virtual at `Part.cs:12062`). By reading, stock shows a splash and the part vanishes, no fireball.
+  Not seen in a flight yet (Q1 below).
+
+Parsek facts the design leans on.
+- A ghost frame: `ApplyFrameVisuals` (`GhostPlaybackEngine.InRangeRender.cs:698`) runs after
+  positioning, applies part events first (706), then reentry FX and launch dust in the
+  unsuppressed branch (731-732). `suppressVisualFx` covers warp above 10x
+  (`ShouldSuppressVisualFx`, `GhostPlaybackLogic.WarpLoopPolicy.cs:99`, `FxSuppress = 10`,
+  `ParsekConfig.cs:329`) and an unwatched ghost past `FullFidelityRangeMeters` (10 km,
+  `ParsekConfig.cs:73`); seeks, hidden primes and watch syncs pass `allowTransientEffects: false`
+  (`GhostPlaybackEngine.GhostVisuals.cs:408-411`, `InRangeRender.cs:478`, `:572`).
+- Velocity: `lastInterpolatedSurfaceVelocity` with its source (`GhostPlaybackState.cs:211-212`),
+  surface-relative in today's axes; the recorded `lastInterpolatedVelocity` (207) is
+  surface-relative below the body's inverse-rotation altitude (`GhostSurfaceVelocity.cs:10-13`),
+  which covers sea level, so its magnitude is the surface speed there.
+- Body and altitude: Y3 reads the ghost's body from `lastInterpolatedBodyName` and its altitude
+  from the root's world position (`GhostPlaybackEngine.LaunchDust.cs:144-151`), which holds in
+  Relative sections too, where the stored altitude field is a metre offset.
+- Endings: the active recorder samples the vessel at its destruction
+  (`FlightRecorder.cs:1993-1995`), and a predicted tail on an ocean body ends at the sea surface
+  (`BallisticExtrapolator.cs:115-117`), so a Destroyed-in-water ending's last pose is at the water.
+  The optimizer cuts a chain row at the first surface contact (version-1 Surface split), so a
+  splashdown is usually a ROW SEAM: the descending row ends at the splash and the afloat row starts
+  wet (WRC-1's host: row 0 ends at the splash at loop UT 393.14, row 1 is afloat,
+  `harness/scenarios/WRC-1-watch-row-change-overlap-loop.toml:43-47`). The past-end path positions
+  the ghost at its endpoint and then calls `TriggerExplosionIfDestroyed`
+  (`GhostPlaybackEngine.Completion.cs:126`, `:170`); a Destroyed part event goes through
+  `ApplyDestroyedPartEvent` (`GhostPlaybackLogic.PartEvents.cs:161-169`) to `FXMonger.Explode`
+  (`PlayPartDestroyedFxAtPart`, 895-970).
+
+#### G.10.1 Trigger
+
+Per part, stock's edge, evaluated on the ghost's own geometry, behind cheap per-ghost gates.
+1. Where. A new `UpdateGhostSplash` runs in `ApplyFrameVisuals` BEFORE `ApplyPartStateForFrame`,
+   only when the frame is unsuppressed and `allowTransientEffects` is true, so a part that dies on
+   its water entry this frame (its Destroyed event hides it) splashes first, as stock fires the
+   splash before the crash check. Flight scene only (G.10.2 for the others).
+2. Per-ghost gates, in order, each a constant-time read, none allocating: the scene is flight and
+   the warp is not on-rails warp (stock packs the vessels there, so no `PartBuoyancy` runs; physics
+   warp up to 4x evaluates); the pause menu is not open (`state.audioPaused`); the body has an
+   ocean; the root altitude is inside the band `[-(extent), extent + 50 m + speed * 0.5 s]`, where
+   `extent` is the ghost's half-size (below). Above the band the ghost is marked all-dry with one
+   flag, without touching the per-part list. A Mun or Duna ghost stops at the ocean read; a Kerbin
+   ghost in orbit stops at the band.
+3. Continuity, the one rule for loops, rewinds, seeks, warp and rebuilds: the ghost keeps the
+   playback UT of its last evaluation. If there is none, the UT went backward, or the step is longer
+   than `SplashMaxStepSeconds` (0.5 s; 4x physics warp at 20 fps is 0.2 s), the frame RESEEDS: every
+   part's wet flag is set from the current pose and nothing fires. A loop wrap, a ghost rebuilt for
+   a new cycle or after distance LOD, a time jump, a stretch skipped under rails warp or the pause
+   menu, a seek: each lands on a reseed, so time jumping past a crossing never splashes and a
+   ghost that appears already afloat never splashes. One splash per real crossing per replay of the
+   flight (each loop cycle and each overlap copy is a real replay, and each has its own state).
+4. Per part (inside the band only): the deepest corner altitude of the part's box,
+   `centreAlt - 0.5 * (|up . X| sx + |up . Y| sy + |up . Z| sz)` (X, Y, Z the ghost part's axes,
+   s the box size, centre the box centre in world), which is exactly stock's 8-corner minimum
+   (611-896) for three dot products; a kerbal uses its centre. Wet means at or below 0 (the sea
+   datum; stock's `waterOffset` and PQS level offset are dropped, the effect snaps to 0 anyway).
+   A dry -> wet edge is a CANDIDATE; a part that goes dry is reset, as stock.
+5. Candidate -> splash, stock's gates: speed above 2 m/s; the part within 5000 m of
+   `FlightGlobals.camera_position` (in watch mode the camera is the watch camera, so a watched ghost
+   splashes wherever it is; Parsek's 10 km FX range is wider than this gate); the ghost's body is
+   `FlightGlobals.currentMainBody` (`FXMonger` snaps to that body; any other is skipped); the sea
+   is under the point (`body.TerrainAltitude` at or below the datum, Y3's
+   `IsSeaUnderWaterSprayPoint`, `GhostPlaybackLogic.LaunchDust.cs:244`, read only on a candidate,
+   because a ghost far from the active vessel can be over land with no terrain built under it); and
+   at most `MaxGhostSplashesPerFrame` (8) splashes across all ghosts this frame, an engine counter
+   reset per frame like `frameLazyReentryBuildCount` (`GhostPlaybackEngine.cs:97`, `:1102`). A gate
+   that fails still sets the part wet, so it is that crossing's answer, as stock's `splashed` flag.
+6. Endings. Three paths end a ghost on the water without a normal frame showing the crossing, and
+   each runs the same per-part evaluation once with an END MARGIN (wet when the deepest corner is
+   within `max(1 m, descent * 0.1 s)` of the datum), on parts not yet wet: the past-end path
+   (`HandlePastEndGhost`, after `PositionGhostAtRecordingEndpoint` and before
+   `TriggerExplosionIfDestroyed`), which serves a row seam (the descending row's last pose has its
+   lowest part at the water) and a Destroyed ending; the loop copy's own end
+   (`GhostPlaybackEngine.LoopCopyEnds.cs`, the same place); and a Destroyed part event on an ocean
+   body (in the Destroyed case at `GhostPlaybackLogic.PartEvents.cs:161`, before its explosion). The
+   successor row seeds wet on its first frame (rule 3), so a seam never splashes twice.
+7. Per-ghost cache (`GhostSplashInfo`, an instance field of `GhostPlaybackState`, reset with the
+   state, never static): built lazily the first time a ghost passes the ocean gate below 1000 m,
+   under the engine's per-frame lazy-build cap: for each part in `logicalPartIds` its ghost
+   transform, box centre and size, `maxDimension`, kerbal flag and wet flag; `extent` = the largest
+   `|part offset from root| + half box diagonal`; the last evaluated UT. A part whose transform is
+   inactive (destroyed, decoupled away) is skipped. The build walks the snapshot once and looks a
+   part name's drag cube up once (cached per part name for the process, a static with a lifetime
+   entry).
+8. Part size, from the part prefab (`PartLoader.getPartInfoByName(name).partPrefab.DragCubes`): the
+   cube named `Default` if present, else the only cube, else the first (a deployable's weights
+   follow its module state in stock; the first cube is a named residual). No cube (procedural
+   fairings): a 1 m box at the part origin, stock's own default (311). `maxDimension` is
+   `max(size.x, size.y)`, copied with stock's quirk (the precedent: Y2's speed term copies stock
+   exactly, owner ruling Q1 2026-11-28). Not shielded by a fairing or bay: the ghost has no
+   shielding flag, so a shielded part may splash where stock's would not (a residual; FXMonger
+   merges it with the fairing's own splash when they are within 1.5 m).
+
+Cost per ghost per frame: away from an ocean body, one bool; over an ocean body outside the band,
+one vector subtraction and magnitude; in the band, three dot products per part for the seconds a
+ghost spends near the water, and for a floating ghost every frame it floats (no fire, the speed
+gate fails first on a candidate only). No allocation per frame; the cache is built once per ghost.
+
+#### G.10.2 Effect route
+
+- Flight: `FXMonger.Splash(boxCentreWorld, howHard)` through a new
+  `GhostVisualBuilder.TryTriggerStockSplashFx` beside `TryTriggerStockExplosionFx`
+  (`GhostVisualBuilder.TransientFx.cs:364`, same `IsFxMongerLive` check at 332, the call in a
+  try/catch, a `GhostTransientFxRecord.Note` with a new kind `StockSplash = 5` for the rig).
+  `howHard = descent * 0.1 * maxDimension`, unclamped (stock passes it so; FXMonger clamps).
+  Descent and speed: `lastInterpolatedSurfaceVelocity` dotted with the part's down axis and its
+  magnitude when its source is not None; otherwise the descent from the root altitude step between
+  this frame and the last evaluated one (floating-origin safe, both from the root's distance to the
+  body centre) and the speed from `|lastInterpolatedVelocity|`; the line names which. One velocity
+  for every part of the ghost (stock reads each part's rigidbody; the ghost's rotation term is a
+  residual). The pause walk already reaches the splash's sound (`explosionObjects`).
+- Space Center: skip, logged once per ghost. Stock simulates no vessel there, and stock's own
+  5000 m camera gate would refuse nearly every splash seen from the KSC camera (AIR-1's splash is
+  about 9 km from KSC). The alternative (silent copies of `FXMonger.splashes` beside the explosion
+  copies, plus a one-shot sound) is Q2.
+- Tracking Station and map: no ghost meshes, nothing to splash.
+- Watch mode needs nothing of its own (rule 5).
+
+#### G.10.3 Logging
+
+Tag `SplashFx` (new; `scripts/arch/log_tags.json` refreshed). Formats invariant (a unit test
+reads them).
+- Firing, the one literal a flight asserts on, one line per ghost per firing frame (batch
+  convention): `Ghost splash: ghost #N "<vessel>" cycle=C trigger=edge|end|part-destroyed
+  fired=K skipped=S speedSource=positions|hold|orbit|altitude-step route=fxmonger` then, per
+  splash (at most 8), `[pid=P part='<name>' speed=F1 descent=F1 maxDim=F2 dimSource=dragcube|default
+  howHard=F3 prefabIndex=I/n camDist=F0]`. Verbose; bounded by the per-part latch and the frame cap.
+- Gates, `Ghost splash gate: ghost #N reason=<r> ...`, VerboseRateLimited keyed per ghost and
+  reason (5 s): `reseed-first|reseed-backward|reseed-jump dt=`, `rails-warp`, `paused`,
+  `not-main-body`, `no-fxmonger`, `ksc-scene`, `frame-cap`, `stock-call-failed <msg>`; the
+  per-candidate refusals (`slow`, `camera-far`, `not-sea`) are counted into the firing line's
+  `skipped=` and, on a frame where nothing fires, one rate-limited gate line with the counts. The
+  ocean and band gates log nothing per frame (standing conditions); the cache build logs once:
+  `Ghost splash info built for ghost #N: parts= kerbals= extent= dragcube= default=`.
+- `Ghost splash: ` (colon, space) occurs in no gate line, so a regex on it counts only splashes.
+
+#### G.10.4 Tests
+
+xUnit, pure `internal static` in `GhostPlaybackLogic.Splash.cs`, `Source/Parsek.Tests/GhostSplashTests.cs`:
+- `ResolveSplashFrameMode(lastUT, ut, maxStep)`: first, backward, jump, equal UT and a normal step.
+- `ShouldEvaluateGhostSplash(scene, suppressVisualFx, allowTransient, paused, railsWarp)` reasons.
+- `IsInSplashBand(rootAlt, extent, speed)` edges, NaN.
+- `DeepestBoxCornerAltitude` against a brute-force 8-corner minimum over random rotations; kerbal.
+- `ResolveSplashEdge(wasWet, deepestAlt, margin)`: dry->wet fires once, wet stays quiet, wet->dry
+  resets, the end margin.
+- `StockSplashMaxDimension(size)`: `z` larger than `x` and `y` is ignored (the IL quirk, cited).
+- `StockSplashStrength(descent, maxDim)` and `PassesStockSplashSpeedGate` (2 m/s exclusive),
+  `PassesSplashCameraGate` (5000 m exclusive), `SplashEndMargin`.
+- `ResolveSplashPrefabIndex(howHard, n)` mirrors `FXMonger.splash` (1029-1030): clamp, floor, NaN.
+- The descent fallback from an altitude step; the frame cap.
+- The firing and gate formatters under `de-DE`.
+- A source gate: the splash path calls `FXMonger.Splash` and reads no `FlightGlobals.ActiveVessel`
+  field, and `UpdateGhostSplash` sits before `ApplyPartStateForFrame` in `ApplyFrameVisuals`.
+
+Filming. The host is `harness/fixtures/saves/air-circuit-recorded`: AIR-1's Mallard glides onto
+the sea east of KSC (`terminalState = 2`, `persistent.sfs:729`), and WRC-1 measured its loop clock
+(row 0 ends at the splash, loop UT 393.14; launch 0 at 440.74, so the splash at 803.14; the real
+Mallard floats at the splash point, so the ghost is near the active vessel and in the watch range,
+WRC-1 header 40-61). A new lane `SPL-1-ghost-splash-mallard` (no `SPL-` spec on any fetched
+remote branch, checked 2026-11-28) reuses WRC-1's steps without the overlap: LoadGame focus on
+the Mallard, a loop at a cadence above the span, EnterWatchMode, WarpToUT to splash - 15 s at 10x,
+then 1x through the splash: requires `Ghost splash: ghost #[0-9]+ "Mallard" .*trigger=(edge|end)
+fired=[1-9]` and `route=fxmonger`; a second cycle crossed at 10x requires the `rails-warp` gate
+line and no second `Ghost splash: ` line in that window (the warp control). Report-only, tier
+operator until flown, a screenshot at the splash. For the owner to watch, `make_watch_lane.py` over
+the same host with `--hold`. The capsule splash (FXC-1, real beside ghost) and a burst-rig `splash`
+case in X4's `dust-water` slot (a held part released onto the sea at 8 m/s, its ghost driven
+through the production evaluator, both FXMonger queues read) come later with X8 / X4.
+
+#### G.10.5 Files and steps
+
+1. `Source/Parsek/Ghost/GhostPlaybackLogic.Splash.cs` (new, pure): the gates, the edge, the box
+   corner, the strength, the prefab index, the end margin, the formatters, the drag-cube lookup
+   seam (a delegate, as `ExplosionPotentialLookup`).
+2. `Source/Parsek/Ghost/GhostSplashInfo.cs` (new) and a `splashInfo` field in `GhostPlaybackState.cs`
+   with its reset.
+3. `Source/Parsek/Ghost/GhostPlaybackEngine.Splash.cs` (new): `UpdateGhostSplash`, the cache build,
+   the end hook, the frame counter; Unity reads (`TimeWarp.WarpMode`, `FlightGlobals.camera_position`,
+   `currentMainBody`, `TerrainAltitude`, part transforms) in `[MethodImpl(NoInlining)]` helpers.
+4. `GhostPlaybackEngine.InRangeRender.cs` (`ApplyFrameVisuals`), `GhostPlaybackEngine.Completion.cs`
+   (`HandlePastEndGhost`), `GhostPlaybackEngine.LoopCopyEnds.cs`, `GhostPlaybackLogic.PartEvents.cs`
+   (the Destroyed case), `GhostPlaybackEngine.cs` (the counter reset): the call sites.
+5. `GhostVisualBuilder.TransientFx.cs` (`TryTriggerStockSplashFx`, the live `splashes.Length`),
+   `GhostTransientFxRecord.cs` (the kind), `ParsekConfig.cs` (the constants).
+6. Tests (G.10.4); `scripts/arch/lifetimes.toml` (the drag-cube cache), `facts_pins.toml` if a
+   method lands in the watch band, `log_tags.json`.
+7. Docs in the same commit: `## 1.0.4` CHANGELOG line ("Ghosts now splash when they hit water, like
+   the real craft."), a todo entry (`GHOST-NO-WATER-SPLASH`) and the G.8 item 6 status, and the
+   umbrella P9 todo `GHOST-TRANSIENT-FX-STOCK-DIFFERENCES-2026-11-26`.
+8. `harness/scenarios/SPL-1-ghost-splash-mallard.toml`, `python harness/tools/lane_catalog.py`, the
+   `autotest-status.md` row; fly it on the coordinator's turn; before / after pictures in the PR.
+
+#### G.10.6 Risks
+
+- The ghost part transform must be the part transform stock's drag cube is expressed in; the build
+  line logs the extent and the first firing line the deepest-corner altitude, so a wrong frame shows
+  as a splash metres off the water on the first flight.
+- Row seams: the end margin carries the splash on the descending row's last frame; if a recorder
+  path cuts the row a frame before contact, the margin (1 m, or 0.1 s of descent) may miss it and
+  the successor seeds wet. SPL-1's host is exactly a row seam, so its first flight answers it.
+- Prefab drag cubes: if `WeightedSize` / the cube list is empty on the prefab before flight, every
+  part reads the 1 m default; the build line's `dragcube=` count shows it.
+- A Destroyed ending in water draws the splash AND today's blasts (Q1).
+- Per-frame cost on a floating fleet: bounded, three dots per part; the frame cap bounds FXMonger.
+
+#### G.10.7 Open questions for the owner
+
+- Q1 A ghost part destroyed in water. By reading, stock splashes and the part vanishes with no
+  explosion (`Part.Die`, no `explode`); the ghost explodes every Destroyed part event and, at a
+  Destroyed ending, every part left (Y7). Options: (a) keep the blasts, add the splash on top;
+  (b) a part whose END-margin test is wet at its death splashes instead of exploding, for part
+  events and the Destroyed ending alike (debris ending at the sea on a predicted tail included);
+  (c) decide after one captured real water crash. Recommended: (c), then (b) if the capture shows
+  no stock fireball: one real crash into the sea, cheap on the burst rig or an AIR-1 dive.
+- Q2 The Space Center. (a) No splash there (stock simulates nothing and its 5000 m camera gate
+  would refuse almost every splash the KSC camera could see); (b) silent copies of
+  `FXMonger.splashes` kept beside the explosion copies, snapped to sea level, with a one-shot
+  sound, as ruling Q4 did for the explosion. Recommended: (a).
+- Q3 Warp. Stock draws no splash under on-rails warp (packed vessels); a watched ghost crossing the
+  water at 5x or 10x would then show none. (a) copy stock (no splash on rails warp); (b) splash at
+  rails warp too while FX are not suppressed (up to 10x). Recommended: (a), the stock rule.
 
 ## Appendix H. P7 plan: motion over time (rev 1, 2026-11-26)
 
