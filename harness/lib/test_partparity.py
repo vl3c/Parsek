@@ -1322,6 +1322,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
         for name, mirror in (("Samples", pp.FX_SAMPLES), ("MaxSamples", pp.FX_MAX_SAMPLES),
                              ("CoreFraction", pp.FX_CORE_FRACTION),
                              ("AlphaCovered", pp.FX_ALPHA_COVERED),
+                             ("DustAlphaCovered", pp.FX_DUST_ALPHA_COVERED),
                              ("FlameValueMin", pp.FX_FLAME_VALUE_MIN),
                              ("SaturatedValue", pp.FX_SATURATED_VALUE),
                              ("HueBins", pp.FX_HUE_BINS),
@@ -5704,6 +5705,69 @@ def _hand_failing(layer, real, ghost, real_chroma=None, ghost_chroma=None):
     return pp.burst_failing_measures(layer, r, g, pp.burst_compare(r, g, None, layer))
 
 
+def _side_with(cores, centroids=None, chroma=None):
+    bins = []
+    for b, core in enumerate(cores):
+        bins.append({"corePx": core, "envelopePx": core,
+                     "coreCentroid": centroids[b] if centroids and core > 0 else None,
+                     "chromaticity": chroma[b] if chroma and core > 0 else None})
+    return pp.burst_measure_side(bins)
+
+
+_SOURCE8 = {"realPx": [64.0, 64.0], "ghostPx": [64.0, 64.0], "diameterPx": 8.0}
+
+
+class BurstControlMeasureTests(unittest.TestCase):
+    """The twin of PartParityRigCaptureTests' burst control cells (flight 2026-11-28_1839): the
+    centroid is read at each side's first core bin, colour at each side's own peak bin and over
+    the onset-paired bins, so the real-vs-real noise floor and a late ghost pass where they
+    should while a shifted or hue-rotated ghost still fails."""
+
+    CORES = [0, 400, 1600, 2800, 2000, 500, 0, 0]
+    LATE = [0, 0, 0, 400, 1600, 2800, 2000, 500]
+    REAL_AT = [None, [60.0, 57.0], [60.0, 56.0], [60.0, 58.0], [60.0, 58.0], [60.0, 59.0], None, None]
+
+    def _compare(self, real, ghost, source=None):
+        return pp.burst_compare(real, ghost, source, "flame")
+
+    def test_the_centroid_is_read_where_the_blast_was_placed(self):
+        drift = [None, [60.5, 57.5], [59.0, 52.0], [57.0, 50.0], [57.0, 49.0], [56.0, 50.0], None, None]
+        real, ghost = _side_with(self.CORES, self.REAL_AT), _side_with(self.CORES, drift)
+        c = self._compare(real, ghost, _SOURCE8)
+        self.assertLess(c["centroidOffset"], pp.BURST_THRESHOLDS["burstCentroidOffsetWarn"])
+        self.assertEqual([], pp.burst_failing_measures("flame", real, ghost, c))
+        shifted = [None, [60.0, 45.0], [60.0, 44.0], [60.0, 46.0], [60.0, 46.0], [60.0, 47.0], None, None]
+        ghost = _side_with(self.CORES, shifted)
+        c = self._compare(real, ghost, _SOURCE8)
+        self.assertAlmostEqual(1.5, c["centroidOffset"], places=9)
+        self.assertIn("centroid-offset", pp.burst_failing_measures("flame", real, ghost, c))
+        late_at = [None, None, None, [60.0, 57.0], [59.0, 52.0], [57.0, 50.0], [57.0, 49.0], [56.0, 50.0]]
+        c = self._compare(real, _side_with(self.LATE, late_at), _SOURCE8)
+        self.assertAlmostEqual(0.0, c["centroidOffset"], places=9)
+        self.assertEqual(1, pp.burst_first_core_bin(real))
+        self.assertIsNone(pp.burst_first_core_bin(_side_with([0, 0])))
+
+    def test_colour_is_judged_apart_from_timing(self):
+        white, yellow, orange, red = [0.34, 0.33], [0.45, 0.40], [0.55, 0.35], [0.62, 0.30]
+        real = _side_with(self.CORES, None, [None, white, yellow, orange, red, red, None, None])
+        ghost = _side_with(self.LATE, None, [None, None, None, white, yellow, orange, red, red])
+        c = self._compare(real, ghost)
+        self.assertEqual(2.0, c["onsetDeltaBins"])
+        self.assertEqual(0.0, c["chromaDistance"])
+        self.assertEqual(0.0, c["chromaDistanceMean"])
+        failing = pp.burst_failing_measures("flame", real, ghost, c)
+        self.assertIn("onset", failing)
+        self.assertNotIn("colour", failing)
+        wrong = _side_with(self.CORES, None, [None, red, red, red, white, white, None, None])
+        self.assertIn("colour", pp.burst_failing_measures("flame", real, wrong, self._compare(real, wrong)))
+
+    def test_a_faint_dust_haze_covers_where_the_smoke_line_would_not(self):
+        self.assertTrue(pp.fx_sample_covered("dust", 120, 110, 90, 26))
+        self.assertFalse(pp.fx_sample_covered("smoke", 120, 110, 90, 26))
+        self.assertTrue(pp.fx_sample_covered("dust", 0, 0, 0, pp.FX_DUST_ALPHA_COVERED))
+        self.assertFalse(pp.fx_sample_covered("dust", 255, 255, 255, pp.FX_DUST_ALPHA_COVERED - 1))
+
+
 class BurstFailLineTests(unittest.TestCase):
     """The fail lines no fixture entry reaches, on the hand-built measures of
     PartParityBurstMetricsTests.TheFailLines_OnHandBuiltMeasures_AreTheOnesThePythonTwinPins
@@ -6126,7 +6190,7 @@ class BurstJudgeTests(unittest.TestCase):
         self.assertEqual("fail", v.verdict)
         self.assertEqual((
             "event:burst-side:flame:onset=+2bins", "event:burst-side:flame:peak-time=+2bins",
-            "event:burst-top:flame:centroid-offset=0.371", "event:burst-top:smoke:smoke-missing",
+            "event:burst-top:flame:centroid-offset=0.366", "event:burst-top:smoke:smoke-missing",
             "event:burst-far:flame:colour=peak chroma 0.4680 hueL1 2.0000",
             "event:burst-far:flame:colour=mean chroma 0.4680 hueL1 2.0000",
             "event:burst-far:smoke:smoke=peak-area 0.359",

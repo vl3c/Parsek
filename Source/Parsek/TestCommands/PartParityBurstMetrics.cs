@@ -282,10 +282,18 @@ namespace Parsek.TestCommands
         /// <item>onset, peak time: bin deltas; duration: the last core bins' delta over the real
         /// duration, which runs from the trigger to the end of its last core bin (<c>last + 1</c> bins).</item>
         /// <item>peak area: the largest cores' ratio.</item>
-        /// <item>At the REAL peak bin: the radius ratio; the centroid offset (each centroid from its
-        /// own side's source point, ghost minus real, its length over the source part's box
-        /// diameter); the chromaticity distance, the hue L1 and the luminance ratio.</item>
-        /// <item>The chromaticity distance and hue L1 averaged over every bin where both are defined.</item>
+        /// <item>At the REAL peak bin: the radius ratio.</item>
+        /// <item>The centroid offset at each side's OWN first core bin (each centroid from its own
+        /// side's source point, ghost minus real, its length over the source part's box diameter):
+        /// where the blast was placed, read before the cloud drifts. At the real peak bin a fuel
+        /// tank's smoke-and-fire cloud wanders by up to a few metres between trials, so the
+        /// real-vs-real noise floor failed the 0.3 line there; at the first core bin it reads
+        /// 0.15 to 0.25 while a 3 m shift still reads 1.6 (P9-burst-dust `2026-11-28_1839`).</item>
+        /// <item>The chromaticity distance, the hue L1 and the luminance ratio at each side's OWN
+        /// peak bin, and the chromaticity distance and hue L1 averaged over the bins paired by the
+        /// onset delta (real bin b against ghost bin b + delta, every pair where both are defined):
+        /// colour is judged apart from timing, which onset and peak time judge (a ghost 0.5 s late
+        /// compared bin by bin is a younger fire, a colour failure that is really a timing one).</item>
         /// </list>
         /// </summary>
         internal static PartParityBurstCompare Compare(PartParityBurstSideMeasures real, PartParityBurstSideMeasures ghost,
@@ -302,22 +310,31 @@ namespace Parsek.TestCommands
             if (real.PeakBin.HasValue)
             {
                 PartParityBurstBinMeasures r = real.Bins[real.PeakBin.Value], g = ghost.Bins[real.PeakBin.Value];
+                if (r != null && g != null && r.RadiusPx.HasValue && g.RadiusPx.HasValue && r.RadiusPx.Value > 0.0)
+                    c.RadiusRatio = g.RadiusPx.Value / r.RadiusPx.Value;
+            }
+            int? realFirst = FirstCoreBin(real), ghostFirst = FirstCoreBin(ghost);
+            if (realFirst.HasValue && ghostFirst.HasValue)
+                c.CentroidOffset = CentroidOffset(real.Bins[realFirst.Value]?.CoreCentroid, ghost.Bins[ghostFirst.Value]?.CoreCentroid, source);
+            if (real.PeakBin.HasValue && ghost.PeakBin.HasValue)
+            {
+                PartParityBurstBinMeasures r = real.Bins[real.PeakBin.Value], g = ghost.Bins[ghost.PeakBin.Value];
                 if (r != null && g != null)
                 {
-                    if (r.RadiusPx.HasValue && g.RadiusPx.HasValue && r.RadiusPx.Value > 0.0)
-                        c.RadiusRatio = g.RadiusPx.Value / r.RadiusPx.Value;
-                    c.CentroidOffset = CentroidOffset(r.CoreCentroid, g.CoreCentroid, source);
                     c.ChromaDistance = ChromaDistance(r.Chromaticity, g.Chromaticity);
                     c.HueL1 = PartParityFxMetrics.HueL1(r.HueHistogram, g.HueHistogram);
                     if (r.Luminance.HasValue && g.Luminance.HasValue && r.Luminance.Value > 0.0)
                         c.BrightnessRatio = g.Luminance.Value / r.Luminance.Value;
                 }
             }
+            int shift = (int)(c.OnsetDeltaBins ?? 0.0);
             double chroma = 0.0, hue = 0.0;
             int nc = 0, nh = 0;
             for (int b = 0; b < real.Bins.Count; b++)
             {
-                PartParityBurstBinMeasures r = real.Bins[b], g = ghost.Bins[b];
+                int gb = b + shift;
+                if (gb < 0 || gb >= ghost.Bins.Count) continue;
+                PartParityBurstBinMeasures r = real.Bins[b], g = ghost.Bins[gb];
                 if (r == null || g == null) continue;
                 double? d = ChromaDistance(r.Chromaticity, g.Chromaticity);
                 if (d.HasValue) { chroma += d.Value; nc++; }
@@ -327,6 +344,15 @@ namespace Parsek.TestCommands
             if (nc > 0) c.ChromaDistanceMean = chroma / nc;
             if (nh > 0) c.HueL1Mean = hue / nh;
             return c;
+        }
+
+        /// <summary>A side's first bin with a core pixel, or null when it draws no core.</summary>
+        internal static int? FirstCoreBin(PartParityBurstSideMeasures side)
+        {
+            if (side == null) return null;
+            for (int b = 0; b < side.Bins.Count; b++)
+                if (side.Bins[b] != null && side.Bins[b].CorePx > 0) return b;
+            return null;
         }
 
         /// <summary>

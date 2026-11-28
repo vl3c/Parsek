@@ -160,6 +160,88 @@ namespace Parsek.Tests
             Assert.Contains("PartParityMetrics.ComposeMatte(over, white, out _)", layer);
         }
 
+        // ----- the burst controls' measures (flight `2026-11-28_1839`) -----
+
+        private static PartParityBurstSideMeasures Side(int[] cores, double[][] centroids = null, double[][] chroma = null)
+        {
+            var bins = new List<PartParityBurstBinMeasures>();
+            for (int b = 0; b < cores.Length; b++)
+                bins.Add(new PartParityBurstBinMeasures
+                {
+                    CorePx = cores[b], EnvelopePx = cores[b],
+                    CoreCentroid = cores[b] > 0 ? centroids?[b] : null,
+                    Chromaticity = cores[b] > 0 ? chroma?[b] : null,
+                });
+            return PartParityBurstMetrics.MeasureSide(bins);
+        }
+
+        private static readonly PartParityBurstSource Source8 = new PartParityBurstSource
+            { RealPx = new[] { 64.0, 64.0 }, GhostPx = new[] { 64.0, 64.0 }, DiameterPx = 8.0 };
+
+        [Fact]
+        public void TheCentroid_IsReadWhereTheBlastWasPlaced_NotWhereItsCloudDrifted()
+        {
+            // ctl-burst-real-vs-real: the same blast, its cloud wandering 9 px apart by the peak
+            // bin (over 1.1 part diameters, the 0.3 line), placed alike at the first core bin.
+            int[] cores = { 0, 400, 1600, 2800, 2000, 500, 0, 0 };
+            double[][] real = { null, new[] { 60.0, 57.0 }, new[] { 60.0, 56.0 }, new[] { 60.0, 58.0 }, new[] { 60.0, 58.0 }, new[] { 60.0, 59.0 }, null, null };
+            double[][] ghost = { null, new[] { 60.5, 57.5 }, new[] { 59.0, 52.0 }, new[] { 57.0, 50.0 }, new[] { 57.0, 49.0 }, new[] { 56.0, 50.0 }, null, null };
+            PartParityBurstCompare c = PartParityBurstMetrics.Compare(Side(cores, real), Side(cores, ghost), Source8, PartParityFxRules.LayerFlame);
+            Assert.True(c.CentroidOffset < PartParityFxRules.BurstCentroidOffsetWarn, c.CentroidOffset.ToString());
+            Assert.Empty(PartParityBurstMetrics.FailingMeasures(PartParityFxRules.LayerFlame, Side(cores, real), Side(cores, ghost), c));
+            // ctl-burst-shift: a blast placed 12 px (3 m) off still fails, from its first core bin on.
+            double[][] shifted = { null, new[] { 60.0, 45.0 }, new[] { 60.0, 44.0 }, new[] { 60.0, 46.0 }, new[] { 60.0, 46.0 }, new[] { 60.0, 47.0 }, null, null };
+            c = PartParityBurstMetrics.Compare(Side(cores, real), Side(cores, shifted), Source8, PartParityFxRules.LayerFlame);
+            Assert.Equal(1.5, c.CentroidOffset.Value, 9);
+            Assert.Contains("centroid-offset", PartParityBurstMetrics.FailingMeasures(PartParityFxRules.LayerFlame, Side(cores, real), Side(cores, shifted), c));
+            // A late ghost: each side's own first core bin.
+            int[] late = { 0, 0, 0, 400, 1600, 2800, 2000, 500 };
+            double[][] lateAt = { null, null, null, new[] { 60.0, 57.0 }, new[] { 59.0, 52.0 }, new[] { 57.0, 50.0 }, new[] { 57.0, 49.0 }, new[] { 56.0, 50.0 } };
+            c = PartParityBurstMetrics.Compare(Side(cores, real), Side(late, lateAt), Source8, PartParityFxRules.LayerFlame);
+            Assert.Equal(0.0, c.CentroidOffset.Value, 9);
+            Assert.Equal(1, PartParityBurstMetrics.FirstCoreBin(Side(cores, real)));
+            Assert.Null(PartParityBurstMetrics.FirstCoreBin(Side(new[] { 0, 0 })));
+        }
+
+        [Fact]
+        public void Colour_IsJudgedApartFromTiming()
+        {
+            // ctl-burst-late: the same fire 2 bins late. Bin by bin it is a younger, yellower fire
+            // (the flight read hue L1 1.23 at the real peak bin); paired by the onset it matches.
+            double[] white = { 0.34, 0.33 }, yellow = { 0.45, 0.40 }, orange = { 0.55, 0.35 }, red = { 0.62, 0.30 };
+            int[] cores = { 0, 400, 1600, 2800, 2000, 500, 0, 0 };
+            int[] late = { 0, 0, 0, 400, 1600, 2800, 2000, 500 };
+            double[][] phases = { null, white, yellow, orange, red, red, null, null };
+            double[][] latePhases = { null, null, null, white, yellow, orange, red, red };
+            PartParityBurstSideMeasures r = Side(cores, null, phases), g = Side(late, null, latePhases);
+            PartParityBurstCompare c = PartParityBurstMetrics.Compare(r, g, null, PartParityFxRules.LayerFlame);
+            Assert.Equal(2.0, c.OnsetDeltaBins);
+            Assert.Equal(0.0, c.ChromaDistance);
+            Assert.Equal(0.0, c.ChromaDistanceMean);
+            List<string> failing = PartParityBurstMetrics.FailingMeasures(PartParityFxRules.LayerFlame, r, g, c);
+            Assert.Contains("onset", failing);
+            Assert.DoesNotContain("colour", failing);
+            // ctl-burst-hue still fails colour, on time: every phase another hue.
+            double[][] wrong = { null, red, red, red, white, white, null, null };
+            Assert.Contains("colour", PartParityBurstMetrics.FailingMeasures(PartParityFxRules.LayerFlame, r, Side(cores, null, wrong),
+                PartParityBurstMetrics.Compare(r, Side(cores, null, wrong), null, PartParityFxRules.LayerFlame)));
+        }
+
+        // ----- the dust line -----
+
+        [Fact]
+        public void AFaintDustHaze_Covers_WhereTheSmokeLineWouldNot()
+        {
+            // The LV-T45's dust at 0.2 of its reach: a matte of about 0.1 (alpha byte 26).
+            Assert.True(PartParityFxRules.SampleCovered(PartParityFxRules.LayerDust, 120, 110, 90, 26));
+            Assert.False(PartParityFxRules.SampleCovered(PartParityFxRules.LayerSmoke, 120, 110, 90, 26));
+            Assert.True(PartParityFxRules.SampleCovered(PartParityFxRules.LayerDust, 0, 0, 0, PartParityFxRules.DustAlphaCovered));
+            Assert.False(PartParityFxRules.SampleCovered(PartParityFxRules.LayerDust, 255, 255, 255, PartParityFxRules.DustAlphaCovered - 1));
+            // Nothing drawn composes to alpha 0 exactly, so the low line adds no noise.
+            byte[] empty = PartParityMetrics.ComposeMatte(new byte[] { 0, 0, 0, 0 }, new byte[] { 255, 255, 255, 0 }, out _);
+            Assert.False(PartParityFxRules.SampleCovered(PartParityFxRules.LayerDust, empty[0], empty[1], empty[2], empty[3]));
+        }
+
         // ----- the retired puff stand-in -----
 
         [Fact]

@@ -566,6 +566,8 @@ FX_SAMPLES = 16
 FX_MAX_SAMPLES = 255
 FX_CORE_FRACTION = 0.5
 FX_ALPHA_COVERED = 128
+# The dust layer's matte line (PartParityFxRules.DustAlphaCovered): stock's dust is a faint haze.
+FX_DUST_ALPHA_COVERED = 16
 FX_FLAME_VALUE_MIN = 16
 FX_SATURATED_VALUE = 255
 FX_HUE_BINS = 12
@@ -612,9 +614,12 @@ def fx_is_core(k: int, n: int) -> bool:
 
 
 def fx_sample_covered(layer: str, r: int, g: int, b: int, a: int) -> bool:
-    """PartParityFxRules.SampleCovered: a flame sample by its max channel, a smoke one by alpha."""
+    """PartParityFxRules.SampleCovered: a flame sample by its max channel, a dust one by alpha
+    at the dust line, a smoke one by alpha."""
     if layer == "flame":
         return max(r, g, b) >= FX_FLAME_VALUE_MIN
+    if layer == "dust":
+        return a >= FX_DUST_ALPHA_COVERED
     return a >= FX_ALPHA_COVERED
 
 
@@ -6898,6 +6903,14 @@ def burst_centroid_offset(real_centroid: Any, ghost_centroid: Any, source: Any) 
     return math.sqrt(dx * dx + dy * dy) / d
 
 
+def burst_first_core_bin(side: Dict[str, Any]) -> Optional[int]:
+    """PartParityBurstMetrics.FirstCoreBin: a side's first bin with a core pixel, or None."""
+    for b, m in enumerate(side.get("bins") or []):
+        if isinstance(m, dict) and (m.get("corePx") or 0) > 0:
+            return b
+    return None
+
+
 def burst_compare(real: Dict[str, Any], ghost: Dict[str, Any], source: Any,
                   layer: str) -> Dict[str, Any]:
     """PartParityBurstMetrics.Compare: every BURST_COMPARE_KEYS key, ghost minus real."""
@@ -6918,15 +6931,28 @@ def burst_compare(real: Dict[str, Any], ghost: Dict[str, Any], source: Any,
             rr, gr = _num(r.get("radiusPx")), _num(g.get("radiusPx"))
             if rr is not None and gr is not None and rr > 0:
                 c["radiusRatio"] = gr / rr
-            c["centroidOffset"] = burst_centroid_offset(r.get("coreCentroid"), g.get("coreCentroid"), source)
+    # The centroid at each side's own first core bin: where the blast was placed.
+    rf, gf = burst_first_core_bin(real), burst_first_core_bin(ghost)
+    if rf is not None and gf is not None:
+        r, g = real["bins"][rf], ghost["bins"][gf]
+        c["centroidOffset"] = burst_centroid_offset(r.get("coreCentroid"), g.get("coreCentroid"), source)
+    # Colour and brightness at each side's own peak bin, the means over onset-paired bins.
+    if real["peakBin"] is not None and ghost["peakBin"] is not None:
+        r, g = real["bins"][real["peakBin"]], ghost["bins"][ghost["peakBin"]]
+        if isinstance(r, dict) and isinstance(g, dict):
             c["chromaDistance"] = _burst_chroma(r.get("chromaticity"), g.get("chromaticity"))
             c["hueL1"] = _burst_hue_l1(r.get("hueHistogram"), g.get("hueHistogram"))
             rl, gl = _num(r.get("luminance")), _num(g.get("luminance"))
             if rl is not None and gl is not None and rl > 0:
                 c["brightnessRatio"] = gl / rl
+    shift = int(c["onsetDeltaBins"]) if c["onsetDeltaBins"] is not None else 0
     chroma = hue = 0.0
     nc = nh = 0
-    for r, g in zip(real["bins"], ghost["bins"]):
+    for b, r in enumerate(real["bins"]):
+        gb = b + shift
+        if gb < 0 or gb >= len(ghost["bins"]):
+            continue
+        g = ghost["bins"][gb]
         if not isinstance(r, dict) or not isinstance(g, dict):
             continue
         d = _burst_chroma(r.get("chromaticity"), g.get("chromaticity"))

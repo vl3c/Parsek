@@ -522,6 +522,16 @@ namespace Parsek.TestCommands
         /// <summary>A smoke sample covers a pixel at this alpha byte or more.</summary>
         internal const int AlphaCovered = 128;
 
+        /// <summary>
+        /// A dust sample (P9, the <c>dust</c> layer's matte) covers a pixel at this alpha byte or
+        /// more: the same 16 of 255 a flame sample needs over black. Stock's launch dust is a faint
+        /// haze (start alpha <c>0.5 * ScaledFX</c>, 0.27 on the LV-T45 at 0.2 of its reach), whose
+        /// matte stays far under the smoke line: on the 2026-11-28 flight `_1839` every LV-T45 dust
+        /// case and both dust controls read no dust core at 128 while the warm-up's colour count
+        /// saw 41k to 52k px of stock cloud.
+        /// </summary>
+        internal const int DustAlphaCovered = 16;
+
         /// <summary>A flame sample covers a pixel when its max channel is this or more.</summary>
         internal const int FlameValueMin = 16;
 
@@ -1254,11 +1264,14 @@ namespace Parsek.TestCommands
         internal static bool IsEnvelope(int k) => k >= 1;
 
         /// <summary>Whether one sample covers a pixel: a flame sample by its max channel (an
-        /// additive render leaves alpha 0, E0 U4), a smoke sample by its alpha byte.</summary>
+        /// additive render leaves alpha 0, E0 U4), a dust sample by its alpha byte at
+        /// <see cref="DustAlphaCovered"/>, a smoke sample by its alpha byte.</summary>
         internal static bool SampleCovered(string layer, int r, int g, int b, int a)
             => string.Equals(layer, LayerFlame, StringComparison.Ordinal)
                 ? Math.Max(r, Math.Max(g, b)) >= FlameValueMin
-                : a >= AlphaCovered;
+                : string.Equals(layer, LayerDust, StringComparison.Ordinal)
+                    ? a >= DustAlphaCovered
+                    : a >= AlphaCovered;
 
         /// <summary>A pixel with a clipped channel (colour and brightness skip it).</summary>
         internal static bool IsSaturated(int r, int g, int b)

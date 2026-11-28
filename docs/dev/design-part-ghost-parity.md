@@ -3882,8 +3882,8 @@ measures are radial around the source point, projected into the view.
 | duration | last bin with core px, ghost minus real, over the real duration | over 40 % | 20 % |
 | peak area | largest core area, ghost over real | outside [0.6, 1.6] | outside [0.8, 1.25] |
 | radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real | outside [0.7, 1.4] | outside [0.85, 1.18] |
-| centroid offset | core centroid from the source point, ghost minus real, over the source part's box diameter | over 0.3 | 0.15 |
-| colour | E.4's chromaticity and hue L1 over unsaturated core px, at the real peak bin and averaged over the bins | E.4's lines | E.4's |
+| centroid offset | core centroid from the source point at each side's own first core bin (since flight `_1839`, G.7 "Burst and dust controls"), ghost minus real, over the source part's box diameter | over 0.3 | 0.15 |
+| colour | E.4's chromaticity and hue L1 over unsaturated core px, at each side's own peak bin and averaged over the bins paired by the onset delta (since flight `_1839`) | E.4's lines | E.4's |
 | brightness | E.4's ratio | - | outside [0.5, 2.0] |
 | smoke | the smoke layer's presence and peak area, as above with `SmokeMinPx` | either / area as peak area | - |
 | schedule | per side the list of blasts; count, prefab index and power must match, positions within 1 m (rig) | count or index differs | power differs inside one index |
@@ -4187,7 +4187,9 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   starts); `peakAreaRatio`; at the REAL peak bin `radiusRatio`, `centroidOffset` (each centroid
   from its own side's source, ghost minus real, over `source.diameterPx`), `chromaDistance`,
   `hueL1`, `brightnessRatio`; and `chromaDistanceMean` / `hueL1Mean` over every bin where both
-  are defined (G.3's "averaged over the bins").
+  are defined (G.3's "averaged over the bins"). Changed after flight `_1839` (G.7, "Burst and
+  dust controls"): `centroidOffset` at each side's own first core bin, the colour and brightness
+  at each side's own peak bin, the means over the bins paired by the onset delta.
 - Presence is read over the WINDOW, not bin by bin (a G.3 wording changed): one side's largest
   core at `PresenceMinPx` (`SmokeMinPx` on the smoke layer) and the other side drawing no core
   in any bin is `burst-missing` / `burst-extra` (`smoke-missing` / `smoke-extra`). The per-bin
@@ -5301,6 +5303,40 @@ core px a bin in the first second on both sides); `custom-l*` lines with `ghostT
 controls, 117 dust cases plus 3 controls; dust atlases with non-empty `real-dust` rows on every
 case stock's raycast hit and `ghost-dust` rows where the ghost drew; `controls=ok` on the final
 run step of both labels; no recompute mismatch.
+
+Burst and dust controls (2026-11-28, branch `p9-rig-capture`, after the re-flight `2026-11-28_1839`
+on the fixes above: every case read right, 0 recompute mismatches; INVALID on five controls only).
+Each control and what it catches:
+- `ctl-burst-real-vs-real` (the noise floor: a real blast against itself must pass every
+  measure) read `centroid-offset` 0.31 to 0.83: at the REAL peak bin a fuel tank's fire-and-smoke
+  cloud (30 to 57 px across) wanders a few metres between trial pairs, and the line is 0.3 of the
+  part's box (2.5 px). The measure is a placement measure, so it is read where the blast is
+  placed: each side's own first core bin. The flight's bins re-read that way: real-vs-real 0.16,
+  0.25, 0.15 (passes), `ctl-burst-shift` (3 m off its part: must fail centroid) still 1.62 in the
+  top view, the one that sees a north shift, every decouple case under 0.04.
+- `ctl-burst-late` (0.5 s late: must fail onset and pass peak area and colour) failed colour, and
+  `ctl-burst-hue` (rotated channels: must fail colour only) failed centroid too. Colour was read
+  at the REAL peak bin, so a late ghost was compared at a younger phase of the same fire (hue L1
+  1.23); its means paired bins by index. Colour and brightness are now read at each side's own
+  peak bin and the means over the bins paired by the onset delta, so timing stays onset's and peak
+  time's. Re-read: late fails onset, peak time and radius only; hue fails colour only; power and
+  shift keep their required failures; off and empty are unchanged.
+- `ctl-dust-real-vs-real` (the dust noise floor) read `no real dust core`, and `ctl-dust-off` (the
+  ghost's dust hidden: must fail dust presence) read `dust presence passes`: the LV-T45 at 0.2 of
+  its reach draws stock's faint haze (`ScaledFX` 0.27, start alpha about 0.14), whose matte never
+  reached the smoke line `AlphaCovered` 128; on the same flight every LV-T45 dust case read 0 dust
+  core while the warm-up's colour count saw 41k to 52k px. The dust layer now covers at
+  `DustAlphaCovered` 16 (the flame line's 16 of 255; nothing drawn composes to alpha 0 exactly).
+  Nothing was loosened: each control keeps its required outcome, and the shift, hue, late, power
+  and off controls still read their defects.
+Open, not a control: `dust-top` (straight down) read 0 dust px on both sides of every case,
+`massiveBooster`'s 89k side px included, so stock's `SurfaceFX` dust draws nothing seen from
+straight above (by reading, billboards that stay upright); the cross-section measures there
+are empty until the view is tilted.
+Tests: `PartParityRigCaptureTests` (the centroid at the first core bin against a drifting cloud,
+a shift and a late ghost; colour apart from timing against a late and a hue-rotated ghost; the
+dust line) and their Python twins `BurstControlMeasureTests`; the burst fixture rebuilt
+(`WriteBurstFixture`; the shifted synthetic's top-view offset 0.371 -> 0.366).
 
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 
