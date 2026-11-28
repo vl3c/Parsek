@@ -155,11 +155,11 @@ namespace Parsek.Tests
             // list of an Event cell the builder shortened), so the scan finds no literal;
             // MissionStructureListBuilder's ShortenList cells pin the cell side.
             yield return new object[] { "UI/StructureListWindowUI.cs", 900f, 0, TooltipEchoBox.SingleLine };
-            // Mission Profile (MissionProfileWindowUI): first-open DefaultWindowWidth = 960.
+            // Mission Profile (MissionProfileWindowUI): first-open DefaultWindowWidth = 1160.
             // Single-line strip; floor 0 - every row hover is the builder's runtime sentence
             // (the strip's marquee carries the long ones) and the caret hovers are consts
             // picked at runtime; ProfileButtonAndCaretHovers_FitTheirStrips pins those.
-            yield return new object[] { "UI/MissionProfileWindowUI.cs", 960f, 0, TooltipEchoBox.SingleLine };
+            yield return new object[] { "UI/MissionProfileWindowUI.cs", 1160f, 0, TooltipEchoBox.SingleLine };
             // Test runner (Settings-launched) and the global Ctrl+Shift+T twin: 440.
             yield return new object[] { "UI/TestRunnerUI.cs", 440f, 3, TooltipEchoBox.DoubleLine };
             yield return new object[] { "InGameTests/TestRunnerShortcut.cs", 440f, 2, TooltipEchoBox.DoubleLine };
