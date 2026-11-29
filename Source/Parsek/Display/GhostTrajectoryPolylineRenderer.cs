@@ -2960,9 +2960,14 @@ namespace Parsek.Display
                 // without letting STATIC recordings (headUT = live now, far past the data) paint
                 // their full paths.
                 double chainDataEndUT = double.NegativeInfinity;
+                // The chain's recorded data START (min member StartUT): a head before it means the
+                // recording / chain has not begun (no ghost yet), so the window refuses the run.
+                double chainDataStartUT = double.PositiveInfinity;
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
                     var member = chainRunMemberScratch[mi];
+                    if (member.rec.StartUT < chainDataStartUT)
+                        chainDataStartUT = member.rec.StartUT;
                     List<OrbitSegment> memberEffective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                         member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
                         loopUnits, out long memberReaimWindow);
@@ -3002,9 +3007,22 @@ namespace Parsek.Display
 
                 ForwardRenderWindow.ForwardWindow window =
                     ForwardRenderWindow.ComputeForwardWindow(
-                        windowSegs, headUT, ResolveBodyMu, chainDataEndUT);
+                        windowSegs, headUT, ResolveBodyMu, chainDataEndUT,
+                        double.IsInfinity(chainDataStartUT) ? double.NaN : chainDataStartUT);
                 if (!window.HasForwardRange)
+                {
+                    // Head before the recording (chain) starts: no ghost exists yet, so none of its
+                    // path draws (todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY).
+                    if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)
+                        ParsekLog.VerboseRateLimited(DriverTag, "fwd-notstarted." + rec.RecordingId,
+                            string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                "Forward pass skipped (recording not started): rec={0} pid={1} headUT={2:F1} " +
+                                "dataStart={3:F1} members={4}",
+                                rec.RecordingId, ghostPid, headUT, chainDataStartUT,
+                                chainRunMemberScratch.Count),
+                            5.0);
                     return; // icon ON a full-loop closed orbit / no element -> line clears (no run)
+                }
 
                 // The render RUN spans [RunStartUT, StopUT]: RunStartUT reaches BACKWARD to the previous
                 // boundary (or -inf = trajectory start), so PAST legs/arcs persist on screen as the icon
