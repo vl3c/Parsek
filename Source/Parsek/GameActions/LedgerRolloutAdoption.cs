@@ -640,6 +640,8 @@ namespace Parsek
             if (actions == null)
                 return null;
 
+            bool guidOnly = RequiresLaunchGuidMatch(rec);
+            int guidRefused = 0;
             for (int i = actions.Count - 1; i >= 0; i--)
             {
                 var a = actions[i];
@@ -651,15 +653,27 @@ namespace Parsek
                 if (!a.DedupKey.StartsWith(LedgerOrchestrator.RolloutDedupPrefix, StringComparison.Ordinal)) continue;
                 if (a.UT > startUT + 0.5) continue;
                 if (startUT - a.UT > LedgerOrchestrator.RolloutAdoptionWindowSeconds) continue;
-                if (!RolloutAdoptionContextsMatch(ParseRolloutAdoptionContext(a.DedupKey), recordingContext))
+                RolloutAdoptionContext actionContext = ParseRolloutAdoptionContext(a.DedupKey);
+                if (!RolloutAdoptionContextsMatch(actionContext, recordingContext))
                     continue;
+                if (guidOnly && !LaunchGuidsKnownAndEqual(actionContext.VesselGuid, recordingContext.VesselGuid))
+                {
+                    guidRefused++;
+                    continue;
+                }
+                if (guidOnly)
+                    ParsekLog.Verbose(Tag,
+                        $"TryAdoptRolloutAction: launch-site start (situation={rec.StartSituation ?? "(null)"}, " +
+                        $"site={rec.LaunchSiteName ?? "(null)"}) claims the rollout by its equal launch guid " +
+                        $"{recordingContext.VesselGuid} for recording '{recordingId}'");
                 return a;
             }
 
             ParsekLog.Verbose(Tag,
                 $"TryAdoptRolloutAction: no unclaimed rollout action within {LedgerOrchestrator.RolloutAdoptionWindowSeconds:F0}s " +
                 $"before startUT={startUT:F1} for recording '{recordingId}' " +
-                $"with context {FormatRolloutAdoptionContext(recordingContext)}");
+                $"with context {FormatRolloutAdoptionContext(recordingContext)}" +
+                (guidOnly ? $" (launch-site start: guidOnly=True, guidRefused={guidRefused})" : ""));
             return null;
         }
 
@@ -699,14 +713,33 @@ namespace Parsek
                 $"stateVersion={Ledger.StateVersion.ToString(CultureInfo.InvariantCulture)})");
         }
 
+        /// <summary>
+        /// Claim gate: a recording that started from a launch-ready prelaunch state, or a
+        /// launch-site start that knows its launch guid. The second covers a launch whose
+        /// auto-record began on the PRELAUNCH -> LANDED / FLYING transition (a pad-hop part
+        /// test, a runway rollout): <see cref="Recording.LaunchSiteName"/> is set only for a
+        /// launch start (<c>FlightRecorder.ShouldCaptureLaunchSite</c>), and such a recording
+        /// claims only a rollout row whose own launch guid is known and equal to its own
+        /// (<see cref="RequiresLaunchGuidMatch"/>), so a mid-flight Record never takes a launch
+        /// cost it did not fly.
+        /// </summary>
         internal static bool CanRecordingAdoptRolloutAction(Recording rec)
         {
-            if (rec == null || string.IsNullOrEmpty(rec.StartSituation))
-                return false;
-
-            return rec.StartSituation.Equals("Prelaunch", StringComparison.OrdinalIgnoreCase)
-                || rec.StartSituation.Equals("PRELAUNCH", StringComparison.OrdinalIgnoreCase);
+            if (rec == null) return false;
+            if (IsPrelaunchStart(rec)) return true;
+            return !string.IsNullOrEmpty(rec.LaunchSiteName)
+                && VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid) != null;
         }
+
+        private static bool IsPrelaunchStart(Recording rec)
+            => rec != null && !string.IsNullOrEmpty(rec.StartSituation)
+               && rec.StartSituation.Equals("Prelaunch", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// True when the recording may claim a rollout only through an equal known launch
+        /// guid: every claimant that did not start in prelaunch.
+        /// </summary>
+        internal static bool RequiresLaunchGuidMatch(Recording rec) => !IsPrelaunchStart(rec);
 
         internal static RolloutAdoptionContext ResolveCurrentRolloutAdoptionContext()
         {
@@ -811,6 +844,12 @@ namespace Parsek
 
             return !string.IsNullOrEmpty(context.VesselName)
                 && !string.IsNullOrEmpty(context.LaunchSiteName);
+        }
+
+        private static bool LaunchGuidsKnownAndEqual(string a, string b)
+        {
+            string na = VesselLaunchIdentity.NormalizeGuid(a), nb = VesselLaunchIdentity.NormalizeGuid(b);
+            return na != null && nb != null && string.Equals(na, nb, StringComparison.Ordinal);
         }
 
         private static bool RolloutAdoptionContextsMatch(

@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **A launch whose recording starts just after it leaves prelaunch keeps its rollout cost in its
+  mission,** such as a Flea pad test. (LAUNCH-SITE-LANDED-START-ROLLOUT-UNCLAIMED)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **Older recordings' ghosts no longer puff RCS nonstop.** Faint readings that can't be told from
