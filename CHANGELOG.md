@@ -13,9 +13,12 @@ Not released yet.
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
+- **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
 
 ### Fixed
 
+- **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
+  moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
   switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 - **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
