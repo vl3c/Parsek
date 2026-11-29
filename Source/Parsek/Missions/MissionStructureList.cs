@@ -526,6 +526,9 @@ namespace Parsek
                 {
                     try { title = partTitleResolver(key); }
                     catch (Exception) { title = null; }
+                    // Stock part titles can carry trailing spaces (the goo canister's does),
+                    // which would double the space before a row's parenthesis.
+                    if (title != null) title = title.Trim();
                 }
                 if (string.IsNullOrEmpty(title))
                     title = key.Length > 0 ? key : "part";

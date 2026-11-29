@@ -2,7 +2,8 @@ schema = 1
 id = "SDM-1-science-data-eva-moves"
 tier = "operator"
 # THE SCIENCE DATA TRACKER'S LIVE LANE (todo SCIENCE-DATA-MOVES, PR #2893).
-# AUTHORED 2026-11-29, NEVER FLOWN: every contract below is a first-flight hypothesis.
+# AUTHORED 2026-11-29. LIVE-PROVEN 2026-11-29 `_1349` PASS attempt 1 (136 s, copy lease): every
+# contract below matched as written; the batch tally is pinned in full from that flight.
 #
 # HOST: `lab-lko-science` (the LAB-2 / LAB-8 host): SCIENCE_SANDBOX, the LABX Orbital Lab
 # (vessel persistentId 2200110055) ORBITING Kerbin at about 107 x 92 km (InSpaceLow), Valentina
@@ -65,7 +66,8 @@ tier = "operator"
 # coalescer branch would move the count); the subject ids (`@KerbinInSpaceLow` with or without
 # a biome, regexed); the EVA part name (`kerbalEVA...`, regexed); the board's merged-recording
 # id on the Arrived end; the Log row wording. First flight 2026-11-29 (INVALID x2 at the
-# Collect All step, since removed) matched every move line of steps 1-4 as pinned here.
+# Collect All step, since removed) matched every move line of steps 1-4 as pinned here; the
+# second flight `2026-11-29_1349` PASSED attempt 1.
 description = "SDM-1: in a crewed science lab in low Kerbin orbit, a goo canister is exploded with its result aboard, the lab's scientist goes EVA, takes the thermometer's data and boards back into the lab with it, and the pod's crew report runs; Parsek records the loss, the take and the board as data moves on the right recordings, writes nothing for the stock runs, shows the moves and the data aboard at the end in the mission Log, and saves the same moves it holds."
 instanceProfile = "stock-minimal"
 tags = ["science", "science-data", "eva", "SDM-1"]
@@ -164,7 +166,7 @@ required = [
   "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data stored in Mobile Processing Lab[^'\\r\\n]* \\(Temperature Scan[^)'\\r\\n]*\\) from Bob Kerman'",
   "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data aboard: (?=[^'\\r\\n]*Crew Report[^,'\\r\\n]*Mk1 Command Pod)(?=[^'\\r\\n]*Temperature Scan[^,'\\r\\n]*Mobile Processing Lab)[^'\\r\\n]*'",
   "Science data saved: tree=[0-9a-f]{32} memory=5 saved=5 dataRows=4 treeInSave=True",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ScienceDataLog scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScienceDataLog scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

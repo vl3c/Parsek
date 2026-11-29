@@ -40,7 +40,8 @@ namespace Parsek.Tests
             { "mk1pod.v2", "Mk1 Command Pod" },
             { "sensorThermometer", "2HOT Thermometer" },
             { "sensorBarometer", "PresMat Barometer" },
-            { "GooExperiment", "Mystery Goo Containment Unit" },
+            // Stock-shaped: the goo canister's title ends with a space; the Log trims it.
+            { "GooExperiment", "Mystery Goo Containment Unit " },
             { "science.module", "SC-9001 Science Jr." },
             { "Large.Crewed.Lab", "Mobile Processing Lab MPL-LG-2" },
             { "longAntenna", "Communotron 16" },

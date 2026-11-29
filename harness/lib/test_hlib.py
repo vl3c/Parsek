@@ -5092,10 +5092,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # SDM-1-science-data-eva-moves ENTERED on 2026-11-29 (todo SCIENCE-DATA-MOVES: the new
     # ScienceDataLog category's one FLIGHT cell over the lane's committed EVA tree, `total=1`
     # literal with the split regexed). Not an H-series id; CommittedBatchTallySourceSyncTests
-    # gates its `total=`. It leaves on its first flight.
+    # gates its `total=`. It LEFT on its first green flight, 2026-11-29 `_1349` 1 / 0.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "SDM-1-science-data-eva-moves",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -11725,7 +11724,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LAB-3b-lab-cap-stall-and-overflow.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, FLOWN `2026-10-17_2129` PASS attempt 1 on its first flight, the cap read 500.00 / 739.67 on both readings (research stalls at the 500 cap through two rails warps on lab-lko-seeded, Goo and thermometer refused NO_SPACE, barometer fits, end-snapshot match); the operator tier is the open promotion call by measured p50, not a debt",
         # Science-lab crew rules across an EVA of the lab's only scientist on
         # the same host: operator by the same reading-run discipline, FLOWN green.
-        "SDM-1-science-data-eva-moves.toml": "operator by the reading-run discipline; AUTHORED 2026-11-29, NEVER FLOWN (todo SCIENCE-DATA-MOVES's live lane on lab-lko-science, LAB-8's host and EVA cycle: a goo canister exploded with its result aboard, Bob's EVA Take Data from the thermometer and his board back into the lab as Moved pairs on the right recordings, the pod's crew report run writing no move, and the ScienceDataLog cell reading the Log rows and the saved MOVE nodes); the recordings count, the move lines and the Log wording are re-pinned off the first flight, then the tier is promoted by its measured p50",
+        "SDM-1-science-data-eva-moves.toml": "operator by the reading-run discipline; AUTHORED 2026-11-29, FLOWN `2026-11-29_1349` PASS attempt 1 on its second flight (todo SCIENCE-DATA-MOVES's live lane on lab-lko-science, LAB-8's host and EVA cycle: a goo canister exploded with its result aboard, Bob's EVA Take Data from the thermometer and his board back into the lab as Moved pairs on the right recordings, the pod's crew report run writing no move, and the ScienceDataLog cell reading the Log rows and the saved MOVE nodes); the recordings count, the move lines and the Log wording matched as written and the batch tally is pinned in full; the tier is promoted by its measured p50",
         "LAB-8-lab-eva-crew-rules.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, FLOWN `2026-10-17_2142` PASS attempt 1 after the first flight `_2136` re-pinned the EVA branch line (research stops when Bob goes EVA from the lab, stays off after he boards back, restarts on a fresh press; EVA split, board merge and Bob reserved at the commit on lab-lko-science); the operator tier is the open promotion call by measured p50, not a debt",
         # Science-lab transmit on the seeded pad lab: a transmission cut by a
         # scene change, the tagged credit, the refused second press, the payout
