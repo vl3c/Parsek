@@ -5,8 +5,10 @@ id = "FW-21-marker-menu-watch"
 # ITS WATCH ENTRY STARTS THE WATCH, AND THE SAME ENTRY (NOW "Stop Watching") ENDS IT.
 #
 # AUTHORED 2026-11-29 (branch `far-watch-marker-menu`, todo MAP-MARKER-GHOST-MENU, seam ops
-# `FarWatch op=markermenu` / `op=markerwatch`, design-autotest-command-seam.md). NEVER FLOWN:
-# every token below is read from the code, none from a flight.
+# `FarWatch op=markermenu` / `op=markerwatch`, design-autotest-command-seam.md). FLOWN GREEN
+# 2026-11-29 (tag `flown`) on its first two flights: `2026-11-29_1602` PASS (90 s) and `_1604`
+# PASS (82 s), DLL built from c1105ee41 (deployed sha256 prefix 479e58bc9f80), stock-minimal;
+# the ghost is `Kerbal X With Probe`, committed index 0, its marker clicked at (640,360).
 #
 # HOST AND GEOMETRY: WL-1's / FW-9's, verbatim. `refly-a-recorded`, the Jumping Flea on the
 # pad (pid 2905720181) and the Kerbal X ascent tree 47cea2fe7d9e4e9eb6a729a7e280cc41 looped.
@@ -30,9 +32,8 @@ id = "FW-21-marker-menu-watch"
 # start through the ProtoVessel menu's entry), a greyed entry, a real pointer hit test (the
 # seam skips only that), the menu's dismissals.
 #
-# OPEN QUESTION FOR THE FIRST FLIGHT: whether the map keeps drawing the watched ghost's
-# marker during the near watch (step 3 needs it); `marker-not-drawn` on the second
-# markermenu would answer no.
+# MEASURED: the map keeps drawing the watched ghost's marker during a near watch (step 3
+# needs it); neither flight logged `marker-not-drawn`.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-9's prefix on its committed host, no new flight.
@@ -45,9 +46,9 @@ id = "FW-21-marker-menu-watch"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Flight map ghost marker menu on FW-9's host refly-a-recorded: in map view a left click on the looped Kerbal X ascent ghost's marker (seam op=markermenu, through the marker's own click handler) opens the menu with an enabled Watch, pressing it (op=markerwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. Never flown."
+description = "Flight map ghost marker menu on FW-9's host refly-a-recorded: in map view a left click on the looped Kerbal X ascent ghost's marker (seam op=markermenu, through the marker's own click handler) opens the menu with an enabled Watch, pressing it (op=markerwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. LIVE-PROVEN 2026-11-29 (2026-11-29_1602, _1604)."
 instanceProfile = "stock-minimal"
-tags = ["FW-21", "far-watch", "watch-mode", "map-view", "loop-playback", "kerbin", "pending-flight"]
+tags = ["FW-21", "far-watch", "watch-mode", "map-view", "loop-playback", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
