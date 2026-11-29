@@ -1910,6 +1910,14 @@ namespace Parsek
             detail = null;
             if (rec == null || committed == null || sampleUT < rec.EndUT)
                 return false;
+            // Only a recording whose ownership a later one provably took (a chain middle, or
+            // a tip whose terminal spawn a continuation superseded), as CommNet's gap hold
+            // scopes it (ContinuationOwnsTerminalSpawn). Any other same-launch recording
+            // (a toggled-off, superseded or rewind-retired one) is no proof the vessel moved
+            // on, so an unspawned tip keeps its map vessel.
+            if (string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && !IsChainMidSegmentIn(rec, committed))
+                return false;
 
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
                 rec, committed, chain: null, out Recording carrier);
@@ -1928,6 +1936,25 @@ namespace Parsek
                 "endUT={0:F1} takeover={1} successor={2} successorStartUT={3:F1}",
                 rec.EndUT, takeover.Kind, carrier.RecordingId ?? "(null)", takeover.TakeoverUT);
             return true;
+        }
+
+        /// <summary>
+        /// <see cref="RecordingChainQueries.IsChainMidSegment"/> over a given list: a branch-0
+        /// chain member with a later branch-0 member of the same chain. Pure.
+        /// </summary>
+        internal static bool IsChainMidSegmentIn(Recording rec, IReadOnlyList<Recording> committed)
+        {
+            if (rec == null || committed == null || string.IsNullOrEmpty(rec.ChainId)
+                || rec.ChainIndex < 0 || rec.ChainBranch > 0)
+                return false;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording other = committed[i];
+                if (other != null && other.ChainBranch == 0 && other.ChainIndex > rec.ChainIndex
+                    && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

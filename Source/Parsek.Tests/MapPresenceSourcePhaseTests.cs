@@ -704,6 +704,29 @@ namespace Parsek.Tests
                 ResolveSource(p1, 155478, out string _));
         }
 
+        // catches: the takeover rule reaching an orbiting tip that is neither a chain middle
+        // nor spawn-superseded, only because another recording of the same launch exists (a
+        // toggled-off, superseded or rewind-retired one is no proof the vessel moved on).
+        [Fact]
+        public void ResolveSource_UnchainedTipWithALaterSameLaunchRecording_KeepsTheTerminalOrbit()
+        {
+            const string guid = "6f1b0c2e-0000-4000-8000-0000000000aa";
+            var tip = Orbiting("rec-tip", 100, 200);
+            tip.VesselPersistentId = 888u;
+            tip.RecordedVesselGuid = guid;
+            var sameLaunch = Orbiting("rec-same-launch", 300, 400);
+            sameLaunch.VesselPersistentId = 888u;
+            sameLaunch.RecordedVesselGuid = guid;
+            RecordingStore.AddCommittedInternal(tip);
+            RecordingStore.AddCommittedInternal(sameLaunch);
+
+            Assert.False(GhostMapPresence.TryDecideSuccessorTookOverPastEnd(
+                tip, 350, RecordingStore.CommittedRecordings, out string reason, out string _));
+            Assert.Null(reason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(tip, 350, out string _));
+        }
+
         [Fact]
         public void ContinuationTakeover_KeepsCarriedAtEndAndNoTakeoverApart()
         {
