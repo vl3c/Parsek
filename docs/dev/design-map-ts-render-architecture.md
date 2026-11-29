@@ -917,6 +917,15 @@ or `TracedPathTreatment`.
 - ProtoVessel lifecycle for ghost map presence: creates / destroys lightweight vessels for
   the tracking station, orbit lines, and targeting; manages the `ghostMapVesselPids` HashSet
   for O(1) guard checks.
+- A ghost map vessel never announces a situation: it is an Owned real `Vessel`, and stock's
+  private `Vessel.updateSituation` (the only `onVesselSituationChange` fire site) would hand
+  its changes to the stock orbit / suborbit / flight / reach-space / landing nodes and, through
+  `VesselSituation.onOrbit`, the `EnterOrbit` contract goal. `Patches/GhostMapSituationPatch.cs`
+  skips the stock body for a ghost pid and `Ghost/GhostMapSituationPolicy.cs` writes the
+  orbit-only situation (FLYING inside an atmosphere, else SUB_ORBITAL / ORBITING / ESCAPING;
+  never LANDED, SPLASHED or PRELAUNCH) to `situation` and `lastSituation` together; the builder
+  seeds both right after `pv.Load` (which leaves `lastSituation` at its default). Todo
+  GHOST-MAP-VESSEL-SITUATION-EVENTS.
 - Both marker call sites (`ParsekFlightMapMarkers.DrawMapMarkers` flight-map,
   `ParsekTrackingStation.ClassifyAtmosphericMarkerSkip` TS) route the "draw our non-proto
   marker?" decision through `ShouldDrawNonProtoMarkerForGhost(pid)` (pure core

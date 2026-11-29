@@ -1212,6 +1212,44 @@ namespace Parsek
             return GetNewestOverlapInstancePidForRecording(recordingIndex, excludeBoundarySecondary: true);
         }
 
+        /// <summary>
+        /// The ghost map Vessel this presence holds under <paramref name="ghostPid"/>, or null.
+        /// Reads only this type's own stores (per-recording, chain and overlap-instance), so it
+        /// reaches the ghost vessels that <see cref="FlightRecorder.FindVesselByPid"/> deliberately
+        /// refuses. Pair it with <see cref="GetGhostVesselPidForRecording"/> to reach a recording's
+        /// ghost map vessel.
+        /// </summary>
+        internal static Vessel FindGhostMapVesselByPid(uint ghostPid)
+        {
+            if (ghostPid == 0)
+                return null;
+            Vessel found = FindGhostMapVesselByPidIn(vesselsByRecordingIndex.Values, ghostPid);
+            if (found != null)
+                return found;
+            found = FindGhostMapVesselByPidIn(vesselsByChainPid.Values, ghostPid);
+            if (found != null)
+                return found;
+            return FindGhostMapVesselByPidIn(overlapInstanceVessels.Values, ghostPid);
+        }
+
+        private static Vessel FindGhostMapVesselByPidIn(IEnumerable<Vessel> vessels, uint ghostPid)
+        {
+            foreach (Vessel vessel in vessels)
+            {
+                if (vessel != null && vessel.persistentId == ghostPid)
+                    return vessel;
+            }
+            return null;
+        }
+
+        /// <summary>Test seam: stores <paramref name="vessel"/> as the ghost map vessel of a
+        /// recording index, as the per-recording create path does (cleared by ResetForTesting).</summary>
+        internal static void TrackRecordingGhostVesselForTesting(int recordingIndex, Vessel vessel)
+        {
+            vesselsByRecordingIndex[recordingIndex] = vessel;
+            vesselPidToRecordingIndex[vessel.persistentId] = recordingIndex;
+        }
+
         internal static bool TryGetCommittedRecordingById(
             string recordingId,
             out int recordingIndex,

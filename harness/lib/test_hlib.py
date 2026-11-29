@@ -4273,7 +4273,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
         "H27-diagnostics":           ("Diagnostics", 6, "FLIGHT"),
-        "H28-map-presence":          ("MapPresence", 4, "FLIGHT"),
+        "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
         "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
         "H31-crew-reservation":      ("CrewReservation", 15, "FLIGHT"),
@@ -8005,7 +8005,6 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "TestRunner": 2,
             "TestRunnerIsolation": 2,
             "Unity": 4,
-            "Watch": 2,
         }),
         "LT-2-long-tail-spacecenter": ("SPACECENTER", {
             # 2 -> 3 on 2026-09-22 (register item C2): the boundary-seam cell.
@@ -8057,6 +8056,14 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
             "Storage": 3,
+        }),
+        # Single-category until 2026-11-29, when LT-1's Watch constituent moved here:
+        # its map-focus cell (todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs a live orbiting
+        # ghost near the active vessel, which this host's preset has. GhostCommNetLive
+        # stays pinned whole off reading run 2026-09-26_2030; Watch off 2026-11-29_1344.
+        "CN-2-ghost-commnet-live-probe": ("FLIGHT", {
+            "GhostCommNetLive": 3,
+            "Watch": 3,
         }),
     }
 

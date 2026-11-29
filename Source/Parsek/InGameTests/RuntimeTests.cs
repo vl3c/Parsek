@@ -10282,6 +10282,83 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "MapPresence", Scene = GameScenes.FLIGHT,
+            Description = "A ghost map vessel's situation is owned by Parsek: birth and a forced change raise zero onVesselSituationChange events")]
+        public IEnumerator GhostMapVesselSituation_RaisesNoSituationChangeEvents()
+        {
+            if (FlightGlobals.fetch == null || FlightGlobals.ActiveVessel == null)
+            {
+                InGameAssert.Skip("FlightGlobals or active vessel is unavailable");
+                yield break;
+            }
+
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (active.mainBody == null)
+            {
+                InGameAssert.Skip("Active vessel main body is unavailable");
+                yield break;
+            }
+
+            var lastSituation = AccessTools.FieldRefAccess<Vessel, Vessel.Situations>("lastSituation");
+            int recordingIndex = 587000 + Time.frameCount;
+            Recording rec = BuildSyntheticFlightTargetRecording(active, Planetarium.GetUniversalTime());
+            Vessel ghost = null;
+            uint ghostPid = 0u;
+            int ghostEvents = 0;
+            string lastEvent = "(none)";
+            EventData<GameEvents.HostedFromToAction<Vessel, Vessel.Situations>>.OnEvent handler = ev =>
+            {
+                if (ev.host != null && ghostPid != 0u && ev.host.persistentId == ghostPid)
+                {
+                    ghostEvents++;
+                    lastEvent = ev.from + "->" + ev.to;
+                }
+            };
+            GameEvents.onVesselSituationChange.Add(handler);
+            try
+            {
+                ghost = GhostMapPresence.CreateGhostVesselForRecording(recordingIndex, rec);
+                InGameAssert.IsNotNull(ghost, "Synthetic flight ghost should be created for the situation canary");
+                ghostPid = ghost.persistentId;
+                InGameAssert.IsTrue(GhostMapPresence.IsGhostMapVessel(ghostPid),
+                    "Synthetic ghost pid should be registered as a ghost map vessel");
+                InGameAssert.AreEqual(ghost.situation, lastSituation(ghost),
+                    "Ghost creation must seed lastSituation equal to situation");
+
+                for (int i = 0; i < 5; i++)
+                    yield return null;
+                Vessel.Situations settled = ghost.situation;
+
+                // A stale situation the stock body would announce (FLYING -> ORBITING would pay
+                // the orbit milestone): the owned update must rewrite both without an event.
+                Vessel.Situations forced = settled == Vessel.Situations.FLYING
+                    ? Vessel.Situations.SUB_ORBITAL
+                    : Vessel.Situations.FLYING;
+                ghost.situation = forced;
+                lastSituation(ghost) = forced;
+                for (int i = 0; i < 5; i++)
+                    yield return null;
+
+                InGameAssert.AreEqual(0, ghostEvents,
+                    "onVesselSituationChange fired for a ghost map vessel (last " + lastEvent + ")");
+                InGameAssert.AreEqual(settled, ghost.situation,
+                    "The owned update should restore the orbit-derived situation after a forced stale value");
+                InGameAssert.AreEqual(ghost.situation, lastSituation(ghost),
+                    "situation and lastSituation must stay equal for a ghost map vessel");
+                InGameAssert.IsFalse(GhostMapSituationPolicy.IsSurfaceSituation(ghost.situation),
+                    "A ghost map vessel must never hold a surface situation");
+
+                ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                    "GhostMapVesselSituation_RaisesNoSituationChangeEvents: ghostPid={0} settled={1} forced={2} events={3}",
+                    ghostPid, settled, forced, ghostEvents));
+            }
+            finally
+            {
+                GameEvents.onVesselSituationChange.Remove(handler);
+                GhostMapPresence.RemoveGhostVesselForRecording(recordingIndex, "ingame-situation-canary-cleanup");
+            }
+        }
+
+        [InGameTest(Category = "MapPresence", Scene = GameScenes.FLIGHT,
             Description = "Chain ghost create writes the pid -> recordingId reverse map; RemoveGhostVessel clears it")]
         public IEnumerator ChainGhost_ReverseMap_WrittenOnCreate_ClearedOnRemove()
         {
