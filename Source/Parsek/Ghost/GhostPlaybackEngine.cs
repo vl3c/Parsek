@@ -401,6 +401,7 @@ namespace Parsek
             FrameContext ctx)
         {
             ClearPrimaryGhostPositionedThisFrame();
+            NoteWarpHideFrameInputs(ctx);
 
             if (trajectories == null || trajectories.Count == 0)
             {
@@ -1086,20 +1087,25 @@ namespace Parsek
         private bool ExemptWatchedGhostFromWarpHide(int i, FrameContext ctx)
         {
             int watched = ctx.protectedIndex;
-            if (watched < 0)
-                return false;
-            bool sameUnit = false;
-            if (i != watched
-                && currentLoopUnits.TryGetUnitForMember(watched, out GhostPlaybackLogic.LoopUnit unit)
-                && unit.MemberIndices != null)
-                sameUnit = System.Array.IndexOf(unit.MemberIndices, i) >= 0;
-            GhostPlaybackLogic.WarpHideWatchExemption exemption =
-                GhostPlaybackLogic.ClassifyWarpHideWatchExemption(i, watched, sameUnit);
+            GhostPlaybackLogic.WarpHideWatchExemption exemption = ClassifyWarpHideWatchExemptionFor(i, watched);
             if (exemption == GhostPlaybackLogic.WarpHideWatchExemption.None)
                 return false;
             ParsekLog.InfoRateLimited("Engine", "warp-hide-watched-exempt-" + i.ToString(CultureInfo.InvariantCulture),
                 GhostPlaybackLogic.FormatWarpHideWatchExemptionLine(i, watched, exemption, ctx.warpRate), 5.0);
             return true;
+        }
+
+        /// <summary>The watch exemption from the warp mesh hide for index <paramref name="i"/>, unlogged.</summary>
+        private GhostPlaybackLogic.WarpHideWatchExemption ClassifyWarpHideWatchExemptionFor(int i, int watched)
+        {
+            if (watched < 0)
+                return GhostPlaybackLogic.WarpHideWatchExemption.None;
+            bool sameUnit = false;
+            if (i != watched
+                && currentLoopUnits.TryGetUnitForMember(watched, out GhostPlaybackLogic.LoopUnit unit)
+                && unit.MemberIndices != null)
+                sameUnit = System.Array.IndexOf(unit.MemberIndices, i) >= 0;
+            return GhostPlaybackLogic.ClassifyWarpHideWatchExemption(i, watched, sameUnit);
         }
 
         private void ResetPerFramePlaybackCounters(bool suppressGhosts)

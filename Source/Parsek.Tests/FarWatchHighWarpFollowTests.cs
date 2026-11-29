@@ -195,7 +195,11 @@ namespace Parsek.Tests
                 "the exemption must come before every dispatch that reads suppressGhosts");
             string helper = FarWatchSource.Body(engine, "private bool ExemptWatchedGhostFromWarpHide(");
             Assert.Contains("ctx.protectedIndex", helper);
-            Assert.Contains("GhostPlaybackLogic.ClassifyWarpHideWatchExemption(i, watched, sameUnit)", helper);
+            Assert.Contains("ClassifyWarpHideWatchExemptionFor(i, watched)", helper);
+            // One exemption rule, shared with the continuation coast's warp-hide query.
+            string core = FarWatchSource.Body(engine,
+                "private GhostPlaybackLogic.WarpHideWatchExemption ClassifyWarpHideWatchExemptionFor(");
+            Assert.Contains("GhostPlaybackLogic.ClassifyWarpHideWatchExemption(i, watched, sameUnit)", core);
         }
 
         [Fact]

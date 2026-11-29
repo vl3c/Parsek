@@ -192,8 +192,8 @@ Source/Parsek/Controllers/ParsekFlightSplitBrancher.cs
 Source/Parsek/Controllers/ParsekFlightMergeFlow.cs
 Source/Parsek/Controllers/ParsekPlaybackPolicy.cs
 # The policy's continuation coast partial: like the policy, it resolves the coasting slot and
-# the later recording by INDEX in the committed list (the engine's index-keyed ghost slots)
-# and finds the takeover recording by physical identity, never a visibility decision.
+# the later recording by INDEX in the committed list (the engine's index-keyed ghost slots).
+# Which later recording may take over is a visibility decision and reads ComputeERS's ids.
 Source/Parsek/Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs
 Source/Parsek/Controllers/ParsekTrackingStation.cs
 Source/Parsek/Diagnostics/DiagnosticsComputation.cs

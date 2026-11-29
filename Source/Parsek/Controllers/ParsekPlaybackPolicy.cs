@@ -1173,7 +1173,7 @@ namespace Parsek
                             holdStartedRealTime,
                             evt.CurrentUT,
                             pendingContinuationUT,
-                            CurrentWarpRate(),
+                            EndHoldWarpRate(),
                             out holdUntilRealTime,
                             out holdMaxRealTime);
                         float extendedHold = holdUntilRealTime - holdStartedRealTime;
@@ -1187,11 +1187,11 @@ namespace Parsek
                                 evt.CurrentUT);
                         }
                     }
-                    host.StartWatchHoldFromPolicy(holdUntilRealTime, pendingContinuationUT, holdMaxRealTime);
+                    StartEndWatchHold(holdUntilRealTime, pendingContinuationUT, holdMaxRealTime);
 
                     // Trigger explosion if terminal was Destroyed
                     engine.TriggerExplosionIfDestroyed(evt.State, evt.Trajectory, evt.Index,
-                        CurrentWarpRate(), isWatched: true);
+                        EndHoldWarpRate(), isWatched: true);
 
                     ParsekLog.Info("Policy",
                         $"Watch hold started for #{evt.Index}: {holdSeconds:F0}s " +

@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
+// [ERS-exempt] The coasting slot and the later recording are resolved by INDEX in the raw
+// committed list, the space of the engine's index-keyed ghost slots (as in ParsekPlaybackPolicy.cs).
+// Whether a later recording may take the vessel over is decided over EffectiveState.ComputeERS().
 namespace Parsek
 {
     /// <summary>
@@ -35,6 +38,7 @@ namespace Parsek
         ReleaseInsideRecording,
         ReleaseGhostLost,
         ReleaseTakeoverMissed,
+        ReleaseTakeoverLost,
     }
 
     internal partial class ParsekPlaybackPolicy
@@ -62,6 +66,9 @@ namespace Parsek
         internal Action<float> StartWatchHoldOverrideForTesting;
         internal Func<int, bool> IsGhostDrawnOverrideForTesting;
         internal Func<int, Recording, int> FindNextWatchTargetOverrideForTesting;
+        internal Action<ContinuationCoast, bool> ApplyContinuationCoastVisibilityOverrideForTesting;
+        internal Func<float> WarpRateOverrideForTesting;
+        internal Action<float, double, float> StartEndWatchHoldOverrideForTesting;
 
         /// <summary>The chain / tree auto-follow target of a watched completion (-1 when none).</summary>
         private int FindNextWatchTargetOnCompletion(int index, Recording rec)
@@ -134,12 +141,14 @@ namespace Parsek
         /// inside the recording (a jump back): release and let playback draw it. The later
         /// recording's ghost is drawn: hand over. Before the takeover UT: hold. Past the later
         /// recording's own end, or after the build wait at the takeover UT: the takeover was
-        /// missed, release to today's end behaviour.
+        /// missed, release to today's end behaviour. The later recording is no longer a takeover
+        /// candidate (toggled off, superseded, retired, suppressed by a Re-Fly session, or gone
+        /// from the committed list): the takeover is lost, release to today's end behaviour.
         /// </summary>
         internal static ContinuationCoastStep DecideContinuationCoastStep(
             double currentUT, double endUT, double takeoverUT, double takeoverEndUT,
-            bool ghostIntact, bool takeoverGhostDrawn, float waitedAtTakeoverRealSeconds,
-            float maxWaitRealSeconds)
+            bool ghostIntact, bool takeoverStillCandidate, bool takeoverGhostDrawn,
+            float waitedAtTakeoverRealSeconds, float maxWaitRealSeconds)
         {
             if (!ghostIntact)
                 return ContinuationCoastStep.ReleaseGhostLost;
@@ -147,6 +156,8 @@ namespace Parsek
                 return ContinuationCoastStep.Hold;
             if (currentUT <= endUT)
                 return ContinuationCoastStep.ReleaseInsideRecording;
+            if (!takeoverStillCandidate)
+                return ContinuationCoastStep.ReleaseTakeoverLost;
             if (takeoverGhostDrawn)
                 return ContinuationCoastStep.HandOver;
             if (currentUT < takeoverUT)
@@ -198,15 +209,13 @@ namespace Parsek
                 reason = "terminal spawn not owned by a later recording";
                 return false;
             }
-            var inactive = TimelineInactiveIdsOverrideForTesting != null
-                ? TimelineInactiveIdsOverrideForTesting(committed)
-                : CurrentTimelineInactiveRecordingReasons(committed);
+            HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
             coastCandidateScratch.Clear();
             int excluded = 0;
             for (int i = 0; i < committed.Count; i++)
             {
                 Recording other = committed[i];
-                if (ReferenceEquals(other, rec) || IsCoastTakeoverCandidate(other, inactive))
+                if (ReferenceEquals(other, rec) || IsCoastTakeoverCandidate(other, effectiveIds))
                     coastCandidateScratch.Add(other);
                 else
                     excluded++;
@@ -245,14 +254,44 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A recording the watch may wait for: drawn by playback (its playback toggle on and no
-        /// ghost-hide rule) and in effect on the timeline (not superseded by a relation, not
-        /// retired by a rewind).
+        /// A recording the watch may wait for: in the Effective Recording Set
+        /// (<see cref="EffectiveState.ComputeERS"/>: committed, not superseded, not rewind-retired,
+        /// not suppressed by an active Re-Fly session; <paramref name="effectiveIds"/> holds its
+        /// ids) and drawn by playback (its playback toggle on and no ghost-hide rule,
+        /// <see cref="Recording.GhostVisible"/>).
         /// </summary>
-        internal static bool IsCoastTakeoverCandidate(Recording rec,
-            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
+        internal static bool IsCoastTakeoverCandidate(Recording rec, ICollection<string> effectiveIds)
         {
-            return rec != null && rec.GhostVisible && !IsTimelineInactive(rec, timelineInactiveIds);
+            return rec != null && !string.IsNullOrEmpty(rec.RecordingId) && rec.GhostVisible
+                && effectiveIds != null && effectiveIds.Contains(rec.RecordingId);
+        }
+
+        private IReadOnlyList<Recording> coastEffectiveSource;
+        private readonly HashSet<string> coastEffectiveIds = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The ids of <see cref="EffectiveState.ComputeERS"/>'s cached set. The ERS returns the
+        /// same list until the store, supersede or Re-Fly marker state changes, so the id set is
+        /// rebuilt only then.
+        /// </summary>
+        private HashSet<string> CurrentCoastEffectiveIds()
+        {
+            IReadOnlyList<Recording> ers = EffectiveState.ComputeERS();
+            if (!ReferenceEquals(ers, coastEffectiveSource))
+            {
+                coastEffectiveIds.Clear();
+                if (ers != null)
+                {
+                    for (int i = 0; i < ers.Count; i++)
+                    {
+                        string id = ers[i]?.RecordingId;
+                        if (!string.IsNullOrEmpty(id))
+                            coastEffectiveIds.Add(id);
+                    }
+                }
+                coastEffectiveSource = ers;
+            }
+            return coastEffectiveIds;
         }
 
         private readonly List<Recording> coastCandidateScratch = new List<Recording>();
@@ -265,7 +304,7 @@ namespace Parsek
         /// recording of the same vessel owns the continuation. False (and the caller keeps
         /// today's end behaviour) for a loop, a ghost already gone, or no owning later recording.
         /// </summary>
-        private bool TryStartContinuationCoast(PlaybackCompletedEvent evt, bool watched)
+        internal bool TryStartContinuationCoast(PlaybackCompletedEvent evt, bool watched)
         {
             var committed = RecordingStore.CommittedRecordings;
             if (evt == null || evt.LoopFirstRun || evt.Index < 0 || evt.Index >= committed.Count
@@ -337,6 +376,7 @@ namespace Parsek
                 : CurrentUniversalTimeSafe();
             float now = CurrentHoldRealTime();
             int watchedIndex = CurrentWatchedRecordingIndex();
+            HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
 
             // Finishing a coast destroys ghosts, whose destroy handler edits this dictionary:
             // collect the finished ones first, remove them, then finish them.
@@ -348,6 +388,8 @@ namespace Parsek
                 int takeoverIndex = FindCommittedIndexById(committed, coast.TakeoverRecordingId);
                 bool intact = index >= 0 && engine.TryGetGhostState(index, out GhostPlaybackState s)
                     && ReferenceEquals(s, coast.State);
+                bool takeoverCandidate = takeoverIndex >= 0
+                    && IsCoastTakeoverCandidate(committed[takeoverIndex], effectiveIds);
                 bool takeoverDrawn = takeoverIndex >= 0 && (IsGhostDrawnOverrideForTesting != null
                     ? IsGhostDrawnOverrideForTesting(takeoverIndex)
                     : engine.HasActiveGhost(takeoverIndex));
@@ -355,10 +397,12 @@ namespace Parsek
                     coast.ReachedTakeoverRealTime = now;
                 float waited = float.IsNaN(coast.ReachedTakeoverRealTime) ? float.NaN : now - coast.ReachedTakeoverRealTime;
                 ContinuationCoastStep step = DecideContinuationCoastStep(currentUT, coast.EndUT, coast.TakeoverUT,
-                    coast.TakeoverEndUT, intact, takeoverDrawn, waited, ContinuationCoastTakeoverWaitSeconds);
+                    coast.TakeoverEndUT, intact, takeoverCandidate, takeoverDrawn, waited,
+                    ContinuationCoastTakeoverWaitSeconds);
                 if (step == ContinuationCoastStep.Hold)
                 {
                     PositionContinuationCoast(coast, index, currentUT);
+                    ApplyContinuationCoastMeshVisibility(coast, index, currentUT);
                     continue;
                 }
                 if (done == null) done = new List<KeyValuePair<ContinuationCoast, ContinuationCoastStep>>();
@@ -394,6 +438,27 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The engine's warp mesh hide, applied to a coasting ghost: the engine hides a moving
+        /// ghost above the ghost-hide rate (unless a watch is on it) and shows it again only on a
+        /// ghost it draws inside its recording, so a coasting ghost past its end would otherwise
+        /// stay hidden after the warp drops. Same rule, read from the engine for this frame.
+        /// </summary>
+        private void ApplyContinuationCoastMeshVisibility(ContinuationCoast coast, int index, double currentUT)
+        {
+            bool hide = engine.IsWarpHidingGhostMesh(index, RecordingAt(index), currentUT);
+            if (ApplyContinuationCoastVisibilityOverrideForTesting != null)
+            {
+                ApplyContinuationCoastVisibilityOverrideForTesting(coast, !hide);
+                return;
+            }
+            if (GhostPlaybackEngine.SetCoastGhostMeshVisible(coast.State, !hide))
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Coasting ghost {0}: #{1} id={2} ut={3:F1}",
+                    hide ? "hidden by the warp ghost hide" : "shown again below the ghost-hide rate",
+                    index, coast.RecordingId, currentUT));
+        }
+
         private void FinishContinuationCoast(ContinuationCoast coast, ContinuationCoastStep step,
             int index, int takeoverIndex, bool watched, double currentUT, float now)
         {
@@ -415,6 +480,7 @@ namespace Parsek
                         engine.DestroyGhost(index, RecordingAt(index), default(TrajectoryPlaybackFlags), reason: "continuation coast handed to the later recording");
                     return;
                 case ContinuationCoastStep.ReleaseTakeoverMissed:
+                case ContinuationCoastStep.ReleaseTakeoverLost:
                     if (watched)
                     {
                         // Fallback: today's end hold, which then destroys the ghost and exits.
@@ -425,7 +491,9 @@ namespace Parsek
                     ParsekLog.Info("Policy", line);
                     if (index >= 0)
                         engine.DestroyGhost(index, RecordingAt(index), default(TrajectoryPlaybackFlags),
-                            reason: "continuation coast takeover missed");
+                            reason: step == ContinuationCoastStep.ReleaseTakeoverLost
+                            ? "continuation coast takeover lost"
+                            : "continuation coast takeover missed");
                     return;
                 default:
                     // Inside the recording again (playback draws it) or the ghost is gone.
@@ -455,6 +523,21 @@ namespace Parsek
             if (TransferWatchOverrideForTesting != null)
                 return TransferWatchOverrideForTesting(takeoverIndex);
             return host.TransferWatchToNextSegmentFromPolicy(takeoverIndex);
+        }
+
+        /// <summary>The watched end hold's warp read (test seam: a headless test has no TimeWarp).</summary>
+        private float EndHoldWarpRate()
+        {
+            return WarpRateOverrideForTesting != null ? WarpRateOverrideForTesting() : CurrentWarpRate();
+        }
+
+        /// <summary>Starts the watched end hold (test seam: a headless test has no watch controller).</summary>
+        private void StartEndWatchHold(float holdUntilRealTime, double pendingContinuationUT, float holdMaxRealTime)
+        {
+            if (StartEndWatchHoldOverrideForTesting != null)
+                StartEndWatchHoldOverrideForTesting(holdUntilRealTime, pendingContinuationUT, holdMaxRealTime);
+            else
+                host.StartWatchHoldFromPolicy(holdUntilRealTime, pendingContinuationUT, holdMaxRealTime);
         }
 
         private void StartWatchHoldForCoast(float holdUntilRealTime)
