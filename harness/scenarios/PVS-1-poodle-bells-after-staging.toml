@@ -1,0 +1,89 @@
+schema = 1
+id = "PVS-1-poodle-bells-after-staging"
+# =====================================================================================
+# POODLE BELLS AND SKIRT ON A STAGED GHOST (todo GHOST-SHROUD-KEPT-AFTER-STAGING, PR #2876).
+#
+# WHAT THE OWNER SAW (2026-11-29, far watch, a build without #2876): the Kerbal X With
+# Probe ghost's RE-L10 Poodle drew the DoubleBell AND SingleBell meshes at once, and the
+# engine skirt (Shroud1) stayed on the upper stage after separation. Cause: the recorded
+# part names variant 'TwoBell', which no VARIANT of the stock part carries, and the old
+# ghost builder then applied no GAMEOBJECTS rules and cloned all 18 renderers; and it
+# never moved the isFairing shroud with the part on the engine's bottom node.
+#
+# SHAPE. WL-1's setup on `refly-a-recorded` (tree 47cea2fe..., launch 32.94, the Poodle's
+# lower stage decouples at recorded ut 188.82, about 156 s after the launch), played at 1x
+# and watched UP CLOSE through EnterWatchMode's camera framing args (watch entry otherwise
+# keeps the pad camera's distance, which leaves the ghost a few pixels wide): one picture
+# with the shroud on before staging, three after it from three angles at 15 m. Recording #8
+# (8da7c2c2...) is the upper stage after the separation.
+#
+# GATES (logContracts). The Poodle resolves 'TwoBell' to DoubleBell through
+# snapshot-unknown-first, the carried shroud leaves with the decoupled part, the framing is
+# applied, and the old include-every-renderer line never prints. The pictures are the
+# owner's evidence, not a gate.
+# =====================================================================================
+tier = "operator"
+description = "Poodle bells and skirt on a staged ghost: loop refly-a-recorded's Kerbal X With Probe, watch it at 15 m, and require the ghost's Poodle to draw one variant (TwoBell -> DoubleBell) and drop its skirt at staging, with pictures before and after (PR #2876)."
+instanceProfile = "stock-minimal"
+tags = ["loop-playback", "ghost-visual", "part-variants", "watch-mode", "screenshots"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", distance = "15", pitch = "-10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+145}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "pvs-before-t145" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+165}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { index = "8", distance = "15", pitch = "-10" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pvs-after-t165" }, expect = "OK" },
+  { cmd = "EnterWatchMode", args = { index = "8", distance = "15", pitch = "-40" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+170}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pvs-after-below-t170" }, expect = "OK" },
+  { cmd = "EnterWatchMode", args = { index = "8", distance = "15", pitch = "10", heading = "180" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+175}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pvs-after-side-t175" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied:",
+  "enterwatchmode initiated:",
+  "enterwatchmode camera framing set: index=8 distance=",
+  "Part 'liquidEngine2-2\\.v2': snapshot variant 'TwoBell' \\(PART moduleVariantName\\) names no VARIANT of this install; using 'DoubleBell' via snapshot-unknown-first",
+  "Carried shroud hidden: part 'liquidEngine2-2\\.v2' pid=[0-9]+ shroud 'Shroud1' left with carrier",
+  "capturescreenshot ok label=pvs-after-side-t175 bytes=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Variant 'TwoBell' not in VARIANT nodes",
+  "timejump refused reason=backward-jump",
+  "capturescreenshot rejected reason=",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

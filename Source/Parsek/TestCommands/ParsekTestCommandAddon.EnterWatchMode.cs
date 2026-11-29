@@ -26,7 +26,11 @@ namespace Parsek.TestCommands
     ///
     /// <para>
     /// ARGS. <c>index=&lt;committed recording index&gt;</c> (OPTIONAL) and
-    /// <c>tree=&lt;treeId&gt;</c> (OPTIONAL). With no <c>index</c> the verb
+    /// <c>tree=&lt;treeId&gt;</c> (OPTIONAL), plus the camera framing
+    /// <c>distance=&lt;metres&gt;</c>, <c>pitch=&lt;degrees&gt;</c> and
+    /// <c>heading=&lt;degrees&gt;</c> (all OPTIONAL; applied once watch entry is observed, or
+    /// at once on an already-watching call, so a lane can photograph a ghost up close and
+    /// re-frame it mid-flight). With no <c>index</c> the verb
     /// AUTO-SELECTS product-style, replicating
     /// <c>MissionsWindowUI.ResolveMissionWatchTarget</c>'s conjunction verbatim -
     /// the first candidate with <c>HasActiveGhost &amp;&amp; IsGhostOnSameBody
@@ -69,13 +73,30 @@ namespace Parsek.TestCommands
         private int watchTargetIndex;
         private string watchTargetRecordingId;
         private int watchSettleFramesRemaining;
+        // Optional camera framing (distance / pitch / heading) applied once watch entry is observed.
+        private TestCommandEnterWatchMode.CameraFraming watchCameraFraming;
 
         private void EnterWatchModeImpl(ParsedCommand cmd)
         {
             string indexArg = ArgOrNull(cmd, "index");
             string treeArg = ArgOrNull(cmd, "tree");
+            string distanceArg = ArgOrNull(cmd, "distance");
+            string pitchArg = ArgOrNull(cmd, "pitch");
+            string headingArg = ArgOrNull(cmd, "heading");
             if (!TryResolveTreeHandleArg("enterwatchmode", treeArg, out treeArg))
                 return;
+
+            string framingReject = TestCommandEnterWatchMode.TryParseCameraFraming(
+                distanceArg, pitchArg, headingArg,
+                out TestCommandEnterWatchMode.CameraFraming cameraFraming);
+            if (framingReject != null)
+            {
+                ParsekLog.Warn(Tag,
+                    $"enterwatchmode rejected reason={framingReject} distance={distanceArg ?? string.Empty} " +
+                    $"pitch={pitchArg ?? string.Empty} heading={headingArg ?? string.Empty}");
+                SetExecResult("REJECTED", null, framingReject);
+                return;
+            }
 
             if (!TestCommandEnterWatchMode.TryParseIndexArg(indexArg, out int requestedIndex))
             {
@@ -169,6 +190,7 @@ namespace Parsek.TestCommands
             {
                 ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                     "enterwatchmode already-watching: index={0} recId={1}", index, recId));
+                ApplyWatchCameraFraming(cameraFraming, index);
                 SetExecResult("OK",
                     TestCommandEnterWatchMode.BuildCompletePayload(index, recId), null);
                 return;
@@ -182,6 +204,7 @@ namespace Parsek.TestCommands
 
             watchTargetIndex = index;
             watchTargetRecordingId = recId;
+            watchCameraFraming = cameraFraming;
             // Same short settle window the jump verbs use: watch entry runs a camera
             // session start whose read-back can trail the call by a frame.
             watchSettleFramesRemaining = TestCommandTimeJump.SettleFrames;
@@ -211,10 +234,12 @@ namespace Parsek.TestCommands
             string id = completionId; long seq = completionSeq; string verb = completionVerb;
             int index = watchTargetIndex;
             string recId = watchTargetRecordingId;
+            TestCommandEnterWatchMode.CameraFraming cameraFraming = watchCameraFraming;
             ClearTwoPhase();
 
             if (decision == WatchEntryCompletionDecision.CompleteOk)
             {
+                ApplyWatchCameraFraming(cameraFraming, index);
                 ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                     "enterwatchmode complete: index={0} recId={1}", index, recId ?? string.Empty));
                 EmitExecutedTerminal(id, seq, verb, "OK",
@@ -237,6 +262,36 @@ namespace Parsek.TestCommands
                 EmitExecutedTerminal(id, seq, verb, "ERROR", null, "watch-not-entered",
                     dequeueHead: true);
             }
+        }
+
+        // Applies the optional `distance` / `pitch` / `heading` args to the flight camera after
+        // watch entry has transferred the previous camera framing (or on an already-watching
+        // call, so a lane can re-frame the camera mid-flight). The watch controller captures the
+        // live camera state when it rebuilds the ghost, so the framing holds across a chain
+        // segment hand-off. Pitch and heading are degrees here; FlightCamera wants radians.
+        private static void ApplyWatchCameraFraming(TestCommandEnterWatchMode.CameraFraming framing, int index)
+        {
+            if (!framing.Any)
+                return;
+            FlightCamera camera = FlightCamera.fetch;
+            if (camera == null)
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "enterwatchmode camera framing skipped: no FlightCamera index={0}", index));
+                return;
+            }
+            if (framing.Distance > 0f)
+                camera.SetDistance(framing.Distance);
+            if (!float.IsNaN(framing.PitchDegrees))
+                camera.camPitch = framing.PitchDegrees * UnityEngine.Mathf.Deg2Rad;
+            if (!float.IsNaN(framing.HeadingDegrees))
+                camera.camHdg = framing.HeadingDegrees * UnityEngine.Mathf.Deg2Rad;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "enterwatchmode camera framing set: index={0} distance={1} pitchDeg={2} headingDeg={3}",
+                index,
+                camera.Distance.ToString("F1", CultureInfo.InvariantCulture),
+                (camera.camPitch * UnityEngine.Mathf.Rad2Deg).ToString("F1", CultureInfo.InvariantCulture),
+                (camera.camHdg * UnityEngine.Mathf.Rad2Deg).ToString("F1", CultureInfo.InvariantCulture)));
         }
 
         // Committed-tree lookup by id for the optional `tree` scope filter. Null when
@@ -296,6 +351,75 @@ namespace Parsek.TestCommands
         /// unparseable value is the REJECTED path (a locale comma or a "3.0" fails:
         /// the wire token is an integer index, not a number to coerce).
         /// </summary>
+        /// <summary>
+        /// Parses the optional <c>distance=&lt;metres&gt;</c> arg: absent is OK (no change,
+        /// <paramref name="distance"/> = -1); present must be a finite invariant-culture
+        /// number in [<see cref="MinWatchCameraDistance"/>, <see cref="MaxWatchCameraDistance"/>].
+        /// </summary>
+        internal static bool TryParseDistanceArg(string raw, out float distance)
+        {
+            distance = -1f;
+            if (string.IsNullOrEmpty(raw))
+                return true;
+            if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+                return false;
+            if (float.IsNaN(parsed) || float.IsInfinity(parsed)
+                || parsed < MinWatchCameraDistance || parsed > MaxWatchCameraDistance)
+                return false;
+            distance = parsed;
+            return true;
+        }
+
+        internal const float MinWatchCameraDistance = 1f;
+        internal const float MaxWatchCameraDistance = 100000f;
+
+        /// <summary>The optional camera framing args; NaN pitch / heading and a non-positive
+        /// distance mean "leave as the watch entry set it".</summary>
+        internal struct CameraFraming
+        {
+            public float Distance;
+            public float PitchDegrees;
+            public float HeadingDegrees;
+            public bool Any => Distance > 0f || !float.IsNaN(PitchDegrees) || !float.IsNaN(HeadingDegrees);
+        }
+
+        /// <summary>
+        /// Parses the optional <c>pitch=</c> / <c>heading=</c> args (degrees, finite,
+        /// pitch in [-89, 89], heading in [-360, 360]); absent leaves NaN.
+        /// </summary>
+        internal static bool TryParseAngleArg(string raw, float limit, out float degrees)
+        {
+            degrees = float.NaN;
+            if (string.IsNullOrEmpty(raw))
+                return true;
+            if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+                return false;
+            if (float.IsNaN(parsed) || float.IsInfinity(parsed) || parsed < -limit || parsed > limit)
+                return false;
+            degrees = parsed;
+            return true;
+        }
+
+        internal const float MaxWatchCameraPitchDegrees = 89f;
+        internal const float MaxWatchCameraHeadingDegrees = 360f;
+
+        /// <summary>Parses all three framing args; returns null or the refusal reason.</summary>
+        internal static string TryParseCameraFraming(
+            string distanceRaw, string pitchRaw, string headingRaw, out CameraFraming framing)
+        {
+            framing = new CameraFraming { Distance = -1f, PitchDegrees = float.NaN, HeadingDegrees = float.NaN };
+            if (!TryParseDistanceArg(distanceRaw, out float distance))
+                return "distance-arg-invalid";
+            if (!TryParseAngleArg(pitchRaw, MaxWatchCameraPitchDegrees, out float pitch))
+                return "pitch-arg-invalid";
+            if (!TryParseAngleArg(headingRaw, MaxWatchCameraHeadingDegrees, out float heading))
+                return "heading-arg-invalid";
+            framing.Distance = distance;
+            framing.PitchDegrees = pitch;
+            framing.HeadingDegrees = heading;
+            return null;
+        }
+
         internal static bool TryParseIndexArg(string raw, out int index)
         {
             index = -1;
