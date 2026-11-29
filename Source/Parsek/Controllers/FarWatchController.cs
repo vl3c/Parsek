@@ -151,6 +151,8 @@ namespace Parsek
 
         // The end that was forced (return point, ship unsafe): one screen message at Idle (ruled).
         private FarWatchReturnCause forcedReturnCause = FarWatchReturnCause.None;
+        // The re-check's refusal behind a ShipUnsafe forced return (the message names it).
+        private FarWatchRefusal forcedReturnRefusal = FarWatchRefusal.None;
         // After the hand-back: re-enter today's near watch on this recording (8.4), or switch to
         // this vessel (8.5).
         private string resumeNearWatchRecordingId;
@@ -174,7 +176,6 @@ namespace Parsek
         private Vector3d prevGhostR;
         private double prevGhostVUT = double.NaN;
         private string warpLimitCause = "none";
-        internal bool ModeSwitchTokenHeld { get; private set; }
         internal const double GhostLandedHeightMeters = 5.0;
         internal const double GhostLandedSpeed = 1.0;
 
@@ -223,11 +224,13 @@ namespace Parsek
             Dictionary<string, ExtrapolationBody> bodies;
             if (!IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies("far-watch", now, out bodies))
                 bodies = null;
-            FarWatchSafetyInputs inputs = FarWatchPathGatherer.Gather(s, now, cts, pending, reFly, bodies,
+            // While running, the subject is the saved ship (never the active drone), and it is
+            // not the active vessel, so its surface speed is read in its own frame.
+            FarWatchSafetyInputs inputs = FarWatchPathGatherer.Gather(s, !IsRunning, now, cts, pending, reFly, bodies,
                 !IsRunning && s != null ? CollectExposed(s) : null);
             FarWatchSafetyVerdict v = FarWatchShipSafety.Evaluate(inputs);
             string line = FarWatchShipSafety.FormatVerdictLine(v, inputs.Ship != null ? inputs.Ship.Path : null,
-                inputs.Exposed.Count, trigger);
+                inputs.Exposed.Count, trigger, inputs.Ship);
             string key = v.Kind + "/" + v.Reason;
             if (key != lastVerdictKey)
             {
@@ -376,9 +379,10 @@ namespace Parsek
             FarWatchSafetyVerdict v = EvaluateAdmission(trigger, useCache: false);
             if (!v.IsAllowed)
             {
-                ParsekLog.Info(Tag, string.Format(ic, "re-check refused the ship trigger={0} reason={1}; handing back",
-                    trigger, FarWatchShipSafety.RefusalToken(v.Reason)));
-                forcedReturnCause = FarWatchReturnCause.Danger;
+                forcedReturnCause = FarWatchDecisions.RecheckReturnCause(v);
+                forcedReturnRefusal = v.Reason;
+                ParsekLog.Info(Tag, string.Format(ic, "re-check refused the ship trigger={0} reason={1} cause={2}; handing back",
+                    trigger, FarWatchShipSafety.RefusalToken(v.Reason), forcedReturnCause));
                 RequestEnd(FarWatchEndReason.ShipUnsafe);
                 return;
             }
@@ -665,6 +669,7 @@ namespace Parsek
             returnUT = double.NaN;
             returnCause = FarWatchReturnCause.None;
             forcedReturnCause = FarWatchReturnCause.None;
+            forcedReturnRefusal = FarWatchRefusal.None;
             resumeNearWatchRecordingId = null;
             pendingSwitchTarget = null;
             pendingSwitchReplay = null;
@@ -719,7 +724,6 @@ namespace Parsek
                     break;
                 case FarWatchState.Following:
                     UpdateFollowingEntry();
-                    ApplyGhostWarpMode();
                     break;
             }
         }

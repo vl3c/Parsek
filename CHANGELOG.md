@@ -93,6 +93,8 @@ Not released yet.
 - **A far watch crossing into a moon's SOI no longer reads the ghost's jump as drift.** (FW-5)
 - **A far-watched ghost that ends stays in view until the watch ends.** The camera no longer
   jumps far away at the ghost's crash. (FAR-WATCH-FOLLOW-PAST-RECORDING-END)
+- **Warp at any rate while far-watching a ghost; a parked ship no longer cuts the watch short.**
+  Only your own ship's path can end it. (FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
   double-click puts it back. Its default spot no longer covers the time warp dial.

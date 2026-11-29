@@ -481,16 +481,17 @@ namespace Parsek
 
         /// <summary>
         /// The far-watch clause of the watch overlay's second line (8.4, ruled): the return time
-        /// when there is one, and why warp is held below the requested rate. Empty when neither.
+        /// when there is one, and "warp limited: return in m:ss" while the return-point ceiling
+        /// holds warp below the requested rate. Empty when neither.
         /// </summary>
         internal static string BuildOverlayClause(double nowUT, double returnUT, string warpLimitCause, string ghostBodyName)
         {
             string ret = double.IsNaN(returnUT) ? null : "return in " + FormatMinutesSeconds(returnUT - nowUT);
             string warp = null;
+            // The return point is the one warp limit of a far watch (owner ruling 2026-11-29); no
+            // limit is read at the ghost's body any more, so ghostBodyName names nothing here.
             if (warpLimitCause == "return")
                 warp = "warp limited: return in " + FormatMinutesSeconds(returnUT - nowUT);
-            else if (warpLimitCause == "stock" || warpLimitCause == "floor")
-                warp = "warp limited: near " + (string.IsNullOrEmpty(ghostBodyName) ? "the ground" : ghostBodyName);
             if (warp != null && warpLimitCause == "return")
                 return warp;
             if (ret != null && warp != null)
@@ -498,8 +499,19 @@ namespace Parsek
             return ret ?? warp ?? string.Empty;
         }
 
-        /// <summary>The forced-return screen message (ruled: one per event).</summary>
-        internal static string ForcedReturnMessage(FarWatchReturnCause cause, string shipName)
+        internal const string PathDangerMessageTail = "its path reaches air or ground soon";
+        internal const string MovingOverSurfaceMessageTail = "it is moving over the surface";
+        internal const string PathUnknownMessageTail = "its path can no longer be predicted";
+        internal const string NoLongerSafeMessageTail = "it is no longer safe to leave";
+
+        /// <summary>
+        /// The forced-return screen message (ruled: one per event), worded by what ended the
+        /// watch: the return point's own cause (air or ground, a node, an alarm), or, for a
+        /// re-check refusal (<see cref="FarWatchReturnCause.ShipUnsafe"/>), the refusal itself. The
+        /// path sentence belongs to the path / danger case only.
+        /// </summary>
+        internal static string ForcedReturnMessage(FarWatchReturnCause cause, string shipName,
+            FarWatchRefusal refusal = FarWatchRefusal.None)
         {
             string ship = string.IsNullOrEmpty(shipName) ? "your ship" : shipName;
             switch (cause)
@@ -508,9 +520,31 @@ namespace Parsek
                     return "Back to " + ship + ": its maneuver node is coming up";
                 case FarWatchReturnCause.Alarm:
                     return "Back to " + ship + ": an alarm for it is coming up";
+                case FarWatchReturnCause.ShipUnsafe:
+                    switch (refusal)
+                    {
+                        case FarWatchRefusal.NotWhileMovingOverSurface:
+                            return "Back to " + ship + ": " + MovingOverSurfaceMessageTail;
+                        case FarWatchRefusal.PathUnknown:
+                            return "Back to " + ship + ": " + PathUnknownMessageTail;
+                        default:
+                            return "Back to " + ship + ": " + NoLongerSafeMessageTail;
+                    }
                 default:
-                    return "Back to " + ship + ": its path reaches air or ground soon";
+                    return "Back to " + ship + ": " + PathDangerMessageTail;
             }
+        }
+
+        /// <summary>
+        /// The forced-return cause of a re-check refusal (8.4): a return point now too close keeps
+        /// the cause the verdict names (air or ground, a node, an alarm), and every other refusal
+        /// is <see cref="FarWatchReturnCause.ShipUnsafe"/>, worded by its reason.
+        /// </summary>
+        internal static FarWatchReturnCause RecheckReturnCause(FarWatchSafetyVerdict v)
+        {
+            if (v.Reason == FarWatchRefusal.ReturnTooClose)
+                return v.ReturnCause != FarWatchReturnCause.None ? v.ReturnCause : FarWatchReturnCause.Danger;
+            return FarWatchReturnCause.ShipUnsafe;
         }
 
         /// <summary>The snap-back screen message when the far watch was refused (ruled: stock's reason).</summary>

@@ -124,7 +124,9 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "farwatch status state=Following ",
   # 100x reached during the watch, read at the ghost.
-  "\\[FarWatchWarp\\] warp limit source=ghost rule=stock:",
+  # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
+  # what stock would have allowed there is report-only (stockAtSource=).
+  "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
   # The camera stays on the pod to its end: the explosion hold, then today's end path.
   # The far watch's decision after the hold (design 13 #31, branch far-watch-gaps): no copy
   # of the mission flies yet on this host (one Kerbin day between launches), so it hands back.

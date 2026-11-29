@@ -482,7 +482,7 @@ namespace Parsek.InGameTests
         // ------------------------------------------------------------------ warp
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Following a far ghost, stock's warp limit is read at the ghost: on-rails warp for a landed or space ghost, LOW warp up to 4x over a ghost in an atmosphere, with every loaded vessel packed")]
+            Description = "Following a far ghost, the rate the player asks for is granted wherever the ghost is (owner ruling 2026-11-29), the mode stays HIGH and every loaded vessel stays packed")]
         public IEnumerator WarpFollowsGhost()
         {
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
@@ -499,16 +499,15 @@ namespace Parsek.InGameTests
                 for (int t = 0; t < 10; t++)
                     yield return new WaitForFixedUpdate();
                 fx.SkipIfFollowEndedByTheScene();
-                bool low = fx.Watch.DesiredGhostWarpMode() == TimeWarp.Modes.LOW;
-                if (low)
-                    yield return WarpLowOverAirGhost(fx);
-                else
-                    yield return WarpOnRails(fx);
-                InGameAssert.IsTrue(lines.Exists(l => l.Contains("[FarWatchWarp]") && l.Contains("warp limit source=ghost")),
-                    "no warp-limit line read at the ghost (the patch did not answer for the drone)");
+                if (!double.IsNaN(fx.Watch.ReturnUT))
+                    InGameAssert.Skip("the ship has a return point, so the ceiling may hold the rate; needs a ship with none");
+                yield return WarpOnRails(fx);
+                InGameAssert.IsTrue(lines.Exists(l => l.Contains("[FarWatchWarp]")
+                        && l.Contains("warp limit source=") && l.Contains("rule=" + FarWatchWarpLimits.AnyRateRule)),
+                    "no any-rate warp-limit line (the patch did not answer for the drone)");
                 ParsekLog.Info(FarWatchInGameFixture.Tag, string.Format(FarWatchInGameFixture.ic,
-                    "WarpFollowsGhost ok rec=#{0} mode={1} ghostBody={2} warpLimitCause={3}",
-                    idx, low ? "LOW" : "HIGH", fx.Watch.WatchedGhostBodyName ?? "(none)", fx.Watch.WarpLimitCause));
+                    "WarpFollowsGhost ok rec=#{0} ghostBody={1} warpLimitCause={2}",
+                    idx, fx.Watch.WatchedGhostBodyName ?? "(none)", fx.Watch.WarpLimitCause));
                 TimeWarp.SetRate(0, true, false);
                 yield return fx.Stop();
             }
@@ -523,7 +522,7 @@ namespace Parsek.InGameTests
         {
             TimeWarp tw = TimeWarp.fetch;
             InGameAssert.IsNotNull(tw, "TimeWarp.fetch is null");
-            InGameAssert.AreEqual(TimeWarp.Modes.HIGH, tw.Mode, "a ghost that wants HIGH must leave the mode HIGH");
+            InGameAssert.AreEqual(TimeWarp.Modes.HIGH, tw.Mode, "the far watch must leave the player's HIGH mode");
             TimeWarp.SetRate(2, true, false);
             float maxRate = 1f;
             for (int t = 0; t < 50; t++)
@@ -534,32 +533,9 @@ namespace Parsek.InGameTests
                 maxRate = Math.Max(maxRate, TimeWarp.CurrentRate);
             }
             ParsekLog.Info(FarWatchInGameFixture.Tag, string.Format(FarWatchInGameFixture.ic,
-                "WarpFollowsGhost on-rails requested={0} maxRate={1}", tw.warpRates[2], maxRate));
-            InGameAssert.IsGreaterThan(maxRate, 1.5, "on-rails warp was not granted at the ghost");
-        }
-
-        private static IEnumerator WarpLowOverAirGhost(FarWatchInGameFixture fx)
-        {
-            TimeWarp tw = TimeWarp.fetch;
-            InGameAssert.IsNotNull(tw, "TimeWarp.fetch is null");
-            for (int f = 0; f < 30 && tw.Mode != TimeWarp.Modes.LOW; f++)
-                yield return null;
-            InGameAssert.AreEqual(TimeWarp.Modes.LOW, tw.Mode, "the ghost in an atmosphere must set LOW warp");
-            int fourX = Array.IndexOf(tw.physicsWarpRates, 4f);
-            InGameAssert.IsTrue(fourX > 0, "stock's physics warp rates hold no 4x");
-            TimeWarp.SetRate(fourX, true, false);
-            float maxRate = 1f;
-            for (int t = 0; t < 50; t++)
-            {
-                yield return new WaitForFixedUpdate();
-                fx.SkipIfFollowEndedByTheScene();
-                AssertEveryLoadedVesselPacked(t);
-                maxRate = Math.Max(maxRate, TimeWarp.CurrentRate);
-            }
-            ParsekLog.Info(FarWatchInGameFixture.Tag, string.Format(FarWatchInGameFixture.ic,
-                "WarpFollowsGhost LOW maxRate={0}", maxRate));
-            InGameAssert.IsGreaterThan(maxRate, 3.5, "LOW warp up to 4x was not granted over the ghost in the air");
-            InGameAssert.IsLessThan(maxRate, 4.01, "LOW warp went past 4x");
+                "WarpFollowsGhost on-rails requested={0} maxRate={1} mode={2}", tw.warpRates[2], maxRate, tw.Mode));
+            InGameAssert.IsGreaterThan(maxRate, tw.warpRates[2] - 0.5f, "the asked rail rate was not granted at the ghost");
+            InGameAssert.AreEqual(TimeWarp.Modes.HIGH, tw.Mode, "stock's automatic LOW switch must be refused during the follow");
         }
 
         // ------------------------------------------------------------------ navball

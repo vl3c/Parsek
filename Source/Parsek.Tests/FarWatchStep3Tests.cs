@@ -501,8 +501,9 @@ namespace Parsek.Tests
             Assert.Equal("0:00", FarWatchDecisions.FormatMinutesSeconds(-4.0));
             Assert.Equal("return in 2:05", FarWatchDecisions.BuildOverlayClause(0.0, 125.0, "none", "Kerbin"));
             Assert.Equal("warp limited: return in 2:05", FarWatchDecisions.BuildOverlayClause(0.0, 125.0, "return", "Kerbin"));
-            Assert.Equal("return in 2:05, warp limited: near Kerbin", FarWatchDecisions.BuildOverlayClause(0.0, 125.0, "floor", "Kerbin"));
-            Assert.Equal("warp limited: near Mun", FarWatchDecisions.BuildOverlayClause(0.0, double.NaN, "stock", "Mun"));
+            // Owner ruling 2026-11-29: no warp limit is read at the ghost's body any more.
+            Assert.Equal("return in 2:05", FarWatchDecisions.BuildOverlayClause(0.0, 125.0, "floor", "Kerbin"));
+            Assert.Equal(string.Empty, FarWatchDecisions.BuildOverlayClause(0.0, double.NaN, "stock", "Mun"));
             Assert.Equal(string.Empty, FarWatchDecisions.BuildOverlayClause(0.0, double.NaN, "none", "Mun"));
         }
 
@@ -582,18 +583,14 @@ namespace Parsek.Tests
             FarWatchWarpResult r = FarWatchWarpLimits.EvaluateStock(i);
             Assert.Equal(0, r.RateIndex);
             Assert.Equal(ClearToSaveStatus.NOT_WHILE_MOVING_OVER_SURFACE, r.Reason);
-            Assert.True(FarWatchWarpLimits.WantsLowMode(true, false, 1.0));
-            Assert.False(FarWatchWarpLimits.WantsLowMode(true, true, 0.01));
         }
 
         [Fact]
-        public void GhostInAir_GetsNoRailsWarp_AndWantsLowMode()
+        public void GhostInAir_StockWouldGiveNoRailsWarp()
         {
             FarWatchWarpResult r = FarWatchWarpLimits.EvaluateStock(Ghost(30000.0));
             Assert.Equal(0, r.RateIndex);
             Assert.Equal(ClearToSaveStatus.NOT_IN_ATMOSPHERE, r.Reason);
-            Assert.True(FarWatchWarpLimits.WantsLowMode(false, true, 0.0));
-            Assert.False(FarWatchWarpLimits.WantsLowMode(false, false, 1e6));
         }
 
         [Fact]
@@ -641,21 +638,22 @@ namespace Parsek.Tests
         [Fact]
         public void Ceiling_LeavesTenRealSecondsBeforeTheReturn()
         {
-            int idx = FarWatchWarpLimits.CeilingRateIndex(Rates, 0.02, 0.0, 1000.0, 0.0, 0.0, double.NaN);
+            int idx = FarWatchWarpLimits.CeilingRateIndex(Rates, 0.02, 0.0, 1000.0);
             Assert.Equal(4, idx); // 100x * 10 s = 1000 s
-            Assert.Equal("return", FarWatchWarpLimits.DescribeCeiling(Rates, 0.02, 0.0, 1000.0, 0.0, 0.0, double.NaN, idx));
-            Assert.Equal(Rates.Length - 1, FarWatchWarpLimits.CeilingRateIndex(Rates, 0.02, 0.0, double.NaN, 0.0, 0.0, double.NaN));
-            Assert.Equal("none", FarWatchWarpLimits.DescribeCeiling(Rates, 0.02, 0.0, double.NaN, 0.0, 0.0, double.NaN, Rates.Length - 1));
+            Assert.Equal("return", FarWatchWarpLimits.DescribeCeiling(Rates, 0.0, 1000.0, idx));
+            Assert.Equal(Rates.Length - 1, FarWatchWarpLimits.CeilingRateIndex(Rates, 0.02, 0.0, double.NaN));
+            Assert.Equal("none", FarWatchWarpLimits.DescribeCeiling(Rates, 0.0, double.NaN, Rates.Length - 1));
         }
 
         [Fact]
-        public void Ceiling_KeepsTheDroneFloorUnderOneKm()
+        public void Ceiling_NoLongerCapsByTheDroneFloor_TheFloorCapsItself()
         {
-            int idx = FarWatchWarpLimits.CeilingRateIndex(Rates, 0.02, 0.0, double.NaN, -100.0, 9.81, 10.0);
-            Assert.True(idx < Rates.Length - 1);
-            Assert.True(CameraDrone.TerrainFloorMeters(-100.0, Rates[idx] * 0.02, 9.81) <= 1000.0);
-            Assert.True(CameraDrone.TerrainFloorMeters(-100.0, Rates[idx + 1] * 0.02, 9.81) > 1000.0);
-            Assert.Equal("floor", FarWatchWarpLimits.DescribeCeiling(Rates, 0.02, 0.0, double.NaN, -100.0, 9.81, 10.0, idx));
+            // Owner ruling 2026-11-29: with no return point every rate is open, however low and
+            // fast the ghost falls; the drone's floor caps itself at 1 km instead.
+            Assert.Equal(Rates.Length - 1, FarWatchWarpLimits.CeilingRateIndex(Rates, 0.02, 0.0, double.NaN));
+            double top = Rates[Rates.Length - 1] * 0.02;
+            Assert.Equal(FarWatchWarpLimits.MaxFloorMeters, CameraDrone.TerrainFloorMeters(-100.0, top, 1.63), 9);
+            Assert.True(CameraDrone.TerrainFloorMeters(-100.0, 1.0 * 0.02, 1.63) < FarWatchWarpLimits.MaxFloorMeters);
         }
 
         [Fact]

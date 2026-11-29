@@ -657,6 +657,12 @@ namespace Parsek.TestCommands
             catch (Exception) { return 0; }
         }
 
+        private static bool FarWatchOwnsWarp()
+        {
+            FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
+            return fw != null && fw.OwnsWarp;
+        }
+
         private static string Inv(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
         /// <summary>The live warp MODE name (`HIGH` rails / `LOW` physics), or `unknown`
@@ -817,6 +823,11 @@ namespace Parsek.TestCommands
                 // acceleration checks sit under `HighLogic.LoadedSceneIsFlight`), so neither
                 // does this ceiling; FlightGlobals is not read there at all.
                 if (!HighLogic.LoadedSceneIsFlight) return top;
+
+                // A far watch owns the warp: the active vessel is the camera drone, and the far
+                // watch grants every rate under its return-point ceiling (design-far-watch.md 8.4,
+                // owner ruling 2026-11-29), so the drone's altitude never caps the ladder.
+                if (FarWatchOwnsWarp()) return top;
 
                 Vessel v = FlightGlobals.ActiveVessel;
                 if (v == null) return top;

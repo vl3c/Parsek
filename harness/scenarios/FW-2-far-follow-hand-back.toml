@@ -23,9 +23,10 @@ id = "FW-2-far-follow-hand-back"
 #   1. `FarWatch op=start index=1 mode=follow` on a ghost past 300 km starts the far watch
 #      DIRECTLY (12.2): the ship-safety verdict line, Following, and watch mode entered
 #      after the first follow write.
-#   2. `WarpToUT` is allowed during a far watch (H7, step 3) and runs under the warp limit
-#      read at the watched ghost: the `[FarWatchWarp]` limit lines name the ghost as the
-#      source. No warp-limit patch exception.
+#   2. `WarpToUT` is allowed during a far watch (H7, step 3) and every rate it asks for is
+#      granted (owner ruling 2026-11-29; the return point is the one limit, none here): the
+#      `[FarWatchWarp]` limit lines name the ghost as the source with `rule=any-rate`. No
+#      warp-limit patch exception.
 #   3. The hand-back at 250 km: `ghost came near the ship`, Idle with reason GhostNearShip,
 #      and today's near watch resuming on the followed recording.
 #
@@ -43,15 +44,15 @@ id = "FW-2-far-follow-hand-back"
 #   6 fail fast: retry "none"; a refused start answers at once.
 #   7 tight windows: recordings count is W1's measured window until the first flight.
 #   8 tier: operator until measured.
-#   9 flight_efficiency.py owed after the first green flight; the WarpToUT runs at the
-#     ghost's limit (physics rates while the descent ghost is in the air), which is the
-#     behaviour under test, so that 1x stretch is expected to stay (owner, 2026-11-28).
+#   9 flight_efficiency.py owed after the first green flight; since the owner ruling of
+#     2026-11-29 the WarpToUT runs at the rate it asks for over the descent ghost too (the
+#     earlier ghost's-limit 1x stretch is gone; re-fly owed).
 #     It is short: from the coast member's end (UT 22403.1) to the 250 km crossing at
 #     about UT 22510.8 (computed from the recording's points), about 108 s; past the
 #     hand-back the landed pod sets the warp limit again.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 3 on W1's host kerbin-splashdown-recorded: FarWatch start mode=follow on the coast member 1,069.7 km from the landed pod starts the far watch directly, WarpToUT runs during the watch under the warp limit read at the ghost, and when the descent ghost comes within 250 km the watch hands back and today's near watch resumes. Flown green 2026-11-28 (tag flown)."
+description = "Far watch step 3 on W1's host kerbin-splashdown-recorded: FarWatch start mode=follow on the coast member 1,069.7 km from the landed pod starts the far watch directly, WarpToUT runs during the watch at every rate it asks for (owner ruling 2026-11-29), and when the descent ghost comes within 250 km the watch hands back and today's near watch resumes. Flown green 2026-11-28 (tag flown)."
 instanceProfile = "stock-minimal"
 tags = ["FW-2", "far-watch", "loop-playback", "warp", "watch-mode", "kerbin", "flown"]
 
@@ -77,7 +78,7 @@ steps = [
   { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # W1's probe B epoch: the descent member 0.46 km from the pod. The hand-back happens on
-  # the way, under 250 km; the warp itself is the player's warp under the ghost's limit.
+  # the way, under 250 km; the warp itself is the player's warp at the rate it asks for.
   # Two legs so each stays inside the 540 s deferred-WarpToUT cap (S8): the coast
   # member's end (loopUT 853.72 = UT 22403.1), then the descent to the probe B epoch.
   { cmd = "WarpToUT", args = { ut = "22400" },                               expect = "OK", budget = 540 },
@@ -103,10 +104,9 @@ required = [
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
   "farwatch start complete ",
-  # Clamped (rule=stock:<reason>) or unclamped (rule=stock:none): either proves the limit is
-  # read at the ghost. First flight 2026-11-28_1032 never asked above the ghost's limit and the
-  # build then logged only clamps, so the contract missed.
-  "\\[FarWatchWarp\\] warp limit source=ghost rule=stock:",
+  # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
+  # what stock would have allowed there is report-only (stockAtSource=).
+  "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
   "\\[FarWatch\\] ghost came near the ship distToShipKm=[0-9.]+ rec=#[0-9]+; handing back to the near watch",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=GhostNearShip ",
   "\\[FarWatch\\] near watch resumes after the hand-back id=[0-9a-f]{32} rec=#[0-9]+",

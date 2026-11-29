@@ -83,9 +83,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OverlayClause_NamesTheGhostsBody()
+        public void OverlayClause_NamesNoLimitAtTheGhostsBody()
         {
-            Assert.Equal("warp limited: near Mun", FarWatchDecisions.BuildOverlayClause(0.0, double.NaN, "floor", "Mun"));
+            // Owner ruling 2026-11-29: the return point is the one warp limit, so no clause names
+            // the ghost's body.
+            Assert.Equal(string.Empty, FarWatchDecisions.BuildOverlayClause(0.0, double.NaN, "floor", "Mun"));
         }
     }
 
