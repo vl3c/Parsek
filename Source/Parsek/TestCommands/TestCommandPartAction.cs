@@ -104,6 +104,19 @@ namespace Parsek.TestCommands
         /// <c>SetDamaged(true)</c>, the call the module's own stress and impact checks make).
         /// Not a part-menu button for a player either.</summary>
         BreakWheel,
+        /// <summary>An EVA kerbal's "Take Data" on an experiment of another vessel
+        /// (<c>ModuleScienceExperiment.CollectDataExternalEvent</c>, KSP 1.12.5 decompiled: an
+        /// <c>externalToEVAOnly</c>, <c>guiActiveUnfocused</c> event that stores the experiment's
+        /// data into the ACTIVE vessel's <c>ModuleScienceContainer</c>, the kerbal's own). The
+        /// active vessel must be an EVA kerbal.</summary>
+        TakeData,
+        /// <summary>A science container's "Collect All"
+        /// (<c>ModuleScienceContainer.CollectAllAction</c>, the <c>KSPAction</c> stock binds to an
+        /// action group: it refreshes the container's menu, then runs <c>CollectAllEvent</c> when
+        /// that button is live), storing every other holder's data of the container's vessel
+        /// into it. The target must be the active vessel (stock reads the active vessel's data
+        /// count for the button).</summary>
+        CollectAll,
     }
 
     /// <summary>One module reading of the target part for the <c>state=</c> answer field: plain
@@ -220,6 +233,17 @@ namespace Parsek.TestCommands
     /// <c>ModuleEnginesFX</c> inherits): it ignites the engine without staging, so a lane can
     /// fire a solid booster whose stage also holds a parachute without deploying it.</para>
     ///
+    /// <para><c>takedata</c> / <c>collectall</c> move science data the way a player does (the
+    /// science data tracker's lanes): <c>takedata</c> is the EVA kerbal's "Take Data" on the
+    /// named part's experiment holding data, on the vessel <c>pid=</c> names, with the kerbal
+    /// the ACTIVE vessel (<c>takedata-not-eva</c>; a non-rerunnable experiment while stock would
+    /// first ask to confirm is <c>takedata-needs-confirm</c>); <c>collectall</c> is the named
+    /// part's container "Collect All" action on the active vessel
+    /// (<c>collect-not-active-vessel</c>; a part with no <c>ModuleScienceContainer</c> is
+    /// <c>container-not-found</c>). Both append <c>dataBefore= dataAfter=</c>, the receiving
+    /// container's data count around the press, and answer ERROR <c>science-not-moved</c> when
+    /// it did not grow. Neither takes <c>all=</c>.</para>
+    ///
     /// <para><b>Packed vessels.</b> Nothing here refuses a PACKED (on-rails) vessel: it is still
     /// loaded and its part modules and events still exist, so a press in rails warp runs the same
     /// KSPEvent a player's PAW click runs then. Stock applies it at once (the converter's
@@ -228,7 +252,8 @@ namespace Parsek.TestCommands
     ///
     /// <para><b>Grammar.</b> <c>cmd=PartAction button=undock|decouple|controlfrom|deploy|retract|
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
-    /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
+    /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
+    /// takedata|collectall [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
     /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
@@ -400,6 +425,14 @@ namespace Parsek.TestCommands
         internal const string RotorBrakeToken = "rotorbrake";
         internal const string BreakPanelToken = "breakpanel";
         internal const string BreakWheelToken = "breakwheel";
+        internal const string TakeDataToken = "takedata";
+        internal const string CollectAllToken = "collectall";
+
+        /// <summary>The <c>event=</c> of every takedata: the experiment's EVA "Take Data".</summary>
+        internal const string TakeDataEventName = "CollectDataExternalEvent";
+
+        /// <summary>The container's "Collect All" action every collectall presses.</summary>
+        internal const string CollectAllActionName = "CollectAllAction";
 
         /// <summary>The <c>event=</c> of every breakpanel: stock's
         /// <c>ModuleDeployablePart.breakPanels()</c>.</summary>
@@ -450,6 +483,7 @@ namespace Parsek.TestCommands
             LabTransmitToken, InspectToken, RadiatorOnToken, RadiatorOffToken, ActivateToken,
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
+            TakeDataToken, CollectAllToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -508,6 +542,14 @@ namespace Parsek.TestCommands
         internal const string RotorNotFoundReason = "partaction-rotor-not-found";
         internal const string DeployableNotFoundReason = "partaction-deployable-not-found";
         internal const string WheelNotFoundReason = "partaction-wheel-not-found";
+        internal const string ContainerNotFoundReason = "partaction-container-not-found";
+        internal const string TakeDataNotEvaReason = "partaction-takedata-not-eva";
+        internal const string TakeDataNeedsConfirmReason = "partaction-takedata-needs-confirm";
+        internal const string CollectNotActiveVesselReason = "partaction-collect-not-active-vessel";
+
+        // Post-call ERROR terminal: a takedata / collectall press left the receiving container
+        // holding no more data than before (stock refused the store, or its button was not live).
+        internal const string ScienceNotMovedReason = "partaction-science-not-moved";
 
         // Post-call ERROR terminal: the event was invoked and threw.
         internal const string EventThrewReason = "partaction-event-threw";
@@ -559,6 +601,10 @@ namespace Parsek.TestCommands
             "partaction-rotor-not-found",
             "partaction-deployable-not-found",
             "partaction-wheel-not-found",
+            "partaction-container-not-found",
+            "partaction-takedata-not-eva",
+            "partaction-takedata-needs-confirm",
+            "partaction-collect-not-active-vessel",
         };
 
         /// <summary>The post-call ERROR vocabulary.</summary>
@@ -566,6 +612,7 @@ namespace Parsek.TestCommands
         {
             "partaction-event-threw",
             "partaction-lab-walk-stopped",
+            "partaction-science-not-moved",
         };
 
         /// <summary>Parses the REQUIRED closed <c>button=</c> (case-sensitive, like every closed
@@ -601,6 +648,8 @@ namespace Parsek.TestCommands
                 case RotorBrakeToken: kind = PartActionKind.RotorBrake; return null;
                 case BreakPanelToken: kind = PartActionKind.BreakPanel; return null;
                 case BreakWheelToken: kind = PartActionKind.BreakWheel; return null;
+                case TakeDataToken: kind = PartActionKind.TakeData; return null;
+                case CollectAllToken: kind = PartActionKind.CollectAll; return null;
                 default: return ButtonArgInvalidReason;
             }
         }
@@ -635,6 +684,8 @@ namespace Parsek.TestCommands
                 case PartActionKind.RotorBrake: return RotorBrakeToken;
                 case PartActionKind.BreakPanel: return BreakPanelToken;
                 case PartActionKind.BreakWheel: return BreakWheelToken;
+                case PartActionKind.TakeData: return TakeDataToken;
+                case PartActionKind.CollectAll: return CollectAllToken;
                 default: return "unknown";
             }
         }
@@ -800,7 +851,7 @@ namespace Parsek.TestCommands
         /// <c>servo-not-found</c> / <c>rotor-not-found</c> gate.</summary>
         internal static bool IsTypedModuleKind(PartActionKind kind)
             => IsRadiatorKind(kind) || IsEngineKind(kind) || IsParachuteKind(kind) || IsServoKind(kind)
-                || IsRotorKind(kind) || IsBreakKind(kind);
+                || IsRotorKind(kind) || IsBreakKind(kind) || kind == PartActionKind.CollectAll;
 
         /// <summary>True for the two buttons a <c>converter=</c> filter applies to.</summary>
         internal static bool AcceptsConverter(PartActionKind kind)
@@ -837,7 +888,8 @@ namespace Parsek.TestCommands
         internal static bool AcceptsAll(PartActionKind kind)
             => kind != PartActionKind.Unknown && kind != PartActionKind.Undock
                 && kind != PartActionKind.Decouple && kind != PartActionKind.ControlFrom
-                && kind != PartActionKind.Explode && kind != PartActionKind.Transfer;
+                && kind != PartActionKind.Explode && kind != PartActionKind.Transfer
+                && kind != PartActionKind.TakeData && kind != PartActionKind.CollectAll;
 
         /// <summary>True for the buttons whose candidates are the named parts themselves rather
         /// than a live module event on them: inspect (reads) and explode (destroys the part).</summary>
@@ -1008,6 +1060,10 @@ namespace Parsek.TestCommands
                 // ModuleTestSubject: [KSPEvent] public void RunTestEvent(), "Run Test", live
                 // only while an accepted part-test contract has this part under test.
                 case PartActionKind.RunTest: return new[] { "RunTestEvent" };
+                // ModuleScienceExperiment: [KSPEvent(guiActiveUnfocused = true,
+                // externalToEVAOnly = true, guiActive = false)] CollectDataExternalEvent(),
+                // the EVA kerbal's "Take Data" (KSP 1.12.5 decompiled).
+                case PartActionKind.TakeData: return new[] { TakeDataEventName };
                 // labprocess presses the results dialog page's callback; inspect presses nothing;
                 // explode calls Part.explode() on the part itself (no KSPEvent).
                 default: return new string[0];
@@ -1070,8 +1126,10 @@ namespace Parsek.TestCommands
             if (IsRotorKind(kind) && typedModules == 0) return RotorNotFoundReason;
             if (kind == PartActionKind.BreakPanel && typedModules == 0) return DeployableNotFoundReason;
             if (kind == PartActionKind.BreakWheel && typedModules == 0) return WheelNotFoundReason;
+            if (kind == PartActionKind.CollectAll && typedModules == 0) return ContainerNotFoundReason;
             if (candidates == 0)
-                return kind == PartActionKind.LabProcess && experimentModules > 0
+                return (kind == PartActionKind.LabProcess || kind == PartActionKind.TakeData)
+                       && experimentModules > 0
                     ? ExperimentNoDataReason
                     : EventUnavailableReason;
             if (candidates > 1 && !all) return PartAmbiguousReason;
@@ -1276,6 +1334,53 @@ namespace Parsek.TestCommands
                 + " state='" + (state ?? string.Empty) + "'"
                 + " count=" + count.ToString(ic)
                 + AppendWarpContext(warp);
+        }
+
+        // ----- takedata / collectall -----
+
+        /// <summary>The takedata press gate, after the candidate gate: the active vessel must be
+        /// an EVA kerbal (stock stores into the ACTIVE vessel's container, so any other active
+        /// vessel would take the data somewhere no player could), and a non-rerunnable experiment
+        /// is refused while stock would first ask the player to confirm
+        /// (<c>GameSettings.SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING</c>: stock then opens a
+        /// confirm dialog and moves nothing).</summary>
+        internal static string DecideTakeData(bool activeIsEva, bool rerunnable, bool showTransferWarning)
+        {
+            if (!activeIsEva) return TakeDataNotEvaReason;
+            if (!rerunnable && showTransferWarning) return TakeDataNeedsConfirmReason;
+            return null;
+        }
+
+        /// <summary>The collectall press gate: the container's vessel must be the active vessel
+        /// (stock's Collect All button is live only while the active vessel holds more data than
+        /// the container).</summary>
+        internal static string DecideCollectTarget(bool targetIsActiveVessel)
+            => targetIsActiveVessel ? null : CollectNotActiveVesselReason;
+
+        /// <summary>After a takedata / collectall press: null when the receiving container holds
+        /// more data than before (stock stores synchronously; only the source's late dump waits),
+        /// else <c>science-not-moved</c>.</summary>
+        internal static string DecideScienceMoved(int containerBefore, int containerAfter)
+            => containerAfter > containerBefore ? null : ScienceNotMovedReason;
+
+        /// <summary>The ` dataBefore= dataAfter=` tail a takedata / collectall appends: the
+        /// receiving container's data count around the press.</summary>
+        internal static string FormatScienceTail(int containerBefore, int containerAfter)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return " dataBefore=" + containerBefore.ToString(ic) + " dataAfter=" + containerAfter.ToString(ic);
+        }
+
+        /// <summary>The takedata / collectall payload fields, after the warp fields.</summary>
+        internal static List<KeyValuePair<string, string>> SciencePayloadFields(int containerBefore,
+            int containerAfter)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("dataBefore", containerBefore.ToString(ic)),
+                new KeyValuePair<string, string>("dataAfter", containerAfter.ToString(ic)),
+            };
         }
 
         // ----- labprocess -----
