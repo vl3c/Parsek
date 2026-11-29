@@ -248,7 +248,7 @@ Two limits of this table, stated so nobody over-reads it:
 ## Triage
 
 Totals, re-derived from the table on 2026-11-29: **153 categories / 727 declarations**.
-Buckets **A 118 categories (426 declarations)**, **B 31 categories (292 declarations)**,
+Buckets **A 118 categories (427 declarations)**, **B 31 categories (292 declarations)**,
 **C 4 categories (7 declarations)**: on 2026-11-24 the reveal cell made `MapRender` 22 (B
 291 -> 292). Before that, test-gap batch 4 (2026-11-23) added one never-flown cell each
 to the A categories `Ledger` (4 -> 5) and `StockUiOverlay` (12 -> 13), interim pins on H48 and H45,

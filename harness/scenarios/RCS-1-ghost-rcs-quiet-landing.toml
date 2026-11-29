@@ -9,14 +9,15 @@ id = "RCS-1-ghost-rcs-quiet-landing"
 # silence, and the ghost now draws them dark.
 #
 # Shape: WL-2's setup (the landed real Kerbal X is the active vessel at the landing site,
-# the looped tree), jumped to about 60 s before the ghost's touchdown (relaunch + 23091.4,
-# measured by the far-watch Mun lane; recording UT = loop UT - relaunch + about 35.5),
-# then played at 1x through the landing bursts:
+# the looped tree), jumped to relaunch + 23031 (WL-2's jump, about 60 s before its
+# measured touchdown) and played at 1x to relaunch + 23110. Recording UT = loop UT -
+# relaunch + at most 35.5 (the far-watch Mun lane's jump to relaunch + 21600 spawned the
+# ghost at recording UT 21635.5), so the play covers recording UT about 23067 to 23145:
 #   - at spawn the ghost replays its events to the jump UT, so the 0.013 hold is applied
 #     (and gated) at once;
 #   - recording UT 23121.3-23121.6: 0.067 / 0.124 / 0.073, drawn (the positive control);
 #   - 23121.9: 0.023, gated; 23127.7: 0.073, drawn; 23128.3: 0.017, gated;
-#   - 23137.4-23138.8: the touchdown bursts, drawn.
+#   - 23137.4-23138.8: the last bursts before the recording ends landed, drawn.
 # The gate's log line is rate-limited per recorded value, so each sub-deadband value
 # logs once.
 tier = "nightly"
@@ -43,8 +44,8 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23036}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d" }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "rcs-1-quiet-descent" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23095}", maxRate = "1" }, expect = "OK", budget = 240 },
-  { cmd = "CaptureScreenshot", args = { label = "rcs-1-after-touchdown" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23110}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "rcs-1-after-bursts" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -66,7 +67,7 @@ required = [
   # Positive control: a landing burst above the deadband still lights the pod.
   "RCS FX power: pid=10668187 midx=0 recorded=0\\.(06[0-9]|07[0-9]|12[0-9]|36[0-9]|25[0-9])",
   "capturescreenshot ok label=rcs-1-quiet-descent bytes=",
-  "capturescreenshot ok label=rcs-1-after-touchdown bytes=",
+  "capturescreenshot ok label=rcs-1-after-bursts bytes=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
