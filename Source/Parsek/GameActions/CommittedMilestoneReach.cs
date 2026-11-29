@@ -91,6 +91,8 @@ namespace Parsek
             internal int RecordBandsRaised;
             /// <summary>Record nodes whose live band was already at or above the committed count.</summary>
             internal int RecordBandsAtOrAbove;
+            /// <summary>Parent (body) nodes this pass set reached because a subtree node is reached.</summary>
+            internal int ParentsReached;
         }
 
         /// <summary>
@@ -424,9 +426,12 @@ namespace Parsek
         /// (bare at the top level, "Parent/NodeId" below it, as
         /// <see cref="KspStatePatcher.PatchProgressNodeTree"/> qualifies it) is in
         /// <paramref name="creditedIds"/> and is not complete: reached and complete are set
-        /// through the private fields, nothing else is touched and no event fires. A complete
-        /// node is left as it is, and nothing is ever cleared. Repeatable world-record nodes
-        /// are skipped. <paramref name="markedIds"/> receives the ids it marked.
+        /// through the private fields and no event fires. A complete node is left as it is,
+        /// and nothing is ever cleared. Repeatable world-record nodes are skipped. A parent
+        /// (body) node with a reached subtree node is set reached the same way
+        /// (<see cref="KspStatePatcher.SyncParentReachedToSubtree"/>), because stock saves no
+        /// unreached node's subtree (counted in <see cref="ReachCounts.ParentsReached"/>).
+        /// <paramref name="markedIds"/> receives the ids it marked complete.
         /// </summary>
         internal static void MarkCreditedNodes(
             ProgressTree tree, ISet<string> creditedIds,
@@ -470,6 +475,13 @@ namespace Parsek
                 {
                     MarkCreditedNodes(node.Subtree, creditedIds, reachedField, completeField,
                         qualifiedId, ref counts, markedIds);
+
+                    // Add-only: a marked child reaches its parent so stock saves the subtree.
+                    if (KspStatePatcher.SyncParentReachedToSubtree(node, reachedField, allowUnreach: false)
+                        == KspStatePatcher.ParentReachChange.Reach)
+                    {
+                        counts.ParentsReached++;
+                    }
                 }
             }
         }
@@ -613,7 +625,8 @@ namespace Parsek
                 $"parameters={parameters.Count.ToString(IC)} parametersCompleted={parametersCompleted.ToString(IC)} " +
                 $"scans={scanRows.Count.ToString(IC)} scansUnlocked={scansUnlocked.ToString(IC)} " +
                 $"reFlySuppressedRows={excludedRows.ToString(IC)}";
-            if (counts.Marked > 0 || counts.RecordBandsRaised > 0 || parametersCompleted > 0 || scansUnlocked > 0)
+            if (counts.Marked > 0 || counts.ParentsReached > 0 || counts.RecordBandsRaised > 0
+                || parametersCompleted > 0 || scansUnlocked > 0)
             {
                 ParsekLog.Info(Tag,
                     $"Apply: marked {counts.Marked.ToString(IC)} stock progress node(s) complete without " +
@@ -623,7 +636,8 @@ namespace Parsek
                     $"the committed timeline credits them at or before clock={clockUT.ToString("F1", IC)} " +
                     $"(reason={why}; {summary}) " +
                     "ids=[" + KspStatePatcher.ComposeBoundedIdentitySample(markedIds, IdSampleCap) + "] " +
-                    "records=[" + KspStatePatcher.ComposeBoundedIdentitySample(raisedIds, IdSampleCap) + "]");
+                    "records=[" + KspStatePatcher.ComposeBoundedIdentitySample(raisedIds, IdSampleCap) + "] " +
+                    $"parentsReached={counts.ParentsReached.ToString(IC)}");
             }
             else
             {
