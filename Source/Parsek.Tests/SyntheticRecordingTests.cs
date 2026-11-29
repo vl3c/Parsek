@@ -8660,15 +8660,15 @@ namespace Parsek.Tests
                 Assert.Equal(rec.StartUT, legs[0].startUT, 6);
 
                 // The lane's first window: the clock just after load, 580 s before the start.
-                var before = Parsek.Display.ForwardRenderWindow.ComputeForwardWindow(
+                var before = Parsek.ForwardRenderWindow.ComputeForwardWindow(
                     rec.OrbitSegments, saveUT + 20.0, muByBody: _ => 3.5316e12,
                     dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
-                Assert.Equal(Parsek.Display.ForwardRenderWindow.ForwardStopReason.BeforeDataStart,
+                Assert.Equal(Parsek.ForwardRenderWindow.ForwardStopReason.BeforeDataStart,
                     before.Reason);
                 Assert.False(before.HasForwardRange);
 
                 // The lane's second window: the ghost on its ascent leg.
-                var after = Parsek.Display.ForwardRenderWindow.ComputeForwardWindow(
+                var after = Parsek.ForwardRenderWindow.ComputeForwardWindow(
                     rec.OrbitSegments, rec.StartUT + 80.0, muByBody: _ => 3.5316e12,
                     dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
                 Assert.True(after.HasForwardRange);
