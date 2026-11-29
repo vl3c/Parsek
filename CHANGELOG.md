@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **Opening the map while watching a ghost centres the map on that ghost** again.
+  (WATCH-MAP-FOCUS-GHOST-LOOKUP)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **Older recordings' ghosts no longer puff RCS nonstop.** Faint readings that can't be told from
