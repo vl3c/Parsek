@@ -320,6 +320,8 @@ namespace Parsek
             // A seated EVA kerbal is a part of the seat's vessel, named by flightID in the
             // seat's occupantID: without the remap the spawned seat loads empty.
             int seatOccupantsRemapped = VesselSnapshotOps.RemapSeatOccupantUids(spawnNode, uidMap);
+            // Science data names its holding part by flightID (an aborted send returns there).
+            int scienceDataRemapped = VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
                 "spawn rec=" + (source?.RecordingId ?? "<none>"));
 
@@ -328,6 +330,7 @@ namespace Parsek
                 $"{oldPartPids.Count} old PID(s) cleaned from registry" +
                 (roboticsPatched > 0 ? $", {roboticsPatched} robotics ref(s) patched" : "") +
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
+                $" scienceDataRemapped={scienceDataRemapped}" +
                 $" dockAbsorbRowsCopied={dockRowsCopied}");
             return uidMap;
         }

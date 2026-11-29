@@ -224,6 +224,9 @@ namespace Parsek
             // Delta-v snapshots (additive; no node when the list is empty)
             DeltaVSnapshotCodec.Serialize(recNode, rec.DeltaVSnapshots);
 
+            // Science data moves (additive; no node when the list is empty)
+            ScienceDataMoveCodec.Serialize(recNode, rec.ScienceDataMoves);
+
             SaveRewindToStagingMergeState(recNode, rec);
 
             // Pre-Re-Fly anchor trajectory snapshot (#688 follow-up). Captured
@@ -1071,6 +1074,9 @@ namespace Parsek
 
             // Delta-v snapshots (additive; missing node = no snapshots)
             rec.DeltaVSnapshots = DeltaVSnapshotCodec.Deserialize(recNode, rec.RecordingId);
+
+            // Science data moves (additive; missing node = none)
+            rec.ScienceDataMoves = ScienceDataMoveCodec.Deserialize(recNode, rec.RecordingId);
 
             // Rewind-to-Staging (design section 5.5 + 9). Recordings without `mergeState`
             // default to Immutable. Stray transient SupersedeTargetId on committed

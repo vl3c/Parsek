@@ -1366,6 +1366,11 @@ namespace Parsek
                 target.DeltaVSnapshots = DeltaVSnapshotList.Concat(
                     target.DeltaVSnapshots, absorbed.DeltaVSnapshots);
 
+            // 3c. Science data moves, the same way.
+            if (absorbed.ScienceDataMoves != null && absorbed.ScienceDataMoves.Count > 0)
+                target.ScienceDataMoves = ScienceDataMoveList.Concat(
+                    target.ScienceDataMoves, absorbed.ScienceDataMoves);
+
             // 4. Concatenate TrackSections
             if (absorbed.TrackSections != null && absorbed.TrackSections.Count > 0)
                 target.TrackSections.AddRange(absorbed.TrackSections);
@@ -1756,6 +1761,7 @@ namespace Parsek
 
             // 5b. Delta-v snapshots go to the half that holds their UT, like the events.
             second.DeltaVSnapshots = DeltaVSnapshotList.SplitAtUT(ref original.DeltaVSnapshots, splitUT);
+            second.ScienceDataMoves = ScienceDataMoveList.SplitAtUT(ref original.ScienceDataMoves, splitUT);
 
             // 6. Partition TrackSections
             second.TrackSections = new List<TrackSection>(

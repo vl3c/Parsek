@@ -299,6 +299,11 @@ namespace Parsek
             AddPartActionSteps(steps, ctx, detail);
             AddScienceCreditSteps(steps, ctx, detail);
 
+            // 6c. Where the science data went (taken, stored, sent, lost, ...) and what is
+            //     still aboard at the end of a flight that was not recovered.
+            AddScienceDataMoveSteps(steps, ctx, detail);
+            AddDataAboardSteps(steps, ctx, detail);
+
             // 7. The mission's include set: rows of intervals it excludes are not its story.
             steps = DropExcludedSteps(steps, structure, excludedIntervalKeys, out int excludedRows);
 
@@ -321,6 +326,7 @@ namespace Parsek
                     $"actions: shown={ctx.ActionEvents} redundant={ctx.SkippedRedundantActions} " +
                     $"closeOut={ctx.SkippedCloseOutActions} engineGaps={ctx.MergedEngineGaps} engineBlips={ctx.MergedEngineBlips} " +
                     $"credits={ctx.ScienceCredits} " +
+                    $"dataMoves={ctx.DataMoves} dataTwins={ctx.SkippedDataMoveTwins} dataAboard={ctx.DataAboardRows} " +
                     $"partEvents: seeds={ctx.SkippedSeeds} debris={ctx.SkippedDebris} " +
                     $"dockCoupling={ctx.SkippedDockCoupling} duplicates={ctx.SkippedDuplicates} " +
                     $"absorbed={ctx.AbsorbedCount} loose={loose.Count} " +
@@ -456,6 +462,9 @@ namespace Parsek
             internal int ScienceCredits;
             internal int MergedEngineGaps;
             internal int MergedEngineBlips;
+            internal int DataMoves;
+            internal int SkippedDataMoveTwins;
+            internal int DataAboardRows;
 
             internal BuildContext(RecordingTree tree, MissionStructure structure,
                 Func<string, string> partTitleResolver,
