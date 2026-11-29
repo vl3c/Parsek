@@ -95,6 +95,9 @@ namespace Parsek
             System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
 
         private GUIStyle versionStyle;
+        // Built lazily inside OnGUI at the footer draw (Unity types stay out of static init).
+        private GUIContent versionLabelContent;
+        private GUIContent closeButtonContent;
 
         // Shared time-range filter state — read by TimelineWindowUI and RecordingsTableUI
         internal readonly TimeRangeFilterState TimeRangeFilter = new TimeRangeFilterState();
@@ -182,6 +185,11 @@ namespace Parsek
 
         internal const float SpacingSmall = 3f;
         private const float SpacingLarge = 10f;
+
+        // Main window footer: how far Close sits below the top of its row (so its centre
+        // lines up with the small version text) and the gap between the two.
+        private const float FooterCloseDrop = 8f;
+        private const float FooterVersionToCloseGap = 10f;
 
         // Bottom "hovered control help text" strip. See TooltipEchoBox for why it is a
         // permanently visible box of constant height. The main window is the mod's entry
@@ -788,12 +796,15 @@ namespace Parsek
             GUILayout.Space(SpacingLarge);
             if (versionStyle == null)
             {
+                // No vertical padding: the label is drawn into the Close button's own
+                // vertical span, so MiddleLeft puts the text on the button's centre line.
+                RectOffset labelPadding = GUI.skin.label.padding;
                 versionStyle = new GUIStyle(GUI.skin.label)
                 {
                     fontSize = 10,
                     alignment = TextAnchor.MiddleLeft,
                     normal = { textColor = new Color(1f, 1f, 1f, 0.4f) },
-                    contentOffset = new Vector2(0f, 3f)
+                    padding = new RectOffset(labelPadding.left, labelPadding.right, 0, 0)
                 };
             }
             // Bottom "hovered control help text" strip (shared house helper). Fixed
@@ -803,15 +814,31 @@ namespace Parsek
             // below carries a tooltip, so the live GUI.tooltip read misses nothing.
             tooltipEcho.Draw();
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(VersionLabel, versionStyle, GUILayout.ExpandWidth(false));
-            GUILayout.Space(10f);
-            if (GUILayout.Button("Close", GUILayout.ExpandWidth(true)))
+            // One row laid out by hand so the version text and Close share a centre line:
+            // the row keeps the button style's margins, Close sits FooterCloseDrop below
+            // the row top, and the label is drawn into the same vertical span as Close.
+            if (closeButtonContent == null)
+            {
+                versionLabelContent = new GUIContent(VersionLabel);
+                closeButtonContent = new GUIContent("Close");
+            }
+            GUIStyle closeStyle = GUI.skin.button;
+            float closeHeight = closeStyle.CalcHeight(closeButtonContent, 100f);
+            Rect footerRow = GUILayoutUtility.GetRect(
+                GUIContent.none, closeStyle,
+                GUILayout.Height(closeHeight + FooterCloseDrop), GUILayout.ExpandWidth(true));
+            float versionWidth = versionStyle.CalcSize(versionLabelContent).x;
+            float closeTop = footerRow.y + FooterCloseDrop;
+            GUI.Label(new Rect(footerRow.x, closeTop, versionWidth, closeHeight),
+                versionLabelContent, versionStyle);
+            float closeX = footerRow.x + versionWidth + FooterVersionToCloseGap;
+            Rect closeRect = new Rect(
+                closeX, closeTop, Mathf.Max(0f, footerRow.xMax - closeX), closeHeight);
+            if (GUI.Button(closeRect, closeButtonContent, closeStyle))
             {
                 ParsekLog.Verbose("UI", "Main window closed via button");
                 CloseMainWindow?.Invoke();
             }
-            GUILayout.EndHorizontal();
 
             GUILayout.EndVertical();
 

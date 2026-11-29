@@ -6,194 +6,123 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // One-shot and transient FX: explosions (stock FXMonger and the built fallback), part puffs, launch dust and the EVA jetpack plume.
+    // One-shot and transient FX: explosions (stock FXMonger and the built fallback), decoupler bursts, launch dust and the EVA jetpack plume.
     internal static partial class GhostVisualBuilder
     {
         /// <summary>
-        /// Spawns a small smoke puff + spark burst at a part's world position.
-        /// Used when a Decoupled or Destroyed part event is applied during ghost playback.
-        /// Much smaller than the vessel explosion — just visual feedback for part separation.
-        /// The returned GameObject auto-destroys after particles expire.
+        /// The decoupler modules of a loaded part prefab (every <c>ModuleDecouplerBase</c>), with
+        /// the fields stock fires them by; empty for a plain or unknown part. Live read of the prefab, for
+        /// <see cref="GhostDecoupleBurst.ResolveFiredDecoupler"/>.
         /// </summary>
-        internal static GameObject SpawnPartPuffFx(Vector3 worldPosition, float partScale)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static List<GhostDecouplerModuleFacts> ReadPrefabDecouplerModules(string partName)
         {
-            Shader alphaShader = Shader.Find("KSP/Particles/Alpha Blended");
-            if (alphaShader == null)
+            var list = new List<GhostDecouplerModuleFacts>();
+            // No part loader (headless tests): stock's getPartInfoByName dereferences the
+            // instance, so read no modules rather than throw.
+            if ((object)PartLoader.Instance == null) return list;
+            Part prefab = ResolveAvailablePart(partName)?.partPrefab;
+            if (prefab == null || prefab.Modules == null) return list;
+            for (int i = 0; i < prefab.Modules.Count; i++)
             {
-                ParsekLog.Warn("PartPuffFx", "Shader 'KSP/Particles/Alpha Blended' not found — puff will not be created");
+                if (!(prefab.Modules[i] is ModuleDecouplerBase d)) continue;
+                list.Add(new GhostDecouplerModuleFacts
+                {
+                    ModuleIndex = i,
+                    ModuleName = d.moduleName,
+                    ExplosiveNodeId = d.explosiveNodeID,
+                    // ModuleAnchoredDecoupler.OnDecouple has no omni branch.
+                    IsOmni = d.isOmniDecoupler && !(d is ModuleAnchoredDecoupler),
+                    FxGroupName = d.fxGroupName,
+                });
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Plays a copy of a decoupler's own stock FX group (<paramref name="fxGroupName"/>, stock's
+        /// <c>decouple</c> by default: the <c>fx_gasBurst_white</c> emitter on stock decouplers) at
+        /// the ghost decoupler part, as <c>FXGroup.Burst</c> plays the real one: each emitter of the
+        /// part prefab's group is copied at its own pose on the part, its KSP controllers stripped,
+        /// its sound muted (the ghost's audio is decided elsewhere) and <c>Play</c>ed. The copies hang
+        /// in the world on their own (the ghost part is hidden or moves on), follow the floating
+        /// origin and are destroyed after their particles are gone. Null, with the reason, when the
+        /// prefab or the group is missing or holds no emitter: then nothing is drawn.
+        /// </summary>
+        internal static GameObject SpawnDecoupleBurstFx(
+            Transform ghostPart, string partName, string fxGroupName, out string failureReason)
+        {
+            Part prefab = ResolveAvailablePart(partName)?.partPrefab;
+            if (prefab == null) { failureReason = "no part prefab"; return null; }
+            FXGroup group = string.IsNullOrEmpty(fxGroupName) ? null : prefab.findFxGroup(fxGroupName);
+            if (group == null) { failureReason = "no FX group '" + (fxGroupName ?? "") + "' on the prefab"; return null; }
+            List<ParticleSystem> emitters = group.fxEmittersNewSystem;
+            if (emitters == null || emitters.Count == 0) { failureReason = "FX group '" + fxGroupName + "' has no emitter"; return null; }
+
+            Transform prefabRoot = prefab.transform;
+            var root = new GameObject("GhostDecoupleBurstFx");
+            root.transform.position = ghostPart.position;
+            int copied = 0, skipped = 0, muted = 0;
+            float lifetime = GhostDecoupleBurst.MinLifetimeSeconds;
+            for (int i = 0; i < emitters.Count; i++)
+            {
+                ParticleSystem src = emitters[i];
+                // An emitter on the part's own object would copy the whole part.
+                if (src == null || src.transform == prefabRoot) { skipped++; continue; }
+                Transform st = src.transform;
+                Vector3 localPos = prefabRoot.InverseTransformPoint(st.position);
+                Quaternion localRot = Quaternion.Inverse(prefabRoot.rotation) * st.rotation;
+                GameObject copy = Object.Instantiate(src.gameObject,
+                    ghostPart.TransformPoint(localPos), ghostPart.rotation * localRot);
+                copy.transform.localScale = st.lossyScale;
+                copy.transform.SetParent(root.transform, true);
+                copy.name = src.gameObject.name;
+                StripKspFxControllers(copy, null);
+                foreach (AudioSource a in copy.GetComponentsInChildren<AudioSource>(true))
+                {
+                    a.playOnAwake = false;
+                    a.mute = true;
+                    a.volume = 0f;
+                    muted++;
+                }
+                copy.SetActive(true);
+                foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var main = ps.main;
+                    lifetime = Mathf.Max(lifetime,
+                        GhostDecoupleBurst.LifetimeSeconds(main.duration, main.startLifetime.constantMax));
+                }
+                ParticleSystem own = copy.GetComponent<ParticleSystem>();
+                if (own == null) own = copy.GetComponentInChildren<ParticleSystem>(true);
+                if (own != null)
+                {
+                    own.Clear(true);
+                    own.Play(true);
+                }
+                copied++;
+            }
+            if (copied == 0)
+            {
+                Object.Destroy(root);
+                failureReason = "FX group '" + fxGroupName + "' has no emitter to copy (skipped=" +
+                    skipped.ToString(CultureInfo.InvariantCulture) + ")";
                 return null;
             }
 
-            // Target: ~1/4 the visual impact of the vessel explosion.
-            // Explosion uses vesselLength (10-30m) as scale; parts are much smaller.
-            // Use a minimum of 2m so the puff is always visible.
-            float scale = Mathf.Clamp(partScale, 2f, 10f);
-
-            var obj = new GameObject("GhostPartPuffFx");
-            obj.transform.position = worldPosition;
-
-            // --- Smoke puff ---
-            var smokePs = BuildPuffSmokeBurst(obj, alphaShader, scale);
-
-            // --- Small spark burst (additive) ---
-            BuildPuffSparkBurst(obj, scale);
-
-            // World-space and on its own: without this it rides along with a flying active vessel.
-            GhostWorldSpaceEmitter.AttachOwn(obj);
-
-            smokePs.Play();
-            Object.Destroy(obj, 3f);
-
+            GhostWorldSpaceEmitter.AttachOwn(root);
+            Object.Destroy(root, lifetime);
+            failureReason = null;
+            ParsekLog.Verbose("DecoupleFx",
+                $"Decouple burst played: part='{partName}' group='{fxGroupName}' " +
+                $"emitters={copied.ToString(CultureInfo.InvariantCulture)} skipped={skipped.ToString(CultureInfo.InvariantCulture)} " +
+                $"mutedAudio={muted.ToString(CultureInfo.InvariantCulture)} " +
+                $"lifetime={lifetime.ToString("F2", CultureInfo.InvariantCulture)}s " +
+                $"at ({root.transform.position.x.ToString("F1", CultureInfo.InvariantCulture)}," +
+                $"{root.transform.position.y.ToString("F1", CultureInfo.InvariantCulture)}," +
+                $"{root.transform.position.z.ToString("F1", CultureInfo.InvariantCulture)})");
             GhostTransientFxRecord.Note(
-                GhostTransientFxKind.PartPuff, worldPosition, double.NaN, partScale, obj);
-            return obj;
-        }
-
-        /// <summary>
-        /// Builds the smoke puff particle system on the root GameObject for part puff FX.
-        /// Returns the ParticleSystem so the caller can trigger Play().
-        /// </summary>
-        private static ParticleSystem BuildPuffSmokeBurst(GameObject obj, Shader alphaShader, float scale)
-        {
-            var smokePs = obj.AddComponent<ParticleSystem>();
-            var smokeMain = smokePs.main;
-            smokeMain.simulationSpace = ParticleSystemSimulationSpace.World;
-            smokeMain.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
-            smokeMain.startSpeed = new ParticleSystem.MinMaxCurve(scale * 0.3f, scale * 0.8f);
-            smokeMain.startSize = new ParticleSystem.MinMaxCurve(scale * 0.15f, scale * 0.4f);
-            smokeMain.maxParticles = 100;
-            smokeMain.playOnAwake = false;
-            smokeMain.loop = false;
-            smokeMain.gravityModifier = 0.03f;
-            smokeMain.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.4f, 0.4f, 0.4f, 0.6f),
-                new Color(0.25f, 0.22f, 0.2f, 0.5f));
-
-            var smokeShape = smokePs.shape;
-            smokeShape.shapeType = ParticleSystemShapeType.Sphere;
-            smokeShape.radius = scale * 0.1f;
-
-            var smokeEmission = smokePs.emission;
-            smokeEmission.enabled = true;
-            smokeEmission.rateOverTime = 0f;
-            smokeEmission.SetBursts(new ParticleSystem.Burst[]
-            {
-                new ParticleSystem.Burst(0f, 40, 60)
-            });
-
-            var smokeColor = smokePs.colorOverLifetime;
-            smokeColor.enabled = true;
-            var smokeGradient = new Gradient();
-            smokeGradient.SetKeys(
-                new GradientColorKey[]
-                {
-                    new GradientColorKey(new Color(0.5f, 0.45f, 0.4f), 0f),
-                    new GradientColorKey(new Color(0.3f, 0.28f, 0.25f), 0.5f),
-                    new GradientColorKey(new Color(0.2f, 0.18f, 0.16f), 1f)
-                },
-                new GradientAlphaKey[]
-                {
-                    new GradientAlphaKey(0f, 0f),
-                    new GradientAlphaKey(0.5f, 0.1f),
-                    new GradientAlphaKey(0.3f, 0.5f),
-                    new GradientAlphaKey(0f, 1f)
-                }
-            );
-            smokeColor.color = smokeGradient;
-
-            var smokeSize = smokePs.sizeOverLifetime;
-            smokeSize.enabled = true;
-            smokeSize.size = new ParticleSystem.MinMaxCurve(1f,
-                new AnimationCurve(
-                    new Keyframe(0f, 0.5f),
-                    new Keyframe(0.5f, 1.5f),
-                    new Keyframe(1f, 2.5f)));
-
-            if (cachedExplosionTexture == null)
-                cachedExplosionTexture = CreateSoftCircleTexture(32);
-            var smokeMat = new Material(alphaShader);
-            smokeMat.mainTexture = cachedExplosionTexture;
-            smokeMat.SetColor("_TintColor", new Color(0.35f, 0.3f, 0.25f, 0.5f));
-            var smokeRenderer = obj.GetComponent<ParticleSystemRenderer>();
-            smokeRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            smokeRenderer.maxParticleSize = 10f;
-            smokeRenderer.material = smokeMat;
-
-            var smokeCleanup = obj.AddComponent<MaterialCleanup>();
-            smokeCleanup.material = smokeMat;
-
-            return smokePs;
-        }
-
-        /// <summary>
-        /// Builds a small spark burst child particle system on the puff FX root.
-        /// Uses additive shader. No-ops if the shader is unavailable.
-        /// </summary>
-        private static void BuildPuffSparkBurst(GameObject parent, float scale)
-        {
-            Shader additiveShader = Shader.Find("KSP/Particles/Additive");
-            if (additiveShader == null) return;
-
-            var sparkObj = new GameObject("Sparks");
-            sparkObj.transform.SetParent(parent.transform, false);
-
-            var sparkPs = sparkObj.AddComponent<ParticleSystem>();
-            var sparkMain = sparkPs.main;
-            sparkMain.simulationSpace = ParticleSystemSimulationSpace.World;
-            sparkMain.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.6f);
-            sparkMain.startSpeed = new ParticleSystem.MinMaxCurve(scale * 0.5f, scale * 1.5f);
-            sparkMain.startSize = new ParticleSystem.MinMaxCurve(scale * 0.03f, scale * 0.1f);
-            sparkMain.maxParticles = 50;
-            sparkMain.playOnAwake = false;
-            sparkMain.loop = false;
-            sparkMain.gravityModifier = 0.3f;
-            sparkMain.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(1f, 0.9f, 0.5f, 0.8f),
-                new Color(1f, 0.6f, 0.2f, 0.6f));
-
-            var sparkShape = sparkPs.shape;
-            sparkShape.shapeType = ParticleSystemShapeType.Sphere;
-            sparkShape.radius = scale * 0.08f;
-
-            var sparkEmission = sparkPs.emission;
-            sparkEmission.enabled = true;
-            sparkEmission.rateOverTime = 0f;
-            sparkEmission.SetBursts(new ParticleSystem.Burst[]
-            {
-                new ParticleSystem.Burst(0f, 15, 30)
-            });
-
-            var sparkColor = sparkPs.colorOverLifetime;
-            sparkColor.enabled = true;
-            var sparkGradient = new Gradient();
-            sparkGradient.SetKeys(
-                new GradientColorKey[]
-                {
-                    new GradientColorKey(new Color(1f, 0.95f, 0.7f), 0f),
-                    new GradientColorKey(new Color(1f, 0.5f, 0.1f), 0.5f),
-                    new GradientColorKey(new Color(0.5f, 0.2f, 0.05f), 1f)
-                },
-                new GradientAlphaKey[]
-                {
-                    new GradientAlphaKey(0.8f, 0f),
-                    new GradientAlphaKey(0.3f, 0.5f),
-                    new GradientAlphaKey(0f, 1f)
-                }
-            );
-            sparkColor.color = sparkGradient;
-
-            var sparkMat = new Material(additiveShader);
-            sparkMat.mainTexture = cachedExplosionTexture;
-            sparkMat.SetColor("_TintColor", new Color(1f, 0.7f, 0.3f, 0.5f));
-            var sparkRenderer = sparkObj.GetComponent<ParticleSystemRenderer>();
-            sparkRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            sparkRenderer.maxParticleSize = 8f;
-            sparkRenderer.material = sparkMat;
-
-            var sparkCleanup = sparkObj.AddComponent<MaterialCleanup>();
-            sparkCleanup.material = sparkMat;
-
-            sparkPs.Play();
+                GhostTransientFxKind.DecoupleBurst, root.transform.position, double.NaN, copied, root);
+            return root;
         }
 
         // Returns the live FXMonger singleton or null. Centralises the reflection
@@ -284,6 +213,79 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>The failure reason of a splash or explosion with no live FXMonger.</summary>
+        internal const string NoLiveFxMongerReason = "no live FXMonger instance";
+
+        /// <summary>
+        /// Queues stock's water splash, the call stock's <c>PartBuoyancy</c> makes at a part's dry to
+        /// wet edge: <c>FXMonger.Splash(pos, howHard)</c> with <paramref name="howHard"/> unclamped
+        /// (FXMonger clamps it, picks the prefab and the sound, turns the effect to the body's up and
+        /// moves it to sea level; with <c>splashMonger</c> on, the default, it queues and merges
+        /// splashes closer than 1.5 m). False with <paramref name="unavailable"/> set when no
+        /// FXMonger is live, false with the message when the call threw.
+        /// </summary>
+        internal static bool TryTriggerStockSplashFx(
+            Vector3 worldPosition,
+            float howHard,
+            out bool unavailable,
+            out string failureReason,
+            System.Func<bool> isFxMongerAvailable = null,
+            System.Action<Vector3, float> splash = null)
+        {
+            unavailable = false;
+            bool stockFxAvailable = isFxMongerAvailable != null
+                ? isFxMongerAvailable()
+                : IsFxMongerLive();
+            if (!stockFxAvailable)
+            {
+                unavailable = true;
+                failureReason = NoLiveFxMongerReason;
+                return false;
+            }
+
+            try
+            {
+                if (splash != null)
+                    splash(worldPosition, howHard);
+                else
+                    CallStockSplash(worldPosition, howHard);
+            }
+            catch (System.Exception ex)
+            {
+                failureReason = ex.Message;
+                return false;
+            }
+
+            GhostTransientFxRecord.Note(
+                GhostTransientFxKind.StockSplash, worldPosition, howHard, float.NaN, null);
+            failureReason = null;
+            return true;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void CallStockSplash(Vector3 worldPosition, float howHard)
+        {
+            FXMonger.Splash(worldPosition, howHard);
+        }
+
+        /// <summary>
+        /// The number of splash prefabs the live FXMonger holds (<c>FXMonger.splashes</c>), for the
+        /// firing line's prefab index; 0 with no live FXMonger.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static int ReadLiveFxMongerSplashPrefabCount()
+        {
+            try
+            {
+                FXMonger fetch = ResolveLiveFxMonger();
+                return fetch != null && fetch.splashes != null ? fetch.splashes.Length : 0;
+            }
+            catch (System.Exception)
+            {
+                return 0;
+            }
+        }
+
         /// <summary>
         /// The explosion a ghost crash draws when <c>FXMonger.Explode</c> cannot be used (the Space
         /// Center view, the flight pause menu, a stock call that failed): a silent copy of stock's
@@ -294,11 +296,13 @@ namespace Parsek
         /// </summary>
         internal static GameObject SpawnFallbackExplosionFx(Vector3 worldPosition, double power, float vesselLength)
         {
-            GameObject blast = StockExplosionPrefabCache.TrySpawn(worldPosition, power, out string why);
+            GameObject blast = StockExplosionPrefabCache.TrySpawn(worldPosition, power, out string why, out bool merged);
             if (blast != null)
             {
-                GhostTransientFxRecord.Note(
-                    GhostTransientFxKind.StockCopyExplosion, worldPosition, power, vesselLength, blast);
+                // A blast merged into this frame's copy is that copy, already recorded.
+                if (!merged)
+                    GhostTransientFxRecord.Note(
+                        GhostTransientFxKind.StockCopyExplosion, worldPosition, power, vesselLength, blast);
                 return blast;
             }
             ParsekLog.VerboseRateLimited("ExplosionFx", "stock-copy-unavailable",
@@ -665,108 +669,6 @@ namespace Parsek
         /// White center fading to transparent edges — avoids sprite sheet issues.
         /// </summary>
         /// <summary>
-        /// S3: builds the ONE Parsek-owned launch-dust particle system a ghost gets, parented under
-        /// the ghost root. The driver lays it flat on the ground below the ghost every frame
-        /// (<c>GhostPlaybackEngine.PlaceLaunchDustOnGround</c>), so the disc built here is a wide,
-        /// low sheet running outward across the ground, as stock's ground dust does. Parsek authors this system outright — exactly like
-        /// the reentry <c>fireParticles</c> — which is why the driver may write
-        /// <c>emission.rateOverTimeMultiplier</c> and <c>main.startSizeMultiplier</c> directly
-        /// instead of going through the captured-baseline machinery S1 needs for CLONED KSP assets.
-        ///
-        /// Returns null when the additive particle shader is unavailable, which is the same
-        /// condition that makes reentry FX unbuildable; the caller then never re-tries.
-        /// </summary>
-        internal static LaunchDustInfo TryBuildLaunchDust(GameObject ghostRoot, string vesselName)
-        {
-            if (ghostRoot == null) return null;
-
-            Shader particleShader = Shader.Find("KSP/Particles/Additive");
-            if (particleShader == null)
-            {
-                ParsekLog.VerboseRateLimited("GhostVisual", "launch-dust-noshader",
-                    $"Launch dust unavailable for '{vesselName}': KSP/Particles/Additive not found", 60.0);
-                return null;
-            }
-
-            var dustObj = new GameObject("ParsekLaunchDust");
-            dustObj.transform.SetParent(ghostRoot.transform, false);
-            dustObj.transform.localPosition = Vector3.zero;
-            dustObj.transform.localRotation = Quaternion.identity;
-
-            ParticleSystem ps = dustObj.AddComponent<ParticleSystem>();
-
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.prewarm = false;
-            main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 3.5f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 13f);
-            main.startSize = 2.5f;
-            main.maxParticles = 400;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startColor = new Color(0.65f, 0.60f, 0.52f, 0.35f);
-
-            // A flat disc spraying outward in its own plane: the ground-bounce plume, not a downward
-            // jet (which the engine FX already draws). A Circle emits in its local XY plane, so the
-            // driver turns local Z onto the surface normal to lay it on the ground.
-            var shape = ps.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = 4f;
-            shape.radiusThickness = 1f;
-
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.rateOverTimeMultiplier = 0f;
-
-            var sizeOverLifetime = ps.sizeOverLifetime;
-            sizeOverLifetime.enabled = true;
-            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f,
-                new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(1f, 1.6f)));
-
-            var colorOverLifetime = ps.colorOverLifetime;
-            colorOverLifetime.enabled = true;
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new GradientColorKey[]
-                {
-                    new GradientColorKey(new Color(0.72f, 0.66f, 0.56f), 0f),
-                    new GradientColorKey(new Color(0.55f, 0.51f, 0.45f), 1f)
-                },
-                new GradientAlphaKey[]
-                {
-                    new GradientAlphaKey(0f, 0f),
-                    new GradientAlphaKey(0.5f, 0.2f),
-                    new GradientAlphaKey(0f, 1f)
-                });
-            colorOverLifetime.color = gradient;
-
-            var psRenderer = dustObj.GetComponent<ParticleSystemRenderer>();
-            psRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            psRenderer.maxParticleSize = 6f;
-
-            Texture2D softCircle = CreateSoftCircleTexture(32);
-            var dustMat = new Material(particleShader) { mainTexture = softCircle };
-            dustMat.SetColor("_TintColor", new Color(0.7f, 0.65f, 0.55f, 0.4f));
-            psRenderer.material = dustMat;
-
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            ps.Clear(true);
-
-            // The dust it has sprayed stays on the ground when the floating origin shifts.
-            GhostWorldSpaceEmitter.AttachOwn(dustObj);
-
-            ParsekLog.Verbose("GhostVisual", $"Launch dust built for '{vesselName}'");
-            return new LaunchDustInfo
-            {
-                dustObject = dustObj,
-                particles = ps,
-                material = dustMat,
-                generatedTexture = softCircle
-            };
-        }
-
-        /// <summary>
         /// S4: the ONE Parsek-owned jetpack puff a ghost kerbal gets, parented at the ghost root
         /// and offset BACKWARD so the particles leave from behind the pack rather than out of the
         /// kerbal's chest.
@@ -880,19 +782,6 @@ namespace Parsek
             info.generatedTexture = null;
             info.particles = null;
             info.plumeObject = null;
-        }
-
-        /// <summary>Destroys a ghost's launch-dust system and the two assets it owns.</summary>
-        internal static void DestroyLaunchDust(LaunchDustInfo info)
-        {
-            if (info == null) return;
-            if (info.material != null) Object.Destroy(info.material);
-            if (info.generatedTexture != null) Object.Destroy(info.generatedTexture);
-            if (info.dustObject != null) Object.Destroy(info.dustObject);
-            info.material = null;
-            info.generatedTexture = null;
-            info.particles = null;
-            info.dustObject = null;
         }
 
         /// <summary>

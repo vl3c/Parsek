@@ -504,18 +504,14 @@ namespace Parsek
             {
                 var (part, rcs, moduleIndex) = cachedRcsModules[i];
                 if (part == null || rcs == null) continue;
-                if (rcs.rcs_active && rcs.rcsEnabled)
+                // Seed only a module whose thrusters fire: the recorder records firing, not the
+                // RCS toggle (FlightRecorder.IsRcsFiring), so a toggled-on silent module starts
+                // unseeded and its first sustained burst records RCSActivated.
+                float power = FlightRecorder.ComputeRcsPower(rcs.thrustForces, rcs.thrusterPower);
+                if (FlightRecorder.IsRcsFiring(rcs.rcs_active && rcs.rcsEnabled, power))
                 {
                     ulong key = FlightRecorder.EncodeEngineKey(part.persistentId, moduleIndex);
                     sets.activeRcsKeys.Add(key);
-                    float power = 0f;
-                    if (rcs.thrusterPower > 0f && rcs.thrustForces != null && rcs.thrustForces.Length > 0)
-                    {
-                        float sum = 0f;
-                        for (int f = 0; f < rcs.thrustForces.Length; f++)
-                            sum += rcs.thrustForces[f];
-                        power = Mathf.Clamp01(sum / (rcs.thrusterPower * rcs.thrustForces.Length));
-                    }
                     sets.lastRcsThrottle[key] = power;
                     ParsekLog.Verbose(logTag,
                         $"Seeded already-active RCS: '{part.partInfo?.name}' pid={part.persistentId} midx={moduleIndex} power={power:F2}");

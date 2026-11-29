@@ -469,14 +469,17 @@ namespace Parsek
                 if (part == null || rcs == null)
                     continue;
 
-                if (!rcs.rcs_active || !rcs.rcsEnabled)
+                // The baseline holds the modules whose thrusters fire, the signal the debounce
+                // records; a module toggled on but silent is not a baseline, or its quiet stop
+                // would read as post-switch activity.
+                float baselinePower = FlightRecorder.ComputeRcsPower(rcs.thrustForces, rcs.thrusterPower);
+                if (!FlightRecorder.IsRcsFiring(rcs.rcs_active && rcs.rcsEnabled, baselinePower))
                     continue;
 
                 ulong key = FlightRecorder.EncodeEngineKey(part.persistentId, moduleIndex);
                 state.RcsFrameCountMap[key] = FlightRecorder.RcsDebounceFrameThreshold;
                 state.ActiveRcsKeys.Add(key);
-                state.RcsThrottleMap[key] =
-                    FlightRecorder.ComputeRcsPower(rcs.thrustForces, rcs.thrusterPower);
+                state.RcsThrottleMap[key] = baselinePower;
             }
 
             state.ModuleCachesDirty = false;

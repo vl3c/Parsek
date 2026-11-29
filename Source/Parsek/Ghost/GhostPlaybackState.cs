@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -67,6 +68,14 @@ namespace Parsek
         // persisted.
         public double bodyFixedShiftSeconds;
         public Dictionary<uint, List<uint>> partTree;
+        // Y4: the snapshot the ghost was built from (the one partTree is read from), and its part
+        // tree and attach nodes, read on the first recorded joint break only; the last decouple
+        // burst drawn, so an omni decoupler's several joints burst once.
+        internal ConfigNode decoupleSnapshot;
+        internal GhostDecoupleTopology decoupleTopology;
+        internal uint lastDecoupleBurstPid;
+        internal double lastDecoupleBurstUT = double.NaN;
+        internal int lastDecoupleBurstFrame = -1;
         public HashSet<uint> logicalPartIds;
         public Dictionary<uint, ParachuteGhostInfo> parachuteInfos;
         public Dictionary<uint, JettisonGhostInfo> jettisonInfos;
@@ -112,13 +121,25 @@ namespace Parsek
         internal Vector3 prevGroundHeading;
         internal double prevGroundHeadingUT = double.NaN;
         internal float smoothedHeadingRateDegPerSec;
-        // S3 launch dust. Built lazily on the first frame the gate chain opens, under the same
-        // per-frame build cap the lazy reentry build uses. groundRefAltitude is the latched
-        // sea-level altitude of the ground under the launch site, derived from a surface section's
-        // recordedGroundClearance; NaN means "never latched" and no dust is ever emitted.
+        // S3 launch dust (stock's ModuleSurfaceFX rule, GhostPlaybackEngine.LaunchDust.cs). Each
+        // emitter is built lazily on the first frame a lit engine's raycast raises that surface,
+        // under the same per-frame build cap the lazy reentry build uses.
         internal LaunchDustInfo launchDustInfo;
-        internal bool launchDustPendingBuild;
-        internal double launchDustGroundRefAltitude = double.NaN;
+        // The last launch dust log signature (GhostPlaybackLogic.ComputeLaunchDustLogSignature):
+        // the dust line is written only when it changes.
+        internal int launchDustLogSignature = int.MinValue;
+        // The coarse half of that signature (the surfaces drawn, any pad hit, the skip reason):
+        // a change in it is always written, a strength-only change is rate limited.
+        internal int launchDustLogKind = int.MinValue;
+        // P9 Y6 water splash (GhostPlaybackEngine.Splash.cs): the per-part wet flags, the part
+        // boxes and the last evaluated UT, built lazily the first time the ghost comes low over an
+        // ocean body. Holds part transforms, so it goes with the ghost's visuals; a rebuilt ghost
+        // starts with none and reseeds (no splash for a ghost that appears already afloat).
+        internal GhostSplashInfo splashInfo;
+        // Owner ruling Q1 (b): the pids judged in the water at their death by the latest splash
+        // evaluation (cleared at the start of each one), read by the Destroyed part event and the
+        // Destroyed ending's per-part blasts, which then play no explosion. Null until first used.
+        internal HashSet<uint> splashWaterDeathPids;
         // S4 EVA: the three recorded flags plus the lazily-built jetpack puff. The flags live on
         // the state rather than being re-derived from the event stream each frame so the plume gate
         // is a pure read of three bools (GhostPlaybackLogic.ShouldEmitEvaJetpackPlume) and the
@@ -231,6 +252,32 @@ namespace Parsek
         // the fresh-spawn race the settle window exists to mask).
         public bool spawnedAtChainSeam;
 
+        /// <summary>Sets the snapshot a joint break's decoupler is read from (where partTree is
+        /// set), dropping the topology read from an earlier one.</summary>
+        internal void SetDecoupleSnapshot(ConfigNode snapshot)
+        {
+            decoupleSnapshot = snapshot;
+            decoupleTopology = null;
+            lastDecoupleBurstPid = 0;
+            lastDecoupleBurstUT = double.NaN;
+            lastDecoupleBurstFrame = -1;
+        }
+
+        /// <summary>
+        /// The snapshot's topology, read on first use; null with no snapshot. <paramref name="partNameOf"/>
+        /// is the ghost builder's part-name reader, passed in so this state names no builder type.
+        /// </summary>
+        internal GhostDecoupleTopology EnsureDecoupleTopology(Func<string, string> partNameOf)
+        {
+            if (decoupleTopology == null && decoupleSnapshot != null)
+            {
+                decoupleTopology = GhostDecoupleTopology.Parse(decoupleSnapshot, partNameOf);
+                ParsekLog.Verbose("DecoupleFx",
+                    $"Read the joint-break topology of '{vesselName}': parts={decoupleTopology.PartCount}");
+            }
+            return decoupleTopology;
+        }
+
         internal void ClearLoadedVisualReferences()
         {
             ghost = null;
@@ -261,8 +308,10 @@ namespace Parsek
             // DestroyReentryFxResources does for reentryFxInfo - the child GameObject would go
             // with the ghost, but the Material and the generated Texture2D would not.
             launchDustInfo = null;
-            launchDustPendingBuild = false;
-            launchDustGroundRefAltitude = double.NaN;
+            launchDustLogSignature = int.MinValue;
+            launchDustLogKind = int.MinValue;
+            splashInfo = null;
+            splashWaterDeathPids = null;
             // S4: same contract as launchDustInfo - DestroyEvaJetpackPlume has already released the
             // Material and the generated Texture2D by the time this runs.
             evaJetpackPlumeInfo = null;

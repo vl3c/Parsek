@@ -1322,6 +1322,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
         for name, mirror in (("Samples", pp.FX_SAMPLES), ("MaxSamples", pp.FX_MAX_SAMPLES),
                              ("CoreFraction", pp.FX_CORE_FRACTION),
                              ("AlphaCovered", pp.FX_ALPHA_COVERED),
+                             ("DustAlphaCovered", pp.FX_DUST_ALPHA_COVERED),
                              ("FlameValueMin", pp.FX_FLAME_VALUE_MIN),
                              ("SaturatedValue", pp.FX_SATURATED_VALUE),
                              ("HueBins", pp.FX_HUE_BINS),
@@ -1508,7 +1509,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
                              ("DustSurfaceNone", pp.DUST_SURFACE_NONE),
                              ("DefaultDecoupleFxGroup", pp.DEFAULT_DECOUPLE_FX_GROUP),
                              ("BurstCustomPart", pp.BURST_CUSTOM_PART),
-                             ("StandInCustom", pp.STAND_IN_CUSTOM), ("StandInPuff", pp.STAND_IN_PUFF),
+                             ("StandInCustom", pp.STAND_IN_CUSTOM),
                              ("ViewDustTop", pp.DUST_AXIS_VIEW), ("LayerDust", pp.LAYER_DUST),
                              ("ReasonBurstMissing", pp.BURST_REASON_MISSING),
                              ("ReasonBurstExtra", pp.BURST_REASON_EXTRA),
@@ -1548,6 +1549,8 @@ class PartParitySourceSyncTests(unittest.TestCase):
                 self.assertEqual(float(mirror), self._num_const(text, name))
         m = re.search(r"internal const int SurfaceFxDefaultThrustProviderModuleIndex = (-?[0-9]+);", text)
         self.assertEqual(pp.SURFACE_FX_DEFAULT_THRUST_PROVIDER_MODULE_INDEX, int(m.group(1)))
+        self.assertIsNotNone(re.search(r"internal const int BurstRealVsRealTrials = 2 \* BurstTrials;", text))
+        self.assertEqual(2 * pp.BURST_TRIALS, pp.BURST_REAL_VS_REAL_TRIALS)
         m = re.search(r"internal const bool DustAboveReachGhostJudged = (true|false);", text)
         self.assertEqual(pp.DUST_ABOVE_REACH_GHOST_JUDGED, m.group(1) == "true")
         # Every G.3 line has its mirror, none added on one side only.
@@ -5704,6 +5707,93 @@ def _hand_failing(layer, real, ghost, real_chroma=None, ghost_chroma=None):
     return pp.burst_failing_measures(layer, r, g, pp.burst_compare(r, g, None, layer))
 
 
+def _side_with(cores, centroids=None, chroma=None):
+    bins = []
+    for b, core in enumerate(cores):
+        bins.append({"corePx": core, "envelopePx": core,
+                     "coreCentroid": centroids[b] if centroids and core > 0 else None,
+                     "chromaticity": chroma[b] if chroma and core > 0 else None})
+    return pp.burst_measure_side(bins)
+
+
+_SOURCE8 = {"realPx": [64.0, 64.0], "ghostPx": [64.0, 64.0], "diameterPx": 8.0}
+
+
+class BurstControlMeasureTests(unittest.TestCase):
+    """The twin of PartParityRigCaptureTests' burst control cells (flight 2026-11-28_1839): the
+    centroid is read at each side's first core bin, colour at each side's own peak bin and over
+    the onset-paired bins, so the real-vs-real noise floor and a late ghost pass where they
+    should while a shifted or hue-rotated ghost still fails."""
+
+    CORES = [0, 400, 1600, 2800, 2000, 500, 0, 0]
+    LATE = [0, 0, 0, 400, 1600, 2800, 2000, 500]
+    REAL_AT = [None, [60.0, 57.0], [60.0, 56.0], [60.0, 58.0], [60.0, 58.0], [60.0, 59.0], None, None]
+
+    def _compare(self, real, ghost, source=None):
+        return pp.burst_compare(real, ghost, source, "flame")
+
+    def test_the_centroid_is_read_where_the_blast_was_placed(self):
+        drift = [None, [60.5, 57.5], [59.0, 52.0], [57.0, 50.0], [57.0, 49.0], [56.0, 50.0], None, None]
+        real, ghost = _side_with(self.CORES, self.REAL_AT), _side_with(self.CORES, drift)
+        c = self._compare(real, ghost, _SOURCE8)
+        self.assertLess(c["centroidOffset"], pp.BURST_THRESHOLDS["burstCentroidOffsetWarn"])
+        self.assertEqual([], pp.burst_failing_measures("flame", real, ghost, c))
+        shifted = [None, [60.0, 45.0], [60.0, 44.0], [60.0, 46.0], [60.0, 46.0], [60.0, 47.0], None, None]
+        ghost = _side_with(self.CORES, shifted)
+        c = self._compare(real, ghost, _SOURCE8)
+        self.assertAlmostEqual(1.5, c["centroidOffset"], places=9)
+        self.assertIn("centroid-offset", pp.burst_failing_measures("flame", real, ghost, c))
+        late_at = [None, None, None, [60.0, 57.0], [59.0, 52.0], [57.0, 50.0], [57.0, 49.0], [56.0, 50.0]]
+        c = self._compare(real, _side_with(self.LATE, late_at), _SOURCE8)
+        self.assertAlmostEqual(0.0, c["centroidOffset"], places=9)
+        self.assertEqual(1, pp.burst_first_core_bin(real))
+        self.assertIsNone(pp.burst_first_core_bin(_side_with([0, 0])))
+
+    def test_colour_is_judged_apart_from_timing(self):
+        white, yellow, orange, red = [0.34, 0.33], [0.45, 0.40], [0.55, 0.35], [0.62, 0.30]
+        real = _side_with(self.CORES, None, [None, white, yellow, orange, red, red, None, None])
+        ghost = _side_with(self.LATE, None, [None, None, None, white, yellow, orange, red, red])
+        c = self._compare(real, ghost)
+        self.assertEqual(2.0, c["onsetDeltaBins"])
+        self.assertEqual(0.0, c["chromaDistance"])
+        self.assertEqual(0.0, c["chromaDistanceMean"])
+        failing = pp.burst_failing_measures("flame", real, ghost, c)
+        self.assertIn("onset", failing)
+        self.assertNotIn("colour", failing)
+        wrong = _side_with(self.CORES, None, [None, red, red, red, white, white, None, None])
+        self.assertIn("colour", pp.burst_failing_measures("flame", real, wrong, self._compare(real, wrong)))
+
+    def test_a_ghost_fire_out_at_the_real_peak_is_radius_zero(self):
+        # ctl-burst-power in flight 2026-11-28_1922: the lowered prefab's fire is out when the
+        # real one is at its largest, so the ghost bin there has no envelope. That is a radius
+        # of 0 (a fail), not an unmeasured one.
+        real = pp.burst_measure_side([{"corePx": c, "envelopePx": e, "radiusPx": r} for c, e, r in
+                                      ((467, 1696, 32.0), (1685, 4086, 52.5), (2964, 5552, 60.0),
+                                       (2528, 5933, 59.0), (329, 3396, 64.0), (0, 1364, 69.0))])
+        ghost = pp.burst_measure_side([{"corePx": c, "envelopePx": e, "radiusPx": r} for c, e, r in
+                                       ((743, 2452, 32.0), (2905, 5036, 42.0), (0, 3361, 36.0),
+                                        (0, 0, None), (0, 0, None), (0, 0, None))])
+        self.assertEqual(3, real["peakBin"])
+        c = self._compare(real, ghost, _SOURCE8)
+        self.assertEqual(0.0, c["radiusRatio"])
+        self.assertIn("radius", pp.burst_failing_measures("flame", real, ghost, c))
+        self.assertIsNone(pp.burst_radius_ratio({"radiusPx": None, "envelopePx": 10}, {"radiusPx": 5.0, "envelopePx": 3}))
+        self.assertIsNone(pp.burst_radius_ratio({"radiusPx": 40.0, "envelopePx": 10}, {"radiusPx": None, "envelopePx": 3}))
+        self.assertEqual(0.5, pp.burst_radius_ratio({"radiusPx": 40.0, "envelopePx": 10}, {"radiusPx": 20.0, "envelopePx": 3}))
+
+    def test_the_real_vs_real_control_flies_four_trials_a_side(self):
+        self.assertEqual(pp.BURST_REAL_VS_REAL_TRIALS, pp.burst_trial_count("ctl-burst-real-vs-real"))
+        for cid in ("ctl-burst-power", "ctl-dust-real-vs-real", "fueltank--basic--vessel-explode-x1--air--c6746fce", None):
+            with self.subTest(case=cid):
+                self.assertEqual(pp.BURST_TRIALS, pp.burst_trial_count(cid))
+
+    def test_a_faint_dust_haze_covers_where_the_smoke_line_would_not(self):
+        self.assertTrue(pp.fx_sample_covered("dust", 120, 110, 90, 26))
+        self.assertFalse(pp.fx_sample_covered("smoke", 120, 110, 90, 26))
+        self.assertTrue(pp.fx_sample_covered("dust", 0, 0, 0, pp.FX_DUST_ALPHA_COVERED))
+        self.assertFalse(pp.fx_sample_covered("dust", 255, 255, 255, pp.FX_DUST_ALPHA_COVERED - 1))
+
+
 class BurstFailLineTests(unittest.TestCase):
     """The fail lines no fixture entry reaches, on the hand-built measures of
     PartParityBurstMetricsTests.TheFailLines_OnHandBuiltMeasures_AreTheOnesThePythonTwinPins
@@ -5779,7 +5869,10 @@ class BurstFailLineTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 BTILE, BN, BBINS = 32, 8, 16
-BURST_SRC = {"realPx": [16.0, 16.0], "ghostPx": [16.0, 16.0], "diameterPx": 10.0}
+# The part box is small against its own blast, as on the rig (a 3 m shift reads 1.60 of it):
+# 4 px against a 10 px flame, so the 4 px shifted ghost reads 1.0, twice the 0.5 fail line,
+# while a larger shift of these discs would cross the radius fail line first.
+BURST_SRC = {"realPx": [16.0, 16.0], "ghostPx": [16.0, 16.0], "diameterPx": 4.0}
 FLAME_R = (0, 5, 7, 9, 10, 10, 9, 8, 7, 6, 5, 0, 0, 0, 0, 0)
 SMOKE_R = (0, 0, 8, 10, 12, 13, 13, 12, 11, 10, 9, 8, 0, 0, 0, 0)
 HUE = (60, 90, 200)
@@ -5886,7 +5979,7 @@ def _burst_case(case_id="fueltank--default--explode--air--0000c0de", ghost=None,
     doc["burst"] = {
         "family": family, "module": None, "moduleIndex": None, "potential": 0.5, "stackSize": None,
         "standIn": "custom" if family == "burst-custom" else None, "lengthM": None, "fxGroup": None,
-        "windowS": window, "binS": pp.BURST_BIN_S, "bins": bins, "trials": pp.BURST_TRIALS,
+        "windowS": window, "binS": pp.BURST_BIN_S, "bins": bins, "trials": pp.burst_trial_count(case_id),
         "samples": {"real": [BN] * bins, "ghost": [BN] * bins},
         "trigger": {"frame": 12, "ut": 100.5, "realTagged": 3, "ghostTagged": 3,
                     "ghostEvent": "Destroyed"} if trigger else None,
@@ -6126,7 +6219,7 @@ class BurstJudgeTests(unittest.TestCase):
         self.assertEqual("fail", v.verdict)
         self.assertEqual((
             "event:burst-side:flame:onset=+2bins", "event:burst-side:flame:peak-time=+2bins",
-            "event:burst-top:flame:centroid-offset=0.371", "event:burst-top:smoke:smoke-missing",
+            "event:burst-top:flame:centroid-offset=0.733", "event:burst-top:smoke:smoke-missing",
             "event:burst-far:flame:colour=peak chroma 0.4680 hueL1 2.0000",
             "event:burst-far:flame:colour=mean chroma 0.4680 hueL1 2.0000",
             "event:burst-far:smoke:smoke=peak-area 0.359",
@@ -6483,7 +6576,9 @@ class DustJudgeTests(unittest.TestCase):
         above = _dust_case("x", real={"dust": FX_DARK}, ghost={"dust": DUST_REAL["dust"]},
                            raycast=_dust_raycast(0, "none"))[0]
         above["setup"]["status"] = pp.SETUP_DUST_NO_STOCK_HIT
-        self.assertEqual((pp.CONTROLS_NOT_APPLICABLE, "the ghost draws dust past stock's reach (G.8 item 3)"),
+        # Since fix Y3 the ghost's dust past stock's reach is judged, no longer n/a.
+        self.assertTrue(pp.DUST_ABOVE_REACH_GHOST_JUDGED)
+        self.assertEqual((pp.CONTROLS_BAD, "the ghost draws dust past stock's reach"),
                          pp.judge_dust_control("ctl-dust-above-reach", above))
         self.assertEqual((pp.CONTROLS_BAD, "setup dust-no-stock-hit"),
                          pp.judge_dust_control("ctl-dust-off", above))
@@ -6589,27 +6684,29 @@ class P9SweepTests(unittest.TestCase):
         self.assertEqual((pp.STATUS_INVALID, pp.INVALID_CONTROLS_SUBKIND), (res.status, res.invalid_subkind))
         self.assertIn("controls: ctl-burst-late:recorded-ok-judged-bad(onset passes)", res.problems)
 
-    def test_the_known_difference_reads_n_a_only_on_its_evidence(self):
+    def test_the_above_reach_control_is_judged_since_y3(self):
         above = _dust_case("ctl-dust-above-reach", real={"dust": FX_DARK},
                            ghost={"dust": DUST_REAL["dust"]}, raycast=_dust_raycast(0, "none"))
+        self.assertEqual((), pp.KNOWN_DIFFERENCE_CONTROL_IDS)
+        # n/a recorded where the ghost drew dust past stock's reach: no longer a known difference.
         d = self._dir("na")
         _build_p9_sweep(d, _dust_cases(), DUST_SETTINGS, controls={"ctl-dust-above-reach": above},
                         outcomes={"ctl-dust-above-reach": "n/a"})
         _write_p9_case(d, *above)
         res = _judge_p9_dir(d)
-        self.assertEqual((pp.STATUS_REPORT, []), (res.status, res.problems))
-        # n/a recorded, but the ghost drew no dust: the control is met, so n/a is a lie.
-        d = self._dir("na-ok")
-        _build_p9_sweep(d, _dust_cases(), DUST_SETTINGS, outcomes={"ctl-dust-above-reach": "n/a"})
-        _write_p9_case(d, *_dust_control("ctl-dust-above-reach"))
-        res = _judge_p9_dir(d)
         self.assertEqual(pp.STATUS_INVALID, res.status)
-        self.assertIn("controls: ctl-dust-above-reach:recorded-n/a-judged-ok()", res.problems)
-        # ok recorded while the evidence reads n/a.
-        d = self._dir("ok-na")
+        self.assertIn("controls: ctl-dust-above-reach:n/a", res.problems)
+        # ok recorded while the evidence reads the ghost's dust past the reach.
+        d = self._dir("ok-bad")
         _build_p9_sweep(d, _dust_cases(), DUST_SETTINGS, controls={"ctl-dust-above-reach": above})
         res = _judge_p9_dir(d)
-        self.assertTrue(any("ctl-dust-above-reach:recorded-ok-judged-n/a" in p for p in res.problems), res.problems)
+        self.assertTrue(any("ctl-dust-above-reach:recorded-ok-judged-bad" in p for p in res.problems), res.problems)
+        # ok recorded, the ghost drew nothing past the reach: met.
+        d = self._dir("ok-ok")
+        _build_p9_sweep(d, _dust_cases(), DUST_SETTINGS)
+        _write_p9_case(d, *_dust_control("ctl-dust-above-reach"))
+        res = _judge_p9_dir(d)
+        self.assertFalse(any("ctl-dust-above-reach" in p for p in res.problems), res.problems)
         # Any other control recorded n/a is not met.
         d = self._dir("other")
         _build_p9_sweep(d, _dust_cases(), DUST_SETTINGS, outcomes={"ctl-dust-off": "n/a"})

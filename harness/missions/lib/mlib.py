@@ -28107,9 +28107,19 @@ KXRW_SWEEP_STEP_ACTIONS: Dict[str, Action] = {
     # ISRU / drills. ConverterActivated / ConverterDeactivated.
     "converters-on":    Action(ACTION_SET_CONVERTERS, value=1.0),
     "converters-off":   Action(ACTION_SET_CONVERTERS, value=0.0),
-    # RCS. RCSActivated / RCSStopped (the THROTTLE member needs live translation
-    # input, which no sweep step commands - see the D7 note in the GS-6 spec).
+    # RCS. The recorder books RCS FIRING, not the toggle: RCSActivated after 8
+    # consecutive firing frames (toggle on AND a thruster producing force),
+    # RCSStopped at once on toggle-off or after 25 quiet frames with the toggle
+    # still on. So `rcs-on` alone records NOTHING; a run needs translation input.
+    # `rcs-translate` holds forward (fore/aft, the H/N keys) translation at 0.5,
+    # which fires the axial nozzle of every radial 4-way block and adds a few m/s
+    # along the stack's own axis (no net torque on a symmetric ring of blocks);
+    # `rcs-translate-stop` zeroes all three axes. Write them as a pair between
+    # `rcs-on` and `rcs-off`, each one settle window apart: the window (seconds of
+    # wall time) covers both the 8-frame start and the 25-frame quiet stop.
     "rcs-on":           Action(ACTION_SET_RCS, value=1.0),
+    "rcs-translate":    Action(ACTION_SET_TRANSLATION, translation=(0.0, 0.5, 0.0)),
+    "rcs-translate-stop": Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION),
     "rcs-off":          Action(ACTION_SET_RCS, value=0.0),
     # Chutes. arm -> deploy -> cut is the full two-phase-plus-cut sequence, and
     # `chutes-cut` is the only route any committed lane has to D7 `chute-cut`.

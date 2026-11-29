@@ -1071,6 +1071,13 @@ namespace Parsek
             return IsWatchBodyReadingCurrent(state.lastInterpolatedBodyName, state.currentZone);
         }
 
+        // The watch overlay box in scaled-root units (one title line, no far-watch clause, at
+        // its default spot); the FXC flight rig masks the same box out of its frame comparisons
+        // (FxFlightComparePlan.WatchOverlayMaskPx). Width and top are WatchOverlayBox's own.
+        internal const float WatchOverlayBoxWidth = WatchOverlayBox.BoxWidth;
+        internal const float WatchOverlayBoxHeight = 50f;
+        internal const float WatchOverlayBoxTop = WatchOverlayBox.DefaultTop;
+
         /// <summary>
         /// Draws the on-screen overlay when in watch mode: vessel name and return hint.
         /// Called from OnGUI when watchedRecordingIndex >= 0.

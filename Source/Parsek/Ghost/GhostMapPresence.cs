@@ -1253,6 +1253,20 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// The node a committed recording's ghost is built from (its start snapshot, else its
+        /// end snapshot), looked up by id over the raw committed list: a physical-identity read
+        /// for ghost geometry (a debris ghost's parent part list), not a visibility decision.
+        /// Null when no committed recording has the id.
+        /// </summary>
+        internal static ConfigNode TryGetCommittedRecordingGhostSnapshot(string recordingId)
+        {
+            Recording recording;
+            if (!TryGetCommittedRecordingById(recordingId, out int _, out recording) || recording == null)
+                return null;
+            return recording.GhostVisualSnapshot ?? recording.VesselSnapshot;
+        }
+
         internal static Recording GetCommittedRecordingByRawIndex(int recordingIndex)
         {
             var committed = RecordingStore.CommittedRecordings;

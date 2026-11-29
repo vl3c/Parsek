@@ -4369,18 +4369,25 @@ namespace Parsek.InGameTests
                         continue;
 
                     bool originalEnabled = rcs.rcsEnabled;
-                    bool originalActive = rcs.rcs_active;
+                    bool originalRcsGroup = vessel.ActionGroups[KSPActionGroup.RCS];
                     float originalPower = rcs.thrusterPower;
 
+                    // The recorder records thrusters that FIRE, not the RCS toggle
+                    // (FlightRecorder.IsRcsFiring), and stock's FixedUpdate rewrites rcs_active
+                    // from the RCS action group every frame: turn the group on and hold a
+                    // translation + roll input so the thrusters produce force.
+                    FlightInputCallback rcsInput = st => { st.X = 1f; st.Y = 1f; st.Z = 1f; st.roll = 1f; };
                     rcs.rcsEnabled = true;
-                    rcs.rcs_active = true;
                     if (rcs.thrusterPower <= 0f)
                         rcs.thrusterPower = 1f;
+                    vessel.ActionGroups.SetGroup(KSPActionGroup.RCS, true);
+                    vessel.OnPreAutopilotUpdate += rcsInput;
 
                     cleanup = () =>
                     {
+                        vessel.OnPreAutopilotUpdate -= rcsInput;
+                        vessel.ActionGroups.SetGroup(KSPActionGroup.RCS, originalRcsGroup);
                         rcs.rcsEnabled = originalEnabled;
-                        rcs.rcs_active = originalActive;
                         rcs.thrusterPower = originalPower;
                         if (originalMainThrottle.HasValue && FlightInputHandler.state != null)
                             FlightInputHandler.state.mainThrottle = originalMainThrottle.Value;

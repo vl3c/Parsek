@@ -25,6 +25,9 @@ namespace Parsek.TestCommands
         internal bool Widened;
         internal bool Ignited;
         internal float PressRealtime;
+
+        /// <summary>The press's ignition timeout (<see cref="PartParityBurstPlan.DustIgnitionTimeoutFor"/>).</summary>
+        internal double IgnitionTimeoutS = PartParityBurstPlan.DustIgnitionTimeoutSeconds;
         internal float WarmStartRealtime;
         internal float LastCoverageRealtime;
         internal bool Warm;
@@ -51,9 +54,6 @@ namespace Parsek.TestCommands
 
     internal static partial class PartParityBurstDriver
     {
-        /// <summary>The longest a dust case waits for its engine to ignite after the press.</summary>
-        internal const double DustIgnitionTimeoutSeconds = 5.0;
-
         /// <summary>The terrain capture layer (PQS scenery): never in a dust render's mask.</summary>
         internal const int TerrainLayer = 15;
 
@@ -293,7 +293,11 @@ namespace Parsek.TestCommands
             if (ev != null) ev.Invoke();
             else d.Engine.Activate();
             d.PressRealtime = Time.realtimeSinceStartup;
-            ParsekLog.Info(Tag, $"case {wc.CaseId}: dust engine {d.Engine.moduleName} pressed (independent throttle 100%)");
+            PartParityFxOption o = wc.Burst.Option;
+            d.IgnitionTimeoutS = PartParityBurstPlan.DustIgnitionTimeoutFor(o);
+            ParsekLog.Info(Tag, $"case {wc.CaseId}: dust engine {d.Engine.moduleName} pressed (independent throttle 100%) " +
+                $"responseTime={(d.Engine.useEngineResponseTime ? "true" : "false")} " +
+                $"accel={d.Engine.engineAccelerationSpeed.ToString("0.###", Ic)}/s timeout={d.IgnitionTimeoutS.ToString("0.0", Ic)}s");
         }
 
         // ----- ignition, the ghost, the warm-up -----
@@ -304,16 +308,25 @@ namespace Parsek.TestCommands
             float now = Time.realtimeSinceStartup;
             if (!d.Ignited)
             {
-                bool lit = d.Engine.EngineIgnited && d.Engine.currentThrottle > 0.5f;
-                if (!lit)
+                ModuleEngines e = d.Engine;
+                bool ignited = FlightRecorder.ShouldRecordEngineAsIgnited(e.EngineIgnited, e.isOperational, e.finalThrust);
+                double requested = PartParityBurstPlan.DustRequestedThrottle(wc.Burst.Option);
+                if (!PartParityBurstPlan.DustEngineLit(ignited, e.currentThrottle, requested))
                 {
-                    if (now - d.PressRealtime > DustIgnitionTimeoutSeconds)
+                    if (now - d.PressRealtime > d.IgnitionTimeoutS)
                     {
                         wc.Status = TestCommandPartParitySweep.SetupStateTimeout;
-                        wc.Detail = "engine not lit " + DustIgnitionTimeoutSeconds.ToString("0", Ic) + " s after the press";
+                        wc.Detail = "engine not lit " + d.IgnitionTimeoutS.ToString("0", Ic) + " s after the press: currentThrottle=" +
+                            e.currentThrottle.ToString("0.000", Ic) + " request=" + requested.ToString("0.000", Ic) +
+                            " ignited=" + (e.EngineIgnited ? "true" : "false") + " operational=" + (e.isOperational ? "true" : "false") +
+                            " flameout=" + (e.flameout ? "true" : "false") + " finalThrust=" + e.finalThrust.ToString("0.00", Ic) +
+                            " responseTime=" + (e.useEngineResponseTime ? "true" : "false") +
+                            " accel=" + e.engineAccelerationSpeed.ToString("0.###", Ic);
                     }
                     return;
                 }
+                ParsekLog.Info(Tag, $"case {wc.CaseId}: dust engine lit after {(now - d.PressRealtime).ToString("0.00", Ic)} s " +
+                    $"currentThrottle={e.currentThrottle.ToString("0.000", Ic)} finalThrust={e.finalThrust.ToString("0.00", Ic)}");
                 d.Ignited = true;
                 d.Throttle = d.Engine.currentThrottle;
                 d.WarmStartRealtime = now;
@@ -367,13 +380,14 @@ namespace Parsek.TestCommands
                 partName = wc.Entry?.Name, value = d.Throttle, moduleIndex = wc.Burst.Option.RecorderKeyIndex,
             });
             GhostPlaybackLogic.ApplyPartEvents(-1, g.Recording, ut, state, true);
-            if (!PartParityBurstPlan.HidesGhostDust(wc.Burst.Control))
-            {
-                state.launchDustGroundRefAltitude = d.GhostGroundM;
-                state.launchDustPendingBuild = true;
-            }
+            bool driven = !PartParityBurstPlan.HidesGhostDust(wc.Burst.Control);
+            int sources = 0;
+            if (state.engineInfos != null)
+                foreach (var info in state.engineInfos.Values)
+                    if (info?.surfaceFx != null) sources++;
             ParsekLog.Info(Tag, $"case {wc.CaseId}: dust ghost built engineKey={wc.Burst.Option.RecorderKeyIndex.ToString(Ic)} " +
-                $"throttle={d.Throttle.ToString("0.00", Ic)} dust={(state.launchDustPendingBuild ? "pending" : "hidden")}");
+                $"throttle={d.Throttle.ToString("0.00", Ic)} surfaceFxSources={sources.ToString(Ic)} " +
+                $"dust={(driven ? "driven" : "hidden")}");
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -385,8 +399,8 @@ namespace Parsek.TestCommands
             root.transform.SetPositionAndRotation((Vector3)SlotWorld(s), s.Body.bodyTransform.rotation * s.SurfaceRelativeRotation);
         }
 
-        /// <summary>The ghost's launch dust, driven the way playback drives it (the engine's power
-        /// summed from the ghost's own engine state, the latched ground reference).</summary>
+        /// <summary>The ghost's launch dust, driven the way playback drives it: stock's
+        /// <c>ModuleSurfaceFX</c> rule over the ghost's own lit engines and their raycasts.</summary>
         private static void DriveGhostDust(WaveCase wc)
         {
             PartParityDustRun d = wc.Burst.Dust;
@@ -394,8 +408,7 @@ namespace Parsek.TestCommands
             PoseDustGhost(d);
             GhostPlaybackState state = d.Ghost.State;
             if (PartParityBurstPlan.HidesGhostDust(wc.Burst.Control)) return;
-            float power = GhostPlaybackLogic.SumEnginePower(state);
-            GhostPlaybackEngine.DriveLaunchDustFrame(-1, state, power, d.GhostSlot.AltitudeM, d.GhostGroundM, ref d.LazyBuilds);
+            GhostPlaybackEngine.DriveLaunchDustFrame(-1, state, ref d.LazyBuilds);
         }
 
         private static double LongestDustLifetime(WaveCase wc)
@@ -429,8 +442,9 @@ namespace Parsek.TestCommands
         private static List<Renderer> GhostDustRenderers(WaveCase wc)
         {
             var list = new List<Renderer>();
-            GameObject dust = wc.Burst?.Dust?.Ghost?.State?.launchDustInfo?.dustObject;
-            if (dust != null) list.AddRange(dust.GetComponentsInChildren<Renderer>(true));
+            LaunchDustInfo info = wc.Burst?.Dust?.Ghost?.State?.launchDustInfo;
+            foreach (GameObject dust in new[] { info?.terrain?.root, info?.water?.root })
+                if (dust != null) list.AddRange(dust.GetComponentsInChildren<Renderer>(true));
             return list;
         }
 
@@ -528,10 +542,9 @@ namespace Parsek.TestCommands
             var s = new PartParityDustRaycastSample();
             if (m == null) return s;
             object hit = typeof(ModuleSurfaceFX).GetField("hit", AnyInstance)?.GetValue(m);
-            object rayHit = typeof(ModuleSurfaceFX).GetField("raycastHit", AnyInstance)?.GetValue(m);
             object dist = typeof(ModuleSurfaceFX).GetField("distance", AnyInstance)?.GetValue(m);
             int surface = hit != null ? Convert.ToInt32(hit, Ic) : 0;
-            s.Hit = rayHit is bool b ? b && surface != 0 : surface != 0;
+            s.Hit = PartParityBurstPlan.DustSampleHit(surface);
             s.Surface = s.Hit ? PartParityBurstPlan.SurfaceName(surface) : PartParityFxRules.DustSurfaceNone;
             s.DistanceM = dist != null ? Convert.ToDouble(dist, Ic) : double.NaN;
             s.ScaledFx = m.ScaledFX;
@@ -600,13 +613,25 @@ namespace Parsek.TestCommands
                             d.Axes[view] = PartParityFxFraming.AxisFor(view, new double[] { c.x, c.y }, new double[] { a.x, a.y },
                                 ortho, ctx.Capture.Tile, wc.Burst.Option.SurfaceFxMaxDistanceM);
                         }
-                        DustSet(ctx, d, view, PartParityFxRules.LayerDust, sideReal).Add(f.Render(fromReal ? realDust : ghostDust, Color.black));
-                        DustSet(ctx, d, view, PartParityFxRules.LayerFlame, sideReal).Add(f.Render(fromReal ? realFlame : ghostFlame, Color.black));
+                        DustSet(ctx, d, view, PartParityFxRules.LayerDust, sideReal).Add(
+                            RenderLayer(f, PartParityFxRules.LayerDust, fromReal ? realDust : ghostDust));
+                        DustSet(ctx, d, view, PartParityFxRules.LayerFlame, sideReal).Add(
+                            RenderLayer(f, PartParityFxRules.LayerFlame, fromReal ? realFlame : ghostFlame));
                     }
                 }
             }
             d.Rounds++;
             if (d.Rounds >= PartParityBurstPlan.DustSampleRounds(wc.Burst.Control)) d.Done = true;
+        }
+
+        /// <summary>One layer's sample of the posed view: flame over black, every matted layer
+        /// (<see cref="PartParityFxRules.LayerIsMatted"/>) composed over black and white.</summary>
+        private static byte[] RenderLayer(PartParityCapture.FxFrame f, string layer, IList<Renderer> show)
+        {
+            if (!PartParityFxRules.LayerIsMatted(layer)) return f.Render(show, Color.black);
+            byte[] over = f.Render(show, Color.black);
+            byte[] white = f.Render(show, Color.white);
+            return PartParityMetrics.ComposeMatte(over, white, out _);
         }
 
         private static void MeasureDust(WaveCase wc)

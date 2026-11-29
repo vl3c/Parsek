@@ -2851,11 +2851,15 @@ namespace Parsek.TestCommands
         }
 
         // ----- MissionMark (P5.3) -----
-        // Emits the stable MISSIONMARK correlation line (any scene) and echoes the label.
+        // Emits the stable MISSIONMARK correlation line (any scene) and echoes the label. A
+        // label starting fxc1- also starts a leg of the FXC flight rig (part parity P9 X8,
+        // lane FXC-1), which runs on its own after this step answers; every other label only
+        // stamps the line.
         private void MissionMarkImpl(ParsedCommand cmd)
         {
             string label = ArgOrNull(cmd, "label") ?? string.Empty;
             TestCommandMissionMark.EmitMark(label, CurrentUt());
+            Parsek.InGameTests.FxFlightCompareRig.OnMark(label);
             SetExecResult("OK", Payload(Kv("label", label)), null);
         }
 

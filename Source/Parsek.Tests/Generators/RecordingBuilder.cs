@@ -278,6 +278,18 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>
+        /// A Decoupled event with the recorder's decoupler fire state in its value
+        /// (<c>DecoupleFireState</c>): null = unrecorded (older recordings), true = stock fired a
+        /// decoupler on the joint, false = the joint broke with no fire (torn off).
+        /// </summary>
+        public RecordingBuilder AddDecoupledEvent(double ut, uint pid, string partName, bool? fired)
+        {
+            float value = fired == null ? 0f
+                : fired.Value ? DecoupleFire.FiredValue : DecoupleFire.NotFiredValue;
+            return AddPartEvent(ut, pid, (int)PartEventType.Decoupled, partName, value);
+        }
+
         public RecordingBuilder AddFlagEvent(double ut, string name, string placedBy,
             string plaqueText, string flagURL, double lat, double lon, double alt,
             float rotX = 0f, float rotY = 0f, float rotZ = 0f, float rotW = 1f,

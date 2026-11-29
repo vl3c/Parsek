@@ -333,7 +333,7 @@ namespace Parsek
         }
 
         /// <summary>Stock's time-widget element scale, or 1 when it cannot be read.</summary>
-        private static float ReadTimeWidgetScale()
+        internal static float ReadTimeWidgetScale()
         {
             try
             {

@@ -1110,6 +1110,8 @@ namespace Parsek
             // cap applies within a single UpdatePlayback call.
             frameLazyReentryBuildCount = 0;
             frameLazyReentryBuildDeferred = 0;
+            // P9 Y6: the per-frame cap on ghost water splashes across every ghost.
+            frameGhostSplashCount = 0;
             // Bug #450: reset per-frame heaviest-spawn breakdown fields so the latch starts
             // empty each frame. No heaviest spawn yet -> HeaviestSpawnBuildType.None. The
             // lastSpawn*Ticks fields are NOT reset here because TryPopulateGhostVisuals
@@ -1401,6 +1403,7 @@ namespace Parsek
             // Bug #450 B3: mirror the production reset so tests see a clean cap each call.
             frameLazyReentryBuildCount = 0;
             frameLazyReentryBuildDeferred = 0;
+            frameGhostSplashCount = 0;
             // Bug #460: mirror the production reset for the overlap-iteration counter so
             // tests that read FrameOverlapGhostIterationCountForTesting (or otherwise drive
             // multiple synthetic frames) see a clean counter each call.

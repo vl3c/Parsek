@@ -640,8 +640,9 @@ namespace Parsek
             // part visual no longer takes the audio with it. Walk the whole subtree.
             StopFxAndAudioForSubtree(state, evt.partPersistentId, tree);
             ApplyHeatState(state, evt, HeatLevel.Cold);
+            // Before the subtree is hidden: the decoupler that fired may be the joint child.
             if (allowTransientEffects)
-                SpawnPartPuffAtPart(ghost, evt.partPersistentId);
+                SpawnDecoupleBurstForJoint(state, ghost, evt);
             if (tree != null)
             {
                 HidePartSubtree(ghost, evt.partPersistentId, tree);
@@ -652,9 +653,106 @@ namespace Parsek
                 HideGhostPart(ghost, evt.partPersistentId);
                 RemovePartSubtreeFromLogicalPresence(logicalPartIds, evt.partPersistentId, null);
             }
+            if (HasAnyCarriedShroud(state))
+                ApplyCarriedOffShrouds(state, evt, CollectSubtreePids(evt.partPersistentId, tree), logicalPartIds);
             visibilityChanged = true;
             needsReentryMeshRebuild = true;
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>What a part leaving the ghost does to one carried shroud (pure).</summary>
+        internal enum CarriedShroudDecision
+        {
+            NoCarrier,
+            CarrierStays,
+            LeftTogether,
+            OwnerGone,
+            AlreadyHidden,
+            Hide
+        }
+
+        /// <summary>
+        /// Pure: stock re-parents an isFairing + decoupleEnabled shroud onto the part on the
+        /// engine's bottom node at flight start, so the shroud leaves when that part leaves. A
+        /// shroud hides when its carrier is among <paramref name="removedPids"/>, its owner part
+        /// is not and is still on the ghost, and nothing hid it already (a ShroudJettisoned event
+        /// or an earlier carry-off).
+        /// </summary>
+        internal static CarriedShroudDecision ClassifyCarriedShroudOnPartsLeaving(
+            uint ownerPid, uint carrierPid, bool alreadyHidden,
+            List<uint> removedPids, HashSet<uint> logicalPartIds)
+        {
+            if (carrierPid == 0) return CarriedShroudDecision.NoCarrier;
+            if (removedPids == null || !removedPids.Contains(carrierPid))
+                return CarriedShroudDecision.CarrierStays;
+            if (removedPids.Contains(ownerPid)) return CarriedShroudDecision.LeftTogether;
+            if (logicalPartIds != null && !logicalPartIds.Contains(ownerPid))
+                return CarriedShroudDecision.OwnerGone;
+            if (alreadyHidden) return CarriedShroudDecision.AlreadyHidden;
+            return CarriedShroudDecision.Hide;
+        }
+
+        internal static bool HasAnyCarriedShroud(GhostPlaybackState state)
+        {
+            if (state == null || state.jettisonInfos == null) return false;
+            foreach (var kvp in state.jettisonInfos)
+                if (kvp.Value != null && kvp.Value.carrierPartPersistentId != 0) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Hides every carried shroud whose carrier is in <paramref name="removedPids"/> (todo
+        /// GHOST-SHROUD-KEPT-AFTER-STAGING). Runs once per Decoupled / Destroyed event, never
+        /// per frame. Recordings made before the recorder learned the carry-off carry no
+        /// ShroudJettisoned event for it; a recording that has one hid the shroud already and
+        /// is skipped. Returns how many shrouds it hid. The Unity write sits in a NoInlining
+        /// helper reached only for a non-empty transform list, so xUnit drives the rest.
+        /// </summary>
+        internal static int ApplyCarriedOffShrouds(
+            GhostPlaybackState state, PartEvent evt, List<uint> removedPids, HashSet<uint> logicalPartIds)
+        {
+            if (state == null || state.jettisonInfos == null) return 0;
+            int hidden = 0;
+            foreach (var kvp in state.jettisonInfos)
+            {
+                JettisonGhostInfo info = kvp.Value;
+                if (info == null || info.carrierPartPersistentId == 0) continue;
+                CarriedShroudDecision decision = ClassifyCarriedShroudOnPartsLeaving(
+                    info.partPersistentId, info.carrierPartPersistentId, info.shroudHidden,
+                    removedPids, logicalPartIds);
+                if (decision == CarriedShroudDecision.CarrierStays) continue;
+                if (decision != CarriedShroudDecision.Hide)
+                {
+                    ParsekLog.Verbose("GhostVisual",
+                        $"Carried shroud kept as is: part '{info.partName}' pid={info.partPersistentId} " +
+                        $"shroud '{info.carriedShroudNames}' carrier pid={info.carrierPartPersistentId} " +
+                        $"{evt.eventType} pid={evt.partPersistentId}: {decision} " +
+                        $"(vessel='{state.vesselName ?? "unknown"}')");
+                    continue;
+                }
+                if (info.carriedTransforms != null && info.carriedTransforms.Count > 0)
+                    HideCarriedShroudTransforms(info);
+                info.shroudHidden = true;
+                hidden++;
+                ParsekLog.Verbose("GhostVisual",
+                    $"Carried shroud hidden: part '{info.partName}' pid={info.partPersistentId} " +
+                    $"shroud '{info.carriedShroudNames}' left with carrier pid={info.carrierPartPersistentId} " +
+                    $"on {evt.eventType} pid={evt.partPersistentId} at ut={evt.ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                    "(stock re-parents an isFairing + decoupleEnabled shroud onto its bottom-node part) " +
+                    $"(vessel='{state.vesselName ?? "unknown"}')");
+            }
+            return hidden;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void HideCarriedShroudTransforms(JettisonGhostInfo info)
+        {
+            for (int i = 0; i < info.carriedTransforms.Count; i++)
+            {
+                Transform t = info.carriedTransforms[i];
+                if (t == null) continue;
+                t.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>
@@ -735,34 +833,54 @@ namespace Parsek
             StopEngineFxForPart(state, evt.partPersistentId);
             StopRcsFxForPart(state, evt.partPersistentId);
             StopAudioForPart(state, evt.partPersistentId);
-            if (allowTransientEffects)
+            if (allowTransientEffects && !SkipExplosionForWaterDeath(state, evt))
+            {
+                double surfaceSpeed = PartExplosionSurfaceSpeed(state, out string speedSource);
                 PlayPartDestroyedFxAtPart(
                     ghost,
                     evt.partPersistentId,
                     evt.partName,
                     state.audioPaused,
                     state.atmosphereFactor,
-                    ResolveAudioPriorityDistance(state));
+                    ResolveAudioPriorityDistance(state),
+                    surfaceSpeed,
+                    speedSource);
+            }
             ApplyHeatState(state, evt, HeatLevel.Cold);
             HideGhostPart(ghost, evt.partPersistentId);
             RemovePartSubtreeFromLogicalPresence(logicalPartIds, evt.partPersistentId, null);
+            if (HasAnyCarriedShroud(state))
+                ApplyCarriedOffShrouds(state, evt, new List<uint> { evt.partPersistentId }, logicalPartIds);
             visibilityChanged = true;
             needsReentryMeshRebuild = true;
             return GhostPartEventOutcome.Applied;
         }
 
         /// <summary>
+        /// Owner ruling Q1 (b): true, with the explosion-suppressed line, when the destroyed part
+        /// was judged in the water by the splash evaluation that ran before this walk (it drew the
+        /// part's splash, under its own gates), so the part plays no explosion.
+        /// </summary>
+        internal static bool SkipExplosionForWaterDeath(GhostPlaybackState state, PartEvent evt)
+        {
+            if (state == null || !ShouldReplaceExplosionWithSplash(
+                    state.splashWaterDeathPids != null && state.splashWaterDeathPids.Contains(evt.partPersistentId)))
+                return false;
+            ParsekLog.Info("SplashFx", FormatWaterDeathExplosionSuppressedLine(
+                "destroyed part of \"" + (state.vesselName ?? "?") + "\"", evt.partPersistentId, evt.partName,
+                double.NaN));
+            return true;
+        }
+
+        /// <summary>
         /// Spawn a stock-style explosion (visual + audio) at an individual destroyed part's world
         /// position. The flight scene path delegates to <see cref="FXMonger.Explode(Part, Vector3d, double)"/>
-        /// with the part's recorded `explosionPotential` so KSP picks the size-appropriate clip
-        /// from its `explosionSounds[]` array — decompiled `Part.cs:11610` calls
-        /// `FXMonger.Explode(this, partTransform.position, explosionPotential + speedOffset)` and
-        /// most stock parts default to `explosionPotential = 0.5f` (decompiled `Part.cs:591`),
-        /// which lands on slot 1 (`sound_explosion_debris2`) for the 3-element stock array.
-        /// We omit the speedOffset (0/0.12/0.25 by surface speed) because ghost playback doesn't
-        /// know the live ship speed at destruction time; that produces audio one bucket lower
-        /// than stock for fast-moving destruction events but the alternative would require
-        /// recording the speed in every PartEvent.
+        /// with the power stock's `Part.explode()` uses, so KSP picks the size-appropriate prefab
+        /// and clip: decompiled `Part.explode` calls
+        /// `FXMonger.Explode(this, partTransform.position, explosionPotential + speedOffset)`,
+        /// most stock parts default to `explosionPotential = 0.5f` (decompiled `Part.cs:591`), and
+        /// the speed offset (0.25 from 2000 m/s surface speed on) is read from the ghost's own
+        /// surface speed <paramref name="surfaceSpeedMps"/> (<see cref="StockPartExplosionPower"/>).
         ///
         /// Replaces the old `PlayOneShotAtGhost(Destroyed)` path which always played
         /// <c>sound_explosion_large</c> through the ghost's per-vessel cameraPivot-anchored
@@ -775,11 +893,13 @@ namespace Parsek
         /// path is skipped — `FXMonger.Explode` would queue a SHIP_VOLUME `PlayOneShot` on a fresh
         /// AudioSource that does NOT respect the engine-side pause, so a destroyed-part event
         /// applied in the same frame the player opens Esc would punch through the pause and
-        /// regress the flight pause-audio fix. The puff fallback runs instead so the destruction
-        /// still produces a visual cue without queuing audio.
+        /// regress the flight pause-audio fix. A silent copy of stock's explosion for the same
+        /// power runs instead (<see cref="GhostVisualBuilder.SpawnFallbackExplosionFx"/>), so the
+        /// destruction looks as it does in flight without queuing audio.
         ///
         /// FXMonger isn't loaded outside the flight scene; KSC playback (and any other scene
-        /// where the singleton is not live) falls back to the small Parsek particle puff PLUS
+        /// where the singleton is not live) falls back to that silent stock copy (Parsek's hand-built
+        /// explosion before the session's first flight) PLUS
         /// an independent positional explosion AudioSource via
         /// <see cref="TryPlayIndependentExplosionOneShot"/> so destroyed-part events at KSC stay
         /// audible (pre-fix the per-vessel `oneShotAudio.audioSource.PlayOneShot` covered this;
@@ -794,7 +914,9 @@ namespace Parsek
             string partName,
             bool audioPaused,
             float atmosphereFactor,
-            double audioPriorityDistanceMeters)
+            double audioPriorityDistanceMeters,
+            double surfaceSpeedMps,
+            string speedSource)
         {
             if (ghost == null) return;
             if (ShouldSuppressVisualFx(TimeWarp.CurrentRate)) return;
@@ -802,7 +924,9 @@ namespace Parsek
             var t = GhostVisualBuilder.FindGhostPartTransform(ghost, persistentId);
             if (t == null || !t.gameObject.activeSelf) return;
 
-            double power = ResolvePartExplosionPower(partName);
+            float potential = ResolvePartExplosionPotential(partName);
+            double power = StockPartExplosionPower(potential, surfaceSpeedMps);
+            string powerDetail = FormatPartExplosionPower(potential, surfaceSpeedMps, speedSource, power);
 
             // Flight scene: FXMonger handles audio + visual + spatial coalescing in one call.
             // We only take this branch when audio isn't paused (FXMonger.Explode would queue a
@@ -816,14 +940,14 @@ namespace Parsek
                     ParsekLog.VerboseRateLimited("ExplosionFx", $"part-destroyed-fxmonger-{persistentId}",
                         $"FXMonger.Explode queued for destroyed part pid={persistentId} part='{partName ?? "?"}' " +
                         $"at ({t.position.x:F1},{t.position.y:F1},{t.position.z:F1}) " +
-                        $"power={power.ToString("F2", CultureInfo.InvariantCulture)}",
+                        $"{powerDetail}",
                         5.0);
                     return;
                 }
 
                 ParsekLog.VerboseRateLimited("ExplosionFx", $"part-destroyed-fxmonger-failed-{persistentId}",
                     $"FXMonger.Explode failed for destroyed part pid={persistentId}: {failure}; " +
-                    $"falling back to puff + independent audio",
+                    $"falling back to puff + independent audio ({powerDetail})",
                     10.0);
             }
             else if (audioPaused)
@@ -836,10 +960,12 @@ namespace Parsek
 
             // Fallback path — runs when (a) FXMonger isn't loaded (KSC scene and other non-flight
             // scenes), (b) FXMonger.Explode itself failed, or (c) the stock pause menu is open.
-            // The puff is always spawned as the visual cue. Audio is queued via the independent
+            // Stock's explosion for this power is always drawn, as a silent copy kept from the
+            // flight scene (the hand-built explosion before the first flight of the session).
+            // Audio is queued via the independent
             // explosion one-shot path UNLESS audio is paused — then we deliberately keep the
             // event silent so destroyed-part events applied during pause don't punch through.
-            SpawnPartPuffAtPart(ghost, persistentId);
+            GhostVisualBuilder.SpawnFallbackExplosionFx(t.position, power, ResolveGhostPartScale(t));
             if (!audioPaused && atmosphereFactor > 0.001f)
             {
                 TryPlayIndependentExplosionOneShot(
@@ -852,30 +978,29 @@ namespace Parsek
             else
             {
                 ParsekLog.VerboseRateLimited("ExplosionFx", $"part-destroyed-puff-only-{persistentId}",
-                    $"Particle puff spawned for destroyed part pid={persistentId} " +
-                    $"(audio suppressed: paused={audioPaused} atmosphereFactor={atmosphereFactor.ToString("F2", CultureInfo.InvariantCulture)})",
+                    $"Fallback explosion spawned for destroyed part pid={persistentId} " +
+                    $"(audio suppressed: paused={audioPaused} atmosphereFactor={atmosphereFactor.ToString("F2", CultureInfo.InvariantCulture)}) " +
+                    $"{powerDetail}",
                     5.0);
             }
         }
 
         /// <summary>
-        /// Resolves the FXMonger power bucket for a destroyed part by looking up the part prefab's
-        /// `explosionPotential` (matching stock `Part.explode()` which calls
-        /// <c>FXMonger.Explode(this, pos, explosionPotential + speedOffset)</c>). Returns
-        /// <see cref="GhostAudioPresets.DefaultPartExplosionPotential"/> (0.5 — stock default) when
-        /// the part name is missing or doesn't resolve to a loaded `AvailablePart`. Power is
-        /// clamped to [0,1] so a custom-cfg part with `explosionPotential` outside that range still
-        /// produces a valid index pick. Pure helper with optional <paramref name="lookup"/> seam
-        /// for unit tests; production callers leave it null and use PartLoader.
+        /// The part prefab's `explosionPotential`, the value stock's `Part.explode()` adds its speed
+        /// term to (<see cref="StockPartExplosionPower"/> sums and clamps). Returns
+        /// <see cref="GhostAudioPresets.DefaultPartExplosionPotential"/> (0.5, stock's default) when
+        /// the part name is missing, does not resolve to a loaded `AvailablePart`, or names a
+        /// non-finite potential. Pure helper with optional <paramref name="lookup"/> seam for unit
+        /// tests; production callers leave it null and use PartLoader.
         /// </summary>
-        internal static double ResolvePartExplosionPower(
+        internal static float ResolvePartExplosionPotential(
             string partName, ExplosionPotentialLookup lookup = null)
         {
             ExplosionPotentialLookup resolve = lookup ?? DefaultExplosionPotentialLookup;
             float? potential = resolve(partName);
-            if (!potential.HasValue)
-                return GhostAudioPresets.DefaultPartExplosionPotential;
-            return Mathf.Clamp01(potential.Value);
+            if (!potential.HasValue || float.IsNaN(potential.Value) || float.IsInfinity(potential.Value))
+                return (float)GhostAudioPresets.DefaultPartExplosionPotential;
+            return potential.Value;
         }
 
         internal delegate float? ExplosionPotentialLookup(string partName);
@@ -1135,32 +1260,80 @@ namespace Parsek
                && GhostVisualBuilder.FindGhostPartTransform(state.ghost, persistentId) != null;
 
         /// <summary>
-        /// Spawns a small smoke puff + spark FX at a ghost part's world position.
-        /// Called before hiding the part on Decoupled/Destroyed events.
+        /// A ghost part's size for an explosion that falls back to the part's length (half its
+        /// first renderer's bounds diagonal; 1 m with no renderer).
         /// </summary>
-        internal static void SpawnPartPuffAtPart(GameObject ghost, uint persistentId)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ResolveGhostPartScale(Transform t)
+        {
+            var renderer = t != null ? t.GetComponentInChildren<Renderer>() : null;
+            return renderer != null ? renderer.bounds.size.magnitude * 0.5f : 1f;
+        }
+
+        /// <summary>
+        /// Y4: the FX a recorded joint break draws on the ghost, which is what stock draws: the
+        /// decoupler that fired bursts its own stock FX group (<see cref="GhostDecoupleBurst"/>
+        /// reads which one from the ghost's snapshot), and a joint that just broke (a plain part
+        /// decoupled, a structural failure) draws nothing. One burst per decoupler per firing: an
+        /// omni decoupler's several joints, written at one UT and applied in one frame, burst once.
+        /// </summary>
+        internal static void SpawnDecoupleBurstForJoint(GhostPlaybackState state, GameObject ghost, PartEvent evt)
         {
             if (ghost == null) return;
             if (ShouldSuppressVisualFx(TimeWarp.CurrentRate)) return;
-            var t = GhostVisualBuilder.FindGhostPartTransform(ghost, persistentId);
-            if (t == null)
+            uint childPid = evt.partPersistentId;
+            GhostDecoupleBurstChoice choice = GhostDecoupleBurst.ResolveFiredDecoupler(
+                state.EnsureDecoupleTopology(GhostVisualBuilder.TryExtractPartName), childPid,
+                GhostVisualBuilder.ReadPrefabDecouplerModules, DecoupleFire.Read(evt));
+            string ut = evt.ut.ToString("F2", CultureInfo.InvariantCulture);
+            // A recording without the fire state keeps the Y4 line as it was.
+            string fire = choice.Fire == DecoupleFireState.Unrecorded
+                ? "" : $" fire={DecoupleFire.Word(choice.Fire)}";
+            if (!choice.Fires)
             {
+                string torn = choice.Reason == GhostDecoupleBurstReason.DecouplerTornOff
+                    ? $" decoupler='{choice.DecouplerPartName}'" : "";
+                ParsekLog.Verbose("DecoupleFx",
+                    $"Joint break draws nothing: '{state.vesselName}' child pid={childPid} " +
+                    $"part='{evt.partName ?? "?"}' parent pid={choice.ParentPid} " +
+                    $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{torn}{fire} ut={ut}");
                 return;
             }
-            if (!t.gameObject.activeSelf)
+            int frame = ReadDecoupleBurstFrame();
+            if (GhostDecoupleBurst.IsRepeatBurst(state.lastDecoupleBurstPid, state.lastDecoupleBurstUT,
+                    state.lastDecoupleBurstFrame, choice.DecouplerPid, evt.ut, frame))
             {
+                ParsekLog.Verbose("DecoupleFx",
+                    $"Decouple burst already drawn this frame: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
+                    $"child pid={childPid} ut={ut}");
                 return;
             }
+            state.lastDecoupleBurstPid = choice.DecouplerPid;
+            state.lastDecoupleBurstUT = evt.ut;
+            state.lastDecoupleBurstFrame = frame;
 
-            // Estimate part scale from its renderer bounds
-            float partScale = 1f;
-            var renderer = t.GetComponentInChildren<Renderer>();
-            if (renderer != null)
-                partScale = renderer.bounds.size.magnitude * 0.5f;
-
-            var pos = t.position;
-            GhostVisualBuilder.SpawnPartPuffFx(pos, partScale);
+            Transform t = GhostVisualBuilder.FindGhostPartTransform(ghost, choice.DecouplerPid);
+            if (t == null || !t.gameObject.activeSelf)
+            {
+                ParsekLog.Verbose("DecoupleFx",
+                    $"Decouple burst skipped: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
+                    $"part='{choice.DecouplerPartName}' is {(t == null ? "not on the ghost" : "hidden")} ut={ut}");
+                return;
+            }
+            GameObject fx = GhostVisualBuilder.SpawnDecoupleBurstFx(
+                t, choice.DecouplerPartName, choice.Module.FxGroupName, out string failure);
+            ParsekLog.Verbose("DecoupleFx",
+                $"Decoupler fired: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
+                $"part='{choice.DecouplerPartName}' module={choice.Module.ModuleName} " +
+                $"node={choice.Module.ExplosiveNodeId} omni={(choice.Module.IsOmni ? "T" : "F")} " +
+                $"child pid={childPid} parent pid={choice.ParentPid} " +
+                $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{fire} ut={ut} " +
+                (fx != null ? "burst=played" : $"burst=none ({failure})"));
         }
+
+        // Unity's frame clock, kept out of the method a headless test enters.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static int ReadDecoupleBurstFrame() => Time.frameCount;
 
         internal static void HideGhostPart(GameObject ghost, uint persistentId)
         {

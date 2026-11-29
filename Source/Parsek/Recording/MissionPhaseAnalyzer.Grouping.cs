@@ -463,6 +463,7 @@ namespace Parsek
             foreach (Item c in ctx.Items)
             {
                 if (c.Type != ItemType.Coast || c.End < p.StartUT || c.Start > p.EndUT + 2.0) continue;
+                if (IsOtherBodyBoundaryCoast(p, c)) continue;
                 if (first && c.Start >= p.StartUT - 2.0) { p.FirstOrbit = c.StartOrbit; first = false; }
                 if (c.Start >= p.EndUT - 2.0) { p.LastOrbit = c.StartOrbit; break; }
                 p.LastOrbit = c.EndOrbit;
@@ -476,6 +477,18 @@ namespace Parsek
                 if (s.Regime == ProfileRegime.Air && s.End <= p.EndUT + 1e-6) p.ExitAltitude = LastAltitude(s);
             }
             p.MaxAltitude = max;
+        }
+
+        // A coast that only touches a phase at an SOI change belongs to the other body: an orbit
+        // phase that opens at an SOI exit must not start on the previous body's hyperbola, nor
+        // end on the next body's orbit. A transfer spans bodies by design and keeps both ends.
+        private static bool IsOtherBodyBoundaryCoast(ProfilePhase p, Item c)
+        {
+            if (p.Kind == ProfilePhaseKind.Transfer) return false;
+            if (string.IsNullOrEmpty(p.Body) || string.IsNullOrEmpty(c.Body) || SameBodyStrict(c.Body, p.Body)) return false;
+            bool touchesStart = c.Start < p.StartUT - 2.0 && c.End <= p.StartUT + 2.0;
+            bool touchesEnd = c.Start >= p.EndUT - 2.0;
+            return touchesStart || touchesEnd;
         }
 
         private static double LastAltitude(Sec s)

@@ -211,7 +211,10 @@ namespace Parsek
                         if (parachuteInfo != null)
                             build.parachuteInfos.Add(parachuteInfo);
                         if (jettisonInfo != null)
+                        {
+                            ResolveJettisonCarrierPid(jettisonInfo, build.partNodes);
                             build.jettisonInfos.Add(jettisonInfo);
+                        }
                         if (partEngineInfos != null)
                             build.engineInfos.AddRange(partEngineInfos);
                         if (deployableInfo != null)
@@ -337,6 +340,8 @@ namespace Parsek
                     $"Ghost build produced zero visuals for '{rec?.VesselName ?? "unknown"}' (parts={build.partNodes.Length})");
                 return null;
             }
+
+            BuildInheritedCarriedShrouds(build, rec);
 
             return new GhostBuildResult
             {
@@ -1072,7 +1077,8 @@ namespace Parsek
             out SynthesizedMotionGhostInfos synthesizedMotionInfos,
             out List<ColorChangerGhostInfo> colorChangerInfos, out CompoundPartGhostInfo compoundPartInfo,
             out GhostAppliedSkin appliedSkin,
-            bool raiseLightVisualOnly, bool raiseRcsVisualOnly)
+            bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
+            bool meshesAndJettisonOnly = false)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1095,7 +1101,7 @@ namespace Parsek
             // Search from the Part root (not just modelRoot) to catch siblings of "model".
             bool isEnginePart = prefab.FindModuleImplementing<ModuleEngines>() != null;
             bool hasJettison = prefab.FindModuleImplementing<ModuleJettison>() != null;
-            if (isEnginePart)
+            if (isEnginePart && !meshesAndJettisonOnly)
                 LogEnginePartHierarchyDump(prefab, modelRoot, partName, persistentId);
 
             // Parts with ModulePartVariants have multiple visual variants where only
@@ -1376,7 +1382,13 @@ namespace Parsek
             // restarts from the same look.
             bool wholePartJettisoned = ShouldHideJettisonTransformsAtBuild(jettisonInfo, partNode);
             if (wholePartJettisoned)
+            {
                 jettisonInfo.spawnHiddenTransforms = new List<Transform>(jettisonInfo.jettisonTransforms);
+                // A shroud the part starts without is never carried off.
+                jettisonInfo.carrierAttachIndex = -1;
+                jettisonInfo.carriedTransforms = null;
+                jettisonInfo.carriedShroudNames = null;
+            }
             int jettisonHidden = GhostPlaybackLogic.ApplyJettisonSpawnBaseline(jettisonInfo);
             if (jettisonHidden > 0)
             {
@@ -1388,6 +1400,11 @@ namespace Parsek
                         : "(stock flight-start rule: empty bottom node or hide override)"),
                     5.0);
             }
+
+            // A carried-shroud donor build (BuildInheritedCarriedShrouds) needs only the
+            // meshes and the jettison transforms; no FX, animation or module infos.
+            if (meshesAndJettisonOnly)
+                return added;
 
             // Detect engine parts and clone FX particle systems
             // selectedVariantGameObjects is null when no variant rules exist or when
