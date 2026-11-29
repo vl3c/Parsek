@@ -18,6 +18,20 @@ namespace Parsek.TestCommands
         Alarm,
         /// <summary>Stock's autosave loop run once while the drone exists (9.2, 13 #23).</summary>
         Autosave,
+        /// <summary>The flight map ghost marker menu opened by a left click on a ghost's marker.</summary>
+        MarkerMenu,
+        /// <summary>The open ghost marker menu's Watch entry pressed.</summary>
+        MarkerWatch,
+    }
+
+    /// <summary>What a pending <c>op=markermenu</c> does on this poll.</summary>
+    internal enum MarkerMenuCompletion
+    {
+        KeepWaiting,
+        Opened,
+        MapClosed,
+        NotDrawn,
+        NotOpened,
     }
 
     /// <summary>What a pending FarWatch step does on this poll.</summary>
@@ -42,7 +56,16 @@ namespace Parsek.TestCommands
     /// alarm, on the active ship <c>dt</c> seconds ahead, so a start reads the return point of
     /// 8.5; autosave (a watch must run) restarts stock's own autosave loop with a short
     /// interval until persistent.sfs is written, then stops it again as the watch keeps it
-    /// (9.2, 13 #23). FLIGHT, TWO-PHASE for start, stop and autosave
+    /// (9.2, 13 #23). <c>op=markermenu (index | tree | rec)</c> opens the flight map ghost marker
+    /// menu (todo MAP-MARKER-GHOST-MENU) by one left click on the ghost's marker the next time the
+    /// map draws it, through the marker's own click handler (the menu's open decision and open
+    /// path; only the pointer hit test is left out); map view must be open, and it answers once
+    /// the menu stands for that ghost (<c>marker-not-drawn</c> when the marker never draws within
+    /// <see cref="MarkerMenuBudgetSeconds"/>). <c>op=markerwatch</c> presses the open menu's Watch
+    /// entry through the live button's own callback, refused when the entry is greyed
+    /// (<c>marker-entry-refused:&lt;reason&gt;</c>); it answers at once, a near watch entered or
+    /// a far start begun, so a far start is read with <c>op=status</c>.
+    /// FLIGHT, TWO-PHASE for start, stop, markermenu and autosave
     /// stop (120 s): start answers OK once the watch reaches Following, stop once it is back
     /// to Idle; status answers at once (with the return point and the warp limit). Follow moves
     /// the drone with the ghost at any body (step 4), starting the far watch directly on a
@@ -105,6 +128,17 @@ namespace Parsek.TestCommands
         internal const string AlarmAddFailedReason = "alarm-add-failed";
         internal const string NoAutosaveReason = "no-autosave";
         internal const string AutosaveNotWrittenReason = "autosave-not-written";
+        internal const string MapClosedReason = "map-closed";
+        internal const string MarkerArgUnreadReason = "marker-arg-unread";
+        internal const string MarkerNotDrawnReason = "marker-not-drawn";
+        internal const string MarkerMenuNotOpenedReason = "marker-menu-not-opened";
+        internal const string MarkerMenuNotOpenReason = "marker-menu-not-open";
+        internal const string MarkerEntryMissingReason = "marker-entry-missing";
+        internal const string MarkerEntryRefusedReasonPrefix = "marker-entry-refused:";
+        internal const string NoMarkerHostReason = "no-map-markers";
+
+        /// <summary>How long <c>op=markermenu</c> waits for the ghost's marker to draw (real seconds).</summary>
+        internal const double MarkerMenuBudgetSeconds = 10.0;
 
         /// <summary>Upper bound on <c>dt</c> (a day of game time): a setup node or alarm is minutes ahead.</summary>
         internal const double MaxDtSeconds = 21600.0;
@@ -114,7 +148,7 @@ namespace Parsek.TestCommands
         internal const double AutosaveBudgetSeconds = 60.0;
 
         internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt" };
-        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave" };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch" };
         internal static readonly string[] ModeValues = { "follow", "hold" };
         internal static readonly string[] ViaValues = { "seam", "map", "recordings", "timeline", "missions" };
 
@@ -165,7 +199,22 @@ namespace Parsek.TestCommands
                 case "node": args.Op = FarWatchOp.Node; break;
                 case "alarm": args.Op = FarWatchOp.Alarm; break;
                 case "autosave": args.Op = FarWatchOp.Autosave; break;
+                case "markermenu": args.Op = FarWatchOp.MarkerMenu; break;
+                case "markerwatch": args.Op = FarWatchOp.MarkerWatch; break;
                 default: return OpInvalidReason;
+            }
+            if (args.Op == FarWatchOp.MarkerMenu || args.Op == FarWatchOp.MarkerWatch)
+            {
+                // The menu is the player's click: no mode, via or dt applies, and the press
+                // acts on the menu that stands, so it names no target.
+                if (!string.IsNullOrEmpty(mode) || !string.IsNullOrEmpty(via) || !string.IsNullOrEmpty(dt))
+                    return MarkerArgUnreadReason;
+                if (args.Op == FarWatchOp.MarkerWatch)
+                {
+                    return string.IsNullOrEmpty(index) && string.IsNullOrEmpty(tree) && string.IsNullOrEmpty(rec)
+                        ? null
+                        : MarkerArgUnreadReason;
+                }
             }
             if (args.Op == FarWatchOp.Node || args.Op == FarWatchOp.Alarm)
             {
@@ -194,7 +243,7 @@ namespace Parsek.TestCommands
                 return ViaMapNeedsFollowReason;
             if (args.ViaButton != null && !args.Follow)
                 return ViaButtonNeedsFollowReason;
-            if (args.Op != FarWatchOp.Start)
+            if (args.Op != FarWatchOp.Start && args.Op != FarWatchOp.MarkerMenu)
                 return null;
             bool hasIndex = !string.IsNullOrEmpty(index);
             bool hasTree = !string.IsNullOrEmpty(tree);
@@ -260,6 +309,51 @@ namespace Parsek.TestCommands
             if (enabled && label == "Watch")
                 return null;
             return MapEntryRefusedReasonPrefix + (string.IsNullOrEmpty(reason) ? (label ?? "(none)") : reason);
+        }
+
+        /// <summary>
+        /// What a pending <c>op=markermenu</c> concludes: OK once the menu stands for the target
+        /// ghost; ERROR when the map closed, when the armed click ran and opened no menu for it,
+        /// or when the marker never drew within the budget; else wait.
+        /// </summary>
+        internal static MarkerMenuCompletion DecideMarkerMenuCompletion(bool mapOpen, bool clickArmed,
+            bool menuOpenForTarget, double elapsed, double budget)
+        {
+            if (menuOpenForTarget)
+                return MarkerMenuCompletion.Opened;
+            if (!mapOpen)
+                return MarkerMenuCompletion.MapClosed;
+            if (!clickArmed)
+                return MarkerMenuCompletion.NotOpened;
+            if (elapsed >= budget)
+                return MarkerMenuCompletion.NotDrawn;
+            return MarkerMenuCompletion.KeepWaiting;
+        }
+
+        /// <summary>
+        /// The marker menu Watch entry's refusal, or null when the press may go ahead: a greyed
+        /// entry cannot be pressed (its reason, or its label when it shows none).
+        /// </summary>
+        internal static string MarkerEntryRefusal(bool enabled, string label, string reason)
+        {
+            if (enabled)
+                return null;
+            return MarkerEntryRefusedReasonPrefix + (string.IsNullOrEmpty(reason) ? (label ?? "(none)") : reason);
+        }
+
+        /// <summary>The marker menu's payload: which ghost it stands for and what its Watch entry reads.</summary>
+        internal static List<KeyValuePair<string, string>> BuildMarkerMenuPayload(int index, string recordingId,
+            string ghostName, string label, bool enabled, string reason)
+        {
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("index", index.ToString(CultureInfo.InvariantCulture)),
+                new KeyValuePair<string, string>("recId", string.IsNullOrEmpty(recordingId) ? "none" : recordingId),
+                new KeyValuePair<string, string>("ghost", string.IsNullOrEmpty(ghostName) ? "none" : ghostName),
+                new KeyValuePair<string, string>("label", string.IsNullOrEmpty(label) ? "none" : label),
+                new KeyValuePair<string, string>("enabled", enabled ? "true" : "false"),
+                new KeyValuePair<string, string>("reason", string.IsNullOrEmpty(reason) ? "none" : reason),
+            };
         }
 
         /// <summary>

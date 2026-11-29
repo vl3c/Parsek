@@ -5849,6 +5849,54 @@ admission, payload) and `PartParitySweepCompletion` (poll decision, ERROR vocabu
 `ParsekTestCommandAddon.PartParitySweep.cs`; mirrored by `PartParitySweepSourceSyncTests`
 (`validate_part_parity_sweep_step` pre-launch).
 
+#### FarWatch op=markermenu / op=markerwatch (additive; the flight map ghost marker menu)
+
+**Why.** A ghost with no map ProtoVessel is drawn in the flight map as a Parsek marker, and a
+left click on it opens `ParsekFlightGhostMarkerMenu` with one Watch entry (todo
+MAP-MARKER-GHOST-MENU). A lane proves that menu only when the seam reaches it the way a click
+does: through the marker's own click handler and the menu button's own callback, never by
+calling `HandleWatchRequest` itself. The rest of the `FarWatch` verb (`start` / `stop` /
+`status` / `cycle` / `node` / `alarm` / `autosave`) is in `design-far-watch.md` 17.4.
+
+**Grammar.** `cmd=FarWatch op=markermenu (index=<n> | tree=<id|handle> | rec=<recording id>)`
+(exactly one target; the start path's resolver) and `cmd=FarWatch op=markerwatch` (no args).
+`mode=`, `via=` and `dt=` on either op, and any target on `markerwatch`, are REJECTED
+`marker-arg-unread`; a missing or doubled target is `target-missing` / `target-ambiguous`, a
+bad index `index-invalid` (pure `TestCommandFarWatch.TryParseArgs`, mirrored by hlib's
+`validate_far_watch_step` and `FarWatchSourceSyncTests.test_the_marker_menu_ops`).
+
+**`op=markermenu` (two-phase, `MarkerMenuBudgetSeconds` = 10 s).** REJECTED
+`no-map-markers` (no `ParsekFlight.MapMarkers`) or `map-closed` (`MapView.MapIsEnabled`
+false). Otherwise it logs `farwatch marker menu requested index= recId= tree= open=` and arms
+one click on that committed index (`[MapMarker] Ghost marker seam click armed: rec=`). The
+click runs inside `DrawMapMarkerAt`, after `MapMarkerRenderer.DrawMarkerAtScreen` and before
+the drawing scope resets, on the marker's next Repaint pass only
+(`ParsekFlightMapMarkers.ShouldRunSeamGhostMarkerClick`): it calls the cached marker click
+handler with a left-click `MarkerClickContext`, so `ShouldOpenGhostMarkerMenu` decides and
+`OpenGhostMarkerMenu` opens, exactly as for a player; only the pointer hit test is skipped
+(`[MapMarker] Ghost marker seam click: rec= key= label='' screen=(x,y) handled=`). The poll
+(`TestCommandFarWatch.DecideMarkerMenuCompletion`) answers OK as soon as the menu stands for
+the index, with payload `index recId ghost label enabled reason` read off the live entry
+(its label function, `OptionInteractableCondition`, its tooltip reason; logged `farwatch
+marker menu opened index= recId= ghost='' label= enabled= reason= elapsed=`). ERROR
+`map-closed` (the map closed under the wait), `marker-menu-not-opened` (the click ran and no
+menu stands for the ghost: the handler declined) or `marker-not-drawn` (no marker for that
+index drew within 10 s); each disarms the click (`Ghost marker seam click disarmed: rec=
+reason=`) and logs `farwatch marker menu error reason= index= open= elapsed=`.
+
+**`op=markerwatch` (single-phase).** REJECTED `marker-menu-not-open` (no menu stands),
+`marker-entry-missing` (no button to press), or `marker-entry-refused:<reason or label>` when
+the entry is greyed (`TestCommandFarWatch.MarkerEntryRefusal`: the hover reason, else the
+label, else `(none)`). An enabled entry is logged `farwatch marker entry index= recId= label=
+enabled= reason=` and pressed through `DialogGUIButton.OptionSelected` (the menu's press
+body, `[MapMarker] Ghost marker menu Watch pressed: ... action=`, then stock's dismiss on
+select). A near watch is entered inside the press and a far start begun (read it with
+`op=status`); OK `farwatch marker watch pressed index= label= watched=<before>-><after>
+farState= menuOpen=`, payload the open payload plus `watchedBefore watchedAfter state`.
+Pure halves in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.cs`, xUnit
+`FlightGhostMarkerMenuSeamTests` (it also source-gates the click's place in the draw scope
+and that the seam never opens the menu or watches by itself). Lane `FW-21-marker-menu-watch`.
+
 ### Addon lifecycle
 
 `ParsekTestCommandAddon` mirrors `TestRunnerShortcut`: `[KSPAddon(KSPAddon.Startup.Instantly, true)]`

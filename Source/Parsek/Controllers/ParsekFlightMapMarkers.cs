@@ -1219,6 +1219,7 @@ namespace Parsek
             MapMarkerRenderer.DrawMarkerAtScreen(
                 new Vector2(screenPos.x, screenPos.y), markerKey, label, color, vtype,
                 GhostMarkerClickHandlerFor(recordingIndex));
+            TryRunSeamGhostMarkerClick(markerKey, label, new Vector2(screenPos.x, screenPos.y), recordingIndex);
             drawingMarkerRecordingIndex = -1;
             drawingMarkerRecordingId = null;
         }

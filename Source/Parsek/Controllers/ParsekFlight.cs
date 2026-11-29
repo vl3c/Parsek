@@ -971,6 +971,9 @@ namespace Parsek
         private static ToolbarControl toolbarControl;
         private ParsekUI ui;
         private ParsekFlightMapMarkers mapMarkers;
+        /// <summary>The flight map markers (null before Start); the seam's ghost marker menu
+        /// ops (<c>FarWatch op=markermenu|markerwatch</c>) reach the menu through it.</summary>
+        internal ParsekFlightMapMarkers MapMarkers => mapMarkers;
 
         // Ghost playback engine + policy (T25 extraction)
         internal GhostPlaybackEngine engine;

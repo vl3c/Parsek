@@ -1,0 +1,122 @@
+schema = 1
+id = "FW-21-marker-menu-watch"
+# =====================================================================================
+# THE FLIGHT MAP GHOST MARKER MENU: A LEFT CLICK ON A PLAIN GHOST'S MARKER OPENS THE MENU,
+# ITS WATCH ENTRY STARTS THE WATCH, AND THE SAME ENTRY (NOW "Stop Watching") ENDS IT.
+#
+# AUTHORED 2026-11-29 (branch `far-watch-marker-menu`, todo MAP-MARKER-GHOST-MENU, seam ops
+# `FarWatch op=markermenu` / `op=markerwatch`, design-autotest-command-seam.md). NEVER FLOWN:
+# every token below is read from the code, none from a flight.
+#
+# HOST AND GEOMETRY: WL-1's / FW-9's, verbatim. `refly-a-recorded`, the Jumping Flea on the
+# pad (pid 2905720181) and the Kerbal X ascent tree 47cea2fe7d9e4e9eb6a729a7e280cc41 looped.
+# Ten seconds after the loop relaunch the ghost climbs out of the pad area in the
+# atmosphere: a plain ghost with no map ProtoVessel, so the flight map draws it as a Parsek
+# marker (the only kind of ghost the marker menu opens on), and it is close to the ship, so
+# the Watch entry is plain `Watch` and starts a NEAR watch (FW-9 enters watch at +5 s).
+#
+# WHAT IT PROVES:
+#   1. `op=markermenu` opens the menu through the marker's own click handler: the click is
+#      armed, runs on the marker's next Repaint draw inside its drawing scope, is handled
+#      (`handled=True`, so ShouldOpenGhostMarkerMenu said yes), and the menu stands for the
+#      ghost with the Start action and the plain, enabled `Watch` entry, no greyed reason.
+#   2. `op=markerwatch` presses that entry through the live button's callback: the menu's
+#      press line names action=Start, GhostMapWatchHelper starts the watch via "marker menu",
+#      watch mode is entered for the recording, and the watched index moves -1 -> N.
+#   3. Re-opened while watching, the same entry reads `Stop Watching` (action Stop), and its
+#      press stops the watch (the helper's stop line, watch mode exited, N -> -1).
+#
+# NOT COVERED: a far watch from the marker menu (the ghost is near; FW-5 covers the far
+# start through the ProtoVessel menu's entry), a greyed entry, a real pointer hit test (the
+# seam skips only that), the menu's dismissals.
+#
+# OPEN QUESTION FOR THE FIRST FLIGHT: whether the map keeps drawing the watched ghost's
+# marker during the near watch (step 3 needs it); `marker-not-drawn` on the second
+# markermenu would answer no.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-9's prefix on its committed host, no new flight.
+#   2 no idle waits: one explicit-UT WarpToUT; the menu op waits on the marker (10 s cap).
+#   3 minimal dwells: none.
+#   4/5 not applicable (no burn, no coast mission).
+#   6 fail fast: retry "none"; every marker op refuses at once or within its 10 s cap.
+#   7 no count window (the lane reads no recording count).
+#   8 tier: operator until measured.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Flight map ghost marker menu on FW-9's host refly-a-recorded: in map view a left click on the looped Kerbal X ascent ghost's marker (seam op=markermenu, through the marker's own click handler) opens the menu with an enabled Watch, pressing it (op=markerwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. Never flown."
+instanceProfile = "stock-minimal"
+tags = ["FW-21", "far-watch", "watch-mode", "map-view", "loop-playback", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+10}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The click on the ghost's marker: answers once the menu stands for the ghost.
+  { cmd = "FarWatch", args = { op = "markermenu", tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "mm", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
+  # Reopened while watching: the same entry now reads Stop Watching and ends the watch.
+  { cmd = "FarWatch", args = { op = "markermenu", index = "${mm.index}" }, expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  # 1. The open: armed, run on the marker draw through its own handler, the menu for the ghost.
+  "\\[MapMarker\\] Ghost marker seam click armed: rec=[0-9]+",
+  "\\[MapMarker\\] Ghost marker seam click: rec=[0-9]+ key=\\S+ label='[^']+' screen=\\([0-9-]+,[0-9-]+\\) handled=True",
+  "\\[MapMarker\\] Ghost marker menu opened: ghost='[^']+' rec=[0-9]+ recId=\\S+ key=\\S+ watch=Start label='Watch'",
+  "farwatch marker menu opened index=[0-9]+ recId=\\S+ ghost='[^']+' label=Watch enabled=True reason=\\(none\\) ",
+  # 2. The press: the live entry, the menu's own press body, the near watch entered.
+  "farwatch marker entry index=[0-9]+ recId=\\S+ label=Watch enabled=True reason=\\(none\\)",
+  "\\[MapMarker\\] Ghost marker menu Watch pressed: ghost='[^']+' rec=[0-9]+ recId=\\S+ action=Start",
+  "\\[CameraFollow\\] Entering watch mode for recording #[0-9]+ ",
+  "\\[GhostMap\\] Ghost '[^']+' watch started via marker menu \\(recIndex=[0-9]+\\)",
+  "farwatch marker watch pressed index=([0-9]+) label=Watch watched=-1->\\1 farState=Idle ",
+  # 3. Reopened while watching: Stop Watching, and its press ends the watch.
+  "\\[MapMarker\\] Ghost marker menu opened: ghost='[^']+' rec=[0-9]+ recId=\\S+ key=\\S+ watch=Stop label='Stop Watching'",
+  "\\[MapMarker\\] Ghost marker menu Watch pressed: ghost='[^']+' rec=[0-9]+ recId=\\S+ action=Stop",
+  "\\[CameraFollow\\] Exiting watch mode for recording #[0-9]+ ",
+  "\\[GhostMap\\] Ghost '[^']+' watch stopped via marker menu \\(recIndex=[0-9]+\\)",
+  "farwatch marker watch pressed index=([0-9]+) label=Stop Watching watched=\\1->-1 ",
+]
+forbidden = [
+  "Ghost marker menu closed: reason=",
+  "Ghost marker seam click disarmed:",
+  "farwatch rejected reason=",
+  "farwatch marker menu error reason=",
+  "far watch starting via marker menu",
+  "watch refused via marker menu",
+  "did not enter watch mode",
+  "\\[Parsek\\]\\[ERROR\\]\\[(MapMarker|GhostMap|CameraFollow)\\]",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -44,6 +44,9 @@ namespace Parsek
 
         internal bool IsOpen => popup != null;
 
+        /// <summary>The standing popup, or null: the seam reads and presses its own buttons.</summary>
+        internal PopupDialog Dialog => popup;
+
         /// <summary>Spawns <paramref name="dialog"/> at the cursor and arms the outside-click window.</summary>
         internal void Show(MultiOptionDialog dialog)
         {

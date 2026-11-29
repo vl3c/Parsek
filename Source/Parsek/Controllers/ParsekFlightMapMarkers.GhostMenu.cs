@@ -55,6 +55,88 @@ namespace Parsek
         private string menuGhostName;
         private int menuMarkerLastDrawnFrame;
 
+        // The automation seam's left click (FarWatch op=markermenu, armed only through the
+        // PARSEK_TEST_COMMANDS seam): the committed index whose next drawn marker takes one
+        // left click through the marker's own click handler, or -1.
+        private int seamMarkerClickRecordingIndex = -1;
+
+        /// <summary>True while a seam click waits for its marker to draw.</summary>
+        internal bool IsSeamGhostMarkerClickArmed => seamMarkerClickRecordingIndex >= 0;
+
+        /// <summary>The open menu's committed index, or -1 when no menu is open.</summary>
+        internal int GhostMarkerMenuRecordingIndex => ghostMarkerMenu.IsOpen ? menuRecordingIndex : -1;
+
+        internal string GhostMarkerMenuRecordingId => ghostMarkerMenu.IsOpen ? menuRecordingId : null;
+
+        internal string GhostMarkerMenuGhostName => ghostMarkerMenu.IsOpen ? menuGhostName : null;
+
+        /// <summary>The open menu's popup, or null: the seam reads and presses its Watch button.</summary>
+        internal PopupDialog GhostMarkerMenuDialog => ghostMarkerMenu.Dialog;
+
+        /// <summary>
+        /// Arms one seam left click on the next on-screen draw of the marker for
+        /// <paramref name="recordingIndex"/>. The click runs the marker's own click handler
+        /// (<see cref="OnGhostMarkerClicked"/>: the <see cref="ShouldOpenGhostMarkerMenu"/>
+        /// decision, then <see cref="OpenGhostMarkerMenu"/>); only the pointer hit test is
+        /// left out, as the seam has no pointer.
+        /// </summary>
+        internal void ArmSeamGhostMarkerClick(int recordingIndex)
+        {
+            seamMarkerClickRecordingIndex = recordingIndex;
+            ParsekLog.Info(GhostMenuTag, string.Format(CultureInfo.InvariantCulture,
+                "Ghost marker seam click armed: rec={0}", recordingIndex));
+        }
+
+        /// <summary>Drops an armed seam click that never ran; a no-op when none is armed.</summary>
+        internal void DisarmSeamGhostMarkerClick(string reason)
+        {
+            if (seamMarkerClickRecordingIndex < 0)
+                return;
+            ParsekLog.Info(GhostMenuTag, string.Format(CultureInfo.InvariantCulture,
+                "Ghost marker seam click disarmed: rec={0} reason={1}",
+                seamMarkerClickRecordingIndex, reason ?? "(none)"));
+            seamMarkerClickRecordingIndex = -1;
+        }
+
+        /// <summary>
+        /// Pure: does this marker draw take the armed seam click? The marker of the armed
+        /// index, on the Repaint pass only (one click per arm, never on the Layout or mouse
+        /// passes a real press would also reach).
+        /// </summary>
+        internal static bool ShouldRunSeamGhostMarkerClick(int armedRecordingIndex, int recordingIndex, EventType type)
+        {
+            return armedRecordingIndex >= 0
+                && recordingIndex == armedRecordingIndex
+                && type == EventType.Repaint;
+        }
+
+        internal static string FormatSeamGhostMarkerClickLine(
+            int recordingIndex, string markerKey, string label, float screenX, float screenY, bool handled)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Ghost marker seam click: rec={0} key={1} label='{2}' screen=({3:F0},{4:F0}) handled={5}",
+                recordingIndex, markerKey ?? "(null)", label ?? "(null)", screenX, screenY, handled);
+        }
+
+        /// <summary>
+        /// Called by <c>DrawMapMarkerAt</c> while it draws a marker on screen, inside the
+        /// drawing-marker scope the click handler reads: runs an armed seam click through the
+        /// same cached handler the renderer hands a real left press.
+        /// </summary>
+        private void TryRunSeamGhostMarkerClick(string markerKey, string label, Vector2 screenPos, int recordingIndex)
+        {
+            Event current = Event.current;
+            if (current == null
+                || !ShouldRunSeamGhostMarkerClick(seamMarkerClickRecordingIndex, recordingIndex, current.type))
+                return;
+            seamMarkerClickRecordingIndex = -1;
+            MapMarkerRenderer.MarkerClickHandler handler = GhostMarkerClickHandlerFor(recordingIndex);
+            bool handled = handler != null
+                && handler(new MapMarkerRenderer.MarkerClickContext(markerKey, label, 0, screenPos));
+            ParsekLog.Info(GhostMenuTag, FormatSeamGhostMarkerClickLine(
+                recordingIndex, markerKey, label, screenPos.x, screenPos.y, handled));
+        }
+
         /// <summary>
         /// Pure: does a click on this marker open the ghost marker menu? Only a left click on a
         /// marker that stands for a committed recording (the preview ghost passes no index).
