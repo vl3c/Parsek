@@ -60,6 +60,7 @@ namespace Parsek.Tests.Generators
         private List<RouteConnectionWindow> routeConnectionWindows;
         private RouteOriginProof routeOriginProof;
         private List<DeltaVSnapshot> deltaVSnapshots;
+        private List<ScienceDataMove> scienceDataMoves;
 
         // Default rotation for points that don't specify one explicitly
         private float defaultRotX, defaultRotY, defaultRotZ;
@@ -747,6 +748,34 @@ namespace Parsek.Tests.Generators
         /// <summary>Returns the delta-v snapshots (may be null).</summary>
         internal List<DeltaVSnapshot> GetDeltaVSnapshots() => deltaVSnapshots;
 
+        /// <summary>
+        /// Adds one science data move (one end of a move, the science data tracker), kept in
+        /// UT order. Written through the production <c>ScienceDataMoveCodec</c> by
+        /// <see cref="Build"/> and <see cref="BuildV3Metadata"/>; a builder with none writes no
+        /// <c>SCIENCE_DATA</c> node.
+        /// </summary>
+        internal RecordingBuilder AddScienceDataMove(ScienceDataMove move)
+        {
+            ScienceDataMoveList.TryInsertByUT(ref scienceDataMoves, move, int.MaxValue);
+            return this;
+        }
+
+        /// <summary>Adds one move of a part-held subject.</summary>
+        internal RecordingBuilder AddScienceDataMove(double ut, ScienceDataMoveSide side,
+            ScienceDataMoveCause cause, string subjectId, string partName, uint partPid = 100000,
+            string counterpartPartName = null, string holderKerbal = null, string counterpartKerbal = null)
+        {
+            return AddScienceDataMove(new ScienceDataMove
+            {
+                UT = ut, Side = side, Cause = cause, SubjectId = subjectId, PartName = partName,
+                PartPersistentId = partPid, ModuleIndex = 0, HolderKerbal = holderKerbal,
+                CounterpartPartName = counterpartPartName, CounterpartKerbal = counterpartKerbal,
+            });
+        }
+
+        /// <summary>Returns the science data moves (may be null).</summary>
+        internal List<ScienceDataMove> GetScienceDataMoves() => scienceDataMoves;
+
         /// <summary>Returns the connection window list (may be null).</summary>
         internal List<RouteConnectionWindow> GetRouteConnectionWindows() => routeConnectionWindows;
 
@@ -1124,6 +1153,9 @@ namespace Parsek.Tests.Generators
             // Delta-v snapshots (sparse, through the production codec)
             DeltaVSnapshotCodec.Serialize(node, deltaVSnapshots);
 
+            // Science data moves (sparse, through the production codec)
+            ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
+
             return node;
         }
 
@@ -1313,6 +1345,9 @@ namespace Parsek.Tests.Generators
 
             // Delta-v snapshots (sparse, through the production codec)
             DeltaVSnapshotCodec.Serialize(node, deltaVSnapshots);
+
+            // Science data moves (sparse, through the production codec)
+            ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
 
             return node;
         }

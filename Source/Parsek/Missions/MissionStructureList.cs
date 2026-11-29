@@ -20,7 +20,9 @@ namespace Parsek
         Dock       = 3,
         Undock     = 4,
         Eva        = 5,
-        Terminal   = 6
+        Terminal   = 6,
+        PartAction = 7,  // a part the player worked: deployed, retracted, lit, started, stopped
+        Science    = 8   // an experiment run, or science transmitted / recovered
     }
 
     /// <summary>One row of a Log: a single event with its time, location and vessel.</summary>
@@ -79,6 +81,46 @@ namespace Parsek
                 return BodyBiome(rec.StartBodyName, rec.StartBiome);
             }
             return BodyBiome(rec.StartBodyName, null);
+        }
+
+        // An in-flight row (a part action, an experiment, a science payout): the start
+        // context at the recording's start, else the body the recording's own trajectory
+        // was at then (an orbit segment covering the UT, else the last sample at or
+        // before it), else the start body. Never a biome: none is recorded per UT.
+        internal static string AtRecordingTrajectory(Recording rec, double ut)
+        {
+            if (rec == null) return Missing;
+            if (Math.Abs(ut - rec.StartUT) <= MissionStructureListBuilder.StartContextSeconds)
+                return AtRecording(rec, ut);
+            string body = BodyAtUT(rec, ut);
+            return BodyBiome(string.IsNullOrEmpty(body) ? rec.StartBodyName : body, null);
+        }
+
+        internal static string BodyAtUT(Recording rec, double ut)
+        {
+            if (rec == null) return null;
+            List<OrbitSegment> segments = rec.OrbitSegments;
+            if (segments != null)
+            {
+                for (int i = 0; i < segments.Count; i++)
+                {
+                    OrbitSegment seg = segments[i];
+                    if (ut >= seg.startUT && ut <= seg.endUT && !string.IsNullOrEmpty(seg.bodyName))
+                        return seg.bodyName;
+                }
+            }
+            List<TrajectoryPoint> points = rec.Points;
+            if (points == null || points.Count == 0) return null;
+            int lo = 0, hi = points.Count - 1, found = -1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (points[mid].ut <= ut) { found = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            for (int i = found; i >= 0; i--)
+                if (!string.IsNullOrEmpty(points[i].bodyName)) return points[i].bodyName;
+            return null;
         }
 
         // True when the recording captured anything at its start (a BG-born child often
@@ -146,7 +188,7 @@ namespace Parsek
         }
     }
 
-    internal static class MissionStructureListBuilder
+    internal static partial class MissionStructureListBuilder
     {
         // Silences the per-build Verbose summary for callers that rebuild as a pure
         // derivation (mirrors MissionStructureBuilder.SuppressLogging). Defaults to off.
@@ -216,7 +258,8 @@ namespace Parsek
             Func<BranchPoint, string, string> mergePartnerResolver = null,
             ICollection<string> excludedIntervalKeys = null,
             IReadOnlyDictionary<string, string> vesselNames = null,
-            ICollection<string> partnerLegIds = null)
+            ICollection<string> partnerLegIds = null,
+            StructureLogDetail detail = null)
         {
             var steps = new List<StructureStep>();
             if (tree == null || structure == null || structure.LegsById.Count == 0)
@@ -251,6 +294,16 @@ namespace Parsek
             // 6. Terminal: one per controlled leg that ends in a state of its own.
             AddTerminalSteps(steps, ctx);
 
+            // 6b. What the player did to the parts (deploy, lights, engines, chutes, ...),
+            //     the experiments run, and the science the vessel sent home or brought back.
+            AddPartActionSteps(steps, ctx, detail);
+            AddScienceCreditSteps(steps, ctx, detail);
+
+            // 6c. Where the science data went (taken, stored, sent, lost, ...) and what is
+            //     still aboard at the end of a flight that was not recovered.
+            AddScienceDataMoveSteps(steps, ctx, detail);
+            AddDataAboardSteps(steps, ctx, detail);
+
             // 7. The mission's include set: rows of intervals it excludes are not its story.
             steps = DropExcludedSteps(steps, structure, excludedIntervalKeys, out int excludedRows);
 
@@ -268,6 +321,12 @@ namespace Parsek
                     $"undock={CountKind(steps, StructureStepKind.Undock)} " +
                     $"eva={CountKind(steps, StructureStepKind.Eva)} " +
                     $"terminal={CountKind(steps, StructureStepKind.Terminal)} " +
+                    $"partAction={CountKind(steps, StructureStepKind.PartAction)} " +
+                    $"science={CountKind(steps, StructureStepKind.Science)} " +
+                    $"actions: shown={ctx.ActionEvents} redundant={ctx.SkippedRedundantActions} " +
+                    $"closeOut={ctx.SkippedCloseOutActions} engineGaps={ctx.MergedEngineGaps} engineBlips={ctx.MergedEngineBlips} " +
+                    $"credits={ctx.ScienceCredits} " +
+                    $"dataMoves={ctx.DataMoves} dataTwins={ctx.SkippedDataMoveTwins} dataAboard={ctx.DataAboardRows} " +
                     $"partEvents: seeds={ctx.SkippedSeeds} debris={ctx.SkippedDebris} " +
                     $"dockCoupling={ctx.SkippedDockCoupling} duplicates={ctx.SkippedDuplicates} " +
                     $"absorbed={ctx.AbsorbedCount} loose={loose.Count} " +
@@ -397,6 +456,15 @@ namespace Parsek
             internal int SkippedMergedEnds;
             internal int SkippedContinuedEnds;
             internal int OwnSideRows;
+            internal int ActionEvents;
+            internal int SkippedRedundantActions;
+            internal int SkippedCloseOutActions;
+            internal int ScienceCredits;
+            internal int MergedEngineGaps;
+            internal int MergedEngineBlips;
+            internal int DataMoves;
+            internal int SkippedDataMoveTwins;
+            internal int DataAboardRows;
 
             internal BuildContext(RecordingTree tree, MissionStructure structure,
                 Func<string, string> partTitleResolver,
@@ -1461,13 +1529,26 @@ namespace Parsek
             return n;
         }
 
+        // At one UT: launch, the stage, the joins and splits, what the player then did to
+        // the parts, the science, and the ending last.
+        internal static int SortRank(StructureStepKind kind)
+        {
+            switch (kind)
+            {
+                case StructureStepKind.PartAction: return 6;
+                case StructureStepKind.Science: return 7;
+                case StructureStepKind.Terminal: return 8;
+                default: return (int)kind;
+            }
+        }
+
         // Total, deterministic ordering: UT, then kind, then vessel, then label, then
         // recording, then PID. NaN UTs (none on the mission path) sort last.
         private static int CompareStep(StructureStep a, StructureStep b)
         {
             int c = a.UT.CompareTo(b.UT);
             if (c != 0) return c;
-            c = ((int)a.Kind).CompareTo((int)b.Kind);
+            c = SortRank(a.Kind).CompareTo(SortRank(b.Kind));
             if (c != 0) return c;
             c = string.CompareOrdinal(a.VesselName ?? "", b.VesselName ?? "");
             if (c != 0) return c;

@@ -760,6 +760,10 @@ namespace Parsek
         // Background recorder for tree mode (null when not in tree mode)
         internal BackgroundRecorder backgroundRecorder;
 
+        // Where the loaded tree vessels keep their science data; writes each change of what a
+        // vessel or kerbal holds onto its tree recording for the vessel Log (ScienceHoldingsTracker).
+        internal ScienceHoldingsTracker scienceHoldings;
+
         // #267: reentrancy guard for RestoreActiveTreeFromPending / ForVesselSwitch.
         // Set at coroutine entry, cleared in finally. Guards OnVesselSwitchComplete,
         // OnVesselWillDestroy, and FinalizeTreeOnSceneChange from mutating activeTree /
@@ -1240,6 +1244,8 @@ namespace Parsek
             GameEvents.onGameUnpause.Add(OnGameUnpause);
             Camera.onPreCull += OnCameraPreCull;
             StartCoroutine(PostPhysicsPoseCaptureLoop());
+            scienceHoldings = new ScienceHoldingsTracker();
+            scienceHoldings.Subscribe();
 
             CaptureFreshRolloutVesselPidIfApplicable();
 
@@ -1388,6 +1394,10 @@ namespace Parsek
             }
 
             PostSwitchAutoRecorder.HandleDeferredAutoRecordEva();
+
+            // Science data changes of the loaded tree vessels (about 1 Hz; skipped above while
+            // a split is being processed, so the vessel -> recording map is settled).
+            scienceHoldings?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
 
             HandleInput();
 
@@ -1579,6 +1589,7 @@ namespace Parsek
             ParsekLog.Info("Flight", "OnDestroy: cleaning up ParsekFlight");
             Camera.onPreCull -= OnCameraPreCull;
             GhostRenderTrace.ExpectedAttitudeSource = null;
+            scienceHoldings?.Unsubscribe();
             // First, before anything below can throw: a dead instance left on these static
             // events would run ahead of the next scene's ParsekFlight and abort its reindex.
             RecordingStore.CommittedRecordingRemoving -= OnCommittedRecordingRemoving;

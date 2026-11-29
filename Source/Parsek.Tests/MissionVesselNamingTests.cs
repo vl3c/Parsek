@@ -128,7 +128,8 @@ namespace Parsek.Tests
                 "End: Orbiting | Kerbin orbit | Kerbal X Probe",
             };
             Assert.DoesNotContain(rows, r => r.Contains("["));
-            Assert.Equal(expected, rows);
+            Assert.Equal(expected, StructureListBdockFixtureTests.Structural(steps)
+                .Select(s => s.Label + " | " + s.Location + " | " + s.VesselName).ToArray());
         }
 
         [Fact]

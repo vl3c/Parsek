@@ -24,8 +24,9 @@ namespace Parsek
             GameEvents.onPartUndock.Add(OnBackgroundPartUndock);
             GameEvents.onPartDeCouple.Add(OnBackgroundPartDeCouple);
             GameEvents.onStageSeparation.Add(OnBackgroundStageSeparation);
+            GameEvents.OnExperimentDeployed.Add(OnBackgroundExperimentDeployed);
             partEventsSubscribed = true;
-            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple and onStageSeparation for background vessels");
+            ParsekLog.Verbose("BgRecorder", "Subscribed to onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed for background vessels");
         }
 
         internal void UnsubscribePartEvents()
@@ -36,11 +37,12 @@ namespace Parsek
             GameEvents.onPartUndock.Remove(OnBackgroundPartUndock);
             GameEvents.onPartDeCouple.Remove(OnBackgroundPartDeCouple);
             GameEvents.onStageSeparation.Remove(OnBackgroundStageSeparation);
+            GameEvents.OnExperimentDeployed.Remove(OnBackgroundExperimentDeployed);
             decoupleFireWatch.Clear();
             partEventsSubscribed = false;
             pendingBackgroundUndockPartPid = 0;
             pendingBackgroundUndockUT = double.NaN;
-            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple and onStageSeparation");
+            ParsekLog.Verbose("BgRecorder", "Unsubscribed from onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple, onStageSeparation and OnExperimentDeployed");
         }
 
         /// <summary>
@@ -98,6 +100,32 @@ namespace Parsek
                 $"pid={p.persistentId} vesselPid={vesselPid}");
             RefreshFinalizationCacheForVessel(p.vessel, recordingId, FinalizationCacheOwner.BackgroundLoaded,
                 "background_part_die", force: true);
+        }
+
+        /// <summary>
+        /// An experiment run on a part of a background vessel of the tree: a kerbal on EVA
+        /// (the active vessel) running the lander's goo pod from outside. The run is the
+        /// lander's, so it goes onto the lander's recording, the way its other part events do.
+        /// </summary>
+        internal void OnBackgroundExperimentDeployed(ScienceData data)
+        {
+            if (tree == null || data == null) return;
+            Part p = FlightGlobals.FindPartByID(data.container);
+            if (p?.vessel == null) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(p.vessel.persistentId)) return;
+            uint vesselPid = p.vessel.persistentId;
+            if (!tree.BackgroundMap.TryGetValue(vesselPid, out string recordingId)) return;
+            if (IsBackgroundRecordingDestroyed(recordingId)) return;
+            if (!tree.Recordings.TryGetValue(recordingId, out Recording treeRec)) return;
+
+            PartEvent pe = FlightRecorder.BuildScienceExperimentRunEventForPart(p, data.subjectID);
+            treeRec.PartEvents.Add(pe);
+            treeRec.MarkFilesDirty();
+            ParsekLog.Info("BgRecorder",
+                $"Part event on background vessel: ScienceExperimentRun '{pe.partName}' " +
+                $"pid={p.persistentId} midx={pe.moduleIndex} situation={(int)pe.value} " +
+                $"vesselPid={vesselPid} rec={recordingId} subject='{data.subjectID}' " +
+                $"ut={pe.ut.ToString("F2", CultureInfo.InvariantCulture)}");
         }
 
         /// <summary>

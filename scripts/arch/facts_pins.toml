@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 374
+bound = 375
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -283,6 +283,7 @@ keys = [
     "Parsek.MilestoneStore::get_IsHeldFromNewerVersion()",
     "Parsek.MissionGroupLink::IsMissionRootGroup(string)",
     "Parsek.MissionPeriodicity::NextJointNearCoincidenceUT(float64,float64,float64,System.Collections.Generic.IReadOnlyList`1<float64>,System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64&,bool&)",
+    "Parsek.MissionStructureListBuilder::SubjectSituationText(string)",
     "Parsek.OrbitSeedResolver::TryFindLatestCoastTrajectoryFrame(Parsek.IPlaybackTrajectory,string,Parsek.TrajectoryPoint&)",
     "Parsek.PannotationsSidecarBinary::TryRead(string,Parsek.PannotationsSidecarProbe,System.Collections.Generic.List`1<System.Collections.Generic.KeyValuePair`2<int32,Parsek.Rendering.SmoothingSpline>>&,System.Collections.Generic.List`1<System.Collections.Generic.KeyValuePair`2<int32,Parsek.Rendering.AnchorCandidate[]>>&,string&)",
     "Parsek.ParachuteDescentLiveReader::AccumulateChuteDrag(Parsek.ParachuteCanopyState,float64,float64,float64&,float64&)",
@@ -499,12 +500,14 @@ keys = [
     "Parsek.RecordThresholdBook::Credit",
     "Parsek.RecordingOptimizer::BuildTransientStateSeeds",
     "Parsek.RecordingOptimizer::CanAutoMerge",
+    "Parsek.RecordingOptimizer::MergeInto",
     "Parsek.RecordingOptimizer::TrimBoringTailInternal",
     "Parsek.RecordingsTableUI::DrawGroupTree",
     "Parsek.RecordingsTableUI::DrawRecordingBlock",
     "Parsek.RecordingsTableUI::DrawRecordingRow",
     "Parsek.Rendering.RenderSessionState::RebuildFromMarker",
     "Parsek.RouteProofCapture::TryBindStartDockedOriginAtUndock",
+    "Parsek.ScienceHoldings::Diff",
     "Parsek.StockPoolReference::Measure",
     "Parsek.SupersedeCommit::AppendRelations",
     "Parsek.SupersedeCommit::BuildRetireSet",

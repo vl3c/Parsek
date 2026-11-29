@@ -1,0 +1,88 @@
+schema = 1
+id = "RCS-1-ghost-rcs-quiet-landing"
+# Todo GHOST-RCS-PUFFS-BELOW-DEADBAND (2026-11-29). The owner watched the Mun landing
+# ghost of mun-landing-recorded puff RCS from every nozzle for the whole descent. That
+# recording is older than the recorder fix (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION):
+# the pod (mk1-3pod, pid 10668187, 8 nozzles) holds 0.013 from recording UT 21773.3 to
+# 23121.3 with no RCSStopped, and 0.023 / 0.017 between its landing bursts. Those values
+# sit inside the recorder's 0.05 throttle deadband, so they cannot tell faint firing from
+# silence, and the ghost now draws them dark.
+#
+# Shape: WL-2's setup (the landed real Kerbal X is the active vessel at the landing site,
+# the looped tree), jumped to relaunch + 23031 (WL-2's jump, about 60 s before its
+# measured touchdown) and played at 1x to relaunch + 23110. Recording UT = loop UT -
+# relaunch + at most 35.5 (the far-watch Mun lane's jump to relaunch + 21600 spawned the
+# ghost at recording UT 21635.5), so the play covers recording UT about 23067 to 23145:
+#   - at spawn the ghost replays its events to the jump UT, so the 0.013 hold is applied
+#     (and gated) at once;
+#   - recording UT 23121.3-23121.6: 0.067 / 0.124 / 0.073, drawn (the positive control);
+#   - 23121.9: 0.023, gated; 23127.7: 0.073, drawn; 23128.3: 0.017, gated;
+#   - 23137.4-23138.8: the last bursts before the recording ends landed, drawn.
+# The gate's log line is rate-limited per recorded value, so each sub-deadband value
+# logs once.
+tier = "nightly"
+description = "Ghost RCS puffs only where the recording proves firing: the looped Mun landing ghost of mun-landing-recorded draws its sub-deadband RCS readings (0.013 / 0.023 / 0.017) dark and its landing bursts lit."
+instanceProfile = "stock-minimal"
+tags = ["ghost-fx", "rcs", "loop-playback", "landing", "mun", "screenshots"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+23031}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23036}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rcs-1-quiet-descent" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23110}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "rcs-1-after-bursts" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied:",
+  "startloopplayback initiated:",
+  "enterwatchmode initiated:",
+  # The 0.013 hold, applied by the spawn catch-up.
+  "RCS below recorder deadband, no puffs: pid=10668187 midx=0 nozzles=8/8 recorded=0\\.013",
+  # The two quiet gaps between the landing bursts, crossed at 1x.
+  "RCS below recorder deadband, no puffs: pid=10668187 midx=0 nozzles=8/8 recorded=0\\.023",
+  "RCS below recorder deadband, no puffs: pid=10668187 midx=0 nozzles=8/8 recorded=0\\.017",
+  # Positive control: a landing burst above the deadband still lights the pod.
+  "RCS FX power: pid=10668187 midx=0 recorded=0\\.(06[0-9]|07[0-9]|12[0-9]|36[0-9]|25[0-9])",
+  "capturescreenshot ok label=rcs-1-quiet-descent bytes=",
+  "capturescreenshot ok label=rcs-1-after-bursts bytes=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A sub-deadband reading drawn (the pre-fix build logs these from the spawn catch-up
+  # and the gaps; the line is rate-limited, so this is a mutation canary, not the proof).
+  "RCS FX power: pid=10668187 midx=0 recorded=0\\.0[0-4][0-9]",
+  "timejump refused reason=backward-jump",
+  "capturescreenshot rejected reason=",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
