@@ -673,6 +673,40 @@ namespace Parsek.Tests
             Assert.Equal(ProfileBurnKind.Return, Burns(plan).Single().BurnKind);
         }
 
+        // catches: the orbit phase an SOI exit opens starting on the previous body's hyperbola
+        // (a Mun flyby's "Kerbin orbit: Ap -, Pe 2,160 km then 15,396 x 521 km", 2026-11-28
+        // playtest): the coast that ends at the boundary is the Mun's, not the phase's.
+        [Fact]
+        public void SoiExitOrbitPhase_StartsOnItsOwnBodysOrbit()
+        {
+            Recording flyby = new ProfilePiece("fbo")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1025).Engine(999, 1024)
+                .Cp(1025, 5000, "Kerbin", MunTransferSma, MunTransferEcc)
+                .Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Cp(9000, 20000, "Kerbin", 5000000, 0.85)
+                .Ends(TerminalState.Orbiting, "Kerbin", 5000000, 0.85, 20000).Build();
+            PhasePlan plan = Analyze(flyby);
+            ProfilePhase last = plan.Phases.Last();
+            Assert.True(last.Kind == ProfilePhaseKind.Orbit, Trace(plan));
+            Assert.Equal("Kerbin", last.Body);
+            Assert.Equal("Kerbin", last.FirstOrbit.Body);
+            Assert.True(last.FirstOrbit.HasElements, Trace(plan));
+            Assert.Equal(5000000, last.FirstOrbit.Elements.semiMajorAxis, 0);
+
+            Recording sx = new ProfilePiece("sx2").StartsOn("Mun")
+                .Cp(0, 1000, "Mun", 300000, 0.01)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Mun", 100000, 100000).Engine(999, 1009)
+                .Cp(1010, 5000, "Mun", -900000, 1.3)
+                .Cp(5000, 20000, "Kerbin", 9000000, 0.2)
+                .Ends(TerminalState.Orbiting, "Kerbin", 9000000, 0.2, 20000).Build();
+            PhasePlan back = Analyze(sx);
+            Assert.Equal("Kerbin", back.Phases[2].FirstOrbit.Body);
+            // The transfer keeps its cross-body ends: the Mun departure orbit, then Kerbin's.
+            Assert.Equal("Mun", back.Phases[1].FirstOrbit.Body);
+            Assert.Equal("Kerbin", back.Phases[1].LastOrbit.Body);
+        }
+
         // catches: an airless descent: the burn that drops Pe below the surface starts a
         // Descent, the landing burn in the low band is named, touchdown ends it.
         [Fact]
