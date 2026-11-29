@@ -444,6 +444,60 @@ namespace Parsek.Tests
             Assert.False(w.HasForwardRange);
         }
 
+        // BEFORE DATA START (todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY): a recording the clock has
+        // not reached (a P1 re-recording starting at 60949 while the clock reads 58165) has no ghost,
+        // so no run may draw - the gap-before fallback would otherwise paint its first legs and arcs.
+        [Fact]
+        public void ComputeForwardWindow_BeforeDataStart_NoRun()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Mun", 60949.4, 60950.2, ecc: 0.3, sma: 308627.0),
+            };
+            var mu = Mu(("Mun", 6.5138398e10));
+
+            var w = ForwardRenderWindow.ComputeForwardWindow(
+                segs, currentUT: 58165.5, mu, dataEndUT: 60969.2, dataStartUT: 60949.4);
+            Assert.Equal(-1, w.CurrentIndex);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.BeforeDataStart, w.Reason);
+            Assert.False(w.HasForwardRange);
+        }
+
+        // Inside the 1 s slack, at the start, and without the guard (NaN) the leading-edge gap-before
+        // case is unchanged: the ghost riding its first leg before the first conic keeps its run.
+        [Theory]
+        [InlineData(99.5)]
+        [InlineData(100.0)]
+        [InlineData(double.NaN)]
+        public void ComputeForwardWindow_AtOrAfterDataStart_LeadingGapRunUnchanged(double dataStartUT)
+        {
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 150, 400, ecc: 0.4, sma: 720000.0),
+            };
+            var mu = Mu(("Kerbin", KerbinMu));
+
+            var w = ForwardRenderWindow.ComputeForwardWindow(
+                segs, currentUT: 100.0, mu, dataEndUT: 500.0, dataStartUT: dataStartUT);
+            Assert.Equal(0, w.CurrentIndex);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.EndOfData, w.Reason);
+            Assert.True(w.HasForwardRange);
+        }
+
+        // The chain-run caller passes the chain's data start (min member StartUT), so the guard is live.
+        [Fact]
+        public void ForwardWindowCall_PassesTheChainDataStart()
+        {
+            string path = LocatePolylineRendererSource();
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            int callIdx = prepared.IndexOf(
+                "ForwardRenderWindow.ComputeForwardWindow(", StringComparison.Ordinal);
+            Assert.True(callIdx >= 0);
+            string call = prepared.Substring(callIdx, prepared.IndexOf(';', callIdx) - callIdx);
+            Assert.Contains("chainDataStartUT", call);
+            Assert.Contains("chainDataStartUT = member.rec.StartUT", prepared);
+        }
+
         // Empty / null effective list → no window, currentUT returned.
         [Fact]
         public void ComputeForwardStopUT_EmptyListReturnsCurrentUT()

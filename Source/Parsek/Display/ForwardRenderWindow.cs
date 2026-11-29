@@ -120,6 +120,11 @@ namespace Parsek
             BodyChange,
             /// <summary>Walked to the end of the segment data with no earlier stop.</summary>
             EndOfData,
+            /// <summary>
+            /// The icon UT is before the recorded data starts: the recording (or chain) has not begun,
+            /// its ghost does not exist yet, so nothing of it is drawn.
+            /// </summary>
+            BeforeDataStart,
         }
 
         /// <summary>
@@ -203,7 +208,8 @@ namespace Parsek
             IReadOnlyList<OrbitSegment> effectiveSegments,
             double currentUT,
             Func<string, double> muByBody,
-            double dataEndUT = double.NegativeInfinity)
+            double dataEndUT = double.NegativeInfinity,
+            double dataStartUT = double.NaN)
         {
             var window = new ForwardWindow
             {
@@ -220,6 +226,23 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited(Tag, "empty",
                     string.Format(CultureInfo.InvariantCulture,
                         "No effective segments at UT={0:F1} — no render run", currentUT));
+                return window;
+            }
+
+            // 0. BEFORE THE DATA: a recording (or chain) the clock has not reached yet has no ghost, so
+            //    no part of its path may draw. Without this guard step 1's gap-before fallback treats a
+            //    head before the first sample as "just before the first conic" and paints the whole
+            //    first run of a future recording (its first non-orbital legs and arcs) with no icon on
+            //    it. The 1 s slack mirrors the dataEndUT guard. Callers that do not pass dataStartUT
+            //    (default NaN) keep the old behaviour.
+            if (!double.IsNaN(dataStartUT) && currentUT < dataStartUT - 1.0)
+            {
+                window.Reason = ForwardStopReason.BeforeDataStart;
+                ParsekLog.VerboseRateLimited(Tag, "beforestart",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Head UT={0:F1} is before the recorded data start {1:F1} - no render run " +
+                        "(recording not started, no ghost yet)",
+                        currentUT, dataStartUT));
                 return window;
             }
 
