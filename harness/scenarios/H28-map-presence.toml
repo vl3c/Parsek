@@ -148,10 +148,11 @@ count = { min = 274, max = 274 }
 #  - total=5 is ATTRIBUTE-EXACT: 5 [InGameTest(Category = "MapPresence")]
 #    declarations (2 AnyScene + 3 FLIGHT). Kept in sync by
 #    CommittedBatchTallySourceSyncTests. MOVED 4 -> 5 on 2026-11-29 by DERIVATION,
-#    NOT YET FLOWN: GhostMapVesselSituation_RaisesNoSituationChangeEvents (todo
+#    then FLOWN: GhostMapVesselSituation_RaisesNoSituationChangeEvents (todo
 #    GHOST-MAP-VESSEL-SITUATION-EVENTS) builds the same synthetic same-body ghost
 #    as the targeting cell, so it is derived to execute and pass: passed 2 -> 3,
-#    skipped stays 2. A first flight that disagrees is measured, not re-derived.
+#    skipped stays 2. Flight-confirmed 2026-11-29_1347 and _1358 (PASS attempt 1
+#    both, total=5 passed=3 failed=0 skipped=2).
 #    MOVED 5 -> 4 on 2026-09-26 by DERIVATION,
 #    not by a flight: AntennaSpecsProduceRelayPower (one of the three measured
 #    skips below) was deleted together with the dead Recording.AntennaSpecs field
