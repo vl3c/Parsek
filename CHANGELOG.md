@@ -77,6 +77,8 @@ Not released yet.
 
 ### Added
 
+- **A vessel's Log lists what you did to its parts**: deploys, gear, bays, lights, chutes, engine
+  burns, experiments run (new flights) and the science each flight sent home.
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 
 ## 1.0.3
