@@ -55,7 +55,7 @@ tier = "operator"
 # is an explicit-UT `WarpToUT` at 1x. LAB-8's flight_efficiency read showed EvaExit / EvaBoard
 # complete in under 0.2 s, so the waits after them are 8 s (the EVA branch is created a frame
 # after the exit) and 10 s (the board's Arrived end may wait up to 5 s for the merged
-# recording), not LAB-8's 28-30 s; 10 s after the Collect All covers a rerunnable experiment's
+# recording), not LAB-8's 28-30 s; 10 s after the crew report covers a rerunnable experiment's
 # late dump.
 # (3) no rails warp. (4) no burns. (5) no coast. (6) fail fast - a refused or no-op press fails
 # its step at once (`partaction rejected` / `partaction error` are forbidden too); retry `once`.
