@@ -291,6 +291,108 @@ namespace Parsek.InGameTests
             }
         }
 
+        /// <summary>
+        /// A recorded RCS power at or below the recorder's throttle deadband draws no puffs: the
+        /// value cannot tell faint firing from silence, and recordings made before the recorder
+        /// wrote RCSStopped for quiet thrusters hold one for as long as RCS stays switched on (todo
+        /// GHOST-RCS-PUFFS-BELOW-DEADBAND). The same module lights again at a real power.
+        /// </summary>
+        [InGameTest(Category = "PlaybackFidelity", Scene = GameScenes.FLIGHT,
+            Description = "RCS power below the recorder deadband draws no puffs; a real power lights them")]
+        public void RcsPowerBelowDeadbandDrawsNoPuffs()
+        {
+            GhostBuildResult build = null;
+            try
+            {
+                RcsGhostInfo rcs = null;
+                GhostPlaybackState state = null;
+                string usedPart = null;
+
+                foreach (string partName in CandidateRcsParts())
+                {
+                    build = BuildGhost(partName, "parsektest-rcs-deadband", out state);
+                    if (build != null && state?.rcsInfos != null)
+                    {
+                        foreach (var kv in state.rcsInfos)
+                            if (kv.Value != null
+                                && (kv.Value.particleSystems.Count > 0 || kv.Value.kspEmitters.Count > 0))
+                            {
+                                rcs = kv.Value;
+                                break;
+                            }
+                        if (rcs != null) { usedPart = partName; break; }
+                    }
+                    DestroyBuild(ref build);
+                }
+
+                if (rcs == null)
+                {
+                    InGameAssert.Skip(
+                        "no loaded RCS part produced a ghost with RCS particle systems or emitters; " +
+                        "needs a stock RCS part whose running EFFECTS group clones into the ghost");
+                    return;
+                }
+
+                var evt = new PartEvent
+                {
+                    partPersistentId = rcs.partPersistentId,
+                    moduleIndex = rcs.moduleIndex,
+                    eventType = PartEventType.RCSThrottle,
+                };
+
+                GhostPlaybackLogic.SetRcsEmission(state, evt, 0.5f);
+                bool litAtHalf = AnyRcsEmitting(rcs);
+                InGameAssert.IsTrue(litAtHalf,
+                    "fixture is vacuous: '" + usedPart + "' does not emit at recorded power 0.5, so " +
+                    "'dark below the deadband' could not fail");
+
+                // 0.02 on the module's active nozzles: the recorded mean is scaled back by the
+                // share of nozzles the part variant leaves active.
+                int recordedNozzles = Mathf.Max(1, rcs.recordedNozzles);
+                int activeNozzles = rcs.activeNozzles > 0 && rcs.activeNozzles < recordedNozzles
+                    ? rcs.activeNozzles : recordedNozzles;
+                float faint = 0.02f * activeNozzles / recordedNozzles;
+                GhostPlaybackLogic.SetRcsEmission(state, evt, faint);
+                bool litFaint = AnyRcsEmitting(rcs);
+                float faintPower = rcs.currentPower;
+
+                GhostPlaybackLogic.SetRcsEmission(state, evt, 0.5f);
+                bool litAgain = AnyRcsEmitting(rcs);
+
+                InGameAssert.IsFalse(litFaint,
+                    "'" + usedPart + "' still emits at recorded power " + faint.ToString("R") +
+                    " (nozzles " + activeNozzles + "/" + recordedNozzles + "), at or below the " +
+                    "recorder deadband " + GhostEngineFxPower.RcsRecorderThrottleDeadband.ToString("R"));
+                InGameAssert.ApproxEqual(0f, faintPower, 0.0001f,
+                    "a module drawn dark below the deadband must keep power 0, so a restore after " +
+                    "an FX suppression leaves it dark");
+                InGameAssert.IsTrue(litAgain,
+                    "'" + usedPart + "' did not light again at recorded power 0.5 after the dark spell");
+
+                ParsekLog.Info("TestRunner",
+                    "PlaybackFidelity RCS deadband: part='" + usedPart + "' nozzles=" + activeNozzles +
+                    "/" + recordedNozzles + " faint=" + faint.ToString("R") + " litAtHalf=" + litAtHalf +
+                    " litFaint=" + litFaint + " litAgain=" + litAgain);
+            }
+            finally
+            {
+                DestroyBuild(ref build);
+            }
+        }
+
+        private static bool AnyRcsEmitting(RcsGhostInfo info)
+        {
+            for (int i = 0; i < info.particleSystems.Count; i++)
+                if (info.particleSystems[i] != null && info.particleSystems[i].isPlaying) return true;
+            for (int i = 0; i < info.kspEmitters.Count; i++)
+            {
+                KspEmitterRef r = info.kspEmitters[i];
+                if (r.emitter != null && r.emitField != null
+                    && r.emitField.GetValue(r.emitter) is bool on && on) return true;
+            }
+            return false;
+        }
+
         // ──────────────────────────────────────────────────────────────────────
         //  S2 — deployable interpolation
         // ──────────────────────────────────────────────────────────────────────
