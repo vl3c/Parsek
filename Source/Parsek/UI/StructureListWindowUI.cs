@@ -450,10 +450,6 @@ namespace Parsek
         private static Mission FindMission(string id)
             => string.IsNullOrEmpty(id) ? null : MissionStore.FindById(id);
 
-        // Internal part name -> the player-facing part title. Part names in recordings are
-        // already the runtime dot-form; the replace keeps a cfg-form name resolving too.
-        // Called once per distinct name per build (the builder caches), never per frame;
-        // the Route History names a held row's stored part through it too.
         // The committed recordings and the ledger: a science payout booked after the
         // recordings were committed (a later recovery) moves only the second.
         private static int LogInputsVersion()
@@ -492,6 +488,10 @@ namespace Parsek
                 : null;
         }
 
+        // Internal part name -> the player-facing part title. Part names in recordings are
+        // already the runtime dot-form; the replace keeps a cfg-form name resolving too.
+        // Called once per distinct name per build (the builder caches), never per frame;
+        // the Route History names a held row's stored part through it too.
         internal static string ResolvePartTitle(string partName)
         {
             if (string.IsNullOrEmpty(partName)) return null;
