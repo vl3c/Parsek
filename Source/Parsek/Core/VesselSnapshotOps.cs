@@ -815,6 +815,26 @@ namespace Parsek
             return count;
         }
 
+        /// <summary>
+        /// Carries regenerated part flightIDs (<paramref name="uidMap"/>: old -> new) into the
+        /// <c>container</c> value of every <c>ScienceData</c> node a part module saves (stock
+        /// <c>ScienceData.Save</c> writes the holding part's <c>flightID</c> there, and
+        /// <c>ModuleDataTransmitter.ReturnDataToContainer</c> looks the part up by it: with a
+        /// stale value an aborted transmission of a spawned vessel's data finds no part and the
+        /// data is lost). A value the map does not hold is left alone. Returns the values
+        /// rewritten. Pure.
+        /// </summary>
+        internal static int RemapScienceDataContainerUids(ConfigNode spawnNode, Dictionary<uint, uint> uidMap)
+        {
+            if (spawnNode == null || uidMap == null || uidMap.Count == 0) return 0;
+            int count = 0;
+            foreach (ConfigNode partNode in spawnNode.GetNodes("PART"))
+                foreach (ConfigNode moduleNode in partNode.GetNodes("MODULE"))
+                    foreach (ConfigNode dataNode in moduleNode.GetNodes("ScienceData"))
+                        RemapPidValue(dataNode, "container", uidMap, ref count);
+            return count;
+        }
+
         private static void RemapPidValue(ConfigNode node, string key,
             Dictionary<uint, uint> pidMap, ref int count)
         {
