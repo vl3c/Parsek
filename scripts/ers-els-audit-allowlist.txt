@@ -202,6 +202,9 @@ Source/Parsek/Controllers/ParsekKSC.Playback.cs
 # the ghostStates dict it walks is keyed by CommittedRecordings index ([ERS-exempt] at the
 # read), so markers must be looked up in that same index space.
 Source/Parsek/Controllers/ParsekFlightMapMarkers.cs
+# Its GhostMenu partial (the flight map ghost marker menu) checks that the committed slot the
+# menu was opened on still holds its recording: the Watch press is keyed by that same index.
+Source/Parsek/Controllers/ParsekFlightMapMarkers.GhostMenu.cs
 Source/Parsek/UI/RecordingsTableUI.cs
 # RecordingsTableUI's partial-class split (scripts/refactor/split_recordingstableui.py):
 # the raw reads RecordingsTableUI.cs held now also sit in these three partials, same

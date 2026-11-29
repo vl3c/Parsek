@@ -1413,6 +1413,8 @@ namespace Parsek
 
             // Ghost icon popup: check for outside clicks (runs after UI event processing)
             Patches.GhostIconClickPatch.CheckOutsideClick();
+            // Flight map ghost marker menu: map closed, Escape, pause, ghost gone, outside press.
+            mapMarkers?.TickGhostMarkerMenu();
 
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate);
 
@@ -1720,6 +1722,7 @@ namespace Parsek
         void OnSceneChangeRequested(GameScenes scene)
         {
             sceneChangeInProgress = true;
+            mapMarkers?.DismissGhostMarkerMenu("scene-change");
 
             // Phase 7 (design doc §13.2, §18 Phase 7): clear the per-scene
             // terrain-height bucket cache. Terrain is regenerated each session

@@ -54,9 +54,9 @@ namespace Parsek
         private readonly List<double> ghostCommNetClaimScratch = new List<double>();
         private readonly List<KeyValuePair<double, double>> ghostCommNetCarrierScratch =
             new List<KeyValuePair<double, double>>();
-        private PopupDialog currentGhostPopup;
+        private readonly GhostMarkerPopup ghostPopup =
+            new GhostMarkerPopup(Tag, "Tracking Station ghost popup");
         private string currentGhostPopupKey;
-        private int ghostPopupOpenFrame;
         private MapObject atmosphericFocusTarget;
         private string atmosphericFocusRecordingId;
         private int atmosphericFocusCachedIndex = -1;
@@ -687,9 +687,9 @@ namespace Parsek
                 EventTypeName = etype.ToString()
             };
             bool pointerOverGhostPopup =
-                IsAtmosphericMarkerClickEvent(etype)
-                && IsMouseOverCurrentGhostPopup();
-            if (ShouldBlockAtmosphericMarkerClickForGhostPopup(
+                GhostMarkerPopup.IsMarkerClickEvent(etype)
+                && ghostPopup.IsMouseOver();
+            if (GhostMarkerPopup.ShouldBlockMarkerClick(
                     etype,
                     pointerOverGhostPopup))
             {
@@ -1049,20 +1049,6 @@ namespace Parsek
                 return false;
 
             return true;
-        }
-
-        internal static bool IsAtmosphericMarkerClickEvent(EventType eventType)
-        {
-            return eventType == EventType.MouseDown
-                || eventType == EventType.MouseUp;
-        }
-
-        internal static bool ShouldBlockAtmosphericMarkerClickForGhostPopup(
-            EventType eventType,
-            bool pointerOverGhostPopup)
-        {
-            return pointerOverGhostPopup
-                && IsAtmosphericMarkerClickEvent(eventType);
         }
 
         /// <summary>
@@ -1549,7 +1535,7 @@ namespace Parsek
             }
 
             string key = BuildGhostPopupKey(selection, currentUT);
-            if (currentGhostPopup == null || currentGhostPopupKey != key)
+            if (!ghostPopup.IsOpen || currentGhostPopupKey != key)
             {
                 DismissCurrentGhostPopup("opening-new-ghost-popup");
                 OpenSelectedGhostPopup(selection, key);
@@ -1626,7 +1612,7 @@ namespace Parsek
                         Planetarium.GetUniversalTime()),
                     () =>
                     {
-                        currentGhostPopup = null;
+                        ghostPopup.ForgetDismissedByButton();
                         currentGhostPopupKey = null;
                         MaterializeSelectedGhost(selection, Planetarium.GetUniversalTime());
                     },
@@ -1637,21 +1623,15 @@ namespace Parsek
                     (DialogGUIBase[])null)
             };
 
-            currentGhostPopup = PopupDialog.SpawnPopupDialog(
-                Vector2.zero,
-                Vector2.zero,
+            ghostPopup.Show(
                 new MultiOptionDialog(
                     "ParsekTrackingStationGhostMenu",
                     BuildGhostPopupText(selection, currentUT),
                     "Ghost",
                     HighLogic.UISkin,
                     GhostPopupWidth,
-                    options),
-                persistAcrossScenes: false,
-                skin: HighLogic.UISkin);
+                    options));
             currentGhostPopupKey = key;
-            ghostPopupOpenFrame = Time.frameCount;
-            PositionPopupAtCursor(currentGhostPopup);
             ParsekLog.Verbose(Tag,
                 string.Format(
                     CultureInfo.InvariantCulture,
@@ -1664,10 +1644,8 @@ namespace Parsek
 
         private void DismissCurrentGhostPopup(string reason, bool clearSelection = false)
         {
-            if (currentGhostPopup != null)
+            if (ghostPopup.Dismiss())
             {
-                currentGhostPopup.Dismiss();
-                currentGhostPopup = null;
                 ParsekLog.Verbose(Tag,
                     "Tracking Station ghost popup dismissed: reason=" + (reason ?? "(none)"));
             }
@@ -1677,122 +1655,18 @@ namespace Parsek
                 GhostTrackingStationSelection.ClearSelectedGhost(reason);
         }
 
-        // Frames to ignore after the popup opens before an outside press can
-        // dismiss it. The opening click's press fires the frame before the
-        // popup exists, so this is belt-and-suspenders against event-order
-        // edge cases.
-        private const int GhostPopupOutsideClickArmFrames = 5;
-
         private void CheckGhostPopupOutsideClick()
         {
-            if (currentGhostPopup == null)
-                return;
-
-            // Dismiss on a fresh outside PRESS, not a release. Releasing the
-            // very click that opened the popup used to close it: the popup
-            // anchors just below the cursor, so the cursor sits at/above its
-            // top edge (outside the rect), and the opening click's release was
-            // treated as an outside click. That is why the menu only stayed
-            // visible while the button was held down. A press starts a new
-            // interaction, so the opening click no longer closes the menu it
-            // just opened.
-            int framesSinceOpen = Time.frameCount - ghostPopupOpenFrame;
-            bool freshClick = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1);
-            bool mouseOverPopup = IsMouseOverCurrentGhostPopup();
-
-            if (framesSinceOpen >= GhostPopupOutsideClickArmFrames
-                && freshClick
-                && mouseOverPopup)
+            switch (ghostPopup.PollOutsideClick())
             {
-                ParsekLog.Verbose(Tag,
-                    "Tracking Station ghost popup click ignored: inside-popup");
-                return;
+                case GhostMarkerPopup.OutsideClickResult.InsideIgnored:
+                    ParsekLog.Verbose(Tag,
+                        "Tracking Station ghost popup click ignored: inside-popup");
+                    return;
+                case GhostMarkerPopup.OutsideClickResult.Dismiss:
+                    DismissCurrentGhostPopup("outside-click", clearSelection: true);
+                    return;
             }
-
-            if (!ShouldDismissGhostPopupOnOutsideClick(
-                    framesSinceOpen, freshClick, mouseOverPopup))
-                return;
-
-            DismissCurrentGhostPopup("outside-click", clearSelection: true);
-        }
-
-        /// <summary>
-        /// Pure: should an open ghost popup be dismissed this frame? Dismiss
-        /// only on a fresh outside press once the arm window has elapsed, so
-        /// neither the press nor the release of the click that opened the popup
-        /// can close it. Extracted so the decision is unit-testable without a
-        /// Unity Input context — callers pass the frame delta, whether a mouse
-        /// button went down this frame, and whether the cursor is over the popup.
-        /// </summary>
-        internal static bool ShouldDismissGhostPopupOnOutsideClick(
-            int framesSinceOpen, bool freshClickThisFrame, bool mouseOverPopup)
-        {
-            if (framesSinceOpen < GhostPopupOutsideClickArmFrames)
-                return false;
-            if (!freshClickThisFrame)
-                return false;
-            if (mouseOverPopup)
-                return false;
-            return true;
-        }
-
-        private bool IsMouseOverCurrentGhostPopup()
-        {
-            if (currentGhostPopup == null)
-                return false;
-
-            RectTransform rt = currentGhostPopup.GetComponent<RectTransform>();
-            Vector3 mouse = Input.mousePosition;
-            return IsScreenPointInsideRect(rt, new Vector2(mouse.x, mouse.y));
-        }
-
-        private static bool IsScreenPointInsideRect(
-            RectTransform rectTransform,
-            Vector2 screenPoint)
-        {
-            if ((object)rectTransform == null)
-                return false;
-
-            Canvas canvas = rectTransform.GetComponentInParent<Canvas>();
-            Camera camera = null;
-            if ((object)canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-                camera = canvas.worldCamera;
-
-            return RectTransformUtility.RectangleContainsScreenPoint(
-                rectTransform,
-                screenPoint,
-                camera);
-        }
-
-        private static void PositionPopupAtCursor(PopupDialog popup)
-        {
-            if (popup == null)
-                return;
-
-            popup.SetDraggable(false);
-            RectTransform rt = popup.GetComponent<RectTransform>();
-            if (rt == null)
-                return;
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
-            RectTransform canvasRect = MapViewCanvasUtil.MapViewCanvasRect;
-            if (canvasRect == null)
-                return;
-
-            Vector3 uiPos = CanvasUtil.ScreenToUISpacePos(
-                Input.mousePosition,
-                canvasRect,
-                out bool _);
-            uiPos = CanvasUtil.AnchorOffset(uiPos, rt, Vector2.down);
-            rt.localPosition = uiPos;
-            ParsekLog.Verbose(Tag,
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Tracking Station ghost popup positioned: screen=({0:F0},{1:F0}) canvas=({2:F0},{3:F0})",
-                    Input.mousePosition.x,
-                    Input.mousePosition.y,
-                    uiPos.x,
-                    uiPos.y));
         }
 
         private static TrackingStationGhostActionState FindAction(
@@ -1815,7 +1689,7 @@ namespace Parsek
             TrackingStationGhostSelectionInfo selection,
             double currentUT)
         {
-            string vesselName = FormatGhostPopupVesselName(selection.VesselName);
+            string vesselName = GhostMarkerPopup.FormatVesselName(selection.VesselName);
             string recordingStatus = BuildGhostPopupRecordingStatus(selection, currentUT);
             string endState = selection.TerminalState.HasValue
                 ? selection.TerminalState.Value.ToString()
@@ -1827,19 +1701,6 @@ namespace Parsek
                 vesselName,
                 recordingStatus,
                 endState);
-        }
-
-        internal static string FormatGhostPopupVesselName(string vesselName)
-        {
-            string name = string.IsNullOrEmpty(vesselName)
-                ? "(ghost)"
-                : vesselName.Trim();
-            const string stockGhostPrefix = "Ghost:";
-
-            while (name.StartsWith(stockGhostPrefix, System.StringComparison.OrdinalIgnoreCase))
-                name = name.Substring(stockGhostPrefix.Length).TrimStart();
-
-            return string.IsNullOrEmpty(name) ? "(ghost)" : name;
         }
 
         internal static string BuildMaterializeButtonLabel(

@@ -96,6 +96,8 @@ Not released yet.
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
   double-click puts it back. Its default spot no longer covers the time warp dial.
+- **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
+  without a stock map icon. (MAP-MARKER-GHOST-MENU)
 
 ## 1.0.3
 
