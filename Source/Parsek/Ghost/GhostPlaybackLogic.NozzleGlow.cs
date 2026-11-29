@@ -485,12 +485,35 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// <see cref="GhostEngineFxPower.RcsDrawnPower"/> for the event's module, with its nozzle
+        /// counts from the ghost's RCS info (none: the recorded mean is its own).
+        /// </summary>
+        internal static float RcsDrawnPowerFor(GhostPlaybackState state, PartEvent evt, float power)
+        {
+            int recorded = 1, active = 1;
+            if (state?.rcsInfos != null
+                && state.rcsInfos.TryGetValue(
+                    FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex),
+                    out RcsGhostInfo info)
+                && info != null)
+            {
+                recorded = info.recordedNozzles;
+                active = info.activeNozzles;
+            }
+            return GhostEngineFxPower.RcsDrawnPower(power, recorded, active);
+        }
+
         /// <summary>The part-event walk's glow half: every consumed event goes through here.</summary>
         internal static void ApplyNozzleGlowEvent(GhostPlaybackState state, PartEvent evt, bool log = true)
         {
             if (state?.nozzleGlows == null) return;
             if (TryReadGlowPower(evt, out float power, out bool rcs))
+            {
+                // The plume's rule: no glow for an RCS power the deadband cannot tell from silence.
+                if (rcs) power = RcsDrawnPowerFor(state, evt, power);
                 ApplyNozzleGlowPower(state, evt, power, rcs, log);
+            }
         }
 
         /// <summary>

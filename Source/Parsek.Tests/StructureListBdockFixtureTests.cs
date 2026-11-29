@@ -100,6 +100,12 @@ namespace Parsek.Tests
         private static string Row(StructureStep s)
             => s.Label + " | " + s.Location + " | " + s.VesselName;
 
+        // The structural rows (launch, staging, separations, docks, ends): the cells below
+        // were written before the Log listed part actions, which have cells of their own.
+        internal static List<StructureStep> Structural(List<StructureStep> steps)
+            => steps.Where(s => s.Kind != StructureStepKind.PartAction
+                                && s.Kind != StructureStepKind.Science).ToList();
+
         // catches: every noise source the design review traced in this fixture's Log -
         // seeds, debris breakup, per-part staging beside its branch point, the symmetric
         // partner, dock coupling parts, the merged "End x2", and Prelaunch locations.
@@ -124,8 +130,39 @@ namespace Parsek.Tests
                 "End: Orbiting | Kerbin orbit | Kerbal X",
                 "End: Orbiting | Kerbin orbit | Kerbal X Probe",
             };
-            Assert.Equal(expected, steps.Select(Row).ToArray());
-            Assert.All(steps, s => Assert.Null(s.Tooltip));
+            Assert.Equal(expected, Structural(steps).Select(Row).ToArray());
+            Assert.All(Structural(steps), s => Assert.Null(s.Tooltip));
+        }
+
+        // catches: the part actions the docking flight really carries (the probe's dish
+        // deployed, each burn's engine on / off) without the recorder's flicker: the
+        // Mainsail lit and cut 0.04 s apart at 539.23 is no burn.
+        [Fact]
+        public void DockingMission_ActionRows_AreTheRealActions()
+        {
+            List<StructureStep> steps = BuildDockingMissionLog(out _);
+            List<StructureStep> actions = steps.Where(s => s.Kind == StructureStepKind.PartAction).ToList();
+            foreach (StructureStep s in actions)
+                output.WriteLine(s.UT.ToString("F2", CultureInfo.InvariantCulture) + "  " + Row(s));
+
+            Assert.Single(actions, s => s.Label == "Deployed (mediumDishAntenna)" && Math.Abs(s.UT - 571.75) < 0.01);
+            Assert.DoesNotContain(actions, s => Math.Abs(s.UT - 539.25) < 0.1);
+            Assert.All(actions, s => Assert.True(
+                s.Label.StartsWith("Engine on", StringComparison.Ordinal)
+                || s.Label.StartsWith("Engine off", StringComparison.Ordinal)
+                || s.Label.StartsWith("Deployed", StringComparison.Ordinal), s.Label));
+            // Every burn that starts also ends: on and off alternate per engine.
+            foreach (var engine in actions.Where(s => s.Label.StartsWith("Engine", StringComparison.Ordinal))
+                         .GroupBy(s => s.Label.Substring(s.Label.IndexOf('('))))
+            {
+                string last = null;
+                foreach (StructureStep s in engine)
+                {
+                    string head = s.Label.StartsWith("Engine on", StringComparison.Ordinal) ? "on" : "off";
+                    Assert.NotEqual(last, head);
+                    last = head;
+                }
+            }
         }
 
         // catches: the in-game shape of this fixture. On load the optimizer splits the
@@ -177,7 +214,13 @@ namespace Parsek.Tests
                 output.WriteLine(s.UT.ToString("F2", CultureInfo.InvariantCulture) + "  " + Row(s));
 
             Assert.DoesNotContain(steps, s => s.Label.StartsWith("Shroud", StringComparison.Ordinal));
-            Assert.Equal(11, steps.Count);
+            Assert.Equal(11, Structural(steps).Count);
+            // The cut forwards the launch's part state onto the tail; no action repeats.
+            string[] actions = steps.Where(s => s.Kind == StructureStepKind.PartAction)
+                .Select(s => s.UT.ToString("F2", CultureInfo.InvariantCulture) + " " + s.Label).ToArray();
+            string[] unsplit = BuildDockingMissionLog(out _).Where(s => s.Kind == StructureStepKind.PartAction)
+                .Select(s => s.UT.ToString("F2", CultureInfo.InvariantCulture) + " " + s.Label).ToArray();
+            Assert.Equal(unsplit, actions);
             Assert.Contains(steps, s => s.Label == "Decoupled (Kerbal X Probe)");
         }
 
@@ -338,9 +381,14 @@ namespace Parsek.Tests
         [Fact]
         public void DebrisRecordings_ContributeNoRows()
         {
-            List<StructureStep> steps = BuildDockingMissionLog(out _);
-            Assert.DoesNotContain(steps, s => s.Label.Contains("fuelTank") || s.Label.Contains("liquidEngine2"));
+            List<StructureStep> steps = BuildDockingMissionLog(out List<RecordingTree> trees);
+            Assert.DoesNotContain(Structural(steps), s => s.Label.Contains("fuelTank") || s.Label.Contains("liquidEngine2"));
             Assert.DoesNotContain(steps, s => s.VesselName == "Kerbal X Debris");
+            // A debris piece's own engines and parts write no action rows either.
+            RecordingTree tree = trees.Single(t => t.Id == DockingTreeId);
+            var debrisIds = new HashSet<string>(tree.Recordings.Values.Where(r => r.IsDebris).Select(r => r.RecordingId));
+            Assert.NotEmpty(debrisIds);
+            Assert.DoesNotContain(steps, s => s.RecordingId != null && debrisIds.Contains(s.RecordingId));
         }
 
         // catches (c): the stage is the branch point - one row per JointBreak, with the
@@ -438,7 +486,7 @@ namespace Parsek.Tests
                 "End: Orbiting | Kerbin orbit | Kerbal X",
                 "End: Orbiting | Kerbin orbit | Kerbal X Probe",
             };
-            Assert.Equal(expected, steps.Select(Row).ToArray());
+            Assert.Equal(expected, Structural(steps).Select(Row).ToArray());
         }
 
         // catches: GUI-3's mission (interbody-route-recorded, "Duna Supply 1", 38 rows before
@@ -471,7 +519,7 @@ namespace Parsek.Tests
                 "End: Orbiting | Duna orbit | Duna Supply 1",
                 "End: Orbiting | Kerbin orbit | Duna Supply 1 Probe",
             };
-            Assert.Equal(expected, steps.Select(Row).ToArray());
+            Assert.Equal(expected, Structural(steps).Select(Row).ToArray());
         }
 
         private static int CountTrees(string fixture)
@@ -484,7 +532,7 @@ namespace Parsek.Tests
         [Fact]
         public void DockingMission_TimeCells()
         {
-            List<StructureStep> steps = BuildDockingMissionLog(out _);
+            List<StructureStep> steps = Structural(BuildDockingMissionLog(out _));
             string[] cells = StructureTimeFormatter.FormatStepTimes(steps, ut => "DATE");
             Assert.Equal("DATE", cells[0]);
             Assert.Equal("T+0:00:00", cells[1]);   // the clamps, at the launch moment

@@ -168,9 +168,15 @@ namespace Parsek.Tests.SaveRoundTrip
             rec.PreReFlyAnchorTrackSections = back.TrackSections;
         }
 
+        // A filled move is a readable one: Raw holds only a MOVE node this build cannot read,
+        // and its verbatim write-back is pinned by ScienceDataMoveTests'
+        // AMoveWithAFutureCause_SurvivesLoadAndSaveByteEqual.
+        internal static FieldSpec ScienceDataMoveSpec() => new FieldSpec(typeof(ScienceDataMove))
+            .Fill("Raw", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
-            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(),
+            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(),
         };
     }
 
@@ -185,6 +191,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(RecordingManifestCodec))]
     [SaveRoundTripCovers(typeof(RouteProofCodec))]
     [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
+    [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     public class RecordingSaveRoundTripTests : IDisposable

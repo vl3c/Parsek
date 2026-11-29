@@ -161,7 +161,9 @@ count = { min = 0, max = 0 }
 #    `stowedDrift=0 aimed=90 holdDelta=0 gate=open deployFraction=1 aimResolved=True
 #    aim=89.99999 currentAngle=89.99999 hasAimed=True` - no drift while stowed, a real
 #    aim once fully deployed, and a hold once aimed.
-required  = ["BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=PlaybackFidelity scene=FLIGHT"]
+# 2026-11-29: an eighth cell, RcsPowerBelowDeadbandDrawsNoPuffs (todo
+# GHOST-RCS-PUFFS-BELOW-DEADBAND), resolves its RCS part the way cell 2 does.
+required  = ["BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=PlaybackFidelity scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

@@ -21,6 +21,8 @@ Not released yet.
   mission,** such as a Flea pad test. (LAUNCH-SITE-LANDED-START-ROLLOUT-UNCLAIMED)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
+- **Older recordings' ghosts no longer puff RCS nonstop.** Faint readings that can't be told from
+  silence now draw no puffs. (GHOST-RCS-PUFFS-BELOW-DEADBAND)
 - **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
   switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 - **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
@@ -76,9 +78,15 @@ Not released yet.
   speed, Whiplash and Panther nozzles open and close, the Goliath fan spins, Caravel bells glow.
 - **Ghost parts start moving when the real ones did.** Replayed panels, gear, bays, doors and
   ladders opened only once the recorded part had finished. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
+  going back to its part. (SCIENCE-DATA-MOVES)
 
 ### Added
 
+- **A vessel's Log lists what you did to its parts**: deploys, gear, bays, lights, chutes, engine
+  burns, experiments run (new flights) and the science each flight sent home.
+- **The Log says when science data changes hands**: taken by a kerbal, stored, sent, lost or thrown
+  away (new flights), and what is still aboard at the end of a flight. (SCIENCE-DATA-MOVES)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 
 ## 1.0.3
