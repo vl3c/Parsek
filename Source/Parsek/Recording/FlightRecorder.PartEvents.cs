@@ -213,8 +213,8 @@ namespace Parsek
 
         // Stock fires OnExperimentDeployed when an experiment has gathered its data; the
         // ScienceData names the part by flightID. Only a part of the recorded vessel counts:
-        // a kerbal on EVA running a lander's experiment changes the lander, which the active
-        // recorder does not own.
+        // a kerbal on EVA running a lander's experiment changes the lander, whose recording
+        // the background recorder owns and writes (OnBackgroundExperimentDeployed).
         private void OnExperimentDeployed(ScienceData data)
         {
             if (!IsRecording || data == null) return;
@@ -235,20 +235,30 @@ namespace Parsek
                 return;
             }
 
+            PartEvent pe = BuildScienceExperimentRunEventForPart(p, data.subjectID);
+            PartEvents.Add(pe);
+            ParsekLog.Info("Recorder",
+                $"Part event: ScienceExperimentRun '{pe.partName}' pid={p.persistentId} " +
+                $"midx={pe.moduleIndex} experiment={ExperimentIdOfSubject(data.subjectID) ?? "<none>"} " +
+                $"situation={(int)pe.value} subject='{data.subjectID}' " +
+                $"ut={pe.ut.ToString("F2", CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>
+        /// The experiment-run event for a live part: its science module that ran the
+        /// subject's experiment and the situation of the part's own vessel. Shared by the
+        /// active and the background recorder (a kerbal on EVA running a lander's
+        /// experiment writes it onto the lander's recording).
+        /// </summary>
+        internal static PartEvent BuildScienceExperimentRunEventForPart(Part p, string subjectId)
+        {
             var moduleExperimentIds = new List<string>(p.Modules.Count);
             for (int i = 0; i < p.Modules.Count; i++)
                 moduleExperimentIds.Add((p.Modules[i] as ModuleScienceExperiment)?.experimentID);
-            string experimentId = ExperimentIdOfSubject(data.subjectID);
-            int moduleIndex = FindExperimentModuleIndex(moduleExperimentIds, experimentId);
+            int moduleIndex = FindExperimentModuleIndex(moduleExperimentIds, ExperimentIdOfSubject(subjectId));
             int situation = (int)ScienceUtil.GetExperimentSituation(p.vessel);
-            double ut = Planetarium.GetUniversalTime();
-
-            PartEvents.Add(BuildScienceExperimentRunEvent(
-                p.persistentId, p.partInfo?.name, ut, moduleIndex, situation));
-            ParsekLog.Info("Recorder",
-                $"Part event: ScienceExperimentRun '{p.partInfo?.name}' pid={p.persistentId} " +
-                $"midx={moduleIndex} experiment={experimentId ?? "<none>"} situation={situation} " +
-                $"subject='{data.subjectID}' ut={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+            return BuildScienceExperimentRunEvent(
+                p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), moduleIndex, situation);
         }
 
         private void OnPartDie(Part p)
