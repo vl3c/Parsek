@@ -3034,7 +3034,9 @@ namespace Parsek
                 return;
             }
 
-            Vessel ghostVessel = FlightRecorder.FindVesselByPid(ghostPid);
+            // FlightRecorder.FindVesselByPid refuses every ghost vessel by contract, so the
+            // watched ghost is looked up in the ghost map presence's own stores.
+            Vessel ghostVessel = GhostMapPresence.FindGhostMapVesselByPid(ghostPid);
             if (ghostVessel == null)
             {
                 bool hasPlanetariumCamera = PlanetariumCamera.fetch != null;
