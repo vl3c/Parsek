@@ -141,14 +141,17 @@ namespace Parsek.Tests
             Assert.False(TestCommandFarWatchGate(FarWatchState.Following, true, true, true, true, true, 1f));
             Assert.False(TestCommandFarWatchGate(FarWatchState.Following, true, true, false, false, true, 1f));
             Assert.False(TestCommandFarWatchGate(FarWatchState.Following, true, true, false, true, false, 1f));
-            Assert.False(TestCommandFarWatchGate(FarWatchState.Following, true, true, false, true, true, 100f));
+            // Owner ruling 2026-11-29 12:06Z: the watched ghost stays drawn above the ghost-hide
+            // rate, so a drawn ghost is sampled at any warp.
+            Assert.True(TestCommandFarWatchGate(FarWatchState.Following, true, true, false, true, true, 100f));
+            Assert.True(TestCommandFarWatchGate(FarWatchState.Following, true, true, false, true, true, 100000f));
         }
 
         private static bool TestCommandFarWatchGate(FarWatchState state, bool follow, bool written, bool pending,
             bool watchingFollowed, bool rendered, float rate)
         {
             return FarWatchTransitions.ShouldSampleGhostDeviation(state, follow, written, pending, watchingFollowed,
-                rendered, rate, 50f);
+                rendered);
         }
 
         [Fact]

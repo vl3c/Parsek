@@ -49,6 +49,8 @@ namespace Parsek
         Danger,
         ManeuverNode,
         Alarm,
+        /// <summary>A re-check refused the ship for a reason other than its path (8.4).</summary>
+        ShipUnsafe,
     }
 
     /// <summary>A body as the safety check needs it.</summary>
@@ -78,7 +80,10 @@ namespace Parsek
         internal Guid Guid;
         internal string Name;
         internal bool LandedOrSplashed;
+        /// <summary>The surface speed rule 5 reads (<see cref="FarWatchShipSafety.SafetySurfaceSpeed"/>), never stock's raw field.</summary>
         internal double SrfSpeed;
+        /// <summary>Which reading <see cref="SrfSpeed"/> is (active-stock, packed-pinned, own-frame).</summary>
+        internal string SrfSpeedSource;
         internal bool Crewed;
         internal bool Controllable;
         internal bool DockingCaptureActive;
@@ -240,6 +245,7 @@ namespace Parsek
                 if (danger - i.NowUT < RefuseDangerWithinSeconds)
                 {
                     v.Reason = FarWatchRefusal.ReturnTooClose;
+                    v.ReturnCause = FarWatchReturnCause.Danger;
                     return v;
                 }
                 returnUT = danger - DangerLeadSeconds;
@@ -266,6 +272,7 @@ namespace Parsek
             if (returnUT - i.NowUT < MinReturnSeconds)
             {
                 v.Reason = FarWatchRefusal.ReturnTooClose;
+                v.ReturnCause = cause;
                 return v;
             }
             v.Kind = FarWatchVerdictKind.AllowedWithReturn;
@@ -273,6 +280,42 @@ namespace Parsek
             v.ReturnUT = returnUT;
             v.ReturnCause = cause;
             return v;
+        }
+
+        internal const string SrfSpeedActiveStock = "active-stock";
+        internal const string SrfSpeedPackedPinned = "packed-pinned";
+        internal const string SrfSpeedOwnFrame = "own-frame";
+
+        /// <summary>
+        /// The surface speed rule 5 reads for a vessel (8.2). Stock's <c>Vessel.srfSpeed</c> is
+        /// <c>orbit.GetVel() - mainBody.getRFrmVelOrbit(orbit)</c>, and <c>Orbit.GetVel</c>
+        /// subtracts the frame velocity of the ACTIVE vessel's reference body
+        /// (decompiled <c>Orbit.GetVel</c>, <c>Vessel.UpdatePosVel</c>). It is the vessel's surface
+        /// speed only for the active vessel, or for a vessel in the active vessel's SOI. During a
+        /// far watch the active vessel is the drone: with the drone at the Mun, a ship parked on
+        /// Kerbin reads about the Mun's orbital speed. So: the active vessel reads stock's own
+        /// value (the start check, before the drone exists); a packed landed or splashed vessel
+        /// that is not active reads 0, because stock pins it to its latitude, longitude and
+        /// altitude every tick (<c>VesselPrecalculate</c>, <c>railsSetPosRot</c>) and it cannot
+        /// move over the surface; any other vessel reads <paramref name="ownFrameSrfSpeed"/>,
+        /// its orbit velocity relative to its own body minus that body's rotation at its
+        /// position, which no active-vessel frame changes.
+        /// </summary>
+        internal static double SafetySurfaceSpeed(bool isActiveVessel, bool packed, bool landedOrSplashed,
+            double stockSrfSpeed, double ownFrameSrfSpeed, out string source)
+        {
+            if (isActiveVessel)
+            {
+                source = SrfSpeedActiveStock;
+                return stockSrfSpeed;
+            }
+            if (packed && landedOrSplashed)
+            {
+                source = SrfSpeedPackedPinned;
+                return 0.0;
+            }
+            source = SrfSpeedOwnFrame;
+            return ownFrameSrfSpeed;
         }
 
         internal static FarWatchRefusal MapClearToSave(ClearToSaveStatus s)
@@ -343,9 +386,14 @@ namespace Parsek
         }
 
         /// <summary>The section 16.2 admission line (invariant culture; tests read it).</summary>
-        internal static string FormatVerdictLine(FarWatchSafetyVerdict v, FarWatchSafetyPath shipPath, int exposedCount, string trigger)
+        internal static string FormatVerdictLine(FarWatchSafetyVerdict v, FarWatchSafetyPath shipPath, int exposedCount, string trigger,
+            FarWatchSafetyVessel ship = null)
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
+            string shipPart = ship == null ? string.Empty : string.Format(ic, " shipPid={0} landed={1} shipSrfSpeed={2} srfSpeedFrom={3}",
+                ship.Pid, ship.LandedOrSplashed,
+                double.IsNaN(ship.SrfSpeed) || double.IsInfinity(ship.SrfSpeed) ? "nan" : ship.SrfSpeed.ToString("F2", ic),
+                ship.SrfSpeedSource ?? "none");
             return string.Format(ic,
                 "verdict={0} reason={1} path={2} segments={3} dangerUT={4} returnUT={5} returnCause={6} exposed={7} refusedBy={8} spentAllowed={9} trigger={10}",
                 v.Kind, RefusalToken(v.Reason),
@@ -357,7 +405,7 @@ namespace Parsek
                 exposedCount,
                 v.RefusedByPid == 0 ? "none" : v.RefusedByPid.ToString(ic),
                 v.SpentExposedAllowed,
-                string.IsNullOrEmpty(trigger) ? "start" : trigger);
+                string.IsNullOrEmpty(trigger) ? "start" : trigger) + shipPart;
         }
 
         private static double FirstAtOrAfter(List<double> uts, double now)

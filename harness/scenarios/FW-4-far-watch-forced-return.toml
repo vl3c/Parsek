@@ -27,8 +27,8 @@ id = "FW-4-far-watch-forced-return"
 #              danger 22490, return 22190 (danger - 300 s, FarWatchShipSafety). The
 #              coast ghost is about 1,380 km away, on the far side of Kerbin, for the
 #              whole watch (never near the 250 km hand-back).
-#   -> 22230   WarpToUT during the watch (H7), under the limit read at the ghost (the
-#              coast member at 72 - 84 km). At 22190 the return point comes: the watch
+#   -> 22230   WarpToUT during the watch (H7), at any rate it asks for under the
+#              return-point ceiling (owner ruling 2026-11-29; the coast member at 72 - 84 km). At 22190 the return point comes: the watch
 #              stops the warp, hands the ship back (Idle, reason ReturnPoint) and posts
 #              the forced-return message; the leg then runs on as a normal warp. The
 #              capsule is at 90 km at 22230, 260 s above the air.
@@ -101,17 +101,25 @@ required = [
   "SetLoopEnabled: loop ON",
   "MissionLoopUnit: mission='Kerbal X' tree=c05c834cd2754892b4588e7ce9220c3f members=3 .*phaseAnchor=21583\\.96518",
   "exitmapview ok mapOpen=false",
-  "farwatch start index=1 mode=follow tree=",
+  "farwatch start index=1 mode=follow via=seam tree=",
   "\\[FarWatchSafety\\] verdict=AllowedWithReturn reason=None path=\\S+ segments=[0-9]+ dangerUT=22(4[89]|50)[0-9]\\.[0-9] returnUT=22(1[89]|20)[0-9]\\.[0-9] returnCause=Danger ",
   "\\[FarWatch\\] return point set returnUT=22(1[89]|20)[0-9]\\.[0-9] cause=Danger dangerUT=",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
   "farwatch start complete ",
-  "\\[FarWatchWarp\\] warp limit source=ghost rule=stock:",
+  # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
+  # what stock would have allowed there is report-only (stockAtSource=).
+  "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch keeps stock on the rails
+  # ladder while it owns the warp (stock's automatic LOW switch read the drone in an atmosphere).
+  "\\[FarWatchWarp\\] far watch warp mode: drone situation=\\S+ stockMode=HIGH rails=allowed step=(Rails|RestoreRails) ",
   "\\[FarWatch\\] return point reached ut=[0-9.]+ returnUT=[0-9.]+ cause=Danger",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=ReturnPoint ",
   "\\[FarWatch\\] forced-return screen message: Back to .+: its path reaches air or ground soon",
 ]
 forbidden = [
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
+  "rails=restore-refused",
+  "rails warp mode restore threw",
   "phaseAnchor=43133",
   "reason=ShipLost",
   "reason=GhostNearShip",

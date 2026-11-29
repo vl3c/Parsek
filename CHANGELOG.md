@@ -17,8 +17,12 @@ Not released yet.
 
 ### Fixed
 
+- **A launch whose recording starts just after it leaves prelaunch keeps its rollout cost in its
+  mission,** such as a Flea pad test. (LAUNCH-SITE-LANDED-START-ROLLOUT-UNCLAIMED)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
+- **Older recordings' ghosts no longer puff RCS nonstop.** Faint readings that can't be told from
+  silence now draw no puffs. (GHOST-RCS-PUFFS-BELOW-DEADBAND)
 - **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
   switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 - **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
@@ -74,6 +78,8 @@ Not released yet.
   speed, Whiplash and Panther nozzles open and close, the Goliath fan spins, Caravel bells glow.
 - **Ghost parts start moving when the real ones did.** Replayed panels, gear, bays, doors and
   ladders opened only once the recorded part had finished. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
+  going back to its part. (SCIENCE-DATA-MOVES)
 
 ### Added
 
@@ -93,6 +99,18 @@ Not released yet.
 - **A far watch crossing into a moon's SOI no longer reads the ghost's jump as drift.** (FW-5)
 - **A far-watched ghost that ends stays in view until the watch ends.** The camera no longer
   jumps far away at the ghost's crash. (FAR-WATCH-FOLLOW-PAST-RECORDING-END)
+- **Warp at any rate while far-watching a ghost; a parked ship no longer cuts the watch short.**
+  Rails warp too; only your own ship's path can end it. (FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME)
+- **The ghost you watch stays visible at high time warp.** Other ghosts still hide above 50x.
+  (FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP)
+- **A watched looped mission that lands now holds at its end, then moves on or ends the watch.**
+  No more waiting on an invisible ghost for the next launch. (FAR-WATCH-CHAIN-LOOP-END-TRAP)
+- **A landed ship no longer jolts when a far watch hands it back.** It stays at rest, and a ship
+  on the pad stays ready to launch. (FAR-WATCH-HANDBACK-UNPACK-BOUNCE)
+- **A vessel's Log lists what you did to its parts**: deploys, gear, bays, lights, chutes, engine
+  burns, experiments run (new flights) and the science each flight sent home.
+- **The Log says when science data changes hands**: taken by a kerbal, stored, sent, lost or thrown
+  away (new flights), and what is still aboard at the end of a flight. (SCIENCE-DATA-MOVES)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
   double-click puts it back. Its default spot no longer covers the time warp dial.

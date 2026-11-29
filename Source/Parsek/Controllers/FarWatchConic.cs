@@ -30,6 +30,78 @@ namespace Parsek
         internal const double ParabolicBand = 1e-9;
         private const double TwoPi = 2.0 * Math.PI;
 
+        internal const double FollowFitToleranceMeters = 0.01;
+        internal const int FollowFitMaxIterations = 16;
+
+        /// <summary>
+        /// <paramref name="v"/> rotated by <paramref name="angle"/> radians about
+        /// <paramref name="axis"/> (Rodrigues), with the cross-product convention of
+        /// <see cref="FarWatchDecisions.FrameRotationVelocity"/>: for a small angle the result is
+        /// <c>v + angle * (axis.normalized x v)</c>.
+        /// </summary>
+        internal static Vector3d RotateAbout(Vector3d v, Vector3d axis, double angle)
+        {
+            double len = axis.magnitude;
+            if (!(len > 0.0) || angle == 0.0 || !IsFinite(angle))
+                return v;
+            Vector3d k = axis / len;
+            double c = Math.Cos(angle), s = Math.Sin(angle);
+            return v * c + Vector3d.Cross(k, v) * s + k * (Vector3d.Dot(k, v) * (1.0 - c));
+        }
+
+        /// <summary>
+        /// The drone's follow velocity at the ghost's newest sample (design-far-watch.md 6.3 step
+        /// 1): the two-body arc through the last two samples <paramref name="rPrev"/> and
+        /// <paramref name="rNow"/> (body-relative, world axes, <paramref name="dt"/> game seconds
+        /// apart), and its velocity at <paramref name="rNow"/> in the world axes of the newest
+        /// sample, which is the inertial velocity the drone is written with. In a rotating world
+        /// frame the older sample is first carried into the newest frame (a rotation by
+        /// <c>-|omega| dt</c> about the frame's angular velocity). The drone then coasts on that
+        /// same arc, so a coasting ghost is followed exactly at any warp rate; the chord velocity
+        /// it replaces lags by half a tick and lets the drone fall <c>g dt^2 / 2</c> off the ghost
+        /// each tick (2 km on Kerbin at 1000x). Shooting from the gravity-corrected chord, with
+        /// <c>v += miss / dt</c> each round; false (the caller keeps the chord) when the arc
+        /// cannot be built or does not converge, e.g. a tick longer than a good part of an orbit.
+        /// </summary>
+        internal static bool TryFitFollowVelocity(Vector3d rPrev, Vector3d rNow, double dt, double mu,
+            bool frameRotating, Vector3d frameAngularVelocity, out Vector3d vObtNow, out double residualMeters)
+        {
+            vObtNow = Vector3d.zero;
+            residualMeters = double.NaN;
+            if (!(dt > 0.0) || !(mu > 0.0) || !IsFinite(dt) || !IsFinite(mu))
+                return false;
+            Vector3d r0 = frameRotating
+                ? RotateAbout(rPrev, frameAngularVelocity, -frameAngularVelocity.magnitude * dt)
+                : rPrev;
+            double r0m = r0.magnitude;
+            if (!(r0m > 0.0) || !(rNow.magnitude > 0.0) || !IsFinite(r0m))
+                return false;
+            Vector3d g0 = r0 * (-mu / (r0m * r0m * r0m));
+            Vector3d v = (rNow - r0) / dt - g0 * (0.5 * dt);
+            for (int it = 0; it < FollowFitMaxIterations; it++)
+            {
+                BallisticExtrapolator.TwoBodyOrbit orbit;
+                if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(r0, v, mu, 0.0, out orbit))
+                    return false;
+                Vector3d p, vEnd;
+                orbit.GetStateAtUT(dt, out p, out vEnd);
+                Vector3d miss = rNow - p;
+                double m = miss.magnitude;
+                if (!IsFinite(m))
+                    return false;
+                residualMeters = m;
+                if (m <= FollowFitToleranceMeters)
+                {
+                    if (!IsFinite(vEnd.x) || !IsFinite(vEnd.y) || !IsFinite(vEnd.z))
+                        return false;
+                    vObtNow = vEnd;
+                    return true;
+                }
+                v += miss / dt;
+            }
+            return false;
+        }
+
         internal static bool IsUsable(FarWatchConic c)
         {
             return IsFinite(c.SemiMajorAxis) && IsFinite(c.Eccentricity) && IsFinite(c.GravParameter)

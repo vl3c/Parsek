@@ -461,6 +461,21 @@ namespace Parsek
                 string.IsNullOrEmpty(ghostRecordingId) ? "(none)" : ghostRecordingId);
         }
 
+        /// <summary>
+        /// The deviation samples taken above the ghost-hide rate (owner ruling 2026-11-29 12:06Z):
+        /// <c>ghost deviation above the ghost-hide rate (&gt;&lt;r&gt;x) samples=&lt;n&gt;
+        /// maxGhostDevM=&lt;m|n/a&gt; ghostRec=&lt;id&gt;</c>.
+        /// </summary>
+        internal static string FormatHighWarpDeviationLine(
+            double maxGhostDeviationMeters, int samples, float ghostHideRate, string ghostRecordingId)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ghost deviation above the ghost-hide rate (>{0}x) samples={1} maxGhostDevM={2} ghostRec={3}",
+                ghostHideRate.ToString("0.##", CultureInfo.InvariantCulture), samples,
+                FormatGhostDeviation(maxGhostDeviationMeters, samples),
+                string.IsNullOrEmpty(ghostRecordingId) ? "(none)" : ghostRecordingId);
+        }
+
         private static string FormatGhostDeviation(double meters, int samples)
         {
             return samples > 0 && !double.IsNaN(meters) && !double.IsInfinity(meters)
@@ -471,16 +486,18 @@ namespace Parsek
         /// <summary>
         /// Whether this frame's drone-to-ghost distance is a fair sample (16.2): a follow watch
         /// in Following whose drone has taken at least one follow write, watch mode on the
-        /// followed recording, a ghost the engine drew this frame (a hidden or retired ghost is
-        /// not repositioned), and warp at or under the ghost-hide rate (above it the engine stops
-        /// placing the ghost while the drone keeps its path, design 13 #7).
+        /// followed recording, and a ghost the engine drew this frame (a hidden or retired ghost
+        /// is not repositioned). At any warp rate: since the owner ruling of 2026-11-29 12:06Z
+        /// the watched ghost keeps its mesh above the ghost-hide rate
+        /// (<see cref="GhostPlaybackLogic.ClassifyWarpHideWatchExemption"/>), so it is placed every
+        /// frame and the sample stays fair; before it, samples stopped above 50x.
         /// </summary>
         internal static bool ShouldSampleGhostDeviation(
             FarWatchState state, bool followGhost, bool droneWritten, bool pendingWatchEntry,
-            bool watchingFollowedRecording, bool ghostRendered, float warpRate, float ghostHideRate)
+            bool watchingFollowedRecording, bool ghostRendered)
         {
             return state == FarWatchState.Following && followGhost && droneWritten && !pendingWatchEntry
-                && watchingFollowedRecording && ghostRendered && warpRate <= ghostHideRate;
+                && watchingFollowedRecording && ghostRendered;
         }
     }
 }

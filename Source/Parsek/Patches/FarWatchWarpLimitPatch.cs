@@ -5,11 +5,11 @@ using HarmonyLib;
 namespace Parsek
 {
     /// <summary>
-    /// Stock's on-rails warp limit read at the watched ghost instead of the drone
-    /// (design-far-watch.md 8.4): while a far watch owns the warp, the private
-    /// <c>TimeWarp.getMaxOnRailsRateIdx</c> answers from <see cref="FarWatchWarpLimits.EvaluateStock"/>
-    /// over the ghost's state (the ship's in a hold watch). Inert outside a far watch; any
-    /// exception falls through to stock's own method.
+    /// The on-rails warp limit while a far watch owns the warp (design-far-watch.md 8.4): the
+    /// private <c>TimeWarp.getMaxOnRailsRateIdx</c> grants every rate the player asks for (owner
+    /// ruling 2026-11-29), because stock would read the drone; the return-point ceiling is the
+    /// far watch's one limit. Inert outside a far watch; any exception falls through to stock's
+    /// own method.
     /// </summary>
     [HarmonyPatch]
     internal static class FarWatchWarpLimitPatch
@@ -31,7 +31,7 @@ namespace Parsek
             {
                 FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
                 FarWatchWarpResult r;
-                if (fw == null || !fw.TryEvaluateStockWarpLimit(__instance, tgtRateIdx, lookAhead, out r))
+                if (fw == null || !fw.TryEvaluateFarWatchWarpLimit(__instance, tgtRateIdx, lookAhead, out r))
                     return true;
                 __result = r.RateIndex;
                 reason = r.Reason;
@@ -50,11 +50,12 @@ namespace Parsek
     }
 
     /// <summary>
-    /// Stock's HIGH / LOW warp-mode switch read at the watched ghost (8.4): stock's
-    /// <c>TimeWarp.Update</c> switches the mode from the drone's state, so a switch that
-    /// disagrees with the ghost's is refused while a ghost is followed. Parsek's own switch holds
-    /// <see cref="FarWatchController.ModeSwitchTokenHeld"/>; a switch with the modifier key held
-    /// (the player's own physics-warp request) is left alone.
+    /// Stock's automatic HIGH / LOW warp-mode switch during a far watch (8.4): stock's
+    /// <c>TimeWarp.Update</c> switches to LOW from the drone's state (never landed, in an
+    /// atmosphere), so while the far watch owns the warp (HandoverOut and Following) that switch
+    /// is refused and rails warp stays (owner ruling 2026-11-29); the far watch's rails step
+    /// (<see cref="FarWatchController.ApplyRailsWarpMode"/>) undoes a LOW mode at 1x. A switch
+    /// with the modifier key held (the player's own physics-warp request) is left alone.
     /// </summary>
     [HarmonyPatch]
     internal static class FarWatchWarpModePatch
@@ -78,7 +79,7 @@ namespace Parsek
                     return true;
                 __result = false;
                 ParsekLog.InfoRateLimited("FarWatchWarp", "warp-mode-refused-" + mode,
-                    "stock warp mode switch to " + mode + " refused: the watched ghost decides the mode", 5.0);
+                    "stock warp mode switch to " + mode + " refused: the player's warp mode stands during a far watch", 5.0);
                 return false;
             }
             catch (Exception ex)

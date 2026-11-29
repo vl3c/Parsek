@@ -343,7 +343,7 @@ namespace Parsek.Tests
 
             // The transient Decoupled arm logs one DecoupleFx decision ("Joint break draws nothing",
             // reason=no-snapshot: the fake ghost carries no snapshot) before the native refusal.
-            AssertGolden("E057C172E64D18AD", 437);
+            AssertGolden("ABCC85030917442C", 447);
         }
         // ------------------------------------------------------------------
         // The extracted units, driven directly

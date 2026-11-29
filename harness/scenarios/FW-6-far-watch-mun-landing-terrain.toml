@@ -2,7 +2,7 @@ schema = 1
 id = "FW-6-far-watch-mun-landing-terrain"
 # =====================================================================================
 # FAR WATCH STEP 4: A FOLLOW WATCH OF A MUN LANDING FROM A SHIP ON KERBIN. THE DRONE KEEPS
-# ITS TERRAIN FLOOR OVER THE MUN, AND THE STOP HANDS BACK ACROSS BODIES.
+# ITS TERRAIN FLOOR OVER THE MUN, AND THE END OF THE MISSION HANDS BACK ACROSS BODIES.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-step4`, design `docs/dev/design-far-watch.md`
 # 6.3 step 3 / 17.4 row FW-6 / 19 item 21). FLOWN GREEN 2026-11-28 (tag `flown`):
@@ -18,8 +18,13 @@ id = "FW-6-far-watch-mun-landing-terrain"
 # relaunch L1 1249901.18 and touchdown at relaunch + 23091.405 s; the recording's
 # segment-less descent tail starts about relaunch + 20932. The lane reads the relaunch
 # off its own StartLoopPlayback (`${slp.relaunchUt+N}`), so the few seconds the editor
-# trip adds cannot shift the epochs: start at relaunch + 22800 (about 291 s before
-# touchdown, low over the Mun), warp to relaunch + 23150 (about 59 s after it).
+# trip adds cannot shift the epochs: start at relaunch + 20500 (about 2591 s before
+# touchdown, ahead of the descent tail at about + 20932; until 2026-11-29 it started at
+# + 22800), warp to relaunch + 23150 (about 59 s after it), then a 1x leg to + 23175.
+# The last member #3 (ce2102c7, Landed) ends at loopUT 23157.95 (V's owner watch
+# 2026-11-29), the span start is the tree's explicitStartUT 34.52, so its end is at about
+# relaunch + 23123.4 (computed, not measured), inside the warp; then the unit waits for its
+# next cycle with no copy drawn.
 #
 # WHAT IT PROVES:
 #   1. A follow watch of a ghost at another body, started through the seam at any body
@@ -28,28 +33,59 @@ id = "FW-6-far-watch-mun-landing-terrain"
 #      own PQS): the drone is clamped above the Mun's terrain on the way down and over
 #      the landed ghost (`floorClamps=` nonzero on the tick summary), and stock never
 #      kills it (zero `crashed through terrain`).
-#   3. The stop hands back across bodies: the drone is placed beside the ship on Kerbin
-#      (`drone body Mun -> Kerbin`), the watch ends Idle and the ship is active again.
+#   3. (2026-11-29, todo FAR-WATCH-CHAIN-LOOP-END-TRAP, V's owner watch) the end of the
+#      watched line: at #3's Landed end the engine keeps the ghost drawn at its end and asks
+#      the end hold (`unit watch: the watched line ended, holding at its end ... terminal=
+#      Landed ... wait=inter-cycle`), the watch holds (`Loop: camera holding at the end of
+#      #3`), the root #0 has no copy drawn in the wait (`not spawned yet`), the far watch
+#      decides `step=NoCopyFlying`, and the no-target exit hands back with reason WatchExit
+#      across bodies (`drone body Mun -> Kerbin`), ending Idle. Until this fix the watch sat
+#      Following on the hidden ghost (`holding watched member #3 ghost alive (hidden)`) and
+#      the lane ended it with `FarWatch op=stop`; the stop step is gone, since the watch now
+#      ends by itself. NOT FLOWN with this shape: re-fly owed.
 #   4. No drone `onVesselSOIChanged` (stock's dominant-body check is refused for the drone).
+#   5. (2026-11-29, todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, owner rulings of that day)
+#      the owner watch's false refusal: a ship parked on the runway while the drone flies low
+#      over the Mun. The 2650 s WarpToUT crosses the 600 s drift re-check at least once;
+#      the re-check reads the parked ship's surface speed as 0 (`srfSpeedFrom=packed-pinned`)
+#      and stays Allowed, with no `ShipUnsafe` hand-back. The span opens the warp at 1000x
+#      (rung 5: 1000 x 2.5 s <= 2650 s), asked during the follow: the seam's ceiling is the
+#      whole ladder while the far watch owns the warp (`ceilingIndex=7`), the patch grants
+#      it (`rule=any-rate requested=1000 granted=1000`), and the rung reads unclamped.
+#      NOT FLOWN with this shape: re-fly owed.
+#   6. (2026-11-29, todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up, FW-6's flight and V's owner watch:
+#      only physics warp was reachable during the watch) the follow warp is RAILS warp. The
+#      flight logged `warptout start ... ladder=auto stockMode=LOW ceilingIndex=3` and every
+#      rung at 4x: stock's TimeWarp.Update switched to LOW at the drone's build in Kerbin's air
+#      (HandoverOut; the LOW refusal covered Following only) and leaves LOW only at zero
+#      pressure or landed-and-still, and the seam's auto ladder read the physics ceiling in LOW
+#      and parked on rung 3, above stock's mode-switch rung. Now the start line reads
+#      `stockMode=HIGH ceilingIndex=7` (forbidden: the follow leg's start in `stockMode=LOW`),
+#      the 1000x rung reads `mode=HIGH`, and the far watch's mode line reads rails allowed.
+#      NOT FLOWN with this shape: re-fly owed.
+#   7. (2026-11-29, owner ruling 12:06Z) the watched ghost stays drawn at 1000x and 100x
+#      (`warp hide: watched ghost stays drawn ... reason=Watched`), the drone's deviation
+#      from it is sampled there under the 10 km bound (`ghost deviation above the ghost-hide
+#      rate (>50x) samples=` nonzero), and the drone's per-tick follow error stays under
+#      10 km (the arc-fit follow velocity). NOT FLOWN with this shape: re-fly owed.
 #
-# NOT COVERED (owed elsewhere): warp above 1x near the Mun surface (the ghost's warp
-# limit decides; at the floor sizing a 1000x tick over a Mun peak needs about 350 m, 8.4);
-# the floor's minimum height (the summary line carries the clamp count, not the minimum).
+# NOT COVERED (owed elsewhere): the floor's minimum height (the summary line carries the
+# clamp count, not the minimum).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: V23M's host and measured offsets, CI-6's editor pair; no new flight.
 #   2 no idle waits: one TimeJump and one WarpToUT, both keyed on the captured relaunch.
-#   3 minimal dwells: one status read after the warp.
+#   3 minimal dwells: one status read after the warp, a 25 s 1x leg for the hand-back.
 #   4/5 not applicable (no burn, no coast mission).
 #   6 fail fast: retry "none".
 #   7 tight windows: recordings count is V23M's window until the first flight.
 #   8 tier: operator until measured.
-#   9 flight_efficiency.py owed after the first green flight; about 350 s of game time
-#     under the ghost's limit near the Mun surface may run at 1x, which is the behaviour
-#     under test.
+#   9 flight_efficiency.py owed after the first green flight; since 2026-11-29 the warp
+#     runs at every rate WarpToUT asks for (no ghost limit), so the 2650 s span costs
+#     about 30 s of real time.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 291 s before touchdown to 59 s after it; the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and the stop hands the camera back across bodies to the ship on Kerbin. LIVE-PROVEN 2026-11-28 (2026-11-28_1525)."
+description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 2591 s before touchdown to 59 s after it at every rate WarpToUT asks for on the rails ladder (1000x first, never stock's LOW physics warp); the 600 s drift re-check keeps the parked ship Allowed, the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and at the last member's Landed end the watch holds, finds no copy of the mission flying and hands the camera back across bodies to the ship on Kerbin by itself (todo FAR-WATCH-CHAIN-LOOP-END-TRAP). LIVE-PROVEN 2026-11-28 (2026-11-28_1525) on the 291 s shape with a FarWatch stop; the 2026-11-29 shape is not flown."
 instanceProfile = "stock-minimal"
 tags = ["FW-6", "far-watch", "loop-playback", "landing", "terrain", "watch-mode", "mun", "airless", "editor", "flown"]
 
@@ -72,15 +108,18 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d" }, label = "slp", expect = "OK", budget = 300 },
-  # About 291 s before the measured touchdown (relaunch + 23091.405), low over the Mun.
-  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+22800}" },             expect = "OK", budget = 300 },
+  # About 2591 s before the measured touchdown (relaunch + 23091.405), ahead of the descent
+  # tail, so the warp below opens at 1000x and crosses the 600 s drift re-check.
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+20500}" },             expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", tree = "0da22482a8a648c6835b7bcd6b0f200d", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
-  # Through the touchdown to about 59 s after it, the ghost landed.
+  # Through the descent and the touchdown to about 59 s after it, the ghost landed.
+  # #3's Landed end (about relaunch + 23123.4) is inside this leg: the end hold, the
+  # mission-copy decision and the hand-back follow by themselves.
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23150}" },             expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23175}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
-  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -105,13 +144,40 @@ required = [
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[CameraDrone\\] ticks=[0-9]+ writes=[0-9]+ skips=[0-9]+ floorClamps=[1-9][0-9]* ",
   "\\[CameraDrone\\] drone body Mun -> Kerbin recordingBody=none match=n/a pid=[0-9]+",
-  "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle ",
-  "farwatch stop complete ",
+  # 3 (2026-11-29, todo FAR-WATCH-CHAIN-LOOP-END-TRAP): the end of the watched line, in order.
+  # The member id is not pinned: the optimizer split gives the last member a fresh id on every
+  # load (2026-11-29_1249 read 6c9bdc93c3ac4fef88329d7d3318891a, the fixture names ce2102c7...).
+  "(?s)\\[CameraFollow\\] unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=[0-9a-f]{32} cycle=[0-9]+ terminal=Landed .*?wait=inter-cycle.*?Loop: camera holding at the end of #[0-9]+ cycle=[0-9]+ \\(the watched line of the mission ended\\).*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  "\\[CameraFollow\\] unit watch: end hold over, the ended member's ghost goes: #[0-9]+ cycle=[0-9]+",
+  "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekLoopCameraAnchor' target=\\S+ watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
+  "farwatch status state=Idle ",
   # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
   # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # Owner ruling 2026-11-29 12:06Z ("the currently watched ghost should not disappear when
+  # increasing time warp"): above the 50x ghost-hide rate the engine keeps the watched ghost
+  # drawn, and the drone's deviation from it is sampled there too, under the same 10 km bound.
+  "\\[Engine\\] warp hide: watched ghost stays drawn #[0-9]+ watched=#[0-9]+ reason=Watched warp=[0-9.]+x",
+  "\\[FarWatch\\] ghost deviation above the ghost-hide rate \\(>50x\\) samples=[1-9][0-9]* maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # 5 (2026-11-29): 1000x asked during the follow over the Mun, the seam's ceiling the whole
+  # ladder, granted by the far watch, and the rung unclamped.
+  "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=1000 granted=1000 ",
+  "warptout rate requested=5 applied=5 rate=\\S+ mode=HIGH ceilingIndex=7 clamped=false ",
+  # 6 (2026-11-29, todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the follow leg starts on the rails
+  # ladder (no maxRate, so maxRate=0), and the far watch's mode step reads rails allowed.
+  "warptout start ut=\\S+ delta=\\S+ maxRate=0 rate=1 ladder=auto stockMode=HIGH ceilingIndex=7",
+  "\\[FarWatchWarp\\] far watch warp mode: drone situation=\\S+ stockMode=HIGH rails=allowed step=(Rails|RestoreRails) ",
+  # The drift re-check over the parked ship (verbose; verboseLogging is on): Allowed, the
+  # surface speed read 0 because stock pins a packed landed ship.
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None .* trigger=drift shipPid=[0-9]+ landed=True shipSrfSpeed=0\\.00 srfSpeedFrom=packed-pinned",
 ]
 forbidden = [
+  # Owner ruling 2026-11-29 12:06Z: the watched ghost is never hidden at high warp (no
+  # deviation sample above 50x would mean it was), and the drone's per-tick follow error stays
+  # under 10 km at any rate (the arc-fit follow velocity).
+  "ghost deviation above the ghost-hide rate \\(>50x\\) samples=0 ",
+  "\\[CameraDrone\\] ticks=[0-9]+ .*maxDevM=[0-9]{5,}",
   "crashed through terrain",
   "far-watch-active",
   "farwatch rejected reason=",
@@ -121,6 +187,21 @@ forbidden = [
   "timejump refused reason=backward-jump",
   "maxGhostDevM=[0-9]{5,}",
   "ghostDevM=[0-9]{5,}",
+  # 5 (2026-11-29): the parked ship is never refused, and the watch never hands back for it.
+  "re-check refused the ship",
+  "reason=ShipUnsafe",
+  "verdict=Refused reason=NOT_WHILE_MOVING_OVER_SURFACE",
+  # 6 (2026-11-29): the follow leg (the one leg with no maxRate) never starts in physics warp,
+  # and the rails step is never refused. Rung lines are not forbidden `mode=LOW` as a whole:
+  # in HandoverBack (no longer the far watch's warp) the drone stands in Kerbin's air beside
+  # the ship and stock may go LOW for the last seconds of the leg.
+  "maxRate=0 rate=1 ladder=auto stockMode=LOW ",
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "warp-mode patch threw",
+  # 3 (2026-11-29): the watched member is never held hidden past the end of its line.
+  "past the end of its line and still held hidden",
+  "farwatch stop complete ",
 ]
 
 [runtime]

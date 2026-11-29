@@ -97,7 +97,7 @@ required = [
   "MissionLoopUnit: mission='Kerbal X' tree=c05c834cd2754892b4588e7ce9220c3f members=3 .*phaseAnchor=21583\\.96518",
   "Chain-loop unit owner=0 first evaluation: camera-live member #0 at loopUT=",
   "exitmapview ok mapOpen=false",
-  "farwatch start index=0 mode=follow tree=",
+  "farwatch start index=0 mode=follow via=seam tree=",
   "\\[FarWatchSafety\\] verdict=Refused reason=NOT_IN_ATMOSPHERE ",
   "\\[FarWatch\\] start refused reason=unsafe:NOT_IN_ATMOSPHERE rec=#0",
   "farwatch rejected reason=unsafe:NOT_IN_ATMOSPHERE",

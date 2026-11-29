@@ -116,7 +116,19 @@ namespace Parsek
         WheelBroken = 45,
         /// A broken ModuleWheelDamage wheel was repaired: the intact mesh is back and
         /// the busted one hidden again.
-        WheelRepaired = 46
+        WheelRepaired = 46,
+
+        // ------------------------------------------------------------------
+        // Science (member 47, explicit and append-only; additive, no schema bump, the P8
+        // forward-compat argument above applies).
+        // ------------------------------------------------------------------
+
+        /// The player ran a science experiment on this part (stock
+        /// <c>GameEvents.OnExperimentDeployed</c>, the moment the data is gathered).
+        /// <c>moduleIndex</c> is the index of the part's <c>ModuleScienceExperiment</c> that
+        /// ran it (-1 when none matched), <c>value</c> the stock <c>ExperimentSituations</c>
+        /// flag the vessel was in. It has no ghost visual: it exists for the mission Log.
+        ScienceExperimentRun = 47
     }
 
     internal enum HeatLevel { Cold, Medium, Hot }

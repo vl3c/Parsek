@@ -131,10 +131,18 @@ required = [
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, the fix (not flown yet): the hand-back keeps the
+  # Flea PRELAUNCH over its reload (stock's spawn flag) and puts the packed ship back at its rest
+  # height over the pad before the release, so stock's unpack has no gap to drop.
+  "\\[FarWatch\\] prelaunch guard armed shipPid=2905720181 ",
+  "\\[FarWatch\\] hand-back ground placement decision=(Placed|WithinTolerance) shipPid=2905720181 sit=PRELAUNCH ",
   "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
   "farwatch status state=Idle ",
 ]
 forbidden = [
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
+  "rails=restore-refused",
+  "rails warp mode restore threw",
   "follow re-keyed to the watched recording",
   "follow watch lost its watch-mode target",
   "reason=GhostNearShip",

@@ -147,6 +147,9 @@ required = [
   "farwatch status state=Idle ",
 ]
 forbidden = [
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
+  "rails=restore-refused",
+  "rails warp mode restore threw",
   "end spawn pending: drone hold=BodyFixed",
   "end-spawn switch not armed",
   "end-spawn switch dropped",

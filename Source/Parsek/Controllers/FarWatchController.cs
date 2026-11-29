@@ -123,6 +123,10 @@ namespace Parsek
         // the mover's playback clock, sampled in LateUpdate after the engine placed the ghosts.
         private double ghostDevMax;
         private int ghostDevSamples, ghostDevSkips;
+        // The samples taken above the ghost-hide rate (owner ruling 2026-11-29 12:06Z: the
+        // watched ghost stays drawn at any warp), reported on their own line.
+        private double highWarpDevMax;
+        private int highWarpDevSamples;
         private bool droneFollowWritten;
         // A follow-target jump (an SOI hop or a same-body teleport of the target): the written
         // jump is kept out of maxDevM and the drone-to-ghost sample is skipped for a few rendered
@@ -151,6 +155,8 @@ namespace Parsek
 
         // The end that was forced (return point, ship unsafe): one screen message at Idle (ruled).
         private FarWatchReturnCause forcedReturnCause = FarWatchReturnCause.None;
+        // The re-check's refusal behind a ShipUnsafe forced return (the message names it).
+        private FarWatchRefusal forcedReturnRefusal = FarWatchRefusal.None;
         // After the hand-back: re-enter today's near watch on this recording (8.4), or switch to
         // this vessel (8.5).
         private string resumeNearWatchRecordingId;
@@ -174,7 +180,6 @@ namespace Parsek
         private Vector3d prevGhostR;
         private double prevGhostVUT = double.NaN;
         private string warpLimitCause = "none";
-        internal bool ModeSwitchTokenHeld { get; private set; }
         internal const double GhostLandedHeightMeters = 5.0;
         internal const double GhostLandedSpeed = 1.0;
 
@@ -223,11 +228,13 @@ namespace Parsek
             Dictionary<string, ExtrapolationBody> bodies;
             if (!IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies("far-watch", now, out bodies))
                 bodies = null;
-            FarWatchSafetyInputs inputs = FarWatchPathGatherer.Gather(s, now, cts, pending, reFly, bodies,
+            // While running, the subject is the saved ship (never the active drone), and it is
+            // not the active vessel, so its surface speed is read in its own frame.
+            FarWatchSafetyInputs inputs = FarWatchPathGatherer.Gather(s, !IsRunning, now, cts, pending, reFly, bodies,
                 !IsRunning && s != null ? CollectExposed(s) : null);
             FarWatchSafetyVerdict v = FarWatchShipSafety.Evaluate(inputs);
             string line = FarWatchShipSafety.FormatVerdictLine(v, inputs.Ship != null ? inputs.Ship.Path : null,
-                inputs.Exposed.Count, trigger);
+                inputs.Exposed.Count, trigger, inputs.Ship);
             string key = v.Kind + "/" + v.Reason;
             if (key != lastVerdictKey)
             {
@@ -376,9 +383,10 @@ namespace Parsek
             FarWatchSafetyVerdict v = EvaluateAdmission(trigger, useCache: false);
             if (!v.IsAllowed)
             {
-                ParsekLog.Info(Tag, string.Format(ic, "re-check refused the ship trigger={0} reason={1}; handing back",
-                    trigger, FarWatchShipSafety.RefusalToken(v.Reason)));
-                forcedReturnCause = FarWatchReturnCause.Danger;
+                forcedReturnCause = FarWatchDecisions.RecheckReturnCause(v);
+                forcedReturnRefusal = v.Reason;
+                ParsekLog.Info(Tag, string.Format(ic, "re-check refused the ship trigger={0} reason={1} cause={2}; handing back",
+                    trigger, FarWatchShipSafety.RefusalToken(v.Reason), forcedReturnCause));
                 RequestEnd(FarWatchEndReason.ShipUnsafe);
                 return;
             }
@@ -623,6 +631,8 @@ namespace Parsek
             shipSpotCaptured = false;
             shipSpotBody = null;
             ResetReleaseTraceState();
+            warpModeLogKey = null;
+            followVelocitySourceKey = null;
             shipLostScreenPending = false;
             drone = null;
             destroyingDrone = false;
@@ -645,6 +655,8 @@ namespace Parsek
             ghostDevMax = 0.0;
             ghostDevSamples = 0;
             ghostDevSkips = 0;
+            highWarpDevSamples = 0;
+            highWarpDevMax = 0.0;
             followVelocityFromDifference = false;
             ghostDevSkipUntilFrame = -1;
             followJumps = 0;
@@ -665,6 +677,7 @@ namespace Parsek
             returnUT = double.NaN;
             returnCause = FarWatchReturnCause.None;
             forcedReturnCause = FarWatchReturnCause.None;
+            forcedReturnRefusal = FarWatchRefusal.None;
             resumeNearWatchRecordingId = null;
             pendingSwitchTarget = null;
             pendingSwitchReplay = null;
@@ -719,7 +732,6 @@ namespace Parsek
                     break;
                 case FarWatchState.Following:
                     UpdateFollowingEntry();
-                    ApplyGhostWarpMode();
                     break;
             }
         }
@@ -983,6 +995,7 @@ namespace Parsek
                 else if (surfaceHeld)
                     WriteHoldPoint();
             }
+            ApplyRailsWarpMode("tick");
             ApplyWarpCeiling();
 
             ParsekLog.VerboseRateLimited(DroneTag, "far-watch-tick",
@@ -1063,6 +1076,10 @@ namespace Parsek
             ParsekLog.Info(DroneTag, string.Format(ic, "hold released after {0} ticks (terrainWait={1})",
                 teardownTicks, teardownWaitTerrain));
             LogHoldReleaseGround();
+            // The ship's own hand-back only: the end spawn's vessel is stock's spawn, left to stock.
+            if (!endSpawnSwitched)
+                PlaceShipForRelease();
+            EndPrelaunchGuard(!endSpawnSwitched, "hold-released");
             // After the end spawn's switch the ship stays on rails, far away: no settle to watch.
             if (!endSpawnSwitched)
                 ArmShipSettle();
@@ -1077,6 +1094,7 @@ namespace Parsek
         {
             shipSpotCaptured = false;
             shipSpotBody = null;
+            shipRestHeight = double.NaN;
             if (ship == null || ship.mainBody == null)
                 return;
             if (!FarWatchReturnChecks.ShouldCheckSettle(ship.Landed, ship.Splashed))
@@ -1091,6 +1109,7 @@ namespace Parsek
             shipSpotLon = ship.longitude;
             shipSpotAlt = ship.altitude;
             shipSpotCaptured = true;
+            CaptureShipRestHeight();
             ParsekLog.Verbose(Tag, string.Format(ic,
                 "ship spot captured shipPid={0} body={1} lat={2} lon={3} alt={4}",
                 ship.persistentId, shipSpotBody.bodyName, shipSpotLat.ToString("F6", ic),
@@ -1171,8 +1190,7 @@ namespace Parsek
             bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
             bool watchingFollowed = host.IsWatchingGhost && host.WatchedRecordingIndex == ghostIndex;
             if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
-                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,
-                    TimeWarp.CurrentRate, WarpThresholds.GhostHide))
+                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered))
             {
                 ghostDevSkips++;
                 return;
@@ -1201,6 +1219,26 @@ namespace Parsek
             ghostDevSamples++;
             if (dev > ghostDevMax)
                 ghostDevMax = dev;
+            if (TimeWarp.CurrentRate > WarpThresholds.GhostHide)
+            {
+                highWarpDevSamples++;
+                if (dev > highWarpDevMax)
+                    highWarpDevMax = dev;
+            }
+        }
+
+        private string followVelocitySourceKey;
+
+        /// <summary>One line per change of the follow velocity's source (the arc fit or the chord).</summary>
+        private void NoteFollowVelocitySource(bool fitted, double dt, int index)
+        {
+            string key = fitted ? "arc" : "chord";
+            if (key == followVelocitySourceKey)
+                return;
+            followVelocitySourceKey = key;
+            ParsekLog.InfoRateLimited(Tag, "follow-velocity-source-" + key, string.Format(ic,
+                "follow velocity source={0} tickGameS={1} warp={2}x rec=#{3}",
+                key, dt.ToString("0.###", ic), TimeWarp.CurrentRate.ToString("0.##", ic), index), 5.0);
         }
 
         private void TickFollow()
@@ -1310,16 +1348,25 @@ namespace Parsek
             else
             {
                 Vector3d vDiff = lastVDiff;
+                bool fitted = false;
+                Vector3d vFit = Vector3d.zero;
                 if (canDifference && !targetJump)
                 {
-                    vDiff = (r - prevR) / (ut - prevUT);
+                    // The two-body arc through the last two samples (6.3 step 1): exact for a
+                    // coasting ghost at any warp rate, where the chord lags half a tick.
+                    double fitMiss;
+                    fitted = FarWatchConicMath.TryFitFollowVelocity(prevR, r, ut - prevUT, body.gravParameter,
+                        rotating, frameBody.angularVelocity, out vFit, out fitMiss);
+                    if (!fitted)
+                        vDiff = (r - prevR) / (ut - prevUT);
                     followVelocityFromDifference = true;
+                    NoteFollowVelocitySource(fitted, ut - prevUT, index);
                 }
                 else if (!targetJump)
                 {
                     followVelocityFromDifference = false;
                 }
-                vObt = vDiff + frameRfrm;
+                vObt = fitted ? vFit : vDiff + frameRfrm;
             }
             if (soiHop)
                 followVelocityFromDifference = false;
@@ -1629,6 +1676,9 @@ namespace Parsek
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatGhostDeviationLine(
                     ghostDevMax, ghostDevSamples, ghostDevSkips, ghostRecordingId)
                     + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips));
+            if (followGhost)
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatHighWarpDeviationLine(
+                    highWarpDevMax, highWarpDevSamples, WarpThresholds.GhostHide, ghostRecordingId));
             followGhost = false;
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)
@@ -1636,6 +1686,7 @@ namespace Parsek
             // Item 17: the end spawn's vessel is beside the drone; focus goes straight to it.
             if (endSpawnTarget != null)
                 return;
+            ArmPrelaunchGuard();
             PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
         }
 
@@ -1885,6 +1936,7 @@ namespace Parsek
 
         private void ClearRefs()
         {
+            EndPrelaunchGuard(false, "watch-ended");
             drone = null;
             ship = null;
             ghostIndex = -1;

@@ -444,7 +444,7 @@ namespace Parsek
                     i, traj, f, ctx, unit, unitKey, decision, spanLoopUT, memberStartUT, memberEndUT,
                     hiddenForDescentHandoff, hiddenAfterLanding,
                     boundarySecondaryLive, boundarySecondaryLoopUT, boundarySecondaryCycle,
-                    suppressGhosts, suppressVisualFx, state, ghostActive);
+                    suppressGhosts, suppressVisualFx, state, ghostActive, unitCycle, trajectories);
                 return;
             }
 
@@ -913,7 +913,8 @@ namespace Parsek
             GhostPlaybackLogic.UnitMemberRenderDecision decision, double spanLoopUT,
             double memberStartUT, double memberEndUT, bool hiddenForDescentHandoff, bool hiddenAfterLanding,
             bool boundarySecondaryLive, double boundarySecondaryLoopUT, long boundarySecondaryCycle,
-            bool suppressGhosts, bool suppressVisualFx, GhostPlaybackState state, bool ghostActive)
+            bool suppressGhosts, bool suppressVisualFx, GhostPlaybackState state, bool ghostActive,
+            long unitCycle = 0, IReadOnlyList<IPlaybackTrajectory> trajectories = null)
         {
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail)
             {
@@ -985,20 +986,50 @@ namespace Parsek
             // IsGhostHeld case (hide, do not destroy).
             if (ghostActive && i == ctx.protectedIndex)
             {
-                if (state != null && state.ghost != null && IsGhostMeshActive(state))
+                // The end of the watched line (the copy is over, or its vessel has no later row):
+                // the camera holds at the end with the ghost drawn there, and then the watch's
+                // post-hold step picks the mission's next copy or ends (todo
+                // FAR-WATCH-CHAIN-LOOP-END-TRAP). Kept alive hidden forever, it trapped the watch.
+                WatchedLineEndStep endStep = DecideWatchedLineEndStep(
+                    i, traj, ctx, unit, decision, spanLoopUT, memberEndUT, hiddenForDescentHandoff,
+                    unitCycle, trajectories);
+                if (endStep == WatchedLineEndStep.AskHold || endStep == WatchedLineEndStep.HoldVisible)
                 {
-                    DeactivateGhostMesh(state);
-                    ResetGhostAppearanceTracking(state);
-                    ParsekLog.VerboseRateLimited(
-                        "CameraFollow", unitKey + "-keep-owner-alive-" + i.ToString(CultureInfo.InvariantCulture),
-                        "unit watch fallback: holding watched member #" + i.ToString(CultureInfo.InvariantCulture)
-                            + " ghost alive (hidden) until camera transfers to the live member",
-                        5.0);
+                    HoldWatchedLineEnd(i, traj, f, ctx, unit, decision, spanLoopUT, memberEndUT,
+                        unitCycle, state, suppressVisualFx, ask: endStep == WatchedLineEndStep.AskHold);
+                    DestroyAllOverlapGhosts(i);
+                    CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
+                    return;
                 }
-                DestroyAllOverlapGhosts(i);
-                CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
-                return;
+                if (endStep != WatchedLineEndStep.EndGhost)
+                {
+                    if (state != null && state.ghost != null && IsGhostMeshActive(state))
+                    {
+                        DeactivateGhostMesh(state);
+                        ResetGhostAppearanceTracking(state);
+                        ParsekLog.VerboseRateLimited(
+                            "CameraFollow", unitKey + "-keep-owner-alive-" + i.ToString(CultureInfo.InvariantCulture),
+                            "unit watch fallback: holding watched member #" + i.ToString(CultureInfo.InvariantCulture)
+                                + " ghost alive (hidden) until camera transfers to the live member",
+                            5.0);
+                    }
+                    if (endStep == WatchedLineEndStep.HoldRefused)
+                        ParsekLog.WarnRateLimited(
+                            "CameraFollow", unitKey + "-line-end-refused-" + i.ToString(CultureInfo.InvariantCulture),
+                            "unit watch fallback: watched member #" + i.ToString(CultureInfo.InvariantCulture)
+                                + " is past the end of its line and still held hidden (the watch did not take the end hold)",
+                            5.0);
+                    DestroyAllOverlapGhosts(i);
+                    CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
+                    return;
+                }
+                ParsekLog.Info("CameraFollow",
+                    "unit watch: end hold over, the ended member's ghost goes: #" + i.ToString(CultureInfo.InvariantCulture)
+                        + " cycle=" + unitCycle.ToString(CultureInfo.InvariantCulture));
             }
+            // A member torn down here holds no line-end hold any more (the watch moved off it, or its
+            // hold is over).
+            unitLineEndHolds.Remove(i);
             if (ghostActive)
             {
                 DestroyGhost(i, traj, f, reason: DescribeUnitMemberHide(

@@ -490,6 +490,12 @@ namespace Parsek
                 return;
             }
 
+            // The watched ghost (near or far watch) and the other members of its mission loop
+            // unit keep their mesh at high warp (owner ruling 2026-11-29 12:06Z); every other
+            // ghost keeps the warp hide.
+            if (suppressGhosts)
+                suppressGhosts = !ExemptWatchedGhostFromWarpHide(i, ctx);
+
             bool hasPointData = traj.Points != null && traj.Points.Count > 0;
             bool hasInterpolatedPoints = traj.Points != null && traj.Points.Count >= 2;
             bool hasOrbitData = traj.HasOrbitSegments;
@@ -1069,6 +1075,31 @@ namespace Parsek
                 heaviestSpawnOtherMicroseconds = heaviestOtherTicks * 1000000L / Stopwatch.Frequency,
                 heaviestSpawnBuildType = heaviestBuildType,
             };
+        }
+
+        /// <summary>
+        /// True when index <paramref name="i"/> is exempt from the warp mesh hide this frame because
+        /// a watch is on it or on a member of its mission loop unit
+        /// (<see cref="GhostPlaybackLogic.ClassifyWarpHideWatchExemption"/>); logs the exemption,
+        /// rate-limited per index.
+        /// </summary>
+        private bool ExemptWatchedGhostFromWarpHide(int i, FrameContext ctx)
+        {
+            int watched = ctx.protectedIndex;
+            if (watched < 0)
+                return false;
+            bool sameUnit = false;
+            if (i != watched
+                && currentLoopUnits.TryGetUnitForMember(watched, out GhostPlaybackLogic.LoopUnit unit)
+                && unit.MemberIndices != null)
+                sameUnit = System.Array.IndexOf(unit.MemberIndices, i) >= 0;
+            GhostPlaybackLogic.WarpHideWatchExemption exemption =
+                GhostPlaybackLogic.ClassifyWarpHideWatchExemption(i, watched, sameUnit);
+            if (exemption == GhostPlaybackLogic.WarpHideWatchExemption.None)
+                return false;
+            ParsekLog.InfoRateLimited("Engine", "warp-hide-watched-exempt-" + i.ToString(CultureInfo.InvariantCulture),
+                GhostPlaybackLogic.FormatWarpHideWatchExemptionLine(i, watched, exemption, ctx.warpRate), 5.0);
+            return true;
         }
 
         private void ResetPerFramePlaybackCounters(bool suppressGhosts)

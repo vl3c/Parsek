@@ -2,16 +2,18 @@
 // the raw committed list, the index space WatchModeController keys on (as FarWatchController.cs).
 using System;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
 {
     /// <summary>
-    /// The far watch's warp half (design-far-watch.md 8.4): the watched ghost's state as stock's
-    /// warp limits read it, Parsek's ceiling over the return point and the drone's terrain floor,
-    /// and the HIGH / LOW mode decision taken at the ghost. The Harmony side is
-    /// <see cref="FarWatchWarpLimitPatch"/> / <see cref="FarWatchWarpModePatch"/>.
+    /// The far watch's warp half (design-far-watch.md 8.4): the player picks any stock rate and
+    /// mode (owner ruling 2026-11-29); the one limit is Parsek's ceiling over the return point,
+    /// which protects the real ship. Stock's limit as it would read at the watched ghost is
+    /// logged, report-only. The Harmony side is <see cref="FarWatchWarpLimitPatch"/> /
+    /// <see cref="FarWatchWarpModePatch"/>.
     /// </summary>
     internal sealed partial class FarWatchController
     {
@@ -19,13 +21,13 @@ namespace Parsek
         // The ghost's proper acceleration is a finite difference of its playback velocity; it is
         // read over at least this much game time so a sample seam does not read as thrust.
         internal const double GeeWindowSeconds = 1.0;
-        private float stockLimitRealTime = -100f;
         private bool pendingWatchEntryReady;
         private bool postTeardownPending;
         private string postTeardownResumeId;
         private Vessel postTeardownSwitchTarget;
         private Action<Vessel> postTeardownSwitchReplay;
         private FarWatchReturnCause postTeardownMessageCause;
+        private FarWatchRefusal postTeardownMessageRefusal;
         private string postTeardownShipName;
 
         /// <summary>The watched ghost's body name from the last follow tick, or null (the overlay's "near" body).</summary>
@@ -79,42 +81,27 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Stock's on-rails rate limit read at the watched ghost (or at the ship in a hold watch)
-        /// instead of at the drone (8.4). False when the far watch does not own the warp, so stock
-        /// runs its own method.
+        /// The on-rails rate limit while the far watch owns the warp (8.4, owner ruling
+        /// 2026-11-29: "i should be able to warp at any rate i want when watching a ghost"):
+        /// every rate the player asks for is granted here, and the return-point ceiling
+        /// (<see cref="ApplyWarpCeiling"/>) is the one limit. What stock would have allowed at the
+        /// watched ghost (the ship in a hold watch) is evaluated and logged, report-only. False
+        /// when the far watch does not own the warp, so stock runs its own method.
         /// </summary>
-        internal bool TryEvaluateStockWarpLimit(TimeWarp tw, int tgtRateIdx, bool lookAhead, out FarWatchWarpResult result)
+        internal bool TryEvaluateFarWatchWarpLimit(TimeWarp tw, int tgtRateIdx, bool lookAhead, out FarWatchWarpResult result)
         {
             result = default(FarWatchWarpResult);
             if (!OwnsWarp || tw == null)
                 return false;
             FarWatchWarpInputs i;
             string source;
-            if (!TryBuildWarpInputs(tw, tgtRateIdx, lookAhead, out i, out source))
-            {
-                // Fallback (8.4): with no reading of the ghost, no warp near the ground.
-                result.RateIndex = Math.Min(tgtRateIdx, tw.maxPhysicsRate_index);
-                result.Reason = ClearToSaveStatus.NOT_WHILE_ABOUT_TO_CRASH;
-                ParsekLog.InfoRateLimited(WarpTag, "warp-limit-fallback",
-                    FarWatchWarpLimits.FormatLimitLine("none", "fallback", RateAt(tw, tgtRateIdx), RateAt(tw, result.RateIndex)), 5.0);
-                return true;
-            }
-            result = FarWatchWarpLimits.EvaluateStock(i);
-            if (result.RateIndex >= tgtRateIdx)
-            {
-                // Unclamped read: proves the limit is taken at the watched ghost even when stock
-                // lets the asked rate through.
-                ParsekLog.InfoRateLimited(WarpTag, "warp-limit-read-" + source,
-                    FarWatchWarpLimits.FormatLimitLine(source, "stock:none",
-                        RateAt(tw, tgtRateIdx), RateAt(tw, result.RateIndex)), 5.0);
-            }
-            else
-            {
-                stockLimitRealTime = Time.realtimeSinceStartup;
-                ParsekLog.InfoRateLimited(WarpTag, "warp-limit-stock-" + result.Reason,
-                    FarWatchWarpLimits.FormatLimitLine(source, "stock:" + result.Reason,
-                        RateAt(tw, tgtRateIdx), RateAt(tw, result.RateIndex)), 5.0);
-            }
+            bool haveReading = TryBuildWarpInputs(tw, tgtRateIdx, lookAhead, out i, out source);
+            FarWatchWarpResult stock = haveReading ? FarWatchWarpLimits.EvaluateStock(i) : default(FarWatchWarpResult);
+            result = FarWatchWarpLimits.GrantAnyRate(tgtRateIdx, tw.warpRates != null ? tw.warpRates.Length : 0);
+            result.MinPeAllowed = haveReading ? stock.MinPeAllowed : 0.0;
+            ParsekLog.InfoRateLimited(WarpTag, "warp-limit-any-" + source + "-" + tgtRateIdx,
+                FarWatchWarpLimits.FormatAnyRateLine(source, RateAt(tw, tgtRateIdx), RateAt(tw, result.RateIndex),
+                    haveReading, RateAt(tw, stock.RateIndex), stock.Reason), 5.0);
             return true;
         }
 
@@ -150,7 +137,11 @@ namespace Parsek
                 source = "ship";
                 body = ship.mainBody;
                 i.LandedOrSplashed = ship.LandedOrSplashed;
-                i.SrfSpeedSq = ship.srfSpeed * ship.srfSpeed;
+                // The ship is not the active vessel here: its own-frame surface speed, never
+                // stock's field, which reads through the drone's frame (8.2 rule 5).
+                string srfSource;
+                double srf = FarWatchPathGatherer.SafetySurfaceSpeed(ship, false, out srfSource);
+                i.SrfSpeedSq = double.IsNaN(srf) ? 0.0 : srf * srf;
                 i.Altitude = ship.altitude;
                 i.GeeForce = 0.0;
                 FarWatchConic conic;
@@ -193,8 +184,10 @@ namespace Parsek
 
         /// <summary>
         /// Parsek's ceiling (8.4), every physics tick of a running watch: on-rails warp drops to
-        /// the highest rate that leaves the return point at least 10 s of real time away and keeps
-        /// the drone's terrain floor under 1 km. Also refreshes the overlay's warp-limit cause.
+        /// the highest rate that leaves the return point at least 10 s of real time away. It
+        /// reads only the return point, which is computed from the saved ship (never the drone,
+        /// a ghost or its map vessel; owner ruling 2026-11-29). Also refreshes the overlay's
+        /// warp-limit cause.
         /// </summary>
         private void ApplyWarpCeiling()
         {
@@ -205,92 +198,113 @@ namespace Parsek
                 return;
             }
             double now = Planetarium.GetUniversalTime();
-            double vUp = followGhost && ghostWarpValid ? ghostVUp : 0.0;
-            double g = followGhost && ghostWarpValid ? ghostGravity : 0.0;
-            double height = followGhost && ghostWarpValid ? ghostHeight : double.NaN;
-            int ceiling = FarWatchWarpLimits.CeilingRateIndex(tw.warpRates, Time.fixedDeltaTime, now, returnUT, vUp, g, height);
+            int ceiling = FarWatchWarpLimits.CeilingRateIndex(tw.warpRates, Time.fixedDeltaTime, now, returnUT);
             string cause = "none";
             if (tw.Mode == TimeWarp.Modes.HIGH)
             {
                 if (tw.current_rate_index > ceiling)
                 {
-                    string rule = FarWatchWarpLimits.DescribeCeiling(tw.warpRates, Time.fixedDeltaTime, now, returnUT,
-                        vUp, g, height, ceiling);
+                    string rule = FarWatchWarpLimits.DescribeCeiling(tw.warpRates, now, returnUT, ceiling);
                     ParsekLog.InfoRateLimited(WarpTag, "warp-limit-ceiling-" + rule,
                         FarWatchWarpLimits.FormatLimitLine(followGhost ? "ghost" : "ship", "ceiling:" + rule,
                             RateAt(tw, tw.current_rate_index), RateAt(tw, ceiling)), 5.0);
                     TimeWarp.SetRate(ceiling, true, false);
                 }
                 if (tw.current_rate_index >= ceiling && tw.warpRates != null && ceiling < tw.warpRates.Length - 1)
-                    cause = FarWatchWarpLimits.DescribeCeiling(tw.warpRates, Time.fixedDeltaTime, now, returnUT,
-                        vUp, g, height, ceiling);
+                    cause = FarWatchWarpLimits.DescribeCeiling(tw.warpRates, now, returnUT, ceiling);
             }
-            if (cause == "none" && Time.realtimeSinceStartup - stockLimitRealTime < 1f)
-                cause = "stock";
             if (cause != warpLimitCause)
                 ParsekLog.Verbose(WarpTag, "warp limit cause " + warpLimitCause + " -> " + cause);
             warpLimitCause = cause;
         }
 
         /// <summary>
-        /// Stock's HIGH / LOW switch (<c>TimeWarp.Update</c>) reads the drone; while a ghost is
-        /// followed the ghost decides (8.4). Called every frame; the switch goes through stock's
-        /// own <c>setMode</c> under the token, at a rate stock allows a switch at.
+        /// True when a stock warp-mode switch to <paramref name="mode"/> is refused: while the far
+        /// watch owns the warp (HandoverOut and Following), stock's automatic switch to LOW, which
+        /// reads the drone in an atmosphere, is refused, so rails warp stays (owner ruling
+        /// 2026-11-29; <see cref="FarWatchWarpLimits.RefusesAutomaticModeSwitch"/>). The player's
+        /// own physics-warp request (the modifier key) is left to stock by the patch.
         /// </summary>
-        private void ApplyGhostWarpMode()
+        internal bool ShouldRefuseStockModeSwitch(TimeWarp.Modes mode)
+        {
+            return FarWatchWarpLimits.RefusesAutomaticModeSwitch(OwnsWarp, mode == TimeWarp.Modes.LOW);
+        }
+
+        // Stock's private TimeWarp.setMode, looked up once: a miss is remembered, not retried per call.
+        private MethodInfo stockSetMode;
+        private bool stockSetModeLookedUp;
+        private string warpModeLogKey;
+
+        /// <summary>
+        /// Rails warp back while the far watch owns the warp (8.4, owner ruling 2026-11-29): stock
+        /// leaves LOW (physics) warp only when the active vessel, the drone, reads zero static
+        /// pressure or is landed and still, which a drone in an atmosphere never does, so a LOW
+        /// mode entered before the refusal (a pre-watch LOW, a player's physics warp ended at 1x)
+        /// would hold the watch to physics rates. At rung 0 with the rate settled, stock's own
+        /// <c>TimeWarp.setMode(HIGH)</c> is called, as stock does in vacuum
+        /// (<see cref="FarWatchWarpLimits.DecideWarpMode"/>). Reads no vessel for the decision;
+        /// the drone's situation is named on the line only. One line per change of step or mode.
+        /// </summary>
+        internal void ApplyRailsWarpMode(string context)
         {
             TimeWarp tw = TimeWarp.fetch;
-            if (tw == null || state != FarWatchState.Following || !followGhost || !ghostWarpValid || ghostWarpBody == null)
+            if (tw == null || !OwnsWarp)
+            {
+                warpModeLogKey = null;
                 return;
-            TimeWarp.Modes want = DesiredGhostWarpMode();
-            if (tw.Mode == want || tw.current_rate_index > tw.maxModeSwitchRate_index)
+            }
+            FarWatchWarpModeStep step = FarWatchWarpLimits.DecideWarpMode(true, tw.Mode == TimeWarp.Modes.LOW,
+                tw.current_rate_index, TimeWarp.CurrentRate == tw.tgt_rate, InputLockManager.IsLocked(ControlTypes.TIMEWARP),
+                ReadModifierKeyHeldCore());
+            bool restored = false;
+            if (step == FarWatchWarpModeStep.RestoreRails)
+                restored = InvokeStockSetMode(tw, TimeWarp.Modes.HIGH);
+            if (step == FarWatchWarpModeStep.Settling)
                 return;
-            ModeSwitchTokenHeld = true;
-            bool ok = false;
+            string key = step + "/" + tw.Mode + "/" + restored;
+            if (key == warpModeLogKey)
+                return;
+            warpModeLogKey = key;
+            string sit = drone != null ? drone.situation.ToString() : "none";
+            ParsekLog.Info(WarpTag, FarWatchWarpLimits.FormatWarpModeLine(sit, tw.Mode.ToString(), step, restored,
+                tw.current_rate_index, context));
+        }
+
+        private bool InvokeStockSetMode(TimeWarp tw, TimeWarp.Modes mode)
+        {
             try
             {
-                ok = InvokeSetModeCore(tw, want);
+                if (!stockSetModeLookedUp)
+                {
+                    stockSetModeLookedUp = true;
+                    stockSetMode = typeof(TimeWarp).GetMethod("setMode", BindingFlags.Instance | BindingFlags.NonPublic,
+                        null, new[] { typeof(TimeWarp.Modes) }, null);
+                    if (stockSetMode == null)
+                        ParsekLog.Warn(WarpTag, "stock TimeWarp.setMode(Modes) not found; the rails warp mode restore is off");
+                }
+                object ok = stockSetMode != null ? stockSetMode.Invoke(tw, new object[] { mode }) : null;
+                return ok is bool b && b && tw.Mode == mode;
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn(WarpTag, "setMode threw " + ex.GetType().Name);
-            }
-            finally
-            {
-                ModeSwitchTokenHeld = false;
-            }
-            ParsekLog.Info(WarpTag, string.Format(CultureInfo.InvariantCulture,
-                "warp mode set at the ghost mode={0} ok={1} ghostAlt={2} landed={3}",
-                want, ok, ghostAltitude.ToString("F0", CultureInfo.InvariantCulture), ghostLanded));
-        }
-
-        /// <summary>The mode the watched ghost wants (stock's rule read at the ghost).</summary>
-        internal TimeWarp.Modes DesiredGhostWarpMode()
-        {
-            bool pressure = ghostWarpBody != null && ghostWarpBody.atmosphere && ghostAltitude < ghostWarpBody.atmosphereDepth;
-            return FarWatchWarpLimits.WantsLowMode(ghostLanded, pressure, ghostSrfSpeedSq)
-                ? TimeWarp.Modes.LOW : TimeWarp.Modes.HIGH;
-        }
-
-        /// <summary>True when a stock mode switch to <paramref name="mode"/> disagrees with the ghost.</summary>
-        internal bool ShouldRefuseStockModeSwitch(TimeWarp.Modes mode)
-        {
-            if (ModeSwitchTokenHeld || state != FarWatchState.Following || !followGhost || !ghostWarpValid)
+                ParsekLog.WarnRateLimited(WarpTag, "warp-mode-restore-threw",
+                    "rails warp mode restore threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
                 return false;
-            return mode != DesiredGhostWarpMode();
+            }
         }
 
-        private static System.Reflection.MethodInfo setModeMethod;
-
+        /// <summary>Stock's MODIFIER_KEY held this frame (the player's own physics-warp request).</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool InvokeSetModeCore(TimeWarp tw, TimeWarp.Modes mode)
+        private static bool ReadModifierKeyHeldCore()
         {
-            if (setModeMethod == null)
-                setModeMethod = HarmonyLib.AccessTools.Method(typeof(TimeWarp), "setMode", new[] { typeof(TimeWarp.Modes) });
-            if (setModeMethod == null)
+            try
+            {
+                return GameSettings.MODIFIER_KEY != null && GameSettings.MODIFIER_KEY.GetKey(false);
+            }
+            catch (Exception)
+            {
                 return false;
-            object r = setModeMethod.Invoke(tw, new object[] { mode });
-            return r is bool && (bool)r;
+            }
         }
 
         // ------------------------------------------------------------------ after the hand-back
@@ -309,7 +323,7 @@ namespace Parsek
             {
                 // A stock craft's vessel name is a localization tag (#autoLOC_501232 is Kerbal X).
                 string msg = FarWatchDecisions.ForcedReturnMessage(postTeardownMessageCause,
-                    LocalizeVesselName(postTeardownShipName));
+                    LocalizeVesselName(postTeardownShipName), postTeardownMessageRefusal);
                 ParsekLog.Info(Tag, "forced-return screen message: " + msg);
                 ParsekLog.ScreenMessage(msg, 5f);
             }
@@ -356,6 +370,7 @@ namespace Parsek
             postTeardownSwitchTarget = null;
             postTeardownSwitchReplay = null;
             postTeardownMessageCause = FarWatchReturnCause.None;
+            postTeardownMessageRefusal = FarWatchRefusal.None;
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -372,11 +387,13 @@ namespace Parsek
             postTeardownPending = forcedReturnCause != FarWatchReturnCause.None
                 || resumeNearWatchRecordingId != null || pendingSwitchTarget != null;
             postTeardownMessageCause = forcedReturnCause;
+            postTeardownMessageRefusal = forcedReturnRefusal;
             postTeardownShipName = shipName;
             postTeardownResumeId = resumeNearWatchRecordingId;
             postTeardownSwitchTarget = pendingSwitchTarget;
             postTeardownSwitchReplay = pendingSwitchReplay;
             forcedReturnCause = FarWatchReturnCause.None;
+            forcedReturnRefusal = FarWatchRefusal.None;
             resumeNearWatchRecordingId = null;
             pendingSwitchTarget = null;
             pendingSwitchReplay = null;

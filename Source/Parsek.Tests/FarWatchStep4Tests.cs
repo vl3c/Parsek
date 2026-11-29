@@ -83,9 +83,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OverlayClause_NamesTheGhostsBody()
+        public void OverlayClause_NamesNoLimitAtTheGhostsBody()
         {
-            Assert.Equal("warp limited: near Mun", FarWatchDecisions.BuildOverlayClause(0.0, double.NaN, "floor", "Mun"));
+            // Owner ruling 2026-11-29: the return point is the one warp limit, so no clause names
+            // the ghost's body.
+            Assert.Equal(string.Empty, FarWatchDecisions.BuildOverlayClause(0.0, double.NaN, "floor", "Mun"));
         }
     }
 
@@ -396,7 +398,9 @@ namespace Parsek.Tests
             Assert.True(choose > 0 && r > choose && write > r);
             Assert.Contains("CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;", body);
             Assert.Contains("FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r)", body);
-            Assert.Contains("vObt = vDiff + frameRfrm;", body);
+            // The chord fallback still adds the frame's rotation; the arc fit is already inertial
+            // in the newest frame (todo FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP).
+            Assert.Contains("vObt = fitted ? vFit : vDiff + frameRfrm;", body);
             Assert.Contains("lastVDiff = vObt - frameRfrm;", body);
             Assert.DoesNotContain("vDiff + rfrm", body);
             Assert.Contains("if (!jump && !targetMoved && dev > winMaxDev) winMaxDev = dev;", body);

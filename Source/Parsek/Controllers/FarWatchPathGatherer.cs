@@ -22,7 +22,7 @@ namespace Parsek
         /// <paramref name="exposed"/> are the loaded vessels the caller found within their pack
         /// range of the ship (8.2 rules 4, 6, 7), or null.
         /// </summary>
-        internal static FarWatchSafetyInputs Gather(Vessel ship, double nowUT, ClearToSaveStatus clearToSave,
+        internal static FarWatchSafetyInputs Gather(Vessel ship, bool shipIsActive, double nowUT, ClearToSaveStatus clearToSave,
             string pendingWindow, bool reFlyActive, Dictionary<string, ExtrapolationBody> bodies, List<Vessel> exposed)
         {
             var inputs = new FarWatchSafetyInputs
@@ -46,7 +46,7 @@ namespace Parsek
                     };
                 }
             }
-            inputs.Ship = Describe(ship, nowUT, bodies);
+            inputs.Ship = Describe(ship, shipIsActive, nowUT, bodies);
             if (ship != null)
             {
                 ReadNodeUTs(ship, inputs.ShipNodeUTs);
@@ -55,28 +55,58 @@ namespace Parsek
             if (exposed != null)
             {
                 for (int k = 0; k < exposed.Count; k++)
-                    inputs.Exposed.Add(Describe(exposed[k], nowUT, bodies));
+                    inputs.Exposed.Add(Describe(exposed[k], false, nowUT, bodies));
             }
             return inputs;
         }
 
-        internal static FarWatchSafetyVessel Describe(Vessel v, double nowUT, IReadOnlyDictionary<string, ExtrapolationBody> bodies)
+        /// <summary>
+        /// One vessel as the check reads it. <paramref name="isActive"/> is true only for the
+        /// ship at the start check (no drone yet); during a watch the ship is never the active
+        /// vessel, and the surface speed is read in the ship's own frame
+        /// (<see cref="FarWatchShipSafety.SafetySurfaceSpeed"/>), never through the drone's.
+        /// </summary>
+        internal static FarWatchSafetyVessel Describe(Vessel v, bool isActive, double nowUT, IReadOnlyDictionary<string, ExtrapolationBody> bodies)
         {
             if (v == null)
                 return null;
+            string srfSource;
+            double srfSpeed = SafetySurfaceSpeed(v, isActive, out srfSource);
             var sv = new FarWatchSafetyVessel
             {
                 Pid = v.persistentId,
                 Guid = v.id,
                 Name = v.vesselName,
                 LandedOrSplashed = v.LandedOrSplashed,
-                SrfSpeed = v.srfSpeed,
+                SrfSpeed = srfSpeed,
+                SrfSpeedSource = srfSource,
                 Crewed = SafeCrewCount(v) > 0,
                 Controllable = SafeControllable(v),
                 DockingCaptureActive = HasDockingCapture(v),
             };
             sv.Path = sv.LandedOrSplashed ? new FarWatchSafetyPath { Ending = FarWatchPathEnding.Final } : WalkPath(v, nowUT, bodies);
             return sv;
+        }
+
+        /// <summary>
+        /// The live inputs of <see cref="FarWatchShipSafety.SafetySurfaceSpeed"/>: stock's field,
+        /// and the own-frame speed (the orbit velocity relative to the vessel's own body minus
+        /// that body's rotation at the orbit position, stock's <c>srf_velocity</c> without the
+        /// active vessel's frame term).
+        /// </summary>
+        internal static double SafetySurfaceSpeed(Vessel v, bool isActive, out string source)
+        {
+            double ownFrame = double.NaN;
+            try
+            {
+                if (v.orbit != null && v.orbit.referenceBody != null)
+                    ownFrame = (v.orbit.GetRelativeVel() - v.orbit.referenceBody.getRFrmVelOrbit(v.orbit)).magnitude;
+            }
+            catch (Exception)
+            {
+                ownFrame = double.NaN;
+            }
+            return FarWatchShipSafety.SafetySurfaceSpeed(isActive, v.packed, v.LandedOrSplashed, v.srfSpeed, ownFrame, out source);
         }
 
         /// <summary>Parsek's own walk of <paramref name="v"/>'s on-rails path (8.1).</summary>

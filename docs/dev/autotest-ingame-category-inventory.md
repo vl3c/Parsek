@@ -174,7 +174,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `Pipeline-Smoothing` | 4 | 4 | 0 | 0 | 0 | 1 | H18 | A |
 | `Pipeline-Terrain` | 1 | 1 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `PlaybackControl` | 1 | 0 | 0 | 0 | 1 | 1 | H66-playback-control-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2015`: PASS attempt 1, 74 s wall - the most expensive per cell in the wave - every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=PlaybackControl scene=FLIGHT` pinned whole. EXECUTED 1 of 1. Commits a synthetic keep-vessel tree over `gloops-airshow`, fast-forwards the timeline into playback past the 15 s `RewindToLaunchLeadTimeSeconds` lead, and asserts the spawn happens EXACTLY ONCE and is not replaced by a second pid - checked immediately and again after a duplicate-prevention wait. Claims D9 `fast-forward` and D6 `spawn-at-end-pid-dedup`; the unsettled guard - whether `TryBuildSyntheticKeepVesselTree` succeeds unattended, which nothing had ever run - did NOT fire) | A |
-| `PlaybackFidelity` | 7 | 7 | 0 | 0 | 0 | 7 | H36 | A |
+| `PlaybackFidelity` | 8 | 8 | 0 | 0 | 0 | 8 | H36 | A |
 | `PreParsekBackup` | 4 | 4 | 4 | 4 | 0 | 4 | PPB-1 | A |
 | `PromotionConverterSeed` | 1 | 1 | 0 | 0 | 0 | 1 | MINE-15-promotion-converter-seed (authored 2026-10-24 with the live witness for TAIL-TRIM-UNWITNESSED-RESOURCE-CHANGES' promotion seeds, PR #2221; LIVE-PROVEN on its first flight `2026-10-24_2357`, PASS attempt 1, `total=1 passed=1 failed=0 skipped=0` pinned whole). One FLIGHT cell over `miner-rover-landed` with the drills and ISRU running: the recorder's promotion seed pass emits one `ConverterActivated` seed per running converter part on a fresh recording and none on a recording that already holds a converter edge. Self-skips when no converter runs on the active vessel. Its own category so no pinned `BATCH_COMPLETE` tally moves | A |
 | `QuickloadResume` | 3 | 1 | 0 | 0 | 2 | 1 | H65-quickload-resume-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2014`: PASS attempt 1, 63 s wall, every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=QuickloadResume scene=FLIGHT` pinned whole. EXECUTED 3 of 3, i.e. the WHOLE category on the isolated path. KSP's stock PROGRAMMATIC quickload backend over `gs1-two-stage-pad`: the `DontDestroyOnLoad` bridge surviving a real quicksave / quickload on a disposable slot, and a mid-recording F5/F9 resuming the SAME `activeRecordingId`. The R6 wave's ONLY partly-batch-disabled member - ordinary executes 1, isolated executes 3 - so it is declared in `PARTLY_BATCH_DISABLED_IDS`; while interim its `passed=` was a FLOOR OF 2, since the plain `[1-9][0-9]*` spelling would accept `passed=1`, the exact line a run that lost the isolated arg prints, and the measured literal 3 now clears that ceiling by construction. Its baseline-slot literal is 2, not the category total 3: only two of the three declarations carry the restore flag. Claims nothing beyond D14 - D9 `rewind-to-launch` names Parsek's own rewind machinery, not KSP's F5/F9) | A |
@@ -248,11 +248,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-11-28: **154 categories / 736 declarations**.
-Buckets **A 119 categories (436 declarations)**, **B 31 categories (292 declarations)**,
+Totals, re-derived from the table on 2026-11-29: **154 categories / 737 declarations**.
+Buckets **A 119 categories (437 declarations)**, **B 31 categories (292 declarations)**,
 **C 4 categories (7 declarations)**: on 2026-11-28 the far watch's `FarWatch` (10 FLIGHT cells) landed WITH its
 never-flown operator lane `FW-20-far-watch-ingame-category` into **A** on the interim standing (A 118 -> 119,
-426 -> 436; 153 -> 154 categories, 726 -> 736 declarations). Before that, on 2026-11-24 the reveal cell made `MapRender` 22 (B
+427 -> 437; 153 -> 154 categories, 727 -> 737 declarations). Before that, on 2026-11-24 the reveal cell made `MapRender` 22 (B
 291 -> 292). Before that, test-gap batch 4 (2026-11-23) added one never-flown cell each
 to the A categories `Ledger` (4 -> 5) and `StockUiOverlay` (12 -> 13), interim pins on H48 and H45,
 and two FLIGHT categories of one cell each, `SeatGhostKerbal` (wired into the never-flown operator
@@ -864,7 +864,7 @@ categories in 297 s and `LT-2` took 6 more in 46 s. The one-step rule stands, an
 question is still "is what it executes worth a boot", but a boot now buys a whole
 bucket rather than one row.
 
-### Bucket A - wired now (119 categories, 436 declarations)
+### Bucket A - wired now (119 categories, 437 declarations)
 
 Three sub-classes, admitted on DIFFERENT grounds. Conflating them is how a spec would
 end up pinned against the wrong derivation.

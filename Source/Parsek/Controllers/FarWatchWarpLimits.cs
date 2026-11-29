@@ -41,6 +41,18 @@ namespace Parsek
         internal double NowUT;
     }
 
+    /// <summary>The far watch's warp-mode step (8.4, <see cref="FarWatchWarpLimits.DecideWarpMode"/>).</summary>
+    internal enum FarWatchWarpModeStep
+    {
+        NotOwned,
+        Rails,
+        RestoreRails,
+        PlayerPhysics,
+        Settling,
+        Locked,
+        ModifierHeld,
+    }
+
     internal struct FarWatchWarpResult
     {
         internal int RateIndex;
@@ -50,7 +62,9 @@ namespace Parsek
 
     /// <summary>
     /// Stock's <c>TimeWarp.getMaxOnRailsRateIdx</c> (decompiled 1.12.5, <c>TimeWarp.cs:1440</c> ff.)
-    /// transcribed verbatim over plain inputs, plus Parsek's far-watch ceiling (8.4). The stock
+    /// transcribed verbatim over plain inputs (report-only since the owner ruling of 2026-11-29:
+    /// the far watch grants any rate and logs what stock would have allowed at the watched
+    /// ghost), plus Parsek's far-watch ceiling over the return point (8.4). The stock
     /// pressure test (<c>GetPressure(alt) &gt; 0</c>) is read as "below the atmosphere top", which
     /// is where stock's pressure curve is positive. The SOI clamp at the end of stock's method needs
     /// a patched-conic solver, which neither the drone (detached) nor a ghost has, so it never
@@ -182,19 +196,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Parsek's ceiling (8.4): the highest rate index whose rate leaves at least
-        /// <see cref="CeilingRealSeconds"/> of real time before the return point and never crosses
-        /// half the remaining time in one tick, and whose terrain floor stays under
-        /// <see cref="MaxFloorMeters"/> (or the ghost's own height above the ground, when larger).
-        /// The whole ladder when no bound applies.
+        /// Parsek's ceiling (8.4), the far watch's one warp limit (owner ruling 2026-11-29): the
+        /// highest rate index whose rate leaves at least <see cref="CeilingRealSeconds"/> of real
+        /// time before the return point and never crosses half the remaining time in one tick.
+        /// The return point is the saved ship's, so the ceiling protects the real vessel, never
+        /// the view. The whole ladder when there is no return point.
         /// </summary>
-        internal static int CeilingRateIndex(float[] rates, double fixedDeltaTime, double nowUT, double returnUT,
-            double verticalSpeed, double gravity, double heightAboveTerrain)
+        internal static int CeilingRateIndex(float[] rates, double fixedDeltaTime, double nowUT, double returnUT)
         {
             if (rates == null || rates.Length == 0)
                 return 0;
             double remaining = double.IsNaN(returnUT) ? double.PositiveInfinity : returnUT - nowUT;
-            double floorCap = Math.Max(MaxFloorMeters, double.IsNaN(heightAboveTerrain) ? 0.0 : heightAboveTerrain);
             int best = 0;
             for (int k = 0; k < rates.Length; k++)
             {
@@ -204,37 +216,115 @@ namespace Parsek
                     if (r * CeilingRealSeconds > remaining) break;
                     if (r * fixedDeltaTime > remaining / 2.0) break;
                 }
-                if (TerrainFloorMeters(verticalSpeed, r * fixedDeltaTime, gravity) > floorCap) break;
                 best = k;
             }
             return best;
         }
 
-        /// <summary>The ceiling's binding cause for the overlay and the log.</summary>
-        internal static string DescribeCeiling(float[] rates, double fixedDeltaTime, double nowUT, double returnUT,
-            double verticalSpeed, double gravity, double heightAboveTerrain, int ceilingIndex)
+        /// <summary>The ceiling's binding cause for the overlay and the log: "return" or "none".</summary>
+        internal static string DescribeCeiling(float[] rates, double nowUT, double returnUT, int ceilingIndex)
         {
             if (rates == null || ceilingIndex >= rates.Length - 1)
                 return "none";
-            int next = ceilingIndex + 1;
-            double r = rates[next];
-            double remaining = double.IsNaN(returnUT) ? double.PositiveInfinity : returnUT - nowUT;
-            if (!double.IsPositiveInfinity(remaining)
-                && (r * CeilingRealSeconds > remaining || r * fixedDeltaTime > remaining / 2.0))
-                return "return";
-            return "floor";
+            return double.IsNaN(returnUT) ? "none" : "return";
+        }
+
+        /// <summary>The rule token of the far watch's warp-limit line: the asked rate is granted.</summary>
+        internal const string AnyRateRule = "any-rate";
+
+        /// <summary>
+        /// The far watch's answer to stock's on-rails rate question (8.4, owner ruling
+        /// 2026-11-29): the asked rate, clamped only into the ladder, with no reason.
+        /// </summary>
+        internal static FarWatchWarpResult GrantAnyRate(int targetRateIndex, int ladderLength)
+        {
+            int idx = targetRateIndex;
+            if (ladderLength > 0 && idx > ladderLength - 1) idx = ladderLength - 1;
+            if (idx < 0) idx = 0;
+            return new FarWatchWarpResult { RateIndex = idx, Reason = ClearToSaveStatus.CLEAR };
         }
 
         /// <summary>
-        /// Stock's Update-loop mode decision (<c>TimeWarp.Update</c>, the HIGH/LOW switch) read at the
-        /// ghost: LOW (physics warp) while it is in air and not landed, or landed and sliding
-        /// (surface speed squared above stock's 0.09 m2/s2).
+        /// True when stock's automatic warp-mode switch is refused (8.4): while the far watch owns
+        /// the warp (HandoverOut and Following, <see cref="FarWatchController.OwnsWarp"/>), stock's
+        /// switch to LOW reads the drone, never landed, in an atmosphere (the drone is built in
+        /// the ship's air beside a landed ship), so it is refused and rails warp stays. A switch
+        /// to HIGH, and every switch while the far watch does not own the warp, is stock's.
         /// </summary>
-        internal static bool WantsLowMode(bool landedOrSplashed, bool pressurePositive, double srfSpeedSq)
+        internal static bool RefusesAutomaticModeSwitch(bool ownsWarp, bool toLow)
         {
-            if (!landedOrSplashed)
-                return pressurePositive;
-            return srfSpeedSq > SlideSpeedSqThreshold;
+            return ownsWarp && toLow;
+        }
+
+        /// <summary>
+        /// The far watch's warp-mode step for one physics tick (8.4, owner ruling 2026-11-29):
+        /// stock's <c>TimeWarp.Update</c> leaves LOW (physics) warp only when the ACTIVE vessel
+        /// reads zero static pressure, or is landed and still; the drone is never landed and in
+        /// an atmosphere it reads pressure, so a LOW mode it is in never returns to rails. While
+        /// the far watch owns the warp, LOW at rung 0 (1x) with the rate settled goes back to
+        /// HIGH, as stock does in vacuum; a physics rung above 1x is the player's own (the
+        /// modifier key, or the seam's <c>ladder=phys</c>) and stands; a TIMEWARP lock holds the
+        /// step, as it holds stock's own mode logic. While stock's MODIFIER_KEY is held the LOW
+        /// mode is the player's own request at 1x too (stock's <c>TimeWarp.Update</c> enters LOW
+        /// for it every frame), so the restore waits for the key's release: restoring under it
+        /// flipped the mode LOW / HIGH every frame, firing <c>onTimeWarpRateChanged</c> each time.
+        /// </summary>
+        internal static FarWatchWarpModeStep DecideWarpMode(bool ownsWarp, bool lowMode, int rateIndex,
+            bool rateSettled, bool timeWarpLocked, bool modifierHeld)
+        {
+            if (!ownsWarp) return FarWatchWarpModeStep.NotOwned;
+            if (!lowMode) return FarWatchWarpModeStep.Rails;
+            if (rateIndex > 0) return FarWatchWarpModeStep.PlayerPhysics;
+            if (modifierHeld) return FarWatchWarpModeStep.ModifierHeld;
+            if (!rateSettled) return FarWatchWarpModeStep.Settling;
+            if (timeWarpLocked) return FarWatchWarpModeStep.Locked;
+            return FarWatchWarpModeStep.RestoreRails;
+        }
+
+        /// <summary>The <c>rails=</c> token of the warp-mode line.</summary>
+        internal static string DescribeRails(FarWatchWarpModeStep step, bool restored)
+        {
+            switch (step)
+            {
+                case FarWatchWarpModeStep.Rails: return "allowed";
+                case FarWatchWarpModeStep.RestoreRails: return restored ? "allowed" : "restore-refused";
+                case FarWatchWarpModeStep.PlayerPhysics: return "player-physics";
+                case FarWatchWarpModeStep.Settling: return "settling";
+                case FarWatchWarpModeStep.Locked: return "held-by-lock";
+                case FarWatchWarpModeStep.ModifierHeld: return "modifier-held";
+                default: return "stock";
+            }
+        }
+
+        /// <summary>
+        /// The warp-mode line, logged once per change of step or mode:
+        /// <c>far watch warp mode: drone situation=&lt;s&gt; stockMode=&lt;HIGH|LOW&gt;
+        /// rails=&lt;allowed|player-physics|settling|held-by-lock|modifier-held|restore-refused&gt; step=&lt;step&gt;
+        /// rateIndex=&lt;i&gt; context=&lt;tick|warptout&gt;</c>.
+        /// </summary>
+        internal static string FormatWarpModeLine(string droneSituation, string stockMode, FarWatchWarpModeStep step,
+            bool restored, int rateIndex, string context)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return string.Format(ic,
+                "far watch warp mode: drone situation={0} stockMode={1} rails={2} step={3} rateIndex={4} context={5}",
+                string.IsNullOrEmpty(droneSituation) ? "none" : droneSituation, stockMode,
+                DescribeRails(step, restored), step, rateIndex.ToString(ic), context);
+        }
+
+        /// <summary>
+        /// The far watch's warp-limit line: <c>warp limit source=&lt;ghost|ship|none&gt;
+        /// rule=any-rate requested=&lt;r&gt; granted=&lt;r&gt; stockAtSource=&lt;r&gt;:&lt;reason&gt;</c>
+        /// (or <c>stockAtSource=none</c> with no reading); the stock part is report-only.
+        /// </summary>
+        internal static string FormatAnyRateLine(string source, float requested, float granted,
+            bool haveStockReading, float stockGrant, ClearToSaveStatus stockReason)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return FormatLimitLine(source, AnyRateRule, requested, granted)
+                + (haveStockReading
+                    ? " stockAtSource=" + stockGrant.ToString("0.##", ic) + ":" + stockReason
+                    : " stockAtSource=none");
         }
 
         internal const double SlideSpeedSqThreshold = 0.09000000357627869;
@@ -246,17 +336,20 @@ namespace Parsek
 
         /// <summary>
         /// The drone's terrain floor (design-far-watch.md 6.3): the base clearance plus the fall
-        /// one physics tick of game time could cover. The drone's floor clamp forwards here, so the
-        /// warp ceiling and the clamp read one formula.
+        /// one physics tick of game time could cover, capped at <see cref="MaxFloorMeters"/> so the
+        /// camera stays near the ghost at any warp rate (owner ruling 2026-11-29). The cap cannot
+        /// let stock kill the drone: <c>GhostCheckKillPatch</c> skips <c>Vessel.CheckKill</c> for
+        /// it, and the mover writes it back above the floor every tick before the frame renders.
         /// </summary>
         internal static double TerrainFloorMeters(double verticalSpeed, double gameDtSeconds, double gravity)
         {
             if (double.IsNaN(verticalSpeed) || double.IsInfinity(verticalSpeed)) verticalSpeed = 0.0;
             if (double.IsNaN(gameDtSeconds) || double.IsInfinity(gameDtSeconds) || gameDtSeconds < 0.0) gameDtSeconds = 0.0;
             if (double.IsNaN(gravity) || double.IsInfinity(gravity) || gravity < 0.0) gravity = 0.0;
-            return CameraDroneFloorBaseMeters
+            double floor = CameraDroneFloorBaseMeters
                 + Math.Max(0.0, -verticalSpeed * gameDtSeconds)
                 + 0.5 * gravity * gameDtSeconds * gameDtSeconds;
+            return Math.Min(floor, MaxFloorMeters);
         }
 
         internal static string FormatLimitLine(string source, string rule, float requested, float granted)
