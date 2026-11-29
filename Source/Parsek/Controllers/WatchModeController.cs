@@ -2619,6 +2619,33 @@ namespace Parsek
             FlightCamera.fetch.camHdg = newHdgDeg * Mathf.Deg2Rad;
         }
 
+        internal WatchCameraMode CurrentWatchCameraModeForFarWatch => currentCameraMode;
+        internal bool UserModeOverrideForFarWatch => userModeOverride;
+
+        /// <summary>
+        /// The far watch's hand-back camera carry (design-far-watch.md 7.7): the near watch that
+        /// resumes on the ghost takes the far watch's watch camera mode and its player override,
+        /// instead of the fresh entry's altitude choice. The camera target follows the mode.
+        /// </summary>
+        internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride)
+        {
+            var state = FindWatchedGhostState();
+            if (state == null)
+                return;
+            WatchCameraMode before = currentCameraMode;
+            userModeOverride = userOverride;
+            if (mode != currentCameraMode)
+            {
+                currentCameraMode = mode;
+                lastLoggedHorizonVectorKey = null;
+                PrimeWatchTargetOrientation(state);
+                ApplyCameraTarget(state);
+            }
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch camera mode carried from the far watch: {0} -> {1} userOverride={2}",
+                before, currentCameraMode, userOverride));
+        }
+
         /// <summary>
         /// Toggles between Free and HorizonLocked camera modes.
         /// Sets userModeOverride to prevent auto-switching.

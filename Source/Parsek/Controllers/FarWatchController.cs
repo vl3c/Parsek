@@ -575,6 +575,8 @@ namespace Parsek
             pendingWatchEntryIndex = keepPendingEntry;
             AdoptVerdict(admission);
 
+            // The switch runs at 1x; the near watch's rate goes back at Following (8.4 carry).
+            CaptureTakeoverWarp();
             TimeWarp.SetRate(0, true);
             CameraDroneIdentity.SetShip(active.persistentId, active.id);
             Transition(FarWatchTrigger.StartAdmitted, FarWatchEndReason.None);
@@ -706,6 +708,7 @@ namespace Parsek
             if (!IsRunning)
             {
                 RunPostTeardown();
+                TickHandbackWarpCarry();
                 return;
             }
             framesInState++;
@@ -838,6 +841,7 @@ namespace Parsek
             {
                 Transition(FarWatchTrigger.SwitchedToDrone, FarWatchEndReason.None);
                 LogShipRecording("hand-over out");
+                ApplyTakeoverWarpCarry();
                 return;
             }
             recorderWaitUpdates++;
@@ -1419,6 +1423,10 @@ namespace Parsek
             bool targetMoved = !jump && (soiHop || targetJump);
             if (!jump && !targetMoved && dev > winMaxDev) winMaxDev = dev;
             Quaternion? attitude = ChooseDroneAttitude(ghostDrawn, ghostRotation, index, followCycle);
+            // The camera's frame is the drone's (7.7): the jump to the ghost turns it, so the
+            // takeover's view is read before the write and written again in the new frame.
+            Vector3 heldView;
+            bool holdView = TryReadViewBeforeDroneJump(jump, out heldView);
             if (CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude))
             {
                 winWrites++;
@@ -1428,6 +1436,7 @@ namespace Parsek
                     ParsekLog.Info(DroneTag, string.Format(ic,
                         "drone first follow write at the ghost jumpM={0} body={1} rec=#{2}",
                         dev.ToString("F1", ic), body.bodyName, index));
+                    ReplaceViewAfterDroneJump(holdView, heldView, dev);
                 }
                 if (targetMoved)
                     NoteFollowTargetJump(soiHop ? "SoiHop" : "SameBody", dev, soiHop ? double.NaN : targetJumpM,
@@ -1670,6 +1679,9 @@ namespace Parsek
 
         private void BeginHandoverBack()
         {
+            // The hand-back runs at 1x; the far watch's rate goes back after the teardown (8.4 carry).
+            CaptureHandbackWarp();
+            CaptureHandbackCamera();
             TimeWarp.SetRate(0, true);
             // Samples are taken only while Following, so the watch's deviation is complete here.
             if (followGhost)
@@ -1731,6 +1743,8 @@ namespace Parsek
             }
             if (drone != null)
                 DestroyDrone("test-runner-reset");
+            DropWarpCarries("test-runner-reset");
+            DropCameraCarry("test-runner-reset");
             RemoveInputLock();
             RestartAutosave();
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.TestRunnerReset);
@@ -1746,6 +1760,8 @@ namespace Parsek
                 return;
             endReason = FarWatchEndReason.SceneExit;
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
+            DropWarpCarries("scene-exit");
+            DropCameraCarry("scene-exit");
             followGhost = false;
             RemoveInputLock();
             DeleteDroneAlarms(CameraDroneIdentity.DronePid, "scene-exit");
@@ -1761,6 +1777,8 @@ namespace Parsek
         {
             if (IsRunning)
                 OnSceneExit();
+            DropWarpCarries("controller-destroyed");
+            DropCameraCarry("controller-destroyed");
         }
 
         /// <summary>
@@ -1870,6 +1888,7 @@ namespace Parsek
                 // The ship never lost focus: a switch asked for meanwhile (a Switch To during
                 // Spawning) runs after the abort as it would after a hand-back.
                 CapturePostTeardown();
+                ScheduleAbortWarpCarry();
                 if (drone != null)
                     DestroyDrone("abort");
                 RemoveInputLock();
@@ -1880,6 +1899,8 @@ namespace Parsek
                 ClearRefs();
                 return;
             }
+            // A loss after the drone took focus carries no rate (8.4).
+            takeoverWarpPending = false;
             if (ship != null && ship.loaded && active != ship && endReason == FarWatchEndReason.DroneLost)
             {
                 if (ForceSwitch(ship, "ship"))
@@ -1966,6 +1987,7 @@ namespace Parsek
             switchCameraOffset = cam.transform.position - pivot.position;
             switchCameraMode = cam.mode;
             switchCameraCaptured = true;
+            CaptureSwitchHorizon(cam);
             ParsekLog.Verbose(CameraTag, string.Format(ic,
                 "far-watch switch capture from={0} to={1} mode={2} offsetM={3}",
                 from != null ? from.persistentId : 0u, to != null ? to.persistentId : 0u, cam.mode,
@@ -2001,7 +2023,7 @@ namespace Parsek
             if (pivot == null) return;
             if (cam.mode != switchCameraMode)
                 cam.setModeImmediate(switchCameraMode);
-            cam.SetCamCoordsFromPosition(pivot.position + switchCameraOffset);
+            PlaceSwitchCameraCarried(cam, pivot);
             ParsekLog.Info(CameraTag, string.Format(ic,
                 "far-watch camera placed by world position mode={0} offsetM={1}",
                 cam.mode, switchCameraOffset.magnitude.ToString("F1", ic)));

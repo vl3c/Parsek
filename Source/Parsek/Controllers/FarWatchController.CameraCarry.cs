@@ -1,0 +1,328 @@
+using System;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The far watch's camera carry (design-far-watch.md 7.7): the view relative to the watched
+    /// ghost is kept across the takeover (near watch -> drone) and across the hand-back when the
+    /// near watch resumes on the ghost. Stock's FlightCamera reads its frame from the ACTIVE
+    /// vessel, so after a switch the same camPitch / camHdg point another way; the carry writes
+    /// the angles in the frame stock reads next (<see cref="FarWatchCameraCarry"/>) and stops
+    /// stock's frame blend, which a changed AUTO mode would otherwise start from the old frame.
+    /// </summary>
+    internal sealed partial class FarWatchController
+    {
+        // The takeover's view, read in onVesselSwitching while the ship is still active.
+        private bool switchHorizonValid;
+        private Vector3 switchHorizonDir;
+        private float switchCameraPitchRad, switchCameraHdgRad;
+
+        // The hand-back's view, for the near watch that resumes on the ghost.
+        private bool handbackCameraPending;
+        private Vector3 handbackCameraHorizonDir;
+        private float handbackCameraDistance;
+        private float handbackCameraPitchRad, handbackCameraHdgRad;
+        private WatchCameraMode handbackWatchMode;
+        private bool handbackWatchModeOverride;
+
+        // The measured check a few frames after a carry.
+        private bool cameraCheckPending;
+        private int cameraCheckArmedFrame;
+        // The takeover's view, held until the drone's first follow write moves its frame to the ghost.
+        private bool takeoverViewHoldPending;
+        private Vector3 cameraCheckHorizonDir;
+        private string cameraCheckAt;
+
+        // Stock's protected FlightCamera.FoRlerp, looked up once per controller: a miss is remembered.
+        private FieldInfo flightCameraFoRLerp;
+        private bool flightCameraFoRLerpLookedUp;
+
+        /// <summary>
+        /// The camera's offset from its pivot in the horizon of the body under the pivot (the
+        /// watched ghost's), as a unit direction, and the distance.
+        /// </summary>
+        private static bool TryReadCameraHorizon(FlightCamera cam, out Vector3 horizonDir, out float distance)
+        {
+            horizonDir = Vector3.zero;
+            distance = 0f;
+            if (cam == null)
+                return false;
+            Transform pivot = cam.GetPivot();
+            if (pivot == null)
+                return false;
+            Vector3 pivotPos = pivot.position;
+            Vector3 offset = cam.transform.position - pivotPos;
+            distance = offset.magnitude;
+            if (!(distance > 1e-3f))
+                return false;
+            Vector3 up, north, east;
+            if (!TryHorizonAt(pivotPos, out up, out north, out east))
+                return false;
+            horizonDir = FarWatchCameraCarry.ToHorizon(offset / distance, up, north, east);
+            return true;
+        }
+
+        private static bool TryHorizonAt(Vector3 pivotPos, out Vector3 up, out Vector3 north, out Vector3 east)
+        {
+            up = north = east = Vector3.zero;
+            CelestialBody body = FlightGlobals.getMainBody((Vector3d)pivotPos);
+            if (body == null || body.bodyTransform == null)
+                return false;
+            return FarWatchCameraCarry.TryHorizonBasis(pivotPos, (Vector3)body.position, body.bodyTransform.up,
+                out up, out north, out east);
+        }
+
+        /// <summary>
+        /// onVesselSwitching: the takeover's view relative to the ghost, beside the world offset.
+        /// Only a near watch's camera looks at the ghost here; a direct far start's camera still
+        /// sits on the ship, so there is no ghost-relative view to carry or check.
+        /// </summary>
+        private void CaptureSwitchHorizon(FlightCamera cam)
+        {
+            takeoverViewHoldPending = false;
+            switchCameraPitchRad = cam.camPitch;
+            switchCameraHdgRad = cam.camHdg;
+            float dist;
+            switchHorizonValid = host.IsWatchingGhost && TryReadCameraHorizon(cam, out switchHorizonDir, out dist);
+        }
+
+        /// <summary>
+        /// Writes the view <paramref name="worldOffset"/> from the pivot as stock's angles in the
+        /// frame the camera reads next for <paramref name="active"/>, the vessel that now holds
+        /// focus. False when the mode has no frame the carry models (the caller falls back).
+        /// </summary>
+        private bool TryWriteCarriedView(FlightCamera cam, Vessel active, Vector3 worldOffset,
+            out FarWatchCameraFrame frame, out string autoMode, out float pitchRad, out float hdgRad, out float dist)
+        {
+            pitchRad = hdgRad = dist = 0f;
+            FlightCamera.Modes autoFor = FlightCamera.GetAutoModeForVessel(active);
+            autoMode = autoFor.ToString();
+            frame = FarWatchCameraCarry.ResolveFrame(cam.mode, autoFor);
+            if (frame == FarWatchCameraFrame.Unsupported)
+                return false;
+            // Stock resets its frame blend when the AUTO mode changes (LateUpdate: lastFoR =
+            // frameOfReference; FoRlerp = 0), which would swing the view from the old vessel's
+            // frame; the carried angles are written for the new frame, so the blend is skipped
+            // the way stock's own setModeImmediate does.
+            if (cam.mode == FlightCamera.Modes.AUTO && cam.autoMode != autoFor)
+                cam.autoMode = autoFor;
+            SetFrameBlendDone(cam);
+            Quaternion f = FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS);
+            if (!FarWatchCameraCarry.TryDecomposeOffset(f, worldOffset, out pitchRad, out hdgRad, out dist))
+                return false;
+            cam.camPitch = pitchRad;
+            cam.camHdg = hdgRad;
+            cam.SetDistance(dist);
+            return true;
+        }
+
+        private void SetFrameBlendDone(FlightCamera cam)
+        {
+            try
+            {
+                if (!flightCameraFoRLerpLookedUp)
+                {
+                    flightCameraFoRLerpLookedUp = true;
+                    flightCameraFoRLerp = typeof(FlightCamera).GetField("FoRlerp",
+                        BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                    if (flightCameraFoRLerp == null)
+                        ParsekLog.Warn(CameraTag, "stock FlightCamera.FoRlerp not found; the camera carry may blend frames");
+                }
+                if (flightCameraFoRLerp != null)
+                    flightCameraFoRLerp.SetValue(cam, 1f);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(CameraTag, "camera-carry-forlerp-threw",
+                    "camera carry frame blend write threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
+        }
+
+        /// <summary>
+        /// The takeover's placement (7.1 step 6), after watch mode re-targeted the ghost: the world
+        /// offset captured in onVesselSwitching (the same instant, so the same view relative to
+        /// the ghost) written in the drone's frame. Falls back to stock's own placement, which
+        /// decomposes against the frame of the vessel that just lost focus, for an unmodelled mode.
+        /// </summary>
+        private void PlaceSwitchCameraCarried(FlightCamera cam, Transform pivot)
+        {
+            Vessel active = drone;
+            FarWatchCameraFrame frame = FarWatchCameraFrame.Unsupported;
+            string autoMode = "none";
+            float p = 0f, h = 0f, d = 0f;
+            bool applied = active != null
+                && TryWriteCarriedView(cam, active, switchCameraOffset, out frame, out autoMode, out p, out h, out d);
+            if (!applied)
+            {
+                cam.SetCamCoordsFromPosition(pivot.position + switchCameraOffset);
+                p = cam.camPitch;
+                h = cam.camHdg;
+                d = switchCameraOffset.magnitude;
+            }
+            float hp = 0f, hh = 0f;
+            if (switchHorizonValid)
+                FarWatchCameraCarry.HorizonAngles(switchHorizonDir, out hp, out hh);
+            // The drone still sits beside the ship at the switch; its first follow write moves it,
+            // and with it the frame, to the ghost. The view is written again after that write and
+            // the check waits for it (a direct far start is placed after that write already).
+            takeoverViewHoldPending = applied && followGhost && followJumpPending;
+            ParsekLog.Info(CameraTag, FarWatchCameraCarry.FormatCarryLine("takeover", cam.mode.ToString(), autoMode, frame,
+                host.WatchCameraModeNameForFarWatch, switchCameraPitchRad, switchCameraHdgRad, p, h, d, hp, hh, applied)
+                + " viewFrom=" + (switchHorizonValid ? "ghost" : "ship")
+                + " heldToFirstWrite=" + (takeoverViewHoldPending ? "True" : "False"));
+            if (switchHorizonValid && !takeoverViewHoldPending)
+                ArmCameraCheck("takeover", switchHorizonDir);
+        }
+
+        /// <summary>Before the drone's first follow write (<paramref name="firstWrite"/>): the camera's offset from its pivot, while the takeover's view is held.</summary>
+        private bool TryReadViewBeforeDroneJump(bool firstWrite, out Vector3 offset)
+        {
+            offset = Vector3.zero;
+            if (!firstWrite || !takeoverViewHoldPending)
+                return false;
+            FlightCamera cam = FlightCamera.fetch;
+            Transform pivot = cam != null ? cam.GetPivot() : null;
+            if (pivot == null)
+            {
+                takeoverViewHoldPending = false;
+                return false;
+            }
+            offset = cam.transform.position - pivot.position;
+            return offset.sqrMagnitude > 1e-6f;
+        }
+
+        /// <summary>
+        /// After the drone's first follow write: the view held by <see cref="TryReadViewBeforeDroneJump"/>
+        /// (<paramref name="held"/>) written in the drone's frame at the ghost (the write moved the
+        /// frame <paramref name="droneMoveM"/> metres), so the takeover keeps the view the near watch had.
+        /// </summary>
+        private void ReplaceViewAfterDroneJump(bool held, Vector3 offset, double droneMoveM)
+        {
+            if (!held)
+                return;
+            takeoverViewHoldPending = false;
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null || drone == null)
+                return;
+            FarWatchCameraFrame frame;
+            string autoMode;
+            float p, h, d;
+            float beforeP = cam.camPitch, beforeH = cam.camHdg;
+            bool applied = TryWriteCarriedView(cam, drone, offset, out frame, out autoMode, out p, out h, out d);
+            ParsekLog.Info(CameraTag, string.Format(ic,
+                "far watch camera carry at the first follow write: frame={0} beforePitchDeg={1} beforeHdgDeg={2} afterPitchDeg={3} afterHdgDeg={4} distM={5} droneMoveM={6} applied={7}",
+                FarWatchCameraCarry.FrameToken(frame), (beforeP * Mathf.Rad2Deg).ToString("F1", ic),
+                (beforeH * Mathf.Rad2Deg).ToString("F1", ic), (p * Mathf.Rad2Deg).ToString("F1", ic),
+                (h * Mathf.Rad2Deg).ToString("F1", ic), d.ToString("F1", ic), droneMoveM.ToString("F1", ic),
+                applied ? "True" : "False"));
+            if (switchHorizonValid)
+                ArmCameraCheck("takeover", switchHorizonDir);
+        }
+
+        /// <summary>
+        /// BeginHandoverBack, before watch mode exits: the view relative to the followed ghost and
+        /// the watch camera mode, for a near watch that resumes on the ghost after the teardown.
+        /// </summary>
+        private void CaptureHandbackCamera()
+        {
+            handbackCameraPending = false;
+            if (!followGhost || !host.IsWatchingGhost)
+                return;
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null)
+                return;
+            if (!TryReadCameraHorizon(cam, out handbackCameraHorizonDir, out handbackCameraDistance))
+                return;
+            handbackCameraPitchRad = cam.camPitch;
+            handbackCameraHdgRad = cam.camHdg;
+            handbackWatchMode = host.WatchCameraModeForFarWatch;
+            handbackWatchModeOverride = host.WatchCameraUserOverrideForFarWatch;
+            handbackCameraPending = true;
+        }
+
+        private void DropCameraCarry(string why)
+        {
+            if (handbackCameraPending || cameraCheckPending)
+                ParsekLog.Verbose(CameraTag, "far watch camera carry dropped: " + (why ?? "(none)"));
+            handbackCameraPending = false;
+            cameraCheckPending = false;
+            switchHorizonValid = false;
+            takeoverViewHoldPending = false;
+        }
+
+        /// <summary>
+        /// After the hand-back's near watch resumed on recording <paramref name="idx"/>: the far
+        /// watch's view relative to the ghost and its watch camera mode go onto the near watch,
+        /// written in the ship's frame (the ghost has moved since the capture, so the view is
+        /// carried relative to the ghost's horizon, not as a world direction).
+        /// </summary>
+        private void ApplyHandbackCameraToResumedWatch(int idx, Vessel shipNow)
+        {
+            if (!handbackCameraPending)
+                return;
+            handbackCameraPending = false;
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null || shipNow == null || !host.IsWatchingGhost || host.WatchedRecordingIndex != idx)
+            {
+                ParsekLog.Verbose(CameraTag, "far watch camera carry at=hand-back skipped: the near watch did not resume on the ghost");
+                return;
+            }
+            host.ApplyCarriedWatchCameraModeForFarWatch(handbackWatchMode, handbackWatchModeOverride);
+            Transform pivot = cam.GetPivot();
+            Vector3 up, north, east;
+            FarWatchCameraFrame frame = FarWatchCameraFrame.Unsupported;
+            string autoMode = "none";
+            float p = 0f, h = 0f, d = 0f;
+            bool applied = false;
+            if (pivot != null && TryHorizonAt(pivot.position, out up, out north, out east))
+            {
+                Vector3 offset = FarWatchCameraCarry.FromHorizon(handbackCameraHorizonDir, up, north, east) * handbackCameraDistance;
+                applied = TryWriteCarriedView(cam, shipNow, offset, out frame, out autoMode, out p, out h, out d);
+            }
+            float hp, hh;
+            FarWatchCameraCarry.HorizonAngles(handbackCameraHorizonDir, out hp, out hh);
+            ParsekLog.Info(CameraTag, FarWatchCameraCarry.FormatCarryLine("hand-back", cam.mode.ToString(), autoMode, frame,
+                host.WatchCameraModeNameForFarWatch, handbackCameraPitchRad, handbackCameraHdgRad, p, h,
+                applied ? d : handbackCameraDistance, hp, hh, applied));
+            if (applied)
+                ArmCameraCheck("hand-back", handbackCameraHorizonDir);
+        }
+
+        private void ArmCameraCheck(string at, Vector3 horizonDir)
+        {
+            cameraCheckPending = true;
+            cameraCheckAt = at;
+            cameraCheckHorizonDir = horizonDir;
+            cameraCheckArmedFrame = ReadFrameCountCore();
+        }
+
+        /// <summary>
+        /// LateUpdate: a few frames after a carry, the view the camera shows relative to the ghost
+        /// against the carried one (<c>deltaDeg</c>), measured from the camera stock placed.
+        /// </summary>
+        internal void SampleCameraCarry()
+        {
+            if (!cameraCheckPending)
+                return;
+            int frames = ReadFrameCountCore() - cameraCheckArmedFrame;
+            if (frames < FarWatchCameraCarry.CheckDelayFrames)
+                return;
+            cameraCheckPending = false;
+            FlightCamera cam = FlightCamera.fetch;
+            Vector3 dir;
+            float dist;
+            if (!TryReadCameraHorizon(cam, out dir, out dist))
+            {
+                ParsekLog.Info(CameraTag, "far watch camera carry check: at=" + cameraCheckAt + " unreadable");
+                return;
+            }
+            float hp, hh;
+            FarWatchCameraCarry.HorizonAngles(dir, out hp, out hh);
+            ParsekLog.Info(CameraTag, FarWatchCameraCarry.FormatCheckLine(cameraCheckAt, frames, hp, hh, dist,
+                FarWatchCameraCarry.AngleBetweenDeg(dir, cameraCheckHorizonDir)));
+        }
+    }
+}

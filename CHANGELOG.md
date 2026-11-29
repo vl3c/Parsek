@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **The far watch keeps your warp rate and camera view** when it takes over from the near watch
+  and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **Opening the map while watching a ghost centres the map on that ghost** again.

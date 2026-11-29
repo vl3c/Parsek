@@ -104,6 +104,11 @@ required = [
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
   "farwatch start complete ",
+  # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): the direct start reads the rate before its 1x
+  # drop and puts it back at Following (1x here, nothing-to-carry); its camera never looked at the
+  # ghost, so the world view is carried and no ghost-relative check runs.
+  "\\[FarWatchWarp\\] far watch warp carry: from=[0-9]+ (rails|physics) to=[0-9]+ (rails|physics) at=takeover reason=",
+  "\\[CameraFollow\\] far watch camera carry: at=takeover [^\\r\\n]* viewFrom=ship heldToFirstWrite=False",
   # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
   # what stock would have allowed there is report-only (stockAtSource=).
   "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
@@ -113,6 +118,14 @@ required = [
   "\\[FarWatch\\] ghost came near the ship distToShipKm=[0-9.]+ rec=#[0-9]+; handing back to the near watch",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=GhostNearShip ",
   "\\[FarWatch\\] near watch resumes after the hand-back id=[0-9a-f]{32} rec=#[0-9]+",
+  # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): the far watch's rate goes back onto the ship once
+  # it has settled (the seam's WarpToUT re-asserts its own rate, so any reason passes), and the
+  # far watch's view relative to the ghost and its watch camera mode go onto the resumed near
+  # watch, measured 3 frames later.
+  "\\[FarWatchWarp\\] far watch warp carry: from=[0-9]+ (rails|physics) to=[0-9]+ (rails|physics) at=hand-back reason=",
+  "\\[CameraFollow\\] Watch camera mode carried from the far watch: \\S+ -> \\S+ userOverride=",
+  "\\[CameraFollow\\] far watch camera carry: at=hand-back [^\\r\\n]* applied=True",
+  "\\[CameraFollow\\] far watch camera carry check: at=hand-back frames=[0-9]+ [^\\r\\n]* deltaDeg=[0-9]+\\.[0-9]{2}",
   # D: the coast -> descent member hop during the watch moves the follow to the descent
   # member (the hop at UT 22403.1 is before the 250 km crossing at about UT 22510.8).
   "\\[FarWatch\\] follow re-keyed to the watched recording from=#1 id=[0-9a-f]{32} to=#2 id=[0-9a-f]{32}",
@@ -132,6 +145,12 @@ forbidden = [
   "timejump refused reason=backward-jump",
   "maxGhostDevM=[0-9]{5,}",
   "ghostDevM=[0-9]{5,}",
+  # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): the carried ghost-relative view never turns
+  # by 20 deg or more in the frames after its write, and neither carry throws.
+  "\\[CameraFollow\\] far watch camera carry check: at=\\S+ frames=[0-9]+ horizonPitchDeg=\\S+ horizonHdgDeg=\\S+ distM=\\S+ deltaDeg=([2-9][0-9]|[1-9][0-9]{2})\\.",
+  "far watch warp carry SetRate threw",
+  "camera carry frame blend write threw",
+  "stock FlightCamera.FoRlerp not found",
 ]
 
 [runtime]

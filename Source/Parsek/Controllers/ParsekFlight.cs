@@ -1439,6 +1439,8 @@ namespace Parsek
             PlaybackHost.LogReFlySettleActiveVesselPoseIfArmed("late-update", Time.frameCount);
 
             watchMode.UpdateWatchCamera();
+            // After the watch camera is driven: the far watch's camera carry check (7.7).
+            farWatch?.SampleCameraCarry();
         }
 
         private void OnCameraPreCull(Camera camera)
@@ -2027,6 +2029,13 @@ namespace Parsek
             if (farWatch != null)
                 farWatch.NotifyMissionCopyNotDrawn(rootIndex);
         }
+
+        /// <summary>The watch camera mode (Free / HorizonLocked), for the far watch's camera carry (7.7).</summary>
+        internal WatchCameraMode WatchCameraModeForFarWatch => watchMode.CurrentWatchCameraModeForFarWatch;
+        internal string WatchCameraModeNameForFarWatch => watchMode.IsWatchingGhost ? watchMode.CurrentWatchCameraModeForFarWatch.ToString() : "none";
+        internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
+        internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride)
+            => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride);
 
         internal bool TryGetWatchSavedCameraForFarWatch(
             out Vessel vessel, out float distance, out float pitchDegrees, out float headingDegrees)
