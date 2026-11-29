@@ -19,6 +19,8 @@ Not released yet.
 
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
+- **Older recordings' ghosts no longer puff RCS nonstop.** Faint readings that can't be told from
+  silence now draw no puffs. (GHOST-RCS-PUFFS-BELOW-DEADBAND)
 - **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
   switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
 - **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
