@@ -131,11 +131,18 @@ namespace Parsek
         internal static bool TryOwnSituation(Vessel v, bool isGhostMapVessel,
             ref Vessel.Situations lastSituation, string site)
         {
+            return TryOwnSituationCore(v, isGhostMapVessel, ref lastSituation, site, atCreate: false);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool TryOwnSituationCore(Vessel v, bool isGhostMapVessel,
+            ref Vessel.Situations lastSituation, string site, bool atCreate)
+        {
             if ((object)v == null || !isGhostMapVessel)
                 return false;
             try
             {
-                Vessel.Situations resolved = ResolveForVessel(v);
+                Vessel.Situations resolved = ResolveForVessel(v, atCreate);
                 Apply(v.persistentId, v.vesselName, v.situation, resolved,
                     v.Landed, v.Splashed, v.landedAt, site,
                     ref v.situation, ref lastSituation);
@@ -170,23 +177,37 @@ namespace Parsek
                     v.persistentId, logContext ?? "?"));
                 return;
             }
-            TryOwnSituation(v, true, ref lastRef(v), "create " + (logContext ?? "?"));
+            TryOwnSituationCore(v, true, ref lastRef(v), "create " + (logContext ?? "?"), atCreate: true);
         }
 
         /// <summary>Reads the ghost's orbit and body and resolves its situation.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Vessel.Situations ResolveForVessel(Vessel v)
+        private static Vessel.Situations ResolveForVessel(Vessel v, bool atCreate)
         {
             Orbit orbit = v.orbitDriver != null ? v.orbitDriver.orbit : null;
             CelestialBody body = orbit != null ? orbit.referenceBody : null;
             if (orbit == null || body == null)
                 return IsSurfaceSituation(v.situation) ? Vessel.Situations.SUB_ORBITAL : v.situation;
-            // Stock's own test (Vessel.updateSituation): a different situation would change the
-            // vessel's load / unload / pack ranges (GetSituationRanges), so the ghost keeps the
-            // ranges stock gives it today.
-            bool insideAtmosphere = v.staticPressurekPa > 0.0;
+            // Per frame: stock's own test (Vessel.updateSituation), so the ghost keeps the load /
+            // unload / pack ranges stock gives it (GetSituationRanges). At creation the vessel's
+            // staticPressurekPa has not been measured at its own position yet (a ghost made near
+            // a vessel in an atmosphere read FLYING for one frame), so the orbit's own altitude
+            // at the current UT answers instead.
+            bool insideAtmosphere = atCreate
+                ? IsInsideAtmosphereByOrbit(orbit, body)
+                : v.staticPressurekPa > 0.0;
             return Resolve(insideAtmosphere, orbit.eccentricity, orbit.ApR,
                 body.sphereOfInfluence, orbit.PeA, body.atmosphere, body.atmosphereDepth);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsInsideAtmosphereByOrbit(Orbit orbit, CelestialBody body)
+        {
+            if (!body.atmosphere)
+                return false;
+            double radius = orbit.getRelativePositionAtUT(Planetarium.GetUniversalTime()).magnitude;
+            double altitude = radius - body.Radius;
+            return !double.IsNaN(altitude) && altitude < body.atmosphereDepth;
         }
 
         /// <summary>
