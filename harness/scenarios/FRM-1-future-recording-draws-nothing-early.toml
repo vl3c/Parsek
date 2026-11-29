@@ -21,7 +21,9 @@ id = "FRM-1-future-recording-draws-nothing-early"
 # ONE committed, NON-looped single-recording tree "FRM Future Orbiter"
 # (frm-future-orbiter) opening at save + 600 s = 621.16: an Orbit-1-shaped KSC ascent
 # (eleven flat points to 1121.16, one polyline leg) and one Kerbin orbit segment
-# [1121.16, 3621.16]. The xUnit cell FutureRecordingMap_DrawsNoRunBeforeItsStartAndOneAfter
+# [1121.16, 3621.16], ended by one ControllerChange SegmentEvent at 3621.16 so the load-time
+# TrimBoringTail pass keeps the orbit (without it the first flight saw the recording cut to
+# 621.16-671.16, no orbit segment, and neither line printed). The xUnit cell FutureRecordingMap_DrawsNoRunBeforeItsStartAndOneAfter
 # pins that shape against the pure window: refused before the start, a run on the ascent.
 #
 # THE STEPS (Tracking Station, which runs the same polyline Driver as the flight map, and
@@ -54,6 +56,8 @@ tags = ["FRM-1", "map-render", "tracking-station", "injected-recordings", "regre
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
 injectedRecordings = "future-recording-map"
+# gloops-airshow is a new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
 craft              = []
 
 [driver]

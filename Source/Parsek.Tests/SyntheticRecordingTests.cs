@@ -8576,8 +8576,11 @@ namespace Parsek.Tests
         // MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY). ONE committed, NON-looped single-recording
         // tree that opens FutureRecordingMapStartOffsetSeconds after the host save's clock: an
         // Orbit-1-shaped ascent from the KSC (eleven flat points, no TrackSections, so the
-        // polyline builder makes one ascent leg and the load-time TrimBoringTail pass skips it)
-        // and one Kerbin orbit segment after it. While the clock is before its start the
+        // polyline builder makes one ascent leg) and one Kerbin orbit segment after it. Load
+        // gives that segment an OrbitalCheckpoint section (boring), so the load-time
+        // TrimBoringTail pass would cut the whole recording back to its second point; one
+        // ControllerChange SegmentEvent at the orbit's end (no ghost rebuild) is the last
+        // interesting UT, so the trim skips it (`buffer-not-met`) and the orbit stays. While the clock is before its start the
         // recording has no ghost, so the map / Tracking Station must draw none of its path;
         // before the fix the forward render run painted the ascent leg from load on.
 
@@ -8620,6 +8623,7 @@ namespace Parsek.Tests
                 lan: 90, argPe: 45, mna: 0, epoch: segStart,
                 body: "Kerbin",
                 ofrY: 1f);
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, segEnd, "frm-keep-orbit-tail");
             b.WithTerminalState((int)TerminalState.Orbiting);
             b.WithTerminalOrbit("Kerbin", 700000, 0.001, 28.5, 90, 45, 0, segStart);
 
@@ -8653,6 +8657,16 @@ namespace Parsek.Tests
                     FutureRecordingMapRecording(saveUT), FutureRecordingMapRecordingId);
                 Assert.Equal(saveUT + FutureRecordingMapStartOffsetSeconds, rec.StartUT, 6);
                 Assert.False(rec.LoopPlayback);
+                Assert.Single(rec.OrbitSegments);
+
+                // What a load does to it: the orbit segment gains its checkpoint section, and
+                // the load-time tail trim must leave the recording whole.
+                OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(
+                    rec, markDirty: false);
+                Assert.NotEmpty(rec.TrackSections);
+                double endBefore = rec.EndUT;
+                Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+                Assert.Equal(endBefore, rec.EndUT, 6);
                 Assert.Single(rec.OrbitSegments);
 
                 var legs = Parsek.Display.GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec);
