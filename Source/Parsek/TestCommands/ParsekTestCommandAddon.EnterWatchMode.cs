@@ -345,13 +345,6 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// Optional non-negative committed index. Absent (null / empty) parses as
-        /// <c>-1</c>, the AUTO-SELECT sentinel, and returns true. A present value must
-        /// be a non-negative InvariantCulture integer; a negative, fractional, or
-        /// unparseable value is the REJECTED path (a locale comma or a "3.0" fails:
-        /// the wire token is an integer index, not a number to coerce).
-        /// </summary>
-        /// <summary>
         /// Parses the optional <c>distance=&lt;metres&gt;</c> arg: absent is OK (no change,
         /// <paramref name="distance"/> = -1); present must be a finite invariant-culture
         /// number in [<see cref="MinWatchCameraDistance"/>, <see cref="MaxWatchCameraDistance"/>].
@@ -420,6 +413,13 @@ namespace Parsek.TestCommands
             return null;
         }
 
+        /// <summary>
+        /// Optional non-negative committed index. Absent (null / empty) parses as
+        /// <c>-1</c>, the AUTO-SELECT sentinel, and returns true. A present value must
+        /// be a non-negative InvariantCulture integer; a negative, fractional, or
+        /// unparseable value is the REJECTED path (a locale comma or a "3.0" fails:
+        /// the wire token is an integer index, not a number to coerce).
+        /// </summary>
         internal static bool TryParseIndexArg(string raw, out int index)
         {
             index = -1;

@@ -411,6 +411,17 @@ the updates below record how each verb arrived.
 > `driver-arg` either way, because `hlib._SEAM_REFUSAL_SUBKINDS` maps the msg token and
 > never reads the verdict.
 
+> Update (PVS-1, 2026-11-29): `EnterWatchMode` also takes optional camera framing args,
+> `distance=<metres>` (1 to 100000), `pitch=<degrees>` (-89 to 89) and `heading=<degrees>`
+> (-360 to 360), applied to `FlightCamera` once watch entry is observed, or at once on an
+> already-watching call (the toggle short-circuit runs first, so a repeat call re-frames the
+> camera without exiting watch). A bad value is `REJECTED distance-arg-invalid` /
+> `pitch-arg-invalid` / `heading-arg-invalid`; an applied framing logs `enterwatchmode camera
+> framing set: index=... distance=... pitchDeg=... headingDeg=...` read back from the camera
+> before stock's own pitch clamp runs. The framing is not stored in the watch controller's
+> per-mode camera state, so a later automatic camera-mode change can restore that mode's
+> remembered distance.
+
 > Update (watch lanes, 2026-11-22): `tree=` on `MissionConfig`, `StartLoopPlayback` and
 > `EnterWatchMode` also takes a TREE HANDLE (`TestCommandTreeHandle`): `first` / `latest`
 > (the first / last committed tree in `RecordingStore.CommittedTrees` order, the save's
