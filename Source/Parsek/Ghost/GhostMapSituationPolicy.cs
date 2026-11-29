@@ -90,17 +90,23 @@ namespace Parsek
             if (IsSurfaceSituation(resolved))
                 resolved = Vessel.Situations.SUB_ORBITAL;
 
+            // Runs from every ghost's LateUpdate: format the log line only on a frame that
+            // actually writes a new value, so a stable ghost allocates nothing here.
+            bool changed = situation != resolved || lastSituation != resolved;
             situation = resolved;
             lastSituation = resolved;
 
             string name = vesselName ?? "(null)";
             string siteText = site ?? "?";
-            ParsekLog.VerboseOnChange(Tag,
-                identity: "ghost-situation|" + persistentId.ToString(ic),
-                stateKey: resolved.ToString(),
-                message: string.Format(ic,
-                    "Ghost map vessel situation owned: pid={0} vessel='{1}' situation={2} previous={3} site={4} (situation and lastSituation written together, no onVesselSituationChange)",
-                    persistentId, name, resolved, previous, siteText));
+            if (changed)
+            {
+                ParsekLog.VerboseOnChange(Tag,
+                    identity: "ghost-situation|" + persistentId.ToString(ic),
+                    stateKey: resolved.ToString(),
+                    message: string.Format(ic,
+                        "Ghost map vessel situation owned: pid={0} vessel='{1}' situation={2} previous={3} site={4} (situation and lastSituation written together, no onVesselSituationChange)",
+                        persistentId, name, resolved, previous, siteText));
+            }
 
             if (landed || splashed || !string.IsNullOrEmpty(landedAt) || IsSurfaceSituation(previous))
             {
@@ -175,8 +181,10 @@ namespace Parsek
             CelestialBody body = orbit != null ? orbit.referenceBody : null;
             if (orbit == null || body == null)
                 return IsSurfaceSituation(v.situation) ? Vessel.Situations.SUB_ORBITAL : v.situation;
-            bool insideAtmosphere = v.staticPressurekPa > 0.0
-                || (body.atmosphere && v.altitude < body.atmosphereDepth);
+            // Stock's own test (Vessel.updateSituation): a different situation would change the
+            // vessel's load / unload / pack ranges (GetSituationRanges), so the ghost keeps the
+            // ranges stock gives it today.
+            bool insideAtmosphere = v.staticPressurekPa > 0.0;
             return Resolve(insideAtmosphere, orbit.eccentricity, orbit.ApR,
                 body.sphereOfInfluence, orbit.PeA, body.atmosphere, body.atmosphereDepth);
         }
