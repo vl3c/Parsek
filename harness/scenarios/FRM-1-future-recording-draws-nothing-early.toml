@@ -1,0 +1,100 @@
+schema = 1
+id = "FRM-1-future-recording-draws-nothing-early"
+# =====================================================================================
+# FRM-1: A RECORDING THE CLOCK HAS NOT REACHED DRAWS NOTHING ON THE MAP.
+#
+# THE BUG (todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY, the owner's Steam playtest
+# 2026-11-29, save "Parsek C1"). With the clock at UT 58165-58726 the map near the Mun
+# showed a short stray line in front of P1's trajectory: the first non-orbital leg and a
+# 0.8 s checkpoint arc of a LATER P1 recording (7fbba4f2, UT 60949.4-60969.2, no chain)
+# whose ghost did not exist yet. The polyline renderer's forward pass ran for it anyway:
+# `ForwardRenderWindow.ComputeForwardWindow` read a head before the recording's first
+# sample as "in the gap just before the first conic" and opened a run reaching back to
+# -inf, so the leg drew, body-fixed at the live Mun rotation and with no icon on it.
+# The fix: the chain-run caller passes the chain's data start (min member StartUT) and a
+# head more than 1 s before it gets no run (`ForwardStopReason.BeforeDataStart`, logged
+# per recording as `Forward pass skipped (recording not started)`).
+#
+# THE HOST: `gloops-airshow` (sandbox, the mk1-capsule on the pad, UT 21.16, no
+# recordings of its own) plus the synthetic preset `future-recording-map`
+# (SyntheticRecordingTests.FutureRecordingMapRecording, fact InjectFutureRecordingMap):
+# ONE committed, NON-looped single-recording tree "FRM Future Orbiter"
+# (frm-future-orbiter) opening at save + 600 s = 621.16: an Orbit-1-shaped KSC ascent
+# (eleven flat points to 1121.16, one polyline leg) and one Kerbin orbit segment
+# [1121.16, 3621.16]. The xUnit cell FutureRecordingMap_DrawsNoRunBeforeItsStartAndOneAfter
+# pins that shape against the pure window: refused before the start, a run on the ascent.
+#
+# THE STEPS (Tracking Station, which runs the same polyline Driver as the flight map, and
+# needs no vessel): boot straight into the Tracking Station; 1x to UT 40 (about 19 s of
+# wall time, so the 5 s rate-limited skip line prints several times) and mark; then the
+# ladder (maxRate 50) to UT 700, 79 s into the ascent, and 1x to UT 712 so the 2 s
+# rate-limited `Render run:` line prints while the ghost rides its ascent leg; mark; quit.
+#
+# WHAT IT PROVES. Before the first mark: the skip line for frm-future-orbiter, and NO
+# `Render run: rec=frm-future-orbiter` (the pre-fix build prints that from the first map
+# frame, so this lane reds on it). After the start: the run IS drawn (anti-vacuity: the
+# recording reaches the renderer at all, so the skip line is not an artefact of a
+# recording the walk never saw).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - CN-1T / TSS-3's host, one injected recording, no flight.
+#   2 no idle waits - two explicit-UT WarpToUT waits; the 1x ones are the rate limits.
+#   3 minimal dwells - 19 s and 12 s of 1x, the least that print each line twice.
+#   4/5 not applicable (no burn, no coast mission). 6 fail fast - retry "once".
+#   7 tight windows - count pinned to the preset's 1.
+#   8 tier - operator until measured. 9 flight_efficiency.py owed after the first flight.
+#
+# STATUS: AUTHORED 2026-11-29, NEVER FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "Regression lane for todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY (AUTHORED 2026-11-29, NEVER FLOWN): on gloops-airshow plus the future-recording-map preset (one non-looped recording opening 600 s after the save's clock, a KSC ascent then a Kerbin orbit), booted into the Tracking Station, the polyline renderer draws no part of the recording while the clock is before its start (the per-recording skip line, no render run) and draws its run once the ghost is on its ascent."
+instanceProfile = "stock-minimal"
+tags = ["FRM-1", "map-render", "tracking-station", "injected-recordings", "regression", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "future-recording-map"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "40", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm-before-start" },                   expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "700", maxRate = "50" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "712", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm-on-ascent" },                      expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Forward pass skipped \\(recording not started\\): rec=frm-future-orbiter pid=0 headUT=(?:2[1-9]|3[0-9]|40)\\.[0-9] dataStart=621\\.2 members=1[\\s\\S]*MISSIONMARK label=frm-before-start ut=",
+  "MISSIONMARK label=frm-before-start ut=[\\s\\S]*Render run: rec=frm-future-orbiter pid=[0-9]+ curIdx=0 [^\\n]*headUT=(?:6[2-9][0-9]|70[0-9]|71[0-2])\\.[0-9][\\s\\S]*MISSIONMARK label=frm-on-ascent ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The bug: any render run for the recording before its start.
+  "Render run: rec=frm-future-orbiter [\\s\\S]*MISSIONMARK label=frm-before-start ut=",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

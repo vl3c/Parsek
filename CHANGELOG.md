@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **The map no longer draws part of a flight before that flight starts,** such as a stray line
+  in front of a ghost's path near the Mun. (MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **Opening the map while watching a ghost centres the map on that ghost** again.

@@ -8570,6 +8570,135 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- future-recording-map: one recording that starts well after the save's clock -----
+        //
+        // The subject of FRM-1-future-recording-draws-nothing-early (todo
+        // MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY). ONE committed, NON-looped single-recording
+        // tree that opens FutureRecordingMapStartOffsetSeconds after the host save's clock: an
+        // Orbit-1-shaped ascent from the KSC (eleven flat points, no TrackSections, so the
+        // polyline builder makes one ascent leg and the load-time TrimBoringTail pass skips it)
+        // and one Kerbin orbit segment after it. While the clock is before its start the
+        // recording has no ghost, so the map / Tracking Station must draw none of its path;
+        // before the fix the forward render run painted the ascent leg from load on.
+
+        internal const string FutureRecordingMapVesselName = "FRM Future Orbiter";
+        internal const string FutureRecordingMapRecordingId = "frm-future-orbiter";
+        /// <summary>The recording opens this long after the save's clock.</summary>
+        internal const double FutureRecordingMapStartOffsetSeconds = 600.0;
+        /// <summary>The ascent (the one non-orbital leg) lasts this long; the orbit follows.</summary>
+        internal const double FutureRecordingMapAscentSeconds = 500.0;
+        internal const double FutureRecordingMapOrbitSeconds = 2500.0;
+
+        internal static RecordingBuilder FutureRecordingMapRecording(double baseUT)
+        {
+            string id = FutureRecordingMapRecordingId;
+            string name = FutureRecordingMapVesselName;
+            double t = baseUT + FutureRecordingMapStartOffsetSeconds;
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            double lat = -0.0972;
+            double lon = -74.5575;
+            b.AddPoint(t,       lat,         lon,        77,    rotZ: 0f,     rotW: 1f);
+            b.AddPoint(t + 50,  lat,         lon + 0.005, 5000, rotZ: 0.131f, rotW: 0.991f);
+            b.AddPoint(t + 100, lat + 0.005, lon + 0.02, 15000, rotZ: 0.259f, rotW: 0.966f);
+            b.AddPoint(t + 150, lat + 0.01,  lon + 0.05, 30000, rotZ: 0.383f, rotW: 0.924f);
+            b.AddPoint(t + 200, lat + 0.015, lon + 0.1,  45000, rotZ: 0.500f, rotW: 0.866f);
+            b.AddPoint(t + 250, lat + 0.02,  lon + 0.16, 58000, rotZ: 0.588f, rotW: 0.809f);
+            b.AddPoint(t + 300, lat + 0.025, lon + 0.24, 68000, rotZ: 0.643f, rotW: 0.766f);
+            b.AddPoint(t + 350, lat + 0.03,  lon + 0.34, 75000, rotZ: 0.683f, rotW: 0.731f);
+            b.AddPoint(t + 400, lat + 0.035, lon + 0.46, 79000, rotZ: 0.700f, rotW: 0.714f);
+            b.AddPoint(t + 450, lat + 0.04,  lon + 0.55, 80000, rotZ: 0.707f, rotW: 0.707f);
+            b.AddPoint(t + FutureRecordingMapAscentSeconds,
+                lat + 0.045, lon + 0.60, 80000, rotZ: 0.707f, rotW: 0.707f);
+
+            double segStart = t + FutureRecordingMapAscentSeconds;
+            double segEnd = segStart + FutureRecordingMapOrbitSeconds;
+            b.AddOrbitSegment(segStart, segEnd,
+                inc: 28.5, ecc: 0.001, sma: 700000,
+                lan: 90, argPe: 45, mna: 0, epoch: segStart,
+                body: "Kerbin",
+                ofrY: 1f);
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", 700000, 0.001, 28.5, 90, 45, 0, segStart);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            b.WithGhostVisualSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 700000, ecc: 0.001, inc: 28.5,
+                        lan: 90, argPe: 45, mna: 0, epoch: segStart));
+            b.WithVesselSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 700000, ecc: 0.001, inc: 28.5,
+                        lan: 90, argPe: 45, mna: 0, epoch: segStart));
+            return b;
+        }
+
+        // The preset's shape is the one the guard is about: an ascent leg the polyline builder
+        // draws, an orbit segment that gives the forward window an element, a run refused while
+        // the clock is before the start and granted once the ghost is on the ascent leg.
+        [Fact]
+        public void FutureRecordingMap_DrawsNoRunBeforeItsStartAndOneAfter()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                const double saveUT = 21.16;
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    FutureRecordingMapRecording(saveUT), FutureRecordingMapRecordingId);
+                Assert.Equal(saveUT + FutureRecordingMapStartOffsetSeconds, rec.StartUT, 6);
+                Assert.False(rec.LoopPlayback);
+                Assert.Single(rec.OrbitSegments);
+
+                var legs = Parsek.Display.GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec);
+                Assert.Single(legs);
+                Assert.Equal(rec.StartUT, legs[0].startUT, 6);
+
+                // The lane's first window: the clock just after load, 580 s before the start.
+                var before = Parsek.Display.ForwardRenderWindow.ComputeForwardWindow(
+                    rec.OrbitSegments, saveUT + 20.0, muByBody: _ => 3.5316e12,
+                    dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
+                Assert.Equal(Parsek.Display.ForwardRenderWindow.ForwardStopReason.BeforeDataStart,
+                    before.Reason);
+                Assert.False(before.HasForwardRange);
+
+                // The lane's second window: the ghost on its ascent leg.
+                var after = Parsek.Display.ForwardRenderWindow.ComputeForwardWindow(
+                    rec.OrbitSegments, rec.StartUT + 80.0, muByBody: _ => 3.5316e12,
+                    dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
+                Assert.True(after.HasForwardRange);
+                Assert.Equal(double.NegativeInfinity, after.RunStartUT);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>future-recording-map</c> preset behind
+        /// <c>FRM-1-future-recording-draws-nothing-early</c>: <see cref="FutureRecordingMapRecording"/>
+        /// as one committed single-recording tree, no RewindPoint sidecar. The clock is read off
+        /// the target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("future-recording-map-fixture")]
+        public void InjectFutureRecordingMap()
+        {
+            InjectSingleSubjectPreset("future-recording-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(FutureRecordingMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + FutureRecordingMapVesselName, content);
+                    Assert.Contains(FutureRecordingMapRecordingId, content);
+                });
+        }
+
         // ----- ghost-commnet-relay: three copies of one relay craft on a synchronous orbit -----
         //
         // The subject of lanes CN-1 (FLIGHT) and CN-1T (TRACKSTATION), which prove the ghost
