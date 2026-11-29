@@ -47,7 +47,7 @@
   "Parsek.PartStateSeeder::SeedEvaState -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedFairings -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedGear -> Verbose(arg 2)",
-  "Parsek.PartStateSeeder::SeedJettisons -> Verbose(arg 2)",
+  "Parsek.PartStateSeeder::SeedJettisons -> Verbose(arg 3)",
   "Parsek.PartStateSeeder::SeedLadders -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedLights -> Verbose(arg 3)",
   "Parsek.PartStateSeeder::SeedParachutes -> Verbose(arg 2)",
@@ -59,7 +59,7 @@
  "generator": "scripts/arch/logtags.py",
  "nonLiteral": {
   "byKind": {
-   "call": 130,
+   "call": 197,
    "other": 14
   },
   "byMethod": {
@@ -74,7 +74,7 @@
    "Parsek.PartStatePoller::PollDeployables": 3,
    "Parsek.PartStatePoller::PollFairings": 2,
    "Parsek.PartStatePoller::PollGear": 1,
-   "Parsek.PartStatePoller::PollJettisons": 1,
+   "Parsek.PartStatePoller::PollJettisons": 2,
    "Parsek.PartStatePoller::PollLadders": 2,
    "Parsek.PartStatePoller::PollLights": 3,
    "Parsek.PartStatePoller::PollParachutes": 1,
@@ -94,6 +94,25 @@
    "Parsek.TestCommands.PartParityAirContext::SpawnCase": 2,
    "Parsek.TestCommands.PartParityAirContext::SpawnHeld": 2,
    "Parsek.TestCommands.PartParityAirContext::StepFull": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::AuthorTrialNode": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::BuildControlCase": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::BuildDustGhost": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::KillVesselsWithParts": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::MeasureDust": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::MoveNext": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::PrepareTrials": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::PressDust": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::Release": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::ReleaseDust": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::SpawnDust": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::SpawnTrials": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::StepWarmUp": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::TriggerAll": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::TriggerGhost": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::TriggerGhosts": 2,
+   "Parsek.TestCommands.PartParityBurstDriver::TryReady": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::WriteDustAtlas": 1,
+   "Parsek.TestCommands.PartParityBurstDriver::WritePictures": 1,
    "Parsek.TestCommands.PartParityFxDriver::<CaptureStartReload>b__0": 1,
    "Parsek.TestCommands.PartParityFxDriver::ArmMainThrottle": 1,
    "Parsek.TestCommands.PartParityFxDriver::AuthorVesselNode": 1,
@@ -127,6 +146,27 @@
    "Parsek.TestCommands.PartParityFxDriver::TickWarmUp": 1,
    "Parsek.TestCommands.PartParityFxDriver::TryStep": 2,
    "Parsek.TestCommands.PartParityFxDriver::WritePictures": 2,
+   "Parsek.TestCommands.PartParityMotionDriver::Advance": 4,
+   "Parsek.TestCommands.PartParityMotionDriver::AuthorRadialVesselNode": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::BuildControlCase": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::BuildRouteGhost": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::CaptureFrame": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::FinishRoute": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::GhostRows": 3,
+   "Parsek.TestCommands.PartParityMotionDriver::MoveNext": 2,
+   "Parsek.TestCommands.PartParityMotionDriver::NotBuilt": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::Prepare": 3,
+   "Parsek.TestCommands.PartParityMotionDriver::PrepareTwin": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::Press": 3,
+   "Parsek.TestCommands.PartParityMotionDriver::ReadModule": 2,
+   "Parsek.TestCommands.PartParityMotionDriver::ReadPredicted": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::Render": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::ResolveTracks": 3,
+   "Parsek.TestCommands.PartParityMotionDriver::Spawn": 3,
+   "Parsek.TestCommands.PartParityMotionDriver::StepDone": 3,
+   "Parsek.TestCommands.PartParityMotionDriver::WriteAtlas": 2,
+   "Parsek.TestCommands.PartParityMotionDriver::WriteLiveInflight": 1,
+   "Parsek.TestCommands.PartParityMotionDriver::WriteNormalRoute": 1,
    "Parsek.TestCommands.PartParityStateDriver::AuthorFgvVesselNode": 2,
    "Parsek.TestCommands.PartParityStateDriver::AuthorStowedPose": 1,
    "Parsek.TestCommands.PartParityStateDriver::AuthorVesselNode": 1,
@@ -225,15 +265,15 @@
   "BgRecorder": {
    "helperSites": 6,
    "levels": {
-    "INFO": 77,
-    "VERBOSE": 104,
+    "INFO": 78,
+    "VERBOSE": 105,
     "WARN": 22,
     "mixed": 4
    },
    "modules": {
-    "Recording": 207
+    "Recording": 209
    },
-   "sites": 207
+   "sites": 209
   },
   "Boundary": {
    "levels": {
@@ -249,31 +289,31 @@
   "CameraDrone": {
    "levels": {
     "ERROR": 6,
-    "INFO": 15,
+    "INFO": 16,
     "VERBOSE": 3,
     "WARN": 3
    },
    "modules": {
     "Controllers": 19,
-    "Core": 4,
+    "Core": 5,
     "Ghost": 2,
     "Patches": 2
    },
-   "sites": 27
+   "sites": 28
   },
   "CameraFollow": {
    "levels": {
     "ERROR": 1,
-    "INFO": 61,
+    "INFO": 63,
     "VERBOSE": 37,
-    "WARN": 18
+    "WARN": 19
    },
    "modules": {
-    "Controllers": 107,
+    "Controllers": 110,
     "Ghost": 9,
     "Patches": 1
    },
-   "sites": 117
+   "sites": 120
   },
   "CareerSettings": {
    "levels": {
@@ -704,6 +744,15 @@
    },
    "sites": 6
   },
+  "DecoupleFx": {
+   "levels": {
+    "VERBOSE": 6
+   },
+   "modules": {
+    "Ghost": 6
+   },
+   "sites": 6
+  },
   "DeltaV": {
    "levels": {
     "INFO": 1,
@@ -846,15 +895,15 @@
   },
   "ExplosionFx": {
    "levels": {
-    "INFO": 1,
-    "VERBOSE": 10,
-    "WARN": 2
+    "INFO": 2,
+    "VERBOSE": 17,
+    "WARN": 7
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 10
+    "Ghost": 23
    },
-   "sites": 13
+   "sites": 26
   },
   "Extrapolator": {
    "levels": {
@@ -933,16 +982,16 @@
   },
   "FarWatch": {
    "levels": {
-    "ERROR": 7,
-    "INFO": 15,
-    "VERBOSE": 4,
-    "WARN": 6
+    "ERROR": 8,
+    "INFO": 20,
+    "VERBOSE": 5,
+    "WARN": 10
    },
    "modules": {
-    "Controllers": 31,
+    "Controllers": 42,
     "Patches": 1
    },
-   "sites": 32
+   "sites": 43
   },
   "FarWatchFence": {
    "levels": {
@@ -1084,6 +1133,19 @@
    },
    "sites": 1
   },
+  "FxFlightCompare": {
+   "helperSites": 3,
+   "levels": {
+    "INFO": 39,
+    "VERBOSE": 1,
+    "WARN": 3,
+    "mixed": 2
+   },
+   "modules": {
+    "InGameTests": 45
+   },
+   "sites": 45
+  },
   "GameAction": {
    "levels": {
     "WARN": 5
@@ -1223,17 +1285,17 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 10,
-    "INFO": 62,
+    "INFO": 63,
     "VERBOSE": 155,
     "WARN": 41
    },
    "modules": {
     "Controllers": 11,
     "Display": 42,
-    "Ghost": 163,
+    "Ghost": 164,
     "Patches": 52
    },
-   "sites": 268
+   "sites": 269
   },
   "GhostOrbitArc": {
    "levels": {
@@ -1286,15 +1348,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 5,
-    "VERBOSE": 168,
-    "WARN": 14
+    "VERBOSE": 178,
+    "WARN": 13
    },
    "modules": {
-    "Ghost": 186,
+    "Ghost": 195,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 188
+   "sites": 197
   },
   "Ghoster": {
    "levels": {
@@ -1946,25 +2008,16 @@
   "PartParity": {
    "helperSites": 11,
    "levels": {
-    "INFO": 30,
-    "VERBOSE": 10,
-    "WARN": 22,
+    "INFO": 34,
+    "VERBOSE": 11,
+    "WARN": 25,
     "mixed": 8
    },
    "modules": {
-    "InGameTests": 3,
-    "TestCommands": 67
+    "InGameTests": 6,
+    "TestCommands": 72
    },
-   "sites": 70
-  },
-  "PartPuffFx": {
-   "levels": {
-    "WARN": 1
-   },
-   "modules": {
-    "Ghost": 1
-   },
-   "sites": 1
+   "sites": 78
   },
   "PartPurchasePatch": {
    "levels": {
@@ -2465,18 +2518,18 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 3,
-    "INFO": 62,
-    "VERBOSE": 147,
+    "INFO": 65,
+    "VERBOSE": 152,
     "WARN": 28,
     "mixed": 5
    },
    "modules": {
     "Controllers": 2,
-    "Logistics": 17,
+    "Logistics": 19,
     "Patches": 4,
-    "Recording": 222
+    "Recording": 228
    },
-   "sites": 245
+   "sites": 253
   },
   "Recording": {
    "levels": {
@@ -2569,15 +2622,15 @@
   },
   "ReentryFx": {
    "levels": {
-    "INFO": 1,
-    "VERBOSE": 10,
-    "WARN": 1
+    "INFO": 13,
+    "VERBOSE": 29,
+    "WARN": 9
    },
    "modules": {
-    "Ghost": 11,
+    "Ghost": 50,
     "InGameTests": 1
    },
-   "sites": 12
+   "sites": 51
   },
   "RelativeAnchorResolver": {
    "levels": {
@@ -2841,6 +2894,18 @@
    },
    "sites": 42
   },
+  "ScienceData": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 7,
+    "WARN": 4
+   },
+   "modules": {
+    "Controllers": 11,
+    "Recording": 1
+   },
+   "sites": 12
+  },
   "ScienceLabCapture": {
    "levels": {
     "VERBOSE": 1,
@@ -2984,14 +3049,14 @@
   "SplashFx": {
    "levels": {
     "INFO": 5,
-    "VERBOSE": 4,
+    "VERBOSE": 5,
     "WARN": 1
    },
    "modules": {
     "Controllers": 1,
-    "Ghost": 9
+    "Ghost": 10
    },
-   "sites": 10
+   "sites": 11
   },
   "SplitParentLinks": {
    "levels": {
@@ -3264,14 +3329,14 @@
     "ERROR": 12,
     "INFO": 424,
     "VERBOSE": 235,
-    "WARN": 188,
+    "WARN": 189,
     "mixed": 2
    },
    "modules": {
-    "InGameTests": 860,
+    "InGameTests": 861,
     "TestCommands": 1
    },
-   "sites": 861
+   "sites": 862
   },
   "TestSub": {
    "levels": {
@@ -3357,6 +3422,15 @@
     "Trajectory": 10
    },
    "sites": 12
+  },
+  "TransientFx": {
+   "levels": {
+    "VERBOSE": 3
+   },
+   "modules": {
+    "Ghost": 3
+   },
+   "sites": 3
   },
   "TreeDestruction": {
    "levels": {
@@ -3505,8 +3579,8 @@
  },
  "totals": {
   "forwarders": 55,
-  "nonLiteralSites": 144,
-  "sites": 10001,
-  "tags": 302
+  "nonLiteralSites": 211,
+  "sites": 10163,
+  "tags": 305
  }
 }

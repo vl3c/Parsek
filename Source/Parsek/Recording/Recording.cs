@@ -504,6 +504,14 @@ namespace Parsek
         // optional DELTAV metadata node (DeltaVSnapshotCodec).
         internal List<DeltaVSnapshot> DeltaVSnapshots;
 
+        // Where the vessel's science data went: each move of a subject into or out of one of
+        // its holders (a part, or the kerbal on EVA), in UT order; null = none (an old flight,
+        // or no data moved). Display data only (the vessel Log): playback, spawning, the ledger
+        // and the optimizer's decisions never read it. The science data tracker writes it
+        // straight into the tree recording; saved as the optional SCIENCE_DATA metadata node
+        // (ScienceDataMoveCodec).
+        internal List<ScienceDataMove> ScienceDataMoves;
+
         // Full-run transport-scoped cargo manifest (M2 / plan D3). null = no
         // data (pre-M2 recording, BG-voided leg, or optimizer-split half) -
         // the analysis presence gate degrades such trees to legacy behavior.
@@ -1301,6 +1309,7 @@ namespace Parsek
             DeltaVSnapshots = source.DeltaVSnapshots != null && source.DeltaVSnapshots.Count > 0
                 ? new List<DeltaVSnapshot>(source.DeltaVSnapshots)
                 : null;
+            ScienceDataMoves = ScienceDataMoveList.Copy(source.ScienceDataMoves);
             // WARNING: this copies the resolved FLAG but NOT the CrewEndStates dictionary
             // (only DeepClone carries both). Today's callers copy from sources whose end
             // states are still unresolved, so nothing is transferred; a future consumer

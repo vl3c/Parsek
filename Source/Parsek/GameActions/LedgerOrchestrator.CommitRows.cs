@@ -677,11 +677,11 @@ namespace Parsek
             // and buildCost above is ~0. Adopt that rollout action onto this recording so the
             // ledger associates the cost with the trip instead of leaving it null-tagged.
             //
-            // Claim gate: only recordings that STARTED from a launch-ready prelaunch state
-            // are allowed to adopt. Without this, a user who presses Record after liftoff
-            // (or later in ascent) would incorrectly steal the launch cost onto a mid-flight
-            // recording, and deleting that recording would wrongly remove the real vessel
-            // build cost from the ledger.
+            // Claim gate (LedgerRolloutAdoption.CanRecordingAdoptRolloutAction): a recording
+            // that STARTED from a launch-ready prelaunch state, or a launch-site start that
+            // proves the launch by an equal launch guid. Without it, a user who presses
+            // Record after liftoff (or later in ascent) would take the launch cost onto a
+            // mid-flight recording of another launch.
             // The caller found the row (FindRolloutAdoptionCandidate) and adopts it.
             if (buildCost > 0)
             {
