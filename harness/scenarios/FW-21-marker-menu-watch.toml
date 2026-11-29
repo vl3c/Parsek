@@ -28,6 +28,16 @@ id = "FW-21-marker-menu-watch"
 #   3. Re-opened while watching, the same entry reads `Stop Watching` (action Stop), and its
 #      press stops the watch (the helper's stop line, watch mode exited, N -> -1).
 #
+#   4. The button fits the menu (2026-11-29 fix, V's report "Stop Watching button is too
+#      wide"): a CaptureScreenshot of each open menu (`fw21-menu-watch`,
+#      `fw21-menu-stop-watching`, harvested into the run's `_shots` folder) shows the entry
+#      inside the menu frame, and the menu's layout line reads `fits=True` (button narrower
+#      than the frame). The seam click anchors the menu at the marker rather than the real
+#      cursor (`anchor=marker`): the first flight with shots (2026-11-29_2213) photographed
+#      no menu, because the leased copy's cursor sat off the window. The ProtoVessel ghost
+#      menu's Watch entry takes the same stock fit size
+#      (GhostMapWatchHelper.StockMenuButtonFitSize); no seam opens that menu.
+#
 # NOT COVERED: a far watch from the marker menu (the ghost is near; FW-5 covers the far
 # start through the ProtoVessel menu's entry), a greyed entry, a real pointer hit test (the
 # seam skips only that), the menu's dismissals.
@@ -69,9 +79,12 @@ steps = [
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # The click on the ghost's marker: answers once the menu stands for the ghost.
   { cmd = "FarWatch", args = { op = "markermenu", tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "mm", expect = "OK", budget = 60 },
+  # The open menu, photographed: the Watch button sits inside the menu frame.
+  { cmd = "CaptureScreenshot", args = { label = "fw21-menu-watch" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
   # Reopened while watching: the same entry now reads Stop Watching and ends the watch.
   { cmd = "FarWatch", args = { op = "markermenu", index = "${mm.index}" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "fw21-menu-stop-watching" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -88,6 +101,10 @@ required = [
   "\\[MapMarker\\] Ghost marker seam click armed: rec=[0-9]+",
   "\\[MapMarker\\] Ghost marker seam click: rec=[0-9]+ key=\\S+ label='[^']+' screen=\\([0-9-]+,[0-9-]+\\) handled=True",
   "\\[MapMarker\\] Ghost marker menu opened: ghost='[^']+' rec=[0-9]+ recId=\\S+ key=\\S+ watch=Start label='Watch'",
+  # The seam click anchors the menu at the marker (no pointer moves), so the shots show it,
+  # and the Watch button lays out inside the frame (the 2026-11-29 width fix).
+  "\\[MapMarker\\] Ghost marker menu positioned: screen=\\([0-9-]+,[0-9-]+\\) canvas=\\([0-9-]+,[0-9-]+\\) anchor=marker",
+  "\\[MapMarker\\] Ghost marker menu layout: menuWidth=[0-9]+ watchWidth=[0-9]+ fits=True",
   "farwatch marker menu opened index=[0-9]+ recId=\\S+ ghost='[^']+' label=Watch enabled=True reason=\\(none\\) ",
   # 2. The press: the live entry, the menu's own press body, the near watch entered.
   "farwatch marker entry index=[0-9]+ recId=\\S+ label=Watch enabled=True reason=\\(none\\)",
@@ -105,6 +122,7 @@ required = [
 forbidden = [
   "Ghost marker menu closed: reason=",
   "Ghost marker seam click disarmed:",
+  "Ghost marker menu layout: menuWidth=[0-9]+ watchWidth=[0-9]+ fits=False",
   "farwatch rejected reason=",
   "farwatch marker menu error reason=",
   "far watch starting via marker menu",

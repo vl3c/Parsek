@@ -60,6 +60,11 @@ namespace Parsek
         // left click through the marker's own click handler, or -1.
         private int seamMarkerClickRecordingIndex = -1;
 
+        // The marker's screen point while the seam click runs its handler, else null: the
+        // menu then opens at the marker instead of at the real cursor, which an unattended
+        // run does not move (a leased copy's cursor can sit off the game window).
+        private Vector2? seamMarkerClickScreenAnchor;
+
         /// <summary>True while a seam click waits for its marker to draw.</summary>
         internal bool IsSeamGhostMarkerClickArmed => seamMarkerClickRecordingIndex >= 0;
 
@@ -131,8 +136,17 @@ namespace Parsek
                 return;
             seamMarkerClickRecordingIndex = -1;
             MapMarkerRenderer.MarkerClickHandler handler = GhostMarkerClickHandlerFor(recordingIndex);
-            bool handled = handler != null
-                && handler(new MapMarkerRenderer.MarkerClickContext(markerKey, label, 0, screenPos));
+            bool handled;
+            seamMarkerClickScreenAnchor = screenPos;
+            try
+            {
+                handled = handler != null
+                    && handler(new MapMarkerRenderer.MarkerClickContext(markerKey, label, 0, screenPos));
+            }
+            finally
+            {
+                seamMarkerClickScreenAnchor = null;
+            }
             ParsekLog.Info(GhostMenuTag, FormatSeamGhostMarkerClickLine(
                 recordingIndex, markerKey, label, screenPos.x, screenPos.y, handled));
         }
@@ -315,16 +329,56 @@ namespace Parsek
                     null, recIndex, source: "marker menu", toggleIfAlreadyWatching: true,
                     ghostName: ghostName);
             }, () => GhostMapWatchHelper.IsWatchActionEnabled(resolveWatchAction()),
-            GhostMarkerMenuWidth, 30f, true, (DialogGUIBase[])null);
+            GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
+            true, (DialogGUIBase[])null);
 
             // The name carries the "Parsek" prefix by contract: UiAction op=dialog finds a live
             // Parsek popup by that prefix (ParsekDialogNamePrefixSourceGateTests).
             ghostMarkerMenu.Show(new MultiOptionDialog(
                 "ParsekFlightGhostMarkerMenu", "", ghostName,
-                HighLogic.UISkin, GhostMarkerMenuWidth, new DialogGUIBase[] { watchButton }));
+                HighLogic.UISkin, GhostMarkerMenuWidth, new DialogGUIBase[] { watchButton }),
+                seamMarkerClickScreenAnchor);
 
             ParsekLog.Info(GhostMenuTag, FormatGhostMarkerMenuOpenedLine(
                 ghostName, recIndex, recId, markerKey, resolveWatchAction()));
+            LogGhostMarkerMenuLayout(ghostMarkerMenu.Dialog, watchButton);
+        }
+
+        /// <summary>
+        /// Pure: does the Watch button sit inside the menu frame? A button as wide as the
+        /// frame or wider sticks out past the frame's padding (the fixed-160 bug).
+        /// </summary>
+        internal static bool GhostMarkerMenuButtonFits(float menuWidth, float buttonWidth)
+        {
+            return buttonWidth > 0f && buttonWidth < menuWidth;
+        }
+
+        internal static string FormatGhostMarkerMenuLayoutLine(float menuWidth, float buttonWidth)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Ghost marker menu layout: menuWidth={0:F0} watchWidth={1:F0} fits={2}",
+                menuWidth, buttonWidth, GhostMarkerMenuButtonFits(menuWidth, buttonWidth));
+        }
+
+        /// <summary>
+        /// One line with the laid-out widths of the menu frame and its Watch button (the
+        /// popup's placement already forced the layout rebuild), so a lane can read the fit.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void LogGhostMarkerMenuLayout(PopupDialog dialog, DialogGUIButton watchButton)
+        {
+            RectTransform menuRect = dialog != null ? dialog.GetComponent<RectTransform>() : null;
+            RectTransform buttonRect = watchButton != null && watchButton.uiItem != null
+                ? watchButton.uiItem.GetComponent<RectTransform>()
+                : null;
+            if (menuRect == null || buttonRect == null)
+            {
+                ParsekLog.Verbose(GhostMenuTag, "Ghost marker menu layout: unreadable (menu="
+                    + (menuRect != null) + " button=" + (buttonRect != null) + ")");
+                return;
+            }
+            ParsekLog.Info(GhostMenuTag, FormatGhostMarkerMenuLayoutLine(
+                menuRect.rect.width, buttonRect.rect.width));
         }
 
         /// <summary>Closes the menu with <paramref name="reason"/>; a no-op when none is open.</summary>
