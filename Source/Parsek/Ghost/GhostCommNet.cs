@@ -913,10 +913,30 @@ namespace Parsek
             IList<double> claimUTs,
             IList<KeyValuePair<double, double>> carrierWindows)
         {
+            ContinuationTakeover takeover = ResolveContinuationTakeover(endUT, claimUTs, carrierWindows);
+            return takeover.Kind == ContinuationTakeoverKind.HoldUntil ? takeover.TakeoverUT : double.NaN;
+        }
+
+        /// <summary>
+        /// The pure core of <see cref="ResolveContinuationHoldUntilUT"/>, which keeps the two
+        /// cases that method folds into NaN apart: a carrier already running at
+        /// <paramref name="endUT"/> (<see cref="ContinuationTakeoverKind.CarriedAtEnd"/>, the
+        /// vessel is carried at once) and no known takeover
+        /// (<see cref="ContinuationTakeoverKind.None"/>). Same rules: claims before
+        /// <paramref name="endUT"/> and carriers that ended by it are history, and a carrier
+        /// running at the end wins over every claim. <see cref="ContinuationTakeover.CarrierIndex"/>
+        /// names the deciding carrier in <paramref name="carrierWindows"/> (-1 for a claim or None).
+        /// </summary>
+        internal static ContinuationTakeover ResolveContinuationTakeover(
+            double endUT,
+            IList<double> claimUTs,
+            IList<KeyValuePair<double, double>> carrierWindows)
+        {
             const double tol = ContinuationTakeoverToleranceSeconds;
             if (double.IsNaN(endUT))
-                return double.NaN;
+                return ContinuationTakeover.NoTakeover;
             double until = double.PositiveInfinity;
+            int untilCarrier = -1;
             int claims = claimUTs != null ? claimUTs.Count : 0;
             for (int i = 0; i < claims; i++)
             {
@@ -930,10 +950,104 @@ namespace Parsek
                 double start = carrierWindows[i].Key;
                 double end = carrierWindows[i].Value;
                 if (double.IsNaN(start) || double.IsNaN(end) || end <= endUT + tol) continue;
-                if (start <= endUT + tol) return double.NaN;
-                if (start < until) until = start;
+                if (start <= endUT + tol)
+                    return new ContinuationTakeover
+                    {
+                        Kind = ContinuationTakeoverKind.CarriedAtEnd,
+                        TakeoverUT = start,
+                        CarrierIndex = i,
+                    };
+                if (start < until)
+                {
+                    until = start;
+                    untilCarrier = i;
+                }
             }
-            return double.IsPositiveInfinity(until) ? double.NaN : until;
+            if (double.IsPositiveInfinity(until))
+                return ContinuationTakeover.NoTakeover;
+            return new ContinuationTakeover
+            {
+                Kind = ContinuationTakeoverKind.HoldUntil,
+                TakeoverUT = until,
+                CarrierIndex = untilCarrier,
+            };
+        }
+
+        /// <summary>
+        /// The shared "successor of this recording" lookup: who takes <paramref name="rec"/>'s
+        /// vessel over after its end, and when. Collects the takeovers exactly as
+        /// <see cref="TryResolveContinuationHold"/> does (the links of <paramref name="chain"/>,
+        /// null when the caller has none; every other committed recording of the same launch;
+        /// the recording its terminal spawn is superseded by) and resolves them with
+        /// <see cref="ResolveContinuationTakeover(double, IList{double}, IList{KeyValuePair{double, double}})"/>.
+        /// <paramref name="carrier"/> is the deciding recording, null for a chain claim or None.
+        /// Pure over <paramref name="committed"/>; CommNet's continuation hold and map presence
+        /// (<c>GhostMapPresence.TryDecideSuccessorTookOverPastEnd</c>) both read it.
+        /// </summary>
+        internal static ContinuationTakeover ResolveContinuationTakeover(
+            Recording rec,
+            IReadOnlyList<Recording> committed,
+            GhostChain chain,
+            out Recording carrier)
+        {
+            carrier = null;
+            if (rec == null)
+                return ContinuationTakeover.NoTakeover;
+            var claims = new List<double>();
+            var carriers = new List<KeyValuePair<double, double>>();
+            var carrierRecordings = new List<Recording>();
+            CollectContinuationTakeovers(rec, committed, chain, claims, carriers, carrierRecordings);
+            ContinuationTakeover takeover = ResolveContinuationTakeover(rec.EndUT, claims, carriers);
+            if (takeover.CarrierIndex >= 0 && takeover.CarrierIndex < carrierRecordings.Count)
+                carrier = carrierRecordings[takeover.CarrierIndex];
+            return takeover;
+        }
+
+        /// <summary>
+        /// The takeover UTs of <paramref name="rec"/>, into cleared lists: <paramref name="claims"/>
+        /// gets every link UT of <paramref name="chain"/> (none when null), <paramref name="carriers"/>
+        /// every other committed recording of the same launch and the superseding recording as
+        /// (activation start, EndUT), with the recording itself in <paramref name="carrierRecordings"/>
+        /// at the same index when that list is given.
+        /// </summary>
+        internal static void CollectContinuationTakeovers(
+            Recording rec,
+            IReadOnlyList<Recording> committed,
+            GhostChain chain,
+            List<double> claims,
+            List<KeyValuePair<double, double>> carriers,
+            List<Recording> carrierRecordings = null)
+        {
+            claims.Clear();
+            carriers.Clear();
+            if (carrierRecordings != null)
+                carrierRecordings.Clear();
+            if (rec == null)
+                return;
+            if (chain != null && chain.Links != null)
+            {
+                for (int i = 0; i < chain.Links.Count; i++)
+                    claims.Add(chain.Links[i].ut);
+            }
+            string supersededBy = rec.TerminalSpawnSupersededByRecordingId;
+            int count = committed != null ? committed.Count : 0;
+            for (int i = 0; i < count; i++)
+            {
+                Recording other = committed[i];
+                if (other == null || ReferenceEquals(other, rec))
+                    continue;
+                if (!string.IsNullOrEmpty(rec.RecordingId)
+                    && string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
+                    continue;
+                bool isSuperseder = !string.IsNullOrEmpty(supersededBy)
+                    && string.Equals(other.RecordingId, supersededBy, StringComparison.Ordinal);
+                if (!isSuperseder && !VesselLaunchIdentity.RecordingsShareLaunch(rec, other))
+                    continue;
+                carriers.Add(new KeyValuePair<double, double>(
+                    PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(other), other.EndUT));
+                if (carrierRecordings != null)
+                    carrierRecordings.Add(other);
+            }
         }
 
         /// <summary>
@@ -959,30 +1073,7 @@ namespace Parsek
                 return false;
             var claims = claimScratch ?? new List<double>();
             var carriers = carrierScratch ?? new List<KeyValuePair<double, double>>();
-            claims.Clear();
-            carriers.Clear();
-            if (chain != null && chain.Links != null)
-            {
-                for (int i = 0; i < chain.Links.Count; i++)
-                    claims.Add(chain.Links[i].ut);
-            }
-            string supersededBy = rec.TerminalSpawnSupersededByRecordingId;
-            int count = committed != null ? committed.Count : 0;
-            for (int i = 0; i < count; i++)
-            {
-                Recording other = committed[i];
-                if (other == null || ReferenceEquals(other, rec))
-                    continue;
-                if (!string.IsNullOrEmpty(rec.RecordingId)
-                    && string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
-                    continue;
-                bool isSuperseder = !string.IsNullOrEmpty(supersededBy)
-                    && string.Equals(other.RecordingId, supersededBy, StringComparison.Ordinal);
-                if (!isSuperseder && !VesselLaunchIdentity.RecordingsShareLaunch(rec, other))
-                    continue;
-                carriers.Add(new KeyValuePair<double, double>(
-                    PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(other), other.EndUT));
-            }
+            CollectContinuationTakeovers(rec, committed, chain, claims, carriers);
             holdUntilUT = ResolveContinuationHoldUntilUT(rec.EndUT, claims, carriers);
             if (double.IsNaN(holdUntilUT))
                 return false;
@@ -1459,5 +1550,37 @@ namespace Parsek
                 timeline != null ? timeline.Count : 0,
                 timeline != null && timeline.HasCapability);
         }
+    }
+
+    /// <summary>What ends a finished recording's hold on its vessel
+    /// (<see cref="GhostCommNetMath.ResolveContinuationTakeover(double, System.Collections.Generic.IList{double}, System.Collections.Generic.IList{System.Collections.Generic.KeyValuePair{double, double}})"/>).</summary>
+    internal enum ContinuationTakeoverKind
+    {
+        /// <summary>No later carrier or chain claim is known.</summary>
+        None,
+        /// <summary>A later carrier already runs at the recording's end and carries the
+        /// vessel at once.</summary>
+        CarriedAtEnd,
+        /// <summary>The vessel waits where the recording left it until
+        /// <see cref="ContinuationTakeover.TakeoverUT"/>.</summary>
+        HoldUntil,
+    }
+
+    /// <summary>The result of <c>GhostCommNetMath.ResolveContinuationTakeover</c>.</summary>
+    internal struct ContinuationTakeover
+    {
+        internal static ContinuationTakeover NoTakeover => new ContinuationTakeover
+        {
+            Kind = ContinuationTakeoverKind.None,
+            TakeoverUT = double.NaN,
+            CarrierIndex = -1,
+        };
+
+        internal ContinuationTakeoverKind Kind;
+        /// <summary>HoldUntil: when the takeover lands. CarriedAtEnd: the carrier's activation
+        /// start (at or before the end). None: NaN.</summary>
+        internal double TakeoverUT;
+        /// <summary>The deciding carrier's index in the carrier list; -1 for a chain claim or None.</summary>
+        internal int CarrierIndex;
     }
 }

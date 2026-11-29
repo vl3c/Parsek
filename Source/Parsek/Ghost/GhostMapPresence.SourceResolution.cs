@@ -1151,7 +1151,8 @@ namespace Parsek
                 allowTerminalOrbitFallback, acceptTerminalOrbitForLoopSynthesis,
                 considerStateVector, deferRelativeStateVectorForSegmentGap, stateVectorSkipReason,
                 relativeSegmentGapDetail, checkpointFallbackRejectReason, checkpointFallbackDetail,
-                ref skipReason, out segment, out string terminalSourceDetail);
+                ref skipReason, out segment, out string terminalSourceDetail,
+                loopMemberInWindow: loopMemberInWindow);
             resolvedSegment = segment;
             return ReturnDecision(terminalSource, skipReason, terminalSourceDetail);
         }
@@ -1752,13 +1753,14 @@ namespace Parsek
             string checkpointFallbackDetail,
             ref string skipReason,
             out OrbitSegment segment,
-            out string detail)
+            out string detail,
+            bool loopMemberInWindow = false)
         {
             if (TryDecideTerminalFallbackGate(
                 traj, currentUT, terminal, activationStartUT, allowTerminalOrbitFallback,
                 considerStateVector, deferRelativeStateVectorForSegmentGap, stateVectorSkipReason,
                 relativeSegmentGapDetail, checkpointFallbackRejectReason, checkpointFallbackDetail,
-                out skipReason, out detail))
+                out skipReason, out detail, loopMemberInWindow))
             {
                 segment = default(OrbitSegment);
                 return TrackingStationGhostSource.None;
@@ -1773,8 +1775,12 @@ namespace Parsek
         /// <summary>
         /// The terminal-fallback gates of <see cref="ResolveMapPresenceGhostSource"/>: no
         /// terminal fallback allowed, no orbit data, a terminal state the terminal orbit may
-        /// not show, before activation, and before the terminal orbit. True when one decides
-        /// (source None), with the skip reason and detail.
+        /// not show, before activation, before the terminal orbit, and, past the recording's
+        /// end, a successor that has taken the vessel over
+        /// (<see cref="TryDecideSuccessorTookOverPastEnd(Recording, double, IReadOnlyList{Recording}, out string, out string)"/>).
+        /// True when one decides (source None), with the skip reason and detail.
+        /// <paramref name="loopMemberInWindow"/> exempts a loop replay from the takeover gate:
+        /// its sample UT is the loop clock's, not live time.
         /// </summary>
         internal static bool TryDecideTerminalFallbackGate(
             IPlaybackTrajectory traj,
@@ -1789,7 +1795,8 @@ namespace Parsek
             string checkpointFallbackRejectReason,
             string checkpointFallbackDetail,
             out string skipReason,
-            out string detail)
+            out string detail,
+            bool loopMemberInWindow = false)
         {
             skipReason = null;
             detail = null;
@@ -1853,6 +1860,99 @@ namespace Parsek
                 detail = CombineSourceDetails(detail, relativeSegmentGapDetail);
                 detail = CombineSourceDetails(detail, checkpointFallbackDetail);
                 return true;
+            }
+
+            // Past the recording's own end only (the sparse-orbit-gap fallback above stays
+            // inside the window), once a successor has taken the vessel over.
+            if (!loopMemberInWindow
+                && traj is Recording rec
+                && TryDecideSuccessorTookOverPastEnd(
+                    rec, currentUT, out string successorReason, out string successorDetail))
+            {
+                skipReason = successorReason;
+                detail = CombineSourceDetails(successorDetail, checkpointFallbackDetail);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Live form of <see cref="TryDecideSuccessorTookOverPastEnd(Recording, double, IReadOnlyList{Recording}, out string, out string)"/>
+        /// over the committed store.
+        /// </summary>
+        internal static bool TryDecideSuccessorTookOverPastEnd(
+            Recording rec, double sampleUT, out string reason, out string detail)
+        {
+            return TryDecideSuccessorTookOverPastEnd(
+                rec, sampleUT, RecordingStore.CommittedRecordings, out reason, out detail);
+        }
+
+        /// <summary>
+        /// The one past-end ownership rule every map-presence site reads (the terminal-orbit
+        /// fallback gate and the Tracking Station refresh removal), over the continuation
+        /// lookup CommNet's gap hold reads (<see cref="GhostCommNetMath.ResolveContinuationTakeover(Recording, IReadOnlyList{Recording}, GhostChain, out Recording)"/>,
+        /// no ghost chain here). Past its own end a recording keeps no map vessel once a later
+        /// recording of the vessel carries it: at once when that carrier already runs at the
+        /// end (a contiguous chain successor), else from the carrier's activation start; before
+        /// that the vessel really sits where the recording left it (a craft left in orbit and
+        /// flown again later), so the recording keeps it. No known takeover never refuses.
+        /// Reason <c>terminal-spawn-superseded</c> when the carrier is the recording named by
+        /// <c>TerminalSpawnSupersededByRecordingId</c>, else <c>chain-continued</c>. Pure.
+        /// </summary>
+        internal static bool TryDecideSuccessorTookOverPastEnd(
+            Recording rec,
+            double sampleUT,
+            IReadOnlyList<Recording> committed,
+            out string reason,
+            out string detail)
+        {
+            reason = null;
+            detail = null;
+            if (rec == null || committed == null || sampleUT < rec.EndUT)
+                return false;
+            // Only a recording whose ownership a later one provably took (a chain middle, or
+            // a tip whose terminal spawn a continuation superseded), as CommNet's gap hold
+            // scopes it (ContinuationOwnsTerminalSpawn). Any other same-launch recording
+            // (a toggled-off, superseded or rewind-retired one) is no proof the vessel moved
+            // on, so an unspawned tip keeps its map vessel.
+            if (string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && !IsChainMidSegmentIn(rec, committed))
+                return false;
+
+            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
+                rec, committed, chain: null, out Recording carrier);
+            if (carrier == null
+                || takeover.Kind == ContinuationTakeoverKind.None
+                || (takeover.Kind == ContinuationTakeoverKind.HoldUntil && sampleUT < takeover.TakeoverUT))
+                return false;
+
+            bool superseding = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && string.Equals(carrier.RecordingId, rec.TerminalSpawnSupersededByRecordingId,
+                    StringComparison.Ordinal);
+            reason = superseding
+                ? TrackingStationGhostSkipTerminalSpawnSuperseded
+                : TrackingStationGhostSkipChainContinued;
+            detail = string.Format(ic,
+                "endUT={0:F1} takeover={1} successor={2} successorStartUT={3:F1}",
+                rec.EndUT, takeover.Kind, carrier.RecordingId ?? "(null)", takeover.TakeoverUT);
+            return true;
+        }
+
+        /// <summary>
+        /// <see cref="RecordingChainQueries.IsChainMidSegment"/> over a given list: a branch-0
+        /// chain member with a later branch-0 member of the same chain. Pure.
+        /// </summary>
+        internal static bool IsChainMidSegmentIn(Recording rec, IReadOnlyList<Recording> committed)
+        {
+            if (rec == null || committed == null || string.IsNullOrEmpty(rec.ChainId)
+                || rec.ChainIndex < 0 || rec.ChainBranch > 0)
+                return false;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording other = committed[i];
+                if (other != null && other.ChainBranch == 0 && other.ChainIndex > rec.ChainIndex
+                    && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal))
+                    return true;
             }
             return false;
         }

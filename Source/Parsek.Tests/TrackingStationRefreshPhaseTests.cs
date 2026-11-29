@@ -400,6 +400,32 @@ namespace Parsek.Tests
         }
 
         [UnityEntryFact]
+        public void Removal_EndpointTailRescue_HoldsUntilTheSupersedingSuccessorStarts()
+        {
+            // TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: the endpoint-tail rescue keeps the ghost in the gap
+            // before the superseding continuation starts, and the takeover retires it after.
+            AcceptTailSeed();
+            var r = EndpointRecording();
+            r.TerminalSpawnSupersededByRecordingId = "endpoint-successor";
+            RecordingStore.AddCommittedInternal(r);
+            RecordingStore.AddCommittedInternal(new Recording
+            {
+                RecordingId = "endpoint-successor",
+                ExplicitStartUT = 900.0,
+                ExplicitEndUT = 1000.0,
+            });
+            Assert.Null(GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                r, false, false, true, false, false, 700.0, 700.0, 0.0, r.OrbitSegments, out _));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded,
+                GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                    r, false, false, true, false, false, 950.0, 950.0, 0.0, r.OrbitSegments, out _));
+            // A loop replay (non-zero shift) is exempt, as on create.
+            Assert.NotEqual(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded,
+                GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                    r, false, false, true, false, false, 950.0, 950.0, 300.0, r.OrbitSegments, out _));
+        }
+
+        [UnityEntryFact]
         public void Removal_LoopShiftArmsTerminalSynthesisForASameBodyMember()
         {
             var r = TrackingStationRefreshCharacterizationTests.SegmentRecording("r3");
