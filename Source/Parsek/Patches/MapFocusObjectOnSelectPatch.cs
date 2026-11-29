@@ -254,7 +254,7 @@ namespace Parsek.Patches
                 Action = StockActionType.MapSwitchTo,
                 TargetVesselPersistentId = vessel.persistentId,
                 SourceScene = StockActionSourceScene.Flight,
-                CapturedRealtime = UnityEngine.Time.realtimeSinceStartup,
+                CapturedRealtime = ReadRealtimeSinceStartupCore(),
                 CapturedUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : 0.0,
                 ProcessSessionId = ParsekProcess.ProcessSessionId,
             };
@@ -335,6 +335,11 @@ namespace Parsek.Patches
             }
             return true;
         }
+
+        // Kept out of the intent-arming bodies: the Windows .NET test host refuses to compile a
+        // method that names a Unity internal call, and the switch-gate tests call those bodies.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadRealtimeSinceStartupCore() => UnityEngine.Time.realtimeSinceStartup;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void PostStockFarSwitchRefusal()
@@ -1436,7 +1441,7 @@ namespace Parsek.Patches
                     Action = StockActionType.MapSwitchTo,
                     TargetVesselPersistentId = target.persistentId,
                     SourceScene = StockActionSourceScene.Flight,
-                    CapturedRealtime = UnityEngine.Time.realtimeSinceStartup,
+                    CapturedRealtime = ReadRealtimeSinceStartupCore(),
                     CapturedUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : 0.0,
                     ProcessSessionId = ParsekProcess.ProcessSessionId,
                 };
