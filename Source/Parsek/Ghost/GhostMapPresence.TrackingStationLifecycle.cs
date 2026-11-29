@@ -1594,6 +1594,7 @@ namespace Parsek
             int skippedBeforeTerminalOrbit = 0, skippedNoOrbit = 0;
             int skippedEndpointConflict = 0, skippedUnseedableTerminalOrbit = 0;
             int loopMemberHidden = 0;
+            int skippedChainContinued = 0, skippedSpawnSuperseded = 0;
             int sourceVisibleSegment = 0, sourceTerminalOrbit = 0, sourceEndpointTail = 0, sourceStateVector = 0;
             var sourceBatch = new TrackingStationGhostSourceBatch("tracking-station-startup");
 
@@ -1669,6 +1670,9 @@ namespace Parsek
                     else if (skipReason == TrackingStationGhostSkipLiveAnchorDouble) skippedSpawned++;
                     else if (skipReason == TrackingStationGhostSkipEndpointConflict) skippedEndpointConflict++;
                     else if (skipReason == TrackingStationGhostSkipUnseedableTerminalOrbit) skippedUnseedableTerminalOrbit++;
+                    // Before the "terminal" prefix bucket: terminal-spawn-superseded shares the prefix.
+                    else if (skipReason == TrackingStationGhostSkipChainContinued) skippedChainContinued++;
+                    else if (skipReason == TrackingStationGhostSkipTerminalSpawnSuperseded) skippedSpawnSuperseded++;
                     else if (skipReason != null && skipReason.StartsWith("terminal")) skippedTerminal++;
                     else if (skipReason == "before-activation") skippedBeforeActivation++;
                     else if (skipReason == "before-terminal-orbit") skippedBeforeTerminalOrbit++;
@@ -1719,12 +1723,13 @@ namespace Parsek
                     "sources(visibleSegment={2} terminalOrbit={3} endpointTail={4} stateVector={5}) " +
                     "(skipped: debris={6} suppressed={7} spawned={8} terminal={9} beforeActivation={10} " +
                     "beforeTerminalOrbit={11} noOrbit={12} endpointConflict={13} terminalUnseedable={14} " +
-                    "loopMemberHidden={15})",
+                    "loopMemberHidden={15} chainContinued={16} spawnSuperseded={17})",
                     created, committed.Count,
                     sourceVisibleSegment, sourceTerminalOrbit, sourceEndpointTail, sourceStateVector,
                     skippedDebris, skippedSuppressed, skippedSpawned, skippedTerminal,
                     skippedBeforeActivation, skippedBeforeTerminalOrbit, skippedNoOrbit,
-                    skippedEndpointConflict, skippedUnseedableTerminalOrbit, loopMemberHidden));
+                    skippedEndpointConflict, skippedUnseedableTerminalOrbit, loopMemberHidden,
+                    skippedChainContinued, skippedSpawnSuperseded));
 
             sourceBatch.Log(
                 "CreateGhostVesselsFromCommittedRecordings",

@@ -1290,6 +1290,62 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: a chain middle past its end and a spawn-superseded
+        /// recording past its end are counted in their own startup buckets, not as terminal or
+        /// noOrbit skips (terminal-spawn-superseded shares the "terminal" prefix).
+        /// </summary>
+        [Fact]
+        public void CreateGhostVesselsFromCommittedRecordings_SummaryCountsFinishedLegsInTheirOwnBuckets()
+        {
+            GhostMapPresence.CurrentUTNow = () => 250.0;
+
+            try
+            {
+                Recording Orbiting(string id, double startUT, double endUT) => new Recording
+                {
+                    RecordingId = id,
+                    VesselName = "Leg " + id,
+                    TerminalStateValue = TerminalState.Orbiting,
+                    TerminalOrbitBody = "Kerbin",
+                    TerminalOrbitSemiMajorAxis = 700000,
+                    TerminalOrbitEccentricity = 0.01,
+                    ExplicitStartUT = startUT,
+                    ExplicitEndUT = endUT,
+                };
+
+                var mid = Orbiting("leg-mid", 100, 200);
+                mid.TerminalStateValue = null;
+                mid.ChainId = "leg-chain";
+                mid.ChainIndex = 0;
+                var tip = Orbiting("leg-tip", 300, 400);
+                tip.ChainId = "leg-chain";
+                tip.ChainIndex = 1;
+                var superseded = Orbiting("leg-superseded", 100, 200);
+                superseded.TerminalSpawnSupersededByRecordingId = "leg-later";
+                RecordingStore.AddCommittedInternal(mid);
+                RecordingStore.AddCommittedInternal(tip);
+                RecordingStore.AddCommittedInternal(superseded);
+
+                int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
+
+                Assert.Equal(0, created);
+                Assert.Contains(logLines, l =>
+                    l.Contains("[GhostMap]") &&
+                    l.Contains("CreateGhostVesselsFromCommittedRecordings: created=0 from 3 recordings") &&
+                    l.Contains(" terminal=0 ") &&
+                    l.Contains("beforeActivation=1") &&
+                    l.Contains("noOrbit=0") &&
+                    l.Contains("loopMemberHidden=0 chainContinued=1 spawnSuperseded=1)"));
+            }
+            finally
+            {
+                RecordingStore.ClearCommittedInternal();
+                RecordingStore.CommittedTrees.Clear();
+                ParsekSettingsPersistence.ResetForTesting();
+            }
+        }
+
+        /// <summary>
         /// Repeated startup skips should keep one detailed sample and aggregate the rest.
         /// </summary>
         [Fact]

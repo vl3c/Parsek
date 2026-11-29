@@ -462,13 +462,14 @@ namespace Parsek.Tests
         private static bool Gate(
             Recording rec, double currentUT, bool allowFallback, string rejectReason, string rejectDetail,
             out string reason, out string detail,
-            bool consider = false, bool defer = false, string svSkip = null, string gapDetail = null)
+            bool consider = false, bool defer = false, string svSkip = null, string gapDetail = null,
+            bool loopMemberInWindow = false)
         {
             return GhostMapPresence.TryDecideTerminalFallbackGate(
                 rec, currentUT, rec.TerminalStateValue,
                 PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec),
                 allowFallback, consider, defer, svSkip, gapDetail, rejectReason, rejectDetail,
-                out reason, out detail);
+                out reason, out detail, loopMemberInWindow);
         }
 
         [Fact]
@@ -506,6 +507,114 @@ namespace Parsek.Tests
                 out string reason, out string detail));
             Assert.Null(reason);
             Assert.Null(detail);
+        }
+
+        // ---------- TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: past-end ownership gates --
+
+        private static Recording ChainMember(string id, int chainIndex, double startUT, double endUT)
+        {
+            var rec = Orbiting(id, startUT, endUT);
+            rec.ChainId = "chain-ts";
+            rec.ChainIndex = chainIndex;
+            rec.ChainBranch = 0;
+            return rec;
+        }
+
+        /// <summary>A committed 3-member chain [100,200] [200,300] [300,400]; the middle
+        /// member has a null terminal and one orbit segment over its own window, the shape
+        /// of the 17 chain middles in the 2026-11-29 Steam log.</summary>
+        private (Recording head, Recording mid, Recording tip) CommitThreeMemberChain()
+        {
+            var head = ChainMember("chain-head", 0, 100, 200);
+            head.TerminalStateValue = null;
+            var mid = ChainMember("chain-mid", 1, 200, 300);
+            mid.TerminalStateValue = null;
+            mid.OrbitSegments = new List<OrbitSegment> { Seg(200, 300) };
+            var tip = ChainMember("chain-tip", 2, 300, 400);
+            RecordingStore.AddCommittedInternal(head);
+            RecordingStore.AddCommittedInternal(mid);
+            RecordingStore.AddCommittedInternal(tip);
+            return (head, mid, tip);
+        }
+
+        private static GhostMapPresence.TrackingStationGhostSource ResolveSource(
+            Recording rec, double currentUT, out string skipReason, bool loopMemberInWindow = false)
+        {
+            int cachedIndex = -1;
+            return GhostMapPresence.ResolveMapPresenceGhostSource(
+                rec, false, false, currentUT, true, "phase-chain", ref cachedIndex,
+                out OrbitSegment _, out TrajectoryPoint _, out skipReason,
+                loopMemberInWindow: loopMemberInWindow);
+        }
+
+        [Fact]
+        public void FallbackGate_ChainMiddlePastItsEnd_DecidesChainContinued()
+        {
+            var chain = CommitThreeMemberChain();
+            Assert.True(Gate(chain.mid, 500, true, null, "cp-detail", out string reason, out string detail));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued, reason);
+            Assert.Equal("endUT=300.0 chainId=chain-ts chainIndex=1 cp-detail", detail);
+        }
+
+        [Fact]
+        public void ResolveSource_ChainMiddle_SegmentInsideItsWindow_NonePastItsEnd()
+        {
+            var chain = CommitThreeMemberChain();
+
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Segment,
+                ResolveSource(chain.mid, 250, out string insideReason));
+            Assert.Null(insideReason);
+
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
+                ResolveSource(chain.mid, 500, out string pastReason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued, pastReason);
+            Assert.Contains(logLines, l =>
+                l.Contains("phase-chain: rec=chain-mid currentUT=500.0 source=None reason=chain-continued"));
+        }
+
+        [Fact]
+        public void ResolveSource_ChainTipPastItsEnd_KeepsTheTerminalOrbit()
+        {
+            var chain = CommitThreeMemberChain();
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(chain.tip, 500, out string reason));
+            Assert.Null(reason);
+        }
+
+        [Fact]
+        public void ResolveSource_ChainMiddleLoopReplayPastItsEnd_KeepsTheFallback()
+        {
+            // A loop replay samples the loop clock, not live time: the past-end ownership gates
+            // must not touch it.
+            var chain = CommitThreeMemberChain();
+            Assert.False(Gate(chain.mid, 500, true, null, null, out string _, out string _,
+                loopMemberInWindow: true));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(chain.mid, 500, out string reason, loopMemberInWindow: true));
+            Assert.Null(reason);
+        }
+
+        [Fact]
+        public void FallbackGate_SpawnSupersededPastItsEnd_DecidesTerminalSpawnSuperseded()
+        {
+            var rec = Orbiting("superseded");
+            rec.TerminalSpawnSupersededByRecordingId = "later-continuation";
+            Assert.True(Gate(rec, 500, true, null, null, out string reason, out string detail));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, reason);
+            Assert.Equal("endUT=200.0 supersededBy=later-continuation", detail);
+
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
+                ResolveSource(rec, 500, out string resolveReason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, resolveReason);
+        }
+
+        [Fact]
+        public void FallbackGate_SpawnSupersededInsideItsWindow_KeepsTheEarlierGate()
+        {
+            var rec = Orbiting("superseded-early");
+            rec.TerminalSpawnSupersededByRecordingId = "later-continuation";
+            Assert.True(Gate(rec, 150, true, null, null, out string reason, out string _));
+            Assert.Equal("before-terminal-orbit", reason);
         }
 
         // ---------- ResolveTerminalOrbitMapPresenceSource / the fallback wrapper --

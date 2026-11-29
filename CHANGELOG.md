@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
+  legs.** (TS-GHOSTS-OF-FINISHED-CHAIN-LEGS)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **Opening the map while watching a ghost centres the map on that ghost** again.

@@ -1151,7 +1151,8 @@ namespace Parsek
                 allowTerminalOrbitFallback, acceptTerminalOrbitForLoopSynthesis,
                 considerStateVector, deferRelativeStateVectorForSegmentGap, stateVectorSkipReason,
                 relativeSegmentGapDetail, checkpointFallbackRejectReason, checkpointFallbackDetail,
-                ref skipReason, out segment, out string terminalSourceDetail);
+                ref skipReason, out segment, out string terminalSourceDetail,
+                loopMemberInWindow: loopMemberInWindow);
             resolvedSegment = segment;
             return ReturnDecision(terminalSource, skipReason, terminalSourceDetail);
         }
@@ -1752,13 +1753,14 @@ namespace Parsek
             string checkpointFallbackDetail,
             ref string skipReason,
             out OrbitSegment segment,
-            out string detail)
+            out string detail,
+            bool loopMemberInWindow = false)
         {
             if (TryDecideTerminalFallbackGate(
                 traj, currentUT, terminal, activationStartUT, allowTerminalOrbitFallback,
                 considerStateVector, deferRelativeStateVectorForSegmentGap, stateVectorSkipReason,
                 relativeSegmentGapDetail, checkpointFallbackRejectReason, checkpointFallbackDetail,
-                out skipReason, out detail))
+                out skipReason, out detail, loopMemberInWindow))
             {
                 segment = default(OrbitSegment);
                 return TrackingStationGhostSource.None;
@@ -1773,8 +1775,11 @@ namespace Parsek
         /// <summary>
         /// The terminal-fallback gates of <see cref="ResolveMapPresenceGhostSource"/>: no
         /// terminal fallback allowed, no orbit data, a terminal state the terminal orbit may
-        /// not show, before activation, and before the terminal orbit. True when one decides
-        /// (source None), with the skip reason and detail.
+        /// not show, before activation, before the terminal orbit, and, past the recording's
+        /// end, a chain middle segment or a spawn-superseded recording (their successor owns
+        /// the vessel there). True when one decides (source None), with the skip reason and
+        /// detail. <paramref name="loopMemberInWindow"/> exempts a loop replay from the
+        /// past-end ownership gates: its sample UT is the loop clock's, not live time.
         /// </summary>
         internal static bool TryDecideTerminalFallbackGate(
             IPlaybackTrajectory traj,
@@ -1789,7 +1794,8 @@ namespace Parsek
             string checkpointFallbackRejectReason,
             string checkpointFallbackDetail,
             out string skipReason,
-            out string detail)
+            out string detail,
+            bool loopMemberInWindow = false)
         {
             skipReason = null;
             detail = null;
@@ -1853,6 +1859,32 @@ namespace Parsek
                 detail = CombineSourceDetails(detail, relativeSegmentGapDetail);
                 detail = CombineSourceDetails(detail, checkpointFallbackDetail);
                 return true;
+            }
+
+            // Past the recording's own end only (the sparse-orbit-gap fallback above stays
+            // inside the window): the terminal orbit stands for the vessel after the recording,
+            // and a later chain member or a superseding continuation owns that vessel then.
+            if (currentUT >= traj.EndUT && !loopMemberInWindow && traj is Recording rec)
+            {
+                if (RecordingChainQueries.IsChainMidSegment(rec))
+                {
+                    skipReason = TrackingStationGhostSkipChainContinued;
+                    detail = CombineSourceDetails(
+                        string.Format(ic, "endUT={0:F1} chainId={1} chainIndex={2}",
+                            traj.EndUT, rec.ChainId, rec.ChainIndex),
+                        checkpointFallbackDetail);
+                    return true;
+                }
+
+                if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
+                {
+                    skipReason = TrackingStationGhostSkipTerminalSpawnSuperseded;
+                    detail = CombineSourceDetails(
+                        string.Format(ic, "endUT={0:F1} supersededBy={1}",
+                            traj.EndUT, rec.TerminalSpawnSupersededByRecordingId),
+                        checkpointFallbackDetail);
+                    return true;
+                }
             }
             return false;
         }

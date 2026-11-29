@@ -152,6 +152,11 @@ namespace Parsek
         internal const string TrackingStationGhostSkipLiveAnchorDouble = "live-anchor-double";
         internal const string TrackingStationGhostSkipEndpointConflict = "endpoint-conflict";
         internal const string TrackingStationGhostSkipUnseedableTerminalOrbit = "terminal-orbit-unseedable";
+        // Past its own end a chain middle segment hands the vessel to its chain successor, and a
+        // spawn-superseded recording hands it to the superseding continuation; neither keeps a
+        // terminal-orbit map vessel there (the spawn side refuses both the same way).
+        internal const string TrackingStationGhostSkipChainContinued = "chain-continued";
+        internal const string TrackingStationGhostSkipTerminalSpawnSuperseded = "terminal-spawn-superseded";
         internal const string TrackingStationGhostSkipStateVectorThreshold = "state-vector-threshold";
         internal const string TrackingStationGhostSkipRelativeFrame = "relative-frame";
         internal const string TrackingStationGhostSkipRelativeStateVectorSegmentGap =
