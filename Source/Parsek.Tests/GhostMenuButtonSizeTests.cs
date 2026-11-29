@@ -28,6 +28,32 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData(160f, 140f, true)]
+        [InlineData(160f, 160f, false)] // the fixed-160 button: as wide as the frame, sticks out
+        [InlineData(160f, 170f, false)]
+        [InlineData(160f, 0f, false)]   // unlaid-out button proves nothing
+        public void GhostMarkerMenuButtonFits_NarrowerThanTheFrameOnly(float menu, float button, bool fits)
+        {
+            Assert.Equal(fits, ParsekFlightMapMarkers.GhostMarkerMenuButtonFits(menu, button));
+        }
+
+        [Fact]
+        public void FormatGhostMarkerMenuLayoutLine_IsTheLineFw21Reads()
+        {
+            Assert.Equal("Ghost marker menu layout: menuWidth=160 watchWidth=140 fits=True",
+                ParsekFlightMapMarkers.FormatGhostMarkerMenuLayoutLine(160f, 140.4f));
+        }
+
+        [Fact]
+        public void SeamMarkerClick_AnchorsTheMenuAtTheMarker()
+        {
+            string src = Prepared("Controllers", "ParsekFlightMapMarkers.GhostMenu.cs");
+            Assert.Contains("seamMarkerClickScreenAnchor = screenPos;", src);
+            Assert.Contains("seamMarkerClickScreenAnchor = null;", src);
+            Assert.Matches(new Regex(@"ghostMarkerMenu\.Show\([\s\S]*?seamMarkerClickScreenAnchor\);"), src);
+        }
+
+        [Theory]
         [InlineData("Patches", "GhostVesselLoadPatch.cs")]
         [InlineData("Controllers", "ParsekFlightMapMarkers.GhostMenu.cs")]
         public void GhostMenuWatchButton_FitsTheMenu(string dir, string file)
