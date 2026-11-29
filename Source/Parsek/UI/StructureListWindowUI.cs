@@ -329,7 +329,7 @@ namespace Parsek
             {
                 Mission mission = FindMission(missionId);
                 changeSignature = ComputeChangeSignature(
-                    RecordingStore.StateVersion, mission != null, mission?.Name,
+                    LogInputsVersion(), mission != null, mission?.Name,
                     mission?.ExcludedIntervalKeys, DisplayNames.Version);
                 RecordingTree tree = FindTree(targetId);
                 if (tree != null)
@@ -348,7 +348,8 @@ namespace Parsek
                     built = MissionStructureListBuilder.Build(
                         tree, structure, ResolvePartTitle,
                         (bp, viewerId) => ResolveMergePartner(treeId, bp, viewerId),
-                        mission?.ExcludedIntervalKeys, vesselNames, partnerLegIds);
+                        mission?.ExcludedIntervalKeys, vesselNames, partnerLegIds,
+                        BuildLogDetail());
                     ParsekLog.Verbose("UI",
                         $"Structure window vessel names: tree={treeId} legs={naming.Legs} " +
                         $"partners={naming.Partners} numbered={naming.Numbered} " +
@@ -394,7 +395,7 @@ namespace Parsek
                 return;
             Mission mission = FindMission(missionId);
             int signature = ComputeChangeSignature(
-                RecordingStore.StateVersion, mission != null, mission?.Name,
+                LogInputsVersion(), mission != null, mission?.Name,
                 mission?.ExcludedIntervalKeys, DisplayNames.Version);
             if (signature == changeSignature)
                 return;
@@ -448,6 +449,44 @@ namespace Parsek
 
         private static Mission FindMission(string id)
             => string.IsNullOrEmpty(id) ? null : MissionStore.FindById(id);
+
+        // The committed recordings and the ledger: a science payout booked after the
+        // recordings were committed (a later recovery) moves only the second.
+        private static int LogInputsVersion()
+        {
+            unchecked { return RecordingStore.StateVersion * 397 + Ledger.StateVersion; }
+        }
+
+        /// <summary>The live lookups the Log's part-action and science rows read: experiment
+        /// titles through the part prefabs and R&amp;D, and the effective ledger's science
+        /// payouts.</summary>
+        internal static StructureLogDetail BuildLogDetail()
+        {
+            return new StructureLogDetail
+            {
+                ExperimentOfPart = ResolveExperimentOfPart,
+                ExperimentTitle = ResolveExperimentTitle,
+                LedgerActions = EffectiveState.ComputeELS()
+            };
+        }
+
+        internal static string ResolveExperimentOfPart(string partName, int moduleIndex)
+        {
+            if (string.IsNullOrEmpty(partName) || moduleIndex < 0) return null;
+            AvailablePart info = PartLoader.getPartInfoByName(partName.Replace('_', '.'));
+            Part prefab = info?.partPrefab;
+            if (prefab == null || prefab.Modules == null || moduleIndex >= prefab.Modules.Count) return null;
+            return (prefab.Modules[moduleIndex] as ModuleScienceExperiment)?.experimentID;
+        }
+
+        internal static string ResolveExperimentTitle(string experimentId)
+        {
+            if (string.IsNullOrEmpty(experimentId)) return null;
+            ScienceExperiment experiment = ResearchAndDevelopment.GetExperiment(experimentId);
+            return experiment != null && !string.IsNullOrEmpty(experiment.experimentTitle)
+                ? experiment.experimentTitle
+                : null;
+        }
 
         // Internal part name -> the player-facing part title. Part names in recordings are
         // already the runtime dot-form; the replace keeps a cfg-form name resolving too.

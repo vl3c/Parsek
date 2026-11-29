@@ -1169,10 +1169,21 @@ vessel (another mission's vessel as `X (mission 'Y')`), and `End: <terminal word
 follow the Missions rows (`MissionVesselNaming`, `Kerbal X [2]`). A Dock / Undock row's Vessel
 column is this mission's own ship and its label the other side, also when KSP kept the docked
 pair under the other mission's identity (`Undocked (Depot (mission 'Kerbal X #3'))` on
-`Deliverer Mun 1`). Location: `<body> orbit` for an
-orbital ending, else body and biome where recorded, else the body, else `-`. It rebuilds while
-open when the mission's include set, its name or the committed recordings move (a Layout-only
-change signature).
+`Deliverer Mun 1`). Between them, one row per player part action
+(`MissionStructureList.PartActions.cs`): `Deployed` / `Retracted` / `Broken`, `Gear deployed`,
+`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine on` / `off`, `Started` /
+`Stopped` (converters, drills), `Jetpack out`, `Wheel broken` / `repaired`, each `(<part title>
+xK)` for the parts that changed in the same moment; `Experiment: <title> (<situation>)` for each
+experiment run (recorded from 1.0.4 on, part event `ScienceExperimentRun`); and `Science
+recovered|transmitted (<titles>) +N` from the effective ledger's science rows of the mission's
+recordings. Not shown: throttle, RCS, jetpack thrust, heat glow, robotic motion (the recorder
+cannot tell a moved hinge from a turning rover wheel), parts destroyed, and the recorder's own
+start seeds, restatements, end close-outs and engine flicker (an off-on gap up to 5 s, an on-off
+blip up to 0.5 s). Location: `<body> orbit` for an
+orbital ending, else body and biome where recorded, else the body, else `-`; an action or
+payout row reads the body its recording's trajectory was at then. It rebuilds while
+open when the mission's include set, its name, the committed recordings or the ledger move (a
+Layout-only change signature).
 
 Route History rows (N is the run's position in dispatch order):
 
