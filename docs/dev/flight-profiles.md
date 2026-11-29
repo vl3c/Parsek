@@ -1245,19 +1245,19 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-10-far-watch-window-buttons-autosave | operator | kerbin-splashdown-recorded | seam | Kerbin | reload, warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
 | FW-11-far-watch-node-return-ship-recording | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
 | FW-12-far-watch-alarm-return-and-jump | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump, vessel-switch | - | LIVE-PROVEN 2026-11-28 |
-| FW-13-far-watch-w-cycle | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-14-far-watch-loop-mission-end | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-15-far-watch-ghost-ends-no-loop | operator | refly-a-recorded-replay-scope | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-16-far-watch-end-spawn-switch | operator | refly-a-recorded-end-spawn | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
+| FW-13-far-watch-w-cycle | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-14-far-watch-loop-mission-end | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-15-far-watch-ghost-ends-no-loop | operator | refly-a-recorded-replay-scope | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-16-far-watch-end-spawn-switch | operator | refly-a-recorded-end-spawn | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
 | FW-20-far-watch-ingame-category | operator | refly-a-recorded | seam | Kerbin | warp | FarWatch | LIVE-PROVEN 2026-11-28 |
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
-| FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-28 |
+| FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
+| FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-29 |
 | FW-7-far-watch-mun-career-contracts | operator | cs-career-mun2 | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-28 |
 | FW-8-far-watch-follow-save-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-9-far-watch-hand-back-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-28 |
+| FW-9-far-watch-hand-back-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-29 |
 
 ### FXC (1)
 
