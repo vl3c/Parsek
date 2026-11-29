@@ -288,6 +288,8 @@ Cause 1, older recordings: stock `ModuleJettison.SetupJettisonState` (flight, `I
 
 Tests: `GhostShroudKeptAfterStagingTests` (every branch of the pure decisions, the variant fallback both ways, and the reported recording's own sidecars read from `harness/fixtures/saves/refly-a-recorded`).
 
+Seen again 2026-11-29 on a far-watch build branched before this fix merged (both bells and the skirt after separation; the log printed the old `not in VARIANT nodes` line). In-game proof up close: lane `PVS-1-poodle-bells-after-staging` (EnterWatchMode `distance` / `pitch` / `heading` args, pictures at 15 m before and after staging).
+
 Not covered: an engine staged while its carrier is still attached (hot staging) still hides the shroud at ignition, where stock keeps it on the carrier until the decouple; the reverse split (the engine leaves and the carrier stays, so stock leaves the shroud on the remaining vessel) hides it with the engine; a carrier that leaves by undocking (a docking port on the engine's bottom node) keeps the shroud on the ghost, since only Decoupled and Destroyed events are read; an unknown variant name on a part with no `baseVariant` key keeps the implicit base, as stock does.
 
 ## ~~GHOST-FAIRING-CARRIED-OFF-OLD-RECORDINGS: recordings made before the carry-off fix keep a heat shield's fairing on the ghost after staging~~ [FILED 2026-11-28 with the GHOST-REENTRY-FIRE-NOT-STOCK fix; DONE 2026-11-28 with GHOST-SHROUD-KEPT-AFTER-STAGING; visual, low]
