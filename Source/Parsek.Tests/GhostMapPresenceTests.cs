@@ -1290,14 +1290,19 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: a chain middle past its end and a spawn-superseded
-        /// recording past its end are counted in their own startup buckets, not as terminal or
+        /// TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: a chain middle and a spawn-superseded recording,
+        /// past their end with their successor started, are counted in their own startup buckets, not as terminal or
         /// noOrbit skips (terminal-spawn-superseded shares the "terminal" prefix).
         /// </summary>
         [Fact]
         public void CreateGhostVesselsFromCommittedRecordings_SummaryCountsFinishedLegsInTheirOwnBuckets()
         {
-            GhostMapPresence.CurrentUTNow = () => 250.0;
+            // UT 350: both successors (the chain tip and the superseding continuation, each
+            // [300,400]) have started and are inside their own windows (before-terminal-orbit).
+            GhostMapPresence.CurrentUTNow = () => 350.0;
+            // The chain members carry a vessel pid (the launch identity the successor lookup
+            // reads); no real vessel exists for it.
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(_ => false);
 
             try
             {
@@ -1317,28 +1322,35 @@ namespace Parsek.Tests
                 mid.TerminalStateValue = null;
                 mid.ChainId = "leg-chain";
                 mid.ChainIndex = 0;
+                mid.VesselPersistentId = 5150u;
+                mid.RecordedVesselGuid = "6f1b0c2e-0000-4000-8000-0000000000a1";
                 var tip = Orbiting("leg-tip", 300, 400);
                 tip.ChainId = "leg-chain";
                 tip.ChainIndex = 1;
+                tip.VesselPersistentId = 5150u;
+                tip.RecordedVesselGuid = "6f1b0c2e-0000-4000-8000-0000000000a1";
                 var superseded = Orbiting("leg-superseded", 100, 200);
                 superseded.TerminalSpawnSupersededByRecordingId = "leg-later";
+                var later = Orbiting("leg-later", 300, 400);
                 RecordingStore.AddCommittedInternal(mid);
                 RecordingStore.AddCommittedInternal(tip);
                 RecordingStore.AddCommittedInternal(superseded);
+                RecordingStore.AddCommittedInternal(later);
 
                 int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
 
                 Assert.Equal(0, created);
                 Assert.Contains(logLines, l =>
                     l.Contains("[GhostMap]") &&
-                    l.Contains("CreateGhostVesselsFromCommittedRecordings: created=0 from 3 recordings") &&
+                    l.Contains("CreateGhostVesselsFromCommittedRecordings: created=0 from 4 recordings") &&
                     l.Contains(" terminal=0 ") &&
-                    l.Contains("beforeActivation=1") &&
+                    l.Contains("beforeTerminalOrbit=2") &&
                     l.Contains("noOrbit=0") &&
                     l.Contains("loopMemberHidden=0 chainContinued=1 spawnSuperseded=1)"));
             }
             finally
             {
+                GhostPlaybackLogic.ResetVesselExistsOverride();
                 RecordingStore.ClearCommittedInternal();
                 RecordingStore.CommittedTrees.Clear();
                 ParsekSettingsPersistence.ResetForTesting();

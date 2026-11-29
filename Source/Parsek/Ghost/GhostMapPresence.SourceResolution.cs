@@ -1776,10 +1776,11 @@ namespace Parsek
         /// The terminal-fallback gates of <see cref="ResolveMapPresenceGhostSource"/>: no
         /// terminal fallback allowed, no orbit data, a terminal state the terminal orbit may
         /// not show, before activation, before the terminal orbit, and, past the recording's
-        /// end, a chain middle segment or a spawn-superseded recording (their successor owns
-        /// the vessel there). True when one decides (source None), with the skip reason and
-        /// detail. <paramref name="loopMemberInWindow"/> exempts a loop replay from the
-        /// past-end ownership gates: its sample UT is the loop clock's, not live time.
+        /// end, a successor that has taken the vessel over
+        /// (<see cref="TryDecideSuccessorTookOverPastEnd(Recording, double, IReadOnlyList{Recording}, out string, out string)"/>).
+        /// True when one decides (source None), with the skip reason and detail.
+        /// <paramref name="loopMemberInWindow"/> exempts a loop replay from the takeover gate:
+        /// its sample UT is the loop clock's, not live time.
         /// </summary>
         internal static bool TryDecideTerminalFallbackGate(
             IPlaybackTrajectory traj,
@@ -1862,31 +1863,71 @@ namespace Parsek
             }
 
             // Past the recording's own end only (the sparse-orbit-gap fallback above stays
-            // inside the window): the terminal orbit stands for the vessel after the recording,
-            // and a later chain member or a superseding continuation owns that vessel then.
-            if (currentUT >= traj.EndUT && !loopMemberInWindow && traj is Recording rec)
+            // inside the window), once a successor has taken the vessel over.
+            if (!loopMemberInWindow
+                && traj is Recording rec
+                && TryDecideSuccessorTookOverPastEnd(
+                    rec, currentUT, out string successorReason, out string successorDetail))
             {
-                if (RecordingChainQueries.IsChainMidSegment(rec))
-                {
-                    skipReason = TrackingStationGhostSkipChainContinued;
-                    detail = CombineSourceDetails(
-                        string.Format(ic, "endUT={0:F1} chainId={1} chainIndex={2}",
-                            traj.EndUT, rec.ChainId, rec.ChainIndex),
-                        checkpointFallbackDetail);
-                    return true;
-                }
-
-                if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
-                {
-                    skipReason = TrackingStationGhostSkipTerminalSpawnSuperseded;
-                    detail = CombineSourceDetails(
-                        string.Format(ic, "endUT={0:F1} supersededBy={1}",
-                            traj.EndUT, rec.TerminalSpawnSupersededByRecordingId),
-                        checkpointFallbackDetail);
-                    return true;
-                }
+                skipReason = successorReason;
+                detail = CombineSourceDetails(successorDetail, checkpointFallbackDetail);
+                return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Live form of <see cref="TryDecideSuccessorTookOverPastEnd(Recording, double, IReadOnlyList{Recording}, out string, out string)"/>
+        /// over the committed store.
+        /// </summary>
+        internal static bool TryDecideSuccessorTookOverPastEnd(
+            Recording rec, double sampleUT, out string reason, out string detail)
+        {
+            return TryDecideSuccessorTookOverPastEnd(
+                rec, sampleUT, RecordingStore.CommittedRecordings, out reason, out detail);
+        }
+
+        /// <summary>
+        /// The one past-end ownership rule every map-presence site reads (the terminal-orbit
+        /// fallback gate and the Tracking Station refresh removal), over the continuation
+        /// lookup CommNet's gap hold reads (<see cref="GhostCommNetMath.ResolveContinuationTakeover(Recording, IReadOnlyList{Recording}, GhostChain, out Recording)"/>,
+        /// no ghost chain here). Past its own end a recording keeps no map vessel once a later
+        /// recording of the vessel carries it: at once when that carrier already runs at the
+        /// end (a contiguous chain successor), else from the carrier's activation start; before
+        /// that the vessel really sits where the recording left it (a craft left in orbit and
+        /// flown again later), so the recording keeps it. No known takeover never refuses.
+        /// Reason <c>terminal-spawn-superseded</c> when the carrier is the recording named by
+        /// <c>TerminalSpawnSupersededByRecordingId</c>, else <c>chain-continued</c>. Pure.
+        /// </summary>
+        internal static bool TryDecideSuccessorTookOverPastEnd(
+            Recording rec,
+            double sampleUT,
+            IReadOnlyList<Recording> committed,
+            out string reason,
+            out string detail)
+        {
+            reason = null;
+            detail = null;
+            if (rec == null || committed == null || sampleUT < rec.EndUT)
+                return false;
+
+            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
+                rec, committed, chain: null, out Recording carrier);
+            if (carrier == null
+                || takeover.Kind == ContinuationTakeoverKind.None
+                || (takeover.Kind == ContinuationTakeoverKind.HoldUntil && sampleUT < takeover.TakeoverUT))
+                return false;
+
+            bool superseding = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && string.Equals(carrier.RecordingId, rec.TerminalSpawnSupersededByRecordingId,
+                    StringComparison.Ordinal);
+            reason = superseding
+                ? TrackingStationGhostSkipTerminalSpawnSuperseded
+                : TrackingStationGhostSkipChainContinued;
+            detail = string.Format(ic,
+                "endUT={0:F1} takeover={1} successor={2} successorStartUT={3:F1}",
+                rec.EndUT, takeover.Kind, carrier.RecordingId ?? "(null)", takeover.TakeoverUT);
+            return true;
         }
 
         /// <summary>

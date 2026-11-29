@@ -725,6 +725,16 @@ namespace Parsek
             List<OrbitSegment> effectiveSegments,
             out bool acceptTerminalOrbitForLoopSynthesis)
         {
+            // Past its end, once a successor has taken the vessel over, a ghost created inside its
+            // window is retired here, before the endpoint-tail rescue below can keep driving it.
+            // A loop replay (non-zero shift) samples its loop clock and is exempt, as on create.
+            if (tsLoopEpochShift == 0.0
+                && TryDecideSuccessorTookOverPastEnd(rec, effUT, out string takeoverReason, out _))
+            {
+                acceptTerminalOrbitForLoopSynthesis = false;
+                return takeoverReason;
+            }
+
             // LOITER-GAP clamp: pass segmentLookupUT (= conicEnd inside the gap, effUT otherwise) so the
             // removal-reason's internal FindOrbitSegmentOrSameBodyCarry keeps finding the parking conic and
             // does not expire the ghost in the captureShift gap. In the gap conicEnd < rec.EndUT, so the

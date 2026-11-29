@@ -509,32 +509,51 @@ namespace Parsek.Tests
             Assert.Null(detail);
         }
 
-        // ---------- TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: past-end ownership gates --
+        // ---------- TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: successor-took-over gate --
 
+        private const string ChainLaunchGuid = "6f1b0c2e-0000-4000-8000-0000000000c1";
+
+        // Chain members of one launch share the vessel pid and launch guid, which is how the
+        // continuation lookup finds a member's successor.
         private static Recording ChainMember(string id, int chainIndex, double startUT, double endUT)
         {
             var rec = Orbiting(id, startUT, endUT);
             rec.ChainId = "chain-ts";
             rec.ChainIndex = chainIndex;
             rec.ChainBranch = 0;
+            rec.VesselPersistentId = 4242u;
+            rec.RecordedVesselGuid = ChainLaunchGuid;
             return rec;
         }
 
-        /// <summary>A committed 3-member chain [100,200] [200,300] [300,400]; the middle
-        /// member has a null terminal and one orbit segment over its own window, the shape
-        /// of the 17 chain middles in the 2026-11-29 Steam log.</summary>
-        private (Recording head, Recording mid, Recording tip) CommitThreeMemberChain()
+        /// <summary>A committed 3-member chain [100,200] [200,300] [tipStart,tipStart+100];
+        /// the middle member has a null terminal and one orbit segment over its own window,
+        /// the shape of the 17 chain middles in the 2026-11-29 Steam log. A contiguous chain
+        /// (tipStart 300) is the optimizer's cut; a later tipStart leaves a real gap.</summary>
+        private (Recording head, Recording mid, Recording tip) CommitThreeMemberChain(double tipStartUT = 300)
         {
             var head = ChainMember("chain-head", 0, 100, 200);
             head.TerminalStateValue = null;
             var mid = ChainMember("chain-mid", 1, 200, 300);
             mid.TerminalStateValue = null;
             mid.OrbitSegments = new List<OrbitSegment> { Seg(200, 300) };
-            var tip = ChainMember("chain-tip", 2, 300, 400);
+            var tip = ChainMember("chain-tip", 2, tipStartUT, tipStartUT + 100);
             RecordingStore.AddCommittedInternal(head);
             RecordingStore.AddCommittedInternal(mid);
             RecordingStore.AddCommittedInternal(tip);
             return (head, mid, tip);
+        }
+
+        /// <summary>A tip [100,200] whose terminal spawn a later continuation
+        /// [600,700] supersedes; the continuation is committed only when asked.</summary>
+        private static Recording SupersededTip(bool commitSuccessor)
+        {
+            var rec = Orbiting("superseded");
+            rec.TerminalSpawnSupersededByRecordingId = "later-continuation";
+            RecordingStore.AddCommittedInternal(rec);
+            if (commitSuccessor)
+                RecordingStore.AddCommittedInternal(Orbiting("later-continuation", 600, 700));
+            return rec;
         }
 
         private static GhostMapPresence.TrackingStationGhostSource ResolveSource(
@@ -553,7 +572,9 @@ namespace Parsek.Tests
             var chain = CommitThreeMemberChain();
             Assert.True(Gate(chain.mid, 500, true, null, "cp-detail", out string reason, out string detail));
             Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued, reason);
-            Assert.Equal("endUT=300.0 chainId=chain-ts chainIndex=1 cp-detail", detail);
+            Assert.Equal(
+                "endUT=300.0 takeover=CarriedAtEnd successor=chain-tip successorStartUT=300.0 cp-detail",
+                detail);
         }
 
         [Fact]
@@ -573,6 +594,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ResolveSource_ChainMiddleInTheGapBeforeItsSuccessorStarts_KeepsTheTerminalOrbit()
+        {
+            // The next member starts at 450: from 300 to 450 the vessel really sits where the
+            // middle member left it, so the middle member keeps it.
+            var chain = CommitThreeMemberChain(tipStartUT: 450);
+            Assert.False(Gate(chain.mid, 400, true, null, null, out string gapReason, out string _));
+            Assert.Null(gapReason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(chain.mid, 400, out string resolveReason));
+            Assert.Null(resolveReason);
+
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
+                ResolveSource(chain.mid, 450, out string startedReason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued, startedReason);
+        }
+
+        [Fact]
         public void ResolveSource_ChainTipPastItsEnd_KeepsTheTerminalOrbit()
         {
             var chain = CommitThreeMemberChain();
@@ -584,8 +622,8 @@ namespace Parsek.Tests
         [Fact]
         public void ResolveSource_ChainMiddleLoopReplayPastItsEnd_KeepsTheFallback()
         {
-            // A loop replay samples the loop clock, not live time: the past-end ownership gates
-            // must not touch it.
+            // A loop replay samples the loop clock, not live time: the takeover gate must not
+            // touch it.
             var chain = CommitThreeMemberChain();
             Assert.False(Gate(chain.mid, 500, true, null, null, out string _, out string _,
                 loopMemberInWindow: true));
@@ -595,26 +633,142 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FallbackGate_SpawnSupersededPastItsEnd_DecidesTerminalSpawnSuperseded()
+        public void FallbackGate_SpawnSupersededAfterItsSuccessorStarts_DecidesTerminalSpawnSuperseded()
         {
-            var rec = Orbiting("superseded");
-            rec.TerminalSpawnSupersededByRecordingId = "later-continuation";
-            Assert.True(Gate(rec, 500, true, null, null, out string reason, out string detail));
+            var rec = SupersededTip(commitSuccessor: true);
+            Assert.True(Gate(rec, 650, true, null, null, out string reason, out string detail));
             Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, reason);
-            Assert.Equal("endUT=200.0 supersededBy=later-continuation", detail);
+            Assert.Equal(
+                "endUT=200.0 takeover=HoldUntil successor=later-continuation successorStartUT=600.0", detail);
 
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
-                ResolveSource(rec, 500, out string resolveReason));
+                ResolveSource(rec, 650, out string resolveReason));
             Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, resolveReason);
+        }
+
+        [Fact]
+        public void ResolveSource_SpawnSupersededInTheGapBeforeItsSuccessorStarts_KeepsTheTerminalOrbit()
+        {
+            // A satellite left in orbit at 200 and flown again from 600: the relay and the map
+            // vessel both stay through the gap.
+            var rec = SupersededTip(commitSuccessor: true);
+            Assert.False(Gate(rec, 500, true, null, null, out string gapReason, out string _));
+            Assert.Null(gapReason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(rec, 500, out string resolveReason));
+            Assert.Null(resolveReason);
+        }
+
+        [Fact]
+        public void ResolveSource_SpawnSupersededWithNoCommittedSuccessor_KeepsTheTerminalOrbit()
+        {
+            var rec = SupersededTip(commitSuccessor: false);
+            Assert.False(Gate(rec, 650, true, null, null, out string gapReason, out string _));
+            Assert.Null(gapReason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(rec, 650, out string resolveReason));
+            Assert.Null(resolveReason);
         }
 
         [Fact]
         public void FallbackGate_SpawnSupersededInsideItsWindow_KeepsTheEarlierGate()
         {
-            var rec = Orbiting("superseded-early");
-            rec.TerminalSpawnSupersededByRecordingId = "later-continuation";
+            var rec = SupersededTip(commitSuccessor: true);
             Assert.True(Gate(rec, 150, true, null, null, out string reason, out string _));
             Assert.Equal("before-terminal-orbit", reason);
+        }
+
+        [Fact]
+        public void ResolveSource_SameVesselFlownAgainLater_HoldsThroughTheGapAndGoesWhenItStarts()
+        {
+            // The 2026-11-29 playtest shape: #43 (P1) ends in Mun orbit at 60067.55 and #45, the
+            // same vessel, starts at 60949.4 and supersedes its terminal spawn.
+            const string guid = "6f1b0c2e-0000-4000-8000-000000000043";
+            var p1 = Orbiting("rec-43", 59000, 60067.55);
+            p1.VesselPersistentId = 777u;
+            p1.RecordedVesselGuid = guid;
+            p1.TerminalSpawnSupersededByRecordingId = "rec-45";
+            var later = Orbiting("rec-45", 60949.4, 62000);
+            later.VesselPersistentId = 777u;
+            later.RecordedVesselGuid = guid;
+            RecordingStore.AddCommittedInternal(p1);
+            RecordingStore.AddCommittedInternal(later);
+
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,
+                ResolveSource(p1, 60500, out string gapReason));
+            Assert.Null(gapReason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
+                ResolveSource(p1, 60949.4, out string startedReason));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, startedReason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None,
+                ResolveSource(p1, 155478, out string _));
+        }
+
+        [Fact]
+        public void ContinuationTakeover_KeepsCarriedAtEndAndNoTakeoverApart()
+        {
+            var carried = new List<KeyValuePair<double, double>>
+            {
+                new KeyValuePair<double, double>(300, 400),
+            };
+            var later = new List<KeyValuePair<double, double>>
+            {
+                new KeyValuePair<double, double>(900, 950),
+                new KeyValuePair<double, double>(600, 700),
+            };
+            var history = new List<KeyValuePair<double, double>>
+            {
+                new KeyValuePair<double, double>(100, 300),
+            };
+
+            ContinuationTakeover atEnd = GhostCommNetMath.ResolveContinuationTakeover(300, null, carried);
+            Assert.Equal(ContinuationTakeoverKind.CarriedAtEnd, atEnd.Kind);
+            Assert.Equal(0, atEnd.CarrierIndex);
+            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(300, null, carried)));
+
+            ContinuationTakeover hold = GhostCommNetMath.ResolveContinuationTakeover(300, null, later);
+            Assert.Equal(ContinuationTakeoverKind.HoldUntil, hold.Kind);
+            Assert.Equal(600.0, hold.TakeoverUT);
+            Assert.Equal(1, hold.CarrierIndex);
+            Assert.Equal(600.0, GhostCommNetMath.ResolveContinuationHoldUntilUT(300, null, later));
+
+            ContinuationTakeover claim = GhostCommNetMath.ResolveContinuationTakeover(
+                300, new List<double> { 500 }, later);
+            Assert.Equal(ContinuationTakeoverKind.HoldUntil, claim.Kind);
+            Assert.Equal(500.0, claim.TakeoverUT);
+            Assert.Equal(-1, claim.CarrierIndex);
+
+            ContinuationTakeover none = GhostCommNetMath.ResolveContinuationTakeover(300, null, history);
+            Assert.Equal(ContinuationTakeoverKind.None, none.Kind);
+            Assert.True(double.IsNaN(none.TakeoverUT));
+            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(300, null, history)));
+        }
+
+        [Fact]
+        public void SuccessorTookOver_InsideItsOwnWindow_NeverRefuses()
+        {
+            var chain = CommitThreeMemberChain();
+            Assert.False(GhostMapPresence.TryDecideSuccessorTookOverPastEnd(
+                chain.mid, 250, RecordingStore.CommittedRecordings, out string reason, out string _));
+            Assert.Null(reason);
+        }
+
+        [Fact]
+        public void RefreshRemoval_SuccessorTookOver_RetiresAGhostCreatedInsideItsWindow()
+        {
+            // Returns before the endpoint-tail rescue and every KSP read, so a plain Fact.
+            var chain = CommitThreeMemberChain();
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued,
+                GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                    chain.mid, false, false, true, false, false, 500.0, 500.0, 0.0,
+                    chain.mid.OrbitSegments, out bool acceptTerminal));
+            Assert.False(acceptTerminal);
+
+            var superseded = SupersededTip(commitSuccessor: true);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded,
+                GhostMapPresence.ResolveTrackingStationRefreshRemovalReason(
+                    superseded, false, false, true, false, false, 650.0, 650.0, 0.0,
+                    superseded.OrbitSegments, out _));
         }
 
         // ---------- ResolveTerminalOrbitMapPresenceSource / the fallback wrapper --
