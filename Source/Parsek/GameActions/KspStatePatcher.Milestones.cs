@@ -269,8 +269,86 @@ namespace Parsek
                         qualifiedId, authoritativeRepeatableRecordState,
                         ref credited, ref unreached, ref skipped,
                         ref seedKept, ref seedRecordBands);
+
+                    ParentReachChange parentChange =
+                        SyncParentReachedToSubtree(node, reachedField, allowUnreach: true);
+                    if (parentChange == ParentReachChange.Reach)
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"PatchMilestones: set reached parent '{qualifiedId}' " +
+                            "(a node of its subtree is reached)");
+                    }
+                    else if (parentChange == ParentReachChange.Unreach)
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"PatchMilestones: cleared reached parent '{qualifiedId}' " +
+                            "(no node of its subtree is reached)");
+                    }
                 }
             }
+        }
+
+        internal enum ParentReachChange
+        {
+            None,
+            Reach,
+            Unreach
+        }
+
+        /// <summary>
+        /// Pure: how a parent progress node's <c>reached</c> flag must change so it agrees
+        /// with its subtree. Stock reaches a body subtree node only from its own
+        /// <c>OnProgressReached</c> handler (decompiled KSP 1.12.5
+        /// <c>CelestialBodySubtree.OnAchievementAchieve</c>), which the patch's field writes
+        /// never fire, and <c>ProgressTree.Save</c> writes no node that is not reached, its
+        /// whole subtree included. So a patched "Mun/Orbit" under an unreached "Mun" is lost
+        /// on the next save. A reached child reaches the parent. With no reached child the
+        /// parent is cleared only when <paramref name="allowUnreach"/> (the add-only pass
+        /// never clears) and the parent is not complete (a complete parent is the patch's
+        /// own credited one-shot decision).
+        /// </summary>
+        internal static ParentReachChange DecideParentReach(
+            bool parentReached, bool parentComplete, bool anyChildReached, bool allowUnreach)
+        {
+            if (anyChildReached)
+                return parentReached ? ParentReachChange.None : ParentReachChange.Reach;
+            if (!allowUnreach || !parentReached || parentComplete)
+                return ParentReachChange.None;
+            return ParentReachChange.Unreach;
+        }
+
+        internal static bool AnyNodeReached(ProgressTree tree)
+        {
+            if (tree == null)
+                return false;
+            for (int i = 0; i < tree.Count; i++)
+            {
+                ProgressNode child = tree[i];
+                if (child != null && child.IsReached)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Applies <see cref="DecideParentReach"/> to <paramref name="node"/> through the
+        /// private <c>reached</c> field, the way the child patch does: no <c>Reach()</c>, no
+        /// GameEvents, no reward. Call after the subtree itself was patched.
+        /// </summary>
+        internal static ParentReachChange SyncParentReachedToSubtree(
+            ProgressNode node, FieldInfo reachedField, bool allowUnreach)
+        {
+            if (node == null || reachedField == null
+                || node.Subtree == null || node.Subtree.Count == 0)
+                return ParentReachChange.None;
+
+            ParentReachChange change = DecideParentReach(
+                node.IsReached, node.IsComplete, AnyNodeReached(node.Subtree), allowUnreach);
+            if (change == ParentReachChange.Reach)
+                reachedField.SetValue(node, true);
+            else if (change == ParentReachChange.Unreach)
+                reachedField.SetValue(node, false);
+            return change;
         }
 
         internal struct RepeatableRecordState
