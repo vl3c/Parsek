@@ -20,11 +20,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~WATCH-MAP-FOCUS-GHOST-LOOKUP~~: opening the map while watching a ghost never centred the map on that ghost [FILED 2026-11-29 by code reading, not seen in a collected log; FIXED 2026-11-29, branch `claude/project-thread-mflosw` (1.0.4); xUnit `GhostMapVesselLookupTests`, `WatchModeTargetLossWiringGateTests.UpdateMapFocusRestore_LooksTheGhostUpInTheGhostMapStores`; not flown; product bug, low to medium]
+## ~~WATCH-MAP-FOCUS-GHOST-LOOKUP~~: opening the map while watching a ghost never centred the map on that ghost [FILED 2026-11-29 by code reading, not seen in a collected log; FIXED 2026-11-29, branch `claude/project-thread-mflosw` (1.0.4); xUnit `GhostMapVesselLookupTests`, `WatchModeTargetLossWiringGateTests.UpdateMapFocusRestore_LooksTheGhostUpInTheGhostMapStores`; in-game `WatchMapFocusRestoreRuntimeTest` on lane CN-2, not yet flown; product bug, low to medium]
 
 What: `WatchModeController.UpdateMapFocusRestore` took the watched ghost's map vessel pid from `GhostMapPresence.GetGhostVesselPidForRecording` and then looked the Vessel up with `FlightRecorder.FindVesselByPid`, which returns null for every ghost or drone vessel by contract. Every restore logged `Map focus restore decision: ... hasGhostVessel=False ... reason=ghost-vessel-missing` and the map camera stayed where stock put it (the active vessel).
 
 Fix: the restore looks the vessel up in the ghost map presence's own stores (`GhostMapPresence.FindGhostMapVesselByPid`: per-recording, chain and overlap-instance maps); `FindVesselByPid` keeps its contract. The other `GetGhostVesselPidForRecording` callers (map markers, Tracking Station marker skip, polyline renderer, fail-closed and seam-stitch traces) use the pid only as a key and never look a Vessel up, so none had the same bug.
+
+Live check: `InGameTests/WatchMapFocusRestoreRuntimeTest.cs` (category `Watch`) watches the closest live orbiting ghost on the active vessel's body that holds a ghost map vessel, opens the map, and requires the `Restored map focus to watched ghost` line and `PlanetariumCamera.target` on that ghost's map object, still there 15 frames later; it skips without such a ghost. Flown by `CN-2-ghost-commnet-live-probe` (the `Watch` category moved there from LT-1, because CN-2's preset puts two ghosts on DD1's orbit at 54 km and 90 km), which also forbids `reason=ghost-vessel-missing`. With the old lookup the cell fails and the forbid matches. Watch line interim until the first flight.
 
 ## ~~MISSION-LOG-PART-ACTIONS~~: a vessel's Log listed only launch, staging and the end, none of the player's own actions [FILED 2026-11-28 (owner request, screenshot of `Parsek - Log: P1`); BUILT 2026-11-28, branch `claude/project-thread-zwcxql` (1.0.4); owner ruling 2026-11-28 (decision card): experiment runs on new flights plus every flight's science payouts; residue: the gap below]
 

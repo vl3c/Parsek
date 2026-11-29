@@ -860,7 +860,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 236 lan
 | VesselBudget | 1 | VB-1-ghost-vessel-budget |
 | VesselNames | 1 | VN-1-stock-rename-staging-f9 |
 | WarpToTime | 1 | LT-2-long-tail-spacecenter |
-| Watch | 1 | LT-1-long-tail-flight |
+| Watch | 1 | CN-2-ghost-commnet-live-probe |
 | WaterfallCompat | 1 | MC-1-waterfall-compat |
 
 ## Expectation blocks
@@ -1082,7 +1082,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | CN-1-ghost-commnet-relay | nightly | gloops-airshow +inj ghost-commn... | seam | - | warp | GhostCommNet | LIVE-PROVEN 2026-09-26 |
 | CN-1T-ghost-commnet-relay-ts | nightly | gloops-airshow +inj ghost-commn... | seam | Kerbin | warp | GhostCommNet | LIVE-PROVEN 2026-09-26 |
-| CN-2-ghost-commnet-live-probe | nightly | duna-park-probe +inj ghost-comm... | seam | Duna | warp | GhostCommNetLive | LIVE-PROVEN 2026-09-26 |
+| CN-2-ghost-commnet-live-probe | nightly | duna-park-probe +inj ghost-comm... | seam | Duna | warp | GhostCommNetLive, Watch | LIVE-PROVEN 2026-09-26 |
 | CN-3-ghost-commnet-timeline-warp | nightly | gloops-airshow +inj ghost-commn... | seam | - | warp | GhostCommNetTimeline | LIVE-PROVEN 2026-09-26 |
 | CN-4-ghost-commnet-relay-across-rewind | operator | gloops-airshow +inj ghost-commn... | seam | - | rewind-to-launch, warp, scene-change | GhostCommNet | LIVE-PROVEN 2026-11-01 |
 | CN-5-ghost-relay-after-mid-replay-save-load | operator | gloops-airshow +inj ghost-commn... | seam | - | reload, save, warp | GhostCommNet | LIVE-PROVEN 2026-11-01 |
@@ -1535,7 +1535,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| LT-1-long-tail-flight | nightly | gloops-airshow +inj all-synthetic | seam | - | - | BackgroundSeeder, Bug289 +28 | THIRTY-ONE in-game categories in ONE FLIG... |
+| LT-1-long-tail-flight | nightly | gloops-airshow +inj all-synthetic | seam | - | - | BackgroundSeeder, Bug289 +27 | THIRTY-ONE in-game categories in ONE FLIG... |
 | LT-2-long-tail-spacecenter | nightly | fresh-sandbox | seam | Kerbin | - | Optimizer, Recording +5 | LIVE-PROVEN 2026-09-07 |
 | LT-3-long-tail-career-flight | nightly | career-earned-pad | seam | - | - | Contracts, TestCommands | LIVE-PROVEN 2026-09-07 |
 | LT-4-long-tail-route-flight | nightly | depot-route-recorded | seam | - | - | RouteLiveAnchor, Structure, Missions +1 | LIVE-PROVEN 2026-09-07 |

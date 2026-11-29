@@ -8001,7 +8001,6 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "TestRunner": 2,
             "TestRunnerIsolation": 2,
             "Unity": 4,
-            "Watch": 2,
         }),
         "LT-2-long-tail-spacecenter": ("SPACECENTER", {
             # 2 -> 3 on 2026-09-22 (register item C2): the boundary-seam cell.
@@ -8054,6 +8053,14 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "Timeline": 1,
             "Storage": 3,
         }),
+        # Single-category until 2026-11-29, when LT-1's Watch constituent moved here:
+        # its map-focus cell (todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs a live orbiting
+        # ghost near the active vessel, which this host's preset has. GhostCommNetLive
+        # stays pinned whole off reading run 2026-09-26_2030; Watch is interim.
+        "CN-2-ghost-commnet-live-probe": ("FLIGHT", {
+            "GhostCommNetLive": 3,
+            "Watch": 3,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8066,7 +8073,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # constituents appended that day, and LEFT the same day: reading runs
     # 2026-11-16_2036 (LT-5) and 2026-11-16_2038 (AH-1), both PASS attempt 1, ran
     # every appended cell with zero skips and both specs pinned every line whole.
-    INTERIM_PIN_IDS: set = set()
+    # CN-2 ENTERED 2026-11-29 with the Watch constituent moved from LT-1 (todo
+    # WATCH-MAP-FOCUS-GHOST-LOOKUP), narrowed to Watch: its split on this host is
+    # unmeasured (predicted passed=3 skipped=0).
+    INTERIM_PIN_IDS: set = {"CN-2-ghost-commnet-live-probe"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8079,7 +8089,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {}
+    INTERIM_CONSTITUENTS: dict = {"CN-2-ghost-commnet-live-probe": {"Watch"}}
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:

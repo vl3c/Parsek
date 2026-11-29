@@ -1,12 +1,12 @@
 schema = 1
 id = "LT-1-long-tail-flight"
 tier = "nightly"
-# THE LONG TAIL, ONE BOOT. Thirty in-game categories that were never driven
+# THE LONG TAIL, ONE BOOT. Twenty-nine in-game categories that were never driven
 # because each is too small to justify its own KSP boot (the inventory's bucket B5,
 # the roadmap's "Cause E: one category per spec") - run as ONE multi-category
 # batch through the seam's comma-list RunTests selector. The runner batches each
 # constituent in turn and prints its own BATCH_COMPLETE line, then the
-# category=multi:30 aggregate; the contract that makes that honest is per
+# category=multi:29 aggregate; the contract that makes that honest is per
 # constituent, not per aggregate: every category below pins its own whole line,
 # so a constituent that executes nothing reds by name (hlib's
 # SINGLE_BATCH_SELECTOR_RULE as amended 2026-09-07).
@@ -47,14 +47,19 @@ tier = "nightly"
 # 2026-10-18: SpawnTerminalOrbit gained a fourth cell (the surface-relative low-orbit
 # tail seed, todo TERMINAL-SPAWN-TAIL-ORBIT-SURFACE-VELOCITY), so its line is 3/3/0/0
 # -> 4/4/0/0 and the aggregate 56/49/0/7 -> 57/50/0/7. Not yet flown at this pin.
-description = "Run the 30 long-tail in-game categories as one multi-category batch at FLIGHT over the injected synthetic corpus, every constituent pinned whole."
+# 2026-11-29: the Watch constituent (2 cells, 2/2/0/0) moved to CN-2, whose host has
+# the orbiting ghosts near the active vessel the category's third cell (the map focus
+# restore while watching, todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs; here it could only
+# skip. The aggregate is 57/50/0/7 minus that line: 55/48/0/7, multi:30 -> multi:29,
+# and the runtests start line's multi=29. Not re-flown for the move alone.
+description = "Run the 29 long-tail in-game categories as one multi-category batch at FLIGHT over the injected synthetic corpus, every constituent pinned whole."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "multi-category", "long-tail", "LT-1"]
 
 [fixture]
 # gloops-airshow (1-part crewed pod, PRELAUNCH) with the synthetic corpus injected:
 # the store-reading constituents (RecordingStore, TerminalOrbit, RewindSaves,
-# IdentityLoss, Watch) read the 274 committed recordings
+# IdentityLoss) read the 274 committed recordings
 # rather than passing vacuously over an empty store, which is why this lane carries
 # S1.4 / H14's count pin. Categories that mutate the store (Optimizer) are LT-2's,
 # on an EMPTY store, for exactly the opposite reason.
@@ -74,7 +79,7 @@ kind = "seam"
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  { cmd = "RunTests",   args = { category = "BackgroundSeeder,Bug289,DisabledHoverEcho,FinalizeLimbo,Flight,ForwardRender,GhostMapOrbits,IdentityLoss,MissionPhasing,PartEventTiming,Pipeline-Anchor-BubbleEntry,Pipeline-AnchorPropagate,Pipeline-Frame,Pipeline-Outlier,Pipeline-Terrain,RecordingStore,RenderComposition,ResourceManifest,RevertVesselStrip,RewindSaves,SpawnCollision,SpawnTerminalOrbit,Spawner,StockWarpLimits,SwitchIntentPatch,TerminalOrbit,TestRunner,TestRunnerIsolation,Unity,Watch" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "BackgroundSeeder,Bug289,DisabledHoverEcho,FinalizeLimbo,Flight,ForwardRender,GhostMapOrbits,IdentityLoss,MissionPhasing,PartEventTiming,Pipeline-Anchor-BubbleEntry,Pipeline-AnchorPropagate,Pipeline-Frame,Pipeline-Outlier,Pipeline-Terrain,RecordingStore,RenderComposition,ResourceManifest,RevertVesselStrip,RewindSaves,SpawnCollision,SpawnTerminalOrbit,Spawner,StockWarpLimits,SwitchIntentPatch,TerminalOrbit,TestRunner,TestRunnerIsolation,Unity" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
 
@@ -98,7 +103,7 @@ count = { min = 274, max = 274 }
 # measured census line (PartEventTiming from its post-fix control flight), plus the
 # aggregate whose counts are the sums. `failed=0` on every line is the assertion.
 required  = [
-  "runtests start category=BackgroundSeeder,Bug289,DisabledHoverEcho,FinalizeLimbo,Flight,ForwardRender,GhostMapOrbits,IdentityLoss,MissionPhasing,PartEventTiming,Pipeline-Anchor-BubbleEntry,Pipeline-AnchorPropagate,Pipeline-Frame,Pipeline-Outlier,Pipeline-Terrain,RecordingStore,RenderComposition,ResourceManifest,RevertVesselStrip,RewindSaves,SpawnCollision,SpawnTerminalOrbit,Spawner,StockWarpLimits,SwitchIntentPatch,TerminalOrbit,TestRunner,TestRunnerIsolation,Unity,Watch isolated=false strict=false multi=30",
+  "runtests start category=BackgroundSeeder,Bug289,DisabledHoverEcho,FinalizeLimbo,Flight,ForwardRender,GhostMapOrbits,IdentityLoss,MissionPhasing,PartEventTiming,Pipeline-Anchor-BubbleEntry,Pipeline-AnchorPropagate,Pipeline-Frame,Pipeline-Outlier,Pipeline-Terrain,RecordingStore,RenderComposition,ResourceManifest,RevertVesselStrip,RewindSaves,SpawnCollision,SpawnTerminalOrbit,Spawner,StockWarpLimits,SwitchIntentPatch,TerminalOrbit,TestRunner,TestRunnerIsolation,Unity isolated=false strict=false multi=29",
   "BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=BackgroundSeeder scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=Bug289 scene=FLIGHT",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=DisabledHoverEcho scene=FLIGHT",
@@ -128,24 +133,7 @@ required  = [
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=TestRunner scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=TestRunnerIsolation scene=FLIGHT",
   "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=Unity scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=Watch scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=57 passed=50 failed=0 skipped=7 category=multi:30 scene=FLIGHT",
-  # THE WATCH CONSTITUENT'S OWN CELL-LEVEL LINES (claim pass 2026-09-08). Both are
-  # written AFTER the cell's assertions (`WatchAutoFollowFollowsSupersedeForkRuntimeTest.cs`,
-  # `WatchCoverageRetiredEligibilityRuntimeTest.cs`), so neither can print on a
-  # skipped or failed cell, and both were MEASURED on the collect-logs snapshot `2026-09-07_1808` (a `../logs/` folder, not a results run) and on the results runs `2026-09-08_1041` / `_1114`. They
-  # sharpen the tally pin above (the two assertions ran, not just the cells) and
-  # CLAIM NOTHING: the first proves the live `FindNextWatchTarget` wiring resolves a
-  # superseded chain-next through `ParsekScenario.RecordingSupersedes` to its fork
-  # over SYNTHETIC recordings and a fake ghost state, the second that
-  # `IsGhostCoverageRetired` reads `ghostStates[index].anchorRetiredThisFrame`. No
-  # registry cell names either fact; D6 `watch-mode-retarget-explosion-hold` is
-  # LIVE watch behaviour after entry (a camera on a ghost, its explosion, the 3-5 s
-  # hold and what the hold retargets to), which these no-camera cells never
-  # exercise - that cell belongs to the flown GS-7 lane. CLAIM-IS-NOT-GATE, applied
-  # in the no-claim direction.
-  "\\[WatchTest\\] WatchAutoFollowFollowsSupersedeFork: live wiring resolved supersede correctly",
-  "\\[WatchTest\\] WatchCoverageRetiredEligibility: live IsGhostCoverageRetired read confirmed \\(retired=true, live=false, absent=false\\)",
+  "BATCH_COMPLETE v1 total=55 passed=48 failed=0 skipped=7 category=multi:29 scene=FLIGHT",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
