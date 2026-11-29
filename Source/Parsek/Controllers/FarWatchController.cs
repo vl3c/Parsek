@@ -16,7 +16,7 @@ namespace Parsek
     /// </summary>
     // [ERS-exempt] The watched ghost is resolved by watch index and recording id in the raw
     // committed list, the index space WatchModeController and the playback engine key on.
-    internal sealed class FarWatchController
+    internal sealed partial class FarWatchController
     {
         private const string Tag = "FarWatch";
         private const string DroneTag = "CameraDrone";
@@ -70,6 +70,8 @@ namespace Parsek
         private int framesInState;
         private int shipLoadedFrames;
         private bool handbackRetried;
+        // The hand-back switch's own once-only retry (7.6), apart from the placement retry above.
+        private bool handbackSwitchRetried;
         private int recorderWaitUpdates;
 
         // Follow history (body-relative position at the previous tick).
@@ -77,6 +79,15 @@ namespace Parsek
         private double prevUT = double.NaN;
         private CelestialBody prevBody;
         private Vector3d lastVDiff;
+        private Vector3d lastVObt;
+        // False until the watch's first follow sample: that tick has no finite difference yet.
+        private bool followSampled;
+        // True until the watch's (or a re-key's) first follow write, which moves the drone to the ghost.
+        private bool followJumpPending;
+        // True while lastVDiff came from a finite difference at one body (not a seed, a carry
+        // across an SOI hop or a stale value after a re-key): only then can a target jump be read.
+        private bool followVelocityFromDifference;
+        private string lastBodyMatchKey;
         private int invalidStreak;
 
         // Camera: offset captured in onVesselSwitching, and the ship's watch-entry values.
@@ -96,9 +107,81 @@ namespace Parsek
         private int terrainReadyTicks;
         private int teardownTicks;
 
+        // The landed ship's spot at the hand-over out and the settle check after the hand-back
+        // (7.2 step 6): stepped from Tick while Idle, outliving the watch by about a second.
+        private readonly FarWatchShipSettleWatch settleWatch = new FarWatchShipSettleWatch();
+        private bool shipSpotCaptured;
+        private CelestialBody shipSpotBody;
+        private double shipSpotLat, shipSpotLon, shipSpotAlt;
+        private Vessel settleShip;
+        private uint settleShipPid;
+
         // Per-tick batch counters, one summary every TickSummaryIntervalSeconds.
         private int winTicks, winWrites, winSkips, winFloorClamps, winHoldRenewals;
         private double winMaxDev;
+        // The drone against the ghost the engine drew (16.2), per watch: an independent check of
+        // the mover's playback clock, sampled in LateUpdate after the engine placed the ghosts.
+        private double ghostDevMax;
+        private int ghostDevSamples, ghostDevSkips;
+        // The samples taken above the ghost-hide rate (owner ruling 2026-11-29 12:06Z: the
+        // watched ghost stays drawn at any warp), reported on their own line.
+        private double highWarpDevMax;
+        private int highWarpDevSamples;
+        private bool droneFollowWritten;
+        // A follow-target jump (an SOI hop or a same-body teleport of the target): the written
+        // jump is kept out of maxDevM and the drone-to-ghost sample is skipped for a few rendered
+        // frames after it (the drawn ghost and the written drone can sit a frame apart across the
+        // jump); counted and reported, never silently dropped.
+        private int ghostDevSkipUntilFrame = -1;
+        private int followJumps, ghostDevJumpSkips;
+        private double ghostDevJumpWindowMax;
+        private bool postJumpSamplePending;
+        private string lastFollowJumpKind;
+
+        // Admission (8.1 / 8.2): the last verdict, the cached one the greyed controls poll, and the
+        // baseline the in-watch re-check compares against (8.4).
+        private FarWatchSafetyVerdict verdict;
+        private bool hasCachedVerdict;
+        private FarWatchSafetyVerdict cachedVerdict;
+        private float cachedVerdictRealTime = -100f;
+        private string lastVerdictKey;
+        private double returnUT = double.NaN;
+        private FarWatchReturnCause returnCause = FarWatchReturnCause.None;
+        private CelestialBody recheckBody;
+        private double recheckSma, recheckEcc;
+        private string recheckNodeSig, recheckAlarmSig;
+        private double recheckGameUT;
+        private float recheckRealTime;
+
+        // The end that was forced (return point, ship unsafe): one screen message at Idle (ruled).
+        private FarWatchReturnCause forcedReturnCause = FarWatchReturnCause.None;
+        // The re-check's refusal behind a ShipUnsafe forced return (the message names it).
+        private FarWatchRefusal forcedReturnRefusal = FarWatchRefusal.None;
+        // After the hand-back: re-enter today's near watch on this recording (8.4), or switch to
+        // this vessel (8.5).
+        private string resumeNearWatchRecordingId;
+        private Vessel pendingSwitchTarget;
+        // The switch's own gated path (the Re-Fly refusal, the pre-switch dialog, the intent arm),
+        // replayed once the hand-back is done (8.5); a switch never bypasses them.
+        private Action<Vessel> pendingSwitchReplay;
+        // A direct far start (W on a far ghost): watch mode is entered at the drone's arrival.
+        private int pendingWatchEntryIndex = -1;
+        // The takeover attempts of the current near watch (paced; the snap-back message names the refusal).
+        private readonly FarWatchTakeoverGate takeoverGate = new FarWatchTakeoverGate();
+
+        // The watched ghost's state as the warp limits read it (8.4), refreshed every follow tick.
+        private bool ghostWarpValid;
+        private CelestialBody ghostWarpBody;
+        private bool ghostLanded;
+        private double ghostAltitude, ghostHeight, ghostVUp, ghostSrfSpeedSq, ghostGee, ghostGravity;
+        private bool ghostHasConic;
+        private FarWatchConic ghostConic;
+        private Vector3d prevGhostVObt;
+        private Vector3d prevGhostR;
+        private double prevGhostVUT = double.NaN;
+        private string warpLimitCause = "none";
+        internal const double GhostLandedHeightMeters = 5.0;
+        internal const double GhostLandedSpeed = 1.0;
 
         internal FarWatchController(ParsekFlight host)
         {
@@ -107,10 +190,332 @@ namespace Parsek
 
         internal FarWatchState State => state;
         internal bool IsRunning => FarWatchTransitions.IsRunning(state);
+        internal bool HoldsTheFlightExits => FarWatchTransitions.HoldsTheFlightExits(state);
         internal FarWatchEndReason LastEndReason => endReason;
         internal Vessel Ship => ship;
         internal int GhostIndex => ghostIndex;
         internal bool IsFollowingGhost => followGhost;
+        internal double ReturnUT => returnUT;
+        internal FarWatchReturnCause ReturnCause => returnCause;
+        internal string WarpLimitCause => warpLimitCause;
+
+        // ------------------------------------------------------------------ admission
+
+        /// <summary>
+        /// The ship-safety verdict (8.1 / 8.2). Idle: the active vessel is the ship and stock's
+        /// ClearToSave reads it; running: the parked ship, which cannot change state on rails.
+        /// <paramref name="useCache"/> serves the greyed controls' poll from a one-second cache.
+        /// </summary>
+        internal FarWatchSafetyVerdict EvaluateAdmission(string trigger, bool useCache)
+        {
+            float real = Time.realtimeSinceStartup;
+            if (useCache && hasCachedVerdict && real - cachedVerdictRealTime < 1f)
+                return cachedVerdict;
+            double now = Planetarium.GetUniversalTime();
+            Vessel s = IsRunning ? ship : FlightGlobals.ActiveVessel;
+            ClearToSaveStatus cts = ClearToSaveStatus.CLEAR;
+            string pending = null;
+            if (!IsRunning)
+            {
+                // logMsg false: the no-arg overload posts stock's refusal as a screen message,
+                // and this runs on the Watch buttons' poll.
+                try { cts = FlightGlobals.ClearToSave(false); } catch (Exception) { cts = ClearToSaveStatus.CLEAR; }
+                string entry = FarWatchTransitions.EvaluateEntryRefusal(host.BuildFarWatchEntryInputs(-1, false, false));
+                if (FarWatchTransitions.IsPendingWindowRefusal(entry))
+                    pending = entry;
+            }
+            bool reFly = ParsekScenario.Instance != null && ParsekScenario.Instance.ActiveReFlySessionMarker != null;
+            Dictionary<string, ExtrapolationBody> bodies;
+            if (!IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies("far-watch", now, out bodies))
+                bodies = null;
+            // While running, the subject is the saved ship (never the active drone), and it is
+            // not the active vessel, so its surface speed is read in its own frame.
+            FarWatchSafetyInputs inputs = FarWatchPathGatherer.Gather(s, !IsRunning, now, cts, pending, reFly, bodies,
+                !IsRunning && s != null ? CollectExposed(s) : null);
+            FarWatchSafetyVerdict v = FarWatchShipSafety.Evaluate(inputs);
+            string line = FarWatchShipSafety.FormatVerdictLine(v, inputs.Ship != null ? inputs.Ship.Path : null,
+                inputs.Exposed.Count, trigger, inputs.Ship);
+            string key = v.Kind + "/" + v.Reason;
+            if (key != lastVerdictKey)
+            {
+                lastVerdictKey = key;
+                ParsekLog.Info("FarWatchSafety", line + (pending != null ? " window=" + pending : string.Empty));
+            }
+            else
+            {
+                ParsekLog.VerboseRateLimited("FarWatchSafety", "far-watch-verdict-" + key, line, 5.0);
+            }
+            cachedVerdict = v;
+            hasCachedVerdict = true;
+            cachedVerdictRealTime = real;
+            return v;
+        }
+
+        /// <summary>
+        /// Every other loaded vessel within its own pack range of the ship (the vessels stock keeps
+        /// alive only because the ship is near; 8.2 rules 4, 6, 7). Map ghosts and the drone are
+        /// never exposed.
+        /// </summary>
+        private static List<Vessel> CollectExposed(Vessel ship)
+        {
+            var into = new List<Vessel>();
+            List<Vessel> loaded = FlightGlobals.VesselsLoaded;
+            if (loaded == null)
+                return into;
+            Vector3d shipPos = ship.GetWorldPos3D();
+            int skipped = 0;
+            for (int k = 0; k < loaded.Count; k++)
+            {
+                Vessel v = loaded[k];
+                if (v == null || v == ship || CameraDrone.Is(v) || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)
+                    || v.vesselType == VesselType.Flag || v.vesselType == VesselType.SpaceObject)
+                {
+                    skipped++;
+                    continue;
+                }
+                float pack;
+                try { pack = v.vesselRanges.GetSituationRanges(v.situation).pack; }
+                catch (Exception) { skipped++; continue; }
+                if ((v.GetWorldPos3D() - shipPos).magnitude > pack)
+                {
+                    skipped++;
+                    continue;
+                }
+                into.Add(v);
+            }
+            ParsekLog.Verbose("FarWatchSafety", string.Format(ic,
+                "exposed vessels collected count={0} skipped={1} loaded={2}", into.Count, skipped, loaded.Count));
+            return into;
+        }
+
+        /// <summary>
+        /// The hover reason of a greyed far-watch control (12.2) for a refused verdict: stock's
+        /// own ClearToSave sentence for a stock refusal, the ruled safety sentence otherwise.
+        /// </summary>
+        internal static string DescribeRefusalForHover(FarWatchSafetyVerdict v)
+        {
+            string key = FarWatchShipSafety.StockReasonKey(v.Reason);
+            string stock = null;
+            if (key != null)
+            {
+                try { stock = KSP.Localization.Localizer.Format(key); } catch (Exception) { stock = null; }
+            }
+            return FarWatchShipSafety.HoverText(v.Reason, stock);
+        }
+
+        /// <summary>
+        /// The one far-start predicate (8.1 to 8.3, D1): the entry refusals of
+        /// <see cref="FarWatchTransitions.EvaluateEntryRefusal"/> first, then the ship's safety
+        /// verdict. A Watch button's enabled state, its hover reason, the click, the takeover
+        /// and <see cref="TryStart"/> all read it.
+        /// </summary>
+        internal FarWatchStartCheck EvaluateFarStart(int recordingIndex, bool follow, string trigger, bool useCache)
+        {
+            string entry = FarWatchTransitions.EvaluateEntryRefusal(host.BuildFarWatchEntryInputs(recordingIndex, IsRunning, follow));
+            return FarWatchDecisions.ComposeStartCheck(entry, () => EvaluateAdmission(trigger, useCache),
+                DescribeRefusalForHover);
+        }
+
+        private void AdoptVerdict(FarWatchSafetyVerdict v)
+        {
+            verdict = v;
+            returnUT = v.HasReturn ? v.ReturnUT : double.NaN;
+            returnCause = v.HasReturn ? v.ReturnCause : FarWatchReturnCause.None;
+            if (v.HasReturn)
+                ParsekLog.Info(Tag, string.Format(ic, "return point set returnUT={0} cause={1} dangerUT={2}",
+                    v.ReturnUT.ToString("F1", ic), v.ReturnCause,
+                    double.IsPositiveInfinity(v.DangerUT) ? "inf" : v.DangerUT.ToString("F1", ic)));
+            CaptureRecheckBaseline();
+        }
+
+        private void CaptureRecheckBaseline()
+        {
+            recheckBody = ship != null ? ship.mainBody : null;
+            recheckSma = ship != null && ship.orbit != null ? ship.orbit.semiMajorAxis : double.NaN;
+            recheckEcc = ship != null && ship.orbit != null ? ship.orbit.eccentricity : double.NaN;
+            var nodes = new List<double>();
+            var alarms = new List<double>();
+            if (ship != null)
+            {
+                FarWatchPathGatherer.ReadNodeUTs(ship, nodes);
+                FarWatchPathGatherer.ReadAlarmUTs(ship.persistentId, alarms);
+            }
+            recheckNodeSig = FarWatchPathGatherer.Signature(nodes);
+            recheckAlarmSig = FarWatchPathGatherer.Signature(alarms);
+            recheckGameUT = Planetarium.GetUniversalTime();
+            recheckRealTime = Time.realtimeSinceStartup;
+        }
+
+        /// <summary>
+        /// The in-watch re-check (8.4): game time against the return point every tick (O(1)), and a
+        /// recomputation of the path and verdict on an SOI change, an orbit change, a node or alarm
+        /// change, or every 600 s of game time, at most once per real second.
+        /// </summary>
+        private void CheckReturnAndRecheck()
+        {
+            if (ship == null || state != FarWatchState.Following)
+                return;
+            double now = Planetarium.GetUniversalTime();
+            if (FarWatchDecisions.IsReturnDue(now, returnUT))
+            {
+                ParsekLog.Info(Tag, string.Format(ic, "return point reached ut={0} returnUT={1} cause={2}",
+                    now.ToString("F1", ic), returnUT.ToString("F1", ic), returnCause));
+                forcedReturnCause = returnCause == FarWatchReturnCause.None ? FarWatchReturnCause.Danger : returnCause;
+                RequestEnd(FarWatchEndReason.ReturnPoint);
+                return;
+            }
+            float real = Time.realtimeSinceStartup;
+            if (real - recheckRealTime < 1f)
+                return;
+            bool bodyChanged = ship.mainBody != recheckBody;
+            bool orbitChanged = ship.orbit != null
+                && (Math.Abs(ship.orbit.semiMajorAxis - recheckSma) > 1.0 || Math.Abs(ship.orbit.eccentricity - recheckEcc) > 1e-6);
+            var nodes = new List<double>();
+            var alarms = new List<double>();
+            FarWatchPathGatherer.ReadNodeUTs(ship, nodes);
+            FarWatchPathGatherer.ReadAlarmUTs(ship.persistentId, alarms);
+            string trigger = FarWatchDecisions.RecheckTrigger(bodyChanged, orbitChanged,
+                FarWatchPathGatherer.Signature(nodes) != recheckNodeSig,
+                FarWatchPathGatherer.Signature(alarms) != recheckAlarmSig,
+                now - recheckGameUT, real - recheckRealTime);
+            if (trigger == null)
+                return;
+            FarWatchSafetyVerdict v = EvaluateAdmission(trigger, useCache: false);
+            if (!v.IsAllowed)
+            {
+                forcedReturnCause = FarWatchDecisions.RecheckReturnCause(v);
+                forcedReturnRefusal = v.Reason;
+                ParsekLog.Info(Tag, string.Format(ic, "re-check refused the ship trigger={0} reason={1} cause={2}; handing back",
+                    trigger, FarWatchShipSafety.RefusalToken(v.Reason), forcedReturnCause));
+                RequestEnd(FarWatchEndReason.ShipUnsafe);
+                return;
+            }
+            AdoptVerdict(v);
+        }
+
+        // ------------------------------------------------------------------ takeover and W
+
+        /// <summary>
+        /// Takeover from the near watch at 290 km (8.4): starts the far watch on the watched ghost
+        /// when the far start is allowed. Every refusal paces the next attempt to one per real
+        /// second (<see cref="FarWatchTakeoverGate"/>) and is remembered for this watch, so the
+        /// 300 km snap-back names its reason once.
+        /// </summary>
+        internal void CheckTakeover(int recordingIndex, string recordingId, double distanceToShip)
+        {
+            if (!FarWatchDecisions.ShouldTakeOver(host.IsWatchingGhost, state, distanceToShip))
+                return;
+            double real = Time.realtimeSinceStartup;
+            if (!takeoverGate.ShouldAttempt(recordingId, real))
+                return;
+            string line = string.Format(ic, "takeover requested rec=#{0} id={1} distToShipKm={2}",
+                recordingIndex, recordingId ?? "(null)", (distanceToShip / 1000.0).ToString("F1", ic));
+            if (takeoverGate.IsFirstAttempt(recordingId))
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.VerboseRateLimited(Tag, "takeover-requested", line, 5.0);
+            FarWatchStartCheck check = EvaluateFarStart(recordingIndex, true, "takeover", useCache: false);
+            string refusal = check.Refusal;
+            if (refusal == null && TryStart(recordingIndex, true, false, out refusal))
+            {
+                takeoverGate.Clear();
+                return;
+            }
+            // A refusal past the predicate (watch entry, the build) has no player-facing reason.
+            string hover = check.Refusal != null ? check.Hover : null;
+            bool changed = takeoverGate.RecordRefusal(recordingId, real, refusal ?? "(none)", hover);
+            string refusedLine = "takeover refused reason=" + (refusal ?? "(none)") + " rec=#" + recordingIndex.ToString(ic);
+            if (changed)
+                ParsekLog.Info(Tag, refusedLine);
+            else
+                ParsekLog.VerboseRateLimited(Tag, "takeover-refused-" + (refusal ?? "none"), refusedLine, 5.0);
+        }
+
+        /// <summary>
+        /// Today's snap-back at the near-watch cutoff (8.4): when the takeover of this watch was
+        /// refused, one screen message names that refusal's reason (ruled).
+        /// </summary>
+        internal void OnNearWatchSnapBack(string recordingId)
+        {
+            string msg = takeoverGate.TakeSnapBackMessage(recordingId);
+            if (msg == null)
+                return;
+            ParsekLog.Info(Tag, "snap-back screen message: " + msg);
+            ParsekLog.ScreenMessage(msg, 5f);
+        }
+
+        /// <summary>
+        /// The W / Watch decision for recording <paramref name="recordingIndex"/> (12.2), one for
+        /// the button and the click (D1): the far start reads <see cref="EvaluateFarStart"/>, and
+        /// a running far watch takes a W only in Following. <paramref name="hover"/> is the
+        /// refusal's hover reason, or null for today's.
+        /// </summary>
+        internal FarWatchWatchRequest DecideWatchRequest(int recordingIndex, bool ghostResolvable, bool isWatchedIndex,
+            bool ghostOnShipBody, double distanceToShip, string trigger, bool useCache, out string hover)
+        {
+            hover = null;
+            // Any body (step 4): a far start is any resolvable ghost not within today's near watch.
+            bool farStart = state == FarWatchState.Idle && ghostResolvable && !isWatchedIndex
+                && IsFiniteD(distanceToShip) && !FarWatchDecisions.IsWithinNearWatch(ghostOnShipBody, distanceToShip);
+            FarWatchStartCheck check = farStart ? EvaluateFarStart(recordingIndex, true, trigger, useCache) : default(FarWatchStartCheck);
+            FarWatchWatchRequest d = FarWatchDecisions.DecideWatchRequest(state, followGhost, ghostResolvable, isWatchedIndex,
+                ghostOnShipBody, distanceToShip, farStart && check.IsAllowed);
+            hover = FarWatchDecisions.WatchRequestHover(d, check.Hover);
+            return d;
+        }
+
+        /// <summary>
+        /// Carries out a W decision the far watch owns (12.2): a direct far start, or a hand-back
+        /// before a near watch. False for any other decision (the caller's).
+        /// </summary>
+        internal bool ActOnWatchRequest(FarWatchWatchRequest d, int recordingIndex, string recordingId)
+        {
+            switch (d)
+            {
+                case FarWatchWatchRequest.FarWatchDirect:
+                    string refusal;
+                    if (!TryStart(recordingIndex, true, true, out refusal))
+                        ParsekLog.Info(Tag, "direct far start refused reason=" + (refusal ?? "(none)"));
+                    return true;
+                case FarWatchWatchRequest.HandBackThenNearWatch:
+                    resumeNearWatchRecordingId = recordingId;
+                    RequestEnd(FarWatchEndReason.WatchNearGhost);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>[ or ] while the far watch runs (12.2): ends it, the camera back on the ship.</summary>
+        internal void OnCycleKey(bool prev)
+        {
+            ParsekLog.Info(Tag, string.Format(ic, "cycle key {0} pressed state={1}; ending the far watch",
+                prev ? "[" : "]", state));
+            RequestEnd(FarWatchEndReason.PlayerStop);
+        }
+
+        /// <summary>
+        /// A switch to another vessel during the watch (map Switch To, alarm Jump, any other
+        /// switch the drone's token refused): hand back first, then today's switch runs with its
+        /// own gates (8.5, ruled). <paramref name="gatedReplay"/> is that switch's gated path,
+        /// called with the target once the ship is active again.
+        /// </summary>
+        internal void RequestEndThenSwitch(Vessel target, string source, Action<Vessel> gatedReplay)
+        {
+            if (!IsRunning)
+                return;
+            bool toShip = target != null && target == ship;
+            pendingSwitchTarget = toShip ? null : target;
+            pendingSwitchReplay = toShip ? null : gatedReplay;
+            ParsekLog.Info(Tag, string.Format(ic, "switch requested during far watch target={0} toShip={1} source={2}",
+                target != null ? target.persistentId : 0u, toShip, source ?? "(none)"));
+            RequestEnd(FarWatchEndReason.SwitchRequested);
+        }
+
+        private static bool IsFiniteD(double x)
+        {
+            return !double.IsNaN(x) && !double.IsInfinity(x);
+        }
 
         // ------------------------------------------------------------------ start
 
@@ -119,25 +524,43 @@ namespace Parsek
         /// entered first when it is not already on that ghost). Returns false with a refusal
         /// reason when entry is refused; nothing is built then.
         /// </summary>
-        internal bool TryStart(int recordingIndex, bool follow, out string refusal)
+        internal bool TryStart(int recordingIndex, bool follow, bool direct, out string refusal)
         {
-            refusal = FarWatchTransitions.EvaluateEntryRefusal(host.BuildFarWatchEntryInputs(recordingIndex, IsRunning, follow));
+            // Entry (8.3) and admission (8.2): the ship must be safe on rails for the whole
+            // watch, or until a return point far enough ahead.
+            FarWatchStartCheck check = EvaluateFarStart(recordingIndex, follow, "start", useCache: false);
+            refusal = check.Refusal;
             if (refusal != null)
             {
-                ParsekLog.Info(Tag, string.Format(ic, "start refused reason={0} rec=#{1}", refusal, recordingIndex));
+                ParsekLog.InfoRateLimited(Tag, "start-refused-" + refusal,
+                    string.Format(ic, "start refused reason={0} rec=#{1}", refusal, recordingIndex), 5.0);
                 return false;
             }
+            FarWatchSafetyVerdict admission = check.Verdict;
 
             Vessel active = FlightGlobals.ActiveVessel;
             // Follow needs the ghost camera; a hold watch keeps the camera on the drone beside
-            // the ship, so a ghost beyond the near-watch range (or on another body) is fine.
-            if (follow && (!host.IsWatchingGhost || host.WatchedRecordingIndex != recordingIndex))
-                host.EnterWatchMode(recordingIndex);
-            if (follow && (!host.IsWatchingGhost || host.WatchedRecordingIndex != recordingIndex))
+            // the ship, so a ghost beyond the near-watch range (or on another body) is fine. A
+            // direct far start (W on a ghost past the near-watch range) enters watch mode when
+            // the drone has focus, so the camera never sits on a ghost hundreds of km from the
+            // active vessel.
+            pendingWatchEntryIndex = -1;
+            if (follow && direct && !(host.IsWatchingGhost && host.WatchedRecordingIndex == recordingIndex))
             {
-                refusal = "watch-entry-refused";
-                ParsekLog.Info(Tag, string.Format(ic, "start refused reason={0} rec=#{1}", refusal, recordingIndex));
-                return false;
+                if (host.IsWatchingGhost)
+                    host.ExitWatchMode();
+                pendingWatchEntryIndex = recordingIndex;
+            }
+            else
+            {
+                if (follow && (!host.IsWatchingGhost || host.WatchedRecordingIndex != recordingIndex))
+                    host.EnterNearWatch(recordingIndex);
+                if (follow && (!host.IsWatchingGhost || host.WatchedRecordingIndex != recordingIndex))
+                {
+                    refusal = "watch-entry-refused";
+                    ParsekLog.Info(Tag, string.Format(ic, "start refused reason={0} rec=#{1}", refusal, recordingIndex));
+                    return false;
+                }
             }
 
             ship = active;
@@ -147,7 +570,10 @@ namespace Parsek
             ghostRecordingId = recordingIndex < committed.Count ? committed[recordingIndex].RecordingId : null;
             followGhost = follow;
             endReason = FarWatchEndReason.None;
+            int keepPendingEntry = pendingWatchEntryIndex;
             ResetPerWatchState();
+            pendingWatchEntryIndex = keepPendingEntry;
+            AdoptVerdict(admission);
 
             TimeWarp.SetRate(0, true);
             CameraDroneIdentity.SetShip(active.persistentId, active.id);
@@ -193,6 +619,20 @@ namespace Parsek
 
         private void ResetPerWatchState()
         {
+            if (settleWatch.Armed)
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "ship settle check dropped: a new far watch started shipPid={0} ticks={1}",
+                    settleShipPid, settleWatch.Ticks));
+                settleWatch.Disarm();
+            }
+            settleShip = null;
+            settleShipPid = 0;
+            shipSpotCaptured = false;
+            shipSpotBody = null;
+            ResetReleaseTraceState();
+            warpModeLogKey = null;
+            followVelocitySourceKey = null;
             shipLostScreenPending = false;
             drone = null;
             destroyingDrone = false;
@@ -203,15 +643,52 @@ namespace Parsek
             framesInState = 0;
             shipLoadedFrames = 0;
             handbackRetried = false;
+            handbackSwitchRetried = false;
             recorderWaitUpdates = 0;
             prevUT = double.NaN;
             prevBody = null;
+            lastVDiff = Vector3d.zero;
+            lastVObt = Vector3d.zero;
+            followSampled = false;
+            followJumpPending = true;
+            droneFollowWritten = false;
+            ghostDevMax = 0.0;
+            ghostDevSamples = 0;
+            ghostDevSkips = 0;
+            highWarpDevSamples = 0;
+            highWarpDevMax = 0.0;
+            followVelocityFromDifference = false;
+            ghostDevSkipUntilFrame = -1;
+            followJumps = 0;
+            ghostDevJumpSkips = 0;
+            pastEndHeldRecordingId = null;
+            ghostDevJumpWindowMax = 0.0;
+            postJumpSamplePending = false;
+            lastFollowJumpKind = null;
+            lastBodyMatchKey = null;
+            winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = 0;
+            winMaxDev = 0.0;
             invalidStreak = 0;
             switchCameraCaptured = false;
             shipCameraSaved = false;
             teardownWaitTerrain = false;
             terrainReadyTicks = 0;
             teardownTicks = 0;
+            returnUT = double.NaN;
+            returnCause = FarWatchReturnCause.None;
+            forcedReturnCause = FarWatchReturnCause.None;
+            forcedReturnRefusal = FarWatchRefusal.None;
+            resumeNearWatchRecordingId = null;
+            pendingSwitchTarget = null;
+            pendingSwitchReplay = null;
+            pendingWatchEntryIndex = -1;
+            pendingWatchEntryReady = false;
+            postTeardownPending = false;
+            ghostWarpValid = false;
+            ghostWarpBody = null;
+            prevGhostVUT = double.NaN;
+            warpLimitCause = "none";
+            ResetGapState();
         }
 
         private void FailSpawn(FarWatchEndReason reason, string why)
@@ -227,9 +704,16 @@ namespace Parsek
         internal void Update()
         {
             if (!IsRunning)
+            {
+                RunPostTeardown();
                 return;
+            }
             framesInState++;
             CheckCamera();
+            if (shipLastPlacePending)
+                UpdateShipLastPlace();
+            if (pendingMissionCopyRoot >= 0)
+                UpdateMissionCopyAfterHold();
             if (FarWatchTransitions.ShouldShowShipLostScreen(state, shipLostScreenPending, framesInState, ShipLostScreenDelayFrames))
             {
                 shipLostScreenPending = false;
@@ -246,7 +730,31 @@ namespace Parsek
                 case FarWatchState.HandoverBack:
                     UpdateHandoverBack();
                     break;
+                case FarWatchState.Following:
+                    UpdateFollowingEntry();
+                    break;
             }
+        }
+
+        /// <summary>
+        /// A direct far start (12.2) enters watch mode once the drone has focus and the first
+        /// follow tick has moved it to the ghost, so the camera never targets a ghost hundreds of
+        /// km from the active vessel.
+        /// </summary>
+        private void UpdateFollowingEntry()
+        {
+            if (pendingWatchEntryIndex < 0 || !pendingWatchEntryReady)
+                return;
+            int idx = pendingWatchEntryIndex;
+            pendingWatchEntryIndex = -1;
+            pendingWatchEntryReady = false;
+            host.EnterWatchModeForFarWatch(idx);
+            bool ok = host.IsWatchingGhost && host.WatchedRecordingIndex == idx;
+            ParsekLog.Info(Tag, string.Format(ic, "direct far start entered watch mode rec=#{0} ok={1}", idx, ok));
+            if (!ok)
+                RequestEnd(FarWatchEndReason.WatchExit);
+            else
+                RestoreSwitchCamera();
         }
 
         private void UpdateSpawning()
@@ -291,6 +799,7 @@ namespace Parsek
             SetInputLock();
             host.DisarmPostSwitchAutoRecordForFarWatch();
             SaveShipCamera();
+            CaptureShipSpot();
 
             if (!drone.loaded)
             {
@@ -308,6 +817,7 @@ namespace Parsek
                 return;
             }
             switchedOut = true;
+            MarkHandoverOutForReleaseTrace();
             recorderWaitUpdates = 0;
             try
             {
@@ -327,6 +837,7 @@ namespace Parsek
             if (host.IsRecorderBackgroundedOrIdleForFarWatch())
             {
                 Transition(FarWatchTrigger.SwitchedToDrone, FarWatchEndReason.None);
+                LogShipRecording("hand-over out");
                 return;
             }
             recorderWaitUpdates++;
@@ -341,6 +852,11 @@ namespace Parsek
 
         private void UpdateHandoverBack()
         {
+            if (endSpawnTarget != null)
+            {
+                UpdateEndSpawnSwitch();
+                return;
+            }
             if (ship == null)
                 return;
             if (!ship.loaded)
@@ -361,6 +877,7 @@ namespace Parsek
                     {
                         ParsekLog.Error(Tag, "ship never loaded on HandoverBack; the drone stays parked");
                         Transition(FarWatchTrigger.ShipNeverLoaded, FarWatchEndReason.ShipNeverLoaded);
+                        DropPendingSwitchForAbort();
                     }
                 }
                 return;
@@ -368,14 +885,46 @@ namespace Parsek
             shipLoadedFrames++;
             if (shipLoadedFrames < ShipLoadedSettleFrames)
                 return;
-            if (!ForceSwitch(ship, "ship"))
+            if (FarWatchTransitions.DecideBeforeHandbackSwitch(cameraLost) == FarWatchHandbackSwitchStep.Abort)
+            {
+                AbortHandbackSwitch("camera-lost", FarWatchEndReason.CameraLost);
                 return;
+            }
+            if (!ForceSwitch(ship, "ship"))
+            {
+                FarWatchHandbackSwitchStep step = FarWatchTransitions.DecideAfterFailedHandbackSwitch(cameraLost, handbackSwitchRetried);
+                if (step == FarWatchHandbackSwitchStep.Retry)
+                {
+                    handbackSwitchRetried = true;
+                    shipLoadedFrames = 0;
+                    ParsekLog.Warn(Tag, string.Format(ic,
+                        "hand-back switch to the ship failed; retrying once after {0} settle frames shipPid={1}",
+                        ShipLoadedSettleFrames, ship.persistentId));
+                    return;
+                }
+                AbortHandbackSwitch(cameraLost ? "camera-lost" : "switch-failed-after-retry",
+                    cameraLost ? FarWatchEndReason.CameraLost : FarWatchEndReason.SwitchFailed);
+                return;
+            }
             Transition(FarWatchTrigger.HandbackSwitched, endReason);
             RestoreShipCamera();
-            teardownWaitTerrain = ship.LandedOrSplashed;
+            teardownWaitTerrain = FarWatchReturnChecks.TeardownWaitsForTerrain(ship.Landed, ship.Splashed);
             terrainReadyTicks = 0;
             teardownTicks = 0;
             DestroyDrone("hand-back");
+        }
+
+        /// <summary>
+        /// The hand-back cannot give the ship focus: the watch ends in Aborted, holds the drone
+        /// packed and waits for the scene exit (7.6), never retrying the switch again.
+        /// </summary>
+        private void AbortHandbackSwitch(string why, FarWatchEndReason reason)
+        {
+            ParsekLog.Error(Tag, string.Format(ic,
+                "hand-back switch abandoned reason={0} retried={1} cameraLost={2} shipPid={3}; the watch ends in Aborted",
+                why, handbackSwitchRetried, cameraLost, ship != null ? ship.persistentId : 0u));
+            Transition(FarWatchTrigger.HandbackSwitchFailed, reason);
+            ResolveAbort();
         }
 
         private bool ForceSwitch(Vessel target, string role)
@@ -396,7 +945,8 @@ namespace Parsek
                 }
                 catch (Exception ex)
                 {
-                    ParsekLog.Error(Tag, "ForceSetActiveVessel threw " + ex.GetType().Name + ": " + ex.Message);
+                    ParsekLog.Error(Tag, "ForceSetActiveVessel threw " + ex.GetType().Name + ": " + ex.Message
+                        + " at " + FarWatchTransitions.FirstStackFrame(ex.StackTrace));
                 }
                 finally
                 {
@@ -417,10 +967,14 @@ namespace Parsek
         internal void Tick()
         {
             if (!IsRunning)
+            {
+                TickShipSettle();
                 return;
+            }
             winTicks++;
             OrbitPhysicsManager.HoldVesselUnpack(2);
             winHoldRenewals++;
+            TrackShipLoadForReleaseTrace();
 
             if (state == FarWatchState.Teardown)
             {
@@ -430,6 +984,10 @@ namespace Parsek
             {
                 CheckShipStructure();
             }
+            if (state == FarWatchState.Following)
+                CheckReturnAndRecheck();
+            if (state == FarWatchState.Following && endSpawnPending)
+                TickEndSpawnPending();
             if (state != FarWatchState.Teardown && drone != null && !destroyingDrone)
             {
                 if (state == FarWatchState.Following && followGhost)
@@ -437,10 +995,14 @@ namespace Parsek
                 else if (surfaceHeld)
                     WriteHoldPoint();
             }
+            ApplyRailsWarpMode("tick");
+            ApplyWarpCeiling();
 
             ParsekLog.VerboseRateLimited(DroneTag, "far-watch-tick",
                 FarWatchTransitions.FormatTickSummary(
-                    winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals),
+                    winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals,
+                    ghostDevMax, ghostDevSamples, ghostDevSkips)
+                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips),
                 TickSummaryIntervalSeconds);
         }
 
@@ -475,18 +1037,24 @@ namespace Parsek
         private void TickTeardown()
         {
             teardownTicks++;
-            if (teardownWaitTerrain && ship != null && ship.mainBody != null)
+            if (teardownTicks == 1)
+                ResetTeardownHitTrace();
+            // The vessel that took focus: the ship, or the end spawn's vessel (item 17).
+            Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;
+            if (teardownWaitTerrain && tv != null && tv.mainBody != null)
             {
-                Vector3d sp = ship.GetWorldPos3D();
-                Vector3d up = (sp - ship.mainBody.position).normalized;
+                Vector3d sp = tv.GetWorldPos3D();
+                Vector3d up = (sp - tv.mainBody.position).normalized;
                 RaycastHit hit;
                 bool hitTerrain = Physics.Raycast((Vector3)(sp + up * 20.0), (Vector3)(-up), out hit, 200f, 1 << 15);
+                RecordTeardownHit(hitTerrain, hit);
                 terrainReadyTicks = hitTerrain ? terrainReadyTicks + 1 : 0;
                 if (terrainReadyTicks < HoldTicksAfterTerrain && teardownTicks < TerrainWaitMaxTicks)
                     return;
                 if (terrainReadyTicks < HoldTicksAfterTerrain)
                     ParsekLog.Warn(Tag, string.Format(ic,
-                        "terrain under the ship never answered in {0} ticks; releasing the hold", teardownTicks));
+                        "terrain under the {0} never answered in {1} ticks; releasing the hold",
+                        endSpawnSwitched ? "spawned vessel" : "ship", teardownTicks));
             }
             else if (teardownTicks < HoldTicksAfterTerrain)
             {
@@ -497,20 +1065,187 @@ namespace Parsek
 
         private void FinishTeardown()
         {
+            CapturePostTeardown();
             RemoveInputLock();
             RestartAutosave();
             Transition(FarWatchTrigger.TeardownComplete, endReason);
+            LogShipRecording(endSpawnSwitched ? "end-spawn-switch" : "hand-back");
+            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckTeardown, CameraDroneIdentity.DronePid);
             CameraDroneIdentity.Clear("teardown");
             FarWatchAwardScope.Clear();
             ParsekLog.Info(DroneTag, string.Format(ic, "hold released after {0} ticks (terrainWait={1})",
                 teardownTicks, teardownWaitTerrain));
+            LogHoldReleaseGround();
+            // The ship's own hand-back only: the end spawn's vessel is stock's spawn, left to stock.
+            if (!endSpawnSwitched)
+                PlaceShipForRelease();
+            EndPrelaunchGuard(!endSpawnSwitched, "hold-released");
+            // After the end spawn's switch the ship stays on rails, far away: no settle to watch.
+            if (!endSpawnSwitched)
+                ArmShipSettle();
             ClearRefs();
+        }
+
+        /// <summary>
+        /// The landed ship's surface spot at the hand-over out, read back by the settle check
+        /// once the ship unpacks after the hand-back (7.2 step 6).
+        /// </summary>
+        private void CaptureShipSpot()
+        {
+            shipSpotCaptured = false;
+            shipSpotBody = null;
+            shipRestHeight = double.NaN;
+            if (ship == null || ship.mainBody == null)
+                return;
+            if (!FarWatchReturnChecks.ShouldCheckSettle(ship.Landed, ship.Splashed))
+            {
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "ship spot not captured: no settle check for this ship shipPid={0} landed={1} splashed={2} sit={3}",
+                    ship.persistentId, ship.Landed, ship.Splashed, ship.situation));
+                return;
+            }
+            shipSpotBody = ship.mainBody;
+            shipSpotLat = ship.latitude;
+            shipSpotLon = ship.longitude;
+            shipSpotAlt = ship.altitude;
+            shipSpotCaptured = true;
+            CaptureShipRestHeight();
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "ship spot captured shipPid={0} body={1} lat={2} lon={3} alt={4}",
+                ship.persistentId, shipSpotBody.bodyName, shipSpotLat.ToString("F6", ic),
+                shipSpotLon.ToString("F6", ic), shipSpotAlt.ToString("F2", ic)));
+        }
+
+        /// <summary>The hand-back reached Idle with the ship active: watch it settle (landed ships only).</summary>
+        private void ArmShipSettle()
+        {
+            if (!shipSpotCaptured || ship == null)
+                return;
+            settleShip = ship;
+            settleShipPid = ship.persistentId;
+            settleWatch.Arm();
+            unpackTrace.Reset();
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "ship settle check armed shipPid={0} packed={1}", settleShipPid, ship.packed));
+        }
+
+        /// <summary>One physics tick of the settle check while Idle; logs the verdict once.</summary>
+        private void TickShipSettle()
+        {
+            if (!settleWatch.Armed)
+                return;
+            Vessel s = settleShip;
+            bool alive = IsVesselAliveCore(s);
+            bool packed = alive && s.packed;
+            double drift = double.NaN;
+            double speed = double.NaN;
+            if (alive && !packed && s.mainBody == shipSpotBody && shipSpotBody != null)
+            {
+                drift = FarWatchReturnChecks.SurfaceDriftMeters(shipSpotLat, shipSpotLon, shipSpotAlt,
+                    s.latitude, s.longitude, s.altitude, shipSpotBody.Radius);
+                speed = s.srfSpeed;
+            }
+            SampleUnpackTrace(s, alive, packed);
+            FarWatchShipSettle? verdict = settleWatch.Step(alive, packed, drift, speed);
+            if (verdict == null)
+                return;
+            LogUnpackTrace();
+            string line = FarWatchReturnChecks.FormatSettleLine(verdict.Value, settleShipPid,
+                alive ? s.situation.ToString() : null, drift, speed, settleWatch.MaxSrfSpeed,
+                settleWatch.Ticks, settleWatch.TicksAfterUnpack);
+            if (verdict.Value == FarWatchShipSettle.Settled)
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Warn(Tag, line);
+            settleShip = null;
+            shipSpotCaptured = false;
+            shipSpotBody = null;
+        }
+
+        /// <summary>
+        /// The ship's recording at a hand-over (7.4, ruled "an ordinary vessel switch"): the id
+        /// and where the tree holds it, so a lane can read that the hand-back resumes the same
+        /// recording. Report-only.
+        /// </summary>
+        private void LogShipRecording(string moment)
+        {
+            if (ship == null)
+                return;
+            string tracked;
+            string recId = host.DescribeShipRecordingForFarWatch(ship.persistentId, out tracked);
+            ParsekLog.Info(Tag, FarWatchTransitions.FormatShipRecordingLine(moment, recId, tracked, ship.persistentId));
+        }
+
+        /// <summary>
+        /// One LateUpdate sample of the drone against the ghost the engine drew this frame
+        /// (16.2 <c>ghostDevM</c>): after the engine and the late re-apply placed the ghosts, so
+        /// both positions are in this frame's world.
+        /// </summary>
+        internal void SampleGhostDeviation()
+        {
+            if (state != FarWatchState.Following || !followGhost || drone == null)
+                return;
+            Vector3d ghostWorld;
+            bool rendered;
+            bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
+            bool watchingFollowed = host.IsWatchingGhost && host.WatchedRecordingIndex == ghostIndex;
+            if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
+                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered))
+            {
+                ghostDevSkips++;
+                return;
+            }
+            double dev = (drone.GetWorldPos3D() - ghostWorld).magnitude;
+            if (double.IsNaN(dev) || double.IsInfinity(dev))
+            {
+                ghostDevSkips++;
+                return;
+            }
+            if (FarWatchDecisions.InFollowJumpSampleWindow(ReadFrameCountCore(), ghostDevSkipUntilFrame))
+            {
+                ghostDevJumpSkips++;
+                if (dev > ghostDevJumpWindowMax)
+                    ghostDevJumpWindowMax = dev;
+                return;
+            }
+            if (postJumpSamplePending)
+            {
+                // The first sample after the window: what the bound reads from here on. A real
+                // follow error after the jump shows here and in every later sample.
+                postJumpSamplePending = false;
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatPostJumpSampleLine(
+                    lastFollowJumpKind, dev, ghostDevJumpWindowMax, ghostDevJumpSkips, ghostIndex));
+            }
+            ghostDevSamples++;
+            if (dev > ghostDevMax)
+                ghostDevMax = dev;
+            if (TimeWarp.CurrentRate > WarpThresholds.GhostHide)
+            {
+                highWarpDevSamples++;
+                if (dev > highWarpDevMax)
+                    highWarpDevMax = dev;
+            }
+        }
+
+        private string followVelocitySourceKey;
+
+        /// <summary>One line per change of the follow velocity's source (the arc fit or the chord).</summary>
+        private void NoteFollowVelocitySource(bool fitted, double dt, int index)
+        {
+            string key = fitted ? "arc" : "chord";
+            if (key == followVelocitySourceKey)
+                return;
+            followVelocitySourceKey = key;
+            ParsekLog.InfoRateLimited(Tag, "follow-velocity-source-" + key, string.Format(ic,
+                "follow velocity source={0} tickGameS={1} warp={2}x rec=#{3}",
+                key, dt.ToString("0.###", ic), TimeWarp.CurrentRate.ToString("0.##", ic), index), 5.0);
         }
 
         private void TickFollow()
         {
             var committed = RecordingStore.CommittedRecordings;
-            if (!RekeyToWatchedRecording(committed))
+            // A direct far start enters watch mode after this tick's write (UpdateFollowingEntry).
+            if (pendingWatchEntryIndex < 0 && !RekeyToWatchedRecording(committed))
                 return;
             int index = ResolveGhostIndex(committed);
             if (index < 0)
@@ -521,46 +1256,144 @@ namespace Parsek
             }
             Recording rec = committed[index];
             double ut = Planetarium.GetUniversalTime();
-            double playbackUT = ut;
-            double loopUT;
-            long cycle;
-            bool inPause;
-            if (host.TryComputeLoopPlaybackUTForWatch(rec, ut, out loopUT, out cycle, out inPause, index))
-                playbackUT = loopUT;
+            // The watch camera's own clock (mission loop-unit span clock first): a per-recording
+            // loop read alone puts a mission-unit member at the raw game UT, past its end, and
+            // the drone lands on the recording's orbit tail far from the ghost on screen.
+            double playbackUT = host.ResolveGhostPlaybackUTForFarWatch(index, rec, ut);
 
+            // Items 30 / 31: an older loop copy is followed where it is drawn, a hold writes
+            // nothing, and a move to another copy restarts the velocity sample.
             Vector3d world;
-            if (!host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, playbackUT, out world))
+            bool ghostDrawn;
+            Quaternion ghostRotation;
+            long followCycle;
+            if (!TryResolveFollowTarget(index, rec, playbackUT, out world, out ghostDrawn, out ghostRotation, out followCycle))
             {
                 winSkips++;
                 return;
             }
-            CelestialBody body = FlightGlobals.getMainBody(world);
+            // Any body (step 4, 6.3 step 2): the drone follows the ghost in the body its
+            // recording is played back in, across an SOI boundary and from a ship at another
+            // body (the first write hops the drone there); getMainBody only when the recording
+            // names no body this game has.
+            CelestialBody mainBody = FlightGlobals.getMainBody(world);
+            string recordingBody = ResolveRecordingBodyName(rec, playbackUT);
+            CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
+                ? null : FlightGlobals.GetBodyByName(recordingBody);
+            FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(
+                recordingBody, recordingCelestial != null, mainBody != null);
+            CelestialBody body = bodySource == FarWatchFollowBodySource.Recording ? recordingCelestial
+                : bodySource == FarWatchFollowBodySource.MainBody ? mainBody : null;
             if (body == null)
             {
                 winSkips++;
                 return;
             }
-            if (ship != null && ship.mainBody != null && body != ship.mainBody)
-            {
-                ParsekLog.Info(Tag, string.Format(ic,
-                    "ghost left the ship's body ghostBody={0} shipBody={1} (other bodies are a later step)",
-                    body.bodyName, ship.mainBody.bodyName));
-                RequestEnd(FarWatchEndReason.GhostLeftBody);
-                return;
-            }
+            LogRecordingBodyMatch(index, body.bodyName, recordingBody,
+                mainBody != null ? mainBody.bodyName : null, bodySource);
 
             Vector3d r = world - body.position;
-            Vector3d vDiff = lastVDiff;
-            if (prevBody == body && !double.IsNaN(prevUT) && ut > prevUT)
-                vDiff = (r - prevR) / (ut - prevUT);
+            if (FarWatchDecisions.ShouldSeedFollowSample(followSampled))
+            {
+                // The watch's first follow tick has no previous sample, so its velocity would be
+                // only the body's rotation: keep the sample and write from the next tick, which
+                // has a real finite difference (the drone coasts one tick beside the ship).
+                followSampled = true;
+                prevR = r;
+                prevUT = ut;
+                prevBody = body;
+                followVelocityFromDifference = false;
+                winSkips++;
+                string droneBody = drone.orbit != null && drone.orbit.referenceBody != null
+                    ? drone.orbit.referenceBody.bodyName : null;
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "follow seeded body={0} droneBody={1} hop={2} rec=#{3}; the first write follows next tick",
+                    body.bodyName, droneBody ?? "(none)",
+                    FarWatchDecisions.IsCrossBodyWrite(droneBody, body.bodyName), index));
+                return;
+            }
+            // vSrf reads the follow body's own rotation; the finite difference is corrected by
+            // the rotation of the frame itself, which turns with stock's dominant body (the
+            // drone's), not the follow body, on the first write of a watch at another body.
+            Vector3d rfrm = body.getRFrmVel(world);
+            bool rotating = FlightGlobals.RefFrameIsRotating;
+            CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;
+            Vector3d frameRfrm = FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r);
+            Vector3d vObt;
+            bool soiHop = prevBody != null && prevBody != body;
+            bool canDifference = prevBody == body && !double.IsNaN(prevUT) && ut > prevUT;
+            double targetJumpM = 0.0;
+            bool targetJump = false;
+            if (canDifference && followVelocityFromDifference && !followJumpPending)
+            {
+                // The target moved farther than the last velocity and an acceleration bound
+                // allow: a teleport of the playback position (a section seam, a loop shift). The
+                // last velocity is carried so the drone does not take the teleport as speed.
+                targetJumpM = FarWatchDecisions.FollowTargetJumpMeters(r, prevR, lastVDiff, ut - prevUT);
+                targetJump = FarWatchDecisions.IsFollowTargetJump(targetJumpM, ut - prevUT);
+            }
+            if (soiHop)
+            {
+                // The ghost hopped SOI this tick: its two positions are relative to different
+                // bodies, so the last inertial velocity is carried across the way stock carries a
+                // vessel's at an SOI change (Orbit.cs:533), and the finite difference resumes on
+                // the next tick at the new body.
+                vObt = FarWatchDecisions.CarryObtVelocityAcrossBodies(lastVObt,
+                    prevBody.GetFrameVelAtUT(ut), body.GetFrameVelAtUT(ut));
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "ghost crossed into another SOI from={0} to={1} rec=#{2} recordingBody={3} shipBody={4}",
+                    prevBody.bodyName, body.bodyName, index, recordingBody ?? "none",
+                    ship != null && ship.mainBody != null ? ship.mainBody.bodyName : "(none)"));
+            }
+            else
+            {
+                Vector3d vDiff = lastVDiff;
+                bool fitted = false;
+                Vector3d vFit = Vector3d.zero;
+                if (canDifference && !targetJump)
+                {
+                    // The two-body arc through the last two samples (6.3 step 1): exact for a
+                    // coasting ghost at any warp rate, where the chord lags half a tick.
+                    double fitMiss;
+                    fitted = FarWatchConicMath.TryFitFollowVelocity(prevR, r, ut - prevUT, body.gravParameter,
+                        rotating, frameBody.angularVelocity, out vFit, out fitMiss);
+                    if (!fitted)
+                        vDiff = (r - prevR) / (ut - prevUT);
+                    followVelocityFromDifference = true;
+                    NoteFollowVelocitySource(fitted, ut - prevUT, index);
+                }
+                else if (!targetJump)
+                {
+                    followVelocityFromDifference = false;
+                }
+                vObt = fitted ? vFit : vDiff + frameRfrm;
+            }
+            if (soiHop)
+                followVelocityFromDifference = false;
+            lastVDiff = vObt - frameRfrm;
+            lastVObt = vObt;
             prevR = r;
             prevUT = ut;
             prevBody = body;
-            lastVDiff = vDiff;
-            Vector3d rfrm = body.getRFrmVel(world);
-            bool rotating = FlightGlobals.RefFrameIsRotating;
-            Vector3d vObt = rotating ? vDiff + rfrm : vDiff;
-            Vector3d vSrf = rotating ? vDiff : vDiff - rfrm;
+            Vector3d vSrf = vObt - rfrm;
+            UpdateGhostWarpState(body, world, r, vObt, vSrf, ut);
+
+            // Hand back for distance (8.4): the ghost came within 250 km of the ship on its body.
+            // A ghost at another body never hands back for distance (its near watch needs the body).
+            if (ship != null && pendingWatchEntryIndex < 0)
+            {
+                double distToShip = (world - ship.GetWorldPos3D()).magnitude;
+                bool onShipBody = ship.mainBody == body;
+                if (FarWatchDecisions.ShouldHandBackForDistance(state, onShipBody, distToShip))
+                {
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "ghost came near the ship distToShipKm={0} rec=#{1}; handing back to the near watch",
+                        (distToShip / 1000.0).ToString("F1", ic), index));
+                    resumeNearWatchRecordingId = ghostRecordingId;
+                    RequestEnd(FarWatchEndReason.GhostNearShip);
+                    return;
+                }
+            }
 
             ApplyFloor(body, ref world, ref vObt, vSrf, r);
 
@@ -577,9 +1410,86 @@ namespace Parsek
             }
             invalidStreak = 0;
             double dev = (drone.GetWorldPos3D() - world).magnitude;
-            if (dev > winMaxDev) winMaxDev = dev;
-            if (CameraDrone.WriteState(drone, body, world, vObt))
+            // The first write of a watch (and after a re-key) moves the drone from beside the
+            // ship to the ghost by design: logged once, kept out of maxDevM, which is the follow
+            // error from then on.
+            bool jump = followJumpPending;
+            // An SOI hop or a same-body teleport of the target is a jump of the TARGET, not a
+            // follow error: kept out of maxDevM like the first write, logged with its size.
+            bool targetMoved = !jump && (soiHop || targetJump);
+            if (!jump && !targetMoved && dev > winMaxDev) winMaxDev = dev;
+            Quaternion? attitude = ChooseDroneAttitude(ghostDrawn, ghostRotation, index, followCycle);
+            if (CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude))
+            {
                 winWrites++;
+                if (jump)
+                {
+                    followJumpPending = false;
+                    ParsekLog.Info(DroneTag, string.Format(ic,
+                        "drone first follow write at the ghost jumpM={0} body={1} rec=#{2}",
+                        dev.ToString("F1", ic), body.bodyName, index));
+                }
+                if (targetMoved)
+                    NoteFollowTargetJump(soiHop ? "SoiHop" : "SameBody", dev, soiHop ? double.NaN : targetJumpM,
+                        body.bodyName, index, world);
+                droneFollowWritten = true;
+                if (attitude.HasValue)
+                    LogAttitudeAgreement(attitude.Value, index);
+                if (pendingWatchEntryIndex >= 0)
+                    pendingWatchEntryReady = true;
+            }
+        }
+
+        /// <summary>
+        /// A written jump of the follow target (an SOI hop or a same-body teleport): logged with
+        /// the drone's move, the target's own jump and where the drawn ghost stood against the new
+        /// target when the tick ran, and opens the short sample window after it.
+        /// </summary>
+        private void NoteFollowTargetJump(string kind, double droneMoveM, double targetJumpM,
+            string bodyName, int index, Vector3d target)
+        {
+            followJumps++;
+            lastFollowJumpKind = kind;
+            ghostDevJumpWindowMax = 0.0;
+            postJumpSamplePending = true;
+            ghostDevSkipUntilFrame = ReadFrameCountCore() + FarWatchDecisions.FollowJumpSampleSkipFrames;
+            Vector3d drawn;
+            bool rendered;
+            double drawnToTargetM = host.TryGetWatchedGhostAnchorForFarWatch(out drawn, out rendered) && rendered
+                ? (drawn - target).magnitude : double.NaN;
+            ParsekLog.Info(DroneTag, FarWatchTransitions.FormatFollowTargetJumpLine(
+                kind, droneMoveM, targetJumpM, drawnToTargetM, bodyName, index, followJumps,
+                FarWatchDecisions.FollowJumpSampleSkipFrames));
+        }
+
+        /// <summary>The watched recording's own body at <paramref name="playbackUT"/> (6.3 step 2), or null.</summary>
+        private static string ResolveRecordingBodyName(Recording rec, double playbackUT)
+        {
+            InterpolationResult interp;
+            if (rec != null && GhostPlaybackEngine.TryResolvePendingPlaybackInterpolation(rec, playbackUT, out interp)
+                && !string.IsNullOrEmpty(interp.bodyName))
+                return interp.bodyName;
+            return null;
+        }
+
+        /// <summary>
+        /// The follow body, the recording's own body and <c>getMainBody</c> at the ghost (6.3
+        /// step 2), logged once per change of the set: a loop-shifted ghost can lie inside
+        /// another body's SOI sphere (<c>mainBody</c> differs), and a recording with no body
+        /// this game has falls back to <c>getMainBody</c> (<c>source=MainBody</c>, match False).
+        /// </summary>
+        private void LogRecordingBodyMatch(int index, string body, string recordingBody, string mainBody,
+            FarWatchFollowBodySource source)
+        {
+            string key = FarWatchDecisions.FollowBodyKey(body, recordingBody, mainBody, source);
+            if (key == lastBodyMatchKey)
+                return;
+            lastBodyMatchKey = key;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "follow body={0} recordingBody={1} match={2} rec=#{3} mainBody={4} source={5}",
+                body ?? "(none)", recordingBody ?? "none",
+                recordingBody == null ? "n/a" : (recordingBody == body ? "True" : "False"), index,
+                mainBody ?? "(none)", source));
         }
 
         /// <summary>
@@ -605,6 +1515,10 @@ namespace Parsek
                         ghostIndex, ghostRecordingId ?? "(null)", watchedIndex, watchedId ?? "(null)"));
                     ghostIndex = watchedIndex;
                     ghostRecordingId = watchedId;
+                    followJumpPending = true;
+                    // The drone still stands at the old ghost until the next write: no
+                    // deviation sample until it has been written to the new one.
+                    droneFollowWritten = false;
                     prevBody = null;
                     prevUT = double.NaN;
                     invalidStreak = 0;
@@ -757,10 +1671,22 @@ namespace Parsek
         private void BeginHandoverBack()
         {
             TimeWarp.SetRate(0, true);
+            // Samples are taken only while Following, so the watch's deviation is complete here.
+            if (followGhost)
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatGhostDeviationLine(
+                    ghostDevMax, ghostDevSamples, ghostDevSkips, ghostRecordingId)
+                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips));
+            if (followGhost)
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatHighWarpDeviationLine(
+                    highWarpDevMax, highWarpDevSamples, WarpThresholds.GhostHide, ghostRecordingId));
             followGhost = false;
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)
                 host.ExitWatchMode(skipCameraRestore: true);
+            // Item 17: the end spawn's vessel is beside the drone; focus goes straight to it.
+            if (endSpawnTarget != null)
+                return;
+            ArmPrelaunchGuard();
             PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
         }
 
@@ -822,6 +1748,7 @@ namespace Parsek
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
             followGhost = false;
             RemoveInputLock();
+            DeleteDroneAlarms(CameraDroneIdentity.DronePid, "scene-exit");
             if (CameraDroneIdentity.Exists)
                 CameraDroneIdentity.MarkStripPending();
             else
@@ -867,6 +1794,7 @@ namespace Parsek
                 return;
             ParsekLog.Error(Tag, string.Format(ic, "player ship lost during far watch state={0} shipPid={1}",
                 state, v.persistentId));
+            CaptureShipLastPlace(v);
             ship = null;
             // From here no save may look for the ship: the strip removes the drone with no ship
             // repair and never refuses the save (stock's flight-ended screen saves on its exits).
@@ -879,6 +1807,7 @@ namespace Parsek
                 // Still aborted: the drone is the active vessel and no ship is left to hand back
                 // to. Stock shows nothing (the ship was not active), so Parsek shows its screen.
                 shipLostScreenPending = state == FarWatchState.Aborted;
+                shipLastPlacePending = shipLostScreenPending;
                 if (shipLostScreenPending)
                     ParsekLog.Info(Tag, string.Format(ic,
                         "ship lost with the drone active: stock's flight-ended screen shows in {0} frames",
@@ -937,6 +1866,10 @@ namespace Parsek
             bool droneAlive = drone != null && !droneActive;
             if (!switchedOut || (droneAlive && active == ship))
             {
+                LogAbortSwitch(FarWatchDecisions.DecideAbortSwitch(true, pendingSwitchTarget != null));
+                // The ship never lost focus: a switch asked for meanwhile (a Switch To during
+                // Spawning) runs after the abort as it would after a hand-back.
+                CapturePostTeardown();
                 if (drone != null)
                     DestroyDrone("abort");
                 RemoveInputLock();
@@ -953,15 +1886,35 @@ namespace Parsek
                 {
                     Transition(FarWatchTrigger.AbortToTeardown, endReason);
                     RestoreShipCamera();
-                    teardownWaitTerrain = ship.LandedOrSplashed;
+                    teardownWaitTerrain = FarWatchReturnChecks.TeardownWaitsForTerrain(ship.Landed, ship.Splashed);
                     terrainReadyTicks = 0;
                     teardownTicks = 0;
                     return;
                 }
             }
+            DropPendingSwitchForAbort();
             ParsekLog.Error(Tag, string.Format(ic,
                 "far watch aborted with no hand-back reason={0} shipLoaded={1} droneAlive={2}; waiting for the scene exit",
                 endReason, ship != null && ship.loaded, drone != null));
+        }
+
+        /// <summary>The watch waits in Aborted with no hand-back: a pending switch can never run.</summary>
+        private void DropPendingSwitchForAbort()
+        {
+            if (FarWatchDecisions.DecideAbortSwitch(false, pendingSwitchTarget != null) != FarWatchAbortSwitch.Dropped)
+                return;
+            LogAbortSwitch(FarWatchAbortSwitch.Dropped);
+            pendingSwitchTarget = null;
+            pendingSwitchReplay = null;
+        }
+
+        private void LogAbortSwitch(FarWatchAbortSwitch d)
+        {
+            if (d == FarWatchAbortSwitch.None)
+                return;
+            ParsekLog.Info(Tag, string.Format(ic, "switch asked for during the far watch target={0} after the abort: {1}",
+                pendingSwitchTarget != null ? pendingSwitchTarget.persistentId : 0u,
+                d == FarWatchAbortSwitch.Replayed ? "replayed once the watch is idle" : "dropped (no hand-back; the ship never gets focus)"));
         }
 
         private void DestroyDrone(string reason)
@@ -969,6 +1922,7 @@ namespace Parsek
             if (drone == null) return;
             destroyingDrone = true;
             Vessel d = drone;
+            DeleteDroneAlarms(d.persistentId, reason);
             try
             {
                 CameraDrone.Destroy(d, reason);
@@ -982,6 +1936,7 @@ namespace Parsek
 
         private void ClearRefs()
         {
+            EndPrelaunchGuard(false, "watch-ended");
             drone = null;
             ship = null;
             ghostIndex = -1;
@@ -989,6 +1944,10 @@ namespace Parsek
             followGhost = false;
             surfaceHeld = false;
             holdBody = null;
+            endSpawnPending = false;
+            endSpawnTarget = null;
+            endSpawnSwitched = false;
+            endSpawnLoadedFrames = 0;
         }
 
         // ------------------------------------------------------------------ camera
@@ -1054,20 +2013,39 @@ namespace Parsek
                 || mode == FlightCamera.Modes.ORBITAL || mode == FlightCamera.Modes.CHASE;
         }
 
+        /// <summary>
+        /// The ship's own camera values for the hand-back (7.1 step 2): the near watch's
+        /// watch-entry values when it captured them on the ship, else the live camera while it
+        /// still targets the ship (a direct far start), else none (the hand-back only retargets).
+        /// </summary>
         private void SaveShipCamera()
         {
             if (shipCameraSaved) return;
-            if (host.TryGetWatchSavedCameraForFarWatch(out Vessel v, out float dist, out float pitchDeg, out float hdgDeg)
-                && v == ship)
+            bool watchEntry = host.TryGetWatchSavedCameraForFarWatch(out Vessel v, out float dist, out float pitchDeg, out float hdgDeg)
+                && v == ship;
+            FlightCamera cam = FlightCamera.fetch;
+            bool liveOnShip = !watchEntry && cam != null && ship != null
+                && cam.targetMode == FlightCamera.TargetMode.Vessel && cam.vesselTarget == ship;
+            FarWatchShipCameraSource source = FarWatchReturnChecks.ChooseShipCameraSource(watchEntry, liveOnShip);
+            if (source == FarWatchShipCameraSource.LiveCamera)
             {
-                shipCameraDistance = dist;
-                shipCameraPitchDeg = pitchDeg;
-                shipCameraHeadingDeg = hdgDeg;
-                shipCameraSaved = true;
-                ParsekLog.Verbose(CameraTag, string.Format(ic,
-                    "far-watch saved the ship's watch-entry camera dist={0} pitchDeg={1} hdgDeg={2}",
-                    dist.ToString("F1", ic), pitchDeg.ToString("F1", ic), hdgDeg.ToString("F1", ic)));
+                dist = cam.Distance;
+                pitchDeg = cam.camPitch * Mathf.Rad2Deg;
+                hdgDeg = cam.camHdg * Mathf.Rad2Deg;
             }
+            if (source == FarWatchShipCameraSource.None)
+            {
+                ParsekLog.Verbose(CameraTag, string.Format(ic,
+                    "far-watch saved no ship camera source=None shipPid={0}", ship != null ? ship.persistentId : 0u));
+                return;
+            }
+            shipCameraDistance = dist;
+            shipCameraPitchDeg = pitchDeg;
+            shipCameraHeadingDeg = hdgDeg;
+            shipCameraSaved = true;
+            ParsekLog.Verbose(CameraTag, string.Format(ic,
+                "far-watch saved the ship's camera source={0} dist={1} pitchDeg={2} hdgDeg={3}",
+                source, dist.ToString("F1", ic), pitchDeg.ToString("F1", ic), hdgDeg.ToString("F1", ic)));
         }
 
         /// <summary>Hand-back: the watch-entry values go back onto the ship they were captured on (7.2 step 5).</summary>
@@ -1198,10 +2176,12 @@ namespace Parsek
             InputLockManager.SetControlLock(InputLockMask, InputLockId);
             inputLockSet = true;
             ParsekLog.Info(Tag, "input lock set " + InputLockId + ": " + InputLockMask);
+            HideStageStack();
         }
 
         private void RemoveInputLock()
         {
+            RestoreStageStack("input-lock-removed");
             if (!inputLockSet) return;
             InputLockManager.RemoveControlLock(InputLockId);
             inputLockSet = false;

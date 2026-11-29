@@ -85,11 +85,37 @@ Not released yet.
 
 ### Added
 
+- **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map too,
+  while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)
+- **A far watch hands your ship back as you left it.** The camera returns to your own view, and
+  a ship floating at sea no longer keeps you waiting 30 s. (FAR-WATCH-CAMERA-DRONE)
+- **A far watch starts on a ghost at another body, and time warp works in it.** Right after a
+  launch it waits a moment for your ship to settle first. (FAR-WATCH-CAMERA-DRONE)
+- **A far-watched ghost that ends as a real ship switches you to it, in orbit or landed.**
+  If your ship is lost, the camera goes to where it was. (FAR-WATCH-CAMERA-DRONE)
+- **During a far watch the Alarm Clock cannot add an alarm for the camera.** Its Add button is
+  greyed for vessel alarms and says to stop watching first. (FAR-WATCH-CAMERA-DRONE)
+- **In a far watch the navball shows the ghost's attitude, and W reaches the mission's newer copy.**
+- **A watched ghost that explodes no longer takes the flight camera with it.** The camera moves to
+  your ship or the view first, and a far watch that cannot hand back ends cleanly. (FW-14)
+- **A far watch crossing into a moon's SOI no longer reads the ghost's jump as drift.** (FW-5)
+- **A far-watched ghost that ends stays in view until the watch ends.** The camera no longer
+  jumps far away at the ghost's crash. (FAR-WATCH-FOLLOW-PAST-RECORDING-END)
+- **Warp at any rate while far-watching a ghost; a parked ship no longer cuts the watch short.**
+  Rails warp too; only your own ship's path can end it. (FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME)
+- **The ghost you watch stays visible at high time warp.** Other ghosts still hide above 50x.
+  (FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP)
+- **A watched looped mission that lands now holds at its end, then moves on or ends the watch.**
+  No more waiting on an invisible ghost for the next launch. (FAR-WATCH-CHAIN-LOOP-END-TRAP)
+- **A landed ship no longer jolts when a far watch hands it back.** It stays at rest, and a ship
+  on the pad stays ready to launch. (FAR-WATCH-HANDBACK-UNPACK-BOUNCE)
 - **A vessel's Log lists what you did to its parts**: deploys, gear, bays, lights, chutes, engine
   burns, experiments run (new flights) and the science each flight sent home.
 - **The Log says when science data changes hands**: taken by a kerbal, stored, sent, lost or thrown
   away (new flights), and what is still aboard at the end of a flight. (SCIENCE-DATA-MOVES)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
+- **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
+  double-click puts it back. Its default spot no longer covers the time warp dial.
 
 ## 1.0.3
 

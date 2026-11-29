@@ -1,0 +1,152 @@
+schema = 1
+id = "FW-9-far-watch-hand-back-reload"
+# =====================================================================================
+# FAR WATCH: THE SCENE AROUND THE SHIP'S OWN SPOT ON THE HAND-BACK, AND A SAVE AND LOAD
+# AFTER IT THAT SEE NO WATCH.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-reload`, from `far-watch-step3`; design
+# `docs/dev/design-far-watch.md` 7.2 steps 5 and 6, 9.5, 17.4, 18.1 item 9). FLOWN GREEN
+# 2026-11-28 (tag `flown`): `2026-11-28_1426` PASS (216 s; DLL built from far-watch-step4
+# 7fa173907; the takeover at UT 21793.16, the settle line `verdict=Settled sit=LANDED
+# driftM=0.01 srfSpeed=0.00 maxSrfSpeed=0.18 ticks=52 ticksAfterUnpack=50`). Owner request: "make sure everything works fine when reloading
+# the scene (... at the original spot when exiting watch)".
+#
+# HOST AND GEOMETRY: FW-8's (WL-1's setup prefix on `refly-a-recorded`): the Jumping Flea
+# (pid 2905720181) PRELAUNCH on the pad, the Kerbal X ascent ghost watched from 5 s after
+# the loop relaunch, the near watch taken over at 290 km (about relaunchUt+212, computed
+# from the recordings' points). The ship is landed and not splashed, so the teardown waits
+# for a terrain hit under it and the settle check runs.
+#
+# WHAT IT PROVES:
+#   1. The stop (the `]` path; the seam's reason is SeamStop) hands back on the pad:
+#      Following -> HandoverBack -> Teardown -> Idle, the hold kept until terrain answered
+#      (`terrainWait=True`), no drone left in the flight, the ship's watch-entry camera
+#      restored onto the ship (`saved=True`).
+#   2. The ship comes through the unpack where it was: the settle line
+#      `verdict=Settled` (within 2 m of its spot at the hand-over out, never over 0.5 m/s
+#      after the unpack: 18.1 item 9, measured here for the first time on Kerbin).
+#   3. A save and load after the hand-back see no watch: the save carries no drone (no
+#      drone ids, so no strip line), the load focuses the ship and the flight-ready drone
+#      check finds none, and the far watch reads Idle.
+#
+# NOT COVERED: a landed ship on another body (the Mun hand-back of 18.1 item 9 waits for
+# step 4's other-body follow); a splashed ship (no committed host has a ghost leaving a
+# ship that floats; the no-terrain-wait rule for it is the xUnit cell
+# `FarWatchReloadTests.TeardownWaitsForTerrain_OnlyForALandedShipNotInWater`); a direct far
+# start's live-camera save (source=LiveCamera, xUnit only: the seam's direct start needs a
+# ghost already past 300 km, which this host gives only after the near watch has taken it).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-8's prefix; kept a separate lane because FW-8's load-back replaces the
+#     scene the hand-back would be read in. A merge is possible after both fly green.
+#   2 no idle waits: explicit-UT WarpToUT legs only.
+#   3 minimal dwells: the settle leg ends at relaunchUt+300, room for the stop (two-phase,
+#     the hand-back typically a few seconds) plus the 50-tick settle check; tighten it once
+#     a flight reads the Idle line's ut=.
+#   4/5 not applicable.
+#   6 fail fast: retry "none"; every step expects OK.
+#   7 tight windows: none pinned until measured.
+#   8 tier: operator until measured.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch hand-back on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km, the stop hands back to the Jumping Flea on the pad (terrain wait, no drone left, the ship's camera restored), the ship settles within 2 m and 0.5 m/s of its spot, and a save and load after the hand-back see no watch and no drone. Flown green 2026-11-28 (tag flown)."
+instanceProfile = "stock-minimal"
+tags = ["FW-9", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+180}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 290 km crossing: the takeover happens inside this leg.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # The hand-back: answers once the watch is back to Idle.
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  # 1x on the pad: the ship unpacks and the settle check reads it 50 ticks later.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+300}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "SaveGame", args = { name = "fw9-after" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fw9-after" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=[0-9a-f]{32} distToShipKm=[0-9.]+",
+  "\\[CameraFollow\\] far-watch saved the ship's camera source=WatchEntry ",
+  "\\[FarWatch\\] ship spot captured shipPid=2905720181 body=Kerbin ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch stop requested state=Following",
+  "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverBack to=Teardown reason=SeamStop ",
+  "\\[CameraFollow\\] far-watch hand-back camera restored onto the ship saved=True shipPid=2905720181",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+  "\\[CameraDrone\\] hold released after [0-9]+ ticks \\(terrainWait=True\\)",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, measurement 1 (report-only content, presence
+  # required): at the hold release, what the terrain-wait ray hit and the ship's ground facts;
+  # after the first 10 unpacked ticks, their srfSpeed / altitude / ground contact.
+  "\\[FarWatch\\] hold release ground target=ship pid=2905720181 terrainWait=True ",
+  "\\[FarWatch\\] ship unpack trace shipPid=2905720181 ticks=10 ",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, the fix (not flown yet): the hand-back keeps the
+  # Flea PRELAUNCH over its reload (stock's spawn flag) and puts the packed ship back at its rest
+  # height over the pad before the release, so stock's unpack has no gap to drop.
+  "\\[FarWatch\\] prelaunch guard armed shipPid=2905720181 ",
+  "\\[FarWatch\\] hand-back ground placement decision=(Placed|WithinTolerance) shipPid=2905720181 sit=PRELAUNCH ",
+  "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
+  # The save and load after the hand-back: the ship focused, no drone in the loaded game.
+  "(?s)savegame name=fw9-after folder=\\S+ saved=true.*?Flight ready focus: pid=2905720181 .*?\\[CameraDrone\\] loaded-game drone check drones=0 ",
+  "farwatch status state=Idle ",
+  # D: after the fw9-after load the ship stands where it stood: on the pad, PRELAUNCH.
+  "(?s)savegame name=fw9-after folder=\\S+ saved=true.*?Flight ready focus: pid=2905720181 [^\\r\\n]*sit=PRELAUNCH body=Kerbin lat=-0\\.09[0-9]* lon=-74\\.55[0-9]* ",
+  # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
+  # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "terrain under the ship never answered",
+  "ship never loaded on HandoverBack",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "timejump refused reason=backward-jump",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -1,0 +1,540 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The far-watch rules built after step 4 (design-far-watch.md 19.4): the ended ghost's
+    /// spawn takes the focus (item 17), loop copies on the W list and in the follow (items 30, 31), the
+    /// camera at the lost ship's place (7.6), the drone's attitude (6.3 step 5) and the stock
+    /// panels (12.1).
+    /// </summary>
+    public class FarWatchGapDecisionTests
+    {
+        // catches: the drone never taking the ghost's attitude (navball reads the drone), or a
+        // hidden ghost's stale transform being written as if drawn.
+        [Theory]
+        [InlineData(true, false, (int)FarWatchDroneAttitudeSource.Ghost)]
+        [InlineData(true, true, (int)FarWatchDroneAttitudeSource.Ghost)]
+        [InlineData(false, true, (int)FarWatchDroneAttitudeSource.Held)]
+        [InlineData(false, false, (int)FarWatchDroneAttitudeSource.None)]
+        public void AttitudeSource_GhostWhenDrawn_ElseHeld(bool drawn, bool before, int want)
+        {
+            Assert.Equal((FarWatchDroneAttitudeSource)want, FarWatchGapDecisions.ChooseDroneAttitudeSource(drawn, before));
+        }
+
+        // catches: an older loop copy followed on the newest copy's trajectory (item 30), or a
+        // hold between copies following the newest copy at once.
+        [Theory]
+        [InlineData(-1, 4, true, false, (int)FarWatchFollowSource.Trajectory)]
+        [InlineData(-1, -1, false, false, (int)FarWatchFollowSource.Trajectory)]
+        [InlineData(4, 4, true, false, (int)FarWatchFollowSource.Trajectory)]
+        [InlineData(3, 4, true, false, (int)FarWatchFollowSource.DrawnCopy)]
+        [InlineData(3, 4, false, false, (int)FarWatchFollowSource.HoldLast)]
+        [InlineData(-2, 4, true, false, (int)FarWatchFollowSource.HoldLast)]
+        [InlineData(-2, 4, true, true, (int)FarWatchFollowSource.HoldLast)]
+        [InlineData(3, -1, true, false, (int)FarWatchFollowSource.Trajectory)]
+        [InlineData(3, 4, false, true, (int)FarWatchFollowSource.Trajectory)]
+        [InlineData(3, 4, true, true, (int)FarWatchFollowSource.Trajectory)]
+        public void FollowSource_OlderCopyDrawn_HoldWritesNothing(long watched, long slot, bool drawn, bool ownClock, int want)
+        {
+            Assert.Equal((FarWatchFollowSource)want, FarWatchGapDecisions.ChooseFollowSource(watched, slot, drawn, ownClock));
+        }
+
+        // catches: ruling 2026-11-28 14:39Z, the watch ending with WatchExit while a copy of the
+        // mission flies far from the camera; a near copy followed by the drone instead of the near
+        // watch; or a hand-back on no reading.
+        [Theory]
+        [InlineData(false, true, true, true, 1000.0, (int)FarWatchMissionCopyStep.NotFarWatch)]
+        [InlineData(true, false, false, true, 1000.0, (int)FarWatchMissionCopyStep.NoCopyFlying)]
+        [InlineData(true, true, false, true, 1000.0, (int)FarWatchMissionCopyStep.NoCopyFlying)]
+        [InlineData(true, true, true, true, double.NaN, (int)FarWatchMissionCopyStep.NoCopyFlying)]
+        [InlineData(true, true, true, true, 249000.0, (int)FarWatchMissionCopyStep.HandBackNear)]
+        [InlineData(true, true, true, true, 251000.0, (int)FarWatchMissionCopyStep.FollowFar)]
+        [InlineData(true, true, true, false, 1000.0, (int)FarWatchMissionCopyStep.FollowFar)]
+        public void MissionCopyAfterHold_NearHandsBack_FarFollows(bool following, bool flying, bool resolved,
+            bool onShipBody, double dist, int want)
+        {
+            Assert.Equal((FarWatchMissionCopyStep)want,
+                FarWatchGapDecisions.DecideMissionCopyAfterHold(following, flying, resolved, onShipBody, dist));
+        }
+
+        [Fact]
+        public void CopyFlying_InsideTheMemberWindow()
+        {
+            Assert.True(FarWatchGapDecisions.IsCopyFlying(15.0, 10.0, 20.0));
+            Assert.True(FarWatchGapDecisions.IsCopyFlying(10.0, 10.0, 20.0));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(20.5, 10.0, 20.0));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(double.NaN, 10.0, 20.0));
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(15.0, 20.0, 20.0));
+        }
+
+        // catches: an older copy sampled twice in one frame (zero velocity) or across an
+        // origin shift its transform has not caught up with.
+        [Fact]
+        public void DrawnSample_OncePerFrame()
+        {
+            Assert.True(FarWatchGapDecisions.TakeDrawnSample(-1, 10));
+            Assert.False(FarWatchGapDecisions.TakeDrawnSample(10, 10));
+            Assert.True(FarWatchGapDecisions.TakeDrawnSample(10, 11));
+        }
+
+        [Theory]
+        [InlineData(-1, 5, 5)]
+        [InlineData(3, 5, 3)]
+        [InlineData(-2, 5, -2)]
+        [InlineData(-1, -1, -1)]
+        public void EffectiveFollowCycle_WatchedOverSlot(long watched, long slot, long want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.EffectiveFollowCycle(watched, slot));
+        }
+
+        // catches: item 31, a same-index copy change keeping the finite-difference sample that
+        // spans the jump; or a hold start / end re-seeding on its own.
+        [Theory]
+        [InlineData(long.MinValue, 3, false)]
+        [InlineData(3, 3, false)]
+        [InlineData(3, 4, true)]
+        [InlineData(3, -2, false)]
+        [InlineData(-2, 4, false)]
+        [InlineData(-1, 4, true)]
+        public void FollowCycleChanged_OnlyBetweenCopies(long prev, long now, bool want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.FollowCycleChanged(prev, now));
+        }
+
+        // catches: W in a far watch skipping a newer copy of the mission because it is far
+        // from the camera (owner ruling 2026-11-28 14:38Z), or offering an older one.
+        [Theory]
+        [InlineData(true, true, 5, 3, true)]
+        [InlineData(true, true, 3, 3, false)]
+        [InlineData(true, true, 2, 3, false)]
+        [InlineData(false, true, 5, 3, false)]
+        [InlineData(true, false, 5, 3, false)]
+        [InlineData(true, true, 5, -1, false)]
+        public void NewerMissionCopy_IsNextOnWInAFarWatch(bool following, bool resolved, long newest, long watched, bool want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.IsNewerMissionCopyForW(following, resolved, newest, watched));
+        }
+
+        // catches: item 17, the end spawn of the followed ghost ending by the watch exit's
+        // hand-back instead of the switch to the spawn; or the hold firing for another recording.
+        [Fact]
+        public void EndSpawnHold_OnlyForTheFollowedRecordingInFollowing()
+        {
+            Assert.True(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, "a", "a"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, "a", "b"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, false, "a", "a"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.HandoverBack, true, "a", "a"));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, null, null));
+            Assert.False(FarWatchGapDecisions.ShouldHoldForEndSpawn(FarWatchState.Following, true, "", ""));
+        }
+
+        // catches: todo FAR-WATCH-END-SPAWN-ORBIT-HOLD, an orbital end held body-fixed (the
+        // drone co-rotates away from the vessel spawned on its orbit and the switch falls back),
+        // or a surface end left coasting on a Kepler arc into the terrain; an unknown ending
+        // must keep the body-fixed hold.
+        [Theory]
+        [InlineData((int)TerminalState.Landed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Splashed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Orbiting, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData((int)TerminalState.SubOrbital, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData((int)TerminalState.Docked, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData(-1, (int)FarWatchEndSpawnHold.BodyFixed)]
+        public void EndSpawnHold_BodyFixedOnTheSurface_ElseInertial(int terminal, int want)
+        {
+            TerminalState? t = terminal < 0 ? (TerminalState?)null : (TerminalState)terminal;
+            Assert.Equal((FarWatchEndSpawnHold)want, FarWatchGapDecisions.ChooseEndSpawnHold(t));
+        }
+
+        // catches: the hold line FW-16 pins losing a field, or printing the mode in another form.
+        [Fact]
+        public void EndSpawnHoldLine_NamesModeTerminalRecordingAndBody()
+        {
+            Assert.Equal("end spawn pending: drone hold=Inertial terminal=Orbiting rec=#3 id=rec_a body=Kerbin",
+                FarWatchGapDecisions.FormatEndSpawnHoldLine(FarWatchEndSpawnHold.Inertial, TerminalState.Orbiting,
+                    3, "rec_a", "Kerbin"));
+            Assert.Equal("end spawn pending: drone hold=BodyFixed terminal=none rec=#0 id=(null) body=(none)",
+                FarWatchGapDecisions.FormatEndSpawnHoldLine(FarWatchEndSpawnHold.BodyFixed, null, 0, null, null));
+        }
+
+        // catches: FW-15, the follow resolving a target past the recording's end (the positioner's
+        // after-end clamp to the last flat point, 1,638 km from where the ghost ended), or a hold
+        // taken while the clock is still inside the recording (its last instant included).
+        [Theory]
+        [InlineData(2348.60, 100.0, 2348.55, true)]
+        [InlineData(2348.55, 100.0, 2348.55, false)]
+        [InlineData(2000.00, 100.0, 2348.55, false)]
+        [InlineData(50.00, 100.0, 2348.55, false)]
+        [InlineData(2400.00, 0.0, 0.0, false)]
+        [InlineData(double.NaN, 100.0, 2348.55, false)]
+        [InlineData(2400.00, 100.0, double.NaN, false)]
+        public void PastRecordingEnd_OnlyAfterTheLastAuthoredUT(double playbackUT, double startUT, double endUT, bool want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, startUT, endUT));
+        }
+
+        // catches: a destroyed or landed end held on the ghost's last Kepler arc (the drone falls
+        // into the terrain), or an orbiting end held body-fixed (a past-end tick before the end-spawn
+        // switch would overwrite the orbit the end-spawn hold keeps): the two holds must agree on
+        // every spawnable ending.
+        [Theory]
+        [InlineData(null, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Orbiting, (int)FarWatchEndSpawnHold.Inertial)]
+        [InlineData((int)TerminalState.Landed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Splashed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Destroyed, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.SubOrbital, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Recovered, (int)FarWatchEndSpawnHold.BodyFixed)]
+        [InlineData((int)TerminalState.Docked, (int)FarWatchEndSpawnHold.BodyFixed)]
+        public void PastEndHold_InertialOnlyForAnOrbit(int? terminal, int want)
+        {
+            TerminalState? t = terminal.HasValue ? (TerminalState?)terminal.Value : null;
+            Assert.Equal((FarWatchEndSpawnHold)want, FarWatchGapDecisions.ChoosePastEndHold(t));
+            if (t.HasValue && GhostPlaybackLogic.IsSpawnableTerminal(t.Value))
+                Assert.Equal(FarWatchGapDecisions.ChooseEndSpawnHold(t), FarWatchGapDecisions.ChoosePastEndHold(t));
+        }
+
+        // catches: the past-end line FW-15 pins losing a field, or printing in another form.
+        [Fact]
+        public void PastEndHoldLine_NamesModeTerminalRecordingClockAndBody()
+        {
+            Assert.Equal("follow past the recording end: drone hold=BodyFixed terminal=Destroyed rec=#8 id=rec_b playbackUT=2348.60 endUT=2348.55 body=Kerbin",
+                FarWatchGapDecisions.FormatPastEndHoldLine(FarWatchEndSpawnHold.BodyFixed, TerminalState.Destroyed,
+                    8, "rec_b", 2348.6, 2348.55, "Kerbin"));
+            Assert.Equal("follow past the recording end: drone hold=Inertial terminal=none rec=#0 id=(null) playbackUT=1.00 endUT=0.50 body=(none)",
+                FarWatchGapDecisions.FormatPastEndHoldLine(FarWatchEndSpawnHold.Inertial, null, 0, null, 1.0, 0.5, null));
+        }
+
+        // catches: item 17, a pending end spawn that names no vessel keeping the watch (no
+        // hand-back), or a switch to a pid that resolves to nothing.
+        [Theory]
+        [InlineData(false, 7u, true, (int)FarWatchEndSpawnStep.NotPending)]
+        [InlineData(false, 0u, false, (int)FarWatchEndSpawnStep.NotPending)]
+        [InlineData(true, 7u, true, (int)FarWatchEndSpawnStep.SwitchToSpawned)]
+        [InlineData(true, 7u, false, (int)FarWatchEndSpawnStep.HandBackNoVessel)]
+        [InlineData(true, 0u, true, (int)FarWatchEndSpawnStep.HandBackNoVessel)]
+        [InlineData(true, 0u, false, (int)FarWatchEndSpawnStep.HandBackNoVessel)]
+        public void EndSpawn_SwitchesToTheSpawn_ElseHandsBack(bool pending, uint pid, bool found, int want)
+        {
+            Assert.Equal((FarWatchEndSpawnStep)want, FarWatchGapDecisions.DecideEndSpawnStep(pending, pid, found));
+        }
+
+        // catches: item 17, the drone-to-spawn switch running past a Re-Fly refusal or a
+        // pending merge, or a gate reason lost from the log.
+        [Theory]
+        [InlineData(false, null, false, false, false, false, null)]
+        [InlineData(true, "notSessionVessel", false, false, false, false, "refly-notSessionVessel")]
+        [InlineData(true, null, false, false, false, false, "refly-refused")]
+        [InlineData(false, null, true, false, false, false, "merge-dialog-pending")]
+        [InlineData(false, null, false, true, false, false, "pending-tree")]
+        [InlineData(false, null, false, false, true, false, "pending-dock-merge")]
+        [InlineData(false, null, false, false, false, true, "restoring-active-tree")]
+        [InlineData(true, "targetUnknown", true, true, true, true, "refly-targetUnknown")]
+        public void EndSpawnSwitchBlock_NamesTheFirstGate(bool refly, string reason, bool dialog, bool pending,
+            bool dock, bool restoring, string want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.DescribeEndSpawnSwitchBlock(refly, reason, dialog, pending, dock, restoring));
+        }
+
+        // catches: item 17, a switch to an unloaded or unsettled vessel (a far switch), a wait
+        // that never ends, or a refused or gone vessel switched to anyway.
+        [Theory]
+        [InlineData(false, false, null, 0, 1, (int)FarWatchEndSpawnSwitchStep.FallBackToShip)]
+        [InlineData(true, true, "pending-tree", 5, 5, (int)FarWatchEndSpawnSwitchStep.FallBackToShip)]
+        [InlineData(true, false, null, 0, 10, (int)FarWatchEndSpawnSwitchStep.Wait)]
+        [InlineData(true, false, null, 0, 300, (int)FarWatchEndSpawnSwitchStep.Wait)]
+        [InlineData(true, false, null, 0, 301, (int)FarWatchEndSpawnSwitchStep.FallBackToShip)]
+        [InlineData(true, true, null, 2, 2, (int)FarWatchEndSpawnSwitchStep.Wait)]
+        [InlineData(true, true, null, 3, 3, (int)FarWatchEndSpawnSwitchStep.Switch)]
+        [InlineData(true, true, null, 3, 900, (int)FarWatchEndSpawnSwitchStep.Switch)]
+        public void EndSpawnSwitchStep_WaitsForLoad_SwitchesOrFallsBack(bool alive, bool loaded, string block,
+            int loadedFrames, int frames, int want)
+        {
+            Assert.Equal((FarWatchEndSpawnSwitchStep)want, FarWatchGapDecisions.DecideEndSpawnSwitchStep(alive, loaded,
+                block, loadedFrames, frames, FarWatchController.ShipLoadedSettleFrames, FarWatchController.ShipLoadMaxFrames));
+        }
+
+        [Theory]
+        [InlineData(false, false, null, "vessel-gone")]
+        [InlineData(true, true, "refly-notSessionVessel", "refly-notSessionVessel")]
+        [InlineData(true, false, null, "never-loaded")]
+        public void EndSpawnSwitchFallbackReason_NamesWhy(bool alive, bool loaded, string block, string want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.EndSpawnSwitchFallbackReason(alive, loaded, block));
+        }
+
+        // catches: 7.6, the camera staying on the far ghost after the ship is lost, or moving
+        // in a state where the drone is not the active vessel.
+        [Fact]
+        public void ShipLastPlace_OnlyAbortedWithTheDroneActive()
+        {
+            Assert.True(FarWatchGapDecisions.ShouldPlaceCameraAtShipLastPlace(FarWatchState.Aborted, true, true, true));
+            Assert.False(FarWatchGapDecisions.ShouldPlaceCameraAtShipLastPlace(FarWatchState.Aborted, false, true, true));
+            Assert.False(FarWatchGapDecisions.ShouldPlaceCameraAtShipLastPlace(FarWatchState.Teardown, true, true, true));
+            Assert.False(FarWatchGapDecisions.ShouldPlaceCameraAtShipLastPlace(FarWatchState.Aborted, true, false, true));
+            Assert.False(FarWatchGapDecisions.ShouldPlaceCameraAtShipLastPlace(FarWatchState.Aborted, true, true, false));
+        }
+
+        // catches: 12.1, an alarm on the drone surviving the watch, or another vessel's alarm deleted.
+        [Fact]
+        public void DroneAlarms_SelectsOnlyTheDronesPid()
+        {
+            var pairs = new List<KeyValuePair<uint, uint>>
+            {
+                new KeyValuePair<uint, uint>(1, 42),
+                new KeyValuePair<uint, uint>(2, 7),
+                new KeyValuePair<uint, uint>(3, 42),
+                new KeyValuePair<uint, uint>(4, 0),
+            };
+            Assert.Equal(new List<uint> { 1, 3 }, FarWatchGapDecisions.SelectDroneAlarmIds(pairs, 42));
+            Assert.Empty(FarWatchGapDecisions.SelectDroneAlarmIds(pairs, 0));
+            Assert.Empty(FarWatchGapDecisions.SelectDroneAlarmIds(null, 42));
+        }
+
+        // catches: a staging stack the player had hidden shown by the watch's teardown.
+        [Theory]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void StageStack_RestoredOnlyWhenTheWatchHidItFromShown(bool hidden, bool before, bool want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.ShouldRestoreStageStack(hidden, before));
+        }
+
+        [Fact]
+        public void SourceLines_AreInvariant()
+        {
+            Assert.Equal("drone attitude source None -> Ghost rec=#3 cycle=-1",
+                FarWatchGapDecisions.FormatAttitudeSourceLine(FarWatchDroneAttitudeSource.None,
+                    FarWatchDroneAttitudeSource.Ghost, 3, -1));
+            Assert.Equal("follow source Trajectory -> DrawnCopy rec=#2 watchedCycle=3 slotCycle=4",
+                FarWatchGapDecisions.FormatFollowSourceLine(FarWatchFollowSource.Trajectory,
+                    FarWatchFollowSource.DrawnCopy, 2, 3, 4));
+        }
+    }
+
+    /// <summary>Source gates for the post-step-4 wiring no headless cell can reach.</summary>
+    public class FarWatchGapWiringGateTests
+    {
+        private static string Read(string rel)
+        {
+            string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek"));
+            return File.ReadAllText(Path.Combine(root, rel));
+        }
+
+        private static string Body(string src, string signature)
+        {
+            int start = src.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, "missing " + signature);
+            int open = src.IndexOf('{', start);
+            int depth = 0;
+            for (int i = open; i < src.Length; i++)
+            {
+                if (src[i] == '{') depth++;
+                else if (src[i] == '}' && --depth == 0)
+                    return src.Substring(open, i - open + 1);
+            }
+            throw new InvalidOperationException("unbalanced " + signature);
+        }
+
+        // catches: 6.3 step 5 regressing to position-only writes, or the attitude written after
+        // the orbit update (the orbit driver places the vessel by its rotated CoM).
+        [Fact]
+        public void WriteState_SetsTheAttitudeBeforeTheOrbit()
+        {
+            string body = Body(Read("Controllers/CameraDrone.cs"), "internal static bool WriteState(");
+            int rot = body.IndexOf("drone.SetRotation(worldRotation.Value)", StringComparison.Ordinal);
+            int orbit = body.IndexOf("UpdateFromStateVectors", StringComparison.Ordinal);
+            Assert.True(rot >= 0 && orbit > rot);
+            string follow = Body(Read("Controllers/FarWatchController.cs"), "private void TickFollow()");
+            Assert.Contains("ChooseDroneAttitude(ghostDrawn, ghostRotation, index, followCycle)", follow);
+            Assert.Contains("WriteState(drone, body, world, vObt, recordingBody, attitude)", follow);
+        }
+
+        // catches: items 30 / 31, the follow reading only the slot's trajectory again.
+        [Fact]
+        public void TickFollow_ResolvesTheWatchedCopy()
+        {
+            string follow = Body(Read("Controllers/FarWatchController.cs"), "private void TickFollow()");
+            Assert.Contains("TryResolveFollowTarget(index, rec, playbackUT", follow);
+            Assert.DoesNotContain("TryResolvePlaybackWorldPosition", follow);
+        }
+
+        // catches: the end-spawn hold going back to an unconditional body-fixed hold point, or the
+        // inertial branch writing a position (any write replaces the ghost's orbit the drone coasts on).
+        [Fact]
+        public void TryHoldForEndSpawn_ChoosesTheHold_AndSetsTheHoldPointOnlyForBodyFixed()
+        {
+            string hold = Body(Read("Controllers/FarWatchController.Gaps.cs"), "internal bool TryHoldForEndSpawn()");
+            int choose = hold.IndexOf("FarWatchGapDecisions.ChooseEndSpawnHold(", StringComparison.Ordinal);
+            int bodyFixed = hold.IndexOf("if (hold == FarWatchEndSpawnHold.BodyFixed)", StringComparison.Ordinal);
+            int set = hold.IndexOf("SetHoldPoint(", StringComparison.Ordinal);
+            int inertial = hold.IndexOf("else", bodyFixed, StringComparison.Ordinal);
+            Assert.True(choose >= 0 && choose < bodyFixed && bodyFixed < set && set < inertial,
+                "the hold choice must gate the body-fixed hold point");
+            Assert.Equal(set, hold.LastIndexOf("SetHoldPoint(", StringComparison.Ordinal));
+            Assert.DoesNotContain("WriteState(", hold);
+            Assert.DoesNotContain("WriteHoldPoint(", hold);
+            Assert.Contains("FormatEndSpawnHoldLine(", hold);
+        }
+
+        // catches: FW-15, the trajectory follow resolving past the recording's end again (the check
+        // moved after the resolve, or onto another source), the past-end hold choosing its own
+        // mode or writing a follow state, or the release not restarting the velocity sample.
+        [Fact]
+        public void FollowResolve_HoldsPastTheRecordingEnd_BeforeTheTrajectoryResolve()
+        {
+            string src = Read("Controllers/FarWatchController.Gaps.cs");
+            string resolve = Body(src, "private bool TryResolveFollowTarget(");
+            int past = resolve.IndexOf("src == FarWatchFollowSource.Trajectory", StringComparison.Ordinal);
+            int isPast = resolve.IndexOf("FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, rec.EndUT)", StringComparison.Ordinal);
+            int hold = resolve.IndexOf("HoldPastRecordingEnd(index, rec, playbackUT);", StringComparison.Ordinal);
+            int release = resolve.IndexOf("ReleasePastEndHold(index, rec, playbackUT);", StringComparison.Ordinal);
+            int trajectory = resolve.IndexOf("TryResolvePlaybackWorldPosition(", StringComparison.Ordinal);
+            Assert.True(past >= 0 && past < isPast && isPast < hold && hold < release && release < trajectory,
+                "the past-end hold must gate the trajectory resolve");
+            string holdBody = Body(src, "private void HoldPastRecordingEnd(");
+            Assert.Contains("FarWatchGapDecisions.ChoosePastEndHold(terminal)", holdBody);
+            Assert.Contains("FormatPastEndHoldLine(", holdBody);
+            Assert.DoesNotContain("WriteState(", holdBody);
+            string releaseBody = Body(src, "private void ReleasePastEndHold(");
+            Assert.Contains("followSampled = false;", releaseBody);
+            Assert.Contains("followJumpPending = true;", releaseBody);
+            Assert.Contains("pastEndHeldRecordingId = null;", releaseBody);
+            string reset = Body(Read("Controllers/FarWatchController.cs"), "private void ResetPerWatchState()");
+            Assert.Contains("pastEndHeldRecordingId = null;", reset);
+        }
+
+        // catches: item 17 (owner ruling 2026-11-28 17:38Z), the end-spawn watch exit handing
+        // back before the spawn is known; the end going through a hand-back to the ship (or a
+        // far Switch-To replay) instead of the drone-to-spawn switch; the switch skipping its
+        // gates; the ship camera restored onto the wrong vessel; the ship's settle armed for a
+        // ship left on rails; a failed spawn leaving the watch held; or an arm site lost.
+        [Fact]
+        public void EndSpawn_HoldsTheExit_AndSwitchesFromTheDroneToTheSpawn()
+        {
+            string flight = Read("Controllers/ParsekFlight.cs");
+            string exit = Body(flight, "internal void EndFarWatchOnWatchExit()");
+            Assert.True(exit.IndexOf("TryHoldForEndSpawn", StringComparison.Ordinal)
+                < exit.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
+            string act = Body(flight, "internal void DeferredActivateVesselFromPolicy(uint vesselPid)");
+            int end = act.IndexOf("TryEndBySwitchToSpawned(vesselPid)", StringComparison.Ordinal);
+            Assert.True(end >= 0 && end < act.IndexOf("StartCoroutine", StringComparison.Ordinal));
+            Assert.DoesNotContain("ReplayOwnedVesselSwitch", act);
+            string gate = Body(flight, "internal string DescribeEndSpawnSwitchBlockForFarWatch(uint targetPid)");
+            Assert.Contains("ReFlySwitchGate.IsRefused(", gate);
+            Assert.Contains("ParsekScenario.MergeDialogPending", gate);
+            Assert.Contains("PendingTreeSlot.HasPendingTree", gate);
+
+            string gaps = Read("Controllers/FarWatchController.Gaps.cs");
+            string sw = Body(gaps, "internal bool TryEndBySwitchToSpawned(uint pid)");
+            Assert.DoesNotContain("RequestEndThenSwitch", sw);
+            int block = sw.IndexOf("DescribeEndSpawnSwitchBlockForFarWatch(pid)", StringComparison.Ordinal);
+            int arm = sw.IndexOf("endSpawnTarget = v;", StringComparison.Ordinal);
+            Assert.True(block >= 0 && block < arm);
+            Assert.True(arm < sw.IndexOf("RequestEnd(FarWatchEndReason.EndSpawnSwitch)", StringComparison.Ordinal));
+            string upd = Body(gaps, "private void UpdateEndSpawnSwitch()");
+            int force = upd.IndexOf("ForceSwitch(v, \"spawned\")", StringComparison.Ordinal);
+            Assert.True(force >= 0 && force < upd.IndexOf("DestroyDrone(\"end-spawn-switch\")", StringComparison.Ordinal));
+            Assert.Contains("host.VoidShipRunManifestForEndSpawnSwitch(", upd);
+            Assert.DoesNotContain("RestoreShipCamera", upd);
+            Assert.True(upd.IndexOf("endReason = FarWatchEndReason.WatchExit;", StringComparison.Ordinal)
+                < upd.IndexOf("PlaceBesideShip(CameraDrone.HandbackOffsetMeters)", StringComparison.Ordinal));
+            string tick = Body(gaps, "private void TickEndSpawnPending()");
+            Assert.Contains("endSpawnPending = false;", tick);
+            Assert.Contains("RequestEnd(FarWatchEndReason.WatchExit)", tick);
+
+            string main = Read("Controllers/FarWatchController.cs");
+            Assert.Contains("TickEndSpawnPending();", main);
+            string back = Body(main, "private void BeginHandoverBack()");
+            Assert.True(back.IndexOf("if (endSpawnTarget != null)", StringComparison.Ordinal)
+                < back.IndexOf("PlaceBesideShip(", StringComparison.Ordinal));
+            string hb = Body(main, "private void UpdateHandoverBack()");
+            Assert.True(hb.IndexOf("UpdateEndSpawnSwitch();", StringComparison.Ordinal)
+                < hb.IndexOf("RestoreShipCamera();", StringComparison.Ordinal));
+            string finish = Body(main, "private void FinishTeardown()");
+            Assert.Contains("if (!endSpawnSwitched)", finish);
+            Assert.Contains("Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;", Body(main, "private void TickTeardown()"));
+
+            string policy = Read("Controllers/ParsekPlaybackPolicy.cs");
+            int arm1 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);", StringComparison.Ordinal);
+            Assert.True(arm1 >= 0 && policy.IndexOf("host.ExitWatchModeFromPolicy();", arm1, StringComparison.Ordinal) > arm1);
+            int arm2 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", StringComparison.Ordinal);
+            Assert.True(arm2 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"already-spawned-or-no-snapshot\")", arm2, StringComparison.Ordinal) > arm2);
+            int arm3 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", arm2 + 1, StringComparison.Ordinal);
+            Assert.True(arm3 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"deferred-spawn\")", arm3, StringComparison.Ordinal) > arm3);
+        }
+
+        // catches: item 30, W in a far watch never offering the newer copy.
+        [Fact]
+        public void Cycle_TriesTheNewerMissionCopyFirst()
+        {
+            string body = Body(Read("Controllers/WatchModeController.cs"), "internal void CycleToNextWatchable()");
+            Assert.True(body.IndexOf("TryCycleToNewerMissionCopyInFarWatch()", StringComparison.Ordinal)
+                < body.IndexOf("ResolveCycleTarget(", StringComparison.Ordinal));
+        }
+
+        // catches: FAR-WATCH-W-KEY-DECISION, W during a far watch bypassing the buttons' decision.
+        [Fact]
+        public void WKey_InAFarWatch_GoesThroughTheRouter()
+        {
+            string body = Body(Read("Controllers/WatchModeController.cs"), "internal void CycleToNextWatchable()");
+            int router = body.IndexOf("host.EnterWatchMode(resolution.NextIndex);", StringComparison.Ordinal);
+            int local = body.LastIndexOf("EnterWatchMode(resolution.NextIndex);", StringComparison.Ordinal);
+            Assert.True(router >= 0 && local > router);
+            Assert.Contains("host.IsFarWatchRunningForWatch", body);
+        }
+
+        // catches: FAR-WATCH-OVERLAP-PRIMARY-CLOCK, the far watch clock read from the slot copy
+        // while an older copy of a per-recording overlap loop is watched.
+        [Fact]
+        public void FarWatchClock_ReadsTheWatchedCopy()
+        {
+            string body = Body(Read("Controllers/ParsekFlight.cs"),
+                "internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)");
+            Assert.True(body.IndexOf("FindWatchedOverlapCopyForFarWatch(index)", StringComparison.Ordinal)
+                < body.IndexOf("engine.ghostStates.TryGetValue(index, out state)", StringComparison.Ordinal));
+        }
+
+        // catches: FAR-WATCH-LOOP-NEWEST-COPY, the root-not-spawned hold end never reaching the far watch.
+        [Fact]
+        public void MissionCopyNotDrawn_ReachesTheFarWatch()
+        {
+            string src = Read("Controllers/WatchModeController.cs");
+            int line = src.IndexOf("not spawned yet", StringComparison.Ordinal);
+            int notify = src.IndexOf("host.NotifyFarWatchMissionCopyNotDrawn(rootIndex);", StringComparison.Ordinal);
+            Assert.True(line >= 0 && notify > line);
+            string exit = Body(Read("Controllers/ParsekFlight.cs"), "internal void EndFarWatchOnWatchExit()");
+            Assert.True(exit.IndexOf("ConsumeWatchExitKeep()", StringComparison.Ordinal)
+                < exit.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
+        }
+
+        // catches: 12.1, the staging stack left hidden on an end path; every path that removes
+        // the far-watch input lock restores it, and the drone's alarms die with the drone.
+        [Fact]
+        public void StockPanels_RestoreWithTheInputLock()
+        {
+            string src = Read("Controllers/FarWatchController.cs");
+            Assert.Contains("HideStageStack();", Body(src, "private void SetInputLock()"));
+            string remove = Body(src, "private void RemoveInputLock()");
+            Assert.True(remove.IndexOf("RestoreStageStack(", StringComparison.Ordinal)
+                < remove.IndexOf("if (!inputLockSet) return;", StringComparison.Ordinal));
+            Assert.Contains("DeleteDroneAlarms(d.persistentId, reason);", Body(src, "private void DestroyDrone(string reason)"));
+            Assert.Contains("DeleteDroneAlarms(CameraDroneIdentity.DronePid, \"scene-exit\");", Body(src, "internal void OnSceneExit()"));
+        }
+
+        // catches: 7.6, the ship's place read after the ship reference is dropped.
+        [Fact]
+        public void ShipLost_CapturesTheLastPlaceFirst()
+        {
+            string body = Body(Read("Controllers/FarWatchController.cs"), "internal void OnVesselWillDestroy(Vessel v)");
+            Assert.True(body.IndexOf("CaptureShipLastPlace(v);", StringComparison.Ordinal)
+                < body.IndexOf("ship = null;", StringComparison.Ordinal));
+            Assert.Contains("shipLastPlacePending = shipLostScreenPending;", body);
+        }
+    }
+}

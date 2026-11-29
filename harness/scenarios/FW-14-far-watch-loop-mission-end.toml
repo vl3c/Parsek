@@ -1,0 +1,209 @@
+schema = 1
+id = "FW-14-far-watch-loop-mission-end"
+# =====================================================================================
+# FAR WATCH: A LOOPED MISSION'S WATCHED GHOST ENDS DURING A FAR WATCH. THE CAMERA STAYS ON
+# IT TO ITS END, HOLDS AT THE EXPLOSION, AND THEN DOES WHAT THE CODE DOES TODAY.
+#
+# AUTHORED 2026-11-28 (branch `far-watch-lanes`, design `docs/dev/design-far-watch.md`
+# 13 #28 / 13 loop rulings / 16.2 / 17.4). FLOWN GREEN 2026-11-28 (tag `flown`):
+# `2026-11-28_2223` PASS (batch 6, 294 s, stock-minimal, DLL built from far-watch-step4
+# 445c9c6cb; no failing rows), its third flight. After the same 2107.9 s unload as the red
+# `2026-11-28_1902` the hold release hit the pad itself (`hold release ground ...
+# collider='Launch Pad' layer=15 hitDistM=21.469 colliderChanges=0 ... sit=PRELAUNCH ...
+# vesselPqs=2/10 bodyPqs=2/10 awayS=2108.4 unloadedS=2107.9 loadedS=0.4 unloads=1`), the
+# unpack trace peaked at tick 1 (`peakSrfSpeed=0.005 firstContactTick=1`) and the ship
+# settled (`verdict=Settled ... sit=PRELAUNCH driftM=0.00 ... maxSrfSpeed=0.00`). Earlier
+# flights: `2026-11-28_1736` red (the camera died with the hold anchor, fixed) and
+# `2026-11-28_1902` red on the settle bounce alone (`sit=LANDED ... maxSrfSpeed=0.54`, not
+# reproduced since; todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, open, low). Until it flew: every
+# token below is read from the code, none from a flight.
+#
+# HOST AND GEOMETRY: FW-9's prefix on `refly-a-recorded` (FW-13's header). The far watch
+# follows the pod tip 8da7c2c2 (mission UT [191.04, 2348.55], Destroyed) from the takeover
+# at relaunchUt+212. Computed from its predicted segments: it enters the atmosphere at
+# mission UT 2186.6 (relaunchUt+2153.7) and hits the ground at 2348.55 (relaunchUt+2315.6),
+# about 1,400 km from the pad, so it never comes within 250 km of the ship. The loop runs
+# one copy per Kerbin day (21549.4 s: the faithful launch period quantizes the cadence,
+# MissionLoopUnitBuilder step 7c), so no other copy flies while this one ends and the
+# next launch is about 19,200 s after the end.
+#
+# THE OWNER'S RULING (2026-11-28 14:39Z, design 13): the camera stays on the watched ghost
+# for its whole flight; it moves only when that ghost's flight ends and the ghost is gone,
+# and then to the newest copy of the same mission (near watch if that copy is within 250 km
+# of the ship, else the far watch follows it).
+#
+# WHAT THE CODE DOES TODAY (read, not flown; reported, not changed):
+#   - The end of a looped mission member that is Destroyed fires the explosion hold
+#     (`camera holding at explosion for #N`, OverlapExplosionHoldSeconds = 3 s).
+#   - When the hold ends, `TryResolveOverlapRetarget` asks for the unit's through-line
+#     root (the core stage 32ca5546). A root copy that is drawn now gets the watch
+#     (`restarted mission watch on through-line root`) and the far watch re-keys; with
+#     none, it logs `not spawned yet` (then a dash and `waiting for next spawn`), and three frames later the
+#     no-target net exits watch mode, which ends the far watch with reason WatchExit and
+#     hands back to the ship.
+#   On this host no copy of the mission is flying when the pod ends, so the predicted path
+#   is the second one: `not spawned yet`, then the hand-back with reason WatchExit. That is
+#   where the code and the ruling part: the ruling's "newest copy" does not exist here, and
+#   the code ends the watch instead of waiting for the next launch. The contracts pin the
+#   predicted path; the other branch (a root copy drawn) reds them with its own line.
+#
+# WHAT IT PROVES:
+#   1. The camera stays on the watched ghost through a 100x leg and the descent: no
+#      re-key, no watch exit before the end, ghostDevM under 10 km over the watch (FW-10's
+#      header gives the computed bound). Since the owner ruling of 2026-11-29 12:06Z ("the
+#      currently watched ghost should not disappear when increasing time warp") the watched
+#      ghost stays drawn above 50x (`warp hide: watched ghost stays drawn ... reason=Watched`)
+#      and the 100x stretch is sampled too (`ghost deviation above the ghost-hide rate`).
+#      Batch 7 (187efa68c) showed the hide: `warpHidden=0` -> `8` past 50x with the pod among
+#      them, ghostDevSamples frozen at 2951, and the drone's per-tick `maxDevM` 0.0 -> 279.6 m
+#      over 10 s at 100x (the chord follow velocity, now the arc fit). NOT FLOWN with this
+#      shape: re-fly owed.
+#   2. The explosion hold at the end, then the code's own end behaviour above, ending in a
+#      clean hand-back (no InvalidState, no drone left) and the ship settled on the pad.
+#
+# NOT COVERED: ruling 1 and the overlap half of ruling 2 (a copy launched DURING a far
+# watch, or a newest copy still flying when the watched one ends): no committed fixture
+# loops a mission whose span exceeds its period. The wrap itself (the next launch, about
+# 19,200 s after the end) is not flown: no watch is left to observe it.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-9's prefix verbatim.
+#   2 no idle waits: explicit-UT WarpToUT legs.
+#   3 minimal dwells: the last 1x leg is 20 s past the leg that crosses the end (the 3 s
+#     hold, three frames, the hand-back on the pad and its terrain wait).
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: none pinned.
+#   8 tier: operator until measured. Estimated wall about 10 min (FW-9's prefix about 5,
+#     about 1,740 s of game time at 100x, about 160 s at the ghost's in-atmosphere limit,
+#     the hand-back).
+#   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2223`, 294 s).
+# =====================================================================================
+tier = "operator"
+description = "Far watch to the end of a looped mission on FW-9's host refly-a-recorded: after the 290 km takeover the drone follows the Kerbal X pod tip through a 100x leg and its descent, stays within 10 km of it, holds at its explosion 1,400 km from the pad, and then, with no copy of the mission flying, the code's no-target exit ends the watch with reason WatchExit and hands back to the Jumping Flea. Flights 2026-11-28_1736 red (the camera died with the hold anchor; fixed) and 2026-11-28_1902 red on the ship settle bounce alone (maxSrfSpeed 0.54; not reproduced in batch 6). LIVE-PROVEN 2026-11-28 (2026-11-28_2223)."
+instanceProfile = "stock-minimal"
+tags = ["FW-14", "far-watch", "loop-playback", "watch-mode", "warp", "kerbin", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+180}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 290 km crossing: the takeover happens inside this leg (measured
+  # 2026-11-28 by FW-8 / FW-9 at UT 21793.15, about relaunchUt+212).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # The coast at 100x (the ghost far above 120 km), to before the atmosphere entry.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2000}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  # The descent under the ghost's own limit, across the impact at relaunchUt+2315.6.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2340}" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+2360}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f distToShipKm=[0-9.]+",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch status state=Following ",
+  # 100x reached during the watch, read at the ghost.
+  # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
+  # what stock would have allowed there is report-only (stockAtSource=).
+  "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch keeps stock on the rails
+  # ladder while it owns the warp (stock's automatic LOW switch read the drone in an atmosphere).
+  "\\[FarWatchWarp\\] far watch warp mode: drone situation=\\S+ stockMode=HIGH rails=allowed step=(Rails|RestoreRails) ",
+  # The camera stays on the pod to its end: the explosion hold, then today's end path.
+  # The far watch's decision after the hold (design 13 #31, branch far-watch-gaps): no copy
+  # of the mission flies yet on this host (one Kerbin day between launches), so it hands back.
+  "(?s)camera holding at explosion for #[0-9]+.*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  # The hold anchor is destroyed only after the camera left it for the drone (flight
+  # 2026-11-28_1736 lost the camera here: the anchor went with the camera under it; fixed on
+  # branch far-watch-fix2; live-proven by 2026-11-28_1902).
+  "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekOverlapCameraAnchor' target=ActiveVessel watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # Owner ruling 2026-11-29 12:06Z ("the currently watched ghost should not disappear when
+  # increasing time warp"): above the 50x ghost-hide rate the engine keeps the watched ghost
+  # drawn, and the drone's deviation from it is sampled there too, under the same 10 km bound.
+  "\\[Engine\\] warp hide: watched ghost stays drawn #[0-9]+ watched=#[0-9]+ reason=Watched warp=[0-9.]+x",
+  "\\[FarWatch\\] ghost deviation above the ghost-hide rate \\(>50x\\) samples=[1-9][0-9]* maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, measurement 1 (report-only content, presence
+  # required): at the hold release, what the terrain-wait ray hit and the ship's ground facts;
+  # after the first 10 unpacked ticks, their srfSpeed / altitude / ground contact.
+  "\\[FarWatch\\] hold release ground target=ship pid=2905720181 terrainWait=True ",
+  "\\[FarWatch\\] ship unpack trace shipPid=2905720181 ticks=10 ",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, the fix (not flown yet): the hand-back keeps the
+  # Flea PRELAUNCH over its reload (stock's spawn flag) and puts the packed ship back at its rest
+  # height over the pad before the release, so stock's unpack has no gap to drop.
+  "\\[FarWatch\\] prelaunch guard armed shipPid=2905720181 ",
+  "\\[FarWatch\\] hand-back ground placement decision=(Placed|WithinTolerance) shipPid=2905720181 sit=PRELAUNCH ",
+  # 2026-11-28_1902 (DLL from 345d75dd7) failed this line alone: verdict=Moved driftM=0.08
+  # maxSrfSpeed=0.54 after the Flea sat unloaded about 2107 s (FW-9 read 0.18). Open as todo
+  # FAR-WATCH-HANDBACK-UNPACK-BOUNCE; the 0.5 m/s bound and this line stay as they are.
+  # Batch 6 `2026-11-28_2223` (DLL 445c9c6cb) after the same 2107.9 s unload: verdict=Settled
+  # sit=PRELAUNCH driftM=0.00 maxSrfSpeed=0.00, the release on collider='Launch Pad'.
+  "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2905720181 ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  # Owner ruling 2026-11-29 12:06Z: the watched ghost is never hidden at high warp (no
+  # deviation sample above 50x would mean it was), and the drone's per-tick follow error stays
+  # under 10 km at any rate (the arc-fit follow velocity).
+  "ghost deviation above the ghost-hide rate \\(>50x\\) samples=0 ",
+  "\\[CameraDrone\\] ticks=[0-9]+ .*maxDevM=[0-9]{5,}",
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  # Ruling 2: nothing moves the camera off the pod before its end.
+  "follow re-keyed to the watched recording",
+  "follow watch lost its watch-mode target",
+  "far watch follows the mission's newest copy",
+  "reason=GhostNearShip",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+  "FlightCamera.fetch is null during far watch",
+  "stillUnder=True",
+  "ForceSetActiveVessel threw",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

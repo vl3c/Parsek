@@ -6,7 +6,8 @@ Parsek lets you record missions, commit them to the timeline, and rewind to an e
 
 | Key | Action |
 |-----|--------|
-| **[** or **]** | Exit watch mode (return to active vessel) |
+| **[** or **]** | Stop watching: the camera returns to your vessel, from any distance |
+| **W** | While watching, step to the next flying ghost near the camera |
 | **V** | Toggle watch camera between Free Orbit and Horizon-Locked (watch mode only) |
 | **Ctrl+Shift+T** | Open the in-game Test Runner (any scene) |
 
@@ -129,7 +130,7 @@ In Career games, hovering **Contracts** or **Strategies** also counts your slots
 
 Each entry row shows UT, a description, and (for `RecordingStart` entries) the following buttons:
 
-- **W** - watch button in flight. Enabled only when the recording currently has an active same-body ghost within the watch cutoff; otherwise shown grayed out. A watched row shows **W\***.
+- **W** - watch button in flight. Enabled when the recording has a flying ghost you can watch: on your vessel's planet within 300 km, or farther away or at another planet while your vessel is safe to leave on rails (see Watch Mode); otherwise shown grayed out, with the reason on hover. A watched row shows **W\***.
 - **R** / **FF** - same rewind / fast-forward buttons as the Recordings tab.
 - **GoTo** - opens the Missions window on the mission this recording belongs to, revealing the row (the window opens itself if it was closed). There is no loop toggle on a Timeline row: looping is authored per mission in the Missions window, or per recording in the Recordings tab.
 
@@ -225,9 +226,13 @@ See `docs/parsek-logistics-supply-routes-design.md` for the full feature design.
 
 In flight, click **W** on a recording in either the Timeline or the Recordings tab (or on a group header in the Recordings tab), or **Watch** on a mission in the Missions window, to enter watch mode - the KSP camera follows the ghost vessel instead of the active vessel. A watched row shows **W\*** and any group containing the watched recording also shows **W\***. Press `[`, `]`, or click W again to exit. Press **V** while watching to toggle the camera between Free Orbit (stock behavior) and Horizon-Locked (ground stays at the bottom of the screen; picked automatically near planetary surfaces, free in orbit).
 
-Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with an active same-body in-range ghost.
+Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with a ghost you can watch. While watching, the **W** key does the same across every mission: it steps to the next flying ghost near the camera.
 
-Watch mode auto-exits when the ghost passes the fixed 300 km watch range, when the watched ghost despawns at the end of its playback, or when it leaves the current SOI.
+While watching, the **Watching:** box at the top of the screen shows the ghost's name, its distance from your ship and the camera mode. Drag it with the left mouse button to move it out of the way; it always stays fully on screen, clicks on it do not reach the game, and it keeps its spot across game restarts (stored in `GameData/Parsek/PluginData/settings.cfg`, not in your save). Double-click it to put it back in its default spot, just right of the time warp dial.
+
+When your vessel is safe to leave on rails (landed, on the pad, or in an orbit clear of the atmosphere), the watch does not stop at 300 km. As the ghost passes 290 km from your vessel, the camera keeps following it at any distance and at any planet, with real terrain and no loading screen; your vessel coasts on rails and its recording goes on. When the ghost comes back within 250 km of your vessel, the watch continues from your vessel's side as before. While you watch far away, time warp follows the normal rules for where the ghost is, the box at the top shows the distance from the ghost to your vessel and, when there is one, the time left before Parsek brings you back (your vessel's path reaching air or ground, its maneuver node or an alarm for it coming up). Esc pauses and the watch goes on; Save, Load, Revert, the scene exits and the Alarm Clock's Add for a vessel alarm are greyed until you stop watching. If the watched ghost ends as a real vessel, you are switched to it and the watch ends, as in a near watch; your vessel stays where it is and its recording goes on. If your vessel is lost meanwhile, the stock flight-ended screen appears.
+
+When your vessel is not safe on rails, watch mode exits as before when the ghost passes 300 km (with a message giving the reason) or leaves your vessel's SOI. Watch mode also exits when the watched ghost despawns at the end of its playback.
 
 ### Rewind / Fast-Forward
 
@@ -406,7 +411,7 @@ are drawn nowhere and cannot be turned off.
 - **Rewind / Fast-Forward jumps** - Both R and FF stop any active time warp before jumping so the clock lands cleanly on the target UT.
 - **Orbital attitude** - Ghost vessels in orbital segments preserve their recorded orientation. A vessel holding retrograde, normal, or any other SAS mode will hold that attitude throughout the orbit, not snap to prograde. If the PersistentRotation mod is installed, spinning vessels are also reproduced — the ghost spins at the same rate the player saw during time warp.
 - **SOI changes** - Recordings that cross SOI boundaries (e.g. Kerbin to Mun) play back correctly. Each trajectory point references its own celestial body.
-- **Ghost distance tiers** - As a ghost moves away from the camera it drops to a reduced visual tier around 2.3 km, and its mesh unloads entirely beyond 50 km (still logically playing, just not drawn). Watching a ghost overrides the visual cutoff until the fixed 300 km watch range is reached.
+- **Ghost distance tiers** - As a ghost moves away from the camera it drops to a reduced visual tier around 2.3 km, and its mesh unloads entirely beyond 50 km (still logically playing, just not drawn). Watching a ghost overrides the visual cutoff for it; while you watch far away, these distances are measured from the camera, so the ghosts around the watched one are drawn.
 - **Map and Tracking Station icons** - Ghost vessels use the stock icon matching their vessel type (Ship, Plane, Probe, Station, etc.). Icon labels are hidden by default, appear on hover, and pin on RIGHT-click; a LEFT-click opens the icon's own menu instead. There is no setting that hides ghosts from the Tracking Station.
 - **What the Tracking Station shows** - Ghosts are present there like real vessels: a row in the vessel list, a map icon, a stock orbit line, and they can be selected and targeted. Selecting a ghost opens a small popup whose one button warps to the moment its vessel spawns (Warp to Spawn). That is all: there are no recording or mission controls in the Tracking Station (no loop, watch, playback toggle, rename or Fly). Use the Parsek window in Flight or at the Space Center for those.
 

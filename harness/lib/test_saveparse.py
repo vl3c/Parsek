@@ -4478,6 +4478,23 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # the ParsekScenario node and every recording sidecar stay byte-identical (gated by
     # lib/test_tourist_splashdown_career.py), so it pins its source's payload.
     RECORDED_FIXTURES["tourist-splashdown-career"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-3's / FW-4's hosts, built by harness/tools/build_far_watch_pod_fixtures.py: the B4
+    # capsule lifted into the air or onto a falling arc and the clock moved next to the loop
+    # anchor; the ParsekScenario node and every recording sidecar stay byte-identical (gated by
+    # lib/test_far_watch_pod_fixtures.py), so they pin their source's payload.
+    RECORDED_FIXTURES["kerbin-splashdown-pod-in-air"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    RECORDED_FIXTURES["kerbin-splashdown-pod-suborbital"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-15's host, built by harness/tools/build_refly_a_recorded_replay_scope.py: the source
+    # plus one PLAYBACK_REPLAY_SCOPE latch node in the ParsekScenario node; every other byte and
+    # every recording sidecar stay the source's (gated by lib/test_refly_a_recorded_replay_scope.py),
+    # so it pins its source's payload.
+    RECORDED_FIXTURES["refly-a-recorded-replay-scope"] = RECORDED_FIXTURES["refly-a-recorded"]
+    # FW-16's host, built by harness/tools/build_refly_a_recorded_end_spawn.py: the source with
+    # the probe recording's spawnedPid line and its spawned vessel dropped, plus the replay-scope
+    # latch on the probe; every recording sidecar stays the source's (gated by
+    # lib/test_refly_a_recorded_end_spawn.py), and a dropped spawnedPid changes no pinned facet,
+    # so it pins its source's payload.
+    RECORDED_FIXTURES["refly-a-recorded-end-spawn"] = RECORDED_FIXTURES["refly-a-recorded"]
     # CT-3's host, built by harness/tools/build_cs_career_mun4_vessel_repair.py: cs-career-mun4
     # plus one Offered VesselRepairContract and an R&D ExpParts count; the ParsekScenario node and
     # every Parsek/ sidecar stay byte-identical (gated by lib/test_cs_career_mun4_vessel_repair.py),

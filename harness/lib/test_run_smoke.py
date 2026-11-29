@@ -288,9 +288,10 @@ class FakeRuntime(run.Runtime):
             json.dump({"careerSave": block}, fh)
         return run.ToolResult(0, False)
 
-    def run_log_validate(self, log_path, killed, no_recording, timeout):
+    def run_log_validate(self, log_path, killed, no_recording, timeout, background_end=False):
         # Record the profile the harness selected so the test can assert on it.
-        self.last_log_validate = {"killed": killed, "no_recording": no_recording}
+        self.last_log_validate = {"killed": killed, "no_recording": no_recording,
+                                  "background_end": background_end}
         return run.ToolResult(0, False)
 
     def run_collect_logs(self, label, save_name, instance_dir, timeout, player_log=None):
@@ -938,6 +939,26 @@ class FakeKspSmokeTests(unittest.TestCase):
         self.assertEqual("REPORT", gl["status"])
         self.assertEqual([], gl["mismatches"])
         self.assertEqual(0, gl["observed"][ghostlife.GHOST_LIFECYCLE_BLOCK]["spawned"])
+
+    # catches: FW-16 (2026-11-28_2038), `recordingEndsInBackground` not reaching the
+    # validator (REC-003 reds a correct background end), or a spec without it losing REC-003.
+    def test_a_background_recording_end_suppresses_only_the_stop_rule(self):
+        for declared in (True, False):
+            with self.subTest(declared=declared):
+                spec = _make_spec(self.template, 30, 600)
+                spec["driver"]["steps"].insert(
+                    2, {"cmd": "StartRecording", "expect": "OK"})
+                if declared:
+                    spec["expectations"][hlib.RECORDING_ENDS_IN_BACKGROUND_KEY] = True
+                rt = FakeRuntime("pass")
+                result = run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                                         prior_boot_crashed=False, logger=self.logger)
+                lv = result["verifiers"]["logValidate"]
+                self.assertEqual("PASS", lv["status"], result.get("subkind"))
+                self.assertFalse(rt.last_log_validate["no_recording"])
+                self.assertEqual(declared, rt.last_log_validate["background_end"])
+                self.assertEqual(declared, lv["recStopSuppressed"])
+                self.assertFalse(lv["recRulesSuppressed"])
 
     def test_hang_is_killed_within_budget(self):
         """KILLED: the stub wedges on RunTests; the run-budget watchdog must kill

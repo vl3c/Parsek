@@ -9325,6 +9325,63 @@ class LogValidateProfileTests(unittest.TestCase):
         self.assertTrue(p.suppress_recording_rules and p.killed_run_mode)
         self.assertEqual(set(p.suppressed_rules), {"SES-000", "SES-001", "REC-001", "REC-003"})
 
+    # catches: FW-16 (2026-11-28_2038), a live-recording run whose recording ends in the
+    # background redding on REC-003, or the background-end mode also dropping REC-001.
+    def test_background_end_suppresses_the_stop_rule_only(self):
+        p = hlib.select_logvalidate_profile(True, killed=False, recording_ends_in_background=True)
+        self.assertFalse(p.suppress_recording_rules)
+        self.assertTrue(p.suppress_recording_stop_rule)
+        self.assertEqual(p.suppressed_rules, ("REC-003",))
+        self.assertIn("REC-001", p.mandatory_rules)
+
+    def test_background_end_is_inert_without_a_live_recording(self):
+        p = hlib.select_logvalidate_profile(False, killed=False, recording_ends_in_background=True)
+        self.assertFalse(p.suppress_recording_stop_rule)
+        self.assertEqual(set(p.suppressed_rules), {"REC-001", "REC-003"})
+
+    def test_background_end_composes_with_a_kill(self):
+        p = hlib.select_logvalidate_profile(True, killed=True, recording_ends_in_background=True)
+        self.assertEqual(set(p.suppressed_rules), {"SES-000", "SES-001", "REC-001", "REC-003"})
+
+    def test_the_default_keeps_every_rec_rule(self):
+        self.assertFalse(hlib.select_logvalidate_profile(True, killed=False).suppress_recording_stop_rule)
+
+
+class RecordingEndsInBackgroundSpecTests(unittest.TestCase):
+    """The spec key behind the background-end log-validate mode."""
+
+    def _spec(self, value=None, live=True):
+        steps = [{"cmd": "LoadGame", "expect": "OK"}]
+        if live:
+            steps.append({"cmd": "StartRecording", "expect": "OK"})
+        exp = {}
+        if value is not None:
+            exp[hlib.RECORDING_ENDS_IN_BACKGROUND_KEY] = value
+        return {"driver": {"kind": "seam", "steps": steps}, "expectations": exp}
+
+    def test_only_an_exact_true_counts(self):
+        self.assertTrue(hlib.spec_recording_ends_in_background(self._spec(True)))
+        self.assertFalse(hlib.spec_recording_ends_in_background(self._spec(False)))
+        self.assertFalse(hlib.spec_recording_ends_in_background(self._spec("true")))
+        self.assertFalse(hlib.spec_recording_ends_in_background(self._spec()))
+        self.assertFalse(hlib.spec_recording_ends_in_background({}))
+
+    def test_validation(self):
+        self.assertEqual([], hlib.validate_recording_ends_in_background(self._spec()))
+        self.assertEqual([], hlib.validate_recording_ends_in_background(self._spec(True)))
+        self.assertEqual([], hlib.validate_recording_ends_in_background(self._spec(False, live=False)))
+        errs = hlib.validate_recording_ends_in_background(self._spec("yes"))
+        self.assertEqual(1, len(errs))
+        self.assertIn("must be true or false", errs[0])
+        errs = hlib.validate_recording_ends_in_background(self._spec(True, live=False))
+        self.assertEqual(1, len(errs))
+        self.assertIn("records nothing live", errs[0])
+
+    def test_the_committed_fw16_spec_declares_it(self):
+        spec = load_spec("FW-16-far-watch-end-spawn-switch.toml")
+        self.assertTrue(hlib.spec_expects_live_recording(spec))
+        self.assertTrue(hlib.spec_recording_ends_in_background(spec))
+
 
 # ---------------------------------------------------------------------------
 # Budget arithmetic.
@@ -11243,6 +11300,22 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LX-1-loop-armed-refly-discard-merge.toml": "tier=operator by the calibration discipline (its clock and recordings window are derived from IR-3's measured chain, first run is a calibration reading), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 6 (audit B7, 2026-11-16): a mission loop on tree A of `rover-route-recorded` armed and playing while IR-3's Flea flight is Re-Flown, discarded, re-entered and Re-Flown again and merged, every scene publishing the unit live with the arm-time phase; LIVE-PROVEN 2026-11-17 (run 2026-11-17_1412, PASS attempt 1, 145 s, first flight); owed: the ordinary promotion call",
         "LX-2-career-loop-watch-scene-change-reload.toml": "tier=operator by the calibration discipline (four loads and three watch entries never flown in this order, first run is a calibration reading), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 6 (audit B7, 2026-11-16): a mission loop on `rover-route-recorded-career` watched through the Space Center, the Tracking Station, a return to flight and an F5 / F9, each scene change ending the watch and each scene rebuilding the unit with the arm-time phase, the career pools unchanged; LIVE-PROVEN 2026-11-17 (run 2026-11-17_1414, PASS attempt 1, 78 s, first flight); owed: the ordinary promotion call",
         "FW-1-far-watch-drone-swap.toml": "tier=operator by the calibration discipline (never flown; the hold-mode drone swap, the residual save and its load-back are unmeasured), NOT debt; design-far-watch.md 17.4, authored 2026-11-27 with the step 2 FarWatch seam verb on `duna-ike-recorded-career`; owed: the first reading run, then the ordinary promotion call",
+        "FW-2-far-follow-hand-back.toml": "tier=operator by the calibration discipline (authored 2026-11-28, never flown, tag `pending-flight`), NOT debt; design-far-watch.md 17.4 step 3 on W1's host `kerbin-splashdown-recorded`: a direct follow start on the coast member past 300 km, WarpToUT during the watch under the warp limit read at the ghost, the 250 km hand-back and the near watch resuming; owed: the first flight, then the ordinary promotion call",
+        "FW-3-far-watch-refused-in-air.toml": "tier=operator by the calibration discipline (authored 2026-11-28, never flown, tag `pending-flight`), NOT debt; design-far-watch.md 17.4 step 3 on `kerbin-splashdown-pod-in-air` (W1's host with the capsule lifted to 25 km and the clock moved next to the loop anchor, harness/tools/build_far_watch_pod_fixtures.py): a direct follow start on the ascent ghost refused unsafe:NOT_IN_ATMOSPHERE with no drone built; owed: the first flight, then the ordinary promotion call",
+        "FW-4-far-watch-forced-return.toml": "tier=operator by the calibration discipline (authored 2026-11-28, never flown, tag `pending-flight`), NOT debt; design-far-watch.md 17.4 step 3 on `kerbin-splashdown-pod-suborbital` (W1's host with the capsule on a 60 x 106 km arc and the clock moved next to the loop anchor, harness/tools/build_far_watch_pod_fixtures.py): a follow start admitted with a return point 300 s before the 71 km crossing, WarpToUT during the watch, and the forced return handing the ship back alive; owed: the first flight, then the ordinary promotion call",
+        "FW-5-far-watch-mun-from-the-map.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 step 4 on TP-1's host `mun-orbit-recorded`: the map ghost menu's Watch on a transfer ghost in Kerbin's SOI while the ship orbits the Mun starts a follow watch, and the drone crosses the Mun SOI with the ghost; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1857`); owed: the ordinary promotion call",
+        "FW-6-far-watch-mun-landing-terrain.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 step 4 on V23M's host `mun-landing-recorded` with a fresh ship launched to the Kerbin runway: a follow watch of the Mun landing keeps the drone above the Mun's terrain and the stop hands back across bodies; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1525`, its second flight; the first, `_1431`, a driver-gate INVALID); owed: the ordinary promotion call",
+        "FW-7-far-watch-mun-career-contracts.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`, epochs computed from the fixture), NOT debt; design-far-watch.md 17.4 step 4 on CS-6b's career host `cs-career-mun2`: a SMOKE TEST (relabelled 2026-11-28: nothing at the Mun is due on this host, so it proves no fence; the game-state forbids are windowed to the drone's active span): a far watch at the Mun with six Active contracts pays no milestone or contract parameter while the drone is active and no fence acts; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1744`); owed: a derived fixture whose drone position would pay (todo FAR-WATCH-FENCE-PROOF-FIXTURE), the ledger oracle and the saveParse contract byte-equality, then the ordinary promotion call",
+        "FW-8-far-watch-follow-save-reload.toml": "tier=operator by the calibration discipline (authored 2026-11-28, never flown, tag `pending-flight`), NOT debt; design-far-watch.md 9.5 / 17.4 on WL-1's host `refly-a-recorded`: the near watch on the Kerbal X ascent taken over at 290 km, a residual seam save while following, the seam LoadGame refused during the watch, and the save loaded back onto the Jumping Flea with no camera drone; owed: the first flight, then the ordinary promotion call",
+        "FW-9-far-watch-hand-back-reload.toml": "tier=operator by the calibration discipline (authored 2026-11-28, never flown, tag `pending-flight`), NOT debt; design-far-watch.md 7.2 / 9.5 / 17.4 on WL-1's host `refly-a-recorded`: the 290 km takeover, the stop handing back to the Jumping Flea on the pad (terrain wait, no drone left, the camera restored, the settle line), then a save and load that see no watch; owed: the first flight, then the ordinary promotion call",
+        "FW-10-far-watch-window-buttons-autosave.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on FW-2's host `kerbin-splashdown-recorded`: the Recordings W, the Timeline W and the Missions Watch each start the far watch through their button logic, and stock's autosave during a watch writes a save that loads onto the pod with no drone; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1726`); owed: the ordinary promotion call",
+        "FW-11-far-watch-node-return-ship-recording.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on FW-5's host `mun-orbit-recorded`: a maneuver node on the Mun-orbit ship ends the watch 180 s before it under warp, and the ship's recording is the same recording across the watch with one recording added at the commit; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1727`); owed: the ordinary promotion call",
+        "FW-12-far-watch-alarm-return-and-jump.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on FW-2's host `kerbin-splashdown-recorded`: the stock alarm dialog's Jump to the pod ends a far watch (SwitchRequested), and an alarm on the pod ends the next watch 60 s before it under warp; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1730`); owed: the ordinary promotion call",
+        "FW-13-far-watch-w-cycle.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on FW-9's host `refly-a-recorded`: W during a far watch cycles the watched ghost and the drone follows the new one; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1859`); owed: the ordinary promotion call",
+        "FW-14-far-watch-loop-mission-end.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on FW-9's host `refly-a-recorded` looped: a far watch through the member hop to the mission end, where the code ends the watch (WatchExit) because the next copy is not drawn yet; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2223`, the ship settled on the pad after a 2107.9 s unload, todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE not reproduced); owed: the ordinary promotion call",
+        "FW-15-far-watch-ghost-ends-no-loop.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on `refly-a-recorded-replay-scope` (FW-9's host `refly-a-recorded` unlooped plus the replay-scope latch on the pod tip, harness/tools/build_refly_a_recorded_replay_scope.py; the first flight `2026-11-28_1741` on the source was INVALID ghost-not-resolvable): a far watch on the Kerbal X member to its Destroyed end, the watch hold and the WatchExit hand-back; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2125`); owed: the ordinary promotion call",
+        "FW-16-far-watch-end-spawn-switch.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 13 #17 / 17.4 (branch far-watch-fix2) on `refly-a-recorded-end-spawn` (FW-9's host `refly-a-recorded` with the probe recording put back to not yet spawned and latched into replay scope, harness/tools/build_refly_a_recorded_end_spawn.py): a far watch on the probe to its Orbiting end at 1x, where the end spawn ends the far watch by a switch from the drone to the spawned vessel (EndSpawnSwitch), no hand-back; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2128`, also the Inertial end-spawn hold, todo FAR-WATCH-END-SPAWN-ORBIT-HOLD); owed: the ordinary promotion call",
+        "FW-20-far-watch-ingame-category.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.3 on WL-1's host `refly-a-recorded`: the FarWatch in-game category (drone focus, hold, presence, save strip, camera net and retire, warp, navball, contract fences) with the Kerbal X ascent ghost past 300 km; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1742`); owed: the first flight, the measured tally split, then the ordinary promotion call",
         "FXC-1-reentry-splash-stock.toml": "tier=operator by the calibration discipline (a report-only reference lane), NOT debt; part parity P9 X8 (design-part-ghost-parity.md G.7 \"X8 as built\"), authored 2026-11-28 on branch `p9-fxc1`: the FXC flight rig on `b1-pad-craft`, a heat-shielded probe on X0's steep entry photographed real then ghost at 8 marks; LIVE-PROVEN 2026-11-28 (run 2026-11-28_1908, PASS attempt 1, 713 s, first flight); owed: the two open readings of todo FXC1-FIRST-FLIGHT-READINGS, the reference pages (X6), then the ordinary promotion call",
         "FXR-1-ghost-engine-fx-across-refly-and-retry.toml": "tier=operator by the calibration discipline (its UT 128 warp target, the re-primed ghost's plume census and the three GhostFxIntegrity batches are unmeasured), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 7 (audit B8, 2026-11-16): seam-only on `refly-split-crewed-merged`, re-flies the open Probe slot with the committed Kerbal X re-fly as the live ghost, Retries from the Rewind Point and merges, running GhostFxIntegrity after each and pinning the Poodle's ignition, FX fingerprint and plume; LIVE-PROVEN 2026-11-17 (run 2026-11-17_1531, PASS attempt 1, 95 s, second flight; the first, 2026-11-17_1415, red on two spec errors); owed: the ordinary promotion call",
         "RSQ-1-rescue-rebuilt-at-space-center.toml": "tier=operator by the calibration discipline, NOT debt: the rescue rebuild lane on `cs-career-mun4` (stock-tree, not in the nightly instance set), RW-18's prefix: a rescue (RecoverAsset e8ba5ea6) accepted at the Space Center after a committed pad Flea, Rewind-to-Launch, the Space Center warp that reaches the accept regenerates the stranded pod once and a Cold reload adds no second one (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS); AUTHORED 2026-11-20, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1140`, runner run b3-flights-4); owed: the ordinary promotion call",
@@ -19248,6 +19321,21 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.FARWATCH_ARG_KEYS), arr(text, "ArgKeys"))
         self.assertEqual(list(hlib.FARWATCH_OPS), arr(text, "OpValues"))
         self.assertEqual(list(hlib.FARWATCH_MODES), arr(text, "ModeValues"))
+        self.assertEqual(list(hlib.FARWATCH_VIA_VALUES), arr(text, "ViaValues"))
+        self.assertIn('internal const string ViaKey = "%s";' % hlib.FARWATCH_VIA_KEY, text)
+        self.assertIn('ViaInvalidReason = "via-invalid";', text)
+        self.assertIn('ViaMapNeedsFollowReason = "via-map-needs-follow";', text)
+        self.assertIn('internal const string RecKey = "%s";' % hlib.FARWATCH_REC_KEY, text)
+        self.assertIn('internal const string DtKey = "%s";' % hlib.FARWATCH_DT_KEY, text)
+        self.assertIn('ViaButtonNeedsFollowReason = "via-button-needs-follow";', text)
+        self.assertIn('ViaMissionsNeedsTreeReason = "via-missions-needs-tree";', text)
+        self.assertIn('DtMissingReason = "dt-missing";', text)
+        self.assertIn('DtInvalidReason = "dt-invalid";', text)
+        self.assertIn("internal const double MaxDtSeconds = %s;" % hlib.FARWATCH_MAX_DT_SECONDS, text)
+        for via in hlib.FARWATCH_VIA_BUTTONS:
+            self.assertIn('via == "%s"' % via, text)
+        for op in hlib.FARWATCH_DT_OPS:
+            self.assertIn('case "%s":' % op, text)
         self.assertIn('internal const string OpKey = "%s";' % hlib.FARWATCH_OP_KEY, text)
         self.assertIn('internal const string IndexKey = "%s";' % hlib.FARWATCH_INDEX_KEY, text)
         self.assertIn('internal const string TreeKey = "%s";' % hlib.FARWATCH_TREE_KEY, text)
@@ -19274,7 +19362,31 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"op": "start", "index": "${pick.index}", "mode": "follow"}))
         self.assertEqual([], v(0, {"op": "stop"}))
         self.assertEqual([], v(0, {"op": "status"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "abc", "via": "map"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "abc", "mode": "follow", "via": "map"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "abc", "mode": "hold", "via": "seam"}))
+        self.assertEqual([], v(0, {"op": "start", "rec": "8da7c2c2a6d84505b4bc121fdb9f528f"}))
+        self.assertEqual([], v(0, {"op": "start", "index": 1, "via": "recordings"}))
+        self.assertEqual([], v(0, {"op": "start", "rec": "r", "via": "timeline"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "t", "via": "missions"}))
+        self.assertEqual([], v(0, {"op": "cycle"}))
+        self.assertEqual([], v(0, {"op": "autosave"}))
+        self.assertEqual([], v(0, {"op": "node", "dt": 400}))
+        self.assertEqual([], v(0, {"op": "alarm", "dt": "120.5"}))
+        self.assertEqual([], v(0, {"op": "alarm", "dt": "${t.dt}"}))
         bad = [
+            ({"op": "start", "index": 1, "rec": "r"}, "target-ambiguous"),
+            ({"op": "start", "index": 1, "mode": "hold", "via": "timeline"}, "via-button-needs-follow"),
+            ({"op": "start", "index": 1, "via": "missions"}, "via-missions-needs-tree"),
+            ({"op": "node"}, "dt-missing"),
+            ({"op": "alarm", "dt": 0}, "dt-invalid"),
+            ({"op": "alarm", "dt": -3}, "dt-invalid"),
+            ({"op": "node", "dt": 21601}, "dt-invalid"),
+            ({"op": "node", "dt": "soon"}, "dt-invalid"),
+            ({"op": "node", "dt": True}, "dt-invalid"),
+            ({"op": "start", "index": 1, "dt": 5}, "silently ignored"),
+            ({"op": "start", "tree": "a", "via": "menu"}, "via-invalid"),
+            ({"op": "start", "tree": "a", "mode": "hold", "via": "map"}, "via-map-needs-follow"),
             ({}, "op-missing"),
             ({"op": "Start", "tree": "a"}, "op-invalid"),
             ({"op": "start", "tree": "a", "mode": "chase"}, "mode-invalid"),

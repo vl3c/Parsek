@@ -329,7 +329,8 @@ namespace Parsek.InGameTests
             return Plan.RectFromScreenPoints(pts, w, h);
         }
 
-        private Plan.PxRect OverlayMask(int w, int h) => Plan.WatchOverlayMaskPx(w, h, ParsekUiScale.CurrentSettingScale());
+        private Plan.PxRect OverlayMask(int w, int h) => Plan.WatchOverlayMaskPx(w, h, ParsekUiScale.CurrentSettingScale(),
+            WatchOverlayBox.ReadTimeWidgetScale());
 
         private void Png(string name, Color32[] bottomUp, int w, int h)
         {

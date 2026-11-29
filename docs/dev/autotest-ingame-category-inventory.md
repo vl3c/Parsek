@@ -1,4 +1,4 @@
-# In-game test category inventory (all 154 categories)
+# In-game test category inventory (all 155 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -112,6 +112,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `Diagnostics` | 6 | 6 | 3 | 3 | 0 | 1 | H27 | A |
 | `EvaSpawnPosition` | 2 | 2 | 0 | 0 | 0 | 2 | H20 | A |
 | `FairingGhostVisual` | 2 | 2 | 0 | 0 | 0 | 2 | FGV-1-fairing-ghost-visual (authored 2026-11-07, flown green twice in its one-cell shape, interim pin `total=2`). Two FLIGHT IEnumerator cells. The first spawns four small stock fairing vessels co-orbital with the active vessel (closed nose, interstage truss, open top, colour variant), builds each one's Parsek ghost from the real vessel's own backup snapshot beside it, and photographs the pair intact, after stock `DeployFairing` + `ApplyFairingJettisonedState`, and (interstage only) after separation, then with a ghost rebuilt from the post-separation snapshot, comparing truss pieces and base-ring texture. The second does the same for a Making History engine plate (shroud + mount pattern) and an LV-T45 engine shroud, into `Screenshots/fgv-*.png`. A visual-confirmation lane: its product is the images. Self-skips without an orbiting host or the stock fairing parts | A |
+| `FarWatch` | 10 | 10 | 0 | 0 | 0 | 9 | FW-20-far-watch-ingame-category (authored 2026-11-28, branch `far-watch-ingame`, never flown, interim pin `total=10` with the split regexed). Ten FLIGHT cells of the far watch's camera drone (design-far-watch.md 17.3), each starting its own watch through `FarWatchController.TryStart` on a ghost the scene offers: hold watches (drone focus and hand-back, a 600-tick hold with every loaded vessel packed, no presence, `Game.Updated()` strip at the hand-over out / Following / hand-back, the camera net off an unowned ghost), follow watches on a ghost past 300 km (camera survives a skip-restore watch exit plus the ghost's retire, warp read at the ghost, navball speed), a far landed ghost's terrain, and the contract fence patch points. Every cell but `ContractFencesResolve` self-skips without its ghost; on FW-20's host `TerrainUnderGhost` is expected to skip | A |
 | `FinalizeBackfill` | 7 | 7 | 0 | 0 | 0 | 0 | H10 | A |
 | `FinalizeLimbo` | 2 | 2 | 0 | 0 | 0 | 2 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `Flight` | 2 | 2 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
@@ -248,11 +249,13 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-11-29: **154 categories / 728 declarations**.
-Buckets **A 119 categories (428 declarations)**, **B 31 categories (292 declarations)**,
+Totals, re-derived from the table on 2026-11-29: **155 categories / 738 declarations**.
+Buckets **A 120 categories (438 declarations)**, **B 31 categories (292 declarations)**,
 **C 4 categories (7 declarations)**: on 2026-11-29 the FLIGHT category `ScienceDataLog` 1 (wired into
-the operator lane `SDM-1-science-data-eva-moves`, live-proven 2026-11-29, A 118 -> 119,
-427 -> 428). Before that, on 2026-11-24 the reveal cell made `MapRender` 22 (B
+the operator lane `SDM-1-science-data-eva-moves`, live-proven 2026-11-29, A 119 -> 120,
+437 -> 438; 154 -> 155 categories, 737 -> 738 declarations). On 2026-11-28 the far watch's `FarWatch` (10 FLIGHT cells) landed WITH its
+never-flown operator lane `FW-20-far-watch-ingame-category` into **A** on the interim standing (A 118 -> 119,
+427 -> 437; 153 -> 154 categories, 727 -> 737 declarations). Before that, on 2026-11-24 the reveal cell made `MapRender` 22 (B
 291 -> 292). Before that, test-gap batch 4 (2026-11-23) added one never-flown cell each
 to the A categories `Ledger` (4 -> 5) and `StockUiOverlay` (12 -> 13), interim pins on H48 and H45,
 and two FLIGHT categories of one cell each, `SeatGhostKerbal` (wired into the never-flown operator
@@ -864,7 +867,7 @@ categories in 297 s and `LT-2` took 6 more in 46 s. The one-step rule stands, an
 question is still "is what it executes worth a boot", but a boot now buys a whole
 bucket rather than one row.
 
-### Bucket A - wired now (116 categories, 419 declarations)
+### Bucket A - wired now (120 categories, 438 declarations)
 
 Three sub-classes, admitted on DIFFERENT grounds. Conflating them is how a spec would
 end up pinned against the wrong derivation.

@@ -416,13 +416,16 @@ namespace Parsek.InGameTests
         /// <summary>
         /// The pixels of the watch-mode overlay box (WatchModeController.DrawWatchModeOverlay,
         /// drawn on every ghost frame even with the UI hidden; X0 U9 read about 4100 px of
-        /// the real-vs-ghost background difference there), as a bottom-up rect.
+        /// the real-vs-ghost background difference there), as a bottom-up rect. The box sits at
+        /// its default spot (<see cref="WatchOverlayBox.DefaultLeft"/>, which keeps it right of
+        /// stock's time widget scaled by <paramref name="timeWidgetScale"/>).
         /// </summary>
-        internal static PxRect WatchOverlayMaskPx(int screenWidth, int screenHeight, float uiScale)
+        internal static PxRect WatchOverlayMaskPx(int screenWidth, int screenHeight, float uiScale,
+            float timeWidgetScale = 1f)
         {
             float s = uiScale > 0f ? uiScale : 1f;
             float scaledWidth = screenWidth / s;
-            float left = (scaledWidth * 0.5f - WatchModeController.WatchOverlayBoxWidth) / 2f;
+            float left = WatchOverlayBox.DefaultLeft(scaledWidth, timeWidgetScale);
             int x = (int)Math.Floor(left * s);
             int top = (int)Math.Floor(WatchModeController.WatchOverlayBoxTop * s);
             int w = (int)Math.Ceiling(WatchModeController.WatchOverlayBoxWidth * s);

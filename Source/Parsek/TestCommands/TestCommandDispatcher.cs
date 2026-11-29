@@ -161,6 +161,15 @@ namespace Parsek.TestCommands
         /// <c>TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds</c>.</summary>
         public double WarpPhysicsHoldSeconds;
 
+        /// <summary>The head is a <c>FarWatch op=start</c> and the ship (the active vessel)
+        /// still holds stock's post-load physics hold (<c>Vessel.HoldPhysics</c>). Sampled for
+        /// that head only.</summary>
+        public bool FarWatchShipPhysicsHold;
+
+        /// <summary>Wall seconds this head has seen <see cref="FarWatchShipPhysicsHold"/>;
+        /// bounds the defer at <c>TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds</c>.</summary>
+        public double FarWatchShipPhysicsHoldSeconds;
+
         /// <summary>The replayed journal phase for THIS command id (None if fresh).</summary>
         public JournalPhase JournalPhase;
 
@@ -1151,6 +1160,16 @@ namespace Parsek.TestCommands
                     if (TestCommandWarpToUT.ShouldDeferForPhysicsHold(
                             state.WarpPhysicsHoldOnly, state.WarpPhysicsHoldSeconds))
                         return DispatchResult.Defer(TestCommandWarpToUT.PhysicsHoldDeferReason);
+                    break;
+
+                case "FarWatch":
+                    // A start inside the ship's post-load physics hold is refused by the
+                    // controller (pending-physics-hold: the watch would keep the ship packed
+                    // and stock's lock, warp included, set for the whole watch); the hold lifts
+                    // at the unpack, so the head waits for it, bounded as WarpToUT's is.
+                    if (TestCommandFarWatch.ShouldDeferStartForPhysicsHold(Arg(parsed, TestCommandFarWatch.OpKey),
+                            state.FarWatchShipPhysicsHold, state.FarWatchShipPhysicsHoldSeconds))
+                        return DispatchResult.Defer(TestCommandFarWatch.PhysicsHoldDeferReason);
                     break;
 
                 case "EvaSeatBoard":

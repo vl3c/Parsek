@@ -626,7 +626,13 @@ namespace Parsek
                     ParsekLog.Verbose("Policy",
                         $"Deferred spawn skipped — #{i} \"{rec.VesselName}\" already spawned or no snapshot");
                     if (watchStillOnHeldGhost)
+                    {
+                        // Spawned by the held ghost's retry during warp: the switch to it below
+                        // ends a far watch the same way (item 17).
+                        if (rec.VesselSpawned)
+                            ArmFarWatchEndSpawnSwitch(i, rec);
                         HandOffWarpHeldWatch(i, rec, "already-spawned-or-no-snapshot");
+                    }
                     flushedSpawnIds.Add(rec.RecordingId);
                     pendingSpawn = false;
                     spawnedWhileDeferred = rec.VesselSpawned;
@@ -638,7 +644,10 @@ namespace Parsek
                     // Same order as an end-of-watch at 1x: leave the watch, spawn, then
                     // activate the spawned vessel once it loads.
                     if (watchStillOnHeldGhost)
+                    {
+                        ArmFarWatchEndSpawnSwitch(i, rec);
                         HandOffWarpHeldWatch(i, rec, "deferred-spawn");
+                    }
                     if (SpawnVesselOrChainTipOverrideForTesting != null)
                         SpawnVesselOrChainTipOverrideForTesting(rec, i);
                     else
@@ -822,6 +831,18 @@ namespace Parsek
                 ExitWatchModeOverrideForTesting();
             else
                 host.ExitWatchModeFromPolicy();
+        }
+
+        /// <summary>
+        /// A far watch following this recording ends by a switch to the vessel it spawns, not by
+        /// the watch exit's hand-back (design-far-watch.md item 17, owner ruling 2026-11-28
+        /// 17:38Z); a near watch is unaffected.
+        /// </summary>
+        private void ArmFarWatchEndSpawnSwitch(int index, Recording rec)
+        {
+            if (object.ReferenceEquals(host, null) || rec == null)
+                return;
+            host.ArmFarWatchEndSpawnSwitchFromPolicy(index, rec.RecordingId);
         }
 
         private void HandOffWarpHeldWatch(int index, Recording rec, string reason)
@@ -1025,7 +1046,10 @@ namespace Parsek
                     {
                         // If watching, exit watch mode and switch to spawned vessel
                         if (isWatched)
+                        {
+                            ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);
                             host.ExitWatchModeFromPolicy();
+                        }
 
                         if (SpawnVesselOrChainTipOverrideForTesting != null)
                             SpawnVesselOrChainTipOverrideForTesting(committed[evt.Index], evt.Index);
