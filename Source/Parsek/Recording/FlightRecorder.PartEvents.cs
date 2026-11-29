@@ -106,6 +106,7 @@ namespace Parsek
             GameEvents.onPartJointBreak.Add(OnPartJointBreak);
             GameEvents.onPartDeCouple.Add(OnPartDeCouple);
             GameEvents.onStageSeparation.Add(OnStageSeparation);
+            GameEvents.OnExperimentDeployed.Add(OnExperimentDeployed);
             partEventsSubscribed = true;
             ParsekLog.Verbose("Recorder", "Subscribed part event hooks");
         }
@@ -117,6 +118,7 @@ namespace Parsek
             GameEvents.onPartJointBreak.Remove(OnPartJointBreak);
             GameEvents.onPartDeCouple.Remove(OnPartDeCouple);
             GameEvents.onStageSeparation.Remove(OnStageSeparation);
+            GameEvents.OnExperimentDeployed.Remove(OnExperimentDeployed);
             decoupleFireWatch.Clear();
             partEventsSubscribed = false;
             ParsekLog.Verbose("Recorder", "Unsubscribed part event hooks");
@@ -157,6 +159,96 @@ namespace Parsek
                 eventType = deathType,
                 partName = partName ?? "unknown"
             };
+        }
+
+        /// <summary>
+        /// The <see cref="PartEventType.ScienceExperimentRun"/> event: the part that ran it,
+        /// the index of its science module that did (-1 when none matched) and the stock
+        /// situation flag in <c>value</c>. Pure.
+        /// </summary>
+        internal static PartEvent BuildScienceExperimentRunEvent(
+            uint partPersistentId, string partName, double ut, int moduleIndex, int situation)
+        {
+            return new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = PartEventType.ScienceExperimentRun,
+                partName = partName ?? "unknown",
+                moduleIndex = moduleIndex,
+                value = situation
+            };
+        }
+
+        /// <summary>
+        /// The index, in a part's module list, of the science module that ran
+        /// <paramref name="experimentId"/>: the first entry of
+        /// <paramref name="moduleExperimentIds"/> (one per module, null for a module that is not
+        /// a science experiment) naming it, else the only science module the part has, else -1.
+        /// Pure.
+        /// </summary>
+        internal static int FindExperimentModuleIndex(IList<string> moduleExperimentIds, string experimentId)
+        {
+            if (moduleExperimentIds == null) return -1;
+            int only = -1, count = 0;
+            for (int i = 0; i < moduleExperimentIds.Count; i++)
+            {
+                string id = moduleExperimentIds[i];
+                if (id == null) continue;
+                if (experimentId != null && string.Equals(id, experimentId, StringComparison.Ordinal))
+                    return i;
+                only = i;
+                count++;
+            }
+            return count == 1 ? only : -1;
+        }
+
+        /// <summary>"crewReport@KerbinSrfLandedLaunchPad" -> "crewReport"; null with no id. Pure.</summary>
+        internal static string ExperimentIdOfSubject(string subjectId)
+        {
+            if (string.IsNullOrEmpty(subjectId)) return null;
+            int at = subjectId.IndexOf('@');
+            return at > 0 ? subjectId.Substring(0, at) : (at < 0 ? subjectId : null);
+        }
+
+        // Stock fires OnExperimentDeployed when an experiment has gathered its data; the
+        // ScienceData names the part by flightID. Only a part of the recorded vessel counts:
+        // a kerbal on EVA running a lander's experiment changes the lander, which the active
+        // recorder does not own.
+        private void OnExperimentDeployed(ScienceData data)
+        {
+            if (!IsRecording || data == null) return;
+            Part p = FlightGlobals.FindPartByID(data.container);
+            if (p?.vessel == null)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"Experiment run skipped: no live part for container={data.container} subject='{data.subjectID}'");
+                return;
+            }
+            if (GhostMapPresence.IsGhostOrDroneVessel(p.vessel.persistentId)) return;
+            if (p.vessel.persistentId != RecordingVesselId)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"Experiment run skipped: part pid={p.persistentId} is on vessel " +
+                    $"pid={p.vessel.persistentId}, not the recorded vessel pid={RecordingVesselId} " +
+                    $"subject='{data.subjectID}'");
+                return;
+            }
+
+            var moduleExperimentIds = new List<string>(p.Modules.Count);
+            for (int i = 0; i < p.Modules.Count; i++)
+                moduleExperimentIds.Add((p.Modules[i] as ModuleScienceExperiment)?.experimentID);
+            string experimentId = ExperimentIdOfSubject(data.subjectID);
+            int moduleIndex = FindExperimentModuleIndex(moduleExperimentIds, experimentId);
+            int situation = (int)ScienceUtil.GetExperimentSituation(p.vessel);
+            double ut = Planetarium.GetUniversalTime();
+
+            PartEvents.Add(BuildScienceExperimentRunEvent(
+                p.persistentId, p.partInfo?.name, ut, moduleIndex, situation));
+            ParsekLog.Info("Recorder",
+                $"Part event: ScienceExperimentRun '{p.partInfo?.name}' pid={p.persistentId} " +
+                $"midx={moduleIndex} experiment={experimentId ?? "<none>"} situation={situation} " +
+                $"subject='{data.subjectID}' ut={ut.ToString("F2", CultureInfo.InvariantCulture)}");
         }
 
         private void OnPartDie(Part p)

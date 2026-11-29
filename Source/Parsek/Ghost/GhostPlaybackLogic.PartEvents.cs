@@ -448,7 +448,7 @@ namespace Parsek
                     break;
                 default:
                     // Docked / Undocked are chain-segment boundary markers with no ghost
-                    // pose, and an older build reading a NEWER sidecar can materialise an
+                    // pose, ScienceExperimentRun is a Log entry with none, and an older build reading a NEWER sidecar can materialise an
                     // undefined member here (the binary reader raw-casts). Both land in
                     // this arm; naming them in the log is the whole point of the
                     // unhandled-event-type reason class.
