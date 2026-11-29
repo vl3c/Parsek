@@ -371,11 +371,17 @@ namespace Parsek
         /// trajectory cannot resolve at all (<see cref="WatchBodyEvidence.CacheFallback"/>),
         /// which pins the pre-change behaviour for genuinely unresolvable recordings.</para>
         ///
-        /// <para>The term still REFUSES a genuinely cross-body ghost - that is the E5 design
-        /// intent (FloatingOrigin is centred on the active vessel, so a ghost at another body
-        /// has no usable camera frame). Distance is a SEPARATE term
+        /// <para>The term still REFUSES a genuinely cross-body ghost for TODAY'S NEAR WATCH -
+        /// that is the E5 design intent (FloatingOrigin is centred on the active vessel, so a
+        /// ghost at another body has no usable camera frame). Distance is a SEPARATE term
         /// (<see cref="WatchEnterCutoffMeters"/> = 300 km), where the float-grid step is
-        /// centimetres, so a same-body in-range ghost is exactly what E5 meant to accept.</para>
+        /// centimetres, so a same-body in-range ghost is exactly what E5 meant to accept.
+        /// Since far watch step 4 a cross-body ghost is still watchable, through the camera
+        /// drone, which moves the active vessel (and so the floating origin) to the ghost's
+        /// body (design-far-watch.md 6.3 step 2): the Watch affordances read
+        /// <see cref="ResolveWatchBodyAffordance"/> over this decision's
+        /// <see cref="WatchBodyDecision.GhostBodyName"/>, and the far watch compares the ghost
+        /// against the SHIP's body through <see cref="ResolveWatchBodyDecisionAgainst"/>.</para>
         /// </summary>
         internal static WatchBodyDecision ResolveWatchSameBodyDecision(
             bool hasState,
@@ -405,6 +411,44 @@ namespace Parsek
             }
 
             return BuildWatchBodyDecision(cachedBodyName, activeBodyName, WatchBodyEvidence.CacheFallback);
+        }
+
+        /// <summary>
+        /// The same evidence compared against another body (the far watch's ship body while the
+        /// drone holds focus, design-far-watch.md 8.4). No state stays not-on-body.
+        /// </summary>
+        internal static WatchBodyDecision ResolveWatchBodyDecisionAgainst(WatchBodyDecision resolved, string bodyName)
+        {
+            if (resolved.Evidence == WatchBodyEvidence.NoState)
+                return resolved;
+            return BuildWatchBodyDecision(resolved.GhostBodyName, bodyName, resolved.Evidence);
+        }
+
+        /// <summary>What a Watch affordance offers for a ghost's body (design-far-watch.md 12.2).</summary>
+        internal enum WatchBodyAffordance
+        {
+            /// <summary>No state or no body reading: today's refusal stands.</summary>
+            Unknown,
+            /// <summary>On the observer's body: today's near watch, or a far watch past 300 km.</summary>
+            SameBody,
+            /// <summary>At another body: only the far watch can take it (step 4).</summary>
+            OtherBodyFarWatch,
+            /// <summary>At another body with no far watch here (not FLIGHT): refused as today.</summary>
+            OtherBodyRefused,
+        }
+
+        /// <summary>
+        /// The body half of a Watch affordance (design-far-watch.md 12.2, step 4): a ghost at
+        /// another body is offered when a far watch can run in this scene; its range half (the
+        /// ship's safety, 8.2) is the far start's own decision.
+        /// </summary>
+        internal static WatchBodyAffordance ResolveWatchBodyAffordance(WatchBodyDecision decision, bool farWatchAvailable)
+        {
+            if (decision.Evidence == WatchBodyEvidence.NoState || string.IsNullOrEmpty(decision.GhostBodyName))
+                return WatchBodyAffordance.Unknown;
+            if (decision.OnSameBody)
+                return WatchBodyAffordance.SameBody;
+            return farWatchAvailable ? WatchBodyAffordance.OtherBodyFarWatch : WatchBodyAffordance.OtherBodyRefused;
         }
 
         private static WatchBodyDecision BuildWatchBodyDecision(
@@ -503,6 +547,40 @@ namespace Parsek
             }
         }
 
+        /// <summary>What the watch-entry gate does with the same-body term.</summary>
+        internal enum WatchEntryBodyTerm
+        {
+            /// <summary>The ghost is at the active vessel's body: the entry goes on.</summary>
+            Admit,
+            /// <summary>Today's near watch on a ghost at another body: refused (design E5).</summary>
+            Refuse,
+            /// <summary>
+            /// The far watch's entry on a ghost the term places at another body: the term is
+            /// not read, and the entry goes on.
+            /// </summary>
+            SkippedForFarWatch,
+        }
+
+        /// <summary>
+        /// The same-body term of the watch-entry gate (<c>TryResolveWatchEntryState</c>).
+        ///
+        /// <para>The far watch's entry (design-far-watch.md 6.3 step 2, 12.2) runs after the
+        /// drone, the active vessel, was written at the ghost's world position, in the body the
+        /// ghost's recording names at its playback UT (<c>FarWatchDecisions.ChooseFollowBodySource</c>),
+        /// so the two normally agree. They can still disagree for a tick at an SOI seam (the
+        /// engine's cached body and the follow's read sample the seam a tick apart), or when the
+        /// recording names no body this game has and the drone falls back to
+        /// <c>FlightGlobals.getMainBody</c>, stock's geometric SOI test against today's bodies (a
+        /// loop replays the recording against today's moon positions). The drone IS at the
+        /// ghost by construction, so for the far watch the term decides nothing.</para>
+        /// </summary>
+        internal static WatchEntryBodyTerm DecideWatchEntryBodyTerm(bool onSameBody, bool farWatchEntry)
+        {
+            if (onSameBody)
+                return WatchEntryBodyTerm.Admit;
+            return farWatchEntry ? WatchEntryBodyTerm.SkippedForFarWatch : WatchEntryBodyTerm.Refuse;
+        }
+
         /// <summary>
         /// Whether <c>TryStartWatchSession</c> should reset a non-overlap looping ghost's loop
         /// phase to <c>EffectiveLoopStartUT</c> on watch entry.
@@ -519,14 +597,22 @@ namespace Parsek
         ///
         /// <para>Overlap loops never reset (each cycle ghost carries its own phase), which is
         /// the pre-existing <paramref name="usesOverlapLooping"/> term - unchanged.</para>
+        ///
+        /// <para><paramref name="farWatchEntry"/>: the far watch's entry never resets (the
+        /// drone already sits at the current phase, design-far-watch.md 12.2).</para>
         /// </summary>
         internal static bool ShouldResetLoopPhaseForWatch(
             bool zoneBeyond,
             bool shouldLoopPlayback,
             bool usesOverlapLooping,
             bool currentPhaseOnSameBody,
-            bool currentPhaseWithinEntryRange)
+            bool currentPhaseWithinEntryRange,
+            bool farWatchEntry = false)
         {
+            // The far watch's entry (design-far-watch.md 12.2) runs after the drone was written
+            // at the ghost's current phase, at any body: that phase is the one to watch.
+            if (farWatchEntry)
+                return false;
             if (!zoneBeyond || !shouldLoopPlayback || usesOverlapLooping)
                 return false;
             if (currentPhaseOnSameBody && currentPhaseWithinEntryRange)

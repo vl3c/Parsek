@@ -1264,6 +1264,7 @@ namespace Parsek
             GhostRenderTrace.ExpectedAttitudeSource = Positioner.TryResolveRecordedAttitudeForTrace;
             engine.OnLoopCameraAction += watchMode.HandleLoopCameraAction;
             engine.OnOverlapCameraAction += watchMode.HandleOverlapCameraAction;
+            engine.OnGhostObjectDestroying += watchMode.HandleGhostObjectDestroying;
             engine.ResolveWatchedBranchContinuation = watchMode.FindWatchedBranchContinuation;
             engine.IsWatchedGhostStateResolver = (recordingIndex, state) =>
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
@@ -1427,6 +1428,8 @@ namespace Parsek
 
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate);
             ghostLateUpdateReapplyFrame = Time.frameCount;
+            // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
+            farWatch?.SampleGhostDeviation();
 
             PlaybackHost.LogReFlySettleActiveVesselPoseIfArmed("late-update", Time.frameCount);
 
@@ -1496,7 +1499,11 @@ namespace Parsek
             // the pause menu never leaves the game input locked.
             ParsekUiScale.SweepStaleLocks();
             if (PauseMenuGate.IsPauseMenuOpen())
+            {
+                // The Watching box is hidden under the pause menu: free its click block.
+                watchMode.ReleaseWatchOverlayInput("pause-menu");
                 return;
+            }
 
             // Map markers and ghost labels are projected from world positions in
             // physical pixels and stay unscaled (UI-scale ruling 2026-11-04).
@@ -1507,6 +1514,10 @@ namespace Parsek
             {
                 using (ParsekUiScale.BeginHost("WatchOverlay"))
                     watchMode.DrawWatchModeOverlay();
+            }
+            else
+            {
+                watchMode.ReleaseWatchOverlayInput("not-drawn");
             }
 
             // Phase 6d: Ghost labels on chain ghost GOs (no-op when ghost GOs are null)
@@ -1636,6 +1647,7 @@ namespace Parsek
             PlaybackHost.StopPlayback();
             watchMode.ExitWatchMode();
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
+            WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
             // Phase 6b: Clean up ghost chain state
             PlaybackHost.ClearClaimedVesselHoldGhosts("scene-teardown");
@@ -1652,6 +1664,7 @@ namespace Parsek
             {
                 engine.OnLoopCameraAction -= watchMode.HandleLoopCameraAction;
                 engine.OnOverlapCameraAction -= watchMode.HandleOverlapCameraAction;
+                engine.OnGhostObjectDestroying -= watchMode.HandleGhostObjectDestroying;
             }
 
             // Clean up engine + policy (engine.Dispose calls DestroyAllGhosts internally)
@@ -1748,6 +1761,7 @@ namespace Parsek
                 ParsekLog.Info("CameraFollow", "Watch mode cleared on scene change");
             watchMode.ExitWatchMode();
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
+            WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
             // Clear ghost-icon sticky state and force atlas re-init so the next
             // scene loads its own sprite atlas (the tracking station and flight
@@ -1827,7 +1841,6 @@ namespace Parsek
             bool ghostResolvable = recordingIndex >= 0 && recordingIndex < committed.Count
                 && committed[recordingIndex] != null
                 && engine != null && engine.ghostStates.ContainsKey(recordingIndex);
-            bool sameBody = ghostResolvable && watchMode.IsGhostOnSameBody(recordingIndex);
             return new FarWatchEntryInputs
             {
                 InFlightScene = HighLogic.LoadedScene == GameScenes.FLIGHT,
@@ -1848,9 +1861,9 @@ namespace Parsek
                 TimeJumpPlacementArmed = TimeJumpManager.HasPendingPlacement,
                 TimeJumpPlacementWatched = TimeJumpManager.HasWatchedPlacement,
                 RestoringActiveTree = restoringActiveTree,
+                ShipPhysicsHold = active != null && active.HoldPhysics,
                 ReFlyActive = ParsekScenario.Instance != null && ParsekScenario.Instance.ActiveReFlySessionMarker != null,
                 GhostResolvable = ghostResolvable,
-                GhostOnShipBody = sameBody,
                 FollowGhost = follow,
             };
         }
@@ -1870,6 +1883,36 @@ namespace Parsek
             RouteProofCapture.VoidRunManifestForFarWatchShipChange(activeTree, recId);
         }
 
+        /// <summary>
+        /// Item 17: the far watch switched from the drone to the end spawn's vessel, so the ship's
+        /// background leg is an ordinary one from here; the run manifest it kept across the
+        /// hand-over is voided as any background transition voids it (7.4).
+        /// </summary>
+        internal void VoidShipRunManifestForEndSpawnSwitch(uint shipPid)
+        {
+            string recId = null;
+            if (activeTree != null)
+                activeTree.BackgroundMap.TryGetValue(shipPid, out recId);
+            ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "end spawn switch: the ship's leg is an ordinary background leg shipPid={0} rec={1}; voiding its kept run manifest",
+                shipPid, recId ?? "(none)"));
+            if (recId != null)
+                RouteProofCapture.VoidRunManifestForBackgroundTransition(activeTree, recId);
+        }
+
+        /// <summary>
+        /// Item 17: why the switch from the far-watch drone to the end spawn's vessel is refused,
+        /// or null (<see cref="FarWatchGapDecisions.DescribeEndSpawnSwitchBlock"/>).
+        /// </summary>
+        internal string DescribeEndSpawnSwitchBlockForFarWatch(uint targetPid)
+        {
+            string reFlyReason;
+            bool reFlyRefused = ReFlySwitchGate.IsRefused(targetPid, ReFlySwitchGate.PathMapSwitchTo, true, out reFlyReason);
+            return FarWatchGapDecisions.DescribeEndSpawnSwitchBlock(reFlyRefused, reFlyReason,
+                ParsekScenario.MergeDialogPending, PendingTreeSlot.HasPendingTree, pendingTreeDockMerge,
+                restoringActiveTree);
+        }
+
         /// <summary>HandoverOut: a post-switch watch armed for the ship is disarmed (the hand-back re-arms it).</summary>
         internal void DisarmPostSwitchAutoRecordForFarWatch()
         {
@@ -1879,6 +1922,48 @@ namespace Parsek
             PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("far-watch hand-over");
         }
 
+        /// <summary>
+        /// The ship's recording id for the far watch's hand-over lines (7.4): background when the
+        /// tree holds it in <c>BackgroundMap</c>, active when the live recorder records the ship.
+        /// </summary>
+        internal string DescribeShipRecordingForFarWatch(uint shipPid, out string tracked)
+        {
+            tracked = "none";
+            if (activeTree == null)
+                return null;
+            string bg;
+            if (activeTree.BackgroundMap != null && activeTree.BackgroundMap.TryGetValue(shipPid, out bg))
+            {
+                tracked = "background";
+                return bg;
+            }
+            if (recorder != null && recorder.IsRecording && !recorder.IsBackgrounded
+                && recorder.RecordingVesselId == shipPid)
+            {
+                tracked = "active";
+                return activeTree.ActiveRecordingId;
+            }
+            return null;
+        }
+
+        /// <summary>The watched ghost as the engine drew it this frame (the far watch's ghostDevM).</summary>
+        internal bool TryGetWatchedGhostAnchorForFarWatch(out Vector3d worldPosition, out bool rendered)
+        {
+            return watchMode.TryGetWatchedGhostAnchorWorldPosition(out worldPosition, out rendered);
+        }
+
+        /// <summary>
+        /// The W key's body (<see cref="HandleInput"/>) for the seam's <c>FarWatch op=cycle</c>:
+        /// the watch-mode cycle, run only while a ghost is watched, as the key is.
+        /// </summary>
+        internal bool CycleWatchLikeTheWKey()
+        {
+            if (!watchMode.IsWatchingGhost)
+                return false;
+            watchMode.CycleToNextWatchable();
+            return true;
+        }
+
         /// <summary>HandoverOut -> Following: the ship's recorder is backgrounded (or there is none).</summary>
         internal bool IsRecorderBackgroundedOrIdleForFarWatch()
         {
@@ -1886,6 +1971,48 @@ namespace Parsek
         }
 
         internal void RequestWatchMapFocusForFarWatch() => watchMode.RequestMapFocusRestoreForFarWatch();
+        // The far watch reads the ghost at the same playback UT the watch camera and the engine
+        // use: a mission loop-unit member runs on the unit's span clock, an overlap loop on its
+        // cycle, a plain loop on its own schedule, anything else on the game UT.
+        internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)
+        {
+            // The copy the camera watches, on that copy's own cycle clock (a per-recording overlap
+            // loop resolves the clock from the state's cycle); the slot's copy otherwise.
+            GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
+            if (state == null && engine != null && engine.ghostStates != null)
+                engine.ghostStates.TryGetValue(index, out state);
+            return watchMode.ResolveWatchPlaybackUT(rec, state, currentUT, index);
+        }
+
+        private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
+        {
+            if (engine == null || engine.overlapGhosts == null || watchMode == null || !watchMode.IsWatchingGhost
+                || watchMode.WatchedRecordingIndex != index || watchMode.WatchedLoopCycleIndex < 0)
+                return null;
+            List<GhostPlaybackState> overlaps;
+            if (!engine.overlapGhosts.TryGetValue(index, out overlaps) || overlaps == null)
+                return null;
+            for (int i = 0; i < overlaps.Count; i++)
+                if (overlaps[i] != null && !overlaps[i].isBoundaryOverlapSecondary
+                    && overlaps[i].loopCycleIndex == watchMode.WatchedLoopCycleIndex)
+                    return overlaps[i];
+            return null;
+        }
+
+        internal bool IsLoopUnitMemberForFarWatch(int index) => engine != null && engine.IsLoopUnitMember(index);
+
+        // Watch mode reads the far watch through the host only (it names no far-watch type).
+        internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        internal bool IsFarWatchFollowingSettledForWatch =>
+            farWatch != null && farWatch.State == FarWatchState.Following && farWatch.IsFollowingGhost;
+        internal string FarWatchStateNameForWatch => farWatch != null ? farWatch.State.ToString() : "none";
+
+        /// <summary>Watch mode's end hold found the mission's next copy not drawn (item 31).</summary>
+        internal void NotifyFarWatchMissionCopyNotDrawn(int rootIndex)
+        {
+            if (farWatch != null)
+                farWatch.NotifyMissionCopyNotDrawn(rootIndex);
+        }
 
         internal bool TryGetWatchSavedCameraForFarWatch(
             out Vessel vessel, out float distance, out float pitchDegrees, out float headingDegrees)
@@ -2096,7 +2223,11 @@ namespace Parsek
                 $"Flight ready focus: pid={active.persistentId.ToString(CultureInfo.InvariantCulture)} " +
                 $"name='{active.vesselName}' type={active.vesselType} " +
                 $"index={FlightGlobals.Vessels.IndexOf(active).ToString(CultureInfo.InvariantCulture)} " +
-                $"vessels={count.ToString(CultureInfo.InvariantCulture)}");
+                $"vessels={count.ToString(CultureInfo.InvariantCulture)} " +
+                $"sit={active.situation} body={(active.mainBody != null ? active.mainBody.bodyName : "(none)")} " +
+                $"lat={active.latitude.ToString("F4", CultureInfo.InvariantCulture)} " +
+                $"lon={active.longitude.ToString("F4", CultureInfo.InvariantCulture)} " +
+                $"alt={active.altitude.ToString("F1", CultureInfo.InvariantCulture)}");
         }
 
         void OnFlightReady()
@@ -2117,6 +2248,8 @@ namespace Parsek
             // the scene-entry initial focus fired before this point and was ignored.
             ParsekScenario.NoteFlightSceneReadyForVesselSwitchFlag();
             LogFlightReadyFocus();
+            // A loaded game never holds a camera drone: every save strips it (design 9).
+            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u);
             Log("Flight ready. Checking for pending recordings...");
             RecorderStateLog.RecState("OnFlightReady", CaptureRecorderState());
 
@@ -2487,9 +2620,16 @@ namespace Parsek
                 return;
             }
 
+            // [ or ] during a far watch (design-far-watch.md 12.2): the watch ends and the camera
+            // returns to the ship, in a follow watch and a hold watch alike (stock's own vessel
+            // cycling is input-locked while the drone holds focus).
+            if (farWatch != null && farWatch.IsRunning && (leftBracket || rightBracket))
+            {
+                farWatch.OnCycleKey(leftBracket);
+            }
             // [ or ] — Exit watch mode (return to vessel)
             // Avoids Backspace which is KSP's Abort action group key
-            if (watchMode.IsWatchingGhost && (leftBracket || rightBracket))
+            else if (watchMode.IsWatchingGhost && (leftBracket || rightBracket))
             {
                 watchMode.ExitWatchMode();
             }
@@ -2664,10 +2804,181 @@ namespace Parsek
         // Forwarding methods for external callers (RecordingsTableUI, GhostVesselLoadPatch, etc.)
         internal bool HasActiveGhost(int index) => watchMode.HasActiveGhost(index);
         internal bool IsGhostWithinVisualRange(int index) => watchMode.IsGhostWithinVisualRange(index);
+
+        /// <summary>
+        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 300 km watch
+        /// range, or past it where a far watch can start. While a far watch runs it is the W
+        /// decision alone (the active vessel is the drone, so today's range reads the wrong
+        /// vessel). <paramref name="farRefusal"/> is the hover reason when the far watch refuses.
+        /// </summary>
+        internal bool IsGhostWatchableAtRange(int index, out string farRefusal)
+        {
+            farRefusal = null;
+            if ((farWatch == null || !farWatch.IsRunning)
+                && watchMode.IsGhostOnSameBody(index) && watchMode.IsGhostWithinVisualRange(index))
+                return true;
+            return CanFarWatch(index, out farRefusal);
+        }
         internal bool IsGhostOnSameBody(int index) => watchMode.IsGhostOnSameBody(index);
+
+        /// <summary>
+        /// The far watch's ship-body term (design-far-watch.md 8.4): the ghost at the player ship's
+        /// body. While a far watch runs the active vessel is the drone at the followed ghost's
+        /// body, so the ship's own body is compared; otherwise the ship is active and this is the
+        /// same-body term.
+        /// </summary>
+        internal bool IsGhostOnShipBody(int index)
+        {
+            Vessel ship = farWatch != null && farWatch.IsRunning ? farWatch.Ship : null;
+            if (ship == null)
+                return watchMode.IsGhostOnSameBody(index);
+            return watchMode.IsGhostAtBody(index, ship.mainBody != null ? ship.mainBody.name : null);
+        }
+
+        /// <summary>
+        /// The body half of every Watch affordance (design-far-watch.md 12.2, step 4): the ghost
+        /// on the active vessel's body, or at any other known body when a far watch can run in
+        /// this scene (FLIGHT). The range and safety half stays <see cref="IsGhostWatchableAtRange"/>.
+        /// </summary>
+        internal bool IsGhostOnWatchableBody(int index)
+        {
+            bool farWatchAvailable = farWatch != null && HighLogic.LoadedScene == GameScenes.FLIGHT;
+            WatchModeController.WatchBodyAffordance a = watchMode.ResolveWatchBodyAffordanceForIndex(index, farWatchAvailable);
+            return a == WatchModeController.WatchBodyAffordance.SameBody
+                || a == WatchModeController.WatchBodyAffordance.OtherBodyFarWatch;
+        }
         internal bool IsGhostBodyReadingCurrent(int index) => watchMode.IsGhostBodyReadingCurrent(index);
-        internal void EnterWatchMode(int index) => watchMode.EnterWatchMode(index);
+        /// <summary>
+        /// The W / Watch entry every button calls (design-far-watch.md 12.2): the one W decision
+        /// the button's enabled state reads (D1). A far ghost on the ship's body starts the far
+        /// watch directly, a near ghost during a far watch hands back first, a far ghost during a
+        /// settled follow moves the drone to it; a refusal during a far watch does nothing, and
+        /// everything else is today's near watch.
+        /// </summary>
+        internal void EnterWatchMode(int index)
+        {
+            if (farWatch == null)
+            {
+                watchMode.EnterWatchMode(index);
+                return;
+            }
+            string hover;
+            string recordingId;
+            FarWatchState stateBefore = farWatch.State;
+            FarWatchWatchRequest d = DecideFarWatchRequest(index, forButton: false, out hover, out recordingId);
+            ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "watch request rec=#{0} decision={1} state={2}", index, d, stateBefore));
+            if (farWatch.ActOnWatchRequest(d, index, recordingId))
+                return;
+            if (d == FarWatchWatchRequest.FollowInFarWatch)
+            {
+                // A follow switch during a far watch: the drone moves to the new ghost, so the
+                // distance from the drone is not the entry distance (12.2 FollowInFarWatch).
+                EnterWatchModeForFarWatch(index);
+                return;
+            }
+            if (FarWatchDecisions.RoutesToTodaysEntry(d, stateBefore))
+            {
+                watchMode.EnterWatchMode(index);
+                return;
+            }
+            ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "watch request refused rec=#{0} decision={1} state={2} reason={3}",
+                index, d, stateBefore, hover ?? "(none)"));
+        }
+
+        /// <summary>
+        /// The W decision for ghost <paramref name="index"/>, the same for the button
+        /// (<paramref name="forButton"/>: the one-second cached safety verdict) and the click.
+        /// </summary>
+        private FarWatchWatchRequest DecideFarWatchRequest(int index, bool forButton, out string hover, out string recordingId)
+        {
+            hover = null;
+            recordingId = null;
+            var committed = RecordingStore.CommittedRecordings;
+            bool inList = index >= 0 && index < committed.Count && committed[index] != null;
+            if (inList)
+                recordingId = committed[index].RecordingId;
+            bool resolvable = inList && engine != null && engine.ghostStates.ContainsKey(index);
+            bool watched = inList && watchMode.WatchedRecordingIndex == index;
+            bool sameBody = resolvable && IsGhostOnShipBody(index);
+            double dist = resolvable ? GhostDistanceToShipForFarWatch(index) : double.NaN;
+            return farWatch.DecideWatchRequest(index, resolvable, watched, sameBody, dist,
+                forButton ? "watch-button" : "watch-request", forButton, out hover);
+        }
+
+        /// <summary>
+        /// The ghost's distance from the player ship: the engine's distance from the active
+        /// vessel while no far watch runs (the ship is active), the packed ship's position while
+        /// one runs. NaN when the ghost has no position.
+        /// </summary>
+        internal double GhostDistanceToShipForFarWatch(int index)
+        {
+            GhostPlaybackState gs;
+            if (engine == null || !engine.ghostStates.TryGetValue(index, out gs) || gs == null)
+                return double.NaN;
+            if (farWatch == null || !farWatch.IsRunning || farWatch.Ship == null)
+                return gs.lastDistance > 0 ? gs.lastDistance : double.NaN;
+            if (gs.ghost == null)
+                return double.NaN;
+            return ReadGhostShipDistanceCore(gs.ghost.transform, farWatch.Ship);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadGhostShipDistanceCore(Transform ghost, Vessel ship)
+        {
+            return ((Vector3d)ghost.position - ship.GetWorldPos3D()).magnitude;
+        }
+
+        /// <summary>Watch entry with the 300 km entry guard skipped (the drone is moved to the ghost).</summary>
+        internal void EnterWatchModeForFarWatch(int index) => watchMode.EnterWatchModeForFarWatch(index);
+
+        /// <summary>
+        /// Today's near-watch entry with no far-watch routing: the hand-back's resume (8.4) and
+        /// the seam's EnterWatchMode verb (which has the FarWatch verb beside it).
+        /// </summary>
+        internal void EnterNearWatch(int index) => watchMode.EnterWatchMode(index);
+
+        /// <summary>
+        /// Whether W on a ghost the near watch cannot take acts through the far watch, for the
+        /// Watch buttons (12.2): a far start while no far watch runs, any acting decision while
+        /// one runs. The same decision as the click (<see cref="EnterWatchMode"/>, D1);
+        /// <paramref name="reason"/> is the refusal's hover reason, or null for today's.
+        /// </summary>
+        internal bool CanFarWatch(int index, out string reason)
+        {
+            reason = null;
+            if (farWatch == null || HighLogic.LoadedScene != GameScenes.FLIGHT)
+                return false;
+            bool running = farWatch.IsRunning;
+            FarWatchWatchRequest d = DecideFarWatchRequest(index, forButton: true, out reason, out _);
+            return running ? FarWatchDecisions.IsActionable(d) : d == FarWatchWatchRequest.FarWatchDirect;
+        }
+
         internal FarWatchController FarWatch => farWatch;
+
+        /// <summary>A far watch was just started for <paramref name="index"/> and has not entered watch mode yet (12.2).</summary>
+        internal bool IsFarWatchStartingFor(int index)
+        {
+            return farWatch != null && farWatch.IsRunning && farWatch.GhostIndex == index
+                && watchMode.WatchedRecordingIndex != index;
+        }
+
+        /// <summary>
+        /// The far-watch clause of the watch overlay (design-far-watch.md 8.4): the return time
+        /// and why warp is held, or null when no far watch runs.
+        /// </summary>
+        internal string BuildFarWatchOverlayClause()
+        {
+            if (farWatch == null || !farWatch.IsRunning)
+                return null;
+            // The warp reason names the body under the watched ghost (any body, step 4).
+            Vessel ship = farWatch.Ship;
+            string body = farWatch.WatchedGhostBodyName
+                ?? (ship != null && ship.mainBody != null ? ship.mainBody.bodyName : null);
+            return FarWatchDecisions.BuildOverlayClause(Planetarium.GetUniversalTime(), farWatch.ReturnUT,
+                farWatch.WarpLimitCause, body);
+        }
 
         /// <summary>
         /// Watch mode exited while the camera drone exists: the far watch ends through its one
@@ -2675,6 +2986,19 @@ namespace Parsek
         /// </summary>
         internal void EndFarWatchOnWatchExit()
         {
+            // Item 17: the exit that comes with the watched ghost's end spawn holds the far watch
+            // for the switch to the spawned vessel the policy names next, in this frame.
+            if (farWatch != null && farWatch.IsRunning && farWatch.TryHoldForEndSpawn())
+            {
+                FarWatchController.RetargetCameraToDrone("end-spawn-pending");
+                return;
+            }
+            // Item 31: the far watch left the watch itself to follow a mission copy not drawn yet.
+            if (farWatch != null && farWatch.IsRunning && farWatch.ConsumeWatchExitKeep())
+            {
+                FarWatchController.RetargetCameraToDrone("mission-copy-follow");
+                return;
+            }
             if (farWatch != null && farWatch.IsRunning)
                 farWatch.RequestEnd(FarWatchEndReason.WatchExit);
             FarWatchController.RetargetCameraToDrone("watch-exit");
@@ -2817,6 +3141,20 @@ namespace Parsek
             ? watchMode.WatchedLoopCycleIndex
             : -1;
         internal int WatchedRecordingIndex => watchMode.WatchedRecordingIndex;
+        internal long WatchedOverlapCycleIndexForFarWatch => watchMode != null && watchMode.IsWatchingGhost ? watchMode.WatchedLoopCycleIndex : -1;
+        internal bool TryGetWatchedGhostRootPoseForFarWatch(out Vector3d worldPosition, out Quaternion worldRotation)
+        {
+            worldPosition = Vector3d.zero;
+            worldRotation = Quaternion.identity;
+            return watchMode != null && watchMode.TryGetWatchedGhostRootPose(out worldPosition, out worldRotation);
+        }
+        /// <summary>The loop cycle the engine slot of <paramref name="index"/> draws, or -1.</summary>
+        internal long SlotLoopCycleForFarWatch(int index)
+        {
+            GhostPlaybackState st;
+            return engine != null && engine.ghostStates != null && engine.ghostStates.TryGetValue(index, out st)
+                && st != null ? st.loopCycleIndex : -1;
+        }
         internal string WatchedIdentityGuidForPolicy => watchMode != null
             ? watchMode.WatchedIdentityGuid
             : null;
@@ -3213,8 +3551,22 @@ namespace Parsek
         }
 
         /// <summary>Called by policy to switch camera to a spawned vessel after watch-mode spawn.</summary>
-        internal void DeferredActivateVesselFromPolicy(uint vesselPid) =>
+        internal void DeferredActivateVesselFromPolicy(uint vesselPid)
+        {
+            // Item 17 (owner ruling 2026-11-28 17:38Z): a far watch on the ended ghost ends with
+            // focus going straight from the drone to the spawned vessel, as the near watch's
+            // switch below; no hand-back to the ship.
+            if (farWatch != null && farWatch.TryEndBySwitchToSpawned(vesselPid))
+                return;
             StartCoroutine(DeferredActivateVessel(vesselPid));
+        }
+
+        /// <summary>Called by policy just before it leaves a watch whose ghost ends in a spawn (item 17).</summary>
+        internal void ArmFarWatchEndSpawnSwitchFromPolicy(int index, string recordingId)
+        {
+            if (farWatch != null)
+                farWatch.ArmEndSpawnSwitch(index, recordingId);
+        }
 
 
         // UpdateWatchCamera, ProcessWatchEndHoldTimer, FindWatchedGhostState,

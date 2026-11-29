@@ -161,6 +161,44 @@ namespace Parsek
             return !mapViewEnabled && ShouldSuppressGhosts(currentWarpRate);
         }
 
+        /// <summary>Why a ghost keeps its mesh at high warp because of a watch.</summary>
+        internal enum WarpHideWatchExemption
+        {
+            None,
+            Watched,
+            WatchedUnitMember,
+        }
+
+        /// <summary>
+        /// The watch's exemption from the warp mesh hide (owner ruling 2026-11-29 12:06Z: "the
+        /// currently watched ghost should not disappear when increasing time warp"): the
+        /// watched index (<c>protectedIndex</c>, the near or the far watch's target), and every
+        /// other member of the watched index's mission loop unit, so a member handoff at high
+        /// warp lands on a drawn ghost. No watch (<paramref name="watchedIndex"/> &lt; 0), no
+        /// exemption; every other ghost keeps the hide.
+        /// </summary>
+        internal static WarpHideWatchExemption ClassifyWarpHideWatchExemption(int index, int watchedIndex,
+            bool sameLoopUnitAsWatched)
+        {
+            if (watchedIndex < 0 || index < 0)
+                return WarpHideWatchExemption.None;
+            if (index == watchedIndex)
+                return WarpHideWatchExemption.Watched;
+            return sameLoopUnitAsWatched ? WarpHideWatchExemption.WatchedUnitMember : WarpHideWatchExemption.None;
+        }
+
+        /// <summary>
+        /// <c>warp hide: watched ghost stays drawn #&lt;i&gt; watched=#&lt;w&gt;
+        /// reason=&lt;Watched|WatchedUnitMember&gt; warp=&lt;r&gt;x</c>.
+        /// </summary>
+        internal static string FormatWarpHideWatchExemptionLine(int index, int watchedIndex,
+            WarpHideWatchExemption exemption, float warpRate)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return string.Format(ic, "warp hide: watched ghost stays drawn #{0} watched=#{1} reason={2} warp={3}x",
+                index, watchedIndex, exemption, warpRate.ToString("0.##", ic));
+        }
+
         internal static bool ShouldSuppressGhostMeshAtWarp(
             float currentWarpRate, IPlaybackTrajectory traj, double playbackUT)
         {

@@ -33,14 +33,17 @@ members = [
 "Parsek.BackgroundRecorder::ComputeDistanceToFocusedVessel(Vessel)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Recording/BackgroundRecorder.Sampling.cs:681" }
 "Parsek.CameraDrone::Destroy(Vessel,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone teardown picks RemoveVessel for an active drone, Die otherwise" }
 "Parsek.CameraDrone::IsActiveCore()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone-is-active predicate the fences read" }
-"Parsek.CameraDrone::WriteState(Vessel,CelestialBody,Vector3d,Vector3d)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone state write shifts the floating origin only while the drone is active" }
+"Parsek.CameraDrone::WriteState(Vessel,CelestialBody,Vector3d,Vector3d,string,System.Nullable`1<UnityEngine.Quaternion>)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone state write shifts the floating origin only while the drone is active; step 4: a cross-body write clears the stale rotating frames and runs the reference-frame check only while the drone is active (6.3 step 2); gaps: the attitude parameter (6.3 step 5) moved the signature, the read is unchanged" }
 "Parsek.FarWatchAwardScope::ReadDroneActiveCore()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the award belt asks whether the drone is the active vessel (records nodes, 10.3)" }
 "Parsek.FarWatchController::EndForTestRunnerReset(string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2 review: the test runner's immediate end reads whether the drone holds focus before it destroys it" }
+"Parsek.FarWatchController::IsActiveVesselCore(Vessel)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 3 review: after the hand-back (Idle, the ship active) the deferred switch is dropped when its target already holds focus (8.5)" }
 "Parsek.FarWatchController::OnDroneWillDestroy(Vessel)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone-lost branch reads whether focus had moved to the drone (7.6)" }
+"Parsek.FarWatchController::UpdateShipLastPlace()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "gaps (7.6, ruling V2): after the ship is lost, the camera moves to its last place only while the drone holds focus" }
 "Parsek.FarWatchController::ResolveAbort()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the abort resolution reads which vessel holds focus (7.6)" }
 "Parsek.FarWatchController::RetargetCameraToActiveVessel(string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2 review: the camera net re-targets to whichever vessel holds focus (drone or ship), never a ghost (7.5)" }
 "Parsek.FarWatchController::RetargetCameraToDrone(string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the same-frame camera re-target on a watch exit while the drone exists (7.5)" }
-"Parsek.FarWatchController::TryStart(int32,bool,string&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the entry reads the player ship before the drone exists" }
+"Parsek.FarWatchController::EvaluateAdmission(string,bool)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "step 3: the admission reads the player ship as the active vessel only while Idle (no drone); a running watch reads the parked ship" }
+"Parsek.FarWatchController::TryStart(int32,bool,bool,string&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the entry reads the player ship before the drone exists (step 3 adds the direct-start flag)" }
 "Parsek.FarWatchPlayerVessel::ReadActiveVesselCore()" = { count = 1, codes = ["PLAYER-SHIP"], audit = "H2 (step 2): the player ship is the active vessel while no drone exists" }
 "Parsek.FlightGlobalsProvider::GetActiveVesselPid()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Recording/SegmentBoundaryLogic.cs:599" }
 "Parsek.FlightRecorder::OnVesselGoOffRails(Vessel)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1831" }
@@ -129,6 +132,7 @@ members = [
 "Parsek.TestCommands.ParsekTestCommandAddon::EvaMoveImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.EvaMove.cs:51" }
 "Parsek.TestCommands.ParsekTestCommandAddon::EvaSeatBoardImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.EvaSeat.cs:33" }
 "Parsek.TestCommands.ParsekTestCommandAddon::EvaSeatLeaveImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.EvaSeat.cs:173" }
+"Parsek.TestCommands.ParsekTestCommandAddon::FarWatchPlantReturnPoint(Parsek.TestCommands.FarWatchOp,float64)" = { count = 1, codes = ["TEST-SEAM"], audit = "TestCommands/ParsekTestCommandAddon.FarWatch.cs (far-watch lanes): the node / alarm setup ops plant on the player ship and refuse while a far watch runs (already-running), so the active vessel is the ship" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PartActionImpl(Parsek.TestCommands.ParsedCommand)" = { count = 5, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.PartAction.cs:96; B TestCommands/ParsekTestCommandAddon.PartAction.cs:367; B TestCommands/ParsekTestCommandAddon.PartAction.cs:383; B TestCommands/ParsekTestCommandAddon.PartAction.cs:401; B TestCommands/ParsekTestCommandAddon.PartAction.cs:547" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PartParitySweepImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.PartParitySweep.cs:50" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PickUpFlagImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.PickUpFlag.cs:29" }
@@ -159,7 +163,6 @@ members = [
 "Parsek.TimeJumpManager::NotifyRecorder(Parsek.FlightRecorder,float64,float64)" = { count = 1, codes = ["UNREACHABLE"], audit = "A TimeJumpManager.cs:370" }
 "Parsek.WatchModeController::BuildWatchFocusSummary(Parsek.GhostPlaybackState)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:640" }
 "Parsek.WatchModeController::DescribeWatchEligibilityForLogs(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:684" }
-"Parsek.WatchModeController::DrawWatchModeOverlay()" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1091,1095" }
 "Parsek.WatchModeController::EnterWatchMode(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1703" }
 "Parsek.WatchModeController::IsGhostOnSameBody(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:946" }
 "Parsek.WatchModeController::OnVesselWillDestroy(Vessel)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:3939" }
@@ -174,6 +177,7 @@ members = [
 "Parsek.ClaimedVesselDisposalGate::IsHeldLive(Vessel,string,Parsek.GhostChain&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:79" }
 "Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
 "Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:761" }
+"Parsek.FarWatchController::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "far-watch-gaps 2026-11-28, item 17: the end spawn's target by pid, never a ghost map ProtoVessel (as DeferredActivateVessel); a spawned recording's pid is never the drone's" }
 "Parsek.GhostMapPresence::DescribeVessel(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.TargetingAndSelection.cs:479" }
 "Parsek.GhostMapPresence::RemoveAllGhostVesselsBeforeFarSwitch(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "main after ba7cd9eb: the far Switch-To pre-stock ghost strip; a target is never the drone, and focus moves only between loaded vessels while it exists (7.3)" }
 "Parsek.GhostPlaybackLogic::AnyLiveRealVesselSharesRecordedCraft(Parsek.Recording)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.SpawnDecision.cs:819, 862" }
@@ -273,11 +277,12 @@ members = [
 "Parsek.MapRenderProbe::EmitMapSceneSnapshot(int32,float64,string,string)" = { count = 2, codes = ["DRONE-DIFFERENT"], audit = "C MapRender/MapRenderProbe.cs:500, 501" }
 "Parsek.MapRenderProbe::LateUpdate()" = { count = 1, codes = ["DRONE-NA"], audit = "C MapRender/MapRenderProbe.cs:309, 311" }
 "Parsek.ParsekScenario::StripGhostMapVesselsFailClosed(FlightState,string,string,bool)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Controllers/ParsekScenario.Save.cs:33" }
-"Parsek.Patches.GhostOrbitDominantBodyPatch::ShouldSkipDominantBodyCheck(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitDominantBodyPatch.cs:50" }
+"Parsek.Patches.GhostOrbitDominantBodyPatch::ShouldSkipDominantBodyCheck(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitDominantBodyPatch.cs:70" }
 
 [sites.wrapper]
 "Parsek.PredictedCrashReconcilerHost::ReadLiveFacts(Parsek.Recording,System.Collections.Generic.Dictionary`2<string,Vessel>,float64)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "A PredictedCrashReconcilerHost.cs:363; the wrapper now answers FarWatchPlayerVessel.Resolve() (step 2 review)" }
 "Parsek.WatchModeController::GetActiveVesselSafe()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.Runtime.cs:46 (the wrapper's own hand-off to ReadActiveVesselCore, passed as a delegate to the exception guard; the row decides the read behind it)" }
+"Parsek.WatchModeController::MoveCameraOffBeforeDestroyCore(UnityEngine.GameObject,Parsek.WatchCameraDoomedKind,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "FW-14 fix: the camera rescue before a destroy targets the active vessel (the drone while it has focus) with stock's Vessel-mode rescue (7.5)" }
 "Parsek.WatchModeController::IsActiveVesselCameraDrone()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2 review: a watch exit skips the camera restore only while the drone is the active vessel (7.5)" }
 "Parsek.WatchModeController::RestoreCameraAfterWatchExit(bool)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:2058, 2116" }
 "Parsek.WatchModeController::RestoreCameraToAnchorVessel(Vessel,float32,float32,float32,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:2058, 2116" }

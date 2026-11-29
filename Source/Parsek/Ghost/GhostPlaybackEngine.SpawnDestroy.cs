@@ -522,9 +522,30 @@ namespace Parsek
             state.evaJetpackPlumeInfo = null;
 
             if (state.ghost != null)
+            {
+                RaiseGhostObjectDestroying(state);
                 UnityEngine.Object.Destroy(state.ghost);
+            }
 
             GhostPlaybackLogic.DestroyAllFakeCanopies(state);
+        }
+
+        /// <summary>The camera's last chance before a ghost object goes (see OnGhostObjectDestroying).</summary>
+        private void RaiseGhostObjectDestroying(GhostPlaybackState state)
+        {
+            var handler = OnGhostObjectDestroying;
+            if (handler == null)
+                return;
+            try
+            {
+                handler(state);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("Engine", "ghost-object-destroying-hook",
+                    $"Ghost object destroying hook threw for cycle={state.loopCycleIndex} " +
+                    $"({ex.GetType().Name}: {ex.Message}); the destroy goes on", 5.0);
+            }
         }
 
         private void DestroyGhostResourcesWithMetrics(GhostPlaybackState state, bool lingerParticleSystems = true)
@@ -916,6 +937,7 @@ namespace Parsek
             // its first handoff fresh rather than against a stale prior-session selection.
             currentLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
             lastUnitSelection.Clear();
+            unitLineEndHolds.Clear();
 
             // Drop cached structural-event UT lists and per-ghost trace
             // cursors so a re-spawned ghost computes its first delta
@@ -955,6 +977,7 @@ namespace Parsek
             // Owner indices shift; the unit set + transition log are rebuilt next frame
             // from host detection, so clear the stale transition-log keys here.
             lastUnitSelection.Clear();
+            unitLineEndHolds.Clear();
             if (insert)
             {
                 IndexShift.DictAfterInsert(ghostStates, pivot);

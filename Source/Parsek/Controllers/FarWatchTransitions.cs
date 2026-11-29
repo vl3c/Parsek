@@ -28,6 +28,8 @@ namespace Parsek
         ShipLost,
         HandbackSwitched,
         ShipNeverLoaded,
+        /// <summary>The hand-back switch to the ship failed after its one retry, or the camera is lost (7.6).</summary>
+        HandbackSwitchFailed,
         TeardownComplete,
         AbortToTeardown,
         AbortResolved,
@@ -51,11 +53,27 @@ namespace Parsek
         ShipNeverLoaded,
         InvalidState,
         RecorderNotBackgrounded,
-        GhostLeftBody,
         GhostGone,
         CameraLost,
         ControllerDestroyed,
         TestRunnerReset,
+        /// <summary>[ or ], or the W* / stop control (step 3).</summary>
+        PlayerStop,
+        /// <summary>The return point came (8.5): air or ground ahead, a node, an alarm.</summary>
+        ReturnPoint,
+        /// <summary>A re-check found the ship no longer safe on rails (8.4).</summary>
+        ShipUnsafe,
+        /// <summary>The watched ghost came within 250 km of the ship (8.4 hysteresis).</summary>
+        GhostNearShip,
+        /// <summary>W / Watch on a ghost near the ship: hand back, then near watch (8.4).</summary>
+        WatchNearGhost,
+        /// <summary>A switch to another vessel was asked for: hand back, then switch (8.5).</summary>
+        SwitchRequested,
+        /// <summary>
+        /// The watched ghost ended as a real vessel beside the drone: focus goes straight from the
+        /// drone to it, no hand-back to the ship (item 17, owner ruling 2026-11-28 17:38Z).
+        /// </summary>
+        EndSpawnSwitch,
     }
 
     /// <summary>How the in-game test runner's between-run reset ends a far watch at once.</summary>
@@ -70,6 +88,17 @@ namespace Parsek
         /// <summary>The drone is active and no ship can take over: keep the watch and its ids
         /// (a live drone with no identity would be saved and flown as an ordinary vessel).</summary>
         KeepUntilGone,
+    }
+
+    /// <summary>The hand-back switch to the ship (design 7.2 step 3, 7.6).</summary>
+    internal enum FarWatchHandbackSwitchStep
+    {
+        /// <summary>Call ForceSetActiveVessel(ship).</summary>
+        Attempt,
+        /// <summary>The switch failed once: wait the settle frames again and try once more.</summary>
+        Retry,
+        /// <summary>No more attempts: the watch ends in Aborted and waits for the scene exit.</summary>
+        Abort,
     }
 
     /// <summary>What a follow tick does with watch mode's current target (see DecideFollowRekey).</summary>
@@ -102,9 +131,13 @@ namespace Parsek
         internal bool TimeJumpPlacementArmed;
         internal bool TimeJumpPlacementWatched;
         internal bool RestoringActiveTree;
+        /// <summary>
+        /// The ship still holds stock's post-load physics hold (<c>Vessel.HoldPhysics</c>): it
+        /// has not unpacked since it loaded, and stock removes the hold only at its unpack.
+        /// </summary>
+        internal bool ShipPhysicsHold;
         internal bool ReFlyActive;
         internal bool GhostResolvable;
-        internal bool GhostOnShipBody;
         /// <summary>Follow mode moves the drone with the ghost; hold mode keeps it beside the ship.</summary>
         internal bool FollowGhost;
     }
@@ -156,6 +189,7 @@ namespace Parsek
                 case FarWatchState.HandoverBack:
                     if (trigger == FarWatchTrigger.HandbackSwitched) { to = FarWatchState.Teardown; return true; }
                     if (trigger == FarWatchTrigger.ShipNeverLoaded
+                        || trigger == FarWatchTrigger.HandbackSwitchFailed
                         || trigger == FarWatchTrigger.DroneLost
                         || trigger == FarWatchTrigger.ShipLost) { to = FarWatchState.Aborted; return true; }
                     return false;
@@ -168,6 +202,41 @@ namespace Parsek
                     return false;
             }
             return false;
+        }
+
+        /// <summary>The first frame of a stack trace, trimmed, or "(no stack)". Pure.</summary>
+        internal static string FirstStackFrame(string stackTrace)
+        {
+            if (string.IsNullOrEmpty(stackTrace))
+                return "(no stack)";
+            string[] lines = stackTrace.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length > 0)
+                    return line;
+            }
+            return "(no stack)";
+        }
+
+        /// <summary>
+        /// Before the hand-back switch: with the flight camera lost the switch cannot succeed
+        /// (stock's <c>Vessel.MakeInactive</c> reads the camera and throws), so it is not tried
+        /// (7.6, the controller stops every call that touches the camera). Pure.
+        /// </summary>
+        internal static FarWatchHandbackSwitchStep DecideBeforeHandbackSwitch(bool cameraLost)
+        {
+            return cameraLost ? FarWatchHandbackSwitchStep.Abort : FarWatchHandbackSwitchStep.Attempt;
+        }
+
+        /// <summary>
+        /// After a hand-back switch that returned false or threw: one retry after the settle
+        /// frames, the same once-only rule as the placement retry of a ship that never loads
+        /// (<c>handbackRetried</c>, 7.6), then Aborted. A lost camera aborts at once. Pure.
+        /// </summary>
+        internal static FarWatchHandbackSwitchStep DecideAfterFailedHandbackSwitch(bool cameraLost, bool alreadyRetried)
+        {
+            return cameraLost || alreadyRetried ? FarWatchHandbackSwitchStep.Abort : FarWatchHandbackSwitchStep.Retry;
         }
 
         /// <summary>
@@ -224,6 +293,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the ways out of the flight (the pause menu's Save / Load / Revert / Space
+        /// Center / Tracking Station / Main Menu / Quit, the altimeter's Space Center and Recover)
+        /// stay greyed and blocked: only while a hand-back can still come. In Aborted with no
+        /// hand-back (7.6: the ship never loaded, or the drone died with the ship unloaded) the
+        /// watch waits for a scene exit and the stop keys do nothing, so those exits are the way
+        /// out and stay live.
+        /// </summary>
+        internal static bool HoldsTheFlightExits(FarWatchState state)
+        {
+            return IsRunning(state) && state != FarWatchState.Aborted;
+        }
+
+        /// <summary>The entry refusal while the ship holds stock's post-load physics hold.</summary>
+        internal const string PhysicsHoldRefusal = "pending-physics-hold";
+
+        /// <summary>
         /// The far-watch entry refusal: null when entry is allowed, else the first reason in a
         /// fixed order (scene and vessel first, then the pending windows of 8.3, then the ghost).
         /// </summary>
@@ -245,11 +330,31 @@ namespace Parsek
             if (i.TimeJumpPlacementArmed) return "time-jump-placement-armed";
             if (i.TimeJumpPlacementWatched) return "time-jump-placement-watched";
             if (i.RestoringActiveTree) return "restoring-active-tree";
+            // Stock's physicsHold (Vessel.AddPhysicsHoldLock at a load of the active vessel,
+            // landed or PRELAUNCH; removed only by the unpack, GoOffRails, or the ground-contact
+            // check, Die and OnDestroy) locks every control but UI / MAP / PAUSE / camera /
+            // QUICKLOAD / GUI, TIMEWARP included. The far watch keeps the ship packed every tick
+            // (OrbitPhysicsManager.HoldVesselUnpack), so a watch started inside the hold would
+            // keep stock's lock, and warp, locked for the whole watch. The hold lifts on its own
+            // about a second after the load, so it is a pending window (hover: busy).
+            if (i.ShipPhysicsHold) return PhysicsHoldRefusal;
             if (i.ReFlyActive) return "refly-active";
             if (!i.GhostResolvable) return "ghost-not-resolvable";
-            // Step 2 moves the drone on the ship's body only; a hold watch never moves it.
-            if (i.FollowGhost && !i.GhostOnShipBody) return "ghost-other-body";
+            // Step 4: a follow watch moves the drone to the ghost at any body (6.3 step 2).
             return null;
+        }
+
+        /// <summary>
+        /// An entry refusal that names a one-frame pending window of 8.3 (the safety check's
+        /// rule 2, hover "busy"), as opposed to a scene, vessel or ghost precondition.
+        /// </summary>
+        internal static bool IsPendingWindowRefusal(string refusal)
+        {
+            if (string.IsNullOrEmpty(refusal))
+                return false;
+            return refusal.StartsWith("pending-", StringComparison.Ordinal)
+                || refusal.StartsWith("time-jump-", StringComparison.Ordinal)
+                || refusal == "restoring-active-tree";
         }
 
         /// <summary>
@@ -281,6 +386,118 @@ namespace Parsek
                 "ticks={0} writes={1} skips={2} floorClamps={3} maxDevM={4} holdRenewals={5}",
                 ticks, writes, skips, floorClamps,
                 maxDeviationMeters.ToString("F1", CultureInfo.InvariantCulture), holdRenewals);
+        }
+
+        /// <summary>
+        /// The tick summary plus the drone-to-ghost check (16.2): <c>maxDevM</c> measures the
+        /// drone against the mover's own target, so a wrong playback clock moves both and stays
+        /// invisible to it; <c>ghostDevM</c> measures the drone against the ghost the engine
+        /// drew this frame (an independent clock), max over the current watch.
+        /// </summary>
+        internal static string FormatTickSummary(
+            int ticks, int writes, int skips, int floorClamps, double maxDeviationMeters, int holdRenewals,
+            double ghostDeviationMeters, int ghostDevSamples, int ghostDevSkips)
+        {
+            return FormatTickSummary(ticks, writes, skips, floorClamps, maxDeviationMeters, holdRenewals)
+                + string.Format(CultureInfo.InvariantCulture, " ghostDevM={0} ghostDevSamples={1} ghostDevSkips={2}",
+                    FormatGhostDeviation(ghostDeviationMeters, ghostDevSamples), ghostDevSamples, ghostDevSkips);
+        }
+
+        /// <summary>The ship's recording at a hand-over (7.4), report-only.</summary>
+        internal static string FormatShipRecordingLine(string moment, string recordingId, string tracked, uint shipPid)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ship recording at the {0} recId={1} tracked={2} shipPid={3}",
+                moment ?? "(none)", string.IsNullOrEmpty(recordingId) ? "none" : recordingId,
+                string.IsNullOrEmpty(tracked) ? "none" : tracked, shipPid);
+        }
+
+        /// <summary>
+        /// The follow-target jump counts appended to the tick summary and the per-watch deviation
+        /// line (16.2): jumps written, and drone-to-ghost samples skipped in the frames after one.
+        /// Appended at the end so the existing lane patterns keep matching.
+        /// </summary>
+        internal static string FormatFollowJumpSuffix(int followJumps, int jumpSkips)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                " followJumps={0} jumpSkips={1}", followJumps, jumpSkips);
+        }
+
+        /// <summary>A written follow-target jump (Info, CameraDrone; 16.2).</summary>
+        internal static string FormatFollowTargetJumpLine(
+            string kind, double droneMoveMeters, double targetJumpMeters, double drawnToTargetMeters,
+            string bodyName, int recordingIndex, int jumpNumber, int skipFrames)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "drone follow target jumped kind={0} droneMoveM={1} targetJumpM={2} drawnToTargetM={3} body={4} rec=#{5} jump={6}; kept out of maxDevM, ghost samples skipped for {7} frames",
+                kind ?? "(none)", FormatMetersOrNa(droneMoveMeters), FormatMetersOrNa(targetJumpMeters),
+                FormatMetersOrNa(drawnToTargetMeters), bodyName ?? "(none)", recordingIndex, jumpNumber,
+                skipFrames);
+        }
+
+        /// <summary>The first drone-to-ghost sample after a jump's skip window (Info, FarWatch; 16.2).</summary>
+        internal static string FormatPostJumpSampleLine(
+            string kind, double devMeters, double windowMaxMeters, int jumpSkips, int recordingIndex)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ghost deviation after the follow target jump kind={0} devM={1} windowMaxDevM={2} jumpSkips={3} rec=#{4}",
+                kind ?? "(none)", FormatMetersOrNa(devMeters), FormatMetersOrNa(windowMaxMeters), jumpSkips,
+                recordingIndex);
+        }
+
+        private static string FormatMetersOrNa(double meters)
+        {
+            return double.IsNaN(meters) || double.IsInfinity(meters)
+                ? "n/a" : meters.ToString("F1", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The per-watch drone-to-ghost line at the end of a watch (Info, 16.2).</summary>
+        internal static string FormatGhostDeviationLine(
+            double maxGhostDeviationMeters, int samples, int skips, string ghostRecordingId)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ghost deviation over the watch samples={0} skips={1} maxGhostDevM={2} ghostRec={3}",
+                samples, skips, FormatGhostDeviation(maxGhostDeviationMeters, samples),
+                string.IsNullOrEmpty(ghostRecordingId) ? "(none)" : ghostRecordingId);
+        }
+
+        /// <summary>
+        /// The deviation samples taken above the ghost-hide rate (owner ruling 2026-11-29 12:06Z):
+        /// <c>ghost deviation above the ghost-hide rate (&gt;&lt;r&gt;x) samples=&lt;n&gt;
+        /// maxGhostDevM=&lt;m|n/a&gt; ghostRec=&lt;id&gt;</c>.
+        /// </summary>
+        internal static string FormatHighWarpDeviationLine(
+            double maxGhostDeviationMeters, int samples, float ghostHideRate, string ghostRecordingId)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "ghost deviation above the ghost-hide rate (>{0}x) samples={1} maxGhostDevM={2} ghostRec={3}",
+                ghostHideRate.ToString("0.##", CultureInfo.InvariantCulture), samples,
+                FormatGhostDeviation(maxGhostDeviationMeters, samples),
+                string.IsNullOrEmpty(ghostRecordingId) ? "(none)" : ghostRecordingId);
+        }
+
+        private static string FormatGhostDeviation(double meters, int samples)
+        {
+            return samples > 0 && !double.IsNaN(meters) && !double.IsInfinity(meters)
+                ? meters.ToString("F1", CultureInfo.InvariantCulture)
+                : "n/a";
+        }
+
+        /// <summary>
+        /// Whether this frame's drone-to-ghost distance is a fair sample (16.2): a follow watch
+        /// in Following whose drone has taken at least one follow write, watch mode on the
+        /// followed recording, and a ghost the engine drew this frame (a hidden or retired ghost
+        /// is not repositioned). At any warp rate: since the owner ruling of 2026-11-29 12:06Z
+        /// the watched ghost keeps its mesh above the ghost-hide rate
+        /// (<see cref="GhostPlaybackLogic.ClassifyWarpHideWatchExemption"/>), so it is placed every
+        /// frame and the sample stays fair; before it, samples stopped above 50x.
+        /// </summary>
+        internal static bool ShouldSampleGhostDeviation(
+            FarWatchState state, bool followGhost, bool droneWritten, bool pendingWatchEntry,
+            bool watchingFollowedRecording, bool ghostRendered)
+        {
+            return state == FarWatchState.Following && followGhost && droneWritten && !pendingWatchEntry
+                && watchingFollowedRecording && ghostRendered;
         }
     }
 }

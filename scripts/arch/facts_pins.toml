@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-11-28
+# Pinned from Parsek.dll 2026-11-29
 
 [crossTypeStaticWrites]
 bound = 55
@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 376
+bound = 375
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -112,7 +112,6 @@ keys = [
     "Parsek.CrewReservationManager::TryResolveActiveVesselPartForSeat(uint32,string,System.Collections.Generic.IList`1<Parsek.CrewReservationManager/ActivePartSeat>,Parsek.CrewReservationManager/SeatMatchKind&)",
     "Parsek.CrewReservationManager::get_RescuePlacedKerbals()",
     "Parsek.DiscardReFlyLoadIntent::get_ArmedTarget()",
-    "Parsek.DistanceThresholds/GhostFlight::GetWatchCameraCutoffMeters()",
     "Parsek.FacilitiesModule::GetFacilityState(string)",
     "Parsek.FacilitiesModule::IsFacilityDestroyed(string)",
     "Parsek.FacilitiesModule::get_FacilityCount()",
@@ -126,6 +125,7 @@ keys = [
     "Parsek.FundsModule::GetForgivenBelowZero()",
     "Parsek.FundsModule::GetInitialFunds()",
     "Parsek.FundsModule::GetTotalCommittedSpendings()",
+    "Parsek.FxMongerFrameQueue::get_Count()",
     "Parsek.GameStateRecorder::BuildVesselRecoveryFundsDetail(float64)",
     "Parsek.GameStateRecorder::CreatePartPurchasedEvent(string,float32,bool,float64,float64,bool)",
     "Parsek.GameStateStore::SaveEventFile()",
@@ -146,7 +146,6 @@ keys = [
     "Parsek.GhostMapPresence::TryResolveGhostProtoOrbitSeed(Parsek.IPlaybackTrajectory,float64&,float64&,float64&,float64&,float64&,float64&,float64&,string&)",
     "Parsek.GhostPartEventApplyTally::RenderLines(int32)",
     "Parsek.GhostPartEventApplyTally::get_DistinctLineCount()",
-    "Parsek.GhostPlaybackEngine::ArmReentryIsolationForOneFrame(Parsek.GhostPlaybackState,Parsek.ReentryIsolation)",
     "Parsek.GhostPlaybackEngine::GetLoopIntervalSeconds(Parsek.IPlaybackTrajectory,float64,int32)",
     "Parsek.GhostPlaybackEngine::IsGhostOnBody(int32,string)",
     "Parsek.GhostPlaybackEngine::ShouldCompleteParentAnchoredDebrisEndpointCoverageMiss(Parsek.IPlaybackTrajectory)",
@@ -158,15 +157,12 @@ keys = [
     "Parsek.GhostPlaybackLogic::ComputeOverlapCycleLoopUT(float64,float64,float64,float64,int64)",
     "Parsek.GhostPlaybackLogic::IsNonLeafInCommittedTree(Parsek.Recording)",
     "Parsek.GhostPlaybackLogic::IsWatchProtectedRecording(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,int32,int32)",
+    "Parsek.GhostPlaybackLogic::LaunchDustSurfaceRaisesDust(Parsek.LaunchDustSurface)",
     "Parsek.GhostPlaybackLogic::ResetIsGhostedOverride()",
     "Parsek.GhostPlaybackLogic::ResetVesselExistsOverride()",
     "Parsek.GhostPlaybackLogic::SelectHighestPriorityActiveLoopedGhostAudioSources(System.Collections.Generic.IList`1<Parsek.AudioGhostInfo>,int32)",
     "Parsek.GhostPlaybackLogic::TryComputeAimAngleDegrees(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32&)",
     "Parsek.GhostPlaybackLogic::TryComputeLoopPlaybackUT(float64,float64,float64,float64,float64&,int64&)",
-    "Parsek.GhostTransientFxRecord::Arm()",
-    "Parsek.GhostTransientFxRecord::Disarm()",
-    "Parsek.GhostTransientFxRecord::get_Entries()",
-    "Parsek.GhostTransientFxRecord::get_IsArmed()",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",
     "Parsek.IRecordingsTableWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
@@ -189,6 +185,7 @@ keys = [
     "Parsek.KspStatePatcher::PartitionContractsForPatch(System.Collections.Generic.IReadOnlyList`1<Parsek.KspStatePatcher/ContractFilterEntry>,System.Collections.Generic.HashSet`1<System.Guid>,System.Collections.Generic.List`1<System.Guid>&,System.Collections.Generic.HashSet`1<System.Guid>&)",
     "Parsek.KspStatePatcher::PartitionContractsForPatch(System.Collections.Generic.IReadOnlyList`1<Parsek.KspStatePatcher/ContractFilterEntry>,System.Collections.Generic.IReadOnlyList`1<Parsek.KspStatePatcher/ContractFilterEntry>,System.Collections.Generic.HashSet`1<System.Guid>,System.Collections.Generic.HashSet`1<System.Guid>,System.Collections.Generic.HashSet`1<System.Guid>,System.Collections.Generic.List`1<System.Guid>&,System.Collections.Generic.List`1<System.Guid>&,System.Collections.Generic.HashSet`1<System.Guid>&,System.Collections.Generic.HashSet`1<System.Guid>&)",
     "Parsek.KspStatePatcher::PatchRepeatableRecordNode(ProgressNode,int32,string,bool)",
+    "Parsek.LaunchDustInfo::get_dustObject()",
     "Parsek.Ledger::AddAction(Parsek.GameAction)",
     "Parsek.Ledger::AddActions(System.Collections.Generic.IEnumerable`1<Parsek.GameAction>)",
     "Parsek.Ledger::SaveToFile(string)",
@@ -286,6 +283,7 @@ keys = [
     "Parsek.MilestoneStore::get_IsHeldFromNewerVersion()",
     "Parsek.MissionGroupLink::IsMissionRootGroup(string)",
     "Parsek.MissionPeriodicity::NextJointNearCoincidenceUT(float64,float64,float64,System.Collections.Generic.IReadOnlyList`1<float64>,System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64&,bool&)",
+    "Parsek.MissionStructureListBuilder::SubjectSituationText(string)",
     "Parsek.OrbitSeedResolver::TryFindLatestCoastTrajectoryFrame(Parsek.IPlaybackTrajectory,string,Parsek.TrajectoryPoint&)",
     "Parsek.PannotationsSidecarBinary::TryRead(string,Parsek.PannotationsSidecarProbe,System.Collections.Generic.List`1<System.Collections.Generic.KeyValuePair`2<int32,Parsek.Rendering.SmoothingSpline>>&,System.Collections.Generic.List`1<System.Collections.Generic.KeyValuePair`2<int32,Parsek.Rendering.AnchorCandidate[]>>&,string&)",
     "Parsek.ParachuteDescentLiveReader::AccumulateChuteDrag(Parsek.ParachuteCanopyState,float64,float64,float64&,float64&)",
@@ -450,6 +448,7 @@ keys = [
     "Parsek.VesselSpawner::ShouldAllowExistingSourceDuplicateForReplay(uint32,uint32,uint32)",
     "Parsek.VesselSpawner::TryFindLatestCoastTrajectoryFrame(Parsek.Recording,string,Parsek.TrajectoryPoint&)",
     "Parsek.WatchModeController::CanRestoreMapFocus(uint32,bool,bool,bool)",
+    "Parsek.WatchOverlayBox::get_IsLockHeld()",
 ]
 
 [complexityWatch]
@@ -460,6 +459,7 @@ keys = [
     "Parsek.Display.GhostTrajectoryPolylineRenderer/Driver::OnMapCameraPreCull",
     "Parsek.EffectiveState::CollectActiveSessionOwnedRecordingIds",
     "Parsek.EngineFxBuilder::TryBuildEngineFX",
+    "Parsek.FarWatchController::TickFollow",
     "Parsek.GameAction::DeserializeFrom",
     "Parsek.GameAction::SerializeInto",
     "Parsek.GameActionDisplay::GetDescription",
@@ -470,6 +470,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::ReapplySpawnTimeModuleBaselinesForLoopCycle",
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
+    "Parsek.GhostVisualBuilder::ResolveJettisonTransforms",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",
     "Parsek.IncompleteBallisticSceneExitFinalizer::TryCompleteFinalizationFromPatchedSnapshot",
     "Parsek.KerbalsModule::ApplyToRoster",
@@ -499,12 +500,14 @@ keys = [
     "Parsek.RecordThresholdBook::Credit",
     "Parsek.RecordingOptimizer::BuildTransientStateSeeds",
     "Parsek.RecordingOptimizer::CanAutoMerge",
+    "Parsek.RecordingOptimizer::MergeInto",
     "Parsek.RecordingOptimizer::TrimBoringTailInternal",
     "Parsek.RecordingsTableUI::DrawGroupTree",
     "Parsek.RecordingsTableUI::DrawRecordingBlock",
     "Parsek.RecordingsTableUI::DrawRecordingRow",
     "Parsek.Rendering.RenderSessionState::RebuildFromMarker",
     "Parsek.RouteProofCapture::TryBindStartDockedOriginAtUndock",
+    "Parsek.ScienceHoldings::Diff",
     "Parsek.StockPoolReference::Measure",
     "Parsek.SupersedeCommit::AppendRelations",
     "Parsek.SupersedeCommit::BuildRetireSet",

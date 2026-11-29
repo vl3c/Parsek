@@ -326,12 +326,16 @@ namespace Parsek.Tests
         [Fact]
         public void WatchOverlayMask_IsTheOverlayBox_BottomUp()
         {
+            // The default spot is right of stock's time widget: x = 250 x UI_SCALE_TIME + 20.
             Plan.PxRect r = Plan.WatchOverlayMaskPx(1280, 720, 1f);
-            Assert.Equal(new[] { 170, 660, 300, 50 }, new[] { r.X, r.Y, r.W, r.H });
+            Assert.Equal(new[] { 270, 660, 300, 50 }, new[] { r.X, r.Y, r.W, r.H });
             Plan.PxRect r2 = Plan.WatchOverlayMaskPx(1280, 720, 2f);
-            Assert.Equal(new[] { 20, 600, 600, 100 }, new[] { r2.X, r2.Y, r2.W, r2.H });
+            Assert.Equal(new[] { 540, 600, 600, 100 }, new[] { r2.X, r2.Y, r2.W, r2.H });
             Plan.PxRect r0 = Plan.WatchOverlayMaskPx(1280, 720, 0f);
             Assert.Equal(r.X, r0.X);
+            // A wide screen centres it in the left half; a larger time widget pushes it right.
+            Assert.Equal(460, Plan.WatchOverlayMaskPx(2440, 1080, 1f).X);
+            Assert.Equal(395, Plan.WatchOverlayMaskPx(1280, 720, 1f, 1.5f).X);
         }
 
         // ---- differences --------------------------------------------------------------------

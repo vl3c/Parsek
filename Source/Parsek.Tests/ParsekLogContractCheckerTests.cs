@@ -235,6 +235,18 @@ namespace Parsek.Tests
             Assert.Empty(parse.IllegalCodes);
         }
 
+        // Guards the RecordingEndsInBackground profile: REC-003 alone suppressed, ok
+        // (REC-001 stays mandatory, so a recording that never started still reds).
+        [Fact]
+        public void ParseSuppressionList_RecordingEndsInBackgroundList_SuppressesTheStopRuleOnly()
+        {
+            var parse = ParsekLogContractChecker.ParseSuppressionList("REC-003");
+
+            Assert.True(parse.Ok);
+            Assert.Equal(new[] { "REC-003" }, parse.Suppressed);
+            Assert.Empty(parse.IllegalCodes);
+        }
+
         // Guards the KilledRun profile: the four marker-pairing rules suppressed, ok,
         // and returned in canonical order regardless of the env token order.
         [Fact]

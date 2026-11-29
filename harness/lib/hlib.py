@@ -1197,6 +1197,10 @@ LOGVALIDATE_MARKER_PAIRING_RULES: Tuple[str, ...] = (
     "SES-000", "SES-001", "REC-001", "REC-003",
 )
 LOGVALIDATE_RECORDING_RULES: Tuple[str, ...] = ("REC-001", "REC-003")
+# The one rule a live-recording run whose recording legitimately ends in the
+# background suppresses (`[expectations] recordingEndsInBackground = true`).
+LOGVALIDATE_RECORDING_STOP_RULE: str = "REC-003"
+RECORDING_ENDS_IN_BACKGROUND_KEY: str = "recordingEndsInBackground"
 LOGVALIDATE_ALWAYS_MANDATORY: Tuple[str, ...] = ("FMT-001", "FMT-002", "WRN-001")
 
 # The seam's own fallback deferral ceiling (design S8). Spec validation caps a
@@ -5012,15 +5016,27 @@ FARWATCH_OP_KEY = "op"
 FARWATCH_INDEX_KEY = "index"
 FARWATCH_TREE_KEY = "tree"
 FARWATCH_MODE_KEY = "mode"
-FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode")
-FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status")
+FARWATCH_VIA_KEY = "via"
+FARWATCH_REC_KEY = "rec"
+FARWATCH_DT_KEY = "dt"
+FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt")
+FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
+FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
+# The window buttons a start can press (follow only; missions takes a tree).
+FARWATCH_VIA_BUTTONS: Tuple[str, ...] = ("recordings", "timeline", "missions")
+# The setup ops that take dt= (seconds ahead, > 0 and <= FARWATCH_MAX_DT_SECONDS).
+FARWATCH_DT_OPS: Tuple[str, ...] = ("node", "alarm")
+FARWATCH_MAX_DT_SECONDS = 21600.0
 
 
 def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``FarWatch`` step, the C# TryParseArgs rules: op from
-    its closed set (required), mode follow / hold, and for op=start exactly one of index
-    (a non-negative integer or a ${ref}) and tree; no other key."""
+    its closed set (required); node / alarm need dt (a positive number of seconds, at most
+    a quarter day) and read nothing else; mode follow / hold; via seam / map / recordings /
+    timeline / missions (every via but seam needs follow, which is the default mode, and
+    missions needs a tree); and for op=start exactly one of index (a non-negative integer
+    or a ${ref}), tree and rec; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
@@ -5029,18 +5045,53 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     elif str(op) not in FARWATCH_OPS:
         errors.append("%s.%s: %r is not one of %s (the seam would refuse op-invalid)"
                       % (where, FARWATCH_OP_KEY, op, ", ".join(FARWATCH_OPS)))
+    if str(op) in FARWATCH_DT_OPS:
+        raw = step_args.get(FARWATCH_DT_KEY)
+        if raw is None or str(raw) == "":
+            errors.append("%s.%s: required for op=%s (the seam would refuse dt-missing)"
+                          % (where, FARWATCH_DT_KEY, op))
+        elif not str(raw).startswith("${"):
+            try:
+                dt = float(str(raw))
+            except ValueError:
+                dt = float("nan")
+            if isinstance(raw, bool) or not (0.0 < dt <= FARWATCH_MAX_DT_SECONDS):
+                errors.append("%s.%s: %r is not a number of seconds in (0, %s] (the seam would "
+                              "refuse dt-invalid)" % (where, FARWATCH_DT_KEY, raw,
+                                                      int(FARWATCH_MAX_DT_SECONDS)))
+    elif FARWATCH_DT_KEY in step_args:
+        errors.append("%s.%s: only op=node / op=alarm read dt, so it would be silently ignored"
+                      % (where, FARWATCH_DT_KEY))
     if FARWATCH_MODE_KEY in step_args and str(step_args.get(FARWATCH_MODE_KEY)) not in FARWATCH_MODES:
         errors.append("%s.%s: %r is not one of %s (the seam would refuse mode-invalid)"
                       % (where, FARWATCH_MODE_KEY, step_args.get(FARWATCH_MODE_KEY),
                          ", ".join(FARWATCH_MODES)))
+    if FARWATCH_VIA_KEY in step_args:
+        via = str(step_args.get(FARWATCH_VIA_KEY))
+        hold = str(step_args.get(FARWATCH_MODE_KEY, "follow")) == "hold"
+        if via not in FARWATCH_VIA_VALUES:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse via-invalid)"
+                          % (where, FARWATCH_VIA_KEY, step_args.get(FARWATCH_VIA_KEY),
+                             ", ".join(FARWATCH_VIA_VALUES)))
+        elif via == "map" and hold:
+            errors.append("%s.%s: the map entry is follow only (the seam would refuse "
+                          "via-map-needs-follow)" % (where, FARWATCH_VIA_KEY))
+        elif via in FARWATCH_VIA_BUTTONS and hold:
+            errors.append("%s.%s: a window button entry is follow only (the seam would refuse "
+                          "via-button-needs-follow)" % (where, FARWATCH_VIA_KEY))
+        elif via == "missions" and FARWATCH_TREE_KEY not in step_args:
+            errors.append("%s.%s: the Missions Watch button takes a tree (the seam would refuse "
+                          "via-missions-needs-tree)" % (where, FARWATCH_VIA_KEY))
     if str(op) == "start":
         has_index = FARWATCH_INDEX_KEY in step_args
         has_tree = FARWATCH_TREE_KEY in step_args
-        if has_index and has_tree:
-            errors.append("%s: start takes index or tree, not both (the seam would refuse "
+        has_rec = FARWATCH_REC_KEY in step_args
+        targets = int(has_index) + int(has_tree) + int(has_rec)
+        if targets > 1:
+            errors.append("%s: start takes one of index, tree and rec (the seam would refuse "
                           "target-ambiguous)" % where)
-        elif not has_index and not has_tree:
-            errors.append("%s: start needs index or tree (the seam would refuse "
+        elif targets == 0:
+            errors.append("%s: start needs index, tree or rec (the seam would refuse "
                           "target-missing)" % where)
         elif has_index:
             raw = step_args.get(FARWATCH_INDEX_KEY)
@@ -9677,6 +9728,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # Optional per-run window size (`screenResolution`) plus the known-key check
     # that keeps a misspelled opt-in from silently reading as "not declared".
     errors.extend(validate_screen_resolution(runtime))
+    errors.extend(validate_recording_ends_in_background(spec))
 
     retry = spec.get("retry", {}) or {}
     if retry.get("policy") not in RETRY_POLICIES:
@@ -10387,6 +10439,40 @@ class LogValidateProfile:
     killed_run_mode: bool           # S13: a KILLED attempt truncates the tail
     suppressed_rules: Tuple[str, ...]
     mandatory_rules: Tuple[str, ...]
+    # A live-recording run whose recording ends in the background: REC-003 only.
+    suppress_recording_stop_rule: bool = False
+
+
+def spec_recording_ends_in_background(spec: Dict) -> bool:
+    """True when the spec declares ``[expectations] recordingEndsInBackground = true``:
+    the run records live, but its recording legitimately ends as a BACKGROUND
+    recording the quit never stops (always-tree mode: a switch away from the
+    recorded vessel backgrounds its recorder and nothing stops it; `FlushAndQuit`
+    never commits, and `OnDestroy`'s ForceStop and `FinalizeTreeRecordings` print
+    the Recorder `Recording stopped` line only for a live recorder that is not
+    backgrounded). REC-003 then has no line to find; REC-001 stays mandatory, so a
+    recording that never started still reds. Only an exact ``True`` counts."""
+    expectations = (spec or {}).get("expectations") or {}
+    return expectations.get(RECORDING_ENDS_IN_BACKGROUND_KEY) is True
+
+
+def validate_recording_ends_in_background(spec: Dict) -> List[str]:
+    """Spec errors for ``expectations.recordingEndsInBackground``: it must be a
+    bool, and true only on a spec that records live (without a live recording the
+    B1 profile already suppresses both REC rules, so the key would be inert)."""
+    expectations = (spec or {}).get("expectations") or {}
+    if not isinstance(expectations, dict) or RECORDING_ENDS_IN_BACKGROUND_KEY not in expectations:
+        return []
+    value = expectations[RECORDING_ENDS_IN_BACKGROUND_KEY]
+    if not isinstance(value, bool):
+        return ["expectations.%s: %r must be true or false"
+                % (RECORDING_ENDS_IN_BACKGROUND_KEY, value)]
+    if value and not spec_expects_live_recording(spec):
+        return ["expectations.%s = true on a spec that records nothing live (no "
+                "StartRecording step, no autoRecordOnLaunch / autoRecordOnEva = true): "
+                "REC-001 and REC-003 are already suppressed, so the key is inert"
+                % (RECORDING_ENDS_IN_BACKGROUND_KEY,)]
+    return []
 
 
 def spec_expects_live_recording(spec: Dict) -> bool:
@@ -10414,7 +10500,8 @@ def spec_expects_live_recording(spec: Dict) -> bool:
     return False
 
 
-def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> LogValidateProfile:
+def select_logvalidate_profile(live_recording_expected: bool, killed: bool,
+                               recording_ends_in_background: bool = False) -> LogValidateProfile:
     """Select the two orthogonal log-validation suppression profiles by run shape.
 
     - Recording-rules suppression (B1, REVISED after the first live run): IFF
@@ -10428,12 +10515,19 @@ def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> L
     - Killed-run mode (S13): a KILLED attempt adds ``-KilledRun``, suppressing the
       marker-pairing rules SES-000/SES-001/REC-001/REC-003 (a kill legitimately
       truncates the tail) while FMT/WRN stay mandatory.
-    The two are independent (a run can be in one, both, or neither).
+    - Background-end mode: a live-recording run that declares
+      ``recordingEndsInBackground`` (``spec_recording_ends_in_background``)
+      suppresses REC-003 alone; REC-001 stays mandatory. Inert without a live
+      recording (B1 already suppresses both).
+    The profiles are independent (a run can be in any combination).
     """
     suppress_rec = not live_recording_expected
+    suppress_stop = bool(live_recording_expected and recording_ends_in_background)
     suppressed: set = set()
     if suppress_rec:
         suppressed.update(LOGVALIDATE_RECORDING_RULES)
+    if suppress_stop:
+        suppressed.add(LOGVALIDATE_RECORDING_STOP_RULE)
     if killed:
         suppressed.update(LOGVALIDATE_MARKER_PAIRING_RULES)
     all_rules = set(LOGVALIDATE_MARKER_PAIRING_RULES) | set(LOGVALIDATE_ALWAYS_MANDATORY)
@@ -10443,6 +10537,7 @@ def select_logvalidate_profile(live_recording_expected: bool, killed: bool) -> L
         killed_run_mode=bool(killed),
         suppressed_rules=tuple(sorted(suppressed)),
         mandatory_rules=tuple(mandatory),
+        suppress_recording_stop_rule=suppress_stop,
     )
 
 

@@ -59,6 +59,9 @@ namespace Parsek
         private const string WarpDayKey = "warpDay";
         private const string WarpHourKey = "warpHour";
         private const string WarpMinuteKey = "warpMinute";
+        // The Watching box's top-left corner in scaled-root UI units (WatchOverlayBox).
+        private const string WatchOverlayXKey = "watchOverlayX";
+        private const string WatchOverlayYKey = "watchOverlayY";
 
         // Null = no stored value (use defaults / whatever GameParameters loaded).
         // Non-null = user-set override, applied over GameParameters on load.
@@ -85,6 +88,10 @@ namespace Parsek
         private static int? storedWarpDay;
         private static int? storedWarpHour;
         private static int? storedWarpMinute;
+        // The Watching box position the player dragged it to, in scaled-root UI units;
+        // both null = the default spot. Set and cleared together, never one alone.
+        private static float? storedWatchOverlayX;
+        private static float? storedWatchOverlayY;
         private static bool loaded;
 
         /// <summary>
@@ -154,6 +161,7 @@ namespace Parsek
                 storedWarpDay = ParseStoredInt(root, WarpDayKey);
                 storedWarpHour = ParseStoredInt(root, WarpHourKey);
                 storedWarpMinute = ParseStoredInt(root, WarpMinuteKey);
+                LoadWatchOverlayPosition(root, path);
 
                 ParsekLog.Info(Tag,
                     $"Loaded settings from '{path}': writeReadableSidecarMirrors=" +
@@ -164,7 +172,8 @@ namespace Parsek
                     $" verboseLogging={(storedVerboseLogging.HasValue ? storedVerboseLogging.Value.ToString() : "<default>")}" +
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<default>")}" +
-                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}");
+                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}" +
+                    $" watchOverlay={FormatWatchOverlayPosition("<default>")}");
             }
             catch (Exception ex)
             {
@@ -270,6 +279,129 @@ namespace Parsek
                 ParsekLog.Verbose(Tag,
                     $"RecordWarpDate: Save threw {ex.GetType().Name} " +
                     $"(likely xUnit / non-Unity context: {ex.Message}) — store is in-memory only");
+            }
+        }
+
+        /// <summary>
+        /// Parses a stored Watching box position: both coordinates must be present, parse
+        /// invariantly and be finite, and neither may be absurdly far off any screen;
+        /// otherwise there is no stored position and the box sits at its default spot.
+        /// Negative or past-the-edge values inside the bound are kept: the draw clamps the
+        /// whole box onto whatever screen it meets (WatchOverlayBox), and keeping the raw
+        /// value lets the box return to it when a larger screen comes back.
+        /// </summary>
+        internal static bool TryParseWatchOverlayPosition(string rawX, string rawY,
+            out float x, out float y)
+        {
+            x = 0f;
+            y = 0f;
+            if (string.IsNullOrEmpty(rawX) || string.IsNullOrEmpty(rawY)) return false;
+            if (!float.TryParse(rawX, NumberStyles.Float, CultureInfo.InvariantCulture, out float px)
+                || !float.TryParse(rawY, NumberStyles.Float, CultureInfo.InvariantCulture, out float py))
+                return false;
+            if (!IsUsableWatchOverlayCoordinate(px) || !IsUsableWatchOverlayCoordinate(py))
+                return false;
+            x = px;
+            y = py;
+            return true;
+        }
+
+        /// <summary>Bound on a stored coordinate, in scaled-root units: far beyond any real
+        /// screen, so only a corrupt or hand-mangled value is refused.</summary>
+        internal const float WatchOverlayCoordinateLimit = 100000f;
+
+        internal static bool IsUsableWatchOverlayCoordinate(float v)
+        {
+            return !float.IsNaN(v) && !float.IsInfinity(v)
+                && v > -WatchOverlayCoordinateLimit && v < WatchOverlayCoordinateLimit;
+        }
+
+        private static void LoadWatchOverlayPosition(ConfigNode root, string path)
+        {
+            string rawX = root.GetValue(WatchOverlayXKey);
+            string rawY = root.GetValue(WatchOverlayYKey);
+            if (TryParseWatchOverlayPosition(rawX, rawY, out float x, out float y))
+            {
+                storedWatchOverlayX = x;
+                storedWatchOverlayY = y;
+                return;
+            }
+            storedWatchOverlayX = null;
+            storedWatchOverlayY = null;
+            if (!string.IsNullOrEmpty(rawX) || !string.IsNullOrEmpty(rawY))
+                ParsekLog.Verbose(Tag,
+                    $"Settings file '{path}' has an unusable Watching box position " +
+                    $"{WatchOverlayXKey}='{rawX ?? ""}' {WatchOverlayYKey}='{rawY ?? ""}' - default spot used");
+        }
+
+        private static string FormatWatchOverlayPosition(string absent)
+        {
+            if (!storedWatchOverlayX.HasValue || !storedWatchOverlayY.HasValue) return absent;
+            return "(" + storedWatchOverlayX.Value.ToString("R", CultureInfo.InvariantCulture)
+                + "," + storedWatchOverlayY.Value.ToString("R", CultureInfo.InvariantCulture) + ")";
+        }
+
+        /// <summary>
+        /// The Watching box position the player saved, in scaled-root UI units; false when
+        /// none is stored (the default spot applies).
+        /// </summary>
+        internal static bool TryGetStoredWatchOverlayPosition(out float x, out float y)
+        {
+            LoadGuarded("TryGetStoredWatchOverlayPosition");
+            x = storedWatchOverlayX ?? 0f;
+            y = storedWatchOverlayY ?? 0f;
+            return storedWatchOverlayX.HasValue && storedWatchOverlayY.HasValue;
+        }
+
+        /// <summary>
+        /// Stores the Watching box position at the end of a drag and writes the file. Called
+        /// once per drag end, never per frame. A non-finite or out-of-bound value is refused.
+        /// </summary>
+        internal static void RecordWatchOverlayPosition(float x, float y)
+        {
+            LoadGuarded("RecordWatchOverlayPosition");
+            if (!IsUsableWatchOverlayCoordinate(x) || !IsUsableWatchOverlayCoordinate(y))
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "RecordWatchOverlayPosition: refusing unusable position ({0},{1})", x, y));
+                return;
+            }
+            if (storedWatchOverlayX == x && storedWatchOverlayY == y) return;
+            storedWatchOverlayX = x;
+            storedWatchOverlayY = y;
+            SaveGuarded("RecordWatchOverlayPosition");
+        }
+
+        /// <summary>Forgets the saved Watching box position (the double-click reset) and
+        /// writes the file when one was stored.</summary>
+        internal static void ClearWatchOverlayPosition()
+        {
+            LoadGuarded("ClearWatchOverlayPosition");
+            if (!storedWatchOverlayX.HasValue && !storedWatchOverlayY.HasValue) return;
+            storedWatchOverlayX = null;
+            storedWatchOverlayY = null;
+            SaveGuarded("ClearWatchOverlayPosition");
+        }
+
+        private static void LoadGuarded(string name)
+        {
+            try { LoadIfNeeded(); }
+            catch (Exception ex) when (ex is SecurityException || ex is MissingMethodException)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"{name}: LoadIfNeeded threw {ex.GetType().Name} " +
+                    $"(likely xUnit / non-Unity context: {ex.Message}) - using in-memory fallback");
+            }
+        }
+
+        private static void SaveGuarded(string name)
+        {
+            try { Save(); }
+            catch (Exception ex) when (ex is SecurityException || ex is MissingMethodException)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"{name}: Save threw {ex.GetType().Name} " +
+                    $"(likely xUnit / non-Unity context: {ex.Message}) - store is in-memory only");
             }
         }
 
@@ -486,7 +618,8 @@ namespace Parsek
                 || storedWarpYear.HasValue
                 || storedWarpDay.HasValue
                 || storedWarpHour.HasValue
-                || storedWarpMinute.HasValue;
+                || storedWarpMinute.HasValue
+                || storedWatchOverlayX.HasValue;
         }
 
         /// <summary>
@@ -645,6 +778,11 @@ namespace Parsek
                     root.AddValue(WarpHourKey, storedWarpHour.Value.ToString(CultureInfo.InvariantCulture));
                 if (storedWarpMinute.HasValue)
                     root.AddValue(WarpMinuteKey, storedWarpMinute.Value.ToString(CultureInfo.InvariantCulture));
+                if (storedWatchOverlayX.HasValue && storedWatchOverlayY.HasValue)
+                {
+                    root.AddValue(WatchOverlayXKey, storedWatchOverlayX.Value.ToString("R", CultureInfo.InvariantCulture));
+                    root.AddValue(WatchOverlayYKey, storedWatchOverlayY.Value.ToString("R", CultureInfo.InvariantCulture));
+                }
                 FileIOUtils.SafeWriteConfigNode(root, path, Tag);
                 ParsekLog.Verbose(Tag,
                     $"Saved settings to '{path}': writeReadableSidecarMirrors=" +
@@ -655,7 +793,8 @@ namespace Parsek
                     $" verboseLogging={(storedVerboseLogging.HasValue ? storedVerboseLogging.Value.ToString() : "<null>")}" +
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<null>")}" +
-                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}");
+                    $" uiComplexityMode={(storedUiComplexityMode.HasValue ? storedUiComplexityMode.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}" +
+                    $" watchOverlay={FormatWatchOverlayPosition("<null>")}");
             }
             catch (Exception ex)
             {
@@ -681,6 +820,8 @@ namespace Parsek
             storedWarpDay = null;
             storedWarpHour = null;
             storedWarpMinute = null;
+            storedWatchOverlayX = null;
+            storedWatchOverlayY = null;
             loaded = false;
         }
 
@@ -746,6 +887,14 @@ namespace Parsek
         internal static int? GetStoredWarpDay() => storedWarpDay;
         internal static int? GetStoredWarpHour() => storedWarpHour;
         internal static int? GetStoredWarpMinute() => storedWarpMinute;
+
+        /// <summary>Test-only: sets (or, with nulls, clears) the stored Watching box position.</summary>
+        internal static void SetStoredWatchOverlayPositionForTesting(float? x, float? y)
+        {
+            storedWatchOverlayX = x;
+            storedWatchOverlayY = y;
+            loaded = true;
+        }
 
         /// <summary>Test-only: directly sets the stored warp inputs without disk I/O.</summary>
         internal static void SetStoredWarpDateForTesting(int? year, int? day, int? hour, int? minute)

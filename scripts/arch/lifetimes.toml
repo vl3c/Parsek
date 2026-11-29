@@ -603,6 +603,13 @@ lifecycleDestroyedThisTick = "process: per-tick diagnostic counter, zeroed by Em
 lifecycleUpdatedThisTick = "process: per-tick diagnostic counter, zeroed by EmitLifecycleSummary"
 
 [[type]]
+name = "Parsek.ParsekSettingsPersistence"
+reason = "the per-player settings.cfg store; its other fields are pinned untagged"
+[type.fields]
+storedWatchOverlayX = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
+storedWatchOverlayY = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
+
+[[type]]
 name = "Parsek.WatchModeController"
 reason = "watch-mode camera follow"
 [type.fields]
@@ -783,6 +790,12 @@ SwitchTokenHeld = "scoped: true only inside Parsek's own ForceSetActiveVessel ca
 name = "Parsek.FarWatchAwardScope"
 default = "scene"
 reason = "the far-watch award stamp, read only in the frame it was taken, so a stale one is inert; the far-watch teardown and abort and the test runner's between-run reset clear it"
+
+[[type]]
+name = "Parsek.FarWatchWarpLimitPatch"
+reason = "the warp-limit patch; only the static below is tagged"
+[type.fields]
+minPeAllowedRef = "process: field-ref cache of stock's private TimeWarp.minPeAllowed"
 
 [[type]]
 name = "Parsek.Patches.FarWatchFencePolicy"

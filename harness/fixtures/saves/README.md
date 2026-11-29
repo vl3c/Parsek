@@ -771,6 +771,10 @@ the harness has no verb for an ascent there. Built and drift-gated by
 `harness/lib/test_gs1_armed_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay (the
 lane launches nothing). Host of `ASR-8-armed-chute-stage-falls-drag-free`.
 
+## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
+
+`kerbin-splashdown-recorded` byte for byte (every recording sidecar, the ParsekScenario node with the looped Kerbal X tree, `AddOns/`), except the save clock and the B4 capsule (`#autoLOC_501232`, mk1-3pod with Jebediah, parachute CUT). The clock (FLIGHTSTATE `UT`, the loadmeta `UT`, the capsule's `lastUT` and ORBIT `EPH`) moves to UT 21560, 24 s before the looped mission's anchor 21583.965183089826, so a `MissionConfig loop=true` sent first keeps that anchor and the chain members play with no `StartLoopPlayback` jump. `-pod-in-air`: the capsule lifted to 25 km straight above its landing spot at rest relative to the air (`sit = FLYING`; LAN turned with Kerbin so the apoapsis stays over the spot). `-pod-suborbital`: the capsule on an equatorial prograde arc, periapsis 60 km, apoapsis 106.4 km, through 71 km (h_safe) at UT 22490, its periapsis on the far side of Kerbin from the coast ghost (`sit = SUB_ORBITAL`, `lat` / `lon` / `alt` its place at UT 21560). Built and drift-gated by `harness/tools/build_far_watch_pod_fixtures.py` (`--check`) and `harness/lib/test_far_watch_pod_fixtures.py`, which re-derives the timeline and the ghost separation from the committed elements and the recording's points. Hosts of `FW-3-far-watch-refused-in-air` and `FW-4-far-watch-forced-return`.
+
 ## pad-runway-pair (GAME Mode = SANDBOX, 2 VESSELS + 1 asteroid, derived from logi-cargo-pad)
 
 `logi-cargo-pad`'s save plus a clone of `rover-route-recorded`'s `rover fuel 0` (a real
@@ -1299,6 +1303,35 @@ Two further things a future re-harvest must not lose, both asserted by the build
   Do NOT "fix" it and do not baseline it away; a reading of `WARN=0` here means the
   defect shape is gone and the note above applies. The twin `refly-autopilot-recorded`
   reads `WARN=0`, which is the same pair stated in analyzer terms.
+
+### refly-a-recorded-replay-scope (GAME Mode = SANDBOX, derived from refly-a-recorded)
+
+`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/`, the loadmeta and every
+other line of `persistent.sfs`) plus one child node appended to the ParsekScenario node,
+after `RECORDING_SUPERSEDES`: `PLAYBACK_REPLAY_SCOPE { inScope = 8da7c2c2a6d84505b4bc121fdb9f528f }`,
+the replay-scope latch a save written while the Kerbal X pod tip replays carries
+(`PlaybackScopeTracker.SaveInto`). A plain (not looped) committed recording draws a ghost only
+in replay scope (BUG-B); the source loads at UT 700, past the pod tip's start 191.04, with no
+latch, so its pod tip never draws there (FW-15's first flight `2026-11-28_1741`, INVALID
+`ghost-not-resolvable`). A Cold load installs the latch (`Replay scope installed from the save
+(load Cold): inScope=1`) and the pod tip plays from UT 700 with no loop; every other recording
+stays historical as in the source. Built and drift-gated by
+`harness/tools/build_refly_a_recorded_replay_scope.py` (`--check`) and
+`harness/lib/test_refly_a_recorded_replay_scope.py`. Host of `FW-15-far-watch-ghost-ends-no-loop`.
+
+### refly-a-recorded-end-spawn (GAME Mode = SANDBOX, derived from refly-a-recorded)
+
+`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/` and every other line)
+with the probe recording `rec_d4b696b61b544c1e8013073c611c8477` (the Re-Fly attempt, UT
+[190.40, 1060.71], terminal Orbiting, `_vessel.craft` ORBITING with no crew) put back to
+"not yet spawned": its `spawnedPid = 3049612057` line and the vessel that pid names (the last
+VESSEL of FLIGHTSTATE, after the active Flea, so `activeVessel = 1` is unchanged) are dropped,
+the ParsekScenario node gains `PLAYBACK_REPLAY_SCOPE { inScope = rec_d4b696b61b544c1e8013073c611c8477 }`
+after `RECORDING_SUPERSEDES` (the source loads at UT 700, past its start, with no latch), and
+`persistent.loadmeta` reads `vesselCount = 1`. A Cold load installs the latch, the probe's
+ghost plays from UT 700 and its end at 1060.71 spawns the vessel. Built and drift-gated by
+`harness/tools/build_refly_a_recorded_end_spawn.py` (`--check`) and
+`harness/lib/test_refly_a_recorded_end_spawn.py`. Host of `FW-16-far-watch-end-spawn-switch`.
 
 ### refly-autopilot-recorded (GAME Mode = SANDBOX, 2 real vessels + asteroids)
 
