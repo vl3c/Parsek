@@ -459,6 +459,25 @@ namespace Parsek
                 ApplyRcsFxRules(info);
             }
 
+            // A module with no emitter and no particle system has nothing to drive; skipping
+            // the Unity half then leaves the decision half runnable without a game.
+            if ((info.kspEmitters != null && info.kspEmitters.Count > 0)
+                || (info.particleSystems != null && info.particleSystems.Count > 0))
+                ApplyRcsEmissionToLiveParticles(info, power);
+
+            return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// The Unity half of <see cref="SetRcsEmissionWithOutcome"/>: the KSP emitters and the
+        /// particle systems. Kept out of the caller and never inlined, because the Windows .NET
+        /// test host refuses to compile a method body that names a Unity internal call
+        /// (<c>SecurityException: ECall methods must be packaged into a system module</c>), so a
+        /// pure test of the decision half could not run while the particle loop sat inline.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ApplyRcsEmissionToLiveParticles(RcsGhostInfo info, float power)
+        {
             // Control KSPParticleEmitter.emit via reflection — this is the ONLY particle
             // creation source. Unity's emission module is permanently disabled (bug #105).
             SetKspEmittersEnabled(info.kspEmitters, power > 0f);
@@ -500,8 +519,6 @@ namespace Parsek
                 var renderer = ps.GetComponent<ParticleSystemRenderer>();
                 if (renderer != null && renderer.enabled) enabledRenderers++;
             }
-
-            return GhostPartEventOutcome.Applied;
         }
 
         #region S1 — plume magnitude (ratio of captured baseline)
