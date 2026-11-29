@@ -171,6 +171,20 @@ namespace Parsek.Tests
 
         // ---- helpers (mirror SoiSeamProducerWiringGateTests) ----
 
+        // ---- map focus restore reaches the watched ghost's map vessel ----
+
+        [Fact]
+        public void UpdateMapFocusRestore_LooksTheGhostUpInTheGhostMapStores()
+        {
+            string body = MethodBody(ControllerPath, "private void UpdateMapFocusRestore(");
+
+            // FlightRecorder.FindVesselByPid returns null for every ghost vessel by contract,
+            // so a restore that looks the ghost up through it can never re-point the camera.
+            Assert.Contains("GhostMapPresence.FindGhostMapVesselByPid(ghostPid)", body);
+            Assert.DoesNotContain("FindVesselByPid(ghostPid)", body.Replace(
+                "GhostMapPresence.FindGhostMapVesselByPid(ghostPid)", string.Empty));
+        }
+
         private static string MethodBody(string relPath, string signatureFragment)
         {
             string src = StripComments(ReadParsekSource(relPath));

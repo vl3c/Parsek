@@ -145,9 +145,15 @@ count = { min = 274, max = 274 }
 # prediction. CONFIRMED GREEN against the new pin the same day: run
 # `2026-08-05_1915_H28-map-presence`, PASS on attempt 1, every verifier
 # PASS/SKIPPED - the runner printed the pinned line token for token.
-#  - total=4 is ATTRIBUTE-EXACT: 4 [InGameTest(Category = "MapPresence")]
-#    declarations (2 AnyScene + 2 FLIGHT). Kept in sync by
-#    CommittedBatchTallySourceSyncTests. MOVED 5 -> 4 on 2026-09-26 by DERIVATION,
+#  - total=5 is ATTRIBUTE-EXACT: 5 [InGameTest(Category = "MapPresence")]
+#    declarations (2 AnyScene + 3 FLIGHT). Kept in sync by
+#    CommittedBatchTallySourceSyncTests. MOVED 4 -> 5 on 2026-11-29 by DERIVATION,
+#    then FLOWN: GhostMapVesselSituation_RaisesNoSituationChangeEvents (todo
+#    GHOST-MAP-VESSEL-SITUATION-EVENTS) builds the same synthetic same-body ghost
+#    as the targeting cell, so it is derived to execute and pass: passed 2 -> 3,
+#    skipped stays 2. Flight-confirmed 2026-11-29_1347 and _1358 (PASS attempt 1
+#    both, total=5 passed=3 failed=0 skipped=2).
+#    MOVED 5 -> 4 on 2026-09-26 by DERIVATION,
 #    not by a flight: AntennaSpecsProduceRelayPower (one of the three measured
 #    skips below) was deleted together with the dead Recording.AntennaSpecs field
 #    it walked. The ghost CommNet relay is now covered by its own GhostCommNet
@@ -174,10 +180,11 @@ count = { min = 274, max = 274 }
 #    assertions: ChainGhost_ReverseMap_WrittenOnCreate_ClearedOnRemove (16.4 ms)
 #    and GhostMapVesselTargeting_SyntheticSameBodyGhost_Sticks (84.5 ms). The
 #    targeting cell was the derivation's predicted first-flight red on 2026-08-04
-#    and has now held across two unattended runs.
+#    and has now held across two unattended runs. passed=3 (2026-11-29) adds the
+#    derived GhostMapVesselSituation_RaisesNoSituationChangeEvents.
 #  - scene=FLIGHT is the gloops-airshow Focusable route, MEASURED by H13 / H5 /
 #    S1.4 on this exact fixture.
-required  = ["BATCH_COMPLETE v1 total=4 passed=2 failed=0 skipped=2 category=MapPresence scene=FLIGHT"]
+required  = ["BATCH_COMPLETE v1 total=5 passed=3 failed=0 skipped=2 category=MapPresence scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

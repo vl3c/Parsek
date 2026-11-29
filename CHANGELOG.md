@@ -17,6 +17,10 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
+  orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
+- **Opening the map while watching a ghost centres the map on that ghost** again.
+  (WATCH-MAP-FOCUS-GHOST-LOOKUP)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no
   longer read as you dismissing them. (TOURIST-DEPARTURE-READ-AS-DISMISSAL)
 - **A launch whose recording starts just after it leaves prelaunch keeps its rollout cost in its

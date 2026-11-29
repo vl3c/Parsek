@@ -1833,6 +1833,10 @@ namespace Parsek
                 // booster-explosion, log line 18:44:50.128).
                 HardenGhostVesselPartPhysics(v, logContext);
                 NormalizeGhostOrbitDriverTargetIdentity(v, logContext);
+                // ProtoVessel.Load leaves Vessel.lastSituation at its default, so the first
+                // stock updateSituation would announce (none) -> ORBITING and pay the orbit
+                // milestone. Seed both from the orbit; GhostMapSituationPatch keeps them equal.
+                GhostMapSituationPolicy.SeedOnCreate(v, logContext);
                 string driverState = "no-orbitDriver";
                 if (v.orbitDriver != null)
                 {
