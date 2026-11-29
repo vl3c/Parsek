@@ -21,6 +21,9 @@ id = "PVS-1-poodle-bells-after-staging"
 # snapshot-unknown-first, the carried shroud leaves with the decoupled part, the framing is
 # applied, and the old include-every-renderer line never prints. The pictures are the
 # owner's evidence, not a gate.
+#
+# LIVE-PROVEN 2026-11-29 on its first flight: `2026-11-29_1129` PASS attempt 1 (copy lease, automation
+# DLL 8bec31ec built from 3821151f). Pictures on branch `pvs1-evidence`, docs/dev/research/pvs-1/.
 # =====================================================================================
 tier = "operator"
 description = "Poodle bells and skirt on a staged ghost: loop refly-a-recorded's Kerbal X With Probe, watch it at 15 m, and require the ghost's Poodle to draw one variant (TwoBell -> DoubleBell) and drop its skirt at staging, with pictures before and after (PR #2876)."
