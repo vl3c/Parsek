@@ -225,7 +225,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void StocksAutomaticLowSwitch_RefusedOnlyWhileFollowing()
+        public void StocksAutomaticLowSwitch_RefusedOnlyWhileTheFarWatchOwnsTheWarp()
         {
             Assert.True(FarWatchWarpLimits.RefusesAutomaticModeSwitch(true, true));
             Assert.False(FarWatchWarpLimits.RefusesAutomaticModeSwitch(true, false));

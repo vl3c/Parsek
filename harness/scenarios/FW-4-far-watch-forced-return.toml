@@ -109,11 +109,17 @@ required = [
   # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
   # what stock would have allowed there is report-only (stockAtSource=).
   "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch keeps stock on the rails
+  # ladder while it owns the warp (stock's automatic LOW switch read the drone in an atmosphere).
+  "\\[FarWatchWarp\\] far watch warp mode: drone situation=\\S+ stockMode=HIGH rails=allowed step=(Rails|RestoreRails) ",
   "\\[FarWatch\\] return point reached ut=[0-9.]+ returnUT=[0-9.]+ cause=Danger",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=ReturnPoint ",
   "\\[FarWatch\\] forced-return screen message: Back to .+: its path reaches air or ground soon",
 ]
 forbidden = [
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
+  "rails=restore-refused",
+  "rails warp mode restore threw",
   "phaseAnchor=43133",
   "reason=ShipLost",
   "reason=GhostNearShip",

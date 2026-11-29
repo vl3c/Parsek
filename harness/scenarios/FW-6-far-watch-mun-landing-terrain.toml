@@ -53,6 +53,21 @@ id = "FW-6-far-watch-mun-landing-terrain"
 #      whole ladder while the far watch owns the warp (`ceilingIndex=7`), the patch grants
 #      it (`rule=any-rate requested=1000 granted=1000`), and the rung reads unclamped.
 #      NOT FLOWN with this shape: re-fly owed.
+#   6. (2026-11-29, todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up, FW-6's flight and V's owner watch:
+#      only physics warp was reachable during the watch) the follow warp is RAILS warp. The
+#      flight logged `warptout start ... ladder=auto stockMode=LOW ceilingIndex=3` and every
+#      rung at 4x: stock's TimeWarp.Update switched to LOW at the drone's build in Kerbin's air
+#      (HandoverOut; the LOW refusal covered Following only) and leaves LOW only at zero
+#      pressure or landed-and-still, and the seam's auto ladder read the physics ceiling in LOW
+#      and parked on rung 3, above stock's mode-switch rung. Now the start line reads
+#      `stockMode=HIGH ceilingIndex=7` (forbidden: the follow leg's start in `stockMode=LOW`),
+#      the 1000x rung reads `mode=HIGH`, and the far watch's mode line reads rails allowed.
+#      NOT FLOWN with this shape: re-fly owed.
+#   7. (2026-11-29, owner ruling 12:06Z) the watched ghost stays drawn at 1000x and 100x
+#      (`warp hide: watched ghost stays drawn ... reason=Watched`), the drone's deviation
+#      from it is sampled there under the 10 km bound (`ghost deviation above the ghost-hide
+#      rate (>50x) samples=` nonzero), and the drone's per-tick follow error stays under
+#      10 km (the arc-fit follow velocity). NOT FLOWN with this shape: re-fly owed.
 #
 # NOT COVERED (owed elsewhere): the floor's minimum height (the summary line carries the
 # clamp count, not the minimum).
@@ -70,7 +85,7 @@ id = "FW-6-far-watch-mun-landing-terrain"
 #     about 30 s of real time.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 2591 s before touchdown to 59 s after it at every rate WarpToUT asks for (1000x first); the 600 s drift re-check keeps the parked ship Allowed, the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and at the last member's Landed end the watch holds, finds no copy of the mission flying and hands the camera back across bodies to the ship on Kerbin by itself (todo FAR-WATCH-CHAIN-LOOP-END-TRAP). LIVE-PROVEN 2026-11-28 (2026-11-28_1525) on the 291 s shape with a FarWatch stop; the 2026-11-29 shape is not flown."
+description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 2591 s before touchdown to 59 s after it at every rate WarpToUT asks for on the rails ladder (1000x first, never stock's LOW physics warp); the 600 s drift re-check keeps the parked ship Allowed, the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and at the last member's Landed end the watch holds, finds no copy of the mission flying and hands the camera back across bodies to the ship on Kerbin by itself (todo FAR-WATCH-CHAIN-LOOP-END-TRAP). LIVE-PROVEN 2026-11-28 (2026-11-28_1525) on the 291 s shape with a FarWatch stop; the 2026-11-29 shape is not flown."
 instanceProfile = "stock-minimal"
 tags = ["FW-6", "far-watch", "loop-playback", "landing", "terrain", "watch-mode", "mun", "airless", "editor", "flown"]
 
@@ -138,15 +153,29 @@ required = [
   # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
   # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # Owner ruling 2026-11-29 12:06Z ("the currently watched ghost should not disappear when
+  # increasing time warp"): above the 50x ghost-hide rate the engine keeps the watched ghost
+  # drawn, and the drone's deviation from it is sampled there too, under the same 10 km bound.
+  "\\[Engine\\] warp hide: watched ghost stays drawn #[0-9]+ watched=#[0-9]+ reason=Watched warp=[0-9.]+x",
+  "\\[FarWatch\\] ghost deviation above the ghost-hide rate \\(>50x\\) samples=[1-9][0-9]* maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   # 5 (2026-11-29): 1000x asked during the follow over the Mun, the seam's ceiling the whole
   # ladder, granted by the far watch, and the rung unclamped.
   "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=1000 granted=1000 ",
   "warptout rate requested=5 applied=5 rate=\\S+ mode=HIGH ceilingIndex=7 clamped=false ",
+  # 6 (2026-11-29, todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the follow leg starts on the rails
+  # ladder (no maxRate, so maxRate=0), and the far watch's mode step reads rails allowed.
+  "warptout start ut=\\S+ delta=\\S+ maxRate=0 rate=1 ladder=auto stockMode=HIGH ceilingIndex=7",
+  "\\[FarWatchWarp\\] far watch warp mode: drone situation=\\S+ stockMode=HIGH rails=allowed step=(Rails|RestoreRails) ",
   # The drift re-check over the parked ship (verbose; verboseLogging is on): Allowed, the
   # surface speed read 0 because stock pins a packed landed ship.
   "\\[FarWatchSafety\\] verdict=Allowed reason=None .* trigger=drift shipPid=[0-9]+ landed=True shipSrfSpeed=0\\.00 srfSpeedFrom=packed-pinned",
 ]
 forbidden = [
+  # Owner ruling 2026-11-29 12:06Z: the watched ghost is never hidden at high warp (no
+  # deviation sample above 50x would mean it was), and the drone's per-tick follow error stays
+  # under 10 km at any rate (the arc-fit follow velocity).
+  "ghost deviation above the ghost-hide rate \\(>50x\\) samples=0 ",
+  "\\[CameraDrone\\] ticks=[0-9]+ .*maxDevM=[0-9]{5,}",
   "crashed through terrain",
   "far-watch-active",
   "farwatch rejected reason=",
@@ -160,6 +189,14 @@ forbidden = [
   "re-check refused the ship",
   "reason=ShipUnsafe",
   "verdict=Refused reason=NOT_WHILE_MOVING_OVER_SURFACE",
+  # 6 (2026-11-29): the follow leg (the one leg with no maxRate) never starts in physics warp,
+  # and the rails step is never refused. Rung lines are not forbidden `mode=LOW` as a whole:
+  # in HandoverBack (no longer the far watch's warp) the drone stands in Kerbin's air beside
+  # the ship and stock may go LOW for the last seconds of the leg.
+  "maxRate=0 rate=1 ladder=auto stockMode=LOW ",
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "warp-mode patch threw",
   # 3 (2026-11-29): the watched member is never held hidden past the end of its line.
   "past the end of its line and still held hidden",
   "farwatch stop complete ",

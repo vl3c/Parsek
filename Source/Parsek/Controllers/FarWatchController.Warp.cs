@@ -2,6 +2,7 @@
 // the raw committed list, the index space WatchModeController keys on (as FarWatchController.cs).
 using System;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -219,14 +220,69 @@ namespace Parsek
 
         /// <summary>
         /// True when a stock warp-mode switch to <paramref name="mode"/> is refused: while the far
-        /// watch follows, the player's chosen mode stands (owner ruling 2026-11-29), so stock's
-        /// automatic switch to LOW, which reads the drone's air or slide, is refused
-        /// (<see cref="FarWatchWarpLimits.RefusesAutomaticModeSwitch"/>). The player's own
-        /// physics-warp request (the modifier key) is left to stock by the patch.
+        /// watch owns the warp (HandoverOut and Following), stock's automatic switch to LOW, which
+        /// reads the drone in an atmosphere, is refused, so rails warp stays (owner ruling
+        /// 2026-11-29; <see cref="FarWatchWarpLimits.RefusesAutomaticModeSwitch"/>). The player's
+        /// own physics-warp request (the modifier key) is left to stock by the patch.
         /// </summary>
         internal bool ShouldRefuseStockModeSwitch(TimeWarp.Modes mode)
         {
-            return FarWatchWarpLimits.RefusesAutomaticModeSwitch(state == FarWatchState.Following, mode == TimeWarp.Modes.LOW);
+            return FarWatchWarpLimits.RefusesAutomaticModeSwitch(OwnsWarp, mode == TimeWarp.Modes.LOW);
+        }
+
+        private MethodInfo stockSetMode;
+        private string warpModeLogKey;
+
+        /// <summary>
+        /// Rails warp back while the far watch owns the warp (8.4, owner ruling 2026-11-29): stock
+        /// leaves LOW (physics) warp only when the active vessel, the drone, reads zero static
+        /// pressure or is landed and still, which a drone in an atmosphere never does, so a LOW
+        /// mode entered before the refusal (a pre-watch LOW, a player's physics warp ended at 1x)
+        /// would hold the watch to physics rates. At rung 0 with the rate settled, stock's own
+        /// <c>TimeWarp.setMode(HIGH)</c> is called, as stock does in vacuum
+        /// (<see cref="FarWatchWarpLimits.DecideWarpMode"/>). Reads no vessel for the decision;
+        /// the drone's situation is named on the line only. One line per change of step or mode.
+        /// </summary>
+        internal void ApplyRailsWarpMode(string context)
+        {
+            TimeWarp tw = TimeWarp.fetch;
+            if (tw == null || !OwnsWarp)
+            {
+                warpModeLogKey = null;
+                return;
+            }
+            FarWatchWarpModeStep step = FarWatchWarpLimits.DecideWarpMode(true, tw.Mode == TimeWarp.Modes.LOW,
+                tw.current_rate_index, TimeWarp.CurrentRate == tw.tgt_rate, InputLockManager.IsLocked(ControlTypes.TIMEWARP));
+            bool restored = false;
+            if (step == FarWatchWarpModeStep.RestoreRails)
+                restored = InvokeStockSetMode(tw, TimeWarp.Modes.HIGH);
+            if (step == FarWatchWarpModeStep.Settling)
+                return;
+            string key = step + "/" + tw.Mode + "/" + restored;
+            if (key == warpModeLogKey)
+                return;
+            warpModeLogKey = key;
+            string sit = drone != null ? drone.situation.ToString() : "none";
+            ParsekLog.Info(WarpTag, FarWatchWarpLimits.FormatWarpModeLine(sit, tw.Mode.ToString(), step, restored,
+                tw.current_rate_index, context));
+        }
+
+        private bool InvokeStockSetMode(TimeWarp tw, TimeWarp.Modes mode)
+        {
+            try
+            {
+                if (stockSetMode == null)
+                    stockSetMode = typeof(TimeWarp).GetMethod("setMode", BindingFlags.Instance | BindingFlags.NonPublic,
+                        null, new[] { typeof(TimeWarp.Modes) }, null);
+                object ok = stockSetMode != null ? stockSetMode.Invoke(tw, new object[] { mode }) : null;
+                return ok is bool b && b && tw.Mode == mode;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(WarpTag, "warp-mode-restore-threw",
+                    "rails warp mode restore threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+                return false;
+            }
         }
 
         // ------------------------------------------------------------------ after the hand-back

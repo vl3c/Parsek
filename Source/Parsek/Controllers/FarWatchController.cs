@@ -123,6 +123,10 @@ namespace Parsek
         // the mover's playback clock, sampled in LateUpdate after the engine placed the ghosts.
         private double ghostDevMax;
         private int ghostDevSamples, ghostDevSkips;
+        // The samples taken above the ghost-hide rate (owner ruling 2026-11-29 12:06Z: the
+        // watched ghost stays drawn at any warp), reported on their own line.
+        private double highWarpDevMax;
+        private int highWarpDevSamples;
         private bool droneFollowWritten;
         // A follow-target jump (an SOI hop or a same-body teleport of the target): the written
         // jump is kept out of maxDevM and the drone-to-ghost sample is skipped for a few rendered
@@ -627,6 +631,8 @@ namespace Parsek
             shipSpotCaptured = false;
             shipSpotBody = null;
             ResetReleaseTraceState();
+            warpModeLogKey = null;
+            followVelocitySourceKey = null;
             shipLostScreenPending = false;
             drone = null;
             destroyingDrone = false;
@@ -649,6 +655,8 @@ namespace Parsek
             ghostDevMax = 0.0;
             ghostDevSamples = 0;
             ghostDevSkips = 0;
+            highWarpDevSamples = 0;
+            highWarpDevMax = 0.0;
             followVelocityFromDifference = false;
             ghostDevSkipUntilFrame = -1;
             followJumps = 0;
@@ -987,6 +995,7 @@ namespace Parsek
                 else if (surfaceHeld)
                     WriteHoldPoint();
             }
+            ApplyRailsWarpMode("tick");
             ApplyWarpCeiling();
 
             ParsekLog.VerboseRateLimited(DroneTag, "far-watch-tick",
@@ -1175,8 +1184,7 @@ namespace Parsek
             bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
             bool watchingFollowed = host.IsWatchingGhost && host.WatchedRecordingIndex == ghostIndex;
             if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
-                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,
-                    TimeWarp.CurrentRate, WarpThresholds.GhostHide))
+                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered))
             {
                 ghostDevSkips++;
                 return;
@@ -1205,6 +1213,26 @@ namespace Parsek
             ghostDevSamples++;
             if (dev > ghostDevMax)
                 ghostDevMax = dev;
+            if (TimeWarp.CurrentRate > WarpThresholds.GhostHide)
+            {
+                highWarpDevSamples++;
+                if (dev > highWarpDevMax)
+                    highWarpDevMax = dev;
+            }
+        }
+
+        private string followVelocitySourceKey;
+
+        /// <summary>One line per change of the follow velocity's source (the arc fit or the chord).</summary>
+        private void NoteFollowVelocitySource(bool fitted, double dt, int index)
+        {
+            string key = fitted ? "arc" : "chord";
+            if (key == followVelocitySourceKey)
+                return;
+            followVelocitySourceKey = key;
+            ParsekLog.InfoRateLimited(Tag, "follow-velocity-source-" + key, string.Format(ic,
+                "follow velocity source={0} tickGameS={1} warp={2}x rec=#{3}",
+                key, dt.ToString("0.###", ic), TimeWarp.CurrentRate.ToString("0.##", ic), index), 5.0);
         }
 
         private void TickFollow()
@@ -1314,16 +1342,25 @@ namespace Parsek
             else
             {
                 Vector3d vDiff = lastVDiff;
+                bool fitted = false;
+                Vector3d vFit = Vector3d.zero;
                 if (canDifference && !targetJump)
                 {
-                    vDiff = (r - prevR) / (ut - prevUT);
+                    // The two-body arc through the last two samples (6.3 step 1): exact for a
+                    // coasting ghost at any warp rate, where the chord lags half a tick.
+                    double fitMiss;
+                    fitted = FarWatchConicMath.TryFitFollowVelocity(prevR, r, ut - prevUT, body.gravParameter,
+                        rotating, frameBody.angularVelocity, out vFit, out fitMiss);
+                    if (!fitted)
+                        vDiff = (r - prevR) / (ut - prevUT);
                     followVelocityFromDifference = true;
+                    NoteFollowVelocitySource(fitted, ut - prevUT, index);
                 }
                 else if (!targetJump)
                 {
                     followVelocityFromDifference = false;
                 }
-                vObt = vDiff + frameRfrm;
+                vObt = fitted ? vFit : vDiff + frameRfrm;
             }
             if (soiHop)
                 followVelocityFromDifference = false;
@@ -1633,6 +1670,9 @@ namespace Parsek
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatGhostDeviationLine(
                     ghostDevMax, ghostDevSamples, ghostDevSkips, ghostRecordingId)
                     + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips));
+            if (followGhost)
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatHighWarpDeviationLine(
+                    highWarpDevMax, highWarpDevSamples, WarpThresholds.GhostHide, ghostRecordingId));
             followGhost = false;
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)

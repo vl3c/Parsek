@@ -205,6 +205,12 @@ namespace Parsek.TestCommands
                 : (SafeStockInPhysicsWarp() ? TimeWarp.Modes.LOW : TimeWarp.Modes.HIGH);
             warpPhysicsModeAsserts = 0;
 
+            // A far watch owns the warp: an auto ladder starts on the rails ladder, as the far
+            // watch's own tick would put it (design-far-watch.md 8.4), so the start never reads
+            // a physics ceiling from a LOW mode the drone's air left behind.
+            if (mode != WarpLadderMode.Physics)
+                FarWatchRestoreRailsMode();
+
             ParsekLog.Info(Tag,
                 $"warptout start ut={Inv(target)} delta={Inv(target - nowUt)}s "
                 + $"maxRate={Inv(cap)} rate={Inv(warpMaxObservedRate)} "
@@ -661,6 +667,22 @@ namespace Parsek.TestCommands
         {
             FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
             return fw != null && fw.OwnsWarp;
+        }
+
+        /// <summary>The far watch's rails-mode step (8.4) for an auto-ladder start; a no-op
+        /// unless a far watch owns the warp.</summary>
+        private static void FarWatchRestoreRailsMode()
+        {
+            try
+            {
+                FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
+                if (fw != null && fw.OwnsWarp)
+                    fw.ApplyRailsWarpMode("warptout");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"warptout far-watch rails mode failed: {ex.Message}");
+            }
         }
 
         private static string Inv(double v) => v.ToString("R", CultureInfo.InvariantCulture);

@@ -51,10 +51,11 @@ namespace Parsek
 
     /// <summary>
     /// Stock's automatic HIGH / LOW warp-mode switch during a far watch (8.4): stock's
-    /// <c>TimeWarp.Update</c> switches to LOW from the drone's state (air, a slide), so while the
-    /// far watch follows, that switch is refused and the player's chosen mode stands (owner
-    /// ruling 2026-11-29). A switch with the modifier key held (the player's own physics-warp
-    /// request) is left alone.
+    /// <c>TimeWarp.Update</c> switches to LOW from the drone's state (never landed, in an
+    /// atmosphere), so while the far watch owns the warp (HandoverOut and Following) that switch
+    /// is refused and rails warp stays (owner ruling 2026-11-29); the far watch's rails step
+    /// (<see cref="FarWatchController.ApplyRailsWarpMode"/>) undoes a LOW mode at 1x. A switch
+    /// with the modifier key held (the player's own physics-warp request) is left alone.
     /// </summary>
     [HarmonyPatch]
     internal static class FarWatchWarpModePatch

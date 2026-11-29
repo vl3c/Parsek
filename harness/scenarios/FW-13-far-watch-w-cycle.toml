@@ -117,6 +117,9 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
 ]
 forbidden = [
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
+  "rails=restore-refused",
+  "rails warp mode restore threw",
   "WatchCycle: no advance",
   "follow watch lost its watch-mode target",
   # The transition only: an ignored RequestEnd echo after the seam stop also names WatchExit.

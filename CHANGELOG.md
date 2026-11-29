@@ -94,7 +94,9 @@ Not released yet.
 - **A far-watched ghost that ends stays in view until the watch ends.** The camera no longer
   jumps far away at the ghost's crash. (FAR-WATCH-FOLLOW-PAST-RECORDING-END)
 - **Warp at any rate while far-watching a ghost; a parked ship no longer cuts the watch short.**
-  Only your own ship's path can end it. (FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME)
+  Rails warp too; only your own ship's path can end it. (FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME)
+- **The ghost you watch stays visible at high time warp.** Other ghosts still hide above 50x.
+  (FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP)
 - **A watched looped mission that lands now holds at its end, then moves on or ends the watch.**
   No more waiting on an invisible ghost for the next launch. (FAR-WATCH-CHAIN-LOOP-END-TRAP)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.

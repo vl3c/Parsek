@@ -41,6 +41,17 @@ namespace Parsek
         internal double NowUT;
     }
 
+    /// <summary>The far watch's warp-mode step (8.4, <see cref="FarWatchWarpLimits.DecideWarpMode"/>).</summary>
+    internal enum FarWatchWarpModeStep
+    {
+        NotOwned,
+        Rails,
+        RestoreRails,
+        PlayerPhysics,
+        Settling,
+        Locked,
+    }
+
     internal struct FarWatchWarpResult
     {
         internal int RateIndex;
@@ -233,13 +244,66 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when stock's automatic warp-mode switch is refused (8.4): while the far watch
-        /// follows, stock's switch to LOW reads the drone's air or slide, and the player's chosen
-        /// mode stands. A switch to HIGH, and every switch outside Following, is stock's.
+        /// True when stock's automatic warp-mode switch is refused (8.4): while the far watch owns
+        /// the warp (HandoverOut and Following, <see cref="FarWatchController.OwnsWarp"/>), stock's
+        /// switch to LOW reads the drone, never landed, in an atmosphere (the drone is built in
+        /// the ship's air beside a landed ship), so it is refused and rails warp stays. A switch
+        /// to HIGH, and every switch while the far watch does not own the warp, is stock's.
         /// </summary>
-        internal static bool RefusesAutomaticModeSwitch(bool following, bool toLow)
+        internal static bool RefusesAutomaticModeSwitch(bool ownsWarp, bool toLow)
         {
-            return following && toLow;
+            return ownsWarp && toLow;
+        }
+
+        /// <summary>
+        /// The far watch's warp-mode step for one physics tick (8.4, owner ruling 2026-11-29):
+        /// stock's <c>TimeWarp.Update</c> leaves LOW (physics) warp only when the ACTIVE vessel
+        /// reads zero static pressure, or is landed and still; the drone is never landed and in
+        /// an atmosphere it reads pressure, so a LOW mode it is in never returns to rails. While
+        /// the far watch owns the warp, LOW at rung 0 (1x) with the rate settled goes back to
+        /// HIGH, as stock does in vacuum; a physics rung above 1x is the player's own (the
+        /// modifier key, or the seam's <c>ladder=phys</c>) and stands; a TIMEWARP lock holds the
+        /// step, as it holds stock's own mode logic.
+        /// </summary>
+        internal static FarWatchWarpModeStep DecideWarpMode(bool ownsWarp, bool lowMode, int rateIndex,
+            bool rateSettled, bool timeWarpLocked)
+        {
+            if (!ownsWarp) return FarWatchWarpModeStep.NotOwned;
+            if (!lowMode) return FarWatchWarpModeStep.Rails;
+            if (rateIndex > 0) return FarWatchWarpModeStep.PlayerPhysics;
+            if (!rateSettled) return FarWatchWarpModeStep.Settling;
+            if (timeWarpLocked) return FarWatchWarpModeStep.Locked;
+            return FarWatchWarpModeStep.RestoreRails;
+        }
+
+        /// <summary>The <c>rails=</c> token of the warp-mode line.</summary>
+        internal static string DescribeRails(FarWatchWarpModeStep step, bool restored)
+        {
+            switch (step)
+            {
+                case FarWatchWarpModeStep.Rails: return "allowed";
+                case FarWatchWarpModeStep.RestoreRails: return restored ? "allowed" : "restore-refused";
+                case FarWatchWarpModeStep.PlayerPhysics: return "player-physics";
+                case FarWatchWarpModeStep.Settling: return "settling";
+                case FarWatchWarpModeStep.Locked: return "held-by-lock";
+                default: return "stock";
+            }
+        }
+
+        /// <summary>
+        /// The warp-mode line, logged once per change of step or mode:
+        /// <c>far watch warp mode: drone situation=&lt;s&gt; stockMode=&lt;HIGH|LOW&gt;
+        /// rails=&lt;allowed|player-physics|settling|held-by-lock|restore-refused&gt; step=&lt;step&gt;
+        /// rateIndex=&lt;i&gt; context=&lt;tick|warptout&gt;</c>.
+        /// </summary>
+        internal static string FormatWarpModeLine(string droneSituation, string stockMode, FarWatchWarpModeStep step,
+            bool restored, int rateIndex, string context)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return string.Format(ic,
+                "far watch warp mode: drone situation={0} stockMode={1} rails={2} step={3} rateIndex={4} context={5}",
+                string.IsNullOrEmpty(droneSituation) ? "none" : droneSituation, stockMode,
+                DescribeRails(step, restored), step, rateIndex.ToString(ic), context);
         }
 
         /// <summary>

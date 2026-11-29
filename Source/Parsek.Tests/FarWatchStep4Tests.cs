@@ -398,7 +398,9 @@ namespace Parsek.Tests
             Assert.True(choose > 0 && r > choose && write > r);
             Assert.Contains("CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;", body);
             Assert.Contains("FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r)", body);
-            Assert.Contains("vObt = vDiff + frameRfrm;", body);
+            // The chord fallback still adds the frame's rotation; the arc fit is already inertial
+            // in the newest frame (todo FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP).
+            Assert.Contains("vObt = fitted ? vFit : vDiff + frameRfrm;", body);
             Assert.Contains("lastVDiff = vObt - frameRfrm;", body);
             Assert.DoesNotContain("vDiff + rfrm", body);
             Assert.Contains("if (!jump && !targetMoved && dev > winMaxDev) winMaxDev = dev;", body);

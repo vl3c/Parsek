@@ -49,9 +49,15 @@ id = "FW-14-far-watch-loop-mission-end"
 #
 # WHAT IT PROVES:
 #   1. The camera stays on the watched ghost through a 100x leg and the descent: no
-#      re-key, no watch exit before the end, ghostDevM under 10 km over the watch (the
-#      ghost is hidden above 50x, so the 100x stretch is skipped and the samples come from
-#      the slower stretches; FW-10's header gives the computed bound).
+#      re-key, no watch exit before the end, ghostDevM under 10 km over the watch (FW-10's
+#      header gives the computed bound). Since the owner ruling of 2026-11-29 12:06Z ("the
+#      currently watched ghost should not disappear when increasing time warp") the watched
+#      ghost stays drawn above 50x (`warp hide: watched ghost stays drawn ... reason=Watched`)
+#      and the 100x stretch is sampled too (`ghost deviation above the ghost-hide rate`).
+#      Batch 7 (187efa68c) showed the hide: `warpHidden=0` -> `8` past 50x with the pod among
+#      them, ghostDevSamples frozen at 2951, and the drone's per-tick `maxDevM` 0.0 -> 279.6 m
+#      over 10 s at 100x (the chord follow velocity, now the arc fit). NOT FLOWN with this
+#      shape: re-fly owed.
 #   2. The explosion hold at the end, then the code's own end behaviour above, ending in a
 #      clean hand-back (no InvalidState, no drone left) and the ship settled on the pad.
 #
@@ -127,6 +133,9 @@ required = [
   # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
   # what stock would have allowed there is report-only (stockAtSource=).
   "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch keeps stock on the rails
+  # ladder while it owns the warp (stock's automatic LOW switch read the drone in an atmosphere).
+  "\\[FarWatchWarp\\] far watch warp mode: drone situation=\\S+ stockMode=HIGH rails=allowed step=(Rails|RestoreRails) ",
   # The camera stays on the pod to its end: the explosion hold, then today's end path.
   # The far watch's decision after the hold (design 13 #31, branch far-watch-gaps): no copy
   # of the mission flies yet on this host (one Kerbin day between launches), so it hands back.
@@ -136,6 +145,11 @@ required = [
   # branch far-watch-fix2; live-proven by 2026-11-28_1902).
   "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekOverlapCameraAnchor' target=ActiveVessel watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # Owner ruling 2026-11-29 12:06Z ("the currently watched ghost should not disappear when
+  # increasing time warp"): above the 50x ghost-hide rate the engine keeps the watched ghost
+  # drawn, and the drone's deviation from it is sampled there too, under the same 10 km bound.
+  "\\[Engine\\] warp hide: watched ghost stays drawn #[0-9]+ watched=#[0-9]+ reason=Watched warp=[0-9.]+x",
+  "\\[FarWatch\\] ghost deviation above the ghost-hide rate \\(>50x\\) samples=[1-9][0-9]* maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
   # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, measurement 1 (report-only content, presence
   # required): at the hold release, what the terrain-wait ray hit and the ship's ground facts;
@@ -151,6 +165,14 @@ required = [
   "farwatch status state=Idle ",
 ]
 forbidden = [
+  # Owner ruling 2026-11-29 12:06Z: the watched ghost is never hidden at high warp (no
+  # deviation sample above 50x would mean it was), and the drone's per-tick follow error stays
+  # under 10 km at any rate (the arc-fit follow velocity).
+  "ghost deviation above the ghost-hide rate \\(>50x\\) samples=0 ",
+  "\\[CameraDrone\\] ticks=[0-9]+ .*maxDevM=[0-9]{5,}",
+  # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
+  "rails=restore-refused",
+  "rails warp mode restore threw",
   # Ruling 2: nothing moves the camera off the pod before its end.
   "follow re-keyed to the watched recording",
   "follow watch lost its watch-mode target",
