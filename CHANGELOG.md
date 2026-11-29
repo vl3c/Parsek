@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
+  ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **Opening the map while watching a ghost centres the map on that ghost** again.

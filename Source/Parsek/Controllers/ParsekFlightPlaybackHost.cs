@@ -2067,6 +2067,10 @@ namespace Parsek
             // at the tip's propagated position, or release it once the tip spawned.
             UpdateSpawnBlockedChainTipGhosts(currentUT);
 
+            // Ghosts coasting past their end for a later recording of the same vessel: draw
+            // each on its end orbit, or hand it (and the watch) to that recording.
+            host.policy.UpdateContinuationCoasts();
+
             // Create deferred ghost map ProtoVessels when ghosts enter orbital segments.
             // Phase 8d.0: routed through the scene adapter; MapViewScene.DriveMapPresence delegates
             // VERBATIM to policy.CheckPendingMapVessels(currentUT) with the identical argument. Pure

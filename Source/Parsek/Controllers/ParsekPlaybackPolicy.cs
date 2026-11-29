@@ -24,7 +24,7 @@ namespace Parsek
     // and silently misroute spawn / watch / hold decisions.
     // TODO(phase 6+): once ghostStates migrates to recording-id keys, route all
     // reads here through ComputeERS().
-    internal class ParsekPlaybackPolicy
+    internal partial class ParsekPlaybackPolicy
     {
         // Deferred ghost creation in the 2026-04-26 watch-auto-follow repro took
         // about 7.7s (KSP.log:27274); keep the retry hold comfortably above that
@@ -133,7 +133,8 @@ namespace Parsek
 
             // Tell the engine how to check if a ghost is being held
             engine.IsGhostHeld = idx =>
-                heldGhosts.ContainsKey(idx) || CurrentWatchedRecordingIndex() == idx;
+                heldGhosts.ContainsKey(idx) || CurrentWatchedRecordingIndex() == idx
+                || IsContinuationCoastIndex(idx);
 
             // Tell the engine how to resolve the chain continuation for a
             // given slot. Used by ChainHandoffLogic to shadow the head when
@@ -1116,7 +1117,7 @@ namespace Parsek
                     var committed = RecordingStore.CommittedRecordings;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
-                        int nextTarget = host.FindNextWatchTargetFromPolicy(evt.Index, committed[evt.Index]);
+                        int nextTarget = FindNextWatchTargetOnCompletion(evt.Index, committed[evt.Index]);
                         if (nextTarget >= 0)
                         {
                             if (host.TransferWatchToNextSegmentFromPolicy(nextTarget))
@@ -1138,6 +1139,11 @@ namespace Parsek
                             return;
                         }
                     }
+
+                    // A later recording of the same vessel owns the continuation: the watch
+                    // stays on the ghost coasting its end orbit until that recording starts.
+                    if (TryStartContinuationCoast(evt, watched: true))
+                        return;
 
                     // No continuation found — hold ghost for camera (3-5 real seconds).
                     // Pending-activation holds also gate expiry on game UT inside WatchModeController
@@ -1194,6 +1200,9 @@ namespace Parsek
                     // Ghost stays alive — ParsekFlight's watch hold timer will destroy it
                     return;
                 }
+
+                if (!spawned && !evt.Flags.needsSpawn && TryStartContinuationCoast(evt, watched: false))
+                    return;
 
                 engine.DestroyGhost(evt.Index, evt.Trajectory, evt.Flags, reason: "playback completed");
             }
@@ -2131,6 +2140,7 @@ namespace Parsek
             // If a held ghost was destroyed externally (e.g. soft cap, DestroyAllGhosts),
             // remove it from the held set so we don't try to destroy it again
             heldGhosts.Remove(evt.Index);
+            DropContinuationCoastForDestroyedState(evt.State);
 
             // Map-presence teardown (Phase 8d.2): the five per-index presence dict removals, the
             // committed vesselPid lookup + terminal-retention log-key drop, and the combined
@@ -2263,6 +2273,7 @@ namespace Parsek
             pendingWatchRecordingId = null;
             warpHeldWatchRecordingId = null;
             heldGhosts.Clear();
+            continuationCoasts.Clear();
             ghostlessSpawnRetries.Clear();
             GhostMapPresence.ClearFlightMapPresenceState();
         }
@@ -2281,6 +2292,7 @@ namespace Parsek
             engine.OnSeamMarker -= HandleSeamMarker;
             engine.OnAllGhostsDestroying -= HandleAllGhostsDestroying;
             heldGhosts.Clear();
+            continuationCoasts.Clear();
             ghostlessSpawnRetries.Clear();
             GhostMapPresence.ClearFlightMapPresenceState();
             ParsekLog.Info("Policy", "ParsekPlaybackPolicy disposed and unsubscribed from 8 engine events");

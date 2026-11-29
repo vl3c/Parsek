@@ -213,7 +213,8 @@ namespace Parsek.Tests
         {
             string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs"));
             string body = FarWatchSource.Body(ctl, "internal void SampleGhostDeviation(");
-            Assert.Contains("pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered))", body);
+            Assert.Contains("pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,", body);
+            Assert.Contains("pastEndHeldRecordingId != null))", body);
             // The ghost-hide rate only splits the counted samples onto their own line.
             int gate = body.IndexOf("FarWatchTransitions.ShouldSampleGhostDeviation(", StringComparison.Ordinal);
             int split = body.IndexOf("if (TimeWarp.CurrentRate > WarpThresholds.GhostHide)", StringComparison.Ordinal);

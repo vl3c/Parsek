@@ -615,6 +615,46 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Draws a ghost past its recording end on the orbit it ended on, for the continuation
+        /// coast (<see cref="ParsekPlaybackPolicy.UpdateContinuationCoasts"/>): the same orbit
+        /// placement and attitude decode as orbit playback, with no predicted-tail continuity
+        /// offset. With <paramref name="encodeEndAttitude"/> a segment without attitude data
+        /// first takes the ghost's current pose as its orbital-frame rotation (encoded against
+        /// world velocity and world radial, the recorder's contract), so the coast keeps the
+        /// attitude the ghost ended with. False when nothing was placed.
+        /// </summary>
+        internal bool TryPositionContinuationCoast(GameObject ghost, ref OrbitSegment segment,
+            bool encodeEndAttitude, double ut, long cacheKey, string recordingId)
+        {
+            if (ghost == null || !TrajectoryMath.HasUsableOrbitSegmentElements(segment))
+                return false;
+            if (encodeEndAttitude && !TrajectoryMath.HasOrbitalFrameRotation(segment))
+            {
+                if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody body))
+                    return false;
+                Vector3d pos;
+                Vector3d worldVel;
+                try
+                {
+                    pos = orbit.getPositionAtUT(ut);
+                    worldVel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(orbit.getOrbitalVelocityAtUT(ut));
+                }
+                catch (Exception ex)
+                {
+                    host.Log($"Continuation coast attitude encode failed: body={segment.bodyName}, error={ex.GetType().Name}");
+                    return false;
+                }
+                if (!ParsekFlight.IsFiniteVector3d(pos) || !ParsekFlight.IsFiniteVector3d(worldVel))
+                    return false;
+                segment.orbitalFrameRotation = TrajectoryMath.ComputeOrbitalFrameRotation(
+                    ghost.transform.rotation, worldVel, (pos - body.position).normalized);
+            }
+            PositionGhostFromOrbit(ghost, segment, ut, cacheKey, recordingId, traj: null,
+                cacheContinuityOffset: false);
+            return true;
+        }
+
+        /// <summary>
         /// Positions a ghost using only orbit segments (no trajectory points).
         /// Used for background-only recordings (vessels that stayed on rails).
         /// </summary>
