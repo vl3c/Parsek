@@ -1,4 +1,4 @@
-# In-game test category inventory (all 154 categories)
+# In-game test category inventory (all 155 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -204,6 +204,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `SaveLoad` | 4 | 4 | 4 | 4 | 0 | 2 | H51 (flown 2026-08-28, executes 4 of 4) | A |
 | `SceneAndPatch` | 7 | 4 | 3 | 2 | 0 | 4 | H53 (FLIGHT slice, flown 2026-08-28, executes **2 of 7** - two residual skips are DRIVER-state, see below) + LT-2-long-tail-spacecenter (MULTI, SPACECENTER slice appended 2026-09-10; reading run `2026-09-10_1734` executes **3 of 7**, all three attribute-eligible cells PASSED, including `ParsekKscRelativePlaybackUsesRecordedAnchor`'s first execution anywhere; pinned whole `total=7 passed=3 failed=0 skipped=4`). Union 4 of 7 distinct cells (`PreTransitionForVesselSwitch_LiveTreeShape_Bug266` is scene-agnostic and executes on both lanes, so the two slices make 5 cell-scene executions over 4 cells) | B |
 | `SceneExitMerge` | 2 | 0 | 0 | 0 | 2 | 2 | H21 | A |
+| `ScienceDataLog` | 1 | 1 | 0 | 0 | 0 | 1 | SDM-1-science-data-eva-moves (FLIGHT, operator tier, stock-minimal), authored 2026-11-29 (todo SCIENCE-DATA-MOVES), LIVE-PROVEN 2026-11-29 `_1349`: run once after the lane's commit and SaveGame, `total=1 passed=1 failed=0 skipped=0` pinned in full. One FLIGHT cell that builds the mission Log of every committed tree holding science data moves, as the Log window builds it, logs each Science row (`Science data Log row:`), asserts a `Data ...` row per such tree, and compares the tree's moves in memory with the MOVE nodes of the saved persistent.sfs (`Science data saved: ... memory=N saved=N`). Its own category so no pinned tally moves. Self-skips when no committed tree holds a move, which the lane reds by pinning `passed=1` and its counts. RAN 2026-11-29 `_1349`: 1 passed | A |
 | `SeatGhostKerbal` | 1 | 1 | 0 | 0 | 0 | 1 | SEAT-4-seat-replay-kerbal-visibility (FLIGHT, operator tier, stock-minimal), authored 2026-11-23 (test-gap list batch 4, todo SEAT-REPLAY-KERBAL-VISIBILITY-2026-11-23), NEVER FLOWN: run once over UT 41-47 of the replay, across the recorded dismount at 44.90, `total=1` literal with the split regexed. One FLIGHT cell that samples for 6 s every live ghost's kerbal parts (the `kerbalEVA*` PART nodes of its snapshot, matched by crew name) and fails when one kerbal is drawn on two ghosts, or on none, for 10 consecutive frames. Its own category so no pinned tally moves. Self-skips when no live ghost carries a kerbal part. NEVER RUN | A |
 | `Serialization` | 4 | 4 | 4 | 4 | 0 | 1 | H25 | A |
 | `ServoFollowers` | 1 | 1 | 0 | 0 | 0 | 1 | SRV-1-hinge-followers-ghost (FLIGHT, operator tier, stock-tree), authored 2026-11-20 (branch `test-gaps-b3-servo-lane`), NEVER FLOWN: `total=1` literal with the split regexed, run after the lane's recorded hinge swing has replayed on the ghost in the same FLIGHT scene, and the cell's own pass line required. Bucket **A** on the interim standing. Was NOT DRIVEN (GHOST-SERVO-CHILDREN-STATIC, 2026-11-20, branch `test-gaps-servoghost`). One FLIGHT cell: a three-part snapshot over a stock Breaking Ground hinge, rotation servo or piston (part on the servo's moving node, part surface-attached on its base side) is built through the real ghost pipeline, a recorded robotic event moves the servo, and the moving-side part must follow while the base-side part holds; a return to the spawn value must put the follower back at its snapshot pose. Its own category so no pinned `BATCH_COMPLETE` tally moves. Self-skips without Breaking Ground. NEVER RUN | A |
@@ -248,9 +249,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-11-29: **154 categories / 737 declarations**.
-Buckets **A 119 categories (437 declarations)**, **B 31 categories (292 declarations)**,
-**C 4 categories (7 declarations)**: on 2026-11-28 the far watch's `FarWatch` (10 FLIGHT cells) landed WITH its
+Totals, re-derived from the table on 2026-11-29: **155 categories / 738 declarations**.
+Buckets **A 120 categories (438 declarations)**, **B 31 categories (292 declarations)**,
+**C 4 categories (7 declarations)**: on 2026-11-29 the FLIGHT category `ScienceDataLog` 1 (wired into
+the operator lane `SDM-1-science-data-eva-moves`, live-proven 2026-11-29, A 119 -> 120,
+437 -> 438; 154 -> 155 categories, 737 -> 738 declarations). On 2026-11-28 the far watch's `FarWatch` (10 FLIGHT cells) landed WITH its
 never-flown operator lane `FW-20-far-watch-ingame-category` into **A** on the interim standing (A 118 -> 119,
 427 -> 437; 153 -> 154 categories, 727 -> 737 declarations). Before that, on 2026-11-24 the reveal cell made `MapRender` 22 (B
 291 -> 292). Before that, test-gap batch 4 (2026-11-23) added one never-flown cell each
@@ -864,7 +867,7 @@ categories in 297 s and `LT-2` took 6 more in 46 s. The one-step rule stands, an
 question is still "is what it executes worth a boot", but a boot now buys a whole
 bucket rather than one row.
 
-### Bucket A - wired now (119 categories, 437 declarations)
+### Bucket A - wired now (120 categories, 438 declarations)
 
 Three sub-classes, admitted on DIFFERENT grounds. Conflating them is how a spec would
 end up pinned against the wrong derivation.

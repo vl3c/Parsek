@@ -4918,7 +4918,8 @@ way a player clicks them, and read the part's module state back.
 
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
-transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel> [part=<part name>]
+transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall>
+[part=<part name>]
 [converter=<ConverterName>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
@@ -4996,6 +4997,19 @@ two buttons only, `state=` adds `deployable:state=<deployState>` / `wheel:damage
 other button's state string is unchanged. `breakPanels()` returns without breaking on a PACKED part,
 with the NoCrashDamage cheat on, or on a module with neither a pivot nor a break transform, so a
 lane pins `state='deployable:state=BROKEN'` rather than trusting the OK.
+`button=takedata|collectall part=<name>` (2026-11-29, todo SCIENCE-DATA-MOVES, lane SDM-1) move science data the
+way a player does. `takedata` invokes a `ModuleScienceExperiment`'s own `CollectDataExternalEvent` (the EVA "Take
+Data" button, unfocused-only, so `guiActive` is not read): candidates are the named parts' experiments holding data
+whose event is `active`; the target vessel is `pid=` (an EVA kerbal takes from ANOTHER vessel), and stock transfers to
+the ACTIVE vessel's first `ModuleScienceContainer`, so the active vessel must be an EVA kerbal with a container
+(`partaction-takedata-not-eva`). A non-rerunnable experiment with `GameSettings.SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING`
+set would pop stock's confirm dialog instead of moving the data, so it is refused
+(`partaction-takedata-needs-confirm`). `collectall` invokes a `ModuleScienceContainer`'s own `CollectAllAction`
+(`KSPAction`, invoked as the servo pair), which gathers every other `IScienceDataContainer` module of that vessel into it;
+stock offers it on the active vessel only (`partaction-collect-not-active-vessel`), and named parts carrying no container
+refuse `partaction-container-not-found` (driver-arg). `all=` is refused on both (one receiver). The receiving container is
+counted around the press: the applied line and payload add `dataBefore=<n> dataAfter=<m>`, and a press after which the
+receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the
