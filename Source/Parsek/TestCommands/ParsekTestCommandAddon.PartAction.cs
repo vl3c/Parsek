@@ -21,6 +21,8 @@ namespace Parsek.TestCommands
             internal string EventName;
             internal uint OtherPortId;
             internal ModuleScienceExperiment Experiment;
+            // The collectall button's receiving container.
+            internal ModuleScienceContainer Container;
             // The break buttons call the stock method the physics path calls.
             internal ModuleDeployablePart Deployable;
             internal ModuleWheels.ModuleWheelDamage WheelDamage;
@@ -126,7 +128,9 @@ namespace Parsek.TestCommands
             int servoModules = 0;
             int rotorModules = 0;
             int breakModules = 0;
+            int containerModules = 0;
             bool breakKind = TestCommandPartAction.IsBreakKind(kind);
+            bool collectKind = kind == PartActionKind.CollectAll;
             bool transferKind = TestCommandPartAction.IsTransferKind(kind);
             bool servoKind = TestCommandPartAction.IsServoKind(kind);
             bool rotorKind = TestCommandPartAction.IsRotorKind(kind);
@@ -179,6 +183,37 @@ namespace Parsek.TestCommands
                             {
                                 Part = p, Experiment = exp,
                                 EventName = TestCommandPartAction.LabProcessDialogEventName,
+                            });
+                        continue;
+                    }
+                    if (kind == PartActionKind.TakeData)
+                    {
+                        // Only an experiment holding data whose EVA "Take Data" is live; the
+                        // event is unfocused-only (guiActive false), so guiActive is not read.
+                        if (!(module is ModuleScienceExperiment exp)) continue;
+                        experimentModules++;
+                        BaseEvent take = module.Events != null
+                            ? module.Events[TestCommandPartAction.TakeDataEventName] : null;
+                        if (exp.GetScienceCount() > 0 && take != null && take.active)
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, Experiment = exp, Event = take,
+                                EventName = TestCommandPartAction.TakeDataEventName,
+                            });
+                        continue;
+                    }
+                    if (collectKind)
+                    {
+                        // Only a science container's own "Collect All" action.
+                        if (!(module is ModuleScienceContainer container)) continue;
+                        containerModules++;
+                        BaseAction collect = module.Actions != null
+                            ? module.Actions[TestCommandPartAction.CollectAllActionName] : null;
+                        if (collect != null)
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, Container = container, Action = collect,
+                                EventName = TestCommandPartAction.CollectAllActionName,
                             });
                         continue;
                     }
@@ -305,7 +340,7 @@ namespace Parsek.TestCommands
                 foreach (int k in TestCommandPartAction.FoldUndockPairs(ports)) candidates.Add(found[k]);
             }
 
-            int typedModules = radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : -1;
+            int typedModules = radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind ? containerModules : -1;
             reason = TestCommandPartAction.DecideCandidates(kind, partName, namedParts, converterName,
                 matchingConverters, experimentModules, typedModules,
                 candidates.Count, all);
@@ -316,7 +351,7 @@ namespace Parsek.TestCommands
                     $"matchingConverters={matchingConverters} experimentModules={experimentModules} " +
                     $"radiatorModules={radiatorModules} engineModules={engineModules} " +
                     $"parachuteModules={parachuteModules} resourceParts={resourceParts} servoModules={servoModules} rotorModules={rotorModules} " +
-                    $"breakModules={breakModules} " +
+                    $"breakModules={breakModules} containerModules={containerModules} " +
                     $"partPid={(hasPartPid ? partPid.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty)} " +
                     $"candidates={candidates.Count}");
                 return;
@@ -337,6 +372,42 @@ namespace Parsek.TestCommands
                         $"activePid={(activeNow != null ? activeNow.persistentId : 0u)}");
                     return;
                 }
+            }
+
+            // The science buttons: the receiving container (the EVA kerbal's own for takedata,
+            // the pressed one for collectall) is counted around the press.
+            ModuleScienceContainer receiver = null;
+            int receiverBefore = 0;
+            if (kind == PartActionKind.TakeData)
+            {
+                Vessel activeNow = FlightGlobals.ActiveVessel;
+                bool activeIsEva = activeNow != null && activeNow.isEVA;
+                reason = TestCommandPartAction.DecideTakeData(activeIsEva, first.Experiment.rerunnable,
+                    GameSettings.SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING);
+                receiver = activeIsEva ? activeNow.FindPartModuleImplementing<ModuleScienceContainer>() : null;
+                if (reason == null && receiver == null) reason = TestCommandPartAction.TakeDataNotEvaReason;
+                if (reason != null)
+                {
+                    RejectPartAction(reason, $"button={actArg} pid={vesselPid} part='{cPartName}' " +
+                        $"activePid={(activeNow != null ? activeNow.persistentId : 0u)} " +
+                        $"activeIsEva={activeIsEva} rerunnable={first.Experiment.rerunnable} " +
+                        $"receiver={(receiver != null)}");
+                    return;
+                }
+                receiverBefore = receiver.GetScienceCount();
+            }
+            else if (collectKind)
+            {
+                Vessel activeNow = FlightGlobals.ActiveVessel;
+                reason = TestCommandPartAction.DecideCollectTarget(activeNow != null && activeNow == v);
+                if (reason != null)
+                {
+                    RejectPartAction(reason, $"button={actArg} pid={vesselPid} part='{cPartName}' " +
+                        $"activePid={(activeNow != null ? activeNow.persistentId : 0u)}");
+                    return;
+                }
+                receiver = first.Container;
+                receiverBefore = receiver.GetScienceCount();
             }
 
             // The transfer is planned before anything changes, so a plan that moves nothing is a
@@ -456,6 +527,19 @@ namespace Parsek.TestCommands
                 if (k == 0) eventName = pressEvent;
                 pressed++;
             }
+            int receiverAfter = receiver != null ? receiver.GetScienceCount() : 0;
+            if (receiver != null)
+            {
+                string movedReason = TestCommandPartAction.DecideScienceMoved(receiverBefore, receiverAfter);
+                if (movedReason != null)
+                {
+                    ParsekLog.Error(Tag, "partaction error reason=" + movedReason
+                        + $" button={actArg} pid={vesselPid} part='{cPartName}' partId={cPartId} event={eventName}"
+                        + TestCommandPartAction.FormatScienceTail(receiverBefore, receiverAfter));
+                    SetExecResult("ERROR", null, movedReason);
+                    return;
+                }
+            }
             List<uint> after = ReadLivePids();
             List<uint> created = TestCommandPartAction.NewVesselPids(before, after);
             uint newPid = created.Count > 0 ? created[0] : 0u;
@@ -514,6 +598,11 @@ namespace Parsek.TestCommands
                     sourceCount, destBefore, destAfter, destMax);
                 payload.AddRange(TestCommandPartAction.TransferPayloadFields(resourceName, transferMoved,
                     sourceCount, destBefore, destAfter, destMax));
+            }
+            else if (receiver != null)
+            {
+                appliedLine += TestCommandPartAction.FormatScienceTail(receiverBefore, receiverAfter);
+                payload.AddRange(TestCommandPartAction.SciencePayloadFields(receiverBefore, receiverAfter));
             }
             else if (kind == PartActionKind.Inspect)
             {

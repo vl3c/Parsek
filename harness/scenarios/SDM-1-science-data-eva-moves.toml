@@ -1,0 +1,200 @@
+schema = 1
+id = "SDM-1-science-data-eva-moves"
+tier = "operator"
+# THE SCIENCE DATA TRACKER'S LIVE LANE (todo SCIENCE-DATA-MOVES, PR #2893).
+# AUTHORED 2026-11-29, NEVER FLOWN: every contract below is a first-flight hypothesis.
+#
+# HOST: `lab-lko-science` (the LAB-2 / LAB-8 host): SCIENCE_SANDBOX, the LABX Orbital Lab
+# (vessel persistentId 2200110055) ORBITING Kerbin at about 107 x 92 km (InSpaceLow), Valentina
+# in the Mk1 pod (capacity 1, full; pod part persistentId 1700069453, a crewReport experiment
+# and a ModuleScienceContainer), Bob (Scientist) in the Large.Crewed.Lab (part persistentId
+# 1700054019, a ModuleScienceContainer). sensorThermometer 1700154340 (rerunnable) sits on the
+# pod, GooExperiment 1700046302 (not rerunnable) is a LEAF on science.module. Fixture UT 355.8.
+#
+# THE STORY. (1) Goo and thermometer run into their own experiments: a stock run writes no
+# move. (2) The goo canister is exploded with its result aboard: one LostWithPart move on the
+# root recording. (3) Bob goes EVA from the lab (the EVA branch; LAB-8's shape: the lab is
+# activeChild, Bob bgChild) and takes the thermometer's data (`PartAction button=takedata`,
+# stock ModuleScienceExperiment.CollectDataExternalEvent into the active EVA kerbal's
+# container): a Moved pair, Left on the lab's recording, Arrived on Bob's. (4) Bob boards back
+# (the pod is full, so the lab; stock KerbalEVA.BoardPart stores his data into the lab's
+# container): a Moved pair, Left on Bob's recording, Arrived on the board's merged recording.
+# (5) The pod's crew report runs and the pod's Collect All gathers it and the lab's
+# thermometer result into the pod (`button=collectall`, ModuleScienceContainer.CollectAllAction,
+# active vessel only): every source is on the same vessel, so the diff counts withinVessel and
+# writes NOTHING. (6) Commit, save, and the ScienceDataLog in-game cell reads the committed
+# tree back through the mission Log (the rows the Log window shows, logged) and through the
+# saved persistent.sfs (MOVE nodes per tree, compared with memory).
+#
+# EXPECTED MOVES: 5 (lost 1, take 2, board 2). EXPECTED Log "Data ..." rows: 4 - the lost row,
+# the take shown once on Bob's arrival (its Left end has an Arrived twin), the board shown once
+# on the lab's arrival, and the end row "Data aboard: Crew Report, Temperature Scan (Mk1
+# Command Pod)" off the merged recording's end snapshot.
+#
+# STOCK FACTS (decompiled 1.12.5). ModuleScienceExperiment.CollectDataExternalEvent transfers
+# to FlightGlobals.ActiveVessel's first ModuleScienceContainer; a non-rerunnable experiment
+# pops a confirm dialog when GameSettings.SCIENCE_EXPERIMENT_SHOW_TRANSFER_WARNING is set, so
+# the take uses the rerunnable thermometer (the seam refuses the other case,
+# `partaction-takedata-needs-confirm`). ModuleScienceContainer.CollectAllEvent gathers every
+# IScienceDataContainer module of its own vessel except itself (experiments AND containers)
+# with StoreData(..., false). The seam counts the receiving container around both presses and
+# answers ERROR `partaction-science-not-moved` when nothing arrived.
+#
+# PARSEK FACTS. ScienceHoldingsTracker diffs holdings on the science / EVA / board / part-die
+# / vessel-modified events; each written move logs one Info `[ScienceData] Data move:` line
+# and each diff one Verbose `Holdings diff:` summary (verboseLogging is on). The board's
+# Arrived end needs the merged recording open: the tracker postpones up to 5 s for it.
+#
+# THE TREE. LAB-8's EVA cycle: root, the lab's child and Bob's child (the split), the merged
+# child after the board: 4 recordings. The explode of a LEAF part makes no new vessel.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - LAB-8's host and its EVA cycle, which is
+# live-proven on it (`2026-10-17_2142`); LAB-8's story is research and crew rules, so the data
+# moves stay a separate lane rather than blur its pinned lines. (2) no idle waits - every wait
+# is an explicit-UT `WarpToUT` at 1x. LAB-8's flight_efficiency read showed EvaExit / EvaBoard
+# complete in under 0.2 s, so the waits after them are 8 s (the EVA branch is created a frame
+# after the exit) and 10 s (the board's Arrived end may wait up to 5 s for the merged
+# recording), not LAB-8's 28-30 s; 10 s after the Collect All covers a rerunnable experiment's
+# late dump.
+# (3) no rails warp. (4) no burns. (5) no coast. (6) fail fast - a refused or no-op press fails
+# its step at once (`partaction rejected` / `partaction error` are forbidden too); retry `once`.
+# (7) count window - pinned {4,4}. (8) tier - operator until the reading run; promote by the
+# measured p50 (expected about 3 min). (9) flight_efficiency.py after the first green flight.
+#
+# WHAT A FIRST FLIGHT CAN FALSIFY: the explode of the goo leaf (a second vessel or a crash
+# coalescer branch would move the count); the subject ids (`@KerbinInSpaceLow` with or without
+# a biome, regexed); the EVA part name (`kerbalEVA...`, regexed); the board's merged-recording
+# id on the Arrived end; Collect All's dataAfter (2: the crew report and the thermometer
+# result); a late rerunnable dump outlasting the 10 s after the Collect All (then a move
+# could land after `sdm-collected`, and the memory count would read it); the Log row wording.
+description = "SDM-1: in a crewed science lab in low Kerbin orbit, a goo canister is exploded with its result aboard, the lab's scientist goes EVA, takes the thermometer's data and boards back into the lab with it, and the pod's Collect All gathers the data aboard; Parsek records the loss, the take and the board as data moves on the right recordings, writes nothing for the move inside the vessel, shows the moves and the data aboard at the end in the mission Log, and saves the same moves it holds."
+instanceProfile = "stock-minimal"
+tags = ["science", "science-data", "eva", "SDM-1"]
+
+[fixture]
+saveTemplate = "fixtures/saves/lab-lko-science"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sdm-recording-live" },                 expect = "OK" },
+  # 1. Two runs into their own experiments (no move written).
+  { cmd = "PartAction",     args = { button = "experiment", part = "GooExperiment" }, expect = "OK" },
+  { cmd = "PartAction",     args = { button = "experiment", part = "sensorThermometer" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "385", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # 2. The goo canister dies with its result aboard (LostWithPart).
+  { cmd = "MissionMark",    args = { label = "sdm-pre-explode" },                    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "GooExperiment" },   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "392", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm-exploded" },                       expect = "OK" },
+  # 3. Bob goes EVA from the lab and takes the thermometer's data.
+  { cmd = "EvaExit",        args = { kerbal = "Bob Kerman" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm-pre-take" },                       expect = "OK" },
+  { cmd = "PartAction",     args = { button = "takedata", pid = "2200110055", part = "sensorThermometer" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "405", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm-taken" },                          expect = "OK" },
+  # 4. Bob boards back (the pod is full, so the lab) and his data goes into the lab.
+  { cmd = "EvaBoard",       args = { targetPid = "2200110055" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm-boarded" },                        expect = "OK" },
+  # 5. The crew report, then the pod's Collect All (inside the vessel: nothing written).
+  { cmd = "PartAction",     args = { button = "experiment", part = "mk1pod.v2" },    expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "421", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm-collect" },                        expect = "OK" },
+  { cmd = "PartAction",     args = { button = "collectall", part = "mk1pod.v2" },    expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "431", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm-collected" },                      expect = "OK" },
+  # 6. Commit, save, read the committed tree back through the Log and the saved file.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop it (RC-6).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sdm-committed-${c0.count}" },          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "ScienceDataLog" },                  expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D14 = ["kerbin", "science-mode", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  # 1. Both runs landed in their own experiments, and no run wrote a move.
+  "partaction applied button=experiment pid=2200110055 part='GooExperiment' ",
+  "partaction applied button=experiment pid=2200110055 part='sensorThermometer' ",
+  "(?s)MISSIONMARK label=sdm-recording-live (?:(?!\\[ScienceData\\] Data move: ).)*?MISSIONMARK label=sdm-pre-explode ",
+  # 2. The goo canister's result is lost with it, on the root recording (before any EVA).
+  "partaction applied button=explode pid=2200110055 part='GooExperiment' partId=[0-9]+ event=explode ",
+  "(?s)MISSIONMARK label=sdm-pre-explode (?:(?!MISSIONMARK label=sdm-exploded ).)*?\\[ScienceData\\] Data move: rec=[0-9a-f]{32} side=Left cause=LostWithPart subject='mysteryGoo@Kerbin[^']*' part='GooExperiment' pid=1700046302 midx=[0-9]+ ",
+  # 3. Bob goes EVA from the lab (LAB-8's branch shape), and the take is a Moved pair: Left on
+  # the lab's recording, Arrived on Bob's, both inside the take window.
+  "evaexit complete kerbal=Bob Kerman evaPid=[0-9]+ ",
+  "(?s)Tree branch created: type=EVA, [^\\r\\n]*activeChild=([0-9a-f]{32}) \\(pid=2200110055\\), bgChild=([0-9a-f]{32}) \\(pid=[0-9]+\\)[^\\r\\n]*, evaCrew=Bob Kerman(?:(?!MISSIONMARK label=sdm-taken ).)*?MISSIONMARK label=sdm-pre-take (?:(?!MISSIONMARK label=sdm-taken ).)*?\\[ScienceData\\] Data move: rec=\\1 side=Left cause=Moved subject='temperatureScan@Kerbin[^']*' part='sensorThermometer' pid=1700154340 midx=[0-9]+ other='kerbalEVA[^']*' otherKerbal='Bob Kerman'",
+  "(?s)Tree branch created: type=EVA, [^\\r\\n]*activeChild=([0-9a-f]{32}) \\(pid=2200110055\\), bgChild=([0-9a-f]{32}) \\(pid=[0-9]+\\)[^\\r\\n]*, evaCrew=Bob Kerman(?:(?!MISSIONMARK label=sdm-taken ).)*?MISSIONMARK label=sdm-pre-take (?:(?!MISSIONMARK label=sdm-taken ).)*?\\[ScienceData\\] Data move: rec=\\2 side=Arrived cause=Moved subject='temperatureScan@Kerbin[^']*' part='kerbalEVA[^']*' pid=[0-9]+ midx=[0-9]+ kerbal='Bob Kerman' other='sensorThermometer'",
+  "partaction applied button=takedata pid=2200110055 part='sensorThermometer' [^\\r\\n]*event=CollectDataExternalEvent [^\\r\\n]* dataBefore=0 dataAfter=1",
+  # 4. Bob boards the lab with the data: Left on Bob's recording, Arrived in the lab's container
+  # on a recording that is neither the lab's EVA-time child nor Bob's (the board's merged one).
+  "evaboard complete kerbal=Bob Kerman boardedPid=2200110055",
+  "Tree board merge completed",
+  "(?s)Tree branch created: type=EVA, [^\\r\\n]*activeChild=([0-9a-f]{32}) \\(pid=2200110055\\), bgChild=([0-9a-f]{32}) \\(pid=[0-9]+\\)[^\\r\\n]*, evaCrew=Bob Kerman(?:(?!MISSIONMARK label=sdm-boarded ).)*?MISSIONMARK label=sdm-taken (?:(?!MISSIONMARK label=sdm-boarded ).)*?\\[ScienceData\\] Data move: rec=\\2 side=Left cause=Moved subject='temperatureScan@Kerbin[^']*' part='kerbalEVA[^']*' pid=[0-9]+ midx=[0-9]+ kerbal='Bob Kerman' other='Large\\.Crewed\\.Lab'",
+  "(?s)Tree branch created: type=EVA, [^\\r\\n]*activeChild=([0-9a-f]{32}) \\(pid=2200110055\\), bgChild=([0-9a-f]{32}) \\(pid=[0-9]+\\)[^\\r\\n]*, evaCrew=Bob Kerman(?:(?!MISSIONMARK label=sdm-boarded ).)*?MISSIONMARK label=sdm-taken (?:(?!MISSIONMARK label=sdm-boarded ).)*?\\[ScienceData\\] Data move: rec=(?!\\1 )(?!\\2 )[0-9a-f]{32} side=Arrived cause=Moved subject='temperatureScan@Kerbin[^']*' part='Large\\.Crewed\\.Lab' pid=1700054019 midx=[0-9]+ other='kerbalEVA[^']*' otherKerbal='Bob Kerman'",
+  # 5. Collect All moved both results into the pod, the diff saw it as a move inside the vessel,
+  # and nothing was written for it.
+  "partaction applied button=experiment pid=2200110055 part='mk1pod\\.v2' ",
+  "partaction applied button=collectall pid=2200110055 part='mk1pod\\.v2' [^\\r\\n]*event=CollectAllAction [^\\r\\n]* dataBefore=0 dataAfter=2",
+  "(?s)MISSIONMARK label=sdm-collect (?:(?!MISSIONMARK label=sdm-collected ).)*?\\[ScienceData\\] Holdings diff: [^\\r\\n]*withinVessel=[1-9]",
+  "(?s)MISSIONMARK label=sdm-collect (?:(?!\\[ScienceData\\] Data move: ).)*?MISSIONMARK label=sdm-collected ",
+  # 6. The commit, then the Log rows and the saved MOVE nodes (the ScienceDataLog cell).
+  "committree committed=true",
+  "MISSIONMARK label=sdm-committed-4 ",
+  "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data lost with Mystery Goo[^'\\r\\n]*'",
+  "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data taken by Bob Kerman \\(Temperature Scan[^)'\\r\\n]*\\) from 2HOT Thermometer[^'\\r\\n]*'",
+  "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data stored in Mobile Processing Lab[^'\\r\\n]* \\(Temperature Scan[^)'\\r\\n]*\\) from Bob Kerman'",
+  "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data aboard: (?=[^'\\r\\n]*Crew Report)(?=[^'\\r\\n]*Temperature Scan)[^'\\r\\n]*\\(Mk1 Command Pod\\)'",
+  "Science data saved: tree=[0-9a-f]{32} memory=5 saved=5 dataRows=4 treeInSave=True",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ScienceDataLog scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected ",
+  "partaction error ",
+  "evaexit refused ",
+  "evaboard refused ",
+  "RewindPoint begin: rp=",
+  "\\[ScienceData\\] Move cap reached",
+  "\\[ScienceData\\] Science data check failed",
+  "\\[ScienceData\\] Data move not written",
+  # A Left end with no Arrived twin would show as its own row: the take or the board lost its
+  # other end.
+  "Science data Log row: [^\\r\\n]*full='Data moved to ",
+]
+
+[runtime]
+# One LoadGame (up to 300 s, about 90 s typical), about 75 s of 1x game time across the presses
+# and the EVA cycle, a commit, a save and a one-cell batch.
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
