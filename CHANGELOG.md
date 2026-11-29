@@ -95,6 +95,8 @@ Not released yet.
   jumps far away at the ghost's crash. (FAR-WATCH-FOLLOW-PAST-RECORDING-END)
 - **Warp at any rate while far-watching a ghost; a parked ship no longer cuts the watch short.**
   Only your own ship's path can end it. (FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME)
+- **A watched looped mission that lands now holds at its end, then moves on or ends the watch.**
+  No more waiting on an invisible ghost for the next launch. (FAR-WATCH-CHAIN-LOOP-END-TRAP)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
   double-click puts it back. Its default spot no longer covers the time warp dial.

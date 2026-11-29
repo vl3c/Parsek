@@ -2,7 +2,7 @@ schema = 1
 id = "FW-6-far-watch-mun-landing-terrain"
 # =====================================================================================
 # FAR WATCH STEP 4: A FOLLOW WATCH OF A MUN LANDING FROM A SHIP ON KERBIN. THE DRONE KEEPS
-# ITS TERRAIN FLOOR OVER THE MUN, AND THE STOP HANDS BACK ACROSS BODIES.
+# ITS TERRAIN FLOOR OVER THE MUN, AND THE END OF THE MISSION HANDS BACK ACROSS BODIES.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-step4`, design `docs/dev/design-far-watch.md`
 # 6.3 step 3 / 17.4 row FW-6 / 19 item 21). FLOWN GREEN 2026-11-28 (tag `flown`):
@@ -20,7 +20,11 @@ id = "FW-6-far-watch-mun-landing-terrain"
 # off its own StartLoopPlayback (`${slp.relaunchUt+N}`), so the few seconds the editor
 # trip adds cannot shift the epochs: start at relaunch + 20500 (about 2591 s before
 # touchdown, ahead of the descent tail at about + 20932; until 2026-11-29 it started at
-# + 22800), warp to relaunch + 23150 (about 59 s after it).
+# + 22800), warp to relaunch + 23150 (about 59 s after it), then a 1x leg to + 23175.
+# The last member #3 (ce2102c7, Landed) ends at loopUT 23157.95 (V's owner watch
+# 2026-11-29), the span start is the tree's explicitStartUT 34.52, so its end is at about
+# relaunch + 23123.4 (computed, not measured), inside the warp; then the unit waits for its
+# next cycle with no copy drawn.
 #
 # WHAT IT PROVES:
 #   1. A follow watch of a ghost at another body, started through the seam at any body
@@ -29,8 +33,16 @@ id = "FW-6-far-watch-mun-landing-terrain"
 #      own PQS): the drone is clamped above the Mun's terrain on the way down and over
 #      the landed ghost (`floorClamps=` nonzero on the tick summary), and stock never
 #      kills it (zero `crashed through terrain`).
-#   3. The stop hands back across bodies: the drone is placed beside the ship on Kerbin
-#      (`drone body Mun -> Kerbin`), the watch ends Idle and the ship is active again.
+#   3. (2026-11-29, todo FAR-WATCH-CHAIN-LOOP-END-TRAP, V's owner watch) the end of the
+#      watched line: at #3's Landed end the engine keeps the ghost drawn at its end and asks
+#      the end hold (`unit watch: the watched line ended, holding at its end ... terminal=
+#      Landed ... wait=inter-cycle`), the watch holds (`Loop: camera holding at the end of
+#      #3`), the root #0 has no copy drawn in the wait (`not spawned yet`), the far watch
+#      decides `step=NoCopyFlying`, and the no-target exit hands back with reason WatchExit
+#      across bodies (`drone body Mun -> Kerbin`), ending Idle. Until this fix the watch sat
+#      Following on the hidden ghost (`holding watched member #3 ghost alive (hidden)`) and
+#      the lane ended it with `FarWatch op=stop`; the stop step is gone, since the watch now
+#      ends by itself. NOT FLOWN with this shape: re-fly owed.
 #   4. No drone `onVesselSOIChanged` (stock's dominant-body check is refused for the drone).
 #   5. (2026-11-29, todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, owner rulings of that day)
 #      the owner watch's false refusal: a ship parked on the runway while the drone flies low
@@ -48,7 +60,7 @@ id = "FW-6-far-watch-mun-landing-terrain"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: V23M's host and measured offsets, CI-6's editor pair; no new flight.
 #   2 no idle waits: one TimeJump and one WarpToUT, both keyed on the captured relaunch.
-#   3 minimal dwells: one status read after the warp.
+#   3 minimal dwells: one status read after the warp, a 25 s 1x leg for the hand-back.
 #   4/5 not applicable (no burn, no coast mission).
 #   6 fail fast: retry "none".
 #   7 tight windows: recordings count is V23M's window until the first flight.
@@ -58,7 +70,7 @@ id = "FW-6-far-watch-mun-landing-terrain"
 #     about 30 s of real time.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 2591 s before touchdown to 59 s after it at every rate WarpToUT asks for (1000x first); the 600 s drift re-check keeps the parked ship Allowed, the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and the stop hands the camera back across bodies to the ship on Kerbin. LIVE-PROVEN 2026-11-28 (2026-11-28_1525) on the 291 s shape; the 2026-11-29 shape is not flown."
+description = "Far watch step 4 on V23M's host mun-landing-recorded: a fresh Kerbal X on the Kerbin runway follows the looped Mun landing ghost from 2591 s before touchdown to 59 s after it at every rate WarpToUT asks for (1000x first); the 600 s drift re-check keeps the parked ship Allowed, the drone is floor-clamped over the Mun's terrain with zero crashed-through-terrain kills, and at the last member's Landed end the watch holds, finds no copy of the mission flying and hands the camera back across bodies to the ship on Kerbin by itself (todo FAR-WATCH-CHAIN-LOOP-END-TRAP). LIVE-PROVEN 2026-11-28 (2026-11-28_1525) on the 291 s shape with a FarWatch stop; the 2026-11-29 shape is not flown."
 instanceProfile = "stock-minimal"
 tags = ["FW-6", "far-watch", "loop-playback", "landing", "terrain", "watch-mode", "mun", "airless", "editor", "flown"]
 
@@ -88,9 +100,11 @@ steps = [
   { cmd = "FarWatch", args = { op = "start", tree = "0da22482a8a648c6835b7bcd6b0f200d", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # Through the descent and the touchdown to about 59 s after it, the ghost landed.
+  # #3's Landed end (about relaunch + 23123.4) is inside this leg: the end hold, the
+  # mission-copy decision and the hand-back follow by themselves.
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23150}" },             expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+23175}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
-  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -115,8 +129,12 @@ required = [
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[CameraDrone\\] ticks=[0-9]+ writes=[0-9]+ skips=[0-9]+ floorClamps=[1-9][0-9]* ",
   "\\[CameraDrone\\] drone body Mun -> Kerbin recordingBody=none match=n/a pid=[0-9]+",
-  "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle ",
-  "farwatch stop complete ",
+  # 3 (2026-11-29, todo FAR-WATCH-CHAIN-LOOP-END-TRAP): the end of the watched line, in order.
+  "(?s)\\[CameraFollow\\] unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=ce2102c77a404268906b4a6c2b55ddac cycle=[0-9]+ terminal=Landed .*?wait=inter-cycle.*?Loop: camera holding at the end of #[0-9]+ cycle=[0-9]+ \\(the watched line of the mission ended\\).*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  "\\[CameraFollow\\] unit watch: end hold over, the ended member's ghost goes: #[0-9]+ cycle=[0-9]+",
+  "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekLoopCameraAnchor' target=\\S+ watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
+  "farwatch status state=Idle ",
   # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
   # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
@@ -142,6 +160,9 @@ forbidden = [
   "re-check refused the ship",
   "reason=ShipUnsafe",
   "verdict=Refused reason=NOT_WHILE_MOVING_OVER_SURFACE",
+  # 3 (2026-11-29): the watched member is never held hidden past the end of its line.
+  "past the end of its line and still held hidden",
+  "farwatch stop complete ",
 ]
 
 [runtime]

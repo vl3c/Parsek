@@ -692,6 +692,133 @@ namespace Parsek.Tests
             Assert.Empty(engine.ghostStates);
         }
 
+        // ---- the end of the watched line (todo FAR-WATCH-CHAIN-LOOP-END-TRAP) ----
+
+        private static List<IPlaybackTrajectory> LineEndTrajs(string member0Vessel)
+        {
+            var t0 = Traj("e0", 1000, 1050);
+            t0.VesselName = member0Vessel;
+            var t1 = Traj("e1", 1050, 1100);
+            t1.VesselName = "Lander";
+            t1.TerminalStateValue = TerminalState.Landed;
+            var t2 = Traj("e2", 1000, 1100);
+            t2.VesselName = "Booster";
+            return new List<IPlaybackTrajectory> { t0, t1, t2 };
+        }
+
+        private void HideWatched(
+            GhostPlaybackEngine engine, int i, IReadOnlyList<IPlaybackTrajectory> trajs,
+            GhostPlaybackLogic.UnitMemberRenderDecision decision, double ut, double spanLoopUT,
+            double memberStart, double memberEnd, long cycle, long protectedCycle, GhostPlaybackState state)
+        {
+            ParsekLog.ResetRateLimitsForTesting();
+            engine.HideUnitMemberOutsideWindow(
+                i, trajs[i], Flags(trajs[i].RecordingId, memberEnd), Ctx(ut, 1f, protectedIndex: i, protectedCycle: protectedCycle),
+                SpanUnit(), "unit-0", decision, spanLoopUT, memberStart, memberEnd,
+                hiddenForDescentHandoff: false, hiddenAfterLanding: false, boundarySecondaryLive: false, 0, 0,
+                suppressGhosts: false, suppressVisualFx: true, state: state, ghostActive: true,
+                unitCycle: cycle, trajectories: trajs);
+        }
+
+        [UnityEntryFact]
+        public void WatchedLineEnd_InTheWait_AsksTheHold_HoldsVisible_ThenEndsTheGhost()
+        {
+            var engine = NewEngine(Set(SpanUnit()));
+            var trajs = LineEndTrajs("Booster");
+            var state = new GhostPlaybackState { loopCycleIndex = 1 };
+            engine.ghostStates[1] = state;
+            var tail = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
+
+            // The first frame of the wait: the hold is asked on the loop channel, the ghost stays.
+            HideWatched(engine, 1, trajs, tail, 1450, 1100, 1050, 1100, 1, protectedCycle: 1, state);
+            Assert.Contains(transcript, l => l == "EVT LoopCamera #1 EndHoldStart");
+            Assert.Contains(transcript, l => l.Contains(
+                "[CameraFollow] unit watch: the watched line ended, holding at its end owner=0 member #1 id=e1 cycle=1 terminal=Landed loopUT=1100.00 endUT=1100.00 wait=inter-cycle anchor=unresolved"));
+            Assert.True(engine.ghostStates.ContainsKey(1));
+            Assert.True(engine.IsUnitLineEndHeld(1));
+            Assert.Equal(1, SkipCount(engine, "frameSkipMissionLoopUnitInactive"));
+
+            // The watch holds (-2): no second ask, the ghost stays at its end.
+            transcript.Clear();
+            HideWatched(engine, 1, trajs, tail, 1451, 1100, 1050, 1100, 1, GhostPlaybackEngine.WatchHoldCycleIndex, state);
+            Assert.DoesNotContain(transcript, l => l.StartsWith("EVT "));
+            Assert.True(engine.ghostStates.ContainsKey(1));
+
+            // The hold is over (-1): the ended ghost goes, the hold record with it.
+            transcript.Clear();
+            HideWatched(engine, 1, trajs, tail, 1455, 1100, 1050, 1100, 1, protectedCycle: -1, state);
+            Assert.Contains(transcript, l => l.Contains(
+                "[CameraFollow] unit watch: end hold over, the ended member's ghost goes: #1 cycle=1"));
+            Assert.Contains(transcript, l => l == "EVT Destroyed #1");
+            Assert.False(engine.ghostStates.ContainsKey(1));
+            Assert.False(engine.IsUnitLineEndHeld(1));
+            Assert.DoesNotContain(transcript, l => l.Contains("still held hidden"));
+        }
+
+        [UnityEntryFact]
+        public void WatchedLineEnd_HoldNeverTaken_KeepsTheGhostHidden_AndWarns()
+        {
+            var engine = NewEngine(Set(SpanUnit()));
+            var trajs = LineEndTrajs("Booster");
+            var state = new GhostPlaybackState { loopCycleIndex = 1 };
+            engine.ghostStates[1] = state;
+            var tail = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
+
+            HideWatched(engine, 1, trajs, tail, 1450, 1100, 1050, 1100, 1, protectedCycle: 1, state);
+            transcript.Clear();
+            HideWatched(engine, 1, trajs, tail, 1451, 1100, 1050, 1100, 1, protectedCycle: 1, state);
+            Assert.Contains(transcript, l => l.Contains("[WARN][CameraFollow]") && l.Contains(
+                "unit watch fallback: watched member #1 is past the end of its line and still held hidden (the watch did not take the end hold)"));
+            Assert.DoesNotContain(transcript, l => l.StartsWith("EVT "));
+            Assert.True(engine.ghostStates.ContainsKey(1));
+        }
+
+        [UnityEntryFact]
+        public void WatchedLineEnd_PastTheWindow_AsksOnlyWhenNoLaterRowOfTheVesselGoesOn()
+        {
+            var outside = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+
+            // Member 0 is the lander and member 1 goes on with it: the old keep-alive, no hold.
+            var engine = NewEngine(Set(SpanUnit()));
+            var trajs = LineEndTrajs("Lander");
+            var state = new GhostPlaybackState { loopCycleIndex = 1 };
+            engine.ghostStates[0] = state;
+            HideWatched(engine, 0, trajs, outside, 1360, 1060, 1000, 1050, 1, protectedCycle: 1, state);
+            Assert.DoesNotContain(transcript, l => l.StartsWith("EVT "));
+            Assert.False(engine.IsUnitLineEndHeld(0));
+            Assert.True(engine.ghostStates.ContainsKey(0));
+
+            // Member 0 is the booster and nothing of it goes on: its line is over.
+            transcript.Clear();
+            engine = NewEngine(Set(SpanUnit()));
+            trajs = LineEndTrajs("Booster2");
+            state = new GhostPlaybackState { loopCycleIndex = 1 };
+            engine.ghostStates[0] = state;
+            HideWatched(engine, 0, trajs, outside, 1360, 1060, 1000, 1050, 1, protectedCycle: 1, state);
+            Assert.Contains(transcript, l => l == "EVT LoopCamera #0 EndHoldStart");
+            Assert.Contains(transcript, l => l.Contains("member #0 id=e0 cycle=1 terminal=none loopUT=1060.00 endUT=1050.00 wait=past-window"));
+        }
+
+        [UnityEntryFact]
+        public void WatchedLineEnd_AHoldFromAnEarlierCycle_IsDroppedOnceTheWatchIsNotHolding()
+        {
+            var engine = NewEngine(Set(SpanUnit()));
+            var trajs = LineEndTrajs("Booster");
+            var state = new GhostPlaybackState { loopCycleIndex = 1 };
+            engine.ghostStates[1] = state;
+            HideWatched(engine, 1, trajs, GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail,
+                1450, 1100, 1050, 1100, 1, protectedCycle: 1, state);
+            Assert.True(engine.IsUnitLineEndHeld(1));
+
+            // The next cycle, before member 1's window: not the end, and the old hold is gone.
+            transcript.Clear();
+            HideWatched(engine, 1, trajs, GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow,
+                1610, 1010, 1050, 1100, 2, protectedCycle: -1, state);
+            Assert.False(engine.IsUnitLineEndHeld(1));
+            Assert.DoesNotContain(transcript, l => l.StartsWith("EVT "));
+            Assert.True(engine.ghostStates.ContainsKey(1));
+        }
+
         [Fact]
         public void DescribeUnitMemberHide_PicksLandedThenHandoffThenOutsideWindow()
         {

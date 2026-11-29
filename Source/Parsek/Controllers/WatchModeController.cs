@@ -757,6 +757,23 @@ namespace Parsek
                         $"Loop: camera bridged at cycle boundary for #{evt.Index}");
                     break;
 
+                case CameraActionType.EndHoldStart:
+                    // The watched line of a mission loop unit ended (its last member's end, then
+                    // the unit's wait for the next cycle): the engine keeps the ended ghost drawn
+                    // at its end spot, the camera holds there, and the post-hold step
+                    // (TryResolveOverlapRetarget) moves to the mission's next copy or ends the
+                    // watch (todo FAR-WATCH-CHAIN-LOOP-END-TRAP).
+                    overlapRetargetAfterUT = evt.HoldUntilUT;
+                    watchedOverlapCycleIndex = GhostPlaybackEngine.WatchHoldCycleIndex;
+                    watchNoTargetFrames = 0;
+                    overlapBridgeLastRetryFrame = -1;
+                    ParsekLog.Info("CameraFollow",
+                        $"Loop: camera holding at the end of #{evt.Index} cycle={evt.NewCycleIndex} (the watched line of the mission ended)"
+                            + (evt.AnchorUnresolved ? " (its place is unknown, holding where the camera is)" : ""));
+                    PlaceOverlapCameraAnchor(
+                        "ParsekLoopCameraAnchor", evt.AnchorPosition, keepCameraPlace: evt.AnchorUnresolved);
+                    break;
+
                 case CameraActionType.RetargetToNewGhost:
                     if (watchedOverlapCycleIndex == -1 && evt.GhostPivot != null && FlightCamera.fetch != null)
                     {
@@ -3572,14 +3589,18 @@ namespace Parsek
                 // invalid position the very frame the hold ends (the "jump to an invalid spot" the
                 // player saw). The root's newest cycle is a fresh launch near the mission start, so
                 // the watch loops cleanly: launch -> stages -> explosion -> hold -> launch again.
+                // A unit's own root whose line ended (the engine's line-end hold) has no copy of its
+                // own to fall back on: its kept ghost is the ended one, so it waits like a root
+                // that is not drawn yet.
+                bool unitLineEnded = host.Engine.IsUnitLineEndHeld(watchedRecordingIndex);
                 if (host.Engine.TryGetUnitThroughLineRoot(watchedRecordingIndex, out int rootIndex)
-                    && rootIndex != watchedRecordingIndex)
+                    && (rootIndex != watchedRecordingIndex || unitLineEnded))
                 {
                     // The transfer's own watch exit would destroy the anchor with the camera still
                     // on it; it is held here and destroyed once the transfer has moved the camera.
                     GameObject holdAnchor = overlapCameraAnchor;
                     overlapCameraAnchor = null;
-                    if (TransferWatchToNextSegment(rootIndex))
+                    if (rootIndex != watchedRecordingIndex && TransferWatchToNextSegment(rootIndex))
                     {
                         DestroyCameraAnchorObject(holdAnchor, WatchCameraDoomedKind.HoldAnchor, "hold-ended-transfer");
                         ParsekLog.Info("CameraFollow",
