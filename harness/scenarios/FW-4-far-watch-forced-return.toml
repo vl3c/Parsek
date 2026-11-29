@@ -101,7 +101,7 @@ required = [
   "SetLoopEnabled: loop ON",
   "MissionLoopUnit: mission='Kerbal X' tree=c05c834cd2754892b4588e7ce9220c3f members=3 .*phaseAnchor=21583\\.96518",
   "exitmapview ok mapOpen=false",
-  "farwatch start index=1 mode=follow tree=",
+  "farwatch start index=1 mode=follow via=seam tree=",
   "\\[FarWatchSafety\\] verdict=AllowedWithReturn reason=None path=\\S+ segments=[0-9]+ dangerUT=22(4[89]|50)[0-9]\\.[0-9] returnUT=22(1[89]|20)[0-9]\\.[0-9] returnCause=Danger ",
   "\\[FarWatch\\] return point set returnUT=22(1[89]|20)[0-9]\\.[0-9] cause=Danger dangerUT=",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
