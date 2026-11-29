@@ -19,6 +19,8 @@ Not released yet.
 
 - **Opening the map while watching a ghost centres the map on that ghost** again.
   (WATCH-MAP-FOCUS-GHOST-LOOKUP)
+- **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no
+  longer read as you dismissing them. (TOURIST-DEPARTURE-READ-AS-DISMISSAL)
 - **A launch whose recording starts just after it leaves prelaunch keeps its rollout cost in its
   mission,** such as a Flea pad test. (LAUNCH-SITE-LANDED-START-ROLLOUT-UNCLAIMED)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
