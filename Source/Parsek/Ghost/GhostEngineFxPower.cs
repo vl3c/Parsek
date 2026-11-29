@@ -224,6 +224,39 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recorder's RCS throttle deadband: <c>FlightRecorder.CheckRcsTransition</c> writes
+        /// RCSThrottle only when the mean power moves more than this from the last value written
+        /// (its literal; <c>GhostRcsDeadbandTests</c> pins the two together).
+        /// </summary>
+        internal const float RcsRecorderThrottleDeadband = 0.05f;
+
+        /// <summary>
+        /// The recorded RCS power a ghost draws: 0 (no puffs) when the power of the module's
+        /// active nozzles (the recorded mean with the other variants' nozzles taken out, as in
+        /// <see cref="RcsNozzlePower"/>, before its floor) is at or below the recorder's throttle
+        /// deadband (<see cref="RcsRecorderThrottleDeadband"/>), else the recorded power.
+        /// A module writes RCSThrottle only when its mean moves more than the deadband, so a value
+        /// that low cannot tell faint firing from silence: a recording made before the recorder
+        /// wrote RCSStopped for quiet thrusters holds it for as long as RCS stays switched on (the
+        /// Mun lander's pod: 0.013 for 1,348 s), and a module of several nozzles would draw it on
+        /// all of them at <see cref="RcsNozzlePower"/>'s 0.1 floor. A recording from the fixed
+        /// recorder writes such a value only for faint attitude dither, never for a player's
+        /// translate or rotate input, which fires a nozzle well above it.
+        /// </summary>
+        internal static float RcsDrawnPower(float recordedPower, int recordedNozzles, int activeNozzles)
+            => IsRcsPowerBelowDeadband(recordedPower, recordedNozzles, activeNozzles) ? 0f : recordedPower;
+
+        /// <summary>True when a positive recorded RCS power is drawn dark by <see cref="RcsDrawnPower"/>.</summary>
+        internal static bool IsRcsPowerBelowDeadband(float recordedPower, int recordedNozzles, int activeNozzles)
+        {
+            if (!(recordedPower > 0f)) return false;
+            float active = activeNozzles > 0 && activeNozzles < recordedNozzles
+                ? recordedPower * recordedNozzles / activeNozzles
+                : recordedPower;
+            return !(active > RcsRecorderThrottleDeadband);
+        }
+
+        /// <summary>
         /// The power of an RCS module's active nozzles. The recorded one is the mean force share over
         /// every thruster transform, those of the other part variants included (RCSBlock.v2: 4 of 9
         /// can fire). Stock's floor of 0.1 (<c>ModuleRCS.FixedUpdate</c>) applies.

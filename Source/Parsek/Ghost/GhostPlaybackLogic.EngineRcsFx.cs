@@ -419,6 +419,24 @@ namespace Parsek
             ulong key = FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
             RcsGhostInfo info = state.rcsInfos[key];
 
+            // A recorded power at or below the recorder's throttle deadband cannot tell faint
+            // firing from silence, so the ghost draws no puffs for it (todo
+            // GHOST-RCS-PUFFS-BELOW-DEADBAND). The module keeps 0 as its power, so a restore after
+            // an FX suppression leaves it dark too.
+            if (GhostEngineFxPower.IsRcsPowerBelowDeadband(power, info.recordedNozzles, info.activeNozzles))
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual",
+                    "rcs-below-deadband-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture)
+                        + "-" + info.moduleIndex.ToString(CultureInfo.InvariantCulture)
+                        + "-" + power.ToString("F3", CultureInfo.InvariantCulture),
+                    $"RCS below recorder deadband, no puffs: pid={info.partPersistentId} " +
+                    $"midx={info.moduleIndex} nozzles={info.activeNozzles}/{info.recordedNozzles} " +
+                    $"recorded={power.ToString("F3", CultureInfo.InvariantCulture)} " +
+                    $"deadband={GhostEngineFxPower.RcsRecorderThrottleDeadband.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"event={evt.eventType} ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
+            }
+            power = GhostEngineFxPower.RcsDrawnPower(power, info.recordedNozzles, info.activeNozzles);
+
             info.currentPower = power;
 
             // MAGNITUDE, as on the engine side: an emitter stock drives takes stock's rule
