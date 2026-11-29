@@ -46,6 +46,12 @@ audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11
 - **Ghosts are visible to vessel-counting contracts** (T3): a ghost keeps its recorded vessel type
   with Owned discovery, so a Contract Configurator vessel count can include it.
   Not measured by a lane yet.
+- **Ghosts never announce a situation change** (todo GHOST-MAP-VESSEL-SITUATION-EVENTS): a ghost
+  map vessel's `Vessel.updateSituation` is replaced by Parsek's orbit-only rule, so a mod
+  listening to `GameEvents.onVesselSituationChange` (Contract Configurator's situation
+  parameters, mission or achievement mods) never receives one for a ghost. A mod that POLLS
+  `vessel.situation` still sees the ghost as FLYING / SUB_ORBITAL / ORBITING / ESCAPING (never
+  LANDED, SPLASHED or PRELAUNCH), so a poll that counts Owned vessels can still include it (T3).
 
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.

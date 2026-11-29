@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
+  orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **Older recordings' ghosts no longer puff RCS nonstop.** Faint readings that can't be told from

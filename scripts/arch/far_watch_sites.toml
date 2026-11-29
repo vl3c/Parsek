@@ -201,6 +201,7 @@ members = [
 "Parsek.ParsekScenario::StripOrphanedSpawnedVessels(System.Collections.Generic.List`1<ProtoVessel>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,bool,bool,bool,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ParsekScenario.VesselStrip.cs:137" }
 "Parsek.ParsekTrackingStation::FindGhostVessel(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ParsekTrackingStation.cs:3040" }
 "Parsek.Patches.GhostIconClickPatch::Prefix(OrbitRendererBase,Mouse/Buttons)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:256" }
+"Parsek.Patches.GhostMapSituationPatch::ShouldOwnSituation(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "ghost situation ownership (Vessel.updateSituation prefix): ghost map vessels only; the drone is DiscoveryLevels.None, which every Owned-gated stock situation listener skips, and its ungated listeners are the 10.1 / 10.2 career fences" }
 "Parsek.Patches.GhostOrbitArcPatch::Prefix(OrbitRendererBase)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:1440" }
 "Parsek.Patches.GhostOrbitIconDrivePatch::Prefix(OrbitDriver,bool,float64&)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:159" }
 "Parsek.Patches.GhostOrbitLinePatch::Postfix(OrbitRendererBase)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:881" }

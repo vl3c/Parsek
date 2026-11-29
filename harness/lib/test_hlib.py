@@ -4273,7 +4273,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
         "H27-diagnostics":           ("Diagnostics", 6, "FLIGHT"),
-        "H28-map-presence":          ("MapPresence", 4, "FLIGHT"),
+        "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
         "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
         "H31-crew-reservation":      ("CrewReservation", 15, "FLIGHT"),
