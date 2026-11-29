@@ -1509,8 +1509,16 @@ namespace Parsek
 
             // Map markers and ghost labels are projected from world positions in
             // physical pixels and stay unscaled (UI-scale ruling 2026-11-04).
+            // The pass runs before the Parsek windows draw, so it sees a press before their
+            // window functions do: it is handed the window under a MouseDown to leave it alone.
             if (MapView.MapIsEnabled)
-                mapMarkers.DrawMapMarkers();
+            {
+                Event guiEvent = Event.current;
+                int parsekWindowUnderPress = guiEvent != null && guiEvent.type == EventType.MouseDown
+                    ? ParsekUiScale.DrawnWindowIdAt(guiEvent.mousePosition)
+                    : -1;
+                mapMarkers.DrawMapMarkers(parsekWindowUnderPress);
+            }
 
             if (watchMode.IsWatchingGhost)
             {

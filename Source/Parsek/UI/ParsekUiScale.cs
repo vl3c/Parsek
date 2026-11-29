@@ -80,6 +80,26 @@ namespace Parsek
         private static readonly Dictionary<int, float> lastDrawScaleByWindow =
             new Dictionary<int, float>();
 
+        private struct DrawnWindowRect
+        {
+            internal Rect PhysicalRect;
+            internal int Frame;
+        }
+
+        // The rect each window drew at its last Repaint, in physical GUI pixels (top-left
+        // origin), so an unscaled pass drawn BEFORE the windows (the flight map markers) can
+        // tell a press meant for a window: IMGUI runs a window's function at the end of the
+        // OnGUI pass, after the code drawn ahead of it has already seen (and could Use) the
+        // event. An entry older than DrawnWindowRectMaxFrameAge frames reads as absent.
+        private static readonly Dictionary<int, DrawnWindowRect> drawnWindowRects =
+            new Dictionary<int, DrawnWindowRect>();
+
+        /// <summary>
+        /// Frames a window's last Repaint rect stays valid: a mouse event of frame N is read
+        /// before frame N's Repaint, so the rect it meets is frame N-1's; one frame of slack.
+        /// </summary>
+        internal const int DrawnWindowRectMaxFrameAge = 2;
+
         // ----- pure -----
 
         /// <summary>The scale to apply for a raw <c>UI_SCALE</c> value: 1 for a missing,
@@ -126,6 +146,73 @@ namespace Parsek
             if (y > maxY) y = maxY;
             if (y < 0f) y = 0f;
             return new Rect(x, y, rect.width, rect.height);
+        }
+
+        /// <summary>A scaled-root rect in physical GUI pixels (top-left origin).</summary>
+        internal static Rect ScaledRectToPhysical(Rect scaledRect, float scale)
+        {
+            if (!(scale > 0f)) return scaledRect;
+            return new Rect(scaledRect.x * scale, scaledRect.y * scale,
+                scaledRect.width * scale, scaledRect.height * scale);
+        }
+
+        /// <summary>
+        /// Pure: does a window drawn at <paramref name="drawFrame"/> with this physical rect
+        /// cover <paramref name="physicalPoint"/> now? Only a window drawn within
+        /// <see cref="DrawnWindowRectMaxFrameAge"/> frames (a closed window, or a host that
+        /// stopped drawing, ages out) and only a rect with a positive size.
+        /// </summary>
+        internal static bool IsPointOverRecentlyDrawnWindow(
+            Rect physicalRect, int drawFrame, int currentFrame, Vector2 physicalPoint)
+        {
+            int age = currentFrame - drawFrame;
+            return age >= 0
+                && age <= DrawnWindowRectMaxFrameAge
+                && physicalRect.width > 0f
+                && physicalRect.height > 0f
+                && physicalRect.Contains(physicalPoint);
+        }
+
+        /// <summary>Records the rect a window drew at <paramref name="frame"/> (Repaint only).</summary>
+        internal static void NoteDrawnWindowRect(int id, Rect scaledRect, float scale, int frame)
+        {
+            drawnWindowRects[id] = new DrawnWindowRect
+            {
+                PhysicalRect = ScaledRectToPhysical(scaledRect, scale),
+                Frame = frame,
+            };
+        }
+
+        /// <summary>
+        /// The id of a recently drawn Parsek window under a physical GUI point at
+        /// <paramref name="currentFrame"/>, or -1 when none covers it.
+        /// </summary>
+        internal static int DrawnWindowIdAt(Vector2 physicalPoint, int currentFrame)
+        {
+            foreach (var kv in drawnWindowRects)
+            {
+                if (IsPointOverRecentlyDrawnWindow(
+                        kv.Value.PhysicalRect, kv.Value.Frame, currentFrame, physicalPoint))
+                    return kv.Key;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// The id of the Parsek window under a physical GUI point this frame, or -1. Read
+        /// outside every host scope (identity <c>GUI.matrix</c>), where
+        /// <c>Event.current.mousePosition</c> is in physical GUI pixels.
+        /// </summary>
+        internal static int DrawnWindowIdAt(Vector2 physicalPoint)
+        {
+            if (drawnWindowRects.Count == 0) return -1;
+            return DrawnWindowIdAt(physicalPoint, ReadFrameCountCore());
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int ReadFrameCountCore()
+        {
+            return Time.frameCount;
         }
 
         internal enum LockAction { Keep, Set, Release }
@@ -316,7 +403,12 @@ namespace Parsek
                 drawn = GUILayout.Window(id, rect, func, title, style, options);
                 UpdateScaledLock(id, title, drawn);
             }
-            return PullOnScreenAfterScaleChange(id, title, drawn, scale);
+            Rect placed = PullOnScreenAfterScaleChange(id, title, drawn, scale);
+            // Repaint only: a Layout pass returns the rect it was handed (zero height for a
+            // content-sized window).
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+                NoteDrawnWindowRect(id, placed, scale, ReadFrameCountCore());
+            return placed;
         }
 
         private static Rect PullOnScreenAfterScaleChange(int id, string title, Rect drawn,
@@ -441,6 +533,7 @@ namespace Parsek
             lastLoggedScaleByHost.Clear();
             scaledLocks.Clear();
             lastDrawScaleByWindow.Clear();
+            drawnWindowRects.Clear();
             LockTransitionCount = 0;
         }
     }

@@ -184,9 +184,13 @@ namespace Parsek
                 2.0);
         }
 
-        public void DrawMapMarkers()
+        /// <param name="parsekWindowUnderPress">The id of the Parsek window under this event's
+        /// MouseDown, or -1: such a press belongs to the window, so no marker takes it.</param>
+        public void DrawMapMarkers(int parsekWindowUnderPress = -1)
         {
             if (IsMarkerClickBlockedByGhostMarkerMenu())
+                return;
+            if (IsMarkerClickBlockedByParsekWindow(parsekWindowUnderPress))
                 return;
 
             bool isMapView = MapView.MapIsEnabled;

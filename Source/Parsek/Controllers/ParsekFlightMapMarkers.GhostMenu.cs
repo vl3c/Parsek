@@ -144,6 +144,15 @@ namespace Parsek
                 ghostName ?? "(null)", recordingIndex, recordingId ?? "(null)", action);
         }
 
+        internal static string FormatGhostMarkerMenuWatchRefusedLine(
+            string ghostName, int recordingIndex, string recordingId)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Ghost marker menu closed: reason=recording-moved-at-press ghost='{0}' rec={1} recId={2}"
+                + " (the committed slot no longer holds the recording; nothing watched)",
+                ghostName ?? "(null)", recordingIndex, recordingId ?? "(null)");
+        }
+
         /// <summary>The one cached click delegate, or null for a marker that opens no menu.</summary>
         private MapMarkerRenderer.MarkerClickHandler GhostMarkerClickHandlerFor(int recordingIndex)
         {
@@ -206,6 +215,17 @@ namespace Parsek
             }, () =>
             {
                 ghostMarkerMenu.ForgetDismissedByButton();
+                // The press is keyed by the index the menu was opened on: a committed-list
+                // shift between the last dismissal tick and this press would watch another
+                // ghost, so the menu closes instead.
+                // [ERS-exempt] reason: the same CommittedRecordings index-space check as the tick.
+                if (!IsGhostMarkerMenuRecordingStillAt(RecordingStore.CommittedRecordings, recIndex, recId))
+                {
+                    ParsekLog.Info(GhostMenuTag, FormatGhostMarkerMenuWatchRefusedLine(
+                        ghostName, recIndex, recId));
+                    ClearGhostMarkerMenuState();
+                    return;
+                }
                 ParsekLog.Info(GhostMenuTag, FormatGhostMarkerMenuWatchPressedLine(
                     ghostName, recIndex, recId, resolveWatchAction()));
                 ClearGhostMarkerMenuState();
@@ -272,6 +292,32 @@ namespace Parsek
                 ghostMarkerMenu.PollOutsideClick());
             if (reason != GhostMarkerMenuDismissReason.None)
                 DismissGhostMarkerMenu(FormatGhostMarkerMenuDismissReason(reason));
+        }
+
+        /// <summary>
+        /// Pure: does the marker pass leave this event alone because it is a press over a
+        /// Parsek window? IMGUI hands a mouse event to the code drawn before the windows first
+        /// and runs the window functions at the end of the pass, so a marker under a window
+        /// would otherwise take (and Use) the press meant for the window's control: the left
+        /// click that opens this menu and the right click that toggles a sticky label alike.
+        /// </summary>
+        internal static bool ShouldSkipMarkerClickOverParsekWindow(EventType type, int parsekWindowId)
+        {
+            return type == EventType.MouseDown && parsekWindowId >= 0;
+        }
+
+        private bool IsMarkerClickBlockedByParsekWindow(int parsekWindowId)
+        {
+            Event current = Event.current;
+            if (current == null || !ShouldSkipMarkerClickOverParsekWindow(current.type, parsekWindowId))
+                return false;
+            ParsekLog.VerboseRateLimited(GhostMenuTag,
+                "marker-click-over-parsek-window",
+                string.Format(CultureInfo.InvariantCulture,
+                    "Marker click ignored: pointer over Parsek window id={0} button={1}",
+                    parsekWindowId, current.button),
+                1.0);
+            return true;
         }
 
         /// <summary>

@@ -233,11 +233,68 @@ namespace Parsek.Tests
             Assert.True(dismiss > sceneChange, "a scene change must close the ghost marker menu");
 
             string markers = StripComments(ReadSource("Controllers", "ParsekFlightMapMarkers.cs"));
-            int draw = markers.IndexOf("public void DrawMapMarkers()", StringComparison.Ordinal);
+            int draw = markers.IndexOf("public void DrawMapMarkers(int parsekWindowUnderPress = -1)", StringComparison.Ordinal);
+            Assert.True(draw >= 0, "DrawMapMarkers signature moved");
             int block = markers.IndexOf("IsMarkerClickBlockedByGhostMarkerMenu()", draw, StringComparison.Ordinal);
+            int windowBlock = markers.IndexOf("IsMarkerClickBlockedByParsekWindow(parsekWindowUnderPress)", draw, StringComparison.Ordinal);
             int firstStatement = markers.IndexOf("bool isMapView", draw, StringComparison.Ordinal);
             Assert.True(block > draw && block < firstStatement,
                 "the click-through block must run before the marker pass draws anything");
+            Assert.True(windowBlock > draw && windowBlock < firstStatement,
+                "the Parsek-window press block must run before the marker pass draws anything");
+
+            // The host hands the pass the Parsek window under a MouseDown, read before any
+            // window of this pass draws.
+            int onGui = flight.IndexOf("void OnGUI()", StringComparison.Ordinal);
+            Assert.True(onGui >= 0);
+            int lookup = flight.IndexOf("ParsekUiScale.DrawnWindowIdAt(guiEvent.mousePosition)", onGui, StringComparison.Ordinal);
+            int pass = flight.IndexOf("mapMarkers.DrawMapMarkers(parsekWindowUnderPress);", onGui, StringComparison.Ordinal);
+            int windows = flight.IndexOf("DrawFlightWindows();", onGui, StringComparison.Ordinal);
+            Assert.True(lookup > onGui && pass > lookup && windows > pass,
+                "the window lookup must feed the marker pass, which runs before the windows draw");
+        }
+
+        // ------------------------------------------------------------ presses over Parsek windows
+
+        [Theory]
+        [InlineData(EventType.MouseDown, 3, true)]
+        [InlineData(EventType.MouseDown, 0, true)]
+        [InlineData(EventType.MouseDown, -1, false)]   // no Parsek window under the press
+        [InlineData(EventType.MouseUp, 3, false)]      // the pass acts on presses only
+        [InlineData(EventType.Repaint, 3, false)]      // drawing is never blocked
+        [InlineData(EventType.Layout, 3, false)]
+        [InlineData(EventType.MouseDrag, 3, false)]
+        public void ShouldSkipMarkerClickOverParsekWindow_PressOverAWindowOnly(
+            EventType type, int windowId, bool expected)
+        {
+            Assert.Equal(expected,
+                ParsekFlightMapMarkers.ShouldSkipMarkerClickOverParsekWindow(type, windowId));
+        }
+
+        // ------------------------------------------------------------ the Watch press re-check
+
+        [Fact]
+        public void WatchPress_RechecksTheSlotBeforeWatching()
+        {
+            string menu = StripComments(ReadSource("Controllers", "ParsekFlightMapMarkers.GhostMenu.cs"));
+            int recheck = menu.IndexOf(
+                "IsGhostMarkerMenuRecordingStillAt(RecordingStore.CommittedRecordings, recIndex, recId)",
+                StringComparison.Ordinal);
+            int refused = menu.IndexOf("FormatGhostMarkerMenuWatchRefusedLine(", recheck, StringComparison.Ordinal);
+            int watch = menu.IndexOf("GhostMapWatchHelper.HandleWatchRequest(", StringComparison.Ordinal);
+            Assert.True(recheck >= 0, "the Watch press must re-check the committed slot");
+            Assert.True(refused > recheck && watch > refused,
+                "a moved slot must close the menu before the press can watch");
+        }
+
+        [Fact]
+        public void WatchRefusedLine_NamesTheReasonAndTheRecording()
+        {
+            string line = ParsekFlightMapMarkers.FormatGhostMarkerMenuWatchRefusedLine("Kerbal X", 4, "rec-a");
+            Assert.Contains("Ghost marker menu closed: reason=recording-moved-at-press", line);
+            Assert.Contains("ghost='Kerbal X' rec=4 recId=rec-a", line);
+            Assert.Contains("nothing watched", line);
+            Assert.Contains("ghost='(null)'", ParsekFlightMapMarkers.FormatGhostMarkerMenuWatchRefusedLine(null, -1, null));
         }
 
         private static string ReadSource(string folder, string file)
