@@ -5020,7 +5020,8 @@ FARWATCH_VIA_KEY = "via"
 FARWATCH_REC_KEY = "rec"
 FARWATCH_DT_KEY = "dt"
 FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt")
-FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave")
+FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
+                                 "markermenu", "markerwatch")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5028,6 +5029,11 @@ FARWATCH_VIA_BUTTONS: Tuple[str, ...] = ("recordings", "timeline", "missions")
 # The setup ops that take dt= (seconds ahead, > 0 and <= FARWATCH_MAX_DT_SECONDS).
 FARWATCH_DT_OPS: Tuple[str, ...] = ("node", "alarm")
 FARWATCH_MAX_DT_SECONDS = 21600.0
+# The flight map ghost marker menu ops: markermenu opens it on one target (index / tree /
+# rec, like start), markerwatch presses its Watch entry; neither reads mode, via or dt, and
+# markerwatch names no target (the seam would refuse marker-arg-unread).
+FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch")
+FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 
 
 def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
@@ -5035,8 +5041,9 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     its closed set (required); node / alarm need dt (a positive number of seconds, at most
     a quarter day) and read nothing else; mode follow / hold; via seam / map / recordings /
     timeline / missions (every via but seam needs follow, which is the default mode, and
-    missions needs a tree); and for op=start exactly one of index (a non-negative integer
-    or a ${ref}), tree and rec; no other key."""
+    missions needs a tree); for op=start and op=markermenu exactly one of index (a
+    non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch read no mode,
+    via or dt, and markerwatch no target; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
@@ -5082,17 +5089,25 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
         elif via == "missions" and FARWATCH_TREE_KEY not in step_args:
             errors.append("%s.%s: the Missions Watch button takes a tree (the seam would refuse "
                           "via-missions-needs-tree)" % (where, FARWATCH_VIA_KEY))
-    if str(op) == "start":
+    if str(op) in FARWATCH_MARKER_OPS:
+        # dt is reported once by the dt rule above.
+        unread = [k for k in (FARWATCH_MODE_KEY, FARWATCH_VIA_KEY) if k in step_args]
+        if str(op) == "markerwatch":
+            unread += [k for k in (FARWATCH_INDEX_KEY, FARWATCH_TREE_KEY, FARWATCH_REC_KEY) if k in step_args]
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(sorted(unread)), FARWATCH_MARKER_ARG_UNREAD_REASON))
+    if str(op) in ("start", "markermenu"):
         has_index = FARWATCH_INDEX_KEY in step_args
         has_tree = FARWATCH_TREE_KEY in step_args
         has_rec = FARWATCH_REC_KEY in step_args
         targets = int(has_index) + int(has_tree) + int(has_rec)
         if targets > 1:
-            errors.append("%s: start takes one of index, tree and rec (the seam would refuse "
-                          "target-ambiguous)" % where)
+            errors.append("%s: %s takes one of index, tree and rec (the seam would refuse "
+                          "target-ambiguous)" % (where, op))
         elif targets == 0:
-            errors.append("%s: start needs index, tree or rec (the seam would refuse "
-                          "target-missing)" % where)
+            errors.append("%s: %s needs index, tree or rec (the seam would refuse "
+                          "target-missing)" % (where, op))
         elif has_index:
             raw = step_args.get(FARWATCH_INDEX_KEY)
             text = str(raw)

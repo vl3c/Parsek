@@ -38,8 +38,8 @@ namespace Parsek.Tests
         {
             Assert.Equal(
                 "Mun Return",
-                ParsekTrackingStation.FormatGhostPopupVesselName("Ghost: Ghost: Mun Return"));
-            Assert.Equal("(ghost)", ParsekTrackingStation.FormatGhostPopupVesselName("Ghost: "));
+                GhostMarkerPopup.FormatVesselName("Ghost: Ghost: Mun Return"));
+            Assert.Equal("(ghost)", GhostMarkerPopup.FormatVesselName("Ghost: "));
         }
 
         [Fact]
@@ -395,7 +395,7 @@ namespace Parsek.Tests
         {
             Assert.Equal(
                 expected,
-                ParsekTrackingStation.ShouldBlockAtmosphericMarkerClickForGhostPopup(
+                GhostMarkerPopup.ShouldBlockMarkerClick(
                     eventType,
                     pointerOverGhostPopup));
         }
@@ -421,7 +421,7 @@ namespace Parsek.Tests
         {
             Assert.Equal(
                 expected,
-                ParsekTrackingStation.ShouldDismissGhostPopupOnOutsideClick(
+                GhostMarkerPopup.ShouldDismissOnOutsideClick(
                     framesSinceOpen,
                     freshClickThisFrame,
                     mouseOverPopup));

@@ -14,7 +14,7 @@ namespace Parsek
     /// markers (ParsekTrackingStation). Icon, label, hover and click handling live in
     /// MapMarkerRenderer, shared with the Tracking Station.
     /// </summary>
-    internal class ParsekFlightMapMarkers
+    internal partial class ParsekFlightMapMarkers
     {
         private readonly ParsekFlight flight;
 
@@ -184,8 +184,15 @@ namespace Parsek
                 2.0);
         }
 
-        public void DrawMapMarkers()
+        /// <param name="parsekWindowUnderPress">The id of the Parsek window under this event's
+        /// MouseDown, or -1: such a press belongs to the window, so no marker takes it.</param>
+        public void DrawMapMarkers(int parsekWindowUnderPress = -1)
         {
+            if (IsMarkerClickBlockedByGhostMarkerMenu())
+                return;
+            if (IsMarkerClickBlockedByParsekWindow(parsekWindowUnderPress))
+                return;
+
             bool isMapView = MapView.MapIsEnabled;
             var summary = new MapMarkerSummary { IsMapView = isMapView };
 
@@ -615,7 +622,8 @@ namespace Parsek
                     ? GhostMapPresence.ResolveVesselType(committed[kvp.Key].VesselSnapshot)
                     : VesselType.Ship;
                 Color markerColor = GetGhostMarkerColorForType(vtype);
-                DrawMapMarkerAt(markerPos, markerKey, ghostName, markerColor, vtype);
+                DrawMapMarkerAt(markerPos, markerKey, ghostName, markerColor, vtype,
+                    kvp.Key, kvp.Key < committed.Count ? committed[kvp.Key].RecordingId : null);
                 summary.Drawn++;
                 // Review MINOR-1 dedup input: remember which CHAINS drew a labeled marker this frame
                 // so the ghost-less fallback below never adds a second one for the same chain.
@@ -787,7 +795,8 @@ namespace Parsek
                     VesselType ghostlessType = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
                     DrawMapMarkerAt(
                         onLinePos, rec.RecordingId, rec.VesselName ?? "Ghost",
-                        GetGhostMarkerColorForType(ghostlessType), ghostlessType);
+                        GetGhostMarkerColorForType(ghostlessType), ghostlessType,
+                        ri, rec.RecordingId);
                     summary.Drawn++;
                     EmitGhostlessDecision(rec, ri, MapRenderTrace.MarkerOutcome.DrawnNonProto,
                         MapRenderTrace.MarkerRideReason.RodeLeg, "polyline", effUT);
@@ -865,7 +874,8 @@ namespace Parsek
             string label = rec.VesselName ?? "Ghost";
             VesselType vtype = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
             Color markerColor = GetGhostMarkerColorForType(vtype);
-            DrawMapMarkerAt(markerPos, markerKey, label, markerColor, vtype);
+            DrawMapMarkerAt(markerPos, markerKey, label, markerColor, vtype,
+                recordingIndex, rec.RecordingId);
 
             // Throttle key is per-RECORDING (rec.RecordingId), NOT the per-cycle markerKey: at high
             // time warp the overlap cycle index advances every frame, so a per-cycle key yields a fresh
@@ -1174,10 +1184,16 @@ namespace Parsek
         /// Flight-scene marker draw. Picks FlightCamera or PlanetariumCamera based on
         /// current view, then delegates to <see cref="MapMarkerRenderer.DrawMarkerAtScreen"/>
         /// so icon lookup, label hover/sticky, and click handling all stay in one place.
+        /// A marker that stands for a committed recording (<paramref name="recordingIndex"/> at
+        /// or above 0) opens the ghost marker menu on a left click; the preview ghost passes none.
         /// </summary>
         private void DrawMapMarkerAt(Vector3 worldPos, string markerKey, string label, Color color,
-            VesselType vtype = VesselType.Ship)
+            VesselType vtype = VesselType.Ship, int recordingIndex = -1, string recordingId = null)
         {
+            // Reaching here means the ghost passed every marker draw decision this frame, so
+            // the open menu's marker still exists (on screen or not).
+            NoteGhostMarkerDrawnForMenu(markerKey);
+
             Vector3 screenPos;
             if (MapView.MapIsEnabled)
             {
@@ -1198,8 +1214,14 @@ namespace Parsek
             if (MapMarkerRenderer.IsDrawnMarkerTapArmed && MapView.MapIsEnabled)
                 MapMarkerRenderer.NoteDrawnMarker(markerKey, worldPos);
 
+            drawingMarkerRecordingIndex = recordingIndex;
+            drawingMarkerRecordingId = recordingId;
             MapMarkerRenderer.DrawMarkerAtScreen(
-                new Vector2(screenPos.x, screenPos.y), markerKey, label, color, vtype);
+                new Vector2(screenPos.x, screenPos.y), markerKey, label, color, vtype,
+                GhostMarkerClickHandlerFor(recordingIndex));
+            TryRunSeamGhostMarkerClick(markerKey, label, new Vector2(screenPos.x, screenPos.y), recordingIndex);
+            drawingMarkerRecordingIndex = -1;
+            drawingMarkerRecordingId = null;
         }
     }
 }

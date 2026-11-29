@@ -135,13 +135,31 @@ namespace Parsek.Patches
             return true;
         }
 
+        private static void FocusGhostVesselIfAny(Vessel vessel, string source)
+        {
+            if (vessel == null)
+            {
+                ParsekLog.Verbose("GhostMap",
+                    $"Map focus skipped via {source}: the ghost has no map vessel (marker-only ghost)");
+                return;
+            }
+            TryFocusGhostInMapView(vessel, source);
+        }
+
+        /// <summary>
+        /// The map Watch entry's click. <paramref name="vessel"/> is the ghost's map ProtoVessel,
+        /// or null for a ghost drawn only as a Parsek marker (the flight map marker menu), which
+        /// passes its own <paramref name="ghostName"/>; with no vessel there is no map object to
+        /// focus, so the refresh and the started watch leave the map camera to the watch itself.
+        /// </summary>
         internal static void HandleWatchRequest(
             Vessel vessel,
             int recIndex,
             string source,
-            bool toggleIfAlreadyWatching)
+            bool toggleIfAlreadyWatching,
+            string ghostName = null)
         {
-            string vesselName = vessel?.vesselName ?? "Ghost";
+            string vesselName = vessel?.vesselName ?? ghostName ?? "Ghost";
             var flight = ParsekFlight.Instance;
             if (flight == null)
             {
@@ -198,7 +216,7 @@ namespace Parsek.Patches
                     return;
 
                 case GhostMapWatchAction.Refresh:
-                    TryFocusGhostInMapView(vessel, source + " refresh");
+                    FocusGhostVesselIfAny(vessel, source + " refresh");
                     ParsekLog.Info("GhostMap",
                         $"Ghost '{vesselName}' watch refreshed via {source} (recIndex={recIndex})");
                     return;
@@ -226,7 +244,7 @@ namespace Parsek.Patches
                 return;
             }
 
-            TryFocusGhostInMapView(vessel, source + " watch");
+            FocusGhostVesselIfAny(vessel, source + " watch");
             ParsekLog.Info("GhostMap",
                 $"Ghost '{vesselName}' watch started via {source} (recIndex={recIndex})");
         }
@@ -382,29 +400,10 @@ namespace Parsek.Patches
                     HighLogic.UISkin, 160f, options),
                 persistAcrossScenes: false, skin: HighLogic.UISkin);
 
-            // Reposition to mouse cursor (#196) — mirrors MapContextMenu.SetupTransform:
-            // force layout rebuild first so the popup has its final size, then convert
-            // screen coords to canvas-local and offset downward so menu opens below cursor.
-            if (currentGhostMenu != null)
-            {
-                currentGhostMenu.SetDraggable(false);
-                var rt = currentGhostMenu.GetComponent<RectTransform>();
-                if (rt != null)
-                {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
-                    RectTransform canvasRect = MapViewCanvasUtil.MapViewCanvasRect;
-                    if (canvasRect != null)
-                    {
-                        Vector3 uiPos = CanvasUtil.ScreenToUISpacePos(
-                            Input.mousePosition, canvasRect, out bool zPositive);
-                        uiPos = CanvasUtil.AnchorOffset(uiPos, rt, Vector2.down);
-                        rt.localPosition = uiPos;
-                        ParsekLog.Verbose("GhostMap",
-                            $"Popup positioned at cursor: screen=({Input.mousePosition.x:F0},{Input.mousePosition.y:F0}) " +
-                            $"canvas=({uiPos.x:F0},{uiPos.y:F0})");
-                    }
-                }
-            }
+            // Reposition to mouse cursor (#196): the shared placement mirrors stock's
+            // MapContextMenu.SetupTransform (the flight marker menu and the Tracking Station
+            // ghost popup use the same one).
+            GhostMarkerPopup.PositionAtCursor(currentGhostMenu, "GhostMap", "Ghost icon menu");
 
             // Track when the menu was opened so outside-click check can skip a few frames
             menuOpenFrame = Time.frameCount;

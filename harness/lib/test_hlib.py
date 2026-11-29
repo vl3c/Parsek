@@ -11322,7 +11322,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-14-far-watch-loop-mission-end.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on FW-9's host `refly-a-recorded` looped: a far watch through the member hop to the mission end, where the code ends the watch (WatchExit) because the next copy is not drawn yet; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2223`, the ship settled on the pad after a 2107.9 s unload, todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE not reproduced); owed: the ordinary promotion call",
         "FW-15-far-watch-ghost-ends-no-loop.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on `refly-a-recorded-replay-scope` (FW-9's host `refly-a-recorded` unlooped plus the replay-scope latch on the pod tip, harness/tools/build_refly_a_recorded_replay_scope.py; the first flight `2026-11-28_1741` on the source was INVALID ghost-not-resolvable): a far watch on the Kerbal X member to its Destroyed end, the watch hold and the WatchExit hand-back; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2125`); owed: the ordinary promotion call",
         "FW-16-far-watch-end-spawn-switch.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 13 #17 / 17.4 (branch far-watch-fix2) on `refly-a-recorded-end-spawn` (FW-9's host `refly-a-recorded` with the probe recording put back to not yet spawned and latched into replay scope, harness/tools/build_refly_a_recorded_end_spawn.py): a far watch on the probe to its Orbiting end at 1x, where the end spawn ends the far watch by a switch from the drone to the spawned vessel (EndSpawnSwitch), no hand-back; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2128`, also the Inertial end-spawn hold, todo FAR-WATCH-END-SPAWN-ORBIT-HOLD); owed: the ordinary promotion call",
-        "FW-20-far-watch-ingame-category.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.3 on WL-1's host `refly-a-recorded`: the FarWatch in-game category (drone focus, hold, presence, save strip, camera net and retire, warp, navball, contract fences) with the Kerbal X ascent ghost past 300 km; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1742`); owed: the first flight, the measured tally split, then the ordinary promotion call",
+        "FW-21-marker-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-11-29, tag `flown`), NOT debt; todo MAP-MARKER-GHOST-MENU (branch far-watch-marker-menu) on FW-9's host `refly-a-recorded` looped: in map view the seam's markermenu op clicks the ascent ghost's marker through its own click handler, the menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHTS 2026-11-29 (`2026-11-29_1602`, `_1604`); owed: the ordinary promotion call",
+        "FW-20-far-watch-ingame-category.toml":"tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.3 on WL-1's host `refly-a-recorded`: the FarWatch in-game category (drone focus, hold, presence, save strip, camera net and retire, warp, navball, contract fences) with the Kerbal X ascent ghost past 300 km; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1742`); owed: the first flight, the measured tally split, then the ordinary promotion call",
         "FXC-1-reentry-splash-stock.toml": "tier=operator by the calibration discipline (a report-only reference lane), NOT debt; part parity P9 X8 (design-part-ghost-parity.md G.7 \"X8 as built\"), authored 2026-11-28 on branch `p9-fxc1`: the FXC flight rig on `b1-pad-craft`, a heat-shielded probe on X0's steep entry photographed real then ghost at 8 marks; LIVE-PROVEN 2026-11-28 (run 2026-11-28_1908, PASS attempt 1, 713 s, first flight); owed: the two open readings of todo FXC1-FIRST-FLIGHT-READINGS, the reference pages (X6), then the ordinary promotion call",
         "FXR-1-ghost-engine-fx-across-refly-and-retry.toml": "tier=operator by the calibration discipline (its UT 128 warp target, the re-primed ghost's plume census and the three GhostFxIntegrity batches are unmeasured), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 7 (audit B8, 2026-11-16): seam-only on `refly-split-crewed-merged`, re-flies the open Probe slot with the committed Kerbal X re-fly as the live ghost, Retries from the Rewind Point and merges, running GhostFxIntegrity after each and pinning the Poodle's ignition, FX fingerprint and plume; LIVE-PROVEN 2026-11-17 (run 2026-11-17_1531, PASS attempt 1, 95 s, second flight; the first, 2026-11-17_1415, red on two spec errors); owed: the ordinary promotion call",
         "RSQ-1-rescue-rebuilt-at-space-center.toml": "tier=operator by the calibration discipline, NOT debt: the rescue rebuild lane on `cs-career-mun4` (stock-tree, not in the nightly instance set), RW-18's prefix: a rescue (RecoverAsset e8ba5ea6) accepted at the Space Center after a committed pad Flea, Rewind-to-Launch, the Space Center warp that reaches the accept regenerates the stranded pod once and a Cold reload adds no second one (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS); AUTHORED 2026-11-20, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1140`, runner run b3-flights-4); owed: the ordinary promotion call",
@@ -19407,6 +19408,33 @@ class FarWatchSourceSyncTests(unittest.TestCase):
             errs = v(2, args)
             self.assertEqual(1, len(errs), (args, errs))
             self.assertIn(reason, errs[0])
+
+    def test_the_marker_menu_ops(self):
+        # The flight map ghost marker menu (todo MAP-MARKER-GHOST-MENU): markermenu takes one
+        # target like start, markerwatch none; neither reads mode or via.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "markermenu", "tree": "abc"}))
+        self.assertEqual([], v(0, {"op": "markermenu", "index": "${mm.index}"}))
+        self.assertEqual([], v(0, {"op": "markermenu", "rec": "r"}))
+        self.assertEqual([], v(0, {"op": "markerwatch"}))
+        bad = [
+            ({"op": "markermenu"}, "target-missing"),
+            ({"op": "markermenu", "index": 1, "tree": "t"}, "target-ambiguous"),
+            ({"op": "markermenu", "index": "x"}, "index-invalid"),
+            ({"op": "markermenu", "tree": "t", "mode": "follow"}, "marker-arg-unread"),
+            ({"op": "markermenu", "tree": "t", "via": "map"}, "marker-arg-unread"),
+            ({"op": "markermenu", "tree": "t", "dt": 5}, "silently ignored"),
+            ({"op": "markerwatch", "index": 1}, "marker-arg-unread"),
+            ({"op": "markerwatch", "tree": "t"}, "marker-arg-unread"),
+        ]
+        for args, reason in bad:
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn(reason, errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn('MarkerArgUnreadReason = "%s";' % hlib.FARWATCH_MARKER_ARG_UNREAD_REASON, text)
+        for op in hlib.FARWATCH_MARKER_OPS:
+            self.assertIn('case "%s":' % op, text)
 
 
 class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):

@@ -20,6 +20,8 @@ namespace Parsek.TestCommands
         private FarWatchOp farWatchPendingOp;
         private bool farWatchPendingFollow;
         private int farWatchPendingIndex = -1;
+        // op=markermenu: the committed index whose marker the armed seam click opens.
+        private int farWatchMarkerMenuIndex = -1;
         // op=autosave: persistent.sfs's write time before the loop ran, and the intervals to restore.
         private DateTime farWatchAutosaveMtime;
         private float farWatchAutosaveOldLong, farWatchAutosaveOldShort;
@@ -120,6 +122,24 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.MarkerWatch)
+            {
+                FarWatchPressMarkerWatch(flight, fw);
+                return;
+            }
+
+            if (args.Op == FarWatchOp.MarkerMenu)
+            {
+                // The marker menu is the player's click, so it opens whatever the watch state;
+                // its Watch entry then reads that state (Stop Watching on the watched ghost).
+                if (!TryResolveTreeHandleArg("farwatch", args.Tree, out string menuTreeId))
+                    return;
+                if (!TryResolveFarWatchTargetIndex(flight, args, menuTreeId, out int menuIndex))
+                    return;
+                FarWatchOpenMarkerMenu(flight, menuIndex, menuTreeId);
+                return;
+            }
+
             if (fw.IsRunning || CameraDroneIdentity.Exists)
             {
                 RejectFarWatch(TestCommandFarWatch.AlreadyRunningReason, "state=" + fw.State);
@@ -135,64 +155,14 @@ namespace Parsek.TestCommands
             if (!TryResolveTreeHandleArg("farwatch", args.Tree, out string treeId))
                 return;
 
-            int index = args.Index;
-            // [ERS-exempt] - committed-LIST indices, the same contract EnterWatchMode reads.
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
-            int count = committed != null ? committed.Count : 0;
-            if (args.Rec != null)
-            {
-                for (int i = 0; i < count && index < 0; i++)
-                {
-                    if (committed[i] != null && committed[i].RecordingId == args.Rec)
-                        index = i;
-                }
-                if (index < 0)
-                {
-                    RejectFarWatch(TestCommandFarWatch.RecMissingReason, "rec=" + args.Rec);
-                    return;
-                }
-            }
             if (args.ViaButton == "missions")
             {
                 ParsekLog.Info(Tag, $"farwatch start via=missions tree={treeId ?? string.Empty} mode=follow");
                 StartFarWatchViaMissionsButton(flight, fw, treeId);
                 return;
             }
-            if (index < 0)
-            {
-                RecordingTree scope = FindCommittedTreeById(treeId);
-                if (scope == null)
-                {
-                    RejectFarWatch(TestCommandFarWatch.UnknownTreeReason, "tree=" + (treeId ?? string.Empty));
-                    return;
-                }
-                var candidates = new List<TestCommandFarWatch.GhostCandidate>(count);
-                for (int i = 0; i < count; i++)
-                {
-                    Recording rec = committed[i];
-                    bool inScope = rec != null && !string.IsNullOrEmpty(rec.RecordingId)
-                        && scope.Recordings != null && scope.Recordings.ContainsKey(rec.RecordingId);
-                    candidates.Add(new TestCommandFarWatch.GhostCandidate
-                    {
-                        Index = i,
-                        InScope = inScope,
-                        HasActiveGhost = inScope && flight.HasActiveGhost(i),
-                    });
-                }
-                index = TestCommandFarWatch.ResolveTargetIndex(candidates, args.Follow);
-                if (index < 0)
-                {
-                    RejectFarWatch(TestCommandFarWatch.NoGhostReason,
-                        $"tree={treeId} committed={count} mode={(args.Follow ? "follow" : "hold")}");
-                    return;
-                }
-            }
-            else if (index >= count)
-            {
-                RejectFarWatch(TestCommandFarWatch.IndexInvalidReason,
-                    $"index={index.ToString(CultureInfo.InvariantCulture)} committed={count.ToString(CultureInfo.InvariantCulture)}");
+            if (!TryResolveFarWatchTargetIndex(flight, args, treeId, out int index))
                 return;
-            }
 
             string via = args.ViaMap ? "map" : (args.ViaButton ?? "seam");
             ParsekLog.Info(Tag, $"farwatch start index={index.ToString(CultureInfo.InvariantCulture)} "
@@ -222,6 +192,69 @@ namespace Parsek.TestCommands
             farWatchPendingFollow = args.Follow;
             farWatchPendingIndex = index;
             SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>
+        /// The committed index a start or a marker menu names: <c>index=</c> as given (checked
+        /// against the list), <c>rec=</c> by recording id, or <c>tree=</c>'s lowest in-scope
+        /// live ghost. Rejects (and returns false) when none resolves.
+        /// </summary>
+        private bool TryResolveFarWatchTargetIndex(ParsekFlight flight, TestCommandFarWatch.Args args,
+            string treeId, out int index)
+        {
+            index = args.Index;
+            // [ERS-exempt] - committed-LIST indices, the same contract EnterWatchMode reads.
+            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            int count = committed != null ? committed.Count : 0;
+            if (args.Rec != null)
+            {
+                for (int i = 0; i < count && index < 0; i++)
+                {
+                    if (committed[i] != null && committed[i].RecordingId == args.Rec)
+                        index = i;
+                }
+                if (index < 0)
+                {
+                    RejectFarWatch(TestCommandFarWatch.RecMissingReason, "rec=" + args.Rec);
+                    return false;
+                }
+            }
+            if (index < 0)
+            {
+                RecordingTree scope = FindCommittedTreeById(treeId);
+                if (scope == null)
+                {
+                    RejectFarWatch(TestCommandFarWatch.UnknownTreeReason, "tree=" + (treeId ?? string.Empty));
+                    return false;
+                }
+                var candidates = new List<TestCommandFarWatch.GhostCandidate>(count);
+                for (int i = 0; i < count; i++)
+                {
+                    Recording rec = committed[i];
+                    bool inScope = rec != null && !string.IsNullOrEmpty(rec.RecordingId)
+                        && scope.Recordings != null && scope.Recordings.ContainsKey(rec.RecordingId);
+                    candidates.Add(new TestCommandFarWatch.GhostCandidate
+                    {
+                        Index = i,
+                        InScope = inScope,
+                        HasActiveGhost = inScope && flight.HasActiveGhost(i),
+                    });
+                }
+                index = TestCommandFarWatch.ResolveTargetIndex(candidates, args.Follow);
+                if (index < 0)
+                {
+                    RejectFarWatch(TestCommandFarWatch.NoGhostReason,
+                        $"tree={treeId} committed={count} mode={(args.Follow ? "follow" : "hold")}");
+                    return false;
+                }
+            }
+            else if (index >= count)
+            {
+                RejectFarWatch(TestCommandFarWatch.IndexInvalidReason,
+                    $"index={index.ToString(CultureInfo.InvariantCulture)} committed={count.ToString(CultureInfo.InvariantCulture)}");
+                return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -532,6 +565,11 @@ namespace Parsek.TestCommands
                 TryCompleteFarWatchAutosave(elapsed);
                 return;
             }
+            if (farWatchPendingOp == FarWatchOp.MarkerMenu)
+            {
+                TryCompleteFarWatchMarkerMenu(elapsed);
+                return;
+            }
             double budget = DeferralBudget.BudgetSeconds(TestCommandFarWatch.Verb);
             ParsekFlight flight = ParsekFlight.Instance;
             FarWatchController fw = flight != null ? flight.farWatch : null;
@@ -570,6 +608,153 @@ namespace Parsek.TestCommands
             ParsekLog.Error(Tag, $"farwatch {(op == FarWatchOp.Start ? "start" : "stop")} timeout state={state} "
                 + $"elapsed={elapsed.ToString("F1", CultureInfo.InvariantCulture)}s");
             EmitExecutedTerminal(id, seq, verb, "ERROR", null, timeoutReason, dequeueHead: true);
+        }
+
+        /// <summary>
+        /// <c>op=markermenu</c>: the flight map ghost marker menu, opened by one left click on the
+        /// ghost's marker (todo MAP-MARKER-GHOST-MENU). The click is armed on the marker pass and
+        /// runs the next time the map draws that marker on screen, through the marker's own click
+        /// handler; two-phase, answered once the menu stands for the ghost.
+        /// </summary>
+        private void FarWatchOpenMarkerMenu(ParsekFlight flight, int index, string treeId)
+        {
+            ParsekFlightMapMarkers markers = flight.MapMarkers;
+            if (markers == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoMarkerHostReason, "index=" + index.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
+            if (!MapView.MapIsEnabled)
+            {
+                RejectFarWatch(TestCommandFarWatch.MapClosedReason, "index=" + index.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
+            // [ERS-exempt] - committed-LIST index, the marker pass's own key.
+            string recId = RecordingStore.CommittedRecordings[index]?.RecordingId;
+            ParsekLog.Info(Tag, $"farwatch marker menu requested index={index.ToString(CultureInfo.InvariantCulture)} "
+                + $"recId={recId ?? "(none)"} tree={treeId ?? string.Empty} "
+                + $"open={markers.GhostMarkerMenuRecordingIndex.ToString(CultureInfo.InvariantCulture)}");
+            markers.ArmSeamGhostMarkerClick(index);
+            farWatchPendingOp = FarWatchOp.MarkerMenu;
+            farWatchMarkerMenuIndex = index;
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        private void TryCompleteFarWatchMarkerMenu(double elapsed)
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            ParsekFlightMapMarkers markers = flight != null ? flight.MapMarkers : null;
+            int index = farWatchMarkerMenuIndex;
+            bool armed = markers != null && markers.IsSeamGhostMarkerClickArmed;
+            bool openForTarget = markers != null && index >= 0 && markers.GhostMarkerMenuRecordingIndex == index;
+            MarkerMenuCompletion d = TestCommandFarWatch.DecideMarkerMenuCompletion(
+                MapView.MapIsEnabled, armed, openForTarget, elapsed, TestCommandFarWatch.MarkerMenuBudgetSeconds);
+            if (d == MarkerMenuCompletion.KeepWaiting)
+                return;
+
+            string id = completionId; long seq = completionSeq; string verb = completionVerb;
+            ClearTwoPhase();
+            farWatchMarkerMenuIndex = -1;
+            string indexText = index.ToString(CultureInfo.InvariantCulture);
+            string elapsedText = elapsed.ToString("F1", CultureInfo.InvariantCulture);
+            if (d != MarkerMenuCompletion.Opened)
+            {
+                if (markers != null)
+                    markers.DisarmSeamGhostMarkerClick("seam-" + d);
+                string reason = d == MarkerMenuCompletion.MapClosed ? TestCommandFarWatch.MapClosedReason
+                    : d == MarkerMenuCompletion.NotDrawn ? TestCommandFarWatch.MarkerNotDrawnReason
+                    : TestCommandFarWatch.MarkerMenuNotOpenedReason;
+                ParsekLog.Warn(Tag, $"farwatch marker menu error reason={reason} index={indexText} "
+                    + $"open={(markers != null ? markers.GhostMarkerMenuRecordingIndex : -1).ToString(CultureInfo.InvariantCulture)} "
+                    + $"elapsed={elapsedText}s");
+                EmitExecutedTerminal(id, seq, verb, "ERROR", null, reason, dequeueHead: true);
+                return;
+            }
+
+            ReadMarkerMenuWatchEntry(markers, out DialogGUIButton _, out string label, out bool enabled, out string entryReason);
+            ParsekLog.Info(Tag, $"farwatch marker menu opened index={indexText} recId={markers.GhostMarkerMenuRecordingId ?? "(none)"} "
+                + $"ghost='{markers.GhostMarkerMenuGhostName ?? "(none)"}' label={label ?? "(none)"} enabled={enabled} "
+                + $"reason={(string.IsNullOrEmpty(entryReason) ? "(none)" : entryReason)} elapsed={elapsedText}s");
+            EmitExecutedTerminal(id, seq, verb, "OK", TestCommandFarWatch.BuildMarkerMenuPayload(
+                index, markers.GhostMarkerMenuRecordingId, markers.GhostMarkerMenuGhostName, label, enabled, entryReason),
+                null, dequeueHead: true);
+        }
+
+        /// <summary>
+        /// The open menu's Watch entry as the live button draws it: its label (the button's own
+        /// label function), its interactable state (stock's source for the greyed state) and
+        /// its hover reason (the tooltip text the label function refreshes).
+        /// </summary>
+        private static bool ReadMarkerMenuWatchEntry(ParsekFlightMapMarkers markers, out DialogGUIButton button,
+            out string label, out bool enabled, out string reason)
+        {
+            button = null;
+            label = null;
+            enabled = false;
+            reason = null;
+            List<DialogGUIButton> buttons = GetDialogButtons(markers != null ? markers.GhostMarkerMenuDialog : null);
+            if (buttons.Count == 0 || buttons[0] == null)
+                return false;
+            button = buttons[0];
+            try
+            {
+                label = button.GetString != null ? button.GetString() : button.OptionText;
+                enabled = button.OptionInteractableCondition == null || button.OptionInteractableCondition();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"farwatch marker entry read threw: {ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
+            reason = button.tooltipText;
+            return true;
+        }
+
+        /// <summary>
+        /// <c>op=markerwatch</c>: the open ghost marker menu's Watch entry, pressed through the
+        /// live button's own callback (the menu's press body, then stock's dismiss on select).
+        /// Single-phase: a near watch is entered inside the press and a far start begun, so a
+        /// far start is read with <c>op=status</c> afterwards.
+        /// </summary>
+        private void FarWatchPressMarkerWatch(ParsekFlight flight, FarWatchController fw)
+        {
+            ParsekFlightMapMarkers markers = flight.MapMarkers;
+            int index = markers != null ? markers.GhostMarkerMenuRecordingIndex : -1;
+            if (index < 0)
+            {
+                RejectFarWatch(TestCommandFarWatch.MarkerMenuNotOpenReason,
+                    "armed=" + (markers != null && markers.IsSeamGhostMarkerClickArmed));
+                return;
+            }
+            string recId = markers.GhostMarkerMenuRecordingId;
+            string ghostName = markers.GhostMarkerMenuGhostName;
+            string indexText = index.ToString(CultureInfo.InvariantCulture);
+            if (!ReadMarkerMenuWatchEntry(markers, out DialogGUIButton button, out string label, out bool enabled,
+                    out string entryReason) || DialogGuiButtonOptionSelectedMethod == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.MarkerEntryMissingReason, "index=" + indexText);
+                return;
+            }
+            ParsekLog.Info(Tag, $"farwatch marker entry index={indexText} recId={recId ?? "(none)"} label={label ?? "(none)"} "
+                + $"enabled={enabled} reason={(string.IsNullOrEmpty(entryReason) ? "(none)" : entryReason)}");
+            string refusal = TestCommandFarWatch.MarkerEntryRefusal(enabled, label, entryReason);
+            if (refusal != null)
+            {
+                RejectFarWatch(refusal, "index=" + indexText);
+                return;
+            }
+            int watchedBefore = flight.WatchedRecordingIndex;
+            DialogGuiButtonOptionSelectedMethod.Invoke(button, null);
+            int watchedAfter = flight.WatchedRecordingIndex;
+            ParsekLog.Info(Tag, $"farwatch marker watch pressed index={indexText} label={label ?? "(none)"} "
+                + $"watched={watchedBefore.ToString(CultureInfo.InvariantCulture)}->{watchedAfter.ToString(CultureInfo.InvariantCulture)} "
+                + $"farState={fw.State} menuOpen={(markers.GhostMarkerMenuRecordingIndex >= 0)}");
+            List<KeyValuePair<string, string>> payload = TestCommandFarWatch.BuildMarkerMenuPayload(
+                index, recId, ghostName, label, enabled, entryReason);
+            payload.Add(new KeyValuePair<string, string>("watchedBefore", watchedBefore.ToString(CultureInfo.InvariantCulture)));
+            payload.Add(new KeyValuePair<string, string>("watchedAfter", watchedAfter.ToString(CultureInfo.InvariantCulture)));
+            payload.Add(new KeyValuePair<string, string>("state", fw.State.ToString()));
+            SetExecResult("OK", payload, null);
         }
 
         private static List<KeyValuePair<string, string>> BuildFarWatchPayload(FarWatchController fw)

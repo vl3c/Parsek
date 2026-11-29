@@ -424,6 +424,12 @@ repTrackedOverrideForTesting = "test-hook"
 scienceTrackedOverrideForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.ParsekUiScale"
+reason = "only the drawn-window rect table is tagged; the scale, lock and log-once state stay untagged"
+[type.fields]
+drawnWindowRects = "process: the rect each Parsek window drew at its last Repaint; an entry older than DrawnWindowRectMaxFrameAge frames reads as absent, so no load or scene change needs to clear it"
+
+[[type]]
 name = "Parsek.ClickReservationGate"
 default = "process"
 reason = "probe cache keyed on Ledger.StateVersion and a UT window"

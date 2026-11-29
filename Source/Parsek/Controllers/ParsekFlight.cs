@@ -971,6 +971,9 @@ namespace Parsek
         private static ToolbarControl toolbarControl;
         private ParsekUI ui;
         private ParsekFlightMapMarkers mapMarkers;
+        /// <summary>The flight map markers (null before Start); the seam's ghost marker menu
+        /// ops (<c>FarWatch op=markermenu|markerwatch</c>) reach the menu through it.</summary>
+        internal ParsekFlightMapMarkers MapMarkers => mapMarkers;
 
         // Ghost playback engine + policy (T25 extraction)
         internal GhostPlaybackEngine engine;
@@ -1423,6 +1426,8 @@ namespace Parsek
 
             // Ghost icon popup: check for outside clicks (runs after UI event processing)
             Patches.GhostIconClickPatch.CheckOutsideClick();
+            // Flight map ghost marker menu: map closed, Escape, pause, ghost gone, outside press.
+            mapMarkers?.TickGhostMarkerMenu();
 
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate);
 
@@ -1507,8 +1512,16 @@ namespace Parsek
 
             // Map markers and ghost labels are projected from world positions in
             // physical pixels and stay unscaled (UI-scale ruling 2026-11-04).
+            // The pass runs before the Parsek windows draw, so it sees a press before their
+            // window functions do: it is handed the window under a MouseDown to leave it alone.
             if (MapView.MapIsEnabled)
-                mapMarkers.DrawMapMarkers();
+            {
+                Event guiEvent = Event.current;
+                int parsekWindowUnderPress = guiEvent != null && guiEvent.type == EventType.MouseDown
+                    ? ParsekUiScale.DrawnWindowIdAt(guiEvent.mousePosition)
+                    : -1;
+                mapMarkers.DrawMapMarkers(parsekWindowUnderPress);
+            }
 
             if (watchMode.IsWatchingGhost)
             {
@@ -1731,6 +1744,7 @@ namespace Parsek
         void OnSceneChangeRequested(GameScenes scene)
         {
             sceneChangeInProgress = true;
+            mapMarkers?.DismissGhostMarkerMenu("scene-change");
 
             // Phase 7 (design doc §13.2, §18 Phase 7): clear the per-scene
             // terrain-height bucket cache. Terrain is regenerated each session
