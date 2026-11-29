@@ -91,9 +91,8 @@
 # ghost vessel) the restore logs `reason=ghost-vessel-missing`, the target stays on DD1 and
 # the cell fails. Reuses this lane's flight whole: no new step, the Watch cells run after the
 # GhostCommNetLive cells inside the same 540 s RunTests budget. The GhostCommNetLive line
-# stays pinned whole; the Watch line pins total=3 literal with the split regexed (predicted
-# passed=3 skipped=0) until its first flight here (the id is in
-# MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS, narrowed to Watch). A skip of the new
+# stays pinned whole; the Watch line and the aggregate are pinned whole off the first flight
+# here, 2026-11-29_1344 (PASS attempt 1, Watch 3 of 3, multi:2 6 of 6). A skip of the new
 # cell cannot read green: its two cell tokens below print only after its assertions pass.
 
 schema = 1
@@ -151,9 +150,9 @@ count = { min = 3, max = 3 }
 required  = [
   "runtests start category=GhostCommNetLive,Watch isolated=false strict=false multi=2",
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=GhostCommNetLive scene=FLIGHT",
-  # Watch: total=3 is attribute-exact; the split is interim until its first flight here.
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=Watch scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:2 scene=FLIGHT",
+  # Watch and the aggregate pinned whole off the first flight here, 2026-11-29_1344 (PASS, 3 of 3).
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=Watch scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=multi:2 scene=FLIGHT",
   "\\[GhostCommNet\\] Stock CommNet available in scene FLIGHT: ghost CommNet nodes enabled",
   # The control point: a crewed RC-L01 with a Pilot the roster knows, and no relay antenna.
   "\\[GhostCommNet\\] Derived antennas: key=cn2-control-point vessel=\"CN Control Point\" source=vessel-snapshot type=Probe parts=2 relayAntennas=0 otherAntennas=2 deployGated=0 controlPoints=1 relayEnablers=0 crew=1 knownCrew=1 pilots=1 unknownCrew=0 partsMissingPrefab=0 moduleSnapshotsMissing=0 timelineStates=1 capable=True",

@@ -5089,6 +5089,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # leave on their first flight.
     # ALL FOUR LEFT on their first flights, 2026-11-23 (run b4-first): H45 `_2124` 13 / 0, H48
     # `_2125` 5 / 0, EVA-17 `_2112` 1 / 2 (the lane itself red by finding), SEAT-4 `_2114` 1 / 0.
+    # SDM-1-science-data-eva-moves ENTERED on 2026-11-29 (todo SCIENCE-DATA-MOVES: the new
+    # ScienceDataLog category's one FLIGHT cell over the lane's committed EVA tree, `total=1`
+    # literal with the split regexed). Not an H-series id; CommittedBatchTallySourceSyncTests
+    # gates its `total=`. It LEFT on its first green flight, 2026-11-29 `_1349` 1 / 0.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
     }
@@ -8056,7 +8060,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # Single-category until 2026-11-29, when LT-1's Watch constituent moved here:
         # its map-focus cell (todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs a live orbiting
         # ghost near the active vessel, which this host's preset has. GhostCommNetLive
-        # stays pinned whole off reading run 2026-09-26_2030; Watch is interim.
+        # stays pinned whole off reading run 2026-09-26_2030; Watch off 2026-11-29_1344.
         "CN-2-ghost-commnet-live-probe": ("FLIGHT", {
             "GhostCommNetLive": 3,
             "Watch": 3,
@@ -8073,10 +8077,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # constituents appended that day, and LEFT the same day: reading runs
     # 2026-11-16_2036 (LT-5) and 2026-11-16_2038 (AH-1), both PASS attempt 1, ran
     # every appended cell with zero skips and both specs pinned every line whole.
-    # CN-2 ENTERED 2026-11-29 with the Watch constituent moved from LT-1 (todo
-    # WATCH-MAP-FOCUS-GHOST-LOOKUP), narrowed to Watch: its split on this host is
-    # unmeasured (predicted passed=3 skipped=0).
-    INTERIM_PIN_IDS: set = {"CN-2-ghost-commnet-live-probe"}
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8089,7 +8090,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {"CN-2-ghost-commnet-live-probe": {"Watch"}}
+    INTERIM_CONSTITUENTS: dict = {}
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:
@@ -11730,6 +11731,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LAB-3b-lab-cap-stall-and-overflow.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, FLOWN `2026-10-17_2129` PASS attempt 1 on its first flight, the cap read 500.00 / 739.67 on both readings (research stalls at the 500 cap through two rails warps on lab-lko-seeded, Goo and thermometer refused NO_SPACE, barometer fits, end-snapshot match); the operator tier is the open promotion call by measured p50, not a debt",
         # Science-lab crew rules across an EVA of the lab's only scientist on
         # the same host: operator by the same reading-run discipline, FLOWN green.
+        "SDM-1-science-data-eva-moves.toml": "operator by the reading-run discipline; AUTHORED 2026-11-29, FLOWN `2026-11-29_1349` PASS attempt 1 on its second flight (todo SCIENCE-DATA-MOVES's live lane on lab-lko-science, LAB-8's host and EVA cycle: a goo canister exploded with its result aboard, Bob's EVA Take Data from the thermometer and his board back into the lab as Moved pairs on the right recordings, the pod's crew report run writing no move, and the ScienceDataLog cell reading the Log rows and the saved MOVE nodes); the recordings count, the move lines and the Log wording matched as written and the batch tally is pinned in full; the tier is promoted by its measured p50",
         "LAB-8-lab-eva-crew-rules.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, FLOWN `2026-10-17_2142` PASS attempt 1 after the first flight `_2136` re-pinned the EVA branch line (research stops when Bob goes EVA from the lab, stays off after he boards back, restarts on a fresh press; EVA split, board merge and Bob reserved at the commit on lab-lko-science); the operator tier is the open promotion call by measured p50, not a debt",
         # Science-lab transmit on the seeded pad lab: a transmission cut by a
         # scene change, the tagged credit, the refused second press, the payout
@@ -18316,7 +18318,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RadiatorOffToken", "ActivateToken", "ExplodeToken", "ChuteToken",
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
-                  "BreakWheelToken")
+                  "BreakWheelToken", "TakeDataToken", "CollectAllToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -18337,11 +18339,12 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string AllTrueToken = "true";', text)
         self.assertIn("=> kind != PartActionKind.Unknown && kind != PartActionKind.Undock\n"
                       "                && kind != PartActionKind.Decouple && kind != PartActionKind.ControlFrom\n"
-                      "                && kind != PartActionKind.Explode && kind != PartActionKind.Transfer;",
+                      "                && kind != PartActionKind.Explode && kind != PartActionKind.Transfer\n"
+                      "                && kind != PartActionKind.TakeData && kind != PartActionKind.CollectAll;",
                       text)
         self.assertEqual(tuple(b for b in hlib.PARTACTION_BUTTON_VALUES
                                if b not in ("undock", "decouple", "controlfrom", "explode",
-                                            "transfer")),
+                                            "transfer", "takedata", "collectall")),
                          hlib.PARTACTION_BUTTONS_ACCEPTING_ALL)
         # partPid= (any button) and the transfer-only resource=.
         self.assertIn('internal const string PartPidKey = "%s";' % hlib.PARTACTION_PART_PID_KEY,
@@ -18375,7 +18378,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
         # inherits it) and nothing else on the part, and counts the engine modules for its
         # engine-not-found gate.
         self.assertIn("if (!(module is ModuleEngines)) continue;", applier)
-        self.assertIn("radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : -1", applier)
+        self.assertIn("radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind ? containerModules : -1", applier)
         # The servo buttons press the hinge / rotation servo's own KSPAction, the one an
         # action group fires, on those two modules only.
         self.assertIn("if (!TestCommandPartAction.IsServoModuleName(module.moduleName)) continue;",
@@ -18392,7 +18395,16 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("c.WheelDamage.DamageWheel();", applier)
         self.assertIn("if (!(module is ModuleDeployablePart dp)) continue;", applier)
         self.assertIn("if (!(module is ModuleWheels.ModuleWheelDamage wd)) continue;", applier)
-        self.assertIn("breakKind ? breakModules : -1", applier)
+        self.assertIn("breakKind ? breakModules : collectKind ? containerModules : -1", applier)
+        # takedata presses the experiment's own EVA "Take Data" event (unfocused-only, so its
+        # guiActive is not read) with an EVA kerbal active; collectall presses the container's
+        # own "Collect All" KSPAction; both count the receiving container around the press.
+        self.assertIn("module.Events[TestCommandPartAction.TakeDataEventName]", applier)
+        self.assertIn("if (exp.GetScienceCount() > 0 && take != null && take.active)", applier)
+        self.assertIn("module.Actions[TestCommandPartAction.CollectAllActionName]", applier)
+        self.assertIn("if (!(module is ModuleScienceContainer container)) continue;", applier)
+        self.assertIn("activeNow.FindPartModuleImplementing<ModuleScienceContainer>()", applier)
+        self.assertIn("TestCommandPartAction.DecideScienceMoved(receiverBefore, receiverAfter)", applier)
         pure_rotor = self._source("TestCommands", "TestCommandPartAction.cs")
         self.assertIn('internal const string BreakPanelEventName = "breakPanels";', pure_rotor)
         self.assertIn('internal const string BreakWheelEventName = "DamageWheel";', pure_rotor)
@@ -18463,6 +18475,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertNotIn("partaction-lab-walk-stopped", hlib._SEAM_REFUSAL_SUBKINDS)
         self.assertNotIn("partaction-lab-walk-stopped", hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
         self.assertNotIn("partaction-lab-walk-stopped", hlib.PARTACTION_REASONS)
+        self.assertNotIn("partaction-science-not-moved", hlib._SEAM_REFUSAL_SUBKINDS)
+        self.assertNotIn("partaction-science-not-moved", hlib.PARTACTION_REASONS)
         self.assertNotIn("partaction-lab-method-missing", hlib.PARTACTION_REASONS)
         self.assertNotIn("partaction-lab-method-missing", hlib._SEAM_REFUSAL_SUBKINDS)
 

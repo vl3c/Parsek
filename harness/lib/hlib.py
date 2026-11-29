@@ -801,7 +801,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
-    #     refusals deployable-not-found / wheel-not-found)
+    #     refusals deployable-not-found / wheel-not-found)|takedata|collectall (the EVA
+    #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
+    #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
+    #     ModuleScienceContainer.CollectAllAction on the active vessel; OK adds
+    #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
+    #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
+    #     collect-not-active-vessel)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -4229,7 +4235,8 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "undock", "decouple", "controlfrom", "deploy", "retract", "startconverter",
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
-    "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel",
+    "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
+    "collectall",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
@@ -4238,7 +4245,8 @@ PARTACTION_ALL_KEY = "all"
 PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES
-    if b not in ("undock", "decouple", "controlfrom", "explode", "transfer"))
+    if b not in ("undock", "decouple", "controlfrom", "explode", "transfer", "takedata",
+                 "collectall"))
 PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-button-arg-missing", "partaction-button-arg-invalid",
     "partaction-part-arg-missing", "partaction-converter-arg-unexpected",
@@ -4259,7 +4267,9 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-parachute-not-found", "partaction-resource-not-found",
     "partaction-transfer-nothing-moved", "partaction-servo-not-found",
     "partaction-rotor-not-found", "partaction-deployable-not-found",
-    "partaction-wheel-not-found",
+    "partaction-wheel-not-found", "partaction-container-not-found",
+    "partaction-takedata-not-eva", "partaction-takedata-needs-confirm",
+    "partaction-collect-not-active-vessel",
 )
 
 
@@ -13570,6 +13580,13 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # ModuleWheelDamage: a spec fault, like the other typed-module refusals.
     "partaction-deployable-not-found": "driver-arg",
     "partaction-wheel-not-found": "driver-arg",
+    # collectall on a part carrying no ModuleScienceContainer, or on a vessel that is not the
+    # active one, and takedata while no EVA kerbal is active: the spec's fault. A
+    # non-rerunnable experiment while stock would ask the player to confirm is a live setting.
+    "partaction-container-not-found": "driver-arg",
+    "partaction-collect-not-active-vessel": "driver-arg",
+    "partaction-takedata-not-eva": "driver-arg",
+    "partaction-takedata-needs-confirm": "driver-gate",
     # RevertToLaunch: a live Re-Fly marker and stock not offering the option are live states
     # (RevertToLaunchSourceSyncTests).
     "reverttolaunch-target-arg-invalid": "driver-arg",
@@ -13935,6 +13952,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # NOT mapped, deliberately: PartAction's `partaction-lab-walk-stopped`, the ERROR of an
     # all=true labprocess walk that refused on a later candidate after earlier presses had
     # already sent data. A post-act terminal like the three above.
+    # `partaction-science-not-moved` (a takedata / collectall press that left its receiving
+    # container no fuller) is the same kind of post-act terminal.
     #
     # NOT mapped, deliberately: StartLoopPlayback's `jump-timeout`. Like switch-threw /
     # switch-refused-by-stock it is a POST-arm terminal - the clock jump was initiated
