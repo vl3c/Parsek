@@ -1076,6 +1076,10 @@ namespace Parsek
             ParsekLog.Info(DroneTag, string.Format(ic, "hold released after {0} ticks (terrainWait={1})",
                 teardownTicks, teardownWaitTerrain));
             LogHoldReleaseGround();
+            // The ship's own hand-back only: the end spawn's vessel is stock's spawn, left to stock.
+            if (!endSpawnSwitched)
+                PlaceShipForRelease();
+            EndPrelaunchGuard(!endSpawnSwitched, "hold-released");
             // After the end spawn's switch the ship stays on rails, far away: no settle to watch.
             if (!endSpawnSwitched)
                 ArmShipSettle();
@@ -1090,6 +1094,7 @@ namespace Parsek
         {
             shipSpotCaptured = false;
             shipSpotBody = null;
+            shipRestHeight = double.NaN;
             if (ship == null || ship.mainBody == null)
                 return;
             if (!FarWatchReturnChecks.ShouldCheckSettle(ship.Landed, ship.Splashed))
@@ -1104,6 +1109,7 @@ namespace Parsek
             shipSpotLon = ship.longitude;
             shipSpotAlt = ship.altitude;
             shipSpotCaptured = true;
+            CaptureShipRestHeight();
             ParsekLog.Verbose(Tag, string.Format(ic,
                 "ship spot captured shipPid={0} body={1} lat={2} lon={3} alt={4}",
                 ship.persistentId, shipSpotBody.bodyName, shipSpotLat.ToString("F6", ic),
@@ -1680,6 +1686,7 @@ namespace Parsek
             // Item 17: the end spawn's vessel is beside the drone; focus goes straight to it.
             if (endSpawnTarget != null)
                 return;
+            ArmPrelaunchGuard();
             PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
         }
 
@@ -1929,6 +1936,7 @@ namespace Parsek
 
         private void ClearRefs()
         {
+            EndPrelaunchGuard(false, "watch-ended");
             drone = null;
             ship = null;
             ghostIndex = -1;

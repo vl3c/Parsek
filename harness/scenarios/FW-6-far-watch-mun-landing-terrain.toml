@@ -145,7 +145,9 @@ required = [
   "\\[CameraDrone\\] ticks=[0-9]+ writes=[0-9]+ skips=[0-9]+ floorClamps=[1-9][0-9]* ",
   "\\[CameraDrone\\] drone body Mun -> Kerbin recordingBody=none match=n/a pid=[0-9]+",
   # 3 (2026-11-29, todo FAR-WATCH-CHAIN-LOOP-END-TRAP): the end of the watched line, in order.
-  "(?s)\\[CameraFollow\\] unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=ce2102c77a404268906b4a6c2b55ddac cycle=[0-9]+ terminal=Landed .*?wait=inter-cycle.*?Loop: camera holding at the end of #[0-9]+ cycle=[0-9]+ \\(the watched line of the mission ended\\).*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  # The member id is not pinned: the optimizer split gives the last member a fresh id on every
+  # load (2026-11-29_1249 read 6c9bdc93c3ac4fef88329d7d3318891a, the fixture names ce2102c7...).
+  "(?s)\\[CameraFollow\\] unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=[0-9a-f]{32} cycle=[0-9]+ terminal=Landed .*?wait=inter-cycle.*?Loop: camera holding at the end of #[0-9]+ cycle=[0-9]+ \\(the watched line of the mission ended\\).*?Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?\\[FarWatch\\] mission copy after the hold root=#[0-9]+ id=[0-9a-f]+ flying=False .*?step=NoCopyFlying.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
   "\\[CameraFollow\\] unit watch: end hold over, the ended member's ghost goes: #[0-9]+ cycle=[0-9]+",
   "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekLoopCameraAnchor' target=\\S+ watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",

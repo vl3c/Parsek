@@ -156,6 +156,11 @@ required = [
   # after the first 10 unpacked ticks, their srfSpeed / altitude / ground contact.
   "\\[FarWatch\\] hold release ground target=ship pid=2905720181 terrainWait=True ",
   "\\[FarWatch\\] ship unpack trace shipPid=2905720181 ticks=10 ",
+  # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, the fix (not flown yet): the hand-back keeps the
+  # Flea PRELAUNCH over its reload (stock's spawn flag) and puts the packed ship back at its rest
+  # height over the pad before the release, so stock's unpack has no gap to drop.
+  "\\[FarWatch\\] prelaunch guard armed shipPid=2905720181 ",
+  "\\[FarWatch\\] hand-back ground placement decision=(Placed|WithinTolerance) shipPid=2905720181 sit=PRELAUNCH ",
   # 2026-11-28_1902 (DLL from 345d75dd7) failed this line alone: verdict=Moved driftM=0.08
   # maxSrfSpeed=0.54 after the Flea sat unloaded about 2107 s (FW-9 read 0.18). Open as todo
   # FAR-WATCH-HANDBACK-UNPACK-BOUNCE; the 0.5 m/s bound and this line stay as they are.

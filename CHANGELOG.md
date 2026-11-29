@@ -99,6 +99,8 @@ Not released yet.
   (FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP)
 - **A watched looped mission that lands now holds at its end, then moves on or ends the watch.**
   No more waiting on an invisible ghost for the next launch. (FAR-WATCH-CHAIN-LOOP-END-TRAP)
+- **A landed ship no longer jolts when a far watch hands it back.** It stays at rest, and a ship
+  on the pad stays ready to launch. (FAR-WATCH-HANDBACK-UNPACK-BOUNCE)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
   double-click puts it back. Its default spot no longer covers the time warp dial.

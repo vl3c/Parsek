@@ -50,6 +50,7 @@ namespace Parsek
         PlayerPhysics,
         Settling,
         Locked,
+        ModifierHeld,
     }
 
     internal struct FarWatchWarpResult
@@ -263,14 +264,18 @@ namespace Parsek
         /// the far watch owns the warp, LOW at rung 0 (1x) with the rate settled goes back to
         /// HIGH, as stock does in vacuum; a physics rung above 1x is the player's own (the
         /// modifier key, or the seam's <c>ladder=phys</c>) and stands; a TIMEWARP lock holds the
-        /// step, as it holds stock's own mode logic.
+        /// step, as it holds stock's own mode logic. While stock's MODIFIER_KEY is held the LOW
+        /// mode is the player's own request at 1x too (stock's <c>TimeWarp.Update</c> enters LOW
+        /// for it every frame), so the restore waits for the key's release: restoring under it
+        /// flipped the mode LOW / HIGH every frame, firing <c>onTimeWarpRateChanged</c> each time.
         /// </summary>
         internal static FarWatchWarpModeStep DecideWarpMode(bool ownsWarp, bool lowMode, int rateIndex,
-            bool rateSettled, bool timeWarpLocked)
+            bool rateSettled, bool timeWarpLocked, bool modifierHeld)
         {
             if (!ownsWarp) return FarWatchWarpModeStep.NotOwned;
             if (!lowMode) return FarWatchWarpModeStep.Rails;
             if (rateIndex > 0) return FarWatchWarpModeStep.PlayerPhysics;
+            if (modifierHeld) return FarWatchWarpModeStep.ModifierHeld;
             if (!rateSettled) return FarWatchWarpModeStep.Settling;
             if (timeWarpLocked) return FarWatchWarpModeStep.Locked;
             return FarWatchWarpModeStep.RestoreRails;
@@ -286,6 +291,7 @@ namespace Parsek
                 case FarWatchWarpModeStep.PlayerPhysics: return "player-physics";
                 case FarWatchWarpModeStep.Settling: return "settling";
                 case FarWatchWarpModeStep.Locked: return "held-by-lock";
+                case FarWatchWarpModeStep.ModifierHeld: return "modifier-held";
                 default: return "stock";
             }
         }
@@ -293,7 +299,7 @@ namespace Parsek
         /// <summary>
         /// The warp-mode line, logged once per change of step or mode:
         /// <c>far watch warp mode: drone situation=&lt;s&gt; stockMode=&lt;HIGH|LOW&gt;
-        /// rails=&lt;allowed|player-physics|settling|held-by-lock|restore-refused&gt; step=&lt;step&gt;
+        /// rails=&lt;allowed|player-physics|settling|held-by-lock|modifier-held|restore-refused&gt; step=&lt;step&gt;
         /// rateIndex=&lt;i&gt; context=&lt;tick|warptout&gt;</c>.
         /// </summary>
         internal static string FormatWarpModeLine(string droneSituation, string stockMode, FarWatchWarpModeStep step,

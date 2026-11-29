@@ -230,7 +230,9 @@ namespace Parsek
             return FarWatchWarpLimits.RefusesAutomaticModeSwitch(OwnsWarp, mode == TimeWarp.Modes.LOW);
         }
 
+        // Stock's private TimeWarp.setMode, looked up once: a miss is remembered, not retried per call.
         private MethodInfo stockSetMode;
+        private bool stockSetModeLookedUp;
         private string warpModeLogKey;
 
         /// <summary>
@@ -252,7 +254,8 @@ namespace Parsek
                 return;
             }
             FarWatchWarpModeStep step = FarWatchWarpLimits.DecideWarpMode(true, tw.Mode == TimeWarp.Modes.LOW,
-                tw.current_rate_index, TimeWarp.CurrentRate == tw.tgt_rate, InputLockManager.IsLocked(ControlTypes.TIMEWARP));
+                tw.current_rate_index, TimeWarp.CurrentRate == tw.tgt_rate, InputLockManager.IsLocked(ControlTypes.TIMEWARP),
+                ReadModifierKeyHeldCore());
             bool restored = false;
             if (step == FarWatchWarpModeStep.RestoreRails)
                 restored = InvokeStockSetMode(tw, TimeWarp.Modes.HIGH);
@@ -271,9 +274,14 @@ namespace Parsek
         {
             try
             {
-                if (stockSetMode == null)
+                if (!stockSetModeLookedUp)
+                {
+                    stockSetModeLookedUp = true;
                     stockSetMode = typeof(TimeWarp).GetMethod("setMode", BindingFlags.Instance | BindingFlags.NonPublic,
                         null, new[] { typeof(TimeWarp.Modes) }, null);
+                    if (stockSetMode == null)
+                        ParsekLog.Warn(WarpTag, "stock TimeWarp.setMode(Modes) not found; the rails warp mode restore is off");
+                }
                 object ok = stockSetMode != null ? stockSetMode.Invoke(tw, new object[] { mode }) : null;
                 return ok is bool b && b && tw.Mode == mode;
             }
@@ -281,6 +289,20 @@ namespace Parsek
             {
                 ParsekLog.WarnRateLimited(WarpTag, "warp-mode-restore-threw",
                     "rails warp mode restore threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+                return false;
+            }
+        }
+
+        /// <summary>Stock's MODIFIER_KEY held this frame (the player's own physics-warp request).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadModifierKeyHeldCore()
+        {
+            try
+            {
+                return GameSettings.MODIFIER_KEY != null && GameSettings.MODIFIER_KEY.GetKey(false);
+            }
+            catch (Exception)
+            {
                 return false;
             }
         }

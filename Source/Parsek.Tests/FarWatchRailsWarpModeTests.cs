@@ -23,37 +23,37 @@ namespace Parsek.Tests
         [Fact]
         public void OutsideTheFarWatch_StockOwnsTheMode()
         {
-            Assert.Equal(FarWatchWarpModeStep.NotOwned, FarWatchWarpLimits.DecideWarpMode(false, true, 0, true, false));
-            Assert.Equal(FarWatchWarpModeStep.NotOwned, FarWatchWarpLimits.DecideWarpMode(false, false, 0, true, false));
-            Assert.Equal(FarWatchWarpModeStep.NotOwned, FarWatchWarpLimits.DecideWarpMode(false, true, 2, true, true));
+            Assert.Equal(FarWatchWarpModeStep.NotOwned, FarWatchWarpLimits.DecideWarpMode(false, true, 0, true, false, false));
+            Assert.Equal(FarWatchWarpModeStep.NotOwned, FarWatchWarpLimits.DecideWarpMode(false, false, 0, true, false, false));
+            Assert.Equal(FarWatchWarpModeStep.NotOwned, FarWatchWarpLimits.DecideWarpMode(false, true, 2, true, true, false));
         }
 
         [Fact]
         public void HighMode_IsLeftAlone()
         {
-            Assert.Equal(FarWatchWarpModeStep.Rails, FarWatchWarpLimits.DecideWarpMode(true, false, 0, true, false));
-            Assert.Equal(FarWatchWarpModeStep.Rails, FarWatchWarpLimits.DecideWarpMode(true, false, 5, false, true));
+            Assert.Equal(FarWatchWarpModeStep.Rails, FarWatchWarpLimits.DecideWarpMode(true, false, 0, true, false, false));
+            Assert.Equal(FarWatchWarpModeStep.Rails, FarWatchWarpLimits.DecideWarpMode(true, false, 5, false, true, false));
         }
 
         [Fact]
         public void LowAtOneX_GoesBackToRails_TheFw6Case()
         {
             // FW-6: LOW at rung 0 when the follow began, the drone in Kerbin's air at the build.
-            Assert.Equal(FarWatchWarpModeStep.RestoreRails, FarWatchWarpLimits.DecideWarpMode(true, true, 0, true, false));
+            Assert.Equal(FarWatchWarpModeStep.RestoreRails, FarWatchWarpLimits.DecideWarpMode(true, true, 0, true, false, false));
         }
 
         [Fact]
         public void APhysicsRungAboveOneX_IsThePlayersAndStands()
         {
             for (int idx = 1; idx <= 3; idx++)
-                Assert.Equal(FarWatchWarpModeStep.PlayerPhysics, FarWatchWarpLimits.DecideWarpMode(true, true, idx, true, false));
+                Assert.Equal(FarWatchWarpModeStep.PlayerPhysics, FarWatchWarpLimits.DecideWarpMode(true, true, idx, true, false, false));
         }
 
         [Fact]
         public void TheRampDownAndATimeWarpLock_HoldTheRestore()
         {
-            Assert.Equal(FarWatchWarpModeStep.Settling, FarWatchWarpLimits.DecideWarpMode(true, true, 0, false, false));
-            Assert.Equal(FarWatchWarpModeStep.Locked, FarWatchWarpLimits.DecideWarpMode(true, true, 0, true, true));
+            Assert.Equal(FarWatchWarpModeStep.Settling, FarWatchWarpLimits.DecideWarpMode(true, true, 0, false, false, false));
+            Assert.Equal(FarWatchWarpModeStep.Locked, FarWatchWarpLimits.DecideWarpMode(true, true, 0, true, true, false));
         }
 
         [Fact]
