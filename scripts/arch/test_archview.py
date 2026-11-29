@@ -4136,12 +4136,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Far watch step 2: FarWatchController (held by the flight controller, which it
         # calls back as its host) and CameraDrone (called from the flight controller and
         # the patches, calling GhostMapPresence's vessel-node hardening) join: 449.
+        # The science data tracker (held by the flight controller, reading its recorder and
+        # tree and calling the ghost / drone guard from its vessel event handlers) joins: 450.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [449, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [450, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4329,10 +4331,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # leaves with GhostPlaybackLogic: one higher until the second cut, which lands where it
         # did (447 -> 414, 414 -> 391). Far watch step 2's two (see the knot sizes above) put
         # FarWatchController on the cut side of the first cut and CameraDrone on the uncut
-        # side of the first two (449 -> 415, 415 -> 392).
+        # side of the first two (449 -> 415, 415 -> 392). ScienceHoldingsTracker (see the knot
+        # sizes above) is reached only from the flight controller, so the first cut drops it
+        # and lands where it did (450 -> 415).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 449)
+        self.assertEqual(first["sizeBefore"], 450)
         self.assertEqual(first["sizeAfter"], 415)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",

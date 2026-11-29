@@ -185,6 +185,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(RecordingManifestCodec))]
     [SaveRoundTripCovers(typeof(RouteProofCodec))]
     [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
+    [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     public class RecordingSaveRoundTripTests : IDisposable

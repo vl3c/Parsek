@@ -1176,7 +1176,16 @@ pair under the other mission's identity (`Undocked (Depot (mission 'Kerbal X #3'
 xK)` for the parts that changed in the same moment; `Experiment: <title> (<situation>)` for each
 experiment run (recorded from 1.0.4 on, part event `ScienceExperimentRun`); and `Science
 recovered|transmitted (<titles>) +N` from the effective ledger's science rows of the mission's
-recordings. Not shown: throttle, RCS, jetpack thrust, heat glow, robotic motion (the recorder
+recordings. Science data rows (`MissionStructureList.ScienceData.cs`, recorded from 1.0.4 on,
+`Recording.ScienceDataMoves`; only changes to what a vessel or kerbal holds, never a move between
+parts of one vessel): `Data taken by <kerbal>`, `Data stored in <part>`, `Data moved to <part>`
+(from another vessel), `Data sent by <transmitter>`, `Data processed in <lab>`, `Data lost with
+<part>`, `Duplicate data thrown away`, `Data discarded`, `Data returned to <part>`, `Experiment:
+<title> (<situation>), data in <part>` (a mod's run straight into a container), `Data went with
+<part>` (a split carried it onto another recorded vessel, named in the hover) and `Data added to
+<part>`, each `(<titles>, <situation>)` for the subjects of one moment with the source in the
+hover; and `Data aboard: <titles> (<holder>)` at the end of a vessel that was not recovered,
+destroyed, docked or boarded, read from its end snapshot (every flight). Not shown: throttle, RCS, jetpack thrust, heat glow, robotic motion (the recorder
 cannot tell a moved hinge from a turning rover wheel), parts destroyed, and the recorder's own
 start seeds, restatements, end close-outs and engine flicker (an off-on gap up to 5 s, an on-off
 blip up to 0.5 s). Location: `<body> orbit` for an

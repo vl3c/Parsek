@@ -74,11 +74,15 @@ Not released yet.
   speed, Whiplash and Panther nozzles open and close, the Goliath fan spins, Caravel bells glow.
 - **Ghost parts start moving when the real ones did.** Replayed panels, gear, bays, doors and
   ladders opened only once the recorded part had finished. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
+  going back to its part. (SCIENCE-DATA-MOVES)
 
 ### Added
 
 - **A vessel's Log lists what you did to its parts**: deploys, gear, bays, lights, chutes, engine
   burns, experiments run (new flights) and the science each flight sent home.
+- **The Log says when science data changes hands**: taken by a kerbal, stored, sent, lost or thrown
+  away (new flights), and what is still aboard at the end of a flight. (SCIENCE-DATA-MOVES)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 
 ## 1.0.3
