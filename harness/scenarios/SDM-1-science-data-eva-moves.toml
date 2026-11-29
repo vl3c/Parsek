@@ -19,17 +19,17 @@ tier = "operator"
 # container): a Moved pair, Left on the lab's recording, Arrived on Bob's. (4) Bob boards back
 # (the pod is full, so the lab; stock KerbalEVA.BoardPart stores his data into the lab's
 # container): a Moved pair, Left on Bob's recording, Arrived on the board's merged recording.
-# (5) The pod's crew report runs and the pod's Collect All gathers it and the lab's
-# thermometer result into the pod (`button=collectall`, ModuleScienceContainer.CollectAllAction,
-# active vessel only): every source is on the same vessel, so the diff counts withinVessel and
-# writes NOTHING. (6) Commit, save, and the ScienceDataLog in-game cell reads the committed
+# (5) The pod's crew report runs into the pod's own experiment slot: a stock run, no move
+# written. (Collect All is not driven: the Mk1 pod's and the lab's ModuleScienceContainer leave
+# `canTransferInVessel` false, so stock never activates CollectAllEvent on this host; the
+# within-vessel no-write rule is pinned by the ScienceHoldings xUnit cells.) (6) Commit, save, and the ScienceDataLog in-game cell reads the committed
 # tree back through the mission Log (the rows the Log window shows, logged) and through the
 # saved persistent.sfs (MOVE nodes per tree, compared with memory).
 #
 # EXPECTED MOVES: 5 (lost 1, take 2, board 2). EXPECTED Log "Data ..." rows: 4 - the lost row,
 # the take shown once on Bob's arrival (its Left end has an Arrived twin), the board shown once
-# on the lab's arrival, and the end row "Data aboard: Crew Report, Temperature Scan (Mk1
-# Command Pod)" off the merged recording's end snapshot.
+# on the lab's arrival, and the end row "Data aboard: ..." off the merged recording's end
+# snapshot naming the Crew Report in the Mk1 Command Pod and the Temperature Scan in the lab.
 #
 # STOCK FACTS (decompiled 1.12.5). ModuleScienceExperiment.CollectDataExternalEvent transfers
 # to FlightGlobals.ActiveVessel's first ModuleScienceContainer; a non-rerunnable experiment
@@ -64,10 +64,9 @@ tier = "operator"
 # WHAT A FIRST FLIGHT CAN FALSIFY: the explode of the goo leaf (a second vessel or a crash
 # coalescer branch would move the count); the subject ids (`@KerbinInSpaceLow` with or without
 # a biome, regexed); the EVA part name (`kerbalEVA...`, regexed); the board's merged-recording
-# id on the Arrived end; Collect All's dataAfter (2: the crew report and the thermometer
-# result); a late rerunnable dump outlasting the 10 s after the Collect All (then a move
-# could land after `sdm-collected`, and the memory count would read it); the Log row wording.
-description = "SDM-1: in a crewed science lab in low Kerbin orbit, a goo canister is exploded with its result aboard, the lab's scientist goes EVA, takes the thermometer's data and boards back into the lab with it, and the pod's Collect All gathers the data aboard; Parsek records the loss, the take and the board as data moves on the right recordings, writes nothing for the move inside the vessel, shows the moves and the data aboard at the end in the mission Log, and saves the same moves it holds."
+# id on the Arrived end; the Log row wording. First flight 2026-11-29 (INVALID x2 at the
+# Collect All step, since removed) matched every move line of steps 1-4 as pinned here.
+description = "SDM-1: in a crewed science lab in low Kerbin orbit, a goo canister is exploded with its result aboard, the lab's scientist goes EVA, takes the thermometer's data and boards back into the lab with it, and the pod's crew report runs; Parsek records the loss, the take and the board as data moves on the right recordings, writes nothing for the stock runs, shows the moves and the data aboard at the end in the mission Log, and saves the same moves it holds."
 instanceProfile = "stock-minimal"
 tags = ["science", "science-data", "eva", "SDM-1"]
 
@@ -107,13 +106,10 @@ steps = [
   { cmd = "EvaBoard",       args = { targetPid = "2200110055" },                     expect = "OK", budget = 120 },
   { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "sdm-boarded" },                        expect = "OK" },
-  # 5. The crew report, then the pod's Collect All (inside the vessel: nothing written).
+  # 5. The crew report runs into the pod's own slot (a stock run: nothing written).
   { cmd = "PartAction",     args = { button = "experiment", part = "mk1pod.v2" },    expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "421", maxRate = "1" },                    expect = "OK", budget = 120 },
-  { cmd = "MissionMark",    args = { label = "sdm-collect" },                        expect = "OK" },
-  { cmd = "PartAction",     args = { button = "collectall", part = "mk1pod.v2" },    expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "431", maxRate = "1" },                    expect = "OK", budget = 120 },
-  { cmd = "MissionMark",    args = { label = "sdm-collected" },                      expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "425", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sdm-reported" },                       expect = "OK" },
   # 6. Commit, save, read the committed tree back through the Log and the saved file.
   { cmd = "StopRecording",                                                           expect = "OK" },
   { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
@@ -157,19 +153,16 @@ required = [
   "Tree board merge completed",
   "(?s)Tree branch created: type=EVA, [^\\r\\n]*activeChild=([0-9a-f]{32}) \\(pid=2200110055\\), bgChild=([0-9a-f]{32}) \\(pid=[0-9]+\\)[^\\r\\n]*, evaCrew=Bob Kerman(?:(?!MISSIONMARK label=sdm-boarded ).)*?MISSIONMARK label=sdm-taken (?:(?!MISSIONMARK label=sdm-boarded ).)*?\\[ScienceData\\] Data move: rec=\\2 side=Left cause=Moved subject='temperatureScan@Kerbin[^']*' part='kerbalEVA[^']*' pid=[0-9]+ midx=[0-9]+ kerbal='Bob Kerman' other='Large\\.Crewed\\.Lab'",
   "(?s)Tree branch created: type=EVA, [^\\r\\n]*activeChild=([0-9a-f]{32}) \\(pid=2200110055\\), bgChild=([0-9a-f]{32}) \\(pid=[0-9]+\\)[^\\r\\n]*, evaCrew=Bob Kerman(?:(?!MISSIONMARK label=sdm-boarded ).)*?MISSIONMARK label=sdm-taken (?:(?!MISSIONMARK label=sdm-boarded ).)*?\\[ScienceData\\] Data move: rec=(?!\\1 )(?!\\2 )[0-9a-f]{32} side=Arrived cause=Moved subject='temperatureScan@Kerbin[^']*' part='Large\\.Crewed\\.Lab' pid=1700054019 midx=[0-9]+ other='kerbalEVA[^']*' otherKerbal='Bob Kerman'",
-  # 5. Collect All moved both results into the pod, the diff saw it as a move inside the vessel,
-  # and nothing was written for it.
+  # 5. The crew report ran into the pod's own slot and no move was written for it.
   "partaction applied button=experiment pid=2200110055 part='mk1pod\\.v2' ",
-  "partaction applied button=collectall pid=2200110055 part='mk1pod\\.v2' [^\\r\\n]*event=CollectAllAction [^\\r\\n]* dataBefore=0 dataAfter=2",
-  "(?s)MISSIONMARK label=sdm-collect (?:(?!MISSIONMARK label=sdm-collected ).)*?\\[ScienceData\\] Holdings diff: [^\\r\\n]*withinVessel=[1-9]",
-  "(?s)MISSIONMARK label=sdm-collect (?:(?!\\[ScienceData\\] Data move: ).)*?MISSIONMARK label=sdm-collected ",
+  "(?s)MISSIONMARK label=sdm-boarded (?:(?!\\[ScienceData\\] Data move: ).)*?MISSIONMARK label=sdm-reported ",
   # 6. The commit, then the Log rows and the saved MOVE nodes (the ScienceDataLog cell).
   "committree committed=true",
   "MISSIONMARK label=sdm-committed-4 ",
   "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data lost with Mystery Goo[^'\\r\\n]*'",
   "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data taken by Bob Kerman \\(Temperature Scan[^)'\\r\\n]*\\) from 2HOT Thermometer[^'\\r\\n]*'",
   "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data stored in Mobile Processing Lab[^'\\r\\n]* \\(Temperature Scan[^)'\\r\\n]*\\) from Bob Kerman'",
-  "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data aboard: (?=[^'\\r\\n]*Crew Report)(?=[^'\\r\\n]*Temperature Scan)[^'\\r\\n]*\\(Mk1 Command Pod\\)'",
+  "Science data Log row: tree=[0-9a-f]{32} rec=[0-9a-f]{32} ut=[0-9.]+ label='[^'\\r\\n]*' full='Data aboard: (?=[^'\\r\\n]*Crew Report[^,'\\r\\n]*Mk1 Command Pod)(?=[^'\\r\\n]*Temperature Scan[^,'\\r\\n]*Mobile Processing Lab)[^'\\r\\n]*'",
   "Science data saved: tree=[0-9a-f]{32} memory=5 saved=5 dataRows=4 treeInSave=True",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ScienceDataLog scene=FLIGHT",
 ]
