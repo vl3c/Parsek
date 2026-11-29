@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **A launch whose recording starts just after it leaves prelaunch keeps its rollout cost in its
+  mission,** such as a Flea pad test. (LAUNCH-SITE-LANDED-START-ROLLOUT-UNCLAIMED)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
