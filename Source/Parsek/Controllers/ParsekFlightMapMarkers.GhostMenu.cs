@@ -315,7 +315,8 @@ namespace Parsek
                     null, recIndex, source: "marker menu", toggleIfAlreadyWatching: true,
                     ghostName: ghostName);
             }, () => GhostMapWatchHelper.IsWatchActionEnabled(resolveWatchAction()),
-            GhostMarkerMenuWidth, 30f, true, (DialogGUIBase[])null);
+            GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
+            true, (DialogGUIBase[])null);
 
             // The name carries the "Parsek" prefix by contract: UiAction op=dialog finds a live
             // Parsek popup by that prefix (ParsekDialogNamePrefixSourceGateTests).

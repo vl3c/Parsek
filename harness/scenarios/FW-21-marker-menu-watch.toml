@@ -28,6 +28,12 @@ id = "FW-21-marker-menu-watch"
 #   3. Re-opened while watching, the same entry reads `Stop Watching` (action Stop), and its
 #      press stops the watch (the helper's stop line, watch mode exited, N -> -1).
 #
+#   4. The button fits the menu (2026-11-29 fix, V's report "Stop Watching button is too
+#      wide"): a CaptureScreenshot of each open menu (`fw21-menu-watch`,
+#      `fw21-menu-stop-watching`, harvested into the run's `_shots` folder) shows the entry
+#      inside the menu frame. The ProtoVessel ghost menu's Watch entry takes the same stock
+#      fit size (GhostMapWatchHelper.StockMenuButtonFitSize); no seam opens that menu.
+#
 # NOT COVERED: a far watch from the marker menu (the ghost is near; FW-5 covers the far
 # start through the ProtoVessel menu's entry), a greyed entry, a real pointer hit test (the
 # seam skips only that), the menu's dismissals.
@@ -69,9 +75,12 @@ steps = [
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # The click on the ghost's marker: answers once the menu stands for the ghost.
   { cmd = "FarWatch", args = { op = "markermenu", tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "mm", expect = "OK", budget = 60 },
+  # The open menu, photographed: the Watch button sits inside the menu frame.
+  { cmd = "CaptureScreenshot", args = { label = "fw21-menu-watch" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
   # Reopened while watching: the same entry now reads Stop Watching and ends the watch.
   { cmd = "FarWatch", args = { op = "markermenu", index = "${mm.index}" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "fw21-menu-stop-watching" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]

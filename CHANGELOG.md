@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost's map menu Watch button is as wide as Focus and Set As Target** above it, no longer
+  sticking out of the menu.
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **Opening the map while watching a ghost centres the map on that ghost** again.
