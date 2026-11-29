@@ -1,0 +1,20 @@
+Source: KSP.log (135092 lines)
+
+     45  ForScience (mod name / log tag)   /ForScience/
+      0  ScienceData   /ScienceData/
+    590  experiment (any case)   /experiment/
+    423  Collect (any case)   /collect/
+      0  Store (word, case-sensitive)   /\bStore\b/
+  16978  Store (substring, any case)   /store/
+      0  Take Data   /Take Data/
+      0  ModuleScienceContainer   /ModuleScienceContainer/
+      1  ModuleScienceExperiment   /ModuleScienceExperiment/
+      3  transmit (any case)   /transmit/
+      0  Science recovered   /Science recovered/
+      0  ScienceExperimentRun   /ScienceExperimentRun/
+      0  Experiment run   /Experiment run/
+     50  Parsek [Recorder] + experiment   /\[Recorder\].*experiment/
+     51  Parsek 'Science subject captured'   /Science subject captured/
+     79  Parsek 'Game state: ScienceChanged'   /Game state: ScienceChanged/
+     16  Parsek OnScienceReceived   /OnScienceReceived/
+     37  stock '[R&D]: No Experiment definition found'   /\[R&D\]: No Experiment definition found/

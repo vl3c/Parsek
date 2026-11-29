@@ -1,0 +1,322 @@
+
+==== ForScience (mod name / log tag)  /ForScience/  count=45
+first at line 132; context lines 120-144
+     120: [LOG 22:20:16.893] Load(Assembly): EnvironmentalVisualEnhancements/Plugins/_BuildManager
+     121: [LOG 22:20:16.893] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\EnvironmentalVisualEnhancements\Plugins\_BuildManager.dll
+     122: [LOG 22:20:16.894] Load(Assembly): Firefly/Plugins/Firefly
+     123: [LOG 22:20:16.894] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\Firefly\Plugins\Firefly.dll
+     124: [LOG 22:20:16.894] AssemblyLoader: KSPAssembly 'Firefly' V1.0.6
+     125: [LOG 22:20:16.894] AssemblyLoader: KSPAssemblyDependency 'FireflyAPI' V0.0.0
+     126: [LOG 22:20:16.894] Load(Assembly): Firefly/Plugins/FireflyInstallChecker
+     127: [LOG 22:20:16.894] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\Firefly\Plugins\FireflyInstallChecker.dll
+     128: [LOG 22:20:16.895] AssemblyLoader: KSPAssembly 'FireflyInstallChecker' V1.0.0
+     129: [LOG 22:20:16.895] Load(Assembly): FireflyAPI/Plugins/FireflyAPI
+     130: [LOG 22:20:16.895] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\FireflyAPI\Plugins\FireflyAPI.dll
+     131: [LOG 22:20:16.895] AssemblyLoader: KSPAssembly 'FireflyAPI' V1.0.0
+>    132: [LOG 22:20:16.895] Load(Assembly): ForScience/Plugins/ForScience
+     133: [LOG 22:20:16.895] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\ForScience\Plugins\ForScience.dll
+     134: [LOG 22:20:16.896] AssemblyLoader: KSPAssembly 'ForScience' V1.6.0
+     135: [LOG 22:20:16.896] Load(Assembly): HideEmptyTechTreeNodes/Plugins/HideEmptyTechTreeNodes
+     136: [LOG 22:20:16.896] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\HideEmptyTechTreeNodes\Plugins\HideEmptyTechTreeNodes.dll
+     137: [LOG 22:20:16.896] Load(Assembly): IndicatorLights/IndicatorLights
+     138: [LOG 22:20:16.896] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\IndicatorLights\IndicatorLights.dll
+     139: [LOG 22:20:16.897] Load(Assembly): Kopernicus/Plugins/Kopernicus.BurstPQS
+     140: [LOG 22:20:16.897] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\Kopernicus\Plugins\Kopernicus.BurstPQS.dll
+     141: [LOG 22:20:16.901] AssemblyLoader: KSPAssembly 'Kopernicus.BurstPQS' V1.0.0
+     142: [LOG 22:20:16.901] AssemblyLoader: KSPAssemblyDependency 'Kopernicus' V1.0.0
+     143: [LOG 22:20:16.901] AssemblyLoader: KSPAssemblyDependency '0Harmony' V0.0.0
+     144: [LOG 22:20:16.901] AssemblyLoader: KSPAssemblyDependency 'KSPTextureLoader' V1.0.26
+
+==== ScienceData  /ScienceData/  count=0
+
+==== experiment (any case)  /experiment/  count=590
+first at line 660; context lines 648-672
+     648: [LOG 22:20:18.203] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchAwardScopeVesselPatch targets=1
+     649: [LOG 22:20:18.204] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchAwardScopeProtoVesselPatch targets=1
+     650: [LOG 22:20:18.358] [Parsek][INFO][FarWatchFence] career fences poll resolved=18/18 missing=[]
+     651: [LOG 22:20:18.382] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchPolledParameterFencePatch targets=18
+     652: [LOG 22:20:18.382] [Parsek][INFO][FarWatchFence] career fence target resolved ReachDestination.OnVesselSOIChange
+     653: [LOG 22:20:18.383] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchReachDestinationFencePatch targets=1
+     654: [LOG 22:20:18.383] [Parsek][INFO][FarWatchFence] career fence target resolved ReachSituation.OnVesselSituationChange
+     655: [LOG 22:20:18.384] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchReachSituationFencePatch targets=1
+     656: [LOG 22:20:18.384] [Parsek][INFO][FarWatchFence] career fence target resolved ReachFlightEnvelope.OnVesselChange
+     657: [LOG 22:20:18.384] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchReachFlightEnvelopeFencePatch targets=1
+     658: [LOG 22:20:18.385] [Parsek][INFO][FarWatchFence] career fence target resolved VesselDestinationParameter.CheckFlightLog
+     659: [LOG 22:20:18.386] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchVesselDestinationFencePatch targets=1
+>    660: [LOG 22:20:18.386] [Parsek][INFO][FarWatchFence] career fence target resolved SurveyWaypointParameter.CheckExperimentResults
+     661: [LOG 22:20:18.391] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchSurveyExperimentFencePatch targets=1
+     662: [LOG 22:20:18.391] [Parsek][INFO][FarWatchFence] career fence target resolved ContractSystem.ResetContracts
+     663: [LOG 22:20:18.392] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchResetContractsFencePatch targets=1
+     664: [LOG 22:20:18.392] [Parsek][INFO][FarWatchFence] career fence target resolved Rendezvous.OnVesselLoaded
+     665: [LOG 22:20:18.393] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchRendezvousFencePatch targets=1
+     666: [LOG 22:20:18.393] [Parsek][INFO][FarWatchFence] career fence target resolved CelestialBodyReturn.OnVesselSituationChange
+     667: [LOG 22:20:18.396] [Parsek][VERBOSE][Harmony] Harmony patch applied: FarWatchCelestialBodyReturnFencePatch targets=1
+     668: [LOG 22:20:18.397] [Parsek][VERBOSE][Harmony] Harmony patch applied: FlagPickUpCapturePatch targets=1
+     669: [LOG 22:20:18.400] [Parsek][VERBOSE][Harmony] Harmony patch applied: KerbalPortraitEvaPatch targets=1
+     670: [LOG 22:20:18.403] [Parsek][VERBOSE][Harmony] Harmony patch applied: CrewHatchDialogCreateListPatch targets=1
+     671: [LOG 22:20:18.406] [Parsek][VERBOSE][Harmony] Harmony patch applied: FlightEvaSpawnBackstopPatch targets=1
+     672: [LOG 22:20:18.407] [Parsek][VERBOSE][Harmony] Harmony patch applied: CrewTransferCreateBackstopPatch targets=1
+
+==== Collect (any case)  /collect/  count=423
+first at line 41; context lines 29-53
+      29: [LOG 22:20:16.870] AssemblyLoader: KSPAssembly 'HarmonyKSP' V1.0.0
+      30: [LOG 22:20:16.870] Load(Assembly): 000_KSPBurst/Plugins/KSPBurst
+      31: [LOG 22:20:16.870] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\000_KSPBurst\Plugins\KSPBurst.dll
+      32: [LOG 22:20:16.871] AssemblyLoader: KSPAssembly 'KSPBurst' V1.7.4
+      33: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'Unity.Burst.Unsafe' V0.0.0
+      34: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'Unity.Mathematics' V0.0.0
+      35: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'Microsoft.Extensions.FileSystemGlobbing' V0.0.0
+      36: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'System.IO.Compression' V0.0.0
+      37: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'System.Runtime.CompilerServices.Unsafe' V0.0.0
+      38: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'System.Runtime' V0.0.0
+      39: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'Unity.Burst' V0.0.0
+      40: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'System.IO.Compression.FileSystem' V0.0.0
+>     41: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'Unity.Collections' V0.0.0
+      42: [LOG 22:20:16.871] AssemblyLoader: KSPAssemblyDependency 'Unity.Jobs' V0.0.0
+      43: [LOG 22:20:16.871] Load(Assembly): 000_KSPBurst/Plugins/KSPBurst.zRetooled
+      44: [LOG 22:20:16.871] AssemblyLoader: Loading assembly at C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData\000_KSPBurst\Plugins\KSPBurst.zRetooled.dll
+      45: [LOG 22:20:16.872] AssemblyLoader: KSPAssembly 'KSPBurst' V1.7.4
+      46: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'KSP' V1.13.0
+      47: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'Unity.Burst.Unsafe' V0.0.0
+      48: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'Unity.Mathematics' V0.0.0
+      49: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'Microsoft.Extensions.FileSystemGlobbing' V0.0.0
+      50: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'System.IO.Compression' V0.0.0
+      51: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'System.Runtime.CompilerServices.Unsafe' V0.0.0
+      52: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'System.Runtime' V0.0.0
+      53: [LOG 22:20:16.872] AssemblyLoader: KSPAssemblyDependency 'Unity.Burst' V0.0.0
+
+==== Store (word, case-sensitive)  /\bStore\b/  count=0
+
+==== Store (substring, any case)  /store/  count=16978
+first at line 6733; context lines 6721-6745
+    6721: [LOG 22:22:34.098] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/SpareParts
+    6722: [LOG 22:22:34.098] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Substrate
+    6723: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Uraninite
+    6724: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Waste
+    6725: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/WasteWater
+    6726: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Water
+    6727: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/ArgonGas
+    6728: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Boron
+    6729: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/ResourceLode
+    6730: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/DepletedUranium
+    6731: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/EnrichedUranium
+    6732: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/LqdHydrogen
+>   6733: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/StoredCharge
+    6734: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Actinides
+    6735: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Aluminium
+    6736: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Alumina
+    6737: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Ammonia
+    6738: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Antimatter
+    6739: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/AntiHydrogen
+    6740: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/LqdArgon
+    6741: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Borate
+    6742: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Caesium
+    6743: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Calcium
+    6744: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/CarbonMonoxide
+    6745: [LOG 22:22:34.099] Config(RESOURCE_DEFINITION) CommunityResourcePack/CommonResources/Carbon
+
+==== Take Data  /Take Data/  count=0
+
+==== ModuleScienceContainer  /ModuleScienceContainer/  count=0
+
+==== ModuleScienceExperiment  /ModuleScienceExperiment/  count=1
+first at line 17401; context lines 17389-17413
+   17389: [LOG 22:22:45.940] GetSubclassesOfParentClass: Found 0 types with ModuleGPS parent in 79 assemblies.
+   17390: [LOG 22:22:45.948] GetSubclassesOfParentClass: Found 0 types with ModuleGrappleNode parent in 79 assemblies.
+   17391: [LOG 22:22:45.948] GetSubclassesOfParentClass: Using cached results for ModuleGrappleNode
+   17392: [LOG 22:22:45.956] GetSubclassesOfParentClass: Found 0 types with ModuleKerbNetAccess parent in 79 assemblies.
+   17393: [LOG 22:22:45.956] GetSubclassesOfParentClass: Using cached results for ModuleLight
+   17394: [LOG 22:22:45.956] GetSubclassesOfParentClass: Using cached results for ModuleLight
+   17395: [LOG 22:22:45.964] GetSubclassesOfParentClass: Found 0 types with ModuleProbeControlPoint parent in 79 assemblies.
+   17396: [LOG 22:22:45.972] GetSubclassesOfParentClass: Found 1 types with ModuleRCS parent in 79 assemblies.
+   17397: [LOG 22:22:45.972] GetSubclassesOfParentClass: Using cached results for ModuleRCS
+   17398: [LOG 22:22:45.972] GetSubclassesOfParentClass: Using cached results for ModuleReactionWheel
+   17399: [LOG 22:22:45.972] GetSubclassesOfParentClass: Using cached results for ModuleReactionWheel
+   17400: [LOG 22:22:45.980] GetSubclassesOfParentClass: Found 0 types with ModuleResourceIntake parent in 79 assemblies.
+>  17401: [LOG 22:22:45.987] GetSubclassesOfParentClass: Found 0 types with ModuleScienceExperiment parent in 79 assemblies.
+   17402: [LOG 22:22:45.996] GetSubclassesOfParentClass: Found 0 types with ModuleToggleCrossfeed parent in 79 assemblies.
+   17403: [LOG 22:22:46.003] GetSubclassesOfParentClass: Found 0 types with ModuleWheelDeployment parent in 79 assemblies.
+   17404: [LOG 22:22:46.022] ExpansionsLoader: Expansions loaded in 0.264s
+   17405: [LOG 22:22:46.022] Loading Systems: Elapsed time is 172.0193s
+   17406: [LOG 22:22:48.140] [AddonLoader]: Instantiating addon 'GlobalEVEManager' from assembly 'EVEManager'
+   17407: [LOG 22:22:48.144] [AddonLoader]: Instantiating addon 'Injector' from assembly 'Kopernicus'
+   17408: [LOG 22:22:48.145] [Kopernicus] Running Kopernicus 1.12.0-256 on KSP 1.12.5
+   17409: [LOG 22:22:48.266] [Kopernicus] Default logger initialized as Kopernicus
+   17410: [LOG 22:22:48.307] [Kopernicus] ShaderLoader: Loading asset bundle at path C:/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program/KSP_x64_Data/../GameData/Kopernicus/Shaders\kopernicusshaders-windows.unity3d
+   17411: [LOG 22:22:48.312] [Kopernicus] ShaderLoader: adding Kopernicus/Rings
+   17412: [WRN 22:22:48.437] CelestialBodyTransform: Cannot find CelestialBody.
+   17413: [LOG 22:22:48.438] [Parallax] Minimum Subdivision Level for Eve = 10 (MaxLevel is 10)
+
+==== transmit (any case)  /transmit/  count=3
+first at line 6623; context lines 6611-6635
+    6611: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicshatchesandladders'
+    6612: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicshibernation'
+    6613: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicsresources'
+    6614: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicsservicecontainers'
+    6615: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicsstability'
+    6616: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicsstabilityassist'
+    6617: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicsstaging'
+    6618: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_rocketrybasicssymmetry'
+    6619: [LOG 22:22:33.982] AssetLoader: Loaded mod bundle 'kspedia_science'
+    6620: [LOG 22:22:33.983] AssetLoader: Loaded mod bundle 'kspedia_sciencedata'
+    6621: [LOG 22:22:33.983] AssetLoader: Loaded mod bundle 'kspedia_scienceexperiments'
+    6622: [LOG 22:22:33.983] AssetLoader: Loaded mod bundle 'kspedia_sciencelab'
+>   6623: [LOG 22:22:33.983] AssetLoader: Loaded mod bundle 'kspedia_sciencetransmitted'
+    6624: [LOG 22:22:33.983] AssetLoader: Loaded mod bundle 'kspedia_spacetravel'
+    6625: [LOG 22:22:33.983] AssetLoader: Loaded mod bundle 'kspedia_variantswitcher'
+    6626: [LOG 22:22:33.983] AssetLoader: Loaded mod bundle 'kspfonts'
+    6627: [LOG 22:22:34.092] AssetLoader: Loaded bundle 'squadcore'
+    6628: [LOG 22:22:34.092] AssetLoader: Loaded bundle 'squadcorefx'
+    6629: [LOG 22:22:34.092] AssetLoader: Loaded mod bundle 'deltavmapstock'
+    6630: [LOG 22:22:34.092] AssetLoader: Loaded mod bundle 'fireflybundle'
+    6631: [LOG 22:22:34.092] AssetLoader: Loaded mod bundle 'kspedia_builder'
+    6632: [LOG 22:22:34.092] AssetLoader: Loaded mod bundle 'kspedia_buildertoolbar'
+    6633: [LOG 22:22:34.093] AssetLoader: Loaded mod bundle 'kspedia_canvas'
+    6634: [LOG 22:22:34.093] AssetLoader: Loaded mod bundle 'kspedia_exportingvalidation'
+    6635: [LOG 22:22:34.093] AssetLoader: Loaded mod bundle 'kspedia_flight'
+
+==== Science recovered  /Science recovered/  count=0
+
+==== ScienceExperimentRun  /ScienceExperimentRun/  count=0
+
+==== Experiment run  /Experiment run/  count=0
+
+==== Parsek [Recorder] + experiment  /\[Recorder\].*experiment/  count=50
+first at line 20983; context lines 20971-20995
+   20971: [LOG 22:37:45.016] [Parsek][VERBOSE][GhostCommNet] Ghost CommNet tick (FLIGHT): candidates=0 eligible=0 typeIgnored=0 incapable=0 covered=0 registered=0 added=0 removed=0 rangeModifier=0.64999997615814209
+   20972: [LOG 22:37:45.659] [Parsek][VERBOSE][Flight] TryRestoreCommittedTreeForSpawnedActiveVessel: skipping fresh-rollout vessel 'Untitled Space Craft' pid=4211800151 (matches captured scene-entry pid) - new mission gets its own tree | suppressed=4
+   20973: [LOG 22:37:47.677] [Experiments]: Setting FX Modules to 0...
+   20974: [LOG 22:37:47.677] [Experiments]: FX Modules set: 0
+   20975: [WRN 22:37:49.069] Can not play a disabled audio source
+   20976: [LOG 22:37:49.078] [Parsek][INFO][OrbitClearance] Deletion altitude resolved: body=Kerbin deletionAlt=24940m atmoTop=70000m thresholdKPa=1.0
+   20977: [LOG 22:37:49.080] [Parsek][VERBOSE][CrewInventory] CaptureFromLiveVessel: captured 1 crew inventory(ies) (1 from live module) for pid=4211800151 vessel='Untitled Space Craft'
+   20978: [LOG 22:37:49.083] [Parsek][VERBOSE][BgRecorder] Subscribed to onPartDie, onPartJointBreak, onPartUndock, onPartDeCouple and onStageSeparation for background vessels
+   20979: [LOG 22:37:49.083] [Parsek][INFO][Flight] Always-tree: created single-node tree id=368ea63cc1d64dd7882cffb048c62527, root=0d4e05600d884042aa205e0340e0019f, vessel=Untitled Space Craft (pid=4211800151), ghostSnap=True
+   20980: [LOG 22:37:49.085] [Parsek][VERBOSE][Recorder] Harvest converter cache: vessel='Untitled Space Craft' converters=0 (rebuild reason=start)
+   20981: [LOG 22:37:49.085] [Parsek][INFO][Recorder] Module caches seeded for vessel pid=4211800151: engines=1, rcs=0, robotics=0, converters=0
+   20982: [LOG 22:37:49.087] [Parsek][VERBOSE][Recorder] Seeded already-jettisoned shroud: 'solidBooster.sm.v2' pid=3879475179
+>  20983: [LOG 22:37:49.088] [Parsek][VERBOSE][Recorder] Seeded already-deployed AnimateGeneric: 'GooExperiment' pid=1497224848 midx=0
+   20984: [LOG 22:37:49.088] [Parsek][VERBOSE][Recorder] Seeded already-deployed AnimateGeneric: 'GooExperiment' pid=2524190073 midx=0
+   20985: [LOG 22:37:49.089] [Parsek][VERBOSE][Recorder] Initial state seeding complete: fairings=0 shrouds=1 parachutes=0 deployables=0 brokenDeployables=0 lights=0 blinks=0 gear=0 cargo=0 ladders=0 animGroups=0 animGeneric=2 heat=0 engines=0 rcs=0 converters=0 damagedWheels=0 evaJetpack=0 evaRagdoll=0
+   20986: [LOG 22:37:49.090] [Parsek][VERBOSE][Recorder] Seed event: ShroudJettisoned pid=3879475179 part='solidBooster.sm.v2'
+   20987: [LOG 22:37:49.090] [Parsek][VERBOSE][Recorder] Seed event: DeployableExtended (animGeneric) pid=1497224848 midx=0 part='GooExperiment'
+   20988: [LOG 22:37:49.090] [Parsek][VERBOSE][Recorder] Seed event: DeployableExtended (animGeneric) pid=2524190073 midx=0 part='GooExperiment'
+   20989: [LOG 22:37:49.091] [Parsek][VERBOSE][Recorder] Seed event: EngineShutdown sentinel pid=3879475179 midx=0 (engine present but not operational - prevents orphan auto-start)
+   20990: [LOG 22:37:49.091] [Parsek][INFO][Recorder] Emitted 1 EngineShutdown sentinel(s) for dead engines (#298)
+   20991: [LOG 22:37:49.091] [Parsek][INFO][Recorder] Seed events emitted: 4 events at UT=306.10
+   20992: [LOG 22:37:49.092] [Parsek][VERBOSE][Recorder] Visual recording coverage for 'Untitled Space Craft' pid=4211800151: parts=11 modules=85 parachute=1 jettison=1 deployable=0 ladder=0 animationGroup=0 animateGeneric=4 lights=0 gear=0 cargoBay=0 fairing=0 aeroSurface=0 controlSurface=0 robotArmScanner=0 animateHeat=0 engin ...[truncated]
+   20993: [LOG 22:37:49.092] [Parsek][VERBOSE][Recorder]   Visual coverage [Parachute] 1: parachuteSingle[pid=3846765209]
+   20994: [LOG 22:37:49.092] [Parsek][VERBOSE][Recorder]   Visual coverage [Jettison] 1: solidBooster.sm.v2[pid=3879475179](midx=3,names=ShroudSRB)
+   20995: [LOG 22:37:49.092] [Parsek][VERBOSE][Recorder]   Visual coverage [Deployable] 0: <none>
+
+==== Parsek 'Science subject captured'  /Science subject captured/  count=51
+first at line 23040; context lines 23028-23052
+   23028: [LOG 22:40:39.088] [Parsek][INFO][KspStatePatcher] PatchMilestones: credited=0, unreached=0, skipped=396, moduleCredited=7
+   23029: [LOG 22:40:39.088] [Parsek][VERBOSE][KspStatePatcher] PatchContracts: ledger has 0 active contracts, 0 terminal contracts, KSP has 11 current contracts, 0 finished contracts
+   23030: [LOG 22:40:39.088] [Parsek][VERBOSE][KspStatePatcher] PatchContracts: removed 0 stale Active/terminal contract(s), 0 tombstoned finished terminal contract(s), 0 Active contract(s) preserved in place, 0 terminal contract(s) preserved in place (unregisterFailures=0)
+   23031: [LOG 22:40:39.088] [Parsek][INFO][KspStatePatcher] PatchContracts: removedStale=0, removedFinishedTombstoned=0, restored=0, registered=0, skippedExisting=0, noSnapshot=0, noType=0, typeNotFound=0, loadFailed=0, archivedToFinished=0, archiveAlreadyFinished=0, archiveNoFinishedState=0, archiveOutcomeLater=0, archiveNoClo ...[truncated]
+   23032: [LOG 22:40:39.088] [Parsek][VERBOSE][CommittedFutureIndex] Rebuilt committed-future index: entries=0 from els=16 ers=2 tech=0 facility=0 accept=0 complete=0 fail=0 cancel=0 hire=0 dismiss=0 strategyOn=0 strategyOff=0 part=0 destroy=0 repair=0 rebuild=0 assignments=2 skippedUncommitted=0 upgrade=0
+   23033: [LOG 22:40:39.090] [Parsek][INFO][GameStateStore] RebuildCommittedScienceSubjects: before=1, rebuilt with 1 subjects
+   23034: [LOG 22:40:39.090] [Parsek][VERBOSE][LedgerOrchestrator] RebuildCommittedScienceFromSurvivingLedger: rebuilt committedScienceSubjects from surviving ledger (subjects=1, scienceActions=1, actions=16)
+   23035: [LOG 22:40:39.090] [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch complete: 16 actions walked
+   23036: [LOG 22:40:39.090] [Parsek][VERBOSE][CommittedFutureIndex] Invalidated committed-future index: reason=timeline changed
+   23037: [LOG 22:40:39.090] [Parsek][VERBOSE][StockUiOverlay] StockUiOverlay: timeline changed but no tracked screen open - RebuildAllVisible no-op
+   23038: [LOG 22:40:39.090] [Parsek][VERBOSE][Timeline] Cache invalidated
+   23039: [LOG 22:40:39.090] [Parsek][VERBOSE][UI] KerbalsWindow: cache invalidated
+>  23040: [LOG 22:40:39.090] [Parsek][INFO][GameStateRecorder] Science subject captured: crewReport@KerbinSrfLandedLaunchPad amount=0.9 increment=1.50 total=1.5 gainMultiplier=0.6 reason='VesselRecovery' ut=565.4 tag='' deployed=False directLedger=True
+   23041: [LOG 22:40:39.091] [Research & Development]: +5 data on Crew Report while flying over Kerbin's Shores. 2 Science added. Subject value is 0.00
+   23042: [LOG 22:40:39.091] [Parsek][VERBOSE][GameStateRecorder] Emit: ScienceChanged key='VesselRecovery' tag='' source='ScienceChanged'
+   23043: [LOG 22:40:39.091] [Parsek][INFO][GameStateRecorder] Game state: ScienceChanged +2.1 (VesselRecovery) -> 6.0
+   23044: [LOG 22:40:39.091] [Parsek][INFO][LedgerOrchestrator] PickRecoveryRecordingId path: vessel='Untitled Space Craft' ut=565.4 path=launch-guid identityMatches=2 identityNameMismatch=0 nameOnlyIgnored=0 unknownGuidSessionProvisionalAdmitted=False
+   23045: [LOG 22:40:39.091] [Parsek][VERBOSE][LedgerOrchestrator] PickRecoveryRecordingId: vessel='Untitled Space Craft' ut=565.4 path=launch-guid nameMatches=2 survivors=2 guidDropped=n/a skippedZombieNotCommitted=0 sessionProvisionalAdmitted=False tier=most-recent-ended bracketTie=n/a pick=8de6a4000b774321ade8462a206e1906
+   23046: [LOG 22:40:39.091] [Parsek][INFO][GameStateEventConverter] ConvertScienceSubjects: converted=1 from 1 subjects, recordingId=8de6a4000b774321ade8462a206e1906, tagged=1, untaggedInWindow=0, skippedCrossRecording=0, skippedOutsideWindow=0, captureIdentified=1, captureDated=1, endAnchored=0, afterWindowDated=0
+   23047: [LOG 22:40:39.091] [Parsek][VERBOSE][Ledger] AddActions batch: added=1, writer=StockApplied, total=17
+   23048: [LOG 22:40:39.091] [Parsek][INFO][GameStateStore] CommitScienceActions: 1 added, 0 updated, skipped=0 (total=2)
+   23049: [LOG 22:40:39.091] [Parsek][VERBOSE][LedgerOrchestrator] KSC science recorded: subject='crewReport@KerbinFlyingLowShores' science=3.5 method=Recovered ut=565.4 recordingId=8de6a4000b774321ade8462a206e1906 vessel='Untitled Space Craft'
+   23050: [LOG 22:40:39.091] [Parsek][VERBOSE][LedgerOrchestrator] Live-event recalc decision: reason=ksc-science eventUT=565.41465087879772 hasFutureLedgerActions=False
+   23051: [LOG 22:40:39.091] [Parsek][VERBOSE][ELS] Rebuilt: 17 entries from 17 actions (skippedTombstoned=0 tombstonesTotal=0)
+   23052: [LOG 22:40:39.091] [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: actionsTotal=17, actionsAfterCutoff=17, cutoffUT=null
+
+==== Parsek 'Game state: ScienceChanged'  /Game state: ScienceChanged/  count=79
+first at line 21223; context lines 21211-21235
+   21211: [LOG 22:37:50.361] [Parsek][VERBOSE][GameStateRecorder] Game state: ContractOffered 'Conduct a focused observational survey of Kerbin.' (diagnostic, not stored)
+   21212: [LOG 22:37:50.366] [Parsek][VERBOSE][GameStateRecorder] Game state: ContractOffered 'Haul Mk16 Parachute into flight above Kerbin.' (diagnostic, not stored)
+   21213: [LOG 22:37:50.366] [Parsek][VERBOSE][GameStateRecorder] Game state: ContractOffered 'Haul TD-12 Decoupler into flight above Kerbin.' (diagnostic, not stored)
+   21214: [LOG 22:37:50.366] [Parsek][VERBOSE][GameStateRecorder] Game state: ContractOffered 'Test RT-5 "Flea" Solid Fuel Booster at the Launch Site.' (diagnostic, not stored)
+   21215: [LOG 22:37:50.367] [Parsek][VERBOSE][GameStateRecorder] Game state: ContractOffered 'Conduct a focused observational survey of Kerbin.' (diagnostic, not stored)
+   21216: [LOG 22:37:50.367] [Parsek][VERBOSE][GameStateRecorder] Game state: ContractOffered 'Test RT-10 "Hammer" Solid Fuel Booster orbiting Kerbin.' (diagnostic, not stored)
+   21217: [LOG 22:37:50.367] [Parsek][VERBOSE][GameStateRecorder] Game state: ContractOffered 'Test LV-303 'Pug' Liquid Fuel Engine orbiting Kerbin.' (diagnostic, not stored)
+   21218: [LOG 22:37:50.787] [Parsek][VERBOSE][GameStateRecorder] Emit: FundsChanged key='Progression' tag='0d4e05600d884042aa205e0340e0019f' source='FundsChanged'
+   21219: [LOG 22:37:50.787] [Parsek][VERBOSE][GameStateStore] AddEvent: FundsChanged key='Progression' tag='0d4e05600d884042aa205e0340e0019f' ut=307.7 cseq=9 (total=8)
+   21220: [LOG 22:37:50.787] [Parsek][INFO][GameStateRecorder] Game state: FundsChanged +5760 (Progression) -> 17923
+   21221: [LOG 22:37:50.789] [Parsek][VERBOSE][GameStateRecorder] Emit: ScienceChanged key='Progression' tag='0d4e05600d884042aa205e0340e0019f' source='ScienceChanged'
+   21222: [LOG 22:37:50.789] [Parsek][VERBOSE][GameStateStore] AddEvent: ScienceChanged key='Progression' tag='0d4e05600d884042aa205e0340e0019f' ut=307.7 cseq=10 (total=9)
+>  21223: [LOG 22:37:50.789] [Parsek][INFO][GameStateRecorder] Game state: ScienceChanged +1.0 (Progression) -> 1.0
+   21224: [LOG 22:37:50.789] Added 1.199854 (1.2) reputation: 'Progression'.
+   21225: [LOG 22:37:50.790] [Parsek][VERBOSE][GameStateRecorder] Emit: ReputationChanged key='Progression' tag='0d4e05600d884042aa205e0340e0019f' source='ReputationChanged'
+   21226: [LOG 22:37:50.790] [Parsek][VERBOSE][GameStateStore] AddEvent: ReputationChanged key='Progression' tag='0d4e05600d884042aa205e0340e0019f' ut=307.7 cseq=11 (total=10)
+   21227: [LOG 22:37:50.790] [Parsek][INFO][GameStateRecorder] Game state: ReputationChanged +1.2 (Progression) -> 2.4
+   21228: [LOG 22:37:50.791] [Parsek][VERBOSE][GameStateStore] Updated event detail: MilestoneAchieved key='RecordsSpeed' ut=306.7
+   21229: [LOG 22:37:50.791] [Parsek][VERBOSE][GameStateRecorder] Coalesced world-record milestone 'RecordsSpeed' (scope='0d4e05600d884042aa205e0340e0019f'): +funds=5760 +rep=1.2 +sci=1.0 -> totals funds=11520 rep=2.4 sci=1.0 thresholds=2 threshold=2 band=1:5760:1.2:0,2:5760:1.2:1 seedUT=306.7 ledgerRow=none (no new action, no r ...[truncated]
+   21230: [LOG 22:37:50.830] [Parsek][VERBOSE][Recorder] Engine throttle settled: pid=3879475179 midx=0 part='solidBooster.sm.v2' last=0.9820 settled=1.0000 ut=307.76
+   21231: [LOG 22:37:50.830] [Parsek][VERBOSE][Recorder] Part event: EngineThrottle 'solidBooster.sm.v2' pid=3879475179 midx=0 val=1.00
+   21232: [LOG 22:37:51.173] [Parsek][VERBOSE][Recorder] Recorded point #10: UT=308.1 lat=-0.0972 lon=-74.5577 alt=166.2
+   21233: [LOG 22:37:51.653] [Parsek][VERBOSE][ReFlySettle] FloatingOrigin.setOffset refPos=(-124.712,-0.256,86.151) nonFrame=(-2.103,-0.004,1.454) offsetNonKrakensbane=(-126.816,-0.260,87.604) magnitude=154.13 wallclock=1080.065 frame=288199
+   21234: [LOG 22:37:52.559] [Experiments]: Setting FX Modules to 1...
+   21235: [LOG 22:37:52.559] [Experiments]: FX Modules set: 1
+
+==== Parsek OnScienceReceived  /OnScienceReceived/  count=16
+first at line 30811; context lines 30799-30823
+   30799: [LOG 22:51:23.211] [Parsek][INFO][KspStatePatcher] PatchContracts: removedStale=0, removedFinishedTombstoned=0, restored=0, registered=0, skippedExisting=0, noSnapshot=0, noType=0, typeNotFound=0, loadFailed=0, archivedToFinished=0, archiveAlreadyFinished=0, archiveNoFinishedState=0, archiveOutcomeLater=0, archiveNoClo ...[truncated]
+   30800: [LOG 22:51:23.211] [Parsek][VERBOSE][CommittedFutureIndex] Rebuilt committed-future index: entries=8 from els=50 ers=6 tech=2 facility=0 accept=0 complete=0 fail=0 cancel=0 hire=0 dismiss=0 strategyOn=0 strategyOff=0 part=6 destroy=0 repair=0 rebuild=0 assignments=4 skippedUncommitted=0 upgrade=0
+   30801: [LOG 22:51:23.211] [Parsek][INFO][GameStateStore] RebuildCommittedScienceSubjects: before=15, rebuilt with 15 subjects
+   30802: [LOG 22:51:23.211] [Parsek][VERBOSE][LedgerOrchestrator] RebuildCommittedScienceFromSurvivingLedger: rebuilt committedScienceSubjects from surviving ledger (subjects=15, scienceActions=16, actions=50)
+   30803: [LOG 22:51:23.211] [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch complete: 50 actions walked
+   30804: [LOG 22:51:23.211] [Parsek][VERBOSE][CommittedFutureIndex] Invalidated committed-future index: reason=timeline changed
+   30805: [LOG 22:51:23.211] [Parsek][VERBOSE][StockUiOverlay] StockUiOverlay: timeline changed but no tracked screen open - RebuildAllVisible no-op
+   30806: [LOG 22:51:23.211] [Parsek][VERBOSE][Timeline] Cache invalidated
+   30807: [LOG 22:51:23.211] [Parsek][VERBOSE][UI] KerbalsWindow: cache invalidated
+   30808: [LOG 22:51:23.211] [Parsek][INFO][GameStateRecorder] Science subject captured: temperatureScan@KerbinSrfSplashedWater amount=1.9 increment=3.20 total=3.2 gainMultiplier=0.6 reason='VesselRecovery' ut=1069.5 tag='' deployed=False directLedger=True
+   30809: [LOG 22:51:23.213] [Research & Development]: +5 data on Crew Report from Kerbin's Water. Subject value is 0.00
+   30810: [LOG 22:51:23.213] [Parsek][VERBOSE][GameStateRecorder] Ignored ScienceChanged delta=+0.000 below threshold=0.001
+>  30811: [LOG 22:51:23.213] [Parsek][VERBOSE][GameStateRecorder] OnScienceReceived: skipped - non-positive amount (0.0) for crewReport@KerbinSrfSplashedWater
+   30812: [LOG 22:51:23.213] [Research & Development]: +10 data on Mystery Goo? Observation from Kerbin's upper atmosphere. 5 Science added. Subject value is 0.23
+   30813: [LOG 22:51:23.213] [Parsek][VERBOSE][GameStateRecorder] Emit: ScienceChanged key='VesselRecovery' tag='' source='ScienceChanged'
+   30814: [LOG 22:51:23.213] [Parsek][INFO][GameStateRecorder] Game state: ScienceChanged +5.4 (VesselRecovery) -> 45.0
+   30815: [LOG 22:51:23.213] [Parsek][INFO][LedgerOrchestrator] PickRecoveryRecordingId path: vessel='Untitled Space Craft' ut=1069.5 path=launch-guid identityMatches=2 identityNameMismatch=0 nameOnlyIgnored=2 unknownGuidSessionProvisionalAdmitted=False
+   30816: [LOG 22:51:23.213] [Parsek][VERBOSE][LedgerOrchestrator] PickRecoveryRecordingId: vessel='Untitled Space Craft' ut=1069.5 path=launch-guid nameMatches=4 survivors=2 guidDropped=n/a skippedZombieNotCommitted=0 sessionProvisionalAdmitted=False tier=most-recent-ended bracketTie=n/a pick=ed545d034ae546728d40b2eaeaaa5a78
+   30817: [LOG 22:51:23.213] [Parsek][INFO][GameStateEventConverter] ConvertScienceSubjects: converted=1 from 1 subjects, recordingId=ed545d034ae546728d40b2eaeaaa5a78, tagged=1, untaggedInWindow=0, skippedCrossRecording=0, skippedOutsideWindow=0, captureIdentified=1, captureDated=1, endAnchored=0, afterWindowDated=0
+   30818: [LOG 22:51:23.213] [Parsek][VERBOSE][Ledger] AddActions batch: added=1, writer=StockApplied, total=51
+   30819: [LOG 22:51:23.213] [Parsek][INFO][GameStateStore] CommitScienceActions: 1 added, 0 updated, skipped=0 (total=16)
+   30820: [LOG 22:51:23.213] [Parsek][VERBOSE][LedgerOrchestrator] KSC science recorded: subject='mysteryGoo@KerbinFlyingHigh' science=9 method=Recovered ut=1069.5 recordingId=ed545d034ae546728d40b2eaeaaa5a78 vessel='Untitled Space Craft'
+   30821: [LOG 22:51:23.213] [Parsek][VERBOSE][LedgerOrchestrator] Live-event recalc decision: reason=ksc-science eventUT=1069.4952294918655 hasFutureLedgerActions=False
+   30822: [LOG 22:51:23.213] [Parsek][VERBOSE][ELS] Rebuilt: 51 entries from 51 actions (skippedTombstoned=0 tombstonesTotal=0)
+   30823: [LOG 22:51:23.213] [Parsek][VERBOSE][LedgerOrchestrator] RecalculateAndPatch: actionsTotal=51, actionsAfterCutoff=51, cutoffUT=null
+
+==== stock '[R&D]: No Experiment definition found'  /\[R&D\]: No Experiment definition found/  count=37
+first at line 22342; context lines 22330-22354
+   22330: [LOG 22:40:36.257] [Parallax] [Scatter Manager] body loading Kerbin
+   22331: [LOG 22:40:37.748] [Parsek][VERBOSE][ReFlySettle] FloatingOrigin.setOffset refPos=(182136.088,426653.366,-44025.946) nonFrame=(0.000,0.000,0.000) offsetNonKrakensbane=(182136.088,426653.366,-44025.946) magnitude=465988.13 wallclock=1246.159 frame=311742 | suppressed=1106
+   22332: [LOG 22:40:37.748] Update Quads Init: KerbinOcean
+   22333: [LOG 22:40:37.854] [UIMasterController]: ShowUI
+   22334: [LOG 22:40:38.212] [SceneLoadSpeedBoost] Save loaded from cache in 0ms
+   22335: [LOG 22:40:38.218] GetSubclassesOfParentClass: Using cached results for AlarmTypeBase
+   22336: [LOG 22:40:38.219] Loading Depletion Nodes
+   22337: [LOG 22:40:38.219] DepNodeCount:  0
+   22338: [LOG 22:40:38.219] Loading Biome Nodes
+   22339: [LOG 22:40:38.219] BiomeNodeCount:  0
+   22340: [LOG 22:40:38.219] Loading Planet Nodes
+   22341: [LOG 22:40:38.219] PlanetNodeCount:  0
+>  22342: [WRN 22:40:38.220] [R&D]: No Experiment definition found with id 
+   22343: [LOG 22:40:38.221] [ScenarioDestructibles]: Loading... 0 objects registered
+   22344: [LOG 22:40:38.221] [ScenarioUpgradeableFacilities]: Loading... 0 objects registered
+   22345: [LOG 22:40:38.224] [Parsek][INFO][RecState] [#50][OnLoad:settings-applied] mode=none tree=- rec=- rec.prev=0d4e0560 rec.live=F/F rec.buf=0/0/0 lastUT=- tree.recs=0/0 pend.tree=368ea63c:Finalized pend.sa=- pend.split=F/F ut=565.2 scene=SPACECENTER
+   22346: [LOG 22:40:38.224] [Parsek][VERBOSE][SaveFormat] parsekSaveFormat=1 (current) writtenBy=1.0.4.0
+   22347: [LOG 22:40:38.224] [Parsek][INFO][CrewReservation] Loaded 0 crew replacements (no CREW_REPLACEMENTS node)
+   22348: [LOG 22:40:38.224] [Parsek][VERBOSE][KerbalsModule] LoadSlots: no KERBAL_SLOTS or CREW_REPLACEMENTS found
+   22349: [LOG 22:40:38.224] [Parsek][VERBOSE][Scenario] OnLoad: preserving in-memory group hierarchy for in-session load
+   22350: [LOG 22:40:38.224] [Parsek][INFO][Pipeline-Session] Clear: reason=marker-cleared previousSessionId=<none> clearedCount=0
+   22351: [LOG 22:40:38.224] [Parsek][INFO][TestBatch] marker loaded: none
+   22352: [LOG 22:40:38.224] [Parsek][INFO][Rewind] RewindPoints loaded: 0
+   22353: [LOG 22:40:38.224] [Parsek][INFO][Supersede] RecordingSupersedes loaded: 0
+   22354: [LOG 22:40:38.224] [Parsek][INFO][Rewind] RecordingRewindRetirements loaded: 0

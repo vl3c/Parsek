@@ -1,0 +1,61 @@
+ 18562 [LOG 22:28:34.771] [RevertDetector] Cold load: no pending revert to drop (reason=boot)
+ 21095 [LOG 22:37:49.190] [Recorder] Recording started: vessel="Untitled Space Craft", parts=11, points=0, treeRec=rec[0d4e0560|Untitled Space Craft|tree|-]
+ 22588 [LOG 22:40:38.406] [MergeDialog] User chose: Tree Merge (tree='Untitled Space Craft', recordings=2, spawnable=0)
+  22:40:39.090 ut=565.4 reason=VesselRecovery n=9 sum=18.1: crewReport@KerbinSrfLandedLaunchPad(0.9), crewReport@KerbinFlyingLowShores(2.1), crewReport@KerbinFlyingLowWater(2.1), crewReport@KerbinSrfSplashedWater(1.2), mysteryGoo@KerbinSrfLandedLaunchPad(1.8), mysteryGoo@KerbinFlyingLow(4.2), mysteryGoo@KerbinSrfSplashedWater(2.4), mysteryGoo@KerbinSrfLandedLaunchPad(0.4), recovery@KerbinFlew(3.0)
+ 23724 [LOG 22:40:39.151] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="Untitled Space Craft"
+ 24012 [LOG 22:40:49.183] [GameStateRecorder] Game state: ScienceChanged -5.0 (RnDTechResearch) -> 16.1
+ 24185 [LOG 22:40:53.101] [GameStateRecorder] Game state: ScienceChanged -5.0 (RnDTechResearch) -> 11.1
+ 26835 [LOG 22:46:04.958] [Recorder] Recording started: vessel="Untitled Space Craft", parts=16, points=0, treeRec=rec[f4828ea7|Untitled Space Craft|tree|-]
+ 29676 [LOG 22:51:22.257] [MergeDialog] User chose: Tree Merge (tree='Untitled Space Craft', recordings=4, spawnable=0)
+  22:51:23.178 ut=1069.5 reason=VesselRecovery n=10 sum=34.9: temperatureScan@KerbinFlyingLowShores(3.4), crewReport@KerbinFlyingHigh(2.7), temperatureScan@KerbinFlyingHigh(4.3), crewReport@KerbinInSpaceLow(3.0), temperatureScan@KerbinInSpaceLow(4.8), temperatureScan@KerbinFlyingLowWater(3.4), temperatureScan@KerbinSrfSplashedWater(1.9), mysteryGoo@KerbinFlyingHigh(5.4), mysteryGoo@KerbinFlyingHigh(1.2), recovery@KerbinSubOrbited(4.8)
+ 31240 [LOG 22:51:23.244] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="Untitled Space Craft"
+ 31461 [LOG 22:51:55.291] [GameStateRecorder] Game state: ScienceChanged -15.0 (RnDTechResearch) -> 36.0
+ 31709 [LOG 22:52:19.878] [GameStateRecorder] Game state: ScienceChanged -20.0 (RnDTechResearch) -> 16.0
+ 35087 [LOG 22:59:06.729] [Recorder] Recording started: vessel="Untitled Space Craft", parts=21, points=0, treeRec=rec[571b5d62|Untitled Space Craft|tree|-]
+ 38684 [LOG 23:03:56.300] [MergeDialog] User chose: Tree Merge (tree='Untitled Space Craft', recordings=6, spawnable=0)
+  23:03:57.277 ut=2040.0 reason=VesselRecovery n=9 sum=32.6: barometerScan@KerbinSrfLandedLaunchPad(2.2), temperatureScan@KerbinSrfLandedLaunchPad(1.4), barometerScan@KerbinFlyingLow(5.0), barometerScan@KerbinFlyingHigh(6.5), barometerScan@KerbinInSpaceLow(7.2), barometerScan@KerbinSrfSplashedWater(2.9), mysteryGoo@KerbinInSpaceLow(6.0), mysteryGoo@KerbinSrfSplashedWater(0.6), recovery@KerbinSubOrbited(0.8)
+ 40469 [LOG 23:03:57.384] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="Untitled Space Craft"
+ 40750 [LOG 23:04:04.792] [GameStateRecorder] Game state: ScienceChanged -18.0 (RnDTechResearch) -> 31.6
+ 48423 [LOG 23:23:00.220] [Recorder] Recording started: vessel="R1", parts=30, points=0, treeRec=rec[5348b957|R1|tree|-]
+ 54671 [LOG 23:32:52.543] [MergeDialog] User chose: Tree Merge (tree='R1', recordings=11, spawnable=0)
+  23:32:53.574 ut=4390.2 reason=VesselRecovery n=9 sum=19.2: crewReport@KerbinSrfLandedShores(0.9), barometerScan@KerbinSrfLandedShores(2.2), temperatureScan@KerbinSrfLandedShores(1.4), crewReport@KerbinSrfSplashedShores(1.2), barometerScan@KerbinSrfSplashedShores(2.9), temperatureScan@KerbinSrfSplashedShores(1.9), mysteryGoo@KerbinSrfSplashedShores(2.4), mysteryGoo@KerbinFlyingHigh(0.3), recovery@KerbinOrbited(6.0)
+ 57106 [LOG 23:32:53.651] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="R1"
+ 57520 [LOG 23:33:14.677] [GameStateRecorder] Game state: ScienceChanged -45.0 (RnDTechResearch) -> 19.8
+ 65492 [LOG 23:42:18.743] [Recorder] Recording started: vessel="Untitled Space Craft", parts=2, points=0, treeRec=rec[ce9bfcff|Untitled Space Craft|tree|-]
+ 66922 [LOG 23:43:14.151] [MergeDialog] User chose: Tree Merge (tree='Untitled Space Craft', recordings=1, spawnable=0)
+  23:43:14.519 ut=4691.1 reason=VesselRecovery n=1 sum=0.5: recovery@KerbinFlew(0.5)
+ 67836 [LOG 23:43:14.529] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="Untitled Space Craft"
+  23:47:05.051 ut=4746.3 reason=VesselRecovery n=1 sum=4.5: mobileMaterialsLab@KerbinSrfLandedLaunchPad(4.5)
+ 73118 [LOG 23:47:05.073] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="R1"
+ 75543 [LOG 23:47:44.412] [Recorder] Recording started: vessel="R1", parts=25, points=0, treeRec=rec[9a9947fc|R1|tree|-]
+ 77523 [LOG 23:51:32.259] [RecordingStore] Unstashed pending tree 'R1' on revert (was state=Finalized, 2 recording(s), 0 pending science subject(s) cleared): sidecar files preserved for F9-from-flight-quicks
+ 79148 [LOG 23:53:42.687] deleting part restock-sciencebox-stack-1
+ 79153 [LOG 23:54:27.414] [GameStateRecorder] Game state: PartPurchased 'ScienceBox' (chargedCost=2200, entryCost=2200, costsFunds=True)
+  23:56:06.716 ut=4843.3 reason=VesselRecovery n=2 sum=1.1: mysteryGoo@KerbinSrfLandedLaunchPad(0.1), mobileMaterialsLab@KerbinSrfLandedLaunchPad(1.0)
+ 83120 [LOG 23:56:06.750] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="R1"
+ 85583 [LOG 23:56:38.007] [Recorder] Recording started: vessel="R1", parts=30, points=0, treeRec=rec[d17a6cc4|R1|tree|-]
+ 89033 [LOG 23:59:10.354] [MergeDialog] User chose: Tree Merge (tree='R1', recordings=4, spawnable=0)
+  23:59:10.908 ut=5137.6 reason=VesselRecovery n=4 sum=12.2: mysteryGoo@KerbinSrfSplashedShores(0.6), mysteryGoo@KerbinFlyingLow(1.0), mobileMaterialsLab@KerbinFlyingLow(10.5), recovery@KerbinFlew(0.1)
+ 90876 [LOG 23:59:10.950] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="R1"
+ 92758 [LOG 00:07:41.649] deleting part restock-sciencebox-stack-1
+ 94938 [LOG 00:09:54.107] [Recorder] Recording started: vessel="R1", parts=30, points=0, treeRec=rec[b7d31596|R1|tree|-]
+ 96247 [LOG 00:13:07.956] [RecordingStore] Unstashed pending tree 'R1' on revert (was state=Limbo, 2 recording(s), 0 pending science subject(s) cleared): sidecar files preserved for F9-from-flight-quicksave;
+ 97662 [LOG 00:13:18.366] [Recorder] Recording started: vessel="R1", parts=30, points=0, treeRec=rec[177125e1|R1|tree|-]
+102122 [LOG 00:19:06.359] [MergeDialog] User chose: Tree Merge (tree='R1', recordings=6, spawnable=0)
+  00:19:07.284 ut=6028.7 reason=VesselRecovery n=3 sum=16.5: mysteryGoo@KerbinInSpaceLow(1.4), mobileMaterialsLab@KerbinInSpaceLow(15.0), recovery@KerbinSubOrbited(0.1)
+103816 [LOG 00:19:07.333] [PostFlightDialog] MissionRecoveryDialog shown: scene=SPACECENTER vessel="R1"
+104336 [LOG 00:20:17.739] [GameStateRecorder] Game state: ScienceChanged -45.0 (RnDTechResearch) -> 10.5
+107891 [LOG 00:23:01.482] deleting part restock-sciencebox-stack-1
+112157 [LOG 00:37:42.196] [Recorder] Recording started: vessel="P1", parts=30, points=0, treeRec=rec[4f466a92|P1|tree|-]
+115971 [LOG 00:46:51.536] [RecordingStore] Unstashed pending tree 'P1' on revert (was state=Finalized, 2 recording(s), 0 pending science subject(s) cleared): sidecar files preserved for F9-from-flight-quicks
+116661 [LOG 00:47:19.421] deleting part restock-sciencebox-stack-1 and all children
+119112 [LOG 00:54:57.386] [Recorder] Recording started: vessel="P1", parts=30, points=0, treeRec=rec[997404fa|P1|tree|-]
+120742 [LOG 00:57:30.942] [RecordingStore] Unstashed pending tree 'P1' on revert (was state=Finalized, 2 recording(s), 0 pending science subject(s) cleared): sidecar files preserved for F9-from-flight-quicks
+123762 [LOG 00:58:31.591] [Recorder] Recording started: vessel="P1", parts=30, points=0, treeRec=rec[8b70448b|P1|tree|-]
+128689 [LOG 01:09:54.065] [GameStateRecorder] Game state: ScienceChanged +6.7 (ScienceTransmission) -> 21.2
+  01:09:54.066 ut=21898.1 reason=ScienceTransmission n=1 sum=6.7: temperatureScan@MunInSpaceHigh(6.7)
+128739 [LOG 01:10:02.583] [GameStateRecorder] Game state: ScienceChanged +10.1 (ScienceTransmission) -> 32.3
+  01:10:02.583 ut=21906.6 reason=ScienceTransmission n=1 sum=10.1: barometerScan@MunInSpaceHigh(10.1)
+128819 [LOG 01:10:33.342] [GameStateRecorder] Game state: ScienceChanged +5.0 (ScienceTransmission) -> 37.3
+  01:10:33.343 ut=21937.4 reason=ScienceTransmission n=1 sum=5.0: mysteryGoo@MunInSpaceHigh(5.0)
+131097 [LOG 01:11:58.464] [MergeDialog] User chose: Tree Merge (tree='P1', recordings=5, spawnable=1)
