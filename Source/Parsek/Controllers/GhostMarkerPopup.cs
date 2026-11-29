@@ -47,8 +47,13 @@ namespace Parsek
         /// <summary>The standing popup, or null: the seam reads and presses its own buttons.</summary>
         internal PopupDialog Dialog => popup;
 
-        /// <summary>Spawns <paramref name="dialog"/> at the cursor and arms the outside-click window.</summary>
-        internal void Show(MultiOptionDialog dialog)
+        /// <summary>
+        /// Spawns <paramref name="dialog"/> at the cursor and arms the outside-click window.
+        /// <paramref name="screenAnchor"/> (Unity screen space, y up, the cursor's space)
+        /// replaces the cursor as the anchor: the automation seam's marker click passes the
+        /// clicked marker's screen point, as it moves no pointer.
+        /// </summary>
+        internal void Show(MultiOptionDialog dialog, Vector2? screenAnchor = null)
         {
             popup = PopupDialog.SpawnPopupDialog(
                 Vector2.zero,
@@ -57,7 +62,10 @@ namespace Parsek
                 persistAcrossScenes: false,
                 skin: HighLogic.UISkin);
             openFrame = Time.frameCount;
-            PositionAtCursor(popup, tag, logLabel);
+            if (screenAnchor.HasValue)
+                PositionAtScreenPoint(popup, tag, logLabel, screenAnchor.Value, "marker");
+            else
+                PositionAtCursor(popup, tag, logLabel);
         }
 
         /// <summary>
@@ -176,6 +184,16 @@ namespace Parsek
         /// </summary>
         internal static void PositionAtCursor(PopupDialog dialog, string tag, string logLabel)
         {
+            PositionAtScreenPoint(dialog, tag, logLabel, Input.mousePosition, "cursor");
+        }
+
+        /// <summary>
+        /// <see cref="PositionAtCursor"/> with an explicit anchor in Unity screen space (y up).
+        /// <paramref name="anchorName"/> names it in the log line.
+        /// </summary>
+        internal static void PositionAtScreenPoint(
+            PopupDialog dialog, string tag, string logLabel, Vector3 screenPoint, string anchorName)
+        {
             if (dialog == null)
                 return;
 
@@ -190,7 +208,7 @@ namespace Parsek
                 return;
 
             Vector3 uiPos = CanvasUtil.ScreenToUISpacePos(
-                Input.mousePosition,
+                screenPoint,
                 canvasRect,
                 out bool _);
             uiPos = CanvasUtil.AnchorOffset(uiPos, rt, Vector2.down);
@@ -198,12 +216,13 @@ namespace Parsek
             ParsekLog.Verbose(tag,
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} positioned: screen=({1:F0},{2:F0}) canvas=({3:F0},{4:F0})",
+                    "{0} positioned: screen=({1:F0},{2:F0}) canvas=({3:F0},{4:F0}) anchor={5}",
                     logLabel,
-                    Input.mousePosition.x,
-                    Input.mousePosition.y,
+                    screenPoint.x,
+                    screenPoint.y,
                     uiPos.x,
-                    uiPos.y));
+                    uiPos.y,
+                    anchorName ?? "(none)"));
         }
 
         private static bool IsScreenPointInsideRect(

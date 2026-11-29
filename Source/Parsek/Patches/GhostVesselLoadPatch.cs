@@ -70,6 +70,17 @@ namespace Parsek.Patches
             }
         }
 
+        /// <summary>
+        /// Size passed for each side of a ghost menu's Watch button: stock's "fit the menu"
+        /// value. <c>DialogGUIBase.SetupTransformAndLayout</c> (decompiled, KSP 1.12.5) gives a
+        /// side of -1 a flexible LayoutElement, so the button spans the dialog's content area
+        /// and takes the skin's button height, the same as the string-only Focus and Set As
+        /// Target buttons beside it. A fixed width equal to the dialog width instead sets the
+        /// button's min / preferred width past the dialog's padding, and it sticks out of the
+        /// menu on both sides.
+        /// </summary>
+        internal const float StockMenuButtonFitSize = -1f;
+
         internal const string OtherBodyReasonText = "The ghost is in another SOI";
         internal const string TooFarReasonText = "The ghost is out of watch range";
 
@@ -381,7 +392,8 @@ namespace Parsek.Patches
                         source: "icon menu",
                         toggleIfAlreadyWatching: true);
                 }, () => GhostMapWatchHelper.IsWatchActionEnabled(resolveCurrentWatchAction()),
-                160f, 30f, true, (DialogGUIBase[])null)
+                GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
+                true, (DialogGUIBase[])null)
             };
 
             // Anchors at (0,0) — matches KSP's MapContextMenu pattern (#196).

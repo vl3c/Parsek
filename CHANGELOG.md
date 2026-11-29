@@ -19,6 +19,8 @@ Not released yet.
 
 - **The map no longer draws part of a flight before that flight starts,** such as a stray line
   in front of a ghost's path near the Mun. (MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY)
+- **A ghost's map menu Watch button is as wide as Focus and Set As Target** above it, no longer
+  sticking out of the menu.
 - **After a rewind and fast-forward, the game remembers which planets and moons you reached,** so
   it no longer offers a Mun flyby again. (REPLAY-DROPS-BODY-MILESTONE-NODES)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
