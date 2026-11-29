@@ -46,12 +46,12 @@ id = "FRM-1-future-recording-draws-nothing-early"
 #   7 tight windows - count pinned to the preset's 1.
 #   8 tier - operator until measured. 9 flight_efficiency.py owed after the first flight.
 #
-# STATUS: AUTHORED 2026-11-29, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-11-29, `2026-11-29_2252` PASS attempt 1 (its second flight).
 # =====================================================================================
 tier = "operator"
-description = "Regression lane for todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY (AUTHORED 2026-11-29, NEVER FLOWN): on gloops-airshow plus the future-recording-map preset (one non-looped recording opening 600 s after the save's clock, a KSC ascent then a Kerbin orbit), booted into the Tracking Station, the polyline renderer draws no part of the recording while the clock is before its start (the per-recording skip line, no render run) and draws its run once the ghost is on its ascent."
+description = "Regression lane for todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY (LIVE-PROVEN 2026-11-29): on gloops-airshow plus the future-recording-map preset (one non-looped recording opening 600 s after the save's clock, a KSC ascent then a Kerbin orbit), booted into the Tracking Station, the polyline renderer draws no part of the recording while the clock is before its start (the per-recording skip line, no render run) and draws its run once the ghost is on its ascent."
 instanceProfile = "stock-minimal"
-tags = ["FRM-1", "map-render", "tracking-station", "injected-recordings", "regression", "pending-flight"]
+tags = ["FRM-1", "map-render", "tracking-station", "injected-recordings", "regression", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
