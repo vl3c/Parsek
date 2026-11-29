@@ -23,6 +23,13 @@ namespace Parsek
         /// <summary>The experiment id when the holder is a science experiment module; else null.</summary>
         internal string ExperimentId;
         internal List<string> Subjects = new List<string>();
+
+        internal ScienceHolderState CloneState()
+        {
+            var c = (ScienceHolderState)MemberwiseClone();
+            c.Subjects = Subjects != null ? new List<string>(Subjects) : new List<string>();
+            return c;
+        }
     }
 
     /// <summary>A science lab and the subject ids it has processed (<c>ModuleScienceLab.ExperimentData</c>).</summary>
@@ -35,6 +42,13 @@ namespace Parsek
         internal string VesselName;
         internal string RecordingId;
         internal List<string> Processed = new List<string>();
+
+        internal ScienceLabState CloneState()
+        {
+            var c = (ScienceLabState)MemberwiseClone();
+            c.Processed = Processed != null ? new List<string>(Processed) : new List<string>();
+            return c;
+        }
     }
 
     /// <summary>A data transmitter: whether it is sending and the subject ids waiting in its queue.</summary>
@@ -82,6 +96,29 @@ namespace Parsek
         internal List<string> SentSubjects = new List<string>();
     }
 
+    internal enum ScienceUnsettledKind
+    {
+        Holder = 0,
+        Lab = 1
+    }
+
+    /// <summary>
+    /// A gain a diff carried to the next one: a holder (or lab) gained a subject that another
+    /// holder which held it before still keeps.
+    /// </summary>
+    internal sealed class ScienceUnsettled
+    {
+        internal ScienceUnsettledKind Kind;
+        /// <summary>The holder key (<see cref="ScienceHoldings.HolderKey"/>) or the lab's flightID.</summary>
+        internal long Key;
+        internal string Subject;
+        /// <summary>The UT of the check that first saw the gain; its record carries it.</summary>
+        internal double FirstUT;
+        /// <summary>Diffs it was carried so far.</summary>
+        internal int Checks;
+        internal bool FromNewHolder;
+    }
+
     /// <summary>A subject that left into a transmitter and may still come back if the send aborts.</summary>
     internal sealed class SciencePendingSend
     {
@@ -107,6 +144,12 @@ namespace Parsek
         internal int WithinVessel;
         /// <summary>Holders with data a split carried onto a vessel the tree does not record (no record).</summary>
         internal int SplitUnrecorded;
+        /// <summary>Gains carried to the next diff (the old holder still keeps the subject).</summary>
+        internal int Unsettled;
+        /// <summary>Carried gains classified as they stand after MaxUnsettledChecks diffs.</summary>
+        internal int UnsettledTimeouts;
+        /// <summary>Carried gains of a holder that had just appeared, dropped at the timeout.</summary>
+        internal int NewHolderTimeouts;
 
         internal int MoveCount => Moved + Transmitted + Processed + Lost + Discarded + Returned + Appeared + RunsInto
                                   + WentWithPart;
@@ -127,7 +170,9 @@ namespace Parsek
     /// part event (#2889) is its row. Arrivals pair with a departure of their own vessel
     /// first, so only a net change between vessels is a move. A holder present in only one
     /// snapshot is a vessel loading or unloading, never a record by itself; its data still
-    /// pairs (a kerbal boarding). No Unity or KSP calls.
+    /// pairs (a kerbal boarding). A gain whose subject another holder that held it before
+    /// still keeps (stock dumps a rerunnable experiment's data only after its reset coroutine)
+    /// is carried to the next diff until that holder lets go. No Unity or KSP calls.
     /// </summary>
     internal static class ScienceHoldings
     {
@@ -172,24 +217,44 @@ namespace Parsek
         {
             internal ScienceHolderState Holder;
             internal string Subject;
+            /// <summary>An arrival's moment: the check that first saw it (earlier than this
+            /// one when it was carried as unsettled).</summary>
+            internal double UT;
+            /// <summary>An arrival first seen on a holder that had just appeared (carried).</summary>
+            internal bool FromNewHolder;
+            internal int CarriedChecks;
             internal bool Died;
             internal bool Vanished;
             internal bool Paired;
         }
 
         /// <summary>
+        /// How many diffs an unsettled gain is carried before it is classified as it stands.
+        /// Stock dumps a rerunnable experiment's data only after its reset coroutine (and its
+        /// retract animation) ran, so the destination holds the subject a few checks before
+        /// the source lets go.
+        /// </summary>
+        internal const int MaxUnsettledChecks = 15;
+
+        /// <summary>
         /// Diffs <paramref name="prev"/> into <paramref name="cur"/> at <paramref name="ut"/>.
         /// <paramref name="pending"/> (the subjects sent and not yet settled) is read and
         /// updated; matched runs are removed from <paramref name="events"/>.
+        /// <paramref name="unsettled"/> holds the gains an earlier diff carried and is replaced
+        /// by the gains this one carries: a gain whose subject is still held by another holder
+        /// that held it before (stock's late dump) waits for that holder to let go. The caller
+        /// diffs the next snapshot against <see cref="WithoutUnsettled"/> of this one.
         /// </summary>
         internal static ScienceHoldingsDiffResult Diff(
             ScienceHoldingsSnapshot prev, ScienceHoldingsSnapshot cur, ScienceHoldingsEvents events,
-            List<SciencePendingSend> pending, double ut)
+            List<SciencePendingSend> pending, double ut, List<ScienceUnsettled> unsettled = null)
         {
             var result = new ScienceHoldingsDiffResult();
             if (prev == null || cur == null)
                 return result;
             events = events ?? new ScienceHoldingsEvents();
+            var carried = unsettled != null ? new List<ScienceUnsettled>(unsettled) : new List<ScienceUnsettled>();
+            var next = new List<ScienceUnsettled>();
 
             var prevByKey = Index(prev.Holders);
             var curByKey = Index(cur.Holders);
@@ -202,7 +267,14 @@ namespace Parsek
                     foreach (string s in MultisetMinus(kv.Value.Subjects, now.Subjects))
                         lost.Add(new HeldSubject { Holder = now, Subject = s });
                     foreach (string s in MultisetMinus(now.Subjects, kv.Value.Subjects))
-                        gained.Add(new HeldSubject { Holder = now, Subject = s });
+                    {
+                        ScienceUnsettled c = TakeCarried(carried, ScienceUnsettledKind.Holder, kv.Key, s);
+                        gained.Add(new HeldSubject
+                        {
+                            Holder = now, Subject = s, UT = c?.FirstUT ?? ut,
+                            FromNewHolder = c != null && c.FromNewHolder, CarriedChecks = c?.Checks ?? 0
+                        });
+                    }
                     continue;
                 }
                 bool died = events.DiedFlightIds.Contains(kv.Value.FlightId);
@@ -248,8 +320,23 @@ namespace Parsek
                 int from = TakeLost(lost, arrival.Subject, arrival.Holder.VesselPid, false);
                 if (from < 0) continue;
                 done[g] = true;
-                WriteMoved(result, lost[from].Holder, arrival.Holder, arrival.Subject, ut);
+                WriteMoved(result, lost[from].Holder, arrival.Holder, arrival.Subject, arrival.UT);
                 result.Moved++;
+            }
+
+            // 3b. Still held by a holder that held it before (stock's late dump: Take Data,
+            //     Collect All, a sweep): carried until that holder lets go.
+            for (int g = 0; g < gained.Count; g++)
+            {
+                if (done[g]) continue;
+                HeldSubject arrival = gained[g];
+                if (!StillHeldElsewhere(prevByKey, curByKey, HolderKey(arrival.Holder.FlightId, arrival.Holder.ModuleIndex),
+                        arrival.Subject))
+                    continue;
+                if (Carry(result, next, ScienceUnsettledKind.Holder,
+                        HolderKey(arrival.Holder.FlightId, arrival.Holder.ModuleIndex), arrival.Subject, arrival.UT,
+                        arrival.CarriedChecks, arrival.FromNewHolder))
+                    done[g] = true;
             }
 
             // 4. From nowhere this check saw.
@@ -257,11 +344,18 @@ namespace Parsek
             {
                 if (done[g]) continue;
                 HeldSubject arrival = gained[g];
+                // A loading holder's data that waited out the carry: still no record.
+                if (arrival.FromNewHolder)
+                {
+                    result.NewHolderTimeouts++;
+                    continue;
+                }
+                double at = arrival.UT;
                 string transmitter = ReturnedFrom(pending, prevQueued, prev.Transmitters, arrival);
                 if (transmitter != null)
                 {
                     WriteOne(result, arrival.Holder, ScienceDataMoveSide.Arrived,
-                        ScienceDataMoveCause.ReturnedFromTransmitter, arrival.Subject, ut,
+                        ScienceDataMoveCause.ReturnedFromTransmitter, arrival.Subject, at,
                         transmitter.Length > 0 ? transmitter : null, null, null, null);
                     result.Returned++;
                     continue;
@@ -273,19 +367,26 @@ namespace Parsek
                 if (experiment != null)
                 {
                     WriteOne(result, arrival.Holder, ScienceDataMoveSide.Arrived,
-                        ScienceDataMoveCause.RunIntoHolder, arrival.Subject, ut,
-                        experiment.PartName, null, null, null);
+                        ScienceDataMoveCause.RunIntoHolder, arrival.Subject, at,
+                        experiment.PartName, null, null, null, experiment.PartPersistentId);
                     result.RunsInto++;
                     continue;
                 }
                 WriteOne(result, arrival.Holder, ScienceDataMoveSide.Arrived,
-                    ScienceDataMoveCause.Appeared, arrival.Subject, ut, null, null, null, null);
+                    ScienceDataMoveCause.Appeared, arrival.Subject, at, null, null, null, null);
                 result.Appeared++;
             }
 
             // 5. A departure whose subject sits in a holder that only now appeared (a kerbal
             //    out on EVA taking it in the same check): a move to that holder.
-            PairWithNewHolders(result, lost, prevByKey, cur.Holders, ut);
+            List<KeyValuePair<ScienceHolderState, string>> freshLeft =
+                PairWithNewHolders(result, lost, prevByKey, cur.Holders, ut);
+            foreach (KeyValuePair<ScienceHolderState, string> f in freshLeft)
+            {
+                long key = HolderKey(f.Key.FlightId, f.Key.ModuleIndex);
+                if (StillHeldElsewhere(prevByKey, curByKey, key, f.Value))
+                    Carry(result, next, ScienceUnsettledKind.Holder, key, f.Value, ut, 0, true);
+            }
 
             // 6. A holder with data that a split carried onto a new vessel.
             WriteSplitCarries(result, prevByKey, curByKey, prev.VesselPids, ut);
@@ -302,8 +403,110 @@ namespace Parsek
                 ClassifyLeft(result, gone, cur, events, labGains, pending, ut);
             }
 
+            // A lab gain whose subject the experiment still holds (stock's late dump after
+            // sendDataToLab): carried until the experiment lets go.
+            foreach (KeyValuePair<ScienceLabState, string> gain in labGains)
+            {
+                ScienceUnsettled c = TakeCarried(carried, ScienceUnsettledKind.Lab, gain.Key.FlightId, gain.Value);
+                if (StillHeldAnywhere(prevByKey, curByKey, gain.Value))
+                    Carry(result, next, ScienceUnsettledKind.Lab, gain.Key.FlightId, gain.Value,
+                        c?.FirstUT ?? ut, c?.Checks ?? 0, false);
+            }
+
             PrunePending(pending, cur.Transmitters);
+            if (unsettled != null)
+            {
+                unsettled.Clear();
+                unsettled.AddRange(next);
+            }
             return result;
+        }
+
+        // Records a carried gain; false (not carried) once it waited MaxUnsettledChecks diffs.
+        private static bool Carry(ScienceHoldingsDiffResult result, List<ScienceUnsettled> next,
+            ScienceUnsettledKind kind, long key, string subject, double firstUT, int checks, bool fromNewHolder)
+        {
+            if (checks + 1 >= MaxUnsettledChecks)
+            {
+                result.UnsettledTimeouts++;
+                return false;
+            }
+            next.Add(new ScienceUnsettled
+            {
+                Kind = kind, Key = key, Subject = subject, FirstUT = firstUT, Checks = checks + 1,
+                FromNewHolder = fromNewHolder
+            });
+            result.Unsettled++;
+            return true;
+        }
+
+        private static ScienceUnsettled TakeCarried(List<ScienceUnsettled> carried, ScienceUnsettledKind kind,
+            long key, string subject)
+        {
+            for (int i = 0; i < carried.Count; i++)
+            {
+                ScienceUnsettled c = carried[i];
+                if (c.Kind == kind && c.Key == key && string.Equals(c.Subject, subject, StringComparison.Ordinal))
+                {
+                    carried.RemoveAt(i);
+                    return c;
+                }
+            }
+            return null;
+        }
+
+        // Another holder than `key` held the subject in the earlier snapshot and still does.
+        private static bool StillHeldElsewhere(Dictionary<long, ScienceHolderState> prevByKey,
+            Dictionary<long, ScienceHolderState> curByKey, long key, string subject)
+        {
+            foreach (KeyValuePair<long, ScienceHolderState> kv in curByKey)
+            {
+                if (kv.Key == key || kv.Value.Subjects == null || !kv.Value.Subjects.Contains(subject)) continue;
+                if (prevByKey.TryGetValue(kv.Key, out ScienceHolderState was)
+                    && was.Subjects != null && was.Subjects.Contains(subject))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool StillHeldAnywhere(Dictionary<long, ScienceHolderState> prevByKey,
+            Dictionary<long, ScienceHolderState> curByKey, string subject)
+            => StillHeldElsewhere(prevByKey, curByKey, long.MinValue, subject);
+
+        /// <summary>
+        /// A copy of <paramref name="snapshot"/> without the carried gains: the snapshot the
+        /// next diff starts from, so a carried gain shows again as a gain once the holder that
+        /// still kept the subject lets go. Pure.
+        /// </summary>
+        internal static ScienceHoldingsSnapshot WithoutUnsettled(ScienceHoldingsSnapshot snapshot,
+            List<ScienceUnsettled> unsettled)
+        {
+            if (snapshot == null || unsettled == null || unsettled.Count == 0) return snapshot;
+            var copy = new ScienceHoldingsSnapshot
+            {
+                Transmitters = snapshot.Transmitters,
+                VesselPids = new HashSet<uint>(snapshot.VesselPids ?? new HashSet<uint>()),
+            };
+            foreach (ScienceHolderState h in snapshot.Holders)
+            {
+                if (h == null) continue;
+                ScienceHolderState c = h.CloneState();
+                long key = HolderKey(h.FlightId, h.ModuleIndex);
+                foreach (ScienceUnsettled u in unsettled)
+                    if (u.Kind == ScienceUnsettledKind.Holder && u.Key == key)
+                        c.Subjects.Remove(u.Subject);
+                copy.Holders.Add(c);
+            }
+            foreach (ScienceLabState l in snapshot.Labs)
+            {
+                if (l == null) continue;
+                ScienceLabState c = l.CloneState();
+                foreach (ScienceUnsettled u in unsettled)
+                    if (u.Kind == ScienceUnsettledKind.Lab && u.Key == l.FlightId)
+                        c.Processed.Remove(u.Subject);
+                copy.Labs.Add(c);
+            }
+            return copy;
         }
 
         // Strongest evidence first: the part died, a transmitter queues it, a lab took it,
@@ -332,7 +535,7 @@ namespace Parsek
             {
                 WriteOne(result, h, ScienceDataMoveSide.Left, ScienceDataMoveCause.ProcessedInLab,
                     gone.Subject, ut, lab.PartName, null,
-                    lab.VesselPid != h.VesselPid ? lab.VesselName : null, lab.RecordingId);
+                    lab.VesselPid != h.VesselPid ? lab.VesselName : null, lab.RecordingId, lab.PartPersistentId);
                 result.Processed++;
                 return;
             }
@@ -342,7 +545,7 @@ namespace Parsek
                 WriteOne(result, h, ScienceDataMoveSide.Left, ScienceDataMoveCause.Discarded,
                     gone.Subject, ut, copy.PartName, copy.KerbalName,
                     copy.VesselPid != h.VesselPid && copy.KerbalName == null ? copy.VesselName : null,
-                    copy.RecordingId);
+                    copy.RecordingId, copy.PartPersistentId);
                 result.Discarded++;
                 result.Duplicates++;
                 return;
@@ -363,7 +566,8 @@ namespace Parsek
         {
             WriteOne(result, h, ScienceDataMoveSide.Left, ScienceDataMoveCause.Transmitted,
                 subject, ut, tx?.PartName, null,
-                tx != null && tx.VesselPid != h.VesselPid ? tx.VesselName : null, tx?.RecordingId);
+                tx != null && tx.VesselPid != h.VesselPid ? tx.VesselName : null, tx?.RecordingId,
+                tx?.PartPersistentId ?? 0u);
             if (pending != null)
                 pending.Add(new SciencePendingSend
                 {
@@ -534,16 +738,18 @@ namespace Parsek
             return -1;
         }
 
-        private static void PairWithNewHolders(ScienceHoldingsDiffResult result, List<HeldSubject> lost,
+        // Returns the new holders' subjects that paired with no departure.
+        private static List<KeyValuePair<ScienceHolderState, string>> PairWithNewHolders(
+            ScienceHoldingsDiffResult result, List<HeldSubject> lost,
             Dictionary<long, ScienceHolderState> prevByKey, List<ScienceHolderState> curHolders, double ut)
         {
-            if (curHolders == null) return;
+            if (curHolders == null) return new List<KeyValuePair<ScienceHolderState, string>>();
             var fresh = new List<KeyValuePair<ScienceHolderState, string>>();
             foreach (ScienceHolderState h in curHolders)
                 if (h?.Subjects != null && !prevByKey.ContainsKey(HolderKey(h.FlightId, h.ModuleIndex)))
                     foreach (string sub in h.Subjects)
                         fresh.Add(new KeyValuePair<ScienceHolderState, string>(h, sub));
-            if (fresh.Count == 0) return;
+            if (fresh.Count == 0) return fresh;
             for (int i = 0; i < lost.Count; i++)
             {
                 HeldSubject gone = lost[i];
@@ -569,6 +775,7 @@ namespace Parsek
                 WriteMoved(result, gone.Holder, to, gone.Subject, ut);
                 result.Moved++;
             }
+            return fresh;
         }
 
         // A holder in both snapshots whose part a split carried onto a vessel the earlier
@@ -716,7 +923,7 @@ namespace Parsek
                     RecordingId = from.RecordingId,
                     Move = Make(from, ScienceDataMoveSide.Left, ScienceDataMoveCause.Moved, subject, ut,
                         to.PartName, to.KerbalName, sameVessel || to.KerbalName != null ? null : to.VesselName,
-                        to.RecordingId)
+                        to.RecordingId, to.PartPersistentId)
                 });
             else
                 result.SkippedSides++;
@@ -726,7 +933,7 @@ namespace Parsek
                     RecordingId = to.RecordingId,
                     Move = Make(to, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.Moved, subject, ut,
                         from.PartName, from.KerbalName, sameVessel || from.KerbalName != null ? null : from.VesselName,
-                        from.RecordingId)
+                        from.RecordingId, from.PartPersistentId)
                 });
             else
                 result.SkippedSides++;
@@ -734,7 +941,7 @@ namespace Parsek
 
         private static void WriteOne(ScienceHoldingsDiffResult result, ScienceHolderState h,
             ScienceDataMoveSide side, ScienceDataMoveCause cause, string subject, double ut,
-            string otherPart, string otherKerbal, string otherVessel, string otherRec)
+            string otherPart, string otherKerbal, string otherVessel, string otherRec, uint otherPid = 0)
         {
             if (h.RecordingId == null)
             {
@@ -744,13 +951,13 @@ namespace Parsek
             result.Writes.Add(new ScienceDataMoveWrite
             {
                 RecordingId = h.RecordingId,
-                Move = Make(h, side, cause, subject, ut, otherPart, otherKerbal, otherVessel, otherRec)
+                Move = Make(h, side, cause, subject, ut, otherPart, otherKerbal, otherVessel, otherRec, otherPid)
             });
         }
 
         private static ScienceDataMove Make(ScienceHolderState h, ScienceDataMoveSide side,
             ScienceDataMoveCause cause, string subject, double ut,
-            string otherPart, string otherKerbal, string otherVessel, string otherRec)
+            string otherPart, string otherKerbal, string otherVessel, string otherRec, uint otherPid = 0)
         {
             return new ScienceDataMove
             {
@@ -766,6 +973,7 @@ namespace Parsek
                 CounterpartKerbal = otherKerbal,
                 CounterpartVesselName = otherVessel,
                 CounterpartRecordingId = otherRec,
+                CounterpartPartPersistentId = otherPid,
             };
         }
     }

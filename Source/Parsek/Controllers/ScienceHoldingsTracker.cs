@@ -44,6 +44,7 @@ namespace Parsek
         private int requestFrame = -1;
         private float postponedSince = -1f;
         private readonly List<SciencePendingSend> pending = new List<SciencePendingSend>();
+        private readonly List<ScienceUnsettled> unsettled = new List<ScienceUnsettled>();
         private readonly Dictionary<uint, float> died = new Dictionary<uint, float>();
         private readonly List<KeyValuePair<KeyValuePair<uint, string>, float>> runs =
             new List<KeyValuePair<KeyValuePair<uint, string>, float>>();
@@ -152,10 +153,11 @@ namespace Parsek
                 "Holdings diff: holders={0} moves={1} written={2} moved={3} transmitted={4} lab={5} " +
                 "lost={6} discarded={7} duplicates={8} returned={9} runInto={10} appeared={11} runs={12} " +
                 "wentWith={13} withinVessel={14} splitUnrecorded={15} skippedSides={16} vanishedHolders={17} " +
-                "vanishedUnpaired={18} newHolders={19}",
+                "vanishedUnpaired={18} newHolders={19} unsettled={20} unsettledTimeouts={21} newHolderTimeouts={22}",
                 holders, r.MoveCount, written, r.Moved, r.Transmitted, r.Processed, r.Lost, r.Discarded,
                 r.Duplicates, r.Returned, r.RunsInto, r.Appeared, r.Runs, r.WentWithPart, r.WithinVessel,
-                r.SplitUnrecorded, r.SkippedSides, r.VanishedHolders, r.VanishedUnpaired, r.NewHolders);
+                r.SplitUnrecorded, r.SkippedSides, r.VanishedHolders, r.VanishedUnpaired, r.NewHolders,
+                r.Unsettled, r.UnsettledTimeouts, r.NewHolderTimeouts);
         }
 
         /// <summary>Writes each move onto its tree recording; returns how many were written.</summary>
@@ -273,8 +275,25 @@ namespace Parsek
         // The tick
         // ------------------------------------------------------------------
 
-        /// <summary>Called once per flight Update by the recorder session.</summary>
+        /// <summary>
+        /// Called once per flight Update. Never throws: a mod's container that throws from
+        /// GetScienceCount / GetData must not skip the rest of the flight Update (input,
+        /// playback); the failure is logged rate-limited and the check is dropped.
+        /// </summary>
         internal void Tick(RecordingTree tree, FlightRecorder recorder, float now, int frame)
+        {
+            try
+            {
+                TickCore(tree, recorder, now, frame);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "tick-failed:" + ex.GetType().Name,
+                    "Science data check failed and was skipped: " + ex.GetType().Name + ": " + ex.Message, 30.0);
+            }
+        }
+
+        private void TickCore(RecordingTree tree, FlightRecorder recorder, float now, int frame)
         {
             if (tree == null)
             {
@@ -294,10 +313,17 @@ namespace Parsek
 
             bool recording = recorder != null && recorder.IsRecording;
             uint recordedPid = recorder != null ? recorder.RecordingVesselId : 0u;
-            if (last != null)
+            // A carried gain re-diffs every check (until its holder lets go or it times out),
+            // even when nothing changed.
+            bool forced = unsettled.Count > 0;
+            if (last != null && !forced)
             {
                 ReadHoldings(tree, recording, recordedPid, false, out long quick);
-                if (quick == lastSignature) return;
+                if (quick == lastSignature)
+                {
+                    postponedSince = -1f;
+                    return;
+                }
             }
             ScienceHoldingsSnapshot cur = ReadHoldings(tree, recording, recordedPid, true, out long signature);
             if (last == null)
@@ -308,7 +334,11 @@ namespace Parsek
                     $"labs={cur.Labs.Count} transmitters={cur.Transmitters.Count}");
                 return;
             }
-            if (signature == lastSignature) return;
+            if (signature == lastSignature && !forced)
+            {
+                postponedSince = -1f;
+                return;
+            }
 
             if (HasUnboundTreeHolder(last, cur, tree.RecordedVesselPids)
                 && (postponedSince < 0f || now - postponedSince < MaxPostponeSeconds))
@@ -328,11 +358,12 @@ namespace Parsek
         {
             diffs++;
             ScienceHoldingsEvents events = BuildEvents();
-            ScienceHoldingsDiffResult result = ScienceHoldings.Diff(last, cur, events, pending, ReadUTCore());
+            ScienceHoldingsDiffResult result = ScienceHoldings.Diff(last, cur, events, pending, ReadUTCore(),
+                unsettled);
             ConsumeRuns(events);
             int written = ApplyWrites(tree, result);
             ParsekLog.Verbose(Tag, FormatDiffSummary(result, cur.Holders.Count, written));
-            last = cur;
+            last = ScienceHoldings.WithoutUnsettled(cur, unsettled);
             lastSignature = signature;
         }
 
@@ -342,6 +373,7 @@ namespace Parsek
             last = null;
             lastSignature = 0;
             pending.Clear();
+            unsettled.Clear();
             postponedSince = -1f;
             capWarned.Clear();
         }

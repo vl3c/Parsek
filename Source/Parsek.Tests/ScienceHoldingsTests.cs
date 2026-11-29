@@ -104,6 +104,167 @@ namespace Parsek.Tests
         private static ScienceDataMove Only(ScienceHoldingsDiffResult r, string rec)
             => Assert.Single(r.Writes.Where(w => w.RecordingId == rec)).Move;
 
+        /// <summary>The tracker's loop over a run of checks: each diff starts from the last
+        /// snapshot without the gains it carried. Returns every diff's result.</summary>
+        private static List<ScienceHoldingsDiffResult> Run(params ScienceHoldingsSnapshot[] checks)
+        {
+            var unsettled = new List<ScienceUnsettled>();
+            var pending = new List<SciencePendingSend>();
+            var results = new List<ScienceHoldingsDiffResult>();
+            ScienceHoldingsSnapshot last = checks[0];
+            for (int i = 1; i < checks.Length; i++)
+            {
+                results.Add(ScienceHoldings.Diff(last, checks[i], null, pending, 100 + i, unsettled));
+                last = ScienceHoldings.WithoutUnsettled(checks[i], unsettled);
+            }
+            return results;
+        }
+
+        private static List<ScienceDataMoveWrite> AllWrites(List<ScienceHoldingsDiffResult> results)
+            => results.SelectMany(r => r.Writes).ToList();
+
+        // --- Stock's late dump (ModuleScienceExperiment.resetExperiment yields before dumpData) ---
+
+        [Fact]
+        public void LateDump_EvaTake_IsOneMoveOnceTheExperimentLetsGo()
+        {
+            List<ScienceHoldingsDiffResult> r = Run(
+                Snap(Thermo(Temp), Jeb()),
+                Snap(Thermo(Temp), Jeb(Temp)),
+                Snap(Thermo(), Jeb(Temp)));
+
+            Assert.Empty(r[0].Writes);
+            Assert.Equal(1, r[0].Unsettled);
+            Assert.Equal(1, r[1].Moved);
+            Assert.Equal(0, r[1].Discarded);
+            Assert.Equal(0, r[1].Appeared);
+            List<ScienceDataMoveWrite> writes = AllWrites(r);
+            Assert.Equal(2, writes.Count);
+            ScienceDataMove left = writes.Single(w => w.RecordingId == ShipRec).Move;
+            Assert.Equal(ScienceDataMoveCause.Moved, left.Cause);
+            Assert.Equal("Jebediah Kerman", left.CounterpartKerbal);
+            Assert.Equal(1050u, left.CounterpartPartPersistentId);
+            Assert.Equal(1020u, writes.Single(w => w.RecordingId == EvaRec).Move.CounterpartPartPersistentId);
+            // The move keeps the moment the kerbal first held the data.
+            Assert.All(writes, w => Assert.Equal(101, w.Move.UT));
+        }
+
+        [Fact]
+        public void LateDump_SweepIntoThePod_WritesNothing()
+        {
+            List<ScienceHoldingsDiffResult> r = Run(
+                Snap(Pod(), Thermo(Temp), Baro_(Baro)),
+                Snap(Pod(Temp, Baro), Thermo(Temp), Baro_(Baro)),
+                Snap(Pod(Temp, Baro), Thermo(), Baro_()));
+
+            Assert.Empty(AllWrites(r));
+            Assert.Equal(2, r[0].Unsettled);
+            Assert.Equal(0, r[0].RunsInto);
+            Assert.Equal(2, r[1].WithinVessel);
+            Assert.Equal(0, r[1].Discarded);
+        }
+
+        [Fact]
+        public void LateDump_LabProcessing_IsProcessedInThatLab()
+        {
+            List<ScienceHoldingsDiffResult> r = Run(
+                Snap(MatBay(Bay), Lab()),
+                Snap(MatBay(Bay), Lab(Bay)),
+                Snap(MatBay(), Lab(Bay)));
+
+            Assert.Equal(1, r[0].Unsettled);
+            ScienceDataMove m = Assert.Single(AllWrites(r)).Move;
+            Assert.Equal(ScienceDataMoveCause.ProcessedInLab, m.Cause);
+            Assert.Equal("science.module", m.PartName);
+            Assert.Equal("Large.Crewed.Lab", m.CounterpartPartName);
+            Assert.Equal(1070u, m.CounterpartPartPersistentId);
+        }
+
+        [Fact]
+        public void LateDump_AcrossSeveralChecks_StillOneMoveAtTheFirstMoment()
+        {
+            // The magnetometer's retract animation: the experiment keeps the data for seconds.
+            var checks = new List<ScienceHoldingsSnapshot> { Snap(Thermo(Temp), Jeb()) };
+            for (int i = 0; i < 6; i++) checks.Add(Snap(Thermo(Temp), Jeb(Temp)));
+            checks.Add(Snap(Thermo(), Jeb(Temp)));
+            List<ScienceHoldingsDiffResult> r = Run(checks.ToArray());
+
+            Assert.All(r.Take(6), x => Assert.Equal(1, x.Unsettled));
+            Assert.Equal(1, r[6].Moved);
+            Assert.Equal(2, AllWrites(r).Count);
+            Assert.All(AllWrites(r), w => Assert.Equal(101, w.Move.UT));
+        }
+
+        [Fact]
+        public void LateDump_IntoAKerbalWhoJustAppeared_IsAMove()
+        {
+            List<ScienceHoldingsDiffResult> r = Run(
+                Snap(Thermo(Temp)),
+                Snap(Thermo(Temp), Jeb(Temp)),
+                Snap(Thermo(), Jeb(Temp)));
+
+            Assert.Equal(1, r[0].Unsettled);
+            Assert.Equal(1, r[1].Moved);
+            Assert.Equal(2, AllWrites(r).Count);
+        }
+
+        [Fact]
+        public void AGainTheOldHolderNeverLetsGo_IsClassifiedAtTheTimeout()
+        {
+            var checks = new List<ScienceHoldingsSnapshot> { Snap(Pod(), Thermo(Temp)) };
+            for (int i = 0; i < ScienceHoldings.MaxUnsettledChecks; i++) checks.Add(Snap(Pod(Temp), Thermo(Temp)));
+            List<ScienceHoldingsDiffResult> r = Run(checks.ToArray());
+
+            ScienceDataMove m = Assert.Single(AllWrites(r)).Move;
+            Assert.Equal(ScienceDataMoveCause.RunIntoHolder, m.Cause);
+            Assert.Equal(101, m.UT);
+            Assert.Equal(1, r.Sum(x => x.UnsettledTimeouts));
+        }
+
+        [Fact]
+        public void ALoadingHolderWithACopy_IsNeverARecord()
+        {
+            // A vessel loads holding a subject another vessel's holder also keeps.
+            ScienceHolderState otherBox = H(80, "restock-sciencebox-stack-1", vessel: OtherPid, rec: OtherRec,
+                subjects: new[] { Goo });
+            var checks = new List<ScienceHoldingsSnapshot> { Snap(GooPod(Goo)) };
+            for (int i = 0; i < ScienceHoldings.MaxUnsettledChecks + 1; i++) checks.Add(Snap(GooPod(Goo), otherBox));
+            List<ScienceHoldingsDiffResult> r = Run(checks.ToArray());
+
+            Assert.Empty(AllWrites(r));
+            Assert.Equal(1, r.Sum(x => x.NewHolderTimeouts));
+        }
+
+        [Fact]
+        public void WithoutUnsettled_RemovesTheCarriedGainsFromACopy()
+        {
+            ScienceHoldingsSnapshot snap = Snap(Pod(Temp, Crew), Lab(Bay));
+            var unsettled = new List<ScienceUnsettled>
+            {
+                new ScienceUnsettled { Kind = ScienceUnsettledKind.Holder, Key = ScienceHoldings.HolderKey(10, 3), Subject = Temp },
+                new ScienceUnsettled { Kind = ScienceUnsettledKind.Lab, Key = 70, Subject = Bay },
+            };
+            ScienceHoldingsSnapshot copy = ScienceHoldings.WithoutUnsettled(snap, unsettled);
+
+            Assert.Equal(new[] { Crew }, copy.Holders[0].Subjects);
+            Assert.Empty(copy.Labs[0].Processed);
+            Assert.Equal(new[] { Temp, Crew }, snap.Holders[0].Subjects);
+            Assert.Equal(new[] { Bay }, snap.Labs[0].Processed);
+            Assert.Same(snap, ScienceHoldings.WithoutUnsettled(snap, new List<ScienceUnsettled>()));
+        }
+
+        [Fact]
+        public void Tick_AThrowingReadNeverEscapes_AndWarnsRateLimited()
+        {
+            // Headless, the loaded-vessel read throws like a mod's broken container would.
+            var tracker = new ScienceHoldingsTracker();
+            RecordingTree tree = TrackerTree();
+            tracker.Tick(tree, null, 5f, 1);
+            tracker.Tick(tree, null, 7f, 2);
+            Assert.Single(logLines, l => l.Contains("[ScienceData]") && l.Contains("[WARN]")
+                                         && l.Contains("Science data check failed and was skipped"));
+        }
+
         // --- Moves between holders ---
 
         [Fact]
@@ -687,7 +848,7 @@ namespace Parsek.Tests
                 Assert.Equal("Holdings diff: holders=3 moves=1 written=3 moved=0 transmitted=0 lab=0 lost=0 " +
                              "discarded=1 duplicates=1 returned=0 runInto=0 appeared=0 runs=0 wentWith=0 " +
                              "withinVessel=1 splitUnrecorded=0 skippedSides=0 vanishedHolders=0 " +
-                             "vanishedUnpaired=0 newHolders=0", line);
+                             "vanishedUnpaired=0 newHolders=0 unsettled=0 unsettledTimeouts=0 newHolderTimeouts=0", line);
             }
             finally
             {

@@ -50,10 +50,26 @@ namespace Parsek
         internal string CounterpartVesselName;
         /// <summary>The recording of the counterpart's vessel when the tree records it; else null.</summary>
         internal string CounterpartRecordingId;
+        /// <summary>The counterpart holder part's persistentId (a move's other end); 0 when none.
+        /// Stable across the optimizer's splits and merges, which re-key recording ids.</summary>
+        internal uint CounterpartPartPersistentId;
+
+        /// <summary>
+        /// A MOVE node this build cannot read (a side or cause a later build added, or a
+        /// malformed node), held verbatim and written back unchanged (save-format policy:
+        /// newer data is never wiped). Nothing else in the move is meaningful then, except
+        /// <see cref="UT"/> when the node's ut parsed (else negative infinity, so splits keep
+        /// it on the first half and trims keep it). The Log and every reader skip it.
+        /// </summary>
+        internal ConfigNode Raw;
+
+        internal bool IsRaw => Raw != null;
 
         internal ScienceDataMove Clone()
         {
-            return (ScienceDataMove)MemberwiseClone();
+            var copy = (ScienceDataMove)MemberwiseClone();
+            if (Raw != null) copy.Raw = Raw.CreateCopy();
+            return copy;
         }
     }
 
@@ -165,7 +181,8 @@ namespace Parsek
             for (int i = 0; i < list.Count; i++)
             {
                 ScienceDataMove m = list[i];
-                if (m == null || m.UT <= endUT)
+                // A held unreadable node is written back verbatim, so its ut is not moved.
+                if (m == null || m.IsRaw || m.UT <= endUT)
                     continue;
                 ScienceDataMove copy = m.Clone();
                 copy.UT = endUT;

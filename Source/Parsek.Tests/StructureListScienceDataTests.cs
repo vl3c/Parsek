@@ -74,12 +74,13 @@ namespace Parsek.Tests
 
         private static ScienceDataMove M(double ut, ScienceDataMoveSide side, ScienceDataMoveCause cause,
             string subject, string part, string otherPart = null, string kerbal = null, string otherKerbal = null,
-            string otherVessel = null, string otherRec = null, uint pid = 100000)
+            string otherVessel = null, string otherRec = null, uint pid = 100000, uint otherPid = 0)
             => new ScienceDataMove
             {
                 UT = ut, Side = side, Cause = cause, SubjectId = subject, PartName = part, PartPersistentId = pid,
                 HolderKerbal = kerbal, CounterpartPartName = otherPart, CounterpartKerbal = otherKerbal,
                 CounterpartVesselName = otherVessel, CounterpartRecordingId = otherRec,
+                CounterpartPartPersistentId = otherPid,
             };
 
         private static RecordingTree Tree(params Recording[] recs)
@@ -158,13 +159,13 @@ namespace Parsek.Tests
             ship.ScienceDataMoves = new List<ScienceDataMove>
             {
                 M(250, ScienceDataMoveSide.Left, ScienceDataMoveCause.Moved, temp, "sensorThermometer",
-                    otherPart: "kerbalEVA", otherKerbal: "Jebediah Kerman", otherRec: "rec-eva"),
+                    otherPart: "kerbalEVA", otherKerbal: "Jebediah Kerman", otherRec: "rec-eva", pid: 200, otherPid: 300),
             };
             eva.ScienceDataMoves = new List<ScienceDataMove>
             {
                 M(250, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.Moved, temp, "kerbalEVA",
                     otherPart: "sensorThermometer", kerbal: "Jebediah Kerman", otherVessel: "Kerbal X",
-                    otherRec: "rec-ship"),
+                    otherRec: "rec-ship", pid: 300, otherPid: 200),
             };
 
             StructureStep row = Assert.Single(Science(Build(Tree(ship, eva))));
@@ -201,12 +202,13 @@ namespace Parsek.Tests
             eva.ScienceDataMoves = new List<ScienceDataMove>
             {
                 M(300, ScienceDataMoveSide.Left, ScienceDataMoveCause.Moved, crew, "kerbalEVA",
-                    otherPart: "mk1pod.v2", kerbal: "Jebediah Kerman", otherVessel: "Kerbal X", otherRec: "rec-ship"),
+                    otherPart: "mk1pod.v2", kerbal: "Jebediah Kerman", otherVessel: "Kerbal X", otherRec: "rec-ship",
+                    pid: 300, otherPid: 10),
             };
             ship.ScienceDataMoves = new List<ScienceDataMove>
             {
                 M(300, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.Moved, crew, "mk1pod.v2",
-                    otherPart: "kerbalEVA", otherKerbal: "Jebediah Kerman", otherRec: "rec-eva"),
+                    otherPart: "kerbalEVA", otherKerbal: "Jebediah Kerman", otherRec: "rec-eva", pid: 10, otherPid: 300),
             };
 
             StructureStep row = Assert.Single(Science(Build(Tree(ship, eva))));
@@ -313,7 +315,7 @@ namespace Parsek.Tests
                     "temperatureScan@KerbinInSpaceHigh", "mk1pod.v2", otherPart: "sensorThermometer"),
             };
             StructureStep row = Assert.Single(Science(Build(Tree(ship))));
-            Assert.Equal("Experiment: Temperature Scan (in space high)", row.Label);
+            Assert.Equal("Experiment: Temperature Scan, data in Mk1 Command Pod", row.Label);
             Assert.Equal("Experiment: Temperature Scan (in space high), data in Mk1 Command Pod", row.Tooltip);
         }
 
@@ -331,6 +333,130 @@ namespace Parsek.Tests
             StructureStep row = Assert.Single(Science(Build(Tree(ship))));
             Assert.Equal("Experiments: Crew Report, Temperature Scan (landed), data in Mk1 Command Pod", row.Tooltip);
             Assert.Equal("Experiments: Crew Report, Temperature Scan (landed)", row.Label);
+        }
+
+        [Fact]
+        public void ForSciencePassAfterASituationChange_IsOneExperimentsRowNamingTheHolder()
+        {
+            // Owner ruling 2026-11-29: every automatic run of one moment into one holder is one row.
+            Recording ship = Rec("rec-ship", 0, 500);
+            ship.ScienceDataMoves = new List<ScienceDataMove>
+            {
+                M(140, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.RunIntoHolder,
+                    "crewReport@KerbinInSpaceHigh", "mk1pod.v2", otherPart: "mk1pod.v2"),
+                M(140, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.RunIntoHolder,
+                    "temperatureScan@KerbinInSpaceHigh", "mk1pod.v2", otherPart: "sensorThermometer"),
+                M(140, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.RunIntoHolder,
+                    "barometerScan@KerbinInSpaceHigh", "mk1pod.v2", otherPart: "sensorBarometer"),
+                // Another holder at the same moment is its own row.
+                M(140, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.RunIntoHolder,
+                    "mysteryGoo@KerbinInSpaceHigh", "science.module", otherPart: "GooExperiment", pid: 555),
+            };
+
+            List<StructureStep> rows = Science(Build(Tree(ship)));
+
+            Assert.Equal(2, rows.Count);
+            StructureStep pod = rows.Single(r => r.SortPid == 100000);
+            Assert.Equal("Experiments: Atmospheric Pressure Scan, Crew Report, Temperature Scan " +
+                         "(in space high), data in Mk1 Command Pod", pod.Tooltip);
+            Assert.StartsWith("Experiments: Atmospheric Pressure Scan, Crew Report", pod.Label);
+            Assert.True(pod.Label.Length <= MissionStructureListBuilder.EventCellCharBudget);
+            StructureStep jr = rows.Single(r => r.SortPid == 555);
+            Assert.Equal("Experiment: Mystery Goo Observation (in space high), data in SC-9001 Science Jr.", jr.Tooltip);
+            Assert.Equal("Experiment: Mystery Goo Observation (in space high)", jr.Label);
+        }
+
+        [Fact]
+        public void RunLabel_NamesTheHolderWhenTheTitlesLeaveRoom()
+        {
+            var names = new List<string> { "Crew Report", "Temperature Scan" };
+            Assert.Equal("Experiments: Crew Report, Temperature Scan, data in Pod",
+                MissionStructureListBuilder.RunLabel("Experiments",
+                    "Experiments: Crew Report, Temperature Scan (in space high)", ", data in Pod", names, 2));
+            string longTail = ", data in Mk1 Command Pod";
+            Assert.Equal("Experiments: Crew Report, Temperature Scan (landed)",
+                MissionStructureListBuilder.RunLabel("Experiments",
+                    "Experiments: Crew Report, Temperature Scan (landed)", longTail, names, 2));
+            Assert.Equal("Experiments: 9 results",
+                MissionStructureListBuilder.RunLabel("Experiments", new string('x', 80), longTail,
+                    new List<string> { new string('y', 70) }, 9));
+        }
+
+        [Theory]
+        [InlineData("temperatureScan@MunInSpaceHigh", "Kerbin", "in space high over the Mun")]
+        [InlineData("temperatureScan@MunInSpaceHigh", "Mun orbit", "in space high")]
+        [InlineData("evaReport@MunSrfLandedMidlands", "Mun, Midlands", "landed at Midlands")]
+        [InlineData("evaReport@MunSrfLandedMidlands", "Kerbin, Shores", "landed at Midlands on the Mun")]
+        [InlineData("crewReport@MinmusFlyingLow", "-", "flying low over Minmus")]
+        [InlineData("crewReport@MinmusFlyingLow", null, "flying low")]
+        public void SubjectSituationText_AddsTheBodyTheLocationDoesNotName(string subject, string location,
+            string expected)
+            => Assert.Equal(expected, MissionStructureListBuilder.SubjectSituationText(subject, location));
+
+        [Theory]
+        [InlineData("Mun", "Mun", true)]
+        [InlineData("Mun, Midlands", "Mun", true)]
+        [InlineData("Mun orbit", "Mun", true)]
+        [InlineData("Munar", "Mun", false)]
+        [InlineData("Kerbin", "Mun", false)]
+        [InlineData(null, "Mun", false)]
+        public void LocationNamesBody_MatchesTheBodyAsAWord(string location, string body, bool expected)
+            => Assert.Equal(expected, MissionStructureListBuilder.LocationNamesBody(location, body));
+
+        [Fact]
+        public void ARowAwayFromTheSubjectsBody_NamesTheBody()
+        {
+            Recording ship = Rec("rec-ship", 0, 500);
+            ship.ScienceDataMoves = new List<ScienceDataMove>
+            {
+                M(100, ScienceDataMoveSide.Left, ScienceDataMoveCause.Discarded, "crewReport@MunInSpaceHigh", "mk1pod.v2"),
+            };
+            StructureStep row = Assert.Single(Science(Build(Tree(ship))));
+            Assert.Equal("Kerbin", row.Location);
+            Assert.Equal("Data discarded (Crew Report, in space high over the Mun) from Mk1 Command Pod",
+                row.Tooltip ?? row.Label);
+        }
+
+        [Fact]
+        public void AMoveALaterBuildWrote_ShowsNoRow()
+        {
+            Recording ship = Rec("rec-ship", 0, 500);
+            var future = new ConfigNode("MOVE");
+            future.AddValue("ut", "100");
+            future.AddValue("side", "Left");
+            future.AddValue("cause", "SomeFutureCause");
+            future.AddValue("subject", "crewReport@KerbinInSpaceHigh");
+            ship.ScienceDataMoves = new List<ScienceDataMove>
+            {
+                ScienceDataMoveCodec.HoldRaw(future),
+                M(120, ScienceDataMoveSide.Left, ScienceDataMoveCause.Discarded, "crewReport@KerbinInSpaceLow", "mk1pod.v2"),
+            };
+            StructureStep row = Assert.Single(Science(Build(Tree(ship))));
+            Assert.Equal(120, row.UT);
+        }
+
+        [Fact]
+        public void AMovesTwoEnds_StillShowOnceAfterTheOptimizerRekeyedTheRecordings()
+        {
+            // Both ends' counterpart recording ids name recordings a split or merge replaced.
+            const string crew = "crewReport@KerbinSrfLandedLaunchPad";
+            Recording ship = Rec("rec-ship-tail", 0, 500);
+            Recording eva = Rec("rec-eva-merged", 200, 300, "Jebediah Kerman", TerminalState.Boarded);
+            eva.ScienceDataMoves = new List<ScienceDataMove>
+            {
+                M(300, ScienceDataMoveSide.Left, ScienceDataMoveCause.Moved, crew, "kerbalEVA",
+                    otherPart: "mk1pod.v2", kerbal: "Jebediah Kerman", otherVessel: "Kerbal X",
+                    otherRec: "rec-ship-before-split", pid: 300, otherPid: 10),
+            };
+            ship.ScienceDataMoves = new List<ScienceDataMove>
+            {
+                M(300.2, ScienceDataMoveSide.Arrived, ScienceDataMoveCause.Moved, crew, "mk1pod.v2",
+                    otherPart: "kerbalEVA", otherKerbal: "Jebediah Kerman", otherRec: "rec-eva-before-merge",
+                    pid: 10, otherPid: 300),
+            };
+
+            StructureStep row = Assert.Single(Science(Build(Tree(ship, eva))));
+            Assert.Equal("rec-ship-tail", row.RecordingId);
         }
 
         [Fact]
@@ -421,6 +547,8 @@ namespace Parsek.Tests
         public void DataAboard_AKerbalOnEva_IsNamed()
         {
             Recording eva = Rec("rec-eva", 0, 700, "Valentina Kerman", TerminalState.Landed);
+            eva.StartBodyName = "Mun";
+            eva.TerminalOrbitBody = "Mun";
             eva.VesselSnapshot = SnapshotWith(("kerbalEVA", "Valentina Kerman", new[] { "evaReport@MunSrfLandedMidlands" }));
             StructureStep row = Assert.Single(Science(Build(Tree(eva))));
             Assert.Equal("Data aboard: Eva Report (Valentina Kerman)", row.Label);

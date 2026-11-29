@@ -32,6 +32,14 @@ namespace Parsek
         /// situation. Pure.
         /// </summary>
         internal static string SubjectSituationText(string subjectId)
+            => SubjectSituationText(subjectId, null);
+
+        /// <summary>
+        /// The situation text with the subject's body added when <paramref name="location"/>
+        /// (the row's Location column) does not already name it: "in space high over the Mun",
+        /// "landed at Midlands on the Mun". A null location adds no body. Pure.
+        /// </summary>
+        internal static string SubjectSituationText(string subjectId, string location)
         {
             if (string.IsNullOrEmpty(subjectId)) return null;
             int at = subjectId.IndexOf('@');
@@ -51,10 +59,28 @@ namespace Parsek
             }
             if (best < 0) return null;
             string biome = rest.Substring(bestAt + SituationTokens[best].Length);
-            return string.IsNullOrEmpty(biome)
+            string text = string.IsNullOrEmpty(biome)
                 ? SituationWords[best]
                 : SituationWords[best] + " at " + SpaceWords(biome);
+            string body = rest.Substring(0, bestAt);
+            if (location == null || body.Length == 0 || LocationNamesBody(location, body))
+                return text;
+            bool onGround = best <= 1; // SrfLanded, SrfSplashed
+            return text + (onGround ? " on " : " over ") + BodyWords(body);
         }
+
+        /// <summary>True when a Location column text ("Mun", "Mun, Midlands", "Mun orbit")
+        /// names <paramref name="body"/>. Pure.</summary>
+        internal static bool LocationNamesBody(string location, string body)
+        {
+            if (string.IsNullOrEmpty(location) || string.IsNullOrEmpty(body)) return false;
+            if (!location.StartsWith(body, StringComparison.Ordinal)) return false;
+            return location.Length == body.Length || location[body.Length] == ',' || location[body.Length] == ' ';
+        }
+
+        // The Mun takes the article players use for it; every other body is its own name.
+        private static string BodyWords(string body)
+            => string.Equals(body, "Mun", StringComparison.Ordinal) ? "the Mun" : body;
 
         /// <summary>The experiment title of a subject id ("Mystery Goo"), "data" when none.</summary>
         internal static string SubjectTitle(StructureLogDetail detail, string subjectId)
@@ -65,21 +91,22 @@ namespace Parsek
         /// the situation once when every subject shares it; with mixed situations each entry
         /// carries its own ("Crew Report in space low"). Pure over the injected titles.
         /// </summary>
-        internal static List<string> SubjectEntries(StructureLogDetail detail, IList<string> subjectIds)
+        internal static List<string> SubjectEntries(StructureLogDetail detail, IList<string> subjectIds,
+            string location = null)
         {
             var titles = new List<string>(subjectIds.Count);
             string shared = null;
             bool same = true;
             for (int i = 0; i < subjectIds.Count; i++)
             {
-                string sit = SubjectSituationText(subjectIds[i]);
+                string sit = SubjectSituationText(subjectIds[i], location);
                 if (i == 0) shared = sit;
                 else if (!string.Equals(sit, shared, StringComparison.Ordinal)) same = false;
             }
             for (int i = 0; i < subjectIds.Count; i++)
             {
                 string title = SubjectTitle(detail, subjectIds[i]);
-                string sit = SubjectSituationText(subjectIds[i]);
+                string sit = SubjectSituationText(subjectIds[i], location);
                 titles.Add(!same && sit != null ? title + " " + sit : title);
             }
             List<string> entries = FormatTitleGroups(titles);
@@ -94,13 +121,15 @@ namespace Parsek
             var rows = new List<DataMoveRow>();
             var orderedRecs = new List<Recording>(ctx.Tree.Recordings.Values);
             orderedRecs.Sort((a, b) => string.CompareOrdinal(a?.RecordingId, b?.RecordingId));
+            List<ScienceDataMove> arrivals = ArrivedMoves(orderedRecs);
             foreach (Recording rec in orderedRecs)
             {
                 if (rec?.ScienceDataMoves == null) continue;
                 foreach (ScienceDataMove m in rec.ScienceDataMoves)
                 {
-                    if (m == null) continue;
-                    if (HasArrivedTwin(ctx, rec, m))
+                    // A move a later build wrote is held verbatim and not shown.
+                    if (m == null || m.IsRaw) continue;
+                    if (HasArrivedTwin(arrivals, m))
                     {
                         ctx.SkippedDataMoveTwins++;
                         continue;
@@ -137,20 +166,33 @@ namespace Parsek
             }
         }
 
+        private static List<ScienceDataMove> ArrivedMoves(List<Recording> recs)
+        {
+            var arrivals = new List<ScienceDataMove>();
+            foreach (Recording rec in recs)
+            {
+                if (rec?.ScienceDataMoves == null) continue;
+                foreach (ScienceDataMove x in rec.ScienceDataMoves)
+                    if (x != null && !x.IsRaw && x.Side == ScienceDataMoveSide.Arrived
+                        && x.Cause == ScienceDataMoveCause.Moved)
+                        arrivals.Add(x);
+            }
+            return arrivals;
+        }
+
         // A Left end of a move whose Arrived end is on a recording of this tree shows there.
-        private static bool HasArrivedTwin(BuildContext ctx, Recording rec, ScienceDataMove m)
+        // The two ends match by subject, moment and the two parts' persistentIds, never by
+        // recording id: the optimizer's splits and merges re-key recordings after the move.
+        private static bool HasArrivedTwin(List<ScienceDataMove> arrivals, ScienceDataMove m)
         {
             if (m.Side != ScienceDataMoveSide.Left || m.Cause != ScienceDataMoveCause.Moved
-                || string.IsNullOrEmpty(m.CounterpartRecordingId))
+                || m.CounterpartPartPersistentId == 0 || m.PartPersistentId == 0)
                 return false;
-            Recording other = ctx.Rec(m.CounterpartRecordingId);
-            if (other?.ScienceDataMoves == null) return false;
-            foreach (ScienceDataMove x in other.ScienceDataMoves)
+            foreach (ScienceDataMove x in arrivals)
             {
-                if (x == null || x.Side != ScienceDataMoveSide.Arrived || x.Cause != ScienceDataMoveCause.Moved)
-                    continue;
-                if (string.Equals(x.SubjectId, m.SubjectId, StringComparison.Ordinal)
-                    && string.Equals(x.CounterpartRecordingId, rec.RecordingId, StringComparison.Ordinal)
+                if (x.PartPersistentId == m.CounterpartPartPersistentId
+                    && x.CounterpartPartPersistentId == m.PartPersistentId
+                    && string.Equals(x.SubjectId, m.SubjectId, StringComparison.Ordinal)
                     && Math.Abs(x.UT - m.UT) <= DataMoveTwinToleranceSeconds)
                     return true;
             }
@@ -191,19 +233,21 @@ namespace Parsek
             ScienceDataMove m = first.Move;
             var subjects = new List<string>(group.Count);
             foreach (DataMoveRow r in group) subjects.Add(r.Move.SubjectId);
-            List<string> entries = SubjectEntries(detail, subjects);
+            string location = StructureLocationFormatter.AtRecordingTrajectory(first.Rec, m.UT);
+            List<string> entries = SubjectEntries(detail, subjects, location);
             DataMoveWording(ctx, group, out string head, out string tail, out string note);
 
             string full, label;
             if (m.Cause == ScienceDataMoveCause.RunIntoHolder)
             {
+                // Every run of one moment into one holder (a For Science! pass after a
+                // situation change) is one row in the #2889 experiment row's shape (owner
+                // ruling 2026-11-29): "Experiments: Crew Report, Temperature Scan, data in
+                // Mk1 Command Pod".
                 string runHead = subjects.Count > 1 ? "Experiments" : "Experiment";
-                // The #2889 experiment row's shape; the holder goes to the hover when the
-                // row has no room for it.
-                string run = runHead + ": " + RunSubjectsText(detail, subjects);
+                string run = runHead + ": " + RunSubjectsText(detail, subjects, location);
                 full = run + tail;
-                label = full.Length <= EventCellCharBudget ? full
-                    : run.Length <= EventCellCharBudget ? run : ShortenList(runHead, entries);
+                label = RunLabel(runHead, run, tail, RunTitles(detail, subjects), subjects.Count);
             }
             else
             {
@@ -229,21 +273,44 @@ namespace Parsek
                 Kind = StructureStepKind.Science,
                 Label = label,
                 Tooltip = label == full ? null : full,
-                Location = StructureLocationFormatter.AtRecordingTrajectory(first.Rec, m.UT),
+                Location = location,
                 VesselName = ctx.VesselOf(first.Rec.RecordingId),
                 RecordingId = first.Rec.RecordingId,
                 SortPid = m.PartPersistentId
             };
         }
 
-        // "Temperature Scan (in space high)", "Crew Report, Temperature Scan (landed at Shores)",
-        // the #2889 experiment row's shape.
-        private static string RunSubjectsText(StructureLogDetail detail, List<string> subjects)
+        private static List<string> RunTitles(StructureLogDetail detail, List<string> subjects)
         {
             var titles = new List<string>(subjects.Count);
             foreach (string s in subjects) titles.Add(SubjectTitle(detail, s));
-            List<string> names = FormatTitleGroups(titles);
-            List<string> entries = SubjectEntries(detail, subjects);
+            return FormatTitleGroups(titles);
+        }
+
+        // The first text that fits the Event cell: the whole row with situation and holder;
+        // the titles and the holder; the row without the holder; the titles alone; the first
+        // titles, "..." and the holder; the first titles and "..."; the count. Every title
+        // before the holder: the hover has the rest.
+        internal static string RunLabel(string runHead, string run, string tail, List<string> names, int count)
+        {
+            string prefix = runHead + ": ";
+            string all = prefix + string.Join(", ", names.ToArray());
+            var candidates = new List<string> { run + tail, all + tail, run, all };
+            for (int keep = names.Count - 1; keep >= 1; keep--)
+                candidates.Add(prefix + string.Join(", ", names.GetRange(0, keep).ToArray()) + ", ..." + tail);
+            for (int keep = names.Count - 1; keep >= 1; keep--)
+                candidates.Add(prefix + string.Join(", ", names.GetRange(0, keep).ToArray()) + ", ...");
+            foreach (string c in candidates)
+                if (c.Length <= EventCellCharBudget) return c;
+            return prefix + ResultsText(count);
+        }
+
+        // "Temperature Scan (in space high)", "Crew Report, Temperature Scan (landed at Shores)",
+        // the #2889 experiment row's shape.
+        private static string RunSubjectsText(StructureLogDetail detail, List<string> subjects, string location)
+        {
+            List<string> names = RunTitles(detail, subjects);
+            List<string> entries = SubjectEntries(detail, subjects, location);
             bool shared = entries.Count == names.Count + 1;
             return shared
                 ? string.Join(", ", names.ToArray()) + " (" + entries[entries.Count - 1] + ")"
@@ -393,8 +460,11 @@ namespace Parsek
                 if (rec == null || !string.IsNullOrEmpty(rec.ChildBranchPointId)) continue;
                 List<SnapshotScienceData> aboard = ReadSnapshotScienceData(rec.VesselSnapshot);
                 if (aboard.Count == 0) continue;
+                string location = term.HasValue
+                    ? TerminalLocation(rec, term.Value)
+                    : StructureLocationFormatter.AtRecordingTrajectory(rec, leg.EndUT);
                 string label, full;
-                DataAboardText(ctx, detail, rec, aboard, out label, out full);
+                DataAboardText(ctx, detail, rec, aboard, location, out label, out full);
                 ctx.DataAboardRows++;
                 steps.Add(new StructureStep
                 {
@@ -402,9 +472,7 @@ namespace Parsek
                     Kind = StructureStepKind.Science,
                     Label = label,
                     Tooltip = label == full ? null : full,
-                    Location = term.HasValue
-                        ? TerminalLocation(rec, term.Value)
-                        : StructureLocationFormatter.AtRecordingTrajectory(rec, leg.EndUT),
+                    Location = location,
                     VesselName = ctx.VesselOf(leg.RecordingId),
                     RecordingId = leg.RecordingId
                 });
@@ -418,7 +486,7 @@ namespace Parsek
         /// with its situation, per holder.
         /// </summary>
         private static void DataAboardText(BuildContext ctx, StructureLogDetail detail, Recording rec,
-            List<SnapshotScienceData> aboard, out string label, out string full)
+            List<SnapshotScienceData> aboard, string location, out string label, out string full)
         {
             var holders = new List<string>();
             var subjectsByHolder = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -448,7 +516,7 @@ namespace Parsek
                 foreach (string subject in subjects) titles.Add(SubjectTitle(detail, subject));
                 titled.Add(string.Join(", ", FormatTitleGroups(titles).ToArray()) + " (" + holder + ")");
                 counted.Add(ResultsText(subjects.Count) + " (" + holder + ")");
-                detailed.Add(string.Join(", ", SubjectEntriesEach(detail, subjects).ToArray()) + " (" + holder + ")");
+                detailed.Add(string.Join(", ", SubjectEntriesEach(detail, subjects, location).ToArray()) + " (" + holder + ")");
             }
             full = head + string.Join("; ", detailed.ToArray());
             label = head + string.Join("; ", titled.ToArray());
@@ -460,12 +528,13 @@ namespace Parsek
             => count.ToString(System.Globalization.CultureInfo.InvariantCulture) + (count == 1 ? " result" : " results");
 
         // Each subject with its own situation, repeats grouped: "Crew Report landed at Launch Pad x2".
-        private static List<string> SubjectEntriesEach(StructureLogDetail detail, List<string> subjects)
+        private static List<string> SubjectEntriesEach(StructureLogDetail detail, List<string> subjects,
+            string location)
         {
             var items = new List<string>(subjects.Count);
             foreach (string subject in subjects)
             {
-                string sit = SubjectSituationText(subject);
+                string sit = SubjectSituationText(subject, location);
                 items.Add(SubjectTitle(detail, subject) + (sit != null ? " " + sit : ""));
             }
             return FormatTitleGroups(items);

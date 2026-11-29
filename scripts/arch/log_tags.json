@@ -2898,13 +2898,13 @@
    "levels": {
     "INFO": 1,
     "VERBOSE": 7,
-    "WARN": 3
+    "WARN": 4
    },
    "modules": {
-    "Controllers": 10,
+    "Controllers": 11,
     "Recording": 1
    },
-   "sites": 11
+   "sites": 12
   },
   "ScienceLabCapture": {
    "levels": {
@@ -3580,7 +3580,7 @@
  "totals": {
   "forwarders": 55,
   "nonLiteralSites": 211,
-  "sites": 10162,
+  "sites": 10163,
   "tags": 305
  }
 }

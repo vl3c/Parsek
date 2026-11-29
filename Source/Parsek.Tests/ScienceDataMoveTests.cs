@@ -96,6 +96,7 @@ namespace Parsek.Tests
                         SubjectId = "temperatureScan@KerbinFlyingLowShores",
                         CounterpartPartName = "kerbalEVA", CounterpartKerbal = "Jebediah Kerman",
                         CounterpartVesselName = "Other Ship", CounterpartRecordingId = "rec-eva",
+                        CounterpartPartPersistentId = 3123456789u,
                     },
                     new ScienceDataMove
                     {
@@ -126,7 +127,9 @@ namespace Parsek.Tests
             Assert.Equal("Jebediah Kerman", a.CounterpartKerbal);
             Assert.Equal("Other Ship", a.CounterpartVesselName);
             Assert.Equal("rec-eva", a.CounterpartRecordingId);
+            Assert.Equal(3123456789u, a.CounterpartPartPersistentId);
             ScienceDataMove b = loaded.ScienceDataMoves[1];
+            Assert.Equal(0u, b.CounterpartPartPersistentId);
             Assert.Equal(ScienceDataMoveCause.RunIntoHolder, b.Cause);
             Assert.Equal("sensorThermometer", b.CounterpartPartName);
             Assert.Null(b.CounterpartKerbal);
@@ -201,7 +204,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Deserialize_SkipsMalformedMovesWithOneWarn()
+        public void Deserialize_HoldsUnreadableMovesVerbatimWithOneWarn()
         {
             var recNode = new ConfigNode("RECORDING");
             ConfigNode node = recNode.AddNode(ScienceDataMoveCodec.NodeName);
@@ -214,10 +217,95 @@ namespace Parsek.Tests
 
             List<ScienceDataMove> loaded = ScienceDataMoveCodec.Deserialize(recNode, "rec-bad");
 
-            Assert.Equal(new double[] { 10, 30 }, loaded.Select(m => m.UT));
+            Assert.Equal(4, loaded.Count);
+            Assert.Equal(new[] { false, true, true, false }, loaded.Select(m => m.IsRaw));
+            Assert.Equal(double.NegativeInfinity, loaded[1].UT);
+            Assert.Equal(20, loaded[2].UT);
             string warn = Assert.Single(logLines, l => l.Contains("[ScienceData]") && l.Contains("[WARN]"));
             Assert.Contains("rec-bad", warn);
-            Assert.Contains("skipped 2 malformed MOVE node(s) of 4", warn);
+            Assert.Contains("holding 2 unreadable MOVE node(s) of 4 in SCIENCE_DATA verbatim", warn);
+        }
+
+        private static ConfigNode FutureMoveNode(string ut)
+        {
+            // A move a later build wrote: a cause this build does not know and a key it never read.
+            var n = new ConfigNode(ScienceDataMoveCodec.MoveNodeName);
+            n.AddValue("ut", ut);
+            n.AddValue("side", "Left");
+            n.AddValue("cause", "SomeFutureCause");
+            n.AddValue("pid", "100000");
+            n.AddValue("subject", "crewReport@MunInSpaceLow");
+            n.AddValue("futureKey", "kept as written");
+            ConfigNode child = n.AddNode("FUTURE_CHILD");
+            child.AddValue("x", "1");
+            return n;
+        }
+
+        [Fact]
+        public void AMoveWithAFutureCause_SurvivesLoadAndSaveByteEqual()
+        {
+            var original = new ConfigNode("RECORDING");
+            ConfigNode node = original.AddNode(ScienceDataMoveCodec.NodeName);
+            ScienceDataMoveCodec.WriteMove(node.AddNode(ScienceDataMoveCodec.MoveNodeName), Move(10));
+            node.AddNode(FutureMoveNode("15.25"));
+            ScienceDataMoveCodec.WriteMove(node.AddNode(ScienceDataMoveCodec.MoveNodeName), Move(30));
+
+            List<ScienceDataMove> loaded = ScienceDataMoveCodec.Deserialize(original, "rec-future");
+            Assert.True(loaded[1].IsRaw);
+            Assert.Equal(15.25, loaded[1].UT);
+            var written = new ConfigNode("RECORDING");
+            ScienceDataMoveCodec.Serialize(written, loaded);
+
+            Assert.Equal(original.ToString(), written.ToString());
+        }
+
+        [Fact]
+        public void AMoveWithAFutureCause_SurvivesTheWholeRecordingCodec()
+        {
+            var first = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(first, new Recording
+            {
+                RecordingId = "rec-future",
+                ScienceDataMoves = new List<ScienceDataMove> { Move(10) },
+            });
+            first.GetNode(ScienceDataMoveCodec.NodeName).AddNode(FutureMoveNode("12"));
+            var loaded = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(first, loaded);
+            var second = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(second, loaded);
+
+            Assert.Equal(first.GetNode(ScienceDataMoveCodec.NodeName).ToString(),
+                second.GetNode(ScienceDataMoveCodec.NodeName).ToString());
+        }
+
+        [Fact]
+        public void HeldRawMoves_AreCopiedDeeply_SplitByTheirUt_AndNeverMovedByATrim()
+        {
+            ScienceDataMove early = ScienceDataMoveCodec.HoldRaw(FutureMoveNode("not a number"));
+            ScienceDataMove late = ScienceDataMoveCodec.HoldRaw(FutureMoveNode("50"));
+            var list = new List<ScienceDataMove> { early, Move(20), late };
+
+            List<ScienceDataMove> copy = ScienceDataMoveList.Copy(list);
+            Assert.NotSame(late.Raw, copy[2].Raw);
+            copy[2].Raw.SetValue("futureKey", "changed");
+            Assert.Equal("kept as written", late.Raw.GetValue("futureKey"));
+
+            // A clamp leaves a held node's ut alone (it is written back verbatim).
+            Assert.False(ScienceDataMoveList.ClampPastUT(new List<ScienceDataMove> { late }, 40));
+            Assert.Equal(50, late.UT);
+
+            // A split puts a held node on the half its ut falls in, an unreadable ut on the first.
+            List<ScienceDataMove> first = ScienceDataMoveList.Copy(list);
+            List<ScienceDataMove> second = ScienceDataMoveList.SplitAtUT(ref first, 40);
+            Assert.Equal(new[] { true, false }, first.Select(m => m.IsRaw));
+            Assert.True(Assert.Single(second).IsRaw);
+            Assert.Equal("50", second[0].Raw.GetValue("ut"));
+
+            // A merge keeps them; a quickload trim keeps the one with no ut.
+            List<ScienceDataMove> merged = ScienceDataMoveList.Concat(first, second);
+            Assert.Equal(2, merged.Count(m => m.IsRaw));
+            Assert.True(ScienceDataMoveList.TrimPastUT(merged, 30));
+            Assert.Equal(new[] { true, false }, merged.Select(m => m.IsRaw));
         }
 
         [Fact]

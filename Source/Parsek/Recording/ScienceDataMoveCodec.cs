@@ -28,7 +28,10 @@ namespace Parsek
                     continue;
                 if (node == null)
                     node = recNode.AddNode(NodeName);
-                WriteMove(node.AddNode(MoveNodeName), m);
+                if (m.IsRaw)
+                    node.AddNode(m.Raw.CreateCopy());
+                else
+                    WriteMove(node.AddNode(MoveNodeName), m);
             }
         }
 
@@ -47,6 +50,8 @@ namespace Parsek
             AddIfSet(n, "otherKerbal", m.CounterpartKerbal);
             AddIfSet(n, "otherVessel", m.CounterpartVesselName);
             AddIfSet(n, "otherRec", m.CounterpartRecordingId);
+            if (m.CounterpartPartPersistentId != 0)
+                n.AddValue("otherPid", m.CounterpartPartPersistentId.ToString(ic));
         }
 
         private static void AddIfSet(ConfigNode n, string key, string value)
@@ -56,9 +61,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Reads the moves back, or null when the node is absent or holds no readable move. A
-        /// malformed move (no finite UT, an unknown side or cause, no subject) is skipped; one
-        /// Warn per recording names the count.
+        /// Reads the moves back, or null when the node is absent or holds no MOVE. A move this
+        /// build cannot read (an unknown side or cause a later build wrote, no finite UT, no
+        /// subject) is held verbatim as a raw move and written back unchanged; one Warn per
+        /// recording names the count.
         /// </summary>
         internal static List<ScienceDataMove> Deserialize(ConfigNode recNode, string recordingId)
         {
@@ -67,20 +73,33 @@ namespace Parsek
                 return null;
             ConfigNode[] moveNodes = node.GetNodes(MoveNodeName);
             List<ScienceDataMove> result = null;
-            int skipped = 0;
+            int held = 0;
             for (int i = 0; i < moveNodes.Length; i++)
             {
-                if (TryReadMove(moveNodes[i], out ScienceDataMove m))
-                    (result ?? (result = new List<ScienceDataMove>(moveNodes.Length))).Add(m);
-                else
-                    skipped++;
+                if (!TryReadMove(moveNodes[i], out ScienceDataMove m))
+                {
+                    m = HoldRaw(moveNodes[i]);
+                    held++;
+                }
+                (result ?? (result = new List<ScienceDataMove>(moveNodes.Length))).Add(m);
             }
-            if (skipped > 0)
+            if (held > 0)
                 ParsekLog.Warn("ScienceData",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Recording {0}: skipped {1} malformed {2} node(s) of {3} in {4}",
-                        recordingId ?? "(no id)", skipped, MoveNodeName, moveNodes.Length, NodeName));
+                        "Recording {0}: holding {1} unreadable {2} node(s) of {3} in {4} verbatim",
+                        recordingId ?? "(no id)", held, MoveNodeName, moveNodes.Length, NodeName));
             return result;
+        }
+
+        /// <summary>A raw move holding <paramref name="n"/> verbatim; its UT is the node's ut when
+        /// that parses finite, else negative infinity.</summary>
+        internal static ScienceDataMove HoldRaw(ConfigNode n)
+        {
+            double ut = double.NegativeInfinity;
+            if (double.TryParse(n?.GetValue("ut"), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+                && !double.IsNaN(parsed) && !double.IsInfinity(parsed))
+                ut = parsed;
+            return new ScienceDataMove { UT = ut, Raw = (n ?? new ConfigNode(MoveNodeName)).CreateCopy() };
         }
 
         internal static bool TryReadMove(ConfigNode n, out ScienceDataMove move)
@@ -100,6 +119,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(subject))
                 return false;
             uint.TryParse(n.GetValue("pid"), NumberStyles.Integer, ic, out uint pid);
+            uint.TryParse(n.GetValue("otherPid"), NumberStyles.Integer, ic, out uint otherPid);
             if (!int.TryParse(n.GetValue("midx"), NumberStyles.Integer, ic, out int midx))
                 midx = -1;
             move = new ScienceDataMove
@@ -116,6 +136,7 @@ namespace Parsek
                 CounterpartKerbal = n.GetValue("otherKerbal"),
                 CounterpartVesselName = n.GetValue("otherVessel"),
                 CounterpartRecordingId = n.GetValue("otherRec"),
+                CounterpartPartPersistentId = otherPid,
             };
             return true;
         }

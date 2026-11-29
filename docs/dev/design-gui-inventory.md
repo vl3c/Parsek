@@ -1181,10 +1181,12 @@ recordings. Science data rows (`MissionStructureList.ScienceData.cs`, recorded f
 parts of one vessel): `Data taken by <kerbal>`, `Data stored in <part>`, `Data moved to <part>`
 (from another vessel), `Data sent by <transmitter>`, `Data processed in <lab>`, `Data lost with
 <part>`, `Duplicate data thrown away`, `Data discarded`, `Data returned to <part>`, `Experiment:
-<title> (<situation>), data in <part>` (a mod's run straight into a container), `Data went with
+<title> (<situation>), data in <part>` (a mod's runs straight into a container, one row per moment and
+holder), `Data went with
 <part>` (a split carried it onto another recorded vessel, named in the hover) and `Data added to
 <part>`, each `(<titles>, <situation>)` for the subjects of one moment with the source in the
-hover; and `Data aboard: <titles> (<holder>)` at the end of a vessel that was not recovered,
+hover (the situation names its body when the Location column does not: `in space high over the
+Mun`); and `Data aboard: <titles> (<holder>)` at the end of a vessel that was not recovered,
 destroyed, docked or boarded, read from its end snapshot (every flight). Not shown: throttle, RCS, jetpack thrust, heat glow, robotic motion (the recorder
 cannot tell a moved hinge from a turning rover wheel), parts destroyed, and the recorder's own
 start seeds, restatements, end close-outs and engine flicker (an off-on gap up to 5 s, an on-off
