@@ -60,6 +60,8 @@ id = "FW-23-far-watch-predicted-tail-rendered"
 # ... selected=1 sampled=1`), and forward arcs are drawn in map view both while the head is on the
 # coast and after it entered the descent (the coast line stays as the run's past arc). Forbidden:
 # a sample of the pod tip's arc set that sampled nothing.
+# Flown on the fix: `2026-11-30_1930` PASS (251 s, DLL from 97f21a935, sha256 prefix
+# 4b03dbebc30443fb), every map draw summary over the predicted span `arcsDrawn=1`.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: FW-15's host, flight and hand-back tokens; only the start UT and the map view
