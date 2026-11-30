@@ -904,6 +904,30 @@ namespace Parsek
                 $"Cross-link: scroll requested for \"{target.VesselName}\" id={recordingId}");
         }
 
+        // Gap kept between the bottom of a first-open window and the bottom of the screen.
+        internal const float InitialWindowScreenBottomMargin = 10f;
+
+        /// <summary>
+        /// The height the Missions window opens at the first time it is shown (a window the
+        /// player resized keeps its size): twice the main window's height in FLIGHT and
+        /// four times elsewhere (the main window is shorter outside FLIGHT), cut to the room
+        /// left between the window's top and the bottom of the screen (scaled-root units),
+        /// and never below <see cref="MinWindowHeight"/>. A non-positive screen height means
+        /// no screen is known and skips the cut.
+        /// </summary>
+        internal static float ComputeInitialWindowHeight(float mainWindowHeight, bool inFlight,
+            float windowY, float screenHeight)
+        {
+            float height = mainWindowHeight * (inFlight ? 2f : 4f);
+            if (screenHeight > 0f)
+            {
+                float room = screenHeight - windowY - InitialWindowScreenBottomMargin;
+                if (height > room) height = room;
+            }
+            if (height < MinWindowHeight) height = MinWindowHeight;
+            return height;
+        }
+
         public void DrawIfOpen(Rect mainWindowRect)
         {
             if (!showRecordingsWindow)
@@ -922,13 +946,14 @@ namespace Parsek
             // Position to the right of main window on first open
             if (recordingsWindowRect.width < 1f)
             {
-                float recHeight = parentUI.InFlightMode ? mainWindowRect.height : mainWindowRect.height * 2;
+                float recHeight = ComputeInitialWindowHeight(mainWindowRect.height,
+                    parentUI.InFlightMode, mainWindowRect.y, ParsekUiScale.ScaledScreenHeight);
                 recordingsWindowRect = new Rect(
                     mainWindowRect.x + mainWindowRect.width + 10,
                     mainWindowRect.y,
                     DefaultWindowWidth, recHeight);
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
-                ParsekLog.Verbose("UI", $"Recordings window initial position: x={recordingsWindowRect.x.ToString("F0", ic)} y={recordingsWindowRect.y.ToString("F0", ic)}");
+                ParsekLog.Verbose("UI", $"Recordings window initial position: x={recordingsWindowRect.x.ToString("F0", ic)} y={recordingsWindowRect.y.ToString("F0", ic)} h={recordingsWindowRect.height.ToString("F0", ic)}");
             }
 
             ParsekUI.HandleResizeDrag(ref recordingsWindowRect, ref isResizingRecordingsWindow,

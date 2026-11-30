@@ -20,6 +20,7 @@ Not released yet.
 - **A ghost's RCS block puffs only from the nozzles that fired,** such as one side for a
   translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
 - **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
+- **The Missions window opens twice as tall,** kept on screen; a window you resized keeps its size.
 
 ### Fixed
 
