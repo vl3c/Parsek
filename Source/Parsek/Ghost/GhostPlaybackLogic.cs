@@ -451,7 +451,9 @@ namespace Parsek
             // data must produce a ghost for the chain.
             if (IsGhostedByChain(vesselPersistentId))
             {
-                ParsekLog.Verbose("Ghoster",
+                // Asked for every recording of the vessel on every frame: rate-limited per pid.
+                ParsekLog.VerboseRateLimited("Ghoster",
+                    "external-ghost-chain|" + vesselPersistentId.ToString(CultureInfo.InvariantCulture),
                     $"ShouldSkipExternalVesselGhost: vessel pid={vesselPersistentId} " +
                     "is ghosted by chain — NOT skipping");
                 return false;
@@ -469,7 +471,8 @@ namespace Parsek
                 : RealVesselExists(vesselPersistentId);
             if (realVesselExists)
             {
-                ParsekLog.Verbose("Flight",
+                ParsekLog.VerboseRateLimited("Flight",
+                    "external-ghost-skip|" + vesselPersistentId.ToString(CultureInfo.InvariantCulture),
                     $"Skipping external vessel ghost: real vessel {vesselPersistentId} exists");
                 return true;
             }
