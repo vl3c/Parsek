@@ -1022,7 +1022,7 @@ The cards were posted on 2026-11-27 (V1 again on 2026-11-28); the design proceed
 | Ledger belt key | the vessel the award is for (`FarWatchAwardScope`) | the parked ship earns genuine awards on rails (10.3) |
 | Scene exit during a watch | no refusal, no switch; the exit save is stripped; outsider-state finalize | stock cannot refuse and saves first (7.5) |
 | Return lead times | air / ground 300 s, node 180 s, alarm 60 s, refuse under 600 s / 120 s | "minutes to spare" (ruled) with margin for a 10 s real-time warp ramp |
-| Takeover and hand-back distances | 290 km / 250 km | the switch completes before 300 km; 50 km slack (ruled) |
+| Takeover and hand-back distances | 190 km / 150 km (290 km / 250 km before V 2026-11-30) | the switch completes before the 200 km near range; 50 km slack (ruled, moved down 100 km with the range) |
 | Camera on watch exit while the drone exists | same-frame re-target to a non-ghost target on every exit, plus a per-frame net; camera placed by world position, angles copied only onto the target they came from | FWP-3 lost `FlightCamera.fetch` with a retired ghost (7.5, 7.7) |
 | `ResetContracts` fence predicate | "the active vessel is the drone" (3 of 6 calls per round trip), not the whole switch window | the ship-active calls are stock's own switch behaviour (10.1) |
 

@@ -2515,7 +2515,7 @@ namespace Parsek
             // cursor survives the internal switching ExitWatchMode here.
             watchCycleCursorRecordingId = resolution.NextRecordingId;
             // In a far watch W takes the same decision as the W buttons (12.2): a hand-back when
-            // the next ghost is within 150 km of the ship, a follow switch when it is far, a
+            // the next ghost is within the 200 km near range of the ship, a follow switch when it is far, a
             // refusal outside Following.
             if (host != null && host.IsFarWatchRunningForWatch)
             {
