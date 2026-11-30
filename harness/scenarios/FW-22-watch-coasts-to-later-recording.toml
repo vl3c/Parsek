@@ -1,0 +1,260 @@
+schema = 1
+id = "FW-22-watch-coasts-to-later-recording"
+# =====================================================================================
+# FW-22: THE WATCH KEEPS A GHOST THAT ENDS IN ORBIT UNTIL A LATER RECORDING OF THE SAME
+# VESSEL TAKES IT OVER, NEAR WATCH AND FAR WATCH.
+# AUTHORED 2026-11-29 (branch `far-watch-continue`, todo WATCH-END-CONTINUATION-COAST). NEVER
+# FLOWN: every token below is read from the code, none from a flight.
+#
+# WHY. A recording that ends in orbit while a later recording of the same vessel owns its
+# end spawn used to end the watch 3 s after its end. The ghost now coasts on its end orbit
+# until the later recording's ghost starts, and the watch moves to it
+# (`ParsekPlaybackPolicy.ContinuationCoast.cs`). xUnit `ContinuationCoastTests` drives the
+# decisions; nothing flies the coast or the hand-over.
+#
+# THE HOST. No committed fixture replays the shape (checked 2026-11-29): the fixtures whose
+# Orbiting recording is superseded by a later recording of the same vessel
+# (`interbody-route-recorded`, `bdock-recorded`, `bdock-second-dock-recorded`) all load
+# past both recordings and carry no tree rewind save. So the lane builds the shape on
+# `eva2-lko-crewed` (SPW-4's and SWC-1's host: Kerbal X, pid 3620499050, in a 100 km orbit,
+# `Kerbal X Probe` pid 2614652043 16 m beside it, nothing committed, clock UT 421.19):
+#   424-470  A: Kerbal X recorded at 1x and committed (tree T1). The in-flight commit stamps
+#            A's spawn pid with Kerbal X's pid. The commit's in-place resume is stopped and
+#            dropped (DiscardTree), so nothing records the gap.
+#   470-500  the gap: nothing records (5x).
+#   500-530  B: Kerbal X recorded again into a new tree T2 (StartRecording with no live tree
+#            makes a single-node tree) and committed. B's commit marks A's terminal spawn
+#            superseded by B (`TreeCommitService.ShouldMarkSupersededTerminalSpawn`, branch
+#            spawned-pid-match: A's spawn pid is B's vessel pid).
+#   Rewind-to-Launch on T1 by id (`${ca.rec0tree}`, the ListHandles label taken after A's
+#   commit; `tree=latest` would pick T2), which strips Kerbal X and lands at the Space
+#   Center at about UT 424; SaveGame `fw22-rewound` at once (SPW-4's road).
+#
+# ACT 1, NEAR WATCH. The rewound save reloaded with the probe focused: A's ghost plays 16 m
+# from the probe, inside the 300 km watch entry cutoff, so EnterWatchMode on T1 watches A.
+# A 5x leg to UT 515 crosses A's end (470) and B's start (500).
+# ACT 2, FAR WATCH. The same save reloaded with the first pad `Kerbal X Debris` focused
+# (pid 1365670035, LANDED; `DECLUTTER_KSC = false` keeps it, SPW-4's first flight). Read from
+# the save's orbit nodes, A's ghost is about 45 deg east of KSC at UT 421 and moving away, so
+# about 500 to 650 km from the pad over the whole act, past the 300 km near cutoff and the
+# 250 km far hand-back: a direct far start by id (`FarWatch op=start rec=`, FW-15's road),
+# the same 5x leg, then `op=stop` before B's end (530), where B's end spawn would end the far
+# watch by a switch (FW-16's road).
+#
+# WHAT THE CODE DOES (read): at A's end the watched end hold finds a drawn later recording
+# of the vessel (B, in the Effective Recording Set, playback on) whose activation starts
+# after A's end, logs `Watch hold extended: the watched ghost coasts past its end for the
+# later recording`, and keeps A's ghost on its end orbit; when B's ghost is drawn at B's
+# start it logs `Continuation coast HandOver: ... watched=True - watch handed to the later
+# recording`, moves the watch to B and destroys A's ghost. In the far watch the drone holds
+# on A's orbit past its end (`follow past the recording end: drone hold=Inertial
+# terminal=Orbiting`, `FarWatchGapDecisions.ChoosePastEndHold`) and re-keys to B at the
+# hand-over (`follow re-keyed to the watched recording`); the drone does not jump, since no
+# burn happened in the gap.
+#
+# WHAT IS GATED: the shape (A committed alone, then the supersede mark naming A and B's
+# vessel pid, two committed recordings, the strip and the rewind of A's tree, both
+# unspawned after each reload); in each act the coast line for A naming B as the takeover,
+# the hand-over line, no watch exit, hold expiry or far-watch end between the two, no
+# release or fallback line, no `No continuation coast` for a watched Kerbal X, and no
+# Kerbal X spawn (A's spawn is superseded and B's end is never reached); in act 2 the far
+# start, the re-key from A to B, no follow jump, and a SeamStop hand-back to Idle.
+#
+# PRE-REGISTERED READINGS the first flight confirms:
+#   - B is `rec1` of the ListHandles after B's commit (tree order is commit order). If it
+#     reads `rec0`, the `fw22-ids` mark names A twice and every coast regex misses:
+#     re-pin the mark, not the code.
+#   - the in-flight commit's optimizer pass leaves A's end at about 470 (an orbit coast has
+#     no idle tail to trim; SPW-4 ended both leaves at about 470).
+#   - the reloads land before 470 (the Space Center leg between the rewind and the save is
+#     a few seconds at 1x; SPW-4 and EX-1 land before their ends the same way).
+#   - `follow past the recording end: drone hold=Inertial` is expected in act 2 but not
+#     gated: the coast itself is the subject.
+#   - a `farwatch rejected reason=` or `reason=GhostNearShip` in act 2 means the
+#     orbit-node geometry above is wrong: move the far start to a later UT, not the code.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: SPW-4's host and its record / commit / rewind / reload road, SWC-1's probe
+#     focus, FW-15's far start by id. 2 waits: explicit-UT WarpToUT only. 3 dwells: the
+#     recordings are 46 s and 30 s at 1x; the gap and both watch legs at 5x. 4 burns: none.
+#     5 b5 coasts: none. 6 fail fast: retry "none". 7 count: exact 2 (A and B; the
+#     in-place resumes are dropped). 8 tier: operator until measured; estimated wall about
+#     8 min (three loads, a rewind). 9 flight_efficiency.py owed after the first green
+#     flight. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-11-29, never flown (todo WATCH-END-CONTINUATION-COAST). On eva2-lko-crewed Kerbal X is recorded (A, 424-470) and committed, then recorded again after a 30 s gap (B, 500-530) into a second tree, so B's commit supersedes A's end spawn; Rewind-to-Launch on A's tree, then two reloads of the rewound save: a near watch of A from the probe beside it and a far watch of A from the pad. In both the watched ghost must coast past A's end on its orbit and the watch must be handed to B at B's start, with no watch exit in between."
+instanceProfile = "stock-minimal"
+tags = ["FW-22", "far-watch", "watch-mode", "continuation", "terminal-spawn-superseded",
+        "rewind-to-launch", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (EVA-15's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: `No continuation coast` (forbidden below) is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-boot" },                     expect = "OK" },
+  # ---- A: Kerbal X, committed alone (T1) ----
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-a-${ca.rec0}-tree-${ca.rec0tree}-count-${ca.count}-end" }, expect = "OK" },
+  # ---- the gap, nothing recording ----
+  { cmd = "WarpToUT",   args = { ut = "500", maxRate = "5" },                 expect = "OK", budget = 120 },
+  # ---- B: Kerbal X again, a second tree (T2); its commit supersedes A's end spawn ----
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "530", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "cb",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-b-count-${cb.count}-r0-${cb.rec0}-r1-${cb.rec1}-end" }, expect = "OK" },
+  # ---- Rewind-to-Launch on A's tree (not `latest`, which is T2) ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" },        expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "fw22-rewound" },                    expect = "OK", budget = 120 },
+  # ---- ACT 1: near watch from the probe beside A's ghost ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw22-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-ids-a-${ca.rec0}-b-${cb.rec1}-end" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-near-reloaded-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-${c1.rec0spawnedPid}-b-${c1.rec1}-${c1.rec1spawned}-${c1.rec1spawnedPid}-end" }, expect = "OK" },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw22-near-start" },               expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "515", maxRate = "5" },                 expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "fw22-near-done" },                expect = "OK" },
+  # ---- ACT 2: far watch from the pad ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw22-rewound", focusPid = "1365670035" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-far-reloaded-count-${c2.count}-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-end" }, expect = "OK" },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  # The ship unpacks before the start (FW-10's header says why).
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "start", rec = "${ca.rec0}", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-far-start" },                expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "515", maxRate = "5" },                 expect = "OK", budget = 300 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "stop" },                              expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw22-far-done" },                 expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 2, max = 2 }
+committedTrees = { min = 2, max = 2 }
+recordings     = { min = 2, max = 2 }
+terminalStates = { Orbiting = { min = 2, max = 2 } }
+vesselNames    = { "Kerbal X" = 1, "Kerbal X Probe" = 1, "Kerbal X Debris" = 4 }
+
+[expectations.logContracts]
+required = [
+  # ---- the shape ----
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "committree committed=true",
+  "MISSIONMARK label=fw22-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-count-1-end ",
+  "MISSIONMARK label=fw22-a-([0-9a-f]{32})-tree-[\\s\\S]*terminal spawn for recording '\\1' vessel='Kerbal X' superseded by continuation '[0-9a-f]{32}' vesselPid=3620499050 reason=spawned-pid-match",
+  "MISSIONMARK label=fw22-b-count-2-r0-[0-9a-f]{32}-r1-[0-9a-f]{32}-end ",
+  "\\[Rewind\\] Stripped [1-9][0-9]* vessel\\(s\\) from save",
+  "MISSIONMARK label=fw22-a-([0-9a-f]{32})-tree-([0-9a-f]{32})-[\\s\\S]*invokerewindtolaunch complete rec=\\1 tree=\\2 adjustedUT=",
+  # ---- act 1: near watch ----
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  "MISSIONMARK label=fw22-near-reloaded-count-2-a-[0-9a-f]+-false-0-b-[0-9a-f]+-false-0-end ",
+  "MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-[\\s\\S]*?enterwatchmode complete: index=[0-9]+ recId=\\1",
+  "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=fw22-near-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw22-near-done ",
+  # ---- act 2: far watch ----
+  "loadgame focus pid=1365670035 idx=[0-9]+ name='Kerbal X Debris' ",
+  "MISSIONMARK label=fw22-far-reloaded-count-2-a-[0-9a-f]+-false-0-b-[0-9a-f]+-false-0-end ",
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch start complete ",
+  "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=fw22-far-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw22-far-done ",
+  "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=fw22-far-start .*?\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "enterwatchmode rejected",
+  "farwatch rejected reason=",
+  "reason=GhostNearShip",
+  "warptout refused",
+  "timejump ",
+  # The coast never gives up on B, and the watch never falls back.
+  "Continuation coast ReleaseTakeoverMissed",
+  "Continuation coast ReleaseTakeoverLost",
+  "Continuation coast ReleaseGhostLost",
+  "fallback to the end hold",
+  "watch transfer refused",
+  "Coasting ghost could not be placed on its orbit",
+  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f]+ watched=True",
+  "Watch hold expired for #",
+  # No watch exit, and no far-watch end, between a coast start and its hand-over.
+  "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver)[\\s\\S])*?(?:Exiting watch mode for recording|FarWatch transition from=Following to=HandoverBack)",
+  # A's end spawn is superseded, and B's end (530) is never reached.
+  "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
+  # The far watch's follow stays on the ghost.
+  "drone follow target jumped",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "follow watch lost its watch-mode target",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "rails=restore-refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+# Stock's KSC declutter deletes the pad debris act 2 flies (SPW-4's first flight).
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
