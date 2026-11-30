@@ -21,6 +21,8 @@ Not released yet.
 
 ### Fixed
 
+- **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
+  blades pitch at once, and the AV-R8 and delta winglets move. (GHOST-SURFACE-DEPLOY-MOTION)
 - **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
   rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
