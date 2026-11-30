@@ -156,7 +156,7 @@ The resolver computes `windowIndex` from `TryComputeSpanLoopUT(..., schedule:nul
 
 1. Seam collapses: launch->escape gap drops from 82-220 deg to ~0-3 deg.
 2. Launch starts on the real pad, EARLIER than the nominal window. `ComputeNextRelaunchUT` returns the ACTUAL launch instant `L_N - ComputeBoundaryOverlapAdvanceSeconds(...)` (the FULL raw advance on the engaged zero-slack loops, the old capped advance on the aligned loops); the warp site applies a SINGLE 15 s lead via `ApplyJumpLead`, so warping forward lands on the pad ~15 s before lift-off. The `launch instant:` Verbose line names the real launch UT to compare against.
-3. No pad absence: the ghost is never absent on the pad before launch.
+3. No pad absence: the ghost is never absent on the pad before launch. Known gap, window 0 only (todo `WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH`, open, owner decision): `L_0 - delta_0` lies before `phaseAnchorUT`, where the unit is not live (`LoopUnitSet.LiveAt`) and the clock does not resolve, so the first copy never shows its pad launch; it appears at `phaseAnchorUT` already `delta_0` into its flight, while `ComputeNextRelaunchUT` still names `L_0 - delta_0`.
 4. SOI-exit coast hold visible: the ghost briefly holds at the SOI boundary, then continues on the heliocentric transfer at baseline timing.
 5. Targeting unchanged: the transfer resolves for consecutive `windowIndex`; departure UT byte-identical to baseline.
 6. Duna arrival hold unchanged: the deorbit lands at the recorded rotation phase, with no `Hlaunch` term in the per-loop arrival-hold line.
