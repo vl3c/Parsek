@@ -16,8 +16,9 @@ tier = "daily"
 #
 # WHAT IT GATES.
 #  1. The walk: Timeline (opened last) closes first; a press on the Kerbals window
-#     (behind Settings) raises it and the next Esc closes it; a focused text field and an
-#     open stock dialog each take the press with nothing closed; Settings closes; the main
+#     (behind Settings) raises it and the next Esc closes it; a real IMGUI text field
+#     holding the keyboard and an open stock dialog each take the press with nothing
+#     closed; Settings closes with the keyboard left on a field no longer drawn; the main
 #     window, last open, closes; with nothing open the press stays stock's; and with the
 #     main window in front one press closes everything (the cell's PASS line).
 #  2. Both stock Esc readers (PauseMenu.Update, UISpaceCenter.Update) carry the swallow
@@ -60,6 +61,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=timeline all=false source=ingame-test reason=front open=timeline,settings,kerbals,main",
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=kerbals all=false source=ingame-test reason=front",
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc left a text field: source=ingame-test",
+  # the stale keyboard (a field no longer drawn) does not hold the press.
+  "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=settings all=false source=ingame-test reason=front open=settings,main kbd=424242",
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=main all=true source=ingame-test reason=main-in-front open=main",
   "\\[Parsek\\]\\[INFO\\]\\[UI\\] Main window closed with every Parsek window: via=escape closed=2 windows=",
 ]

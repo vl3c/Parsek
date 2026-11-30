@@ -49,6 +49,7 @@ namespace Parsek.InGameTests
             Rect originalSettings = settings.WindowRectForTesting;
             Rect originalTimeline = timeline.WindowRectForTesting;
             PopupDialog dialog = null;
+            GameObject probeGo = null;
             try
             {
                 // Apart, so a press at the Kerbals window's corner lands on it alone.
@@ -94,12 +95,20 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(settings.IsOpen, "Esc after a press on Kerbals closed Settings instead");
                 yield return WaitGone(kerbalsId, "kerbals");
 
-                // 4. A focused text field takes the press: the field is left, nothing closes.
-                GUIUtility.keyboardControl = 424242;
+                // 4. A text field drawn with the keyboard takes the press: the field is left,
+                // nothing closes. A real IMGUI field (a probe that focuses itself), so the
+                // focus read goes through the live text-field hook.
+                probeGo = new GameObject("ParsekEscTextFieldProbe");
+                Object.DontDestroyOnLoad(probeGo);
+                probeGo.AddComponent<EscTextFieldProbe>();
+                for (int i = 0; i < 4; i++) yield return null;
                 d = Press("text-field");
                 InGameAssert.AreEqual(EscapeCloseOutcome.LeaveTextField, d.Outcome, "a focused text field must take Esc first");
                 InGameAssert.AreEqual(0, GUIUtility.keyboardControl, "Esc must leave the text field");
                 InGameAssert.IsTrue(settings.IsOpen, "Esc in a text field closed a window");
+                Object.Destroy(probeGo);
+                probeGo = null;
+                for (int i = 0; i < ImguiTextFieldFocus.MaxFrameAge + 2; i++) yield return null;
 
                 // 5. A stock popup dialog on screen takes the press: Parsek leaves it to stock.
                 dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -115,9 +124,12 @@ namespace Parsek.InGameTests
                 dialog = null;
                 yield return null;
 
-                // 6. Settings is the last sub-window: Esc closes it; then only the main window
-                // is left, and Esc closes it.
-                d = Press("settings");
+                // 6. Settings is the last sub-window: Esc closes it, even with the keyboard
+                // left on a field that is no longer drawn (a stale keyboardControl, which a
+                // first flight found holding the first Esc); then only the main window is
+                // left, and Esc closes it.
+                GUIUtility.keyboardControl = 424242;
+                d = Press("settings-stale-keyboard");
                 InGameAssert.IsFalse(settings.IsOpen, "Esc must close Settings");
                 InGameAssert.IsTrue(flight.ShowUIForTesting, "Esc closed the main window while Settings was in front");
                 yield return WaitGone(settingsId, "settings");
@@ -145,6 +157,8 @@ namespace Parsek.InGameTests
             finally
             {
                 if (dialog != null) dialog.Dismiss();
+                if (probeGo != null) Object.Destroy(probeGo);
+                GUIUtility.keyboardControl = 0;
                 kerbals.IsOpen = false;
                 settings.IsOpen = false;
                 timeline.IsOpen = false;
@@ -213,6 +227,20 @@ namespace Parsek.InGameTests
                     yield break;
             }
             InGameAssert.Fail("window " + name + " still draws after it closed");
+        }
+
+        /// <summary>One IMGUI text field that keeps the keyboard on itself.</summary>
+        private sealed class EscTextFieldProbe : MonoBehaviour
+        {
+            private string text = "esc";
+
+            private void OnGUI()
+            {
+                GUI.SetNextControlName("ParsekEscProbeField");
+                text = GUI.TextField(new Rect(400f, 650f, 120f, 22f), text);
+                if (GUI.GetNameOfFocusedControl() != "ParsekEscProbeField")
+                    GUI.FocusControl("ParsekEscProbeField");
+            }
         }
 
         private static void Log(string message)

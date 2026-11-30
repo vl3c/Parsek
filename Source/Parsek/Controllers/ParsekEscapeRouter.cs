@@ -93,7 +93,11 @@ namespace Parsek
 
             bool pauseMenuOpen = PauseMenuGate.IsPauseMenuOpen();
             bool stockDialogOpen = IsStockDialogOpen();
-            bool textFieldFocused = open.Count > 0 && InputFocusGuard.IsTextFieldFocused();
+            int keyboardControl = GUIUtility.keyboardControl;
+            // A field drawn with the keyboard, never the bare keyboardControl: that keeps
+            // the id of a field no longer drawn (ImguiTextFieldFocus).
+            bool textFieldFocused = open.Count > 0
+                && ImguiTextFieldFocus.IsFocused(keyboardControl, frame);
             EscapeCloseDecision decision = ParsekEscapeClose.Decide(
                 pauseMenuOpen, stockDialogOpen, textFieldFocused, open);
             string openList = ParsekEscapeClose.FormatOpenList(open);
@@ -102,11 +106,11 @@ namespace Parsek
             {
                 case EscapeCloseOutcome.None:
                     ParsekLog.Verbose(Tag, $"Esc left to stock: source={source} reason={decision.Reason} " +
-                        $"open={openList}");
+                        $"open={openList} kbd={keyboardControl}");
                     break;
                 case EscapeCloseOutcome.LeaveTextField:
                     GUIUtility.keyboardControl = 0;
-                    ParsekLog.Info(Tag, $"Esc left a text field: source={source} open={openList}");
+                    ParsekLog.Info(Tag, $"Esc left a text field: source={source} open={openList} kbd={keyboardControl}");
                     break;
                 case EscapeCloseOutcome.CloseWindow:
                 case EscapeCloseOutcome.CloseAll:
@@ -114,7 +118,7 @@ namespace Parsek
                     EscClosableWindow target = openRows[decision.Target];
                     ParsekLog.Info(Tag, $"Esc closed window={target.Name} " +
                         $"all={(decision.Outcome == EscapeCloseOutcome.CloseAll ? "true" : "false")} " +
-                        $"source={source} reason={decision.Reason} open={openList}");
+                        $"source={source} reason={decision.Reason} open={openList} kbd={keyboardControl}");
                     try
                     {
                         target.Close();

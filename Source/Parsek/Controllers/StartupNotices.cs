@@ -57,7 +57,7 @@ namespace Parsek
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
             (new[] { "AutomationFocusLock", "EvaMoveInput" }, "automated testing"),
             (new[] { "CameraDrone", "FarWatch" }, "far watch camera"),
-            (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow" }, "Esc closing Parsek windows"),
+            (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
         };
 
         /// <summary>

@@ -22,11 +22,13 @@ namespace Parsek.Tests
         {
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekWindowFocus.ResetForTesting();
+            ImguiTextFieldFocus.ResetForTesting();
         }
 
         public void Dispose()
         {
             ParsekWindowFocus.ResetForTesting();
+            ImguiTextFieldFocus.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -143,6 +145,28 @@ namespace Parsek.Tests
                 open.RemoveAt(d.Target);
             }
             Assert.Equal(new[] { "timeline:CloseWindow", "kerbals:CloseWindow", "main:CloseAll" }, seen);
+        }
+
+        [Fact]
+        public void TextFieldFocus_NeedsAFieldDrawnWithTheKeyboard()
+        {
+            // A stale keyboardControl with no field drawn on it is not a focused field.
+            Assert.False(ImguiTextFieldFocus.IsFocused(77, 100));
+            // A field drawn while the keyboard was elsewhere does not count either.
+            ImguiTextFieldFocus.NoteTextFieldDrawn(55, 77, 100);
+            Assert.False(ImguiTextFieldFocus.IsFocused(77, 101));
+            // The field holding the keyboard, drawn last frame: focused.
+            ImguiTextFieldFocus.NoteTextFieldDrawn(77, 77, 100);
+            Assert.True(ImguiTextFieldFocus.IsFocused(77, 101));
+            Assert.True(ImguiTextFieldFocus.IsFocused(77, 100 + ImguiTextFieldFocus.MaxFrameAge));
+            // It stopped drawing (the rename ended, the window closed): stale again.
+            Assert.False(ImguiTextFieldFocus.IsFocused(77, 101 + ImguiTextFieldFocus.MaxFrameAge));
+            // The keyboard moved off it, or was cleared.
+            Assert.False(ImguiTextFieldFocus.IsFocused(78, 101));
+            Assert.False(ImguiTextFieldFocus.IsFocused(0, 101));
+            // id 0 is never a field.
+            ImguiTextFieldFocus.NoteTextFieldDrawn(0, 0, 200);
+            Assert.False(ImguiTextFieldFocus.IsFocused(0, 200));
         }
 
         [Fact]
@@ -386,6 +410,8 @@ namespace Parsek.Tests
                 StartupNotices.PatchFeatureFor("PauseMenuEscapeSwallowPatch"));
             Assert.Equal("Esc closing Parsek windows",
                 StartupNotices.PatchFeatureFor("SpaceCenterEscapeSwallowPatch"));
+            Assert.Equal("Esc closing Parsek windows",
+                StartupNotices.PatchFeatureFor("ImguiTextFieldFocusPatch"));
         }
 
         private static void WithUi(Action<ParsekUI> body)
