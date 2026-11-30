@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **Esc closes the Parsek window in front**, the main window last; closing the main window closes
+  every Parsek window. (ESC-CLOSES-WINDOWS)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
@@ -21,6 +23,16 @@ Not released yet.
 
 ### Fixed
 
+- **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
+  XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
+- **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
+  (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
+- **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
+  a second.
+- **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
+  does.
+- **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
+  the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
   blades pitch at once, and the AV-R8 and delta winglets move. (GHOST-SURFACE-DEPLOY-MOTION)
 - **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
@@ -34,6 +46,11 @@ Not released yet.
 - **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
 - **A replayed parachute opens over the seconds the real one took** instead of snapping open at
   each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **A far-watched ghost that ends in orbit stays in orbit** instead of the camera, the ghost and its
+  map icon falling into the planet after the end. (FAR-WATCH-PAST-END-DRONE-FALLS)
+- **A ghost coasting until a later recording takes over keeps its map orbit line** through the gap.
+- **The far watch keeps your camera angle and zoom** instead of switching modes by altitude or
+  zooming out when it moves to the next recording in map view. (FAR-WATCH-CAMERA-VIEW-LOST)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
   and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
@@ -121,6 +138,18 @@ Not released yet.
   ladders opened only once the recorded part had finished. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
   going back to its part. (SCIENCE-DATA-MOVES)
+- **Dev: a ghost map vessel that fails to tear down logs why** (the error type and where), not a
+  blank message. (GHOST-DIE-WARN-HIDES-EXCEPTION-TYPE)
+- **Dev: a reputation reward under 1 point no longer logs a false reconcile warning.**
+  (REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD)
+- **Dev: early careers no longer log a warning on every flight** about the missing orbit
+  predictor before the Tracking Station upgrade. (SOLVER-UNAVAILABLE-WARN-EARLY-CAREER)
+- **Dev: relaunching after a revert to the VAB no longer logs a false funds warning** for the
+  rollout. (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT)
+- **Dev: the log notes running drill and ISRU animations for every ghost,** not just the first
+  one. (CONVERTER-LOOP-DRIVE-LOG-SHARED-KEY-2026-11-24)
+- **Dev: a crashed stage that is already marked destroyed no longer logs a warning** when its
+  recording closes. (ABANDONED-STAGE-ALREADY-FINALIZED-WARN)
 
 ### Added
 

@@ -207,16 +207,7 @@ namespace Parsek
         /// <summary>The first frame of a stack trace, trimmed, or "(no stack)". Pure.</summary>
         internal static string FirstStackFrame(string stackTrace)
         {
-            if (string.IsNullOrEmpty(stackTrace))
-                return "(no stack)";
-            string[] lines = stackTrace.Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string line = lines[i].Trim();
-                if (line.Length > 0)
-                    return line;
-            }
-            return "(no stack)";
+            return ParsekLog.FirstStackFrame(stackTrace);
         }
 
         /// <summary>

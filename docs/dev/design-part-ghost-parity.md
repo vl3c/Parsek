@@ -588,7 +588,15 @@ blob of over-T pixels is 4-connected like the shape blobs. Every colour measure 
 INTERIOR only (a pixel covered on both sides across its whole 8-neighbourhood): antialiased edge
 pixels blend with the clear colour, so a sub-pixel silhouette offset would otherwise read as a
 full-edge colour blob (review of P1); the shape measures own the edge, and a part thinner than 3 px
-has no colour measure.
+has no colour measure. The colour blob counts only a component that is more than 2 px thick somewhere
+(`PartParityMetrics.LargestThickBlob`: it holds a pixel whose whole 8-neighbourhood is over T, so it
+survives one 3 x 3 erosion), and counts it whole. A thinner one is a line along a model edge or seam
+where the real side's own two renders disagree (its matte's `inverted` count often equals the line's
+length) and a coverage tie flips run to run: 27 such warns on the 2026-11-30 view, tanks, tubes,
+nosecones, decouplers, service bays, docking ports, the stowed chutes, all 1 to 2 px thick
+(2026-11-30, todo PARTPARITY-EDGE-LINE-COLOUR; it retired the two per-case entries
+PARTPARITY-ROTOR01-GRAY-EDGE-LINE and PARTPARITY-TRUSSPIECE-BLANKETS-EDGE-LINE). A missing thin piece
+still shows as a shape blob; a colour difference over an area still reads its full size.
 
 Verdicts (`harness/lib/partparity.py`, built in P3; every threshold is a constant at the top of
 the module, starting guesses re-pinned after the first reading run against the controls and a
@@ -2786,6 +2794,45 @@ the start route is now the part as a load leaves it.
   against that. A recording that starts at a split loads nothing and takes its ramp from the recorded
   events (GHOST-NOZZLE-GLOW-SPLIT-RAMP), which this rig does not fly.
 
+What the judge leaves to the picture's own noise (2026-11-30, Python only, over the recorded
+measures, so an archived sweep re-judges without a flight; no measure and no baseline band changes;
+todo PARTPARITY-JUDGE-NOISE). Each rule names the noise it explains and keeps the difference of the
+same kind that is real:
+
+- Hue (`fx_noise_skipped_keys`, `fx_hue_l1_smoothed`). Not judged where both mean core colours are
+  under 0.15 saturation ((max - min) / max: a grey or dim flame's hue histogram is 8-bit noise; the
+  PP-9 OMS at 30 % reads (26, 26, 25)); one coloured side keeps it judged. Before the L1 each
+  histogram is spread over its two neighbour bins (1/4, 1/2, 1/4, circular), so a hue on a bin edge
+  does not jump: a whole bin of shift (30 deg) still reads 1.0, twice the fail line, and the hue
+  control still reads about 2. Chroma is unchanged.
+- Direction. Not judged where the REAL plume is shorter than 40 px of a 512 px tile (the same
+  fraction of any tile) or shorter than it is wide: one line through a short, wide puff turns with its
+  brightest pixels (PP-9 LV-T91 smoke, 35 px by 119 px, read 9 to 31 deg on both routes). A ghost
+  turned so far that ITS plume is short and wide is still judged.
+- A fan of puffs (`FX_MULTI_PUFF_SKIPPED_KEYS`). On an rcs block firing more than one nozzle
+  (`fx.rcs.fired`), direction, lateral and the cross-section offset are not judged: one line and one
+  centroid fitted to 2 to 4 puffs turn 20 to 60 deg with their brightness. Presence, origin, area,
+  colour and the structure still are.
+- The cross-section offset line grows with the plume (`fx_cross_section_offset_line`): 0.10 plus
+  0.02 per nozzle diameter of the route's longest real side-view length (an end-on centroid moving
+  with a tilt of about 2.3 deg over half the plume). PP-9 Shrimp read 0.146 at 2.4 diameters (line
+  0.148); the shift control reads 0.93 at 2.9 (line 0.158).
+- Orbit smoke (`fx_orbit_smoke_placement`, `fx_split_half_core_unsettled`). In an orbit case where
+  both sides draw smoke in some view of a route, a smoke presence finding is held at warn, and so is
+  any finding of a smoke view where one side shows less than the smoke minimum: in vacuum the trail's
+  puffs land in whichever view the samples catch (todo PARTPARITY-ORBIT-SMOKE-PUFF-NOISE);
+  a side with smoke in no view still reads missing or extra (the smoke-dropped control). And a side
+  whose halves' cores differ by more than 4x, or whose whole-set core is under half a half's (the
+  puffs of each half lie in different places), is unsettled, as a length jump is (PP-8 Shrimp: 5521
+  and 566 px).
+- Extents (`fx_hold_noise_findings`). A warn on origin, length or width that a side gives against
+  itself (even samples against odd) is dropped: one stray particle moves the envelope's extremes
+  (todo PARTPARITY-SPARK-FLAME-ORIGIN). The split-half rule already held such fails.
+- `fx-weak-core` stands down where the two weak cores agree within max(4 px, 20 %) and their
+  envelopes within 2x, and for orbit smoke with no core on either side.
+- `fx-no-real-effect` stands down where the engine ignited, both plateaus settled and neither side
+  drew anything (jets at 30 % in the air).
+
 Drawn systems pair first (2026-11-24, `PartParityFxStructure.Diff`, C#, not flown). The inventory
 diff paired a real system with the first unpaired ghost one of its key. A part with variants keeps
 the hidden variants' systems (ReStock `RCSBlock.v2`: 36 on the real side, 8 of them drawn, 8 on the
@@ -3468,6 +3515,12 @@ What the sweeps of 2026-11-24 read as real ghost differences, and what the next 
   own, so `transformDiffers` on `FanCone` / `FanBlades` and the top view stay (PARTPARITY-SPIN-PHASE).
 - The Caravel's bell (GHOST-NOZZLE-GLOW-EVENT-RAMP) is hot at once, as stock's. The Kickback's 466 px
   was the recorded throttle's 5 % step (ENGINE-THROTTLE-EVENT-STEP).
+- Air density (GHOST-JET-AIR-TEMPERATURE, 2026-11-30). Every ghost reader of the air density (the
+  engines' thrust share, the smoke trail fade, the reentry FX) takes stock FlightIntegrator's
+  temperature, `GetFullTemperature(altitude, offset)` with the sun and latitude offset
+  `GetAtmoThermalStats` gives at the ghost's own position (`GhostPlaybackLogic.ReadFullAirTemperature`),
+  never the standard atmosphere's `GetTemperature`; on the air sweep's held place that is 299 K, a
+  25 K offset, density 0.925 against the standard 1.007.
 
 ## Appendix F. P5: baselines, the accepted list and the regression gate (2026-11-23)
 
@@ -6699,6 +6752,12 @@ as lag again.
    rotors and wheels (`:353`, `:371`, `:411`); the recorder samples a moving servo at most every
    0.25 s on a deadband change (`Recording/FlightRecorder.cs:606`, `BackgroundRecorder.cs:209`). So a
    sweep replays as a staircase up to one sample behind: `motion-stepped`, `angleMaxDevDeg`.
+   Fixed on playback 2026-11-30 (todo GHOST-DEPLOY-MOTION-TIMING-2026-11-26 item 4): the ghost
+   blends between consecutive recorded samples of one module at the playback UT
+   (`Ghost/GhostPlaybackLogic.RoboticInterpolation.cs`), holding after a Stopped. Found with it
+   (item 6 there): a telescoping piston (`piston.03` / `piston.04`) moved only its top rod; the
+   ghost now spreads the `slaveTransformNames` sleeves between the moving and base transforms as
+   stock's `ModuleRoboticServoPiston.LateUpdate` does.
 
 Measured and FIXED (todo GHOST-SURFACE-DEPLOY-MOTION): an airbrake or control surface has no
 Animation, so its ghost ran the 3 s default clip. Stock moves every flight surface at 25 deg/s

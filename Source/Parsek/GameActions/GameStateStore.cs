@@ -582,6 +582,92 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Drops the untagged <c>FundsChanged(VesselRollout)</c> capture of each pruned
+        /// rollout row (<see cref="FindRolloutEventIndexForRow"/>), one event per row, so a
+        /// reverted rollout leaves no observed funds behind for the KSC reconcile of the next
+        /// rollout at the same UT. A row of any other kind, and a row whose capture is not in
+        /// the store, drops nothing. Returns the number of events removed.
+        /// </summary>
+        internal static int RemoveRolloutEventsOfPrunedRows(
+            IReadOnlyList<GameAction> prunedRows, string reason)
+        {
+            if (prunedRows == null || prunedRows.Count == 0)
+                return 0;
+            int rolloutRows = 0;
+            int removed = 0;
+            for (int i = 0; i < prunedRows.Count; i++)
+            {
+                GameAction row = prunedRows[i];
+                if (!IsUntaggedRolloutRow(row))
+                    continue;
+                rolloutRows++;
+                int index = FindRolloutEventIndexForRow(events, row);
+                if (index < 0)
+                    continue;
+                var e = events[index];
+                events.RemoveAt(index);
+                removed++;
+                ParsekLog.Info("GameStateStore",
+                    "Removed reverted rollout capture: FundsChanged key='VesselRollout' ut=" +
+                    e.ut.ToString("F1", CultureInfo.InvariantCulture) +
+                    " delta=" + (e.valueAfter - e.valueBefore).ToString("F1", CultureInfo.InvariantCulture) +
+                    " cseq=" + e.captureSequence.ToString(CultureInfo.InvariantCulture) +
+                    " (its ledger row was pruned, reason=" + (reason ?? "unspecified") + ")");
+            }
+            if (rolloutRows > removed)
+            {
+                ParsekLog.Verbose("GameStateStore",
+                    "RemoveRolloutEventsOfPrunedRows: " +
+                    (rolloutRows - removed).ToString(CultureInfo.InvariantCulture) +
+                    " pruned rollout row(s) had no matching capture in the store (reason=" +
+                    (reason ?? "unspecified") + ")");
+            }
+            return removed;
+        }
+
+        internal static bool IsUntaggedRolloutRow(GameAction row)
+        {
+            return row != null
+                && row.Type == GameActionType.FundsSpending
+                && row.FundsSpendingSource == FundsSpendingSource.VesselBuild
+                && string.IsNullOrEmpty(row.RecordingId);
+        }
+
+        /// <summary>
+        /// The index of the latest untagged <c>FundsChanged</c> event keyed
+        /// <c>VesselRollout</c> that is the capture of <paramref name="row"/>: inside the KSC
+        /// reconcile window of the row's UT (<see cref="KscActionReconciler.KscReconcileEpsilonSeconds"/>,
+        /// the window the reconcile sums) and moving the pool by minus the row's cost (within
+        /// the reconcile's 1-fund tolerance). -1 when none matches. Pure over the list.
+        /// </summary>
+        internal static int FindRolloutEventIndexForRow(
+            IReadOnlyList<GameStateEvent> eventList, GameAction row)
+        {
+            if (eventList == null || !IsUntaggedRolloutRow(row))
+                return -1;
+            for (int i = eventList.Count - 1; i >= 0; i--)
+            {
+                var e = eventList[i];
+                if (e.eventType != GameStateEventType.FundsChanged)
+                    continue;
+                if (!string.Equals(e.key ?? "", RolloutEventKey, StringComparison.Ordinal))
+                    continue;
+                if (!string.IsNullOrEmpty(e.recordingId))
+                    continue;
+                if (Math.Abs(e.ut - row.UT) > KscActionReconciler.KscReconcileEpsilonSeconds)
+                    continue;
+                double delta = e.valueAfter - e.valueBefore;
+                if (Math.Abs(delta + row.FundsSpent) > RolloutEventCostTolerance)
+                    continue;
+                return i;
+            }
+            return -1;
+        }
+
+        private const string RolloutEventKey = "VesselRollout";
+        private const double RolloutEventCostTolerance = 1.0;
+
+        /// <summary>
         /// Removes visible events that have been consumed by milestone creation and ledger
         /// conversion. Hidden tagged events from reverted-away branches are preserved so a
         /// later F9 quickload that restores the matching recording ids can make them visible

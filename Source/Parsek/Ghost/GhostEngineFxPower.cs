@@ -175,6 +175,9 @@ namespace Parsek
         internal double altitude;
         internal double pressureAtm;
         internal double density;
+        /// <summary>Stock's full air temperature (K) the density was made from, and its sun and latitude offset.</summary>
+        internal double temperature;
+        internal double temperatureOffset;
         internal double soundSpeed;
         internal float mach;
         /// <summary>False until the ghost's ground speed has been known once.</summary>

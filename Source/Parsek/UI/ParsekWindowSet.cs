@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Parsek
 {
     /// <summary>
@@ -84,6 +86,86 @@ namespace Parsek
         internal StructureListWindowUI GetStructureListUI() => structureListUI;
         internal StructureListWindowUI GetRouteHistoryUI() => routeHistoryUI;
         internal MissionProfileWindowUI GetMissionProfileUI() => missionProfileUI;
+
+        private List<EscClosableWindow> escClosable;
+
+        /// <summary>
+        /// Every sub-window and picker the Esc key can close, each closed the way its own
+        /// Close (or Cancel) button closes it. The main window is not here: ParsekUI adds
+        /// it, because its id and its close belong to the scene host.
+        /// </summary>
+        IList<EscClosableWindow> IParsekUIWindows.EscClosableSubWindows
+        {
+            get
+            {
+                if (escClosable == null)
+                    escClosable = BuildEscClosableSubWindows();
+                return escClosable;
+            }
+        }
+
+        private List<EscClosableWindow> BuildEscClosableSubWindows()
+        {
+            return new List<EscClosableWindow>
+            {
+                new EscClosableWindow("recordings",
+                    () => RecordingsTableUI.WindowIdKey.GetHashCode(),
+                    () => recordingsTableUI.IsOpen,
+                    () =>
+                    {
+                        // The window's Close button: hide it and drop its group picker.
+                        recordingsTableUI.IsOpen = false;
+                        recordingsTableUI.CloseGroupPickerForModeChange();
+                        recordingsTableUI.ReleaseInputLock();
+                    }),
+                new EscClosableWindow("group-picker",
+                    () => GroupPickerUI.WindowIdKey.GetHashCode(),
+                    () => recordingsTableUI.IsOpen && recordingsTableUI.IsGroupPickerOpen,
+                    () => recordingsTableUI.CloseGroupPickerForModeChange(),
+                    parentName: "recordings"),
+                new EscClosableWindow("timeline",
+                    () => TimelineWindowUI.WindowIdKey.GetHashCode(),
+                    () => timelineUI.IsOpen,
+                    () => { timelineUI.IsOpen = false; timelineUI.ReleaseInputLock(); }),
+                new EscClosableWindow("kerbals",
+                    () => KerbalsWindowUI.WindowIdKey.GetHashCode(),
+                    () => kerbalsUI.IsOpen,
+                    () => { kerbalsUI.IsOpen = false; kerbalsUI.ReleaseInputLock(); }),
+                new EscClosableWindow("logistics",
+                    () => LogisticsWindowUI.WindowIdKey.GetHashCode(),
+                    () => logisticsUI.IsOpen,
+                    () => { logisticsUI.IsOpen = false; logisticsUI.ReleaseInputLock(); }),
+                new EscClosableWindow("link-picker",
+                    () => LogisticsWindowUI.LinkPickerWindowIdKey.GetHashCode(),
+                    () => logisticsUI.IsOpen && logisticsUI.IsLinkPickerOpen,
+                    () => logisticsUI.CloseLinkPicker("escape"),
+                    parentName: "logistics"),
+                new EscClosableWindow("mission-log",
+                    () => StructureListWindowUI.WindowIdKey.GetHashCode(),
+                    () => structureListUI.IsOpen,
+                    () => { structureListUI.IsOpen = false; structureListUI.ReleaseInputLock(); }),
+                new EscClosableWindow("route-history",
+                    () => StructureListWindowUI.RouteHistoryWindowIdKey.GetHashCode(),
+                    () => routeHistoryUI.IsOpen,
+                    () => { routeHistoryUI.IsOpen = false; routeHistoryUI.ReleaseInputLock(); }),
+                new EscClosableWindow("profile",
+                    () => MissionProfileWindowUI.WindowIdKey.GetHashCode(),
+                    () => missionProfileUI.IsOpen,
+                    () => { missionProfileUI.IsOpen = false; missionProfileUI.ReleaseInputLock(); }),
+                new EscClosableWindow("settings",
+                    () => SettingsWindowUI.WindowIdKey.GetHashCode(),
+                    () => settingsUI.IsOpen,
+                    () => { settingsUI.IsOpen = false; settingsUI.ReleaseInputLock(); }),
+                new EscClosableWindow("spawn-control",
+                    () => SpawnControlUI.WindowIdKey.GetHashCode(),
+                    () => spawnControlUI.IsOpen,
+                    () => { spawnControlUI.IsOpen = false; spawnControlUI.ReleaseInputLock(); }),
+                new EscClosableWindow("test-runner",
+                    () => TestRunnerUI.WindowIdKey.GetHashCode(),
+                    () => testRunnerUI.IsOpen,
+                    () => { testRunnerUI.IsOpen = false; testRunnerUI.ReleaseInputLock(); }),
+            };
+        }
 
         IRecordingsTableWindow IParsekUIWindows.RecordingsTable => recordingsTableUI;
         ISpawnControlWindow IParsekUIWindows.SpawnControl => spawnControlUI;

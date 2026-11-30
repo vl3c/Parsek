@@ -406,7 +406,7 @@ namespace Parsek.Tests
                 File.ReadAllText(Path.Combine(SourceRoot(), "UI", "ParsekUiScale.cs")));
             int window = src.IndexOf("internal static Rect Window(", StringComparison.Ordinal);
             Assert.True(window >= 0);
-            int note = src.IndexOf("NoteDrawnWindowRect(id, placed, scale, ReadFrameCountCore());", window, StringComparison.Ordinal);
+            int note = src.IndexOf("NoteDrawnWindowRect(id, placed, scale, frame);", window, StringComparison.Ordinal);
             int ret = src.IndexOf("return placed;", window, StringComparison.Ordinal);
             Assert.True(note > window && ret > note, "every Parsek window must record the rect it drew");
         }

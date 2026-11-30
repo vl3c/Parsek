@@ -70,7 +70,7 @@ namespace Parsek
             try
             {
                 linkPickerRect = ParsekUiScale.Window(
-                    "ParsekLogiLinkPicker".GetHashCode(),
+                    LinkPickerWindowIdKey.GetHashCode(),
                     linkPickerRect,
                     DrawLinkPickerContents,
                     "Link round-trip partner",

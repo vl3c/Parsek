@@ -708,6 +708,25 @@ namespace Parsek
             int cachedStateVectorIndex = flightStateVectorCachedIndices.TryGetValue(idx, out int cached)
                 ? cached
                 : -1;
+            bool hasFutureSegmentEarly = TryFindFirstFutureOrbitSegmentBody(effectiveSegments, effUT, out _);
+            bool continuationHold = ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
+                rec, hasFutureSegmentEarly, loopEpochShiftSeconds != 0.0, effUT,
+                RecordingStore.CommittedRecordings, out double takeoverUT, out string carrierId);
+            bool needsPark = continuationHold && GhostMapPresence.NeedsTerminalOrbitPark(idx);
+            if (needsPark || (continuationHold && GhostMapPresence.IsParkedOnTerminalOrbit(idx)))
+            {
+                // A segment-driven map vessel whose recording left its orbit segments (its last
+                // points may still follow) stays until the later recording takes the vessel over,
+                // parked on the end spawn's orbit so its line draws the whole way; a parked one
+                // is never moved back onto the terminal fallback (that would restore bounds).
+                flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;
+                if (needsPark && ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, effUT,
+                        out OrbitSegment endOrbit, out _, out string endOrbitSource))
+                    GhostMapPresence.ParkRetainedGhostOnTerminalOrbit(idx, rec, endOrbit, endOrbitSource,
+                        takeoverUT, carrierId, effUT);
+                LogFlightContinuationMapRetention(rec, idx, effUT, takeoverUT, carrierId);
+                return;
+            }
             if (ParsekPlaybackPolicy.TryResolveTerminalFallbackMapOrbitUpdate(
                 rec,
                 idx,
@@ -733,6 +752,12 @@ namespace Parsek
             }
             flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;
 
+            if (continuationHold)
+            {
+                LogFlightContinuationMapRetention(rec, idx, effUT, takeoverUT, carrierId);
+                return;
+            }
+
             bool hasFutureSegment = TryFindFirstFutureOrbitSegmentBody(
                 effectiveSegments, effUT, out string futureSegmentBody);
 
@@ -743,7 +768,11 @@ namespace Parsek
             }
 
             GhostMapPresence.RemoveGhostVesselForRecording(idx,
-                hasFutureSegment ? "gap-between-orbit-segments" : "left-orbit-segments");
+                hasFutureSegment ? "gap-between-orbit-segments"
+                    : !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId) && effUT >= rec.EndUT
+                        && !double.IsNaN(takeoverUT) && effUT >= takeoverUT
+                        ? "continuation-taken-over"
+                        : "left-orbit-segments");
 
             if (hasFutureSegment)
             {
@@ -754,6 +783,23 @@ namespace Parsek
 
             if (toRemoveFromMap == null) toRemoveFromMap = new List<int>();
             toRemoveFromMap.Add(idx);
+        }
+
+        // Pass 2 helper: the retained-through-a-continuation-gap line, Info the first time per
+        // recording and rate-limited Verbose after.
+        internal static void LogFlightContinuationMapRetention(Recording rec, int idx, double effUT,
+            double takeoverUT, string carrierId)
+        {
+            string key = "continuation|" + (rec.RecordingId ?? idx.ToString(CultureInfo.InvariantCulture));
+            string message = string.Format(CultureInfo.InvariantCulture,
+                "Map presence retained through the continuation gap: rec={0} idx={1} vessel=\"{2}\" " +
+                "effUT={3:F2} endUT={4:F2} takeoverUT={5:F2} takeover={6}",
+                rec.RecordingId ?? "(null)", idx, rec.VesselName ?? "(null)", effUT, rec.EndUT, takeoverUT,
+                carrierId ?? "(null)");
+            if (flightTerminalMapRetentionLoggedIds.Add(key))
+                ParsekLog.Info("Policy", message);
+            else
+                ParsekLog.VerboseRateLimited("Policy", "continuation-map-retained-" + key, message);
         }
 
         // Pass 2 helper: the body of the first effective segment that starts after effUT.

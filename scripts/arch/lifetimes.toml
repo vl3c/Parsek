@@ -430,6 +430,21 @@ reason = "only the drawn-window rect table is tagged; the scale, lock and log-on
 drawnWindowRects = "process: the rect each Parsek window drew at its last Repaint; an entry older than DrawnWindowRectMaxFrameAge frames reads as absent, so no load or scene change needs to clear it"
 
 [[type]]
+name = "Parsek.ParsekWindowFocus"
+default = "process"
+reason = "the Esc key's window order: draw frames and front ranks keyed by IMGUI window id; a window not drawn within OpenMaxFrameAge frames reads as closed, so no load or scene change needs to clear it"
+
+[[type]]
+name = "Parsek.ImguiTextFieldFocus"
+default = "process"
+reason = "the last frame an IMGUI text field drew with the keyboard and its id; older than MaxFrameAge frames it reads as no focused field, so no load or scene change needs to clear it"
+
+[[type]]
+name = "Parsek.ParsekEscapeRouter"
+default = "scene"
+reason = "the once-per-frame key read and the latch keeping a used Esc release from stock; the latch clears the first frame the key is up again, in any scene"
+
+[[type]]
 name = "Parsek.ClickReservationGate"
 default = "process"
 reason = "probe cache keyed on Ledger.StateVersion and a UT window"

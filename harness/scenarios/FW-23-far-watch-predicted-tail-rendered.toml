@@ -1,0 +1,184 @@
+schema = 1
+id = "FW-23-far-watch-predicted-tail-rendered"
+# =====================================================================================
+# FW-23: A FAR WATCH FOLLOWS A GHOST THROUGH THE SCENE-EXIT FINALIZER'S PREDICTED TAIL OF
+# ITS TRAJECTORY, AND THE GHOST IS RENDERED THE WHOLE WAY.
+# AUTHORED 2026-11-30 (branch `far-watch-mun-fixes`, V 17:56Z: "we need a test that also
+# follows a far watch ghost through the synthetic finalizer segment of a trajectory ... so we
+# can check if the ghost is actually rendered throughout").
+#
+# THE HOST. No finalizer lane's fixture carries a far ghost to watch: H9 / H19 / H10 run
+# in-game categories on `gloops-airshow`, ASR-4 and QL-4 commit in flight with the stage still
+# a live vessel (its predicted tail lies in the future, with no ghost while the vessel lives).
+# FW-15's derived host `refly-a-recorded-replay-scope` does: the Kerbal X pod tip
+# 8da7c2c2a6d84505b4bc121fdb9f528f ("Kerbal X With Probe", UT [191.04, 2348.55], Destroyed)
+# has recorded points to 1078.45 and then two PREDICTED orbit segments (`isPredicted = True`,
+# written by `IncompleteBallisticSceneExitFinalizer` at its scene exit): the coast
+# [1078.05, 2186.58] and the atmospheric descent [2186.58, 2348.55] to the impact (in the
+# sea: FW-15 `2026-11-30_1756` reads `Ghost explosion suppressed ... inWater=12`). The pod is
+# far from the Jumping Flea on the pad (about 970 km at UT 710), so a direct far start by
+# `rec=` works; the replay-scope latch makes the plain playback draw the ghost (FW-15's
+# header). The lane reuses FW-15's road with the start moved to UT 1020, before the last
+# recorded point, and map view on over the predicted span.
+#
+# WHAT IS GATED. The follow enters both predicted segments (`follow on the predicted tail ...
+# segUT=`), a new positive line written by the far watch on each predicted segment it follows;
+# for each stretch the summary (`predicted tail follow summary ... samples= notRendered=
+# maxGhostDevM=`) reads deviation samples taken there, zero frames with the ghost not drawn
+# (mesh hidden or visuals unloaded, counted rather than skipped while on the predicted tail),
+# and a drone-to-ghost deviation under 10 km. The ghost's end is the designed one: the end
+# explosion, the past-end body-fixed hold (never an end-orbit placement for a Destroyed end),
+# the hold's lowest drone altitude not below the sea (`droneMinAltM=` non-negative), and the
+# watch exit's hand-back to the Flea. Map view is on from UT 1500 to 2300 (EnterMapView /
+# ExitMapView pass during a far watch); the map gates are pinned after the reading flight
+# (below).
+#
+# PRE-REGISTERED READINGS for the first flight: the two enter lines name segUT=1078.1-2186.6
+# and 2186.6-2348.5; the first summary ends reason=segment-change, the second
+# reason=left-predicted-tail (the clock passes the end); the explosion line names parts >= 1;
+# what the map draws for a Destroyed plain-playback ghost over the predicted span (FW-15 logs
+# `Skipped ghost map for #8 ... terminal=Destroyed`, no map vessel; a Parsek marker or the
+# trajectory polyline may draw it) is read and gated on the second flight.
+#
+# FIRST FLIGHT `2026-11-30_1802` PASS (224 s, branch build 1f456d430, deployed sha256 prefix
+# 21149764aa987e06): `follow on the predicted tail ... segUT=1078.1-2186.6 playbackUT=1079.25`,
+# its summary `samples=2751 notRendered=0 maxGhostDevM=510.1 spanUT=1079.3-2186.6`, then
+# `segUT=2186.6-2348.5` and the end. Map reading: no map vessel (Destroyed), the Parsek marker
+# drew the ghost on the coast (`Marker DRAWN: rec=8 ... source=traj|mesh polylinePhase=False
+# meshActive=True`) and rode the descent polyline (`Polyline draw-set CHANGED ... recs=[8da7...]`,
+# `ridesPolyline=True`); those two are gated now. NOT DRAWN on that build: a line along the
+# predicted COAST (the polyline's legs are the recorded ascent [191-1075] and the descent
+# [2186.6-2348.5]; the forward-arc pass logged `arcsDrawn=0` over the coast), todo
+# FAR-WATCH-PREDICTED-COAST-MAP-LINE: the forward pass coalesced the coast and the descent (one
+# conic, both predicted) into one segment that reaches the ground and so selected no arc.
+#
+# THE COAST LINE (added 2026-11-30 with that fix, branch `claude/project-thread-jmjtye`). The pod
+# tip has no map vessel (Destroyed), so the Driver's forward pass draws the arc its head rides
+# (`ShouldForwardDrawCurrentArc`). Gated: the pass draws the current arc for the pod tip with
+# exactly one arc (`Forward pass draws the current arc ... rec=8da7... arcs=1`, the coast; the
+# recorded checkpoint conic and the descent stay out), the arc is sampled (`Forward-arc sample:
+# ... selected=1 sampled=1`), and forward arcs are drawn in map view both while the head is on the
+# coast and after it entered the descent (the coast line stays as the run's past arc). Forbidden:
+# a sample of the pod tip's arc set that sampled nothing.
+# Flown on the fix: `2026-11-30_1930` PASS (251 s, DLL from 97f21a935, sha256 prefix
+# 4b03dbebc30443fb), every map draw summary over the predicted span `arcsDrawn=1`.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: FW-15's host, flight and hand-back tokens; only the start UT and the map view
+#     legs differ. 2 waits: explicit-UT WarpToUT only. 3 dwells: none beyond FW-15's.
+#   4/5 not applicable. 6 fail fast: retry "none". 7 windows: none pinned. 8 tier: operator
+#   until measured (FW-15 flies in about 2 min). 9 flight_efficiency.py after the first green
+#   flight. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Far watch through the scene-exit finalizer's predicted tail, on FW-15's host refly-a-recorded-replay-scope: a direct far start on the Kerbal X pod tip at UT 1020, before its last recorded point (1078.45), followed through its two predicted segments (the coast to 2186.6 and the atmospheric descent to the impact at 2348.55) with map view on over the predicted span. Gates the follow on each predicted segment with every sample there drawn (notRendered=0) and the drone within 10 km of the ghost, the end explosion, the past-end body-fixed hold above the sea and the watch exit's hand-back."
+instanceProfile = "stock-minimal"
+tags = ["FW-23", "far-watch", "watch-mode", "predicted-tail", "scene-exit-finalizer", "warp", "kerbin", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded-replay-scope"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1010" }, expect = "OK", budget = 300 },
+  # The ship unpacks before the start (FW-10's header says why).
+  { cmd = "WarpToUT", args = { ut = "1020", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "8da7c2c2a6d84505b4bc121fdb9f528f", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw23-start" }, expect = "OK" },
+  # Across the last recorded point (1078.45) into the predicted coast.
+  { cmd = "WarpToUT", args = { ut = "1500" }, expect = "OK", budget = 540 },
+  { cmd = "MissionMark", args = { label = "fw23-map" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "2180" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "2300" }, expect = "OK", budget = 540 },
+  { cmd = "ExitMapView", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw23-map-done" }, expect = "OK" },
+  # The rest of the descent and the impact (2348.55), then the watch-end hold and hand-back.
+  { cmd = "WarpToUT", args = { ut = "2400" }, expect = "OK", budget = 540 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw23-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[PlaybackScope\\] Replay scope installed from the save \\(load Cold\\): inScope=1 ",
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch start complete ",
+  # The follow on each predicted segment, every sample there drawn, the drone on the ghost.
+  "(?s)MISSIONMARK label=fw23-start .*?\\[FarWatch\\] follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=1078\\.[01]-2186\\.6 ",
+  "(?s)MISSIONMARK label=fw23-start .*?\\[FarWatch\\] follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6-2348\\.[56] ",
+  "\\[FarWatch\\] predicted tail follow summary reason=segment-change rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f samples=[1-9][0-9]* notRendered=0 maxGhostDevM=[0-9]{1,4}\\.[0-9] spanUT=10[78][0-9]\\.[0-9]-218[0-9]\\.[0-9]",
+  "\\[FarWatch\\] predicted tail follow summary reason=left-predicted-tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f samples=[1-9][0-9]* notRendered=0 maxGhostDevM=[0-9]{1,4}\\.[0-9] spanUT=218[0-9]\\.[0-9]-234[0-9]\\.[0-9]",
+  # The designed end: the explosion, the body-fixed hold above the sea, the watch exit.
+  "(?s)MISSIONMARK label=fw23-start .*?End explosion for ghost #[0-9]+ \"Kerbal X With Probe\": parts=[1-9][0-9]* ",
+  "\\[FarWatch\\] follow past the recording end: drone hold=BodyFixed terminal=Destroyed rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f ",
+  "\\[FarWatch\\] past-end hold ended reason=watch-end rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f hold=BodyFixed ticks=[1-9][0-9]* droneMinAltM=[0-9]+ ",
+  "(?s)Watch hold timer set: holdUntilRealTime=[0-9.]+ .*?Watch hold expired for #[0-9]+ .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+  "(?s)MISSIONMARK label=fw23-map .*?Watch camera map entry: rec=#[0-9]+ farWatch=True .*?Watch camera map exit: rec=#[0-9]+ farWatch=True .*?MISSIONMARK label=fw23-map-done ",
+  # Map view over the predicted span (read on `2026-11-30_1802`): the Parsek marker draws the
+  # ghost with its mesh active on the coast and rides the descent polyline, which is drawn.
+  "(?s)MISSIONMARK label=fw23-map .*?Marker DRAWN: rec=[0-9]+ vessel=Kerbal X With Probe source=\\S+ polylinePhase=False meshActive=True .*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
+  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Polyline draw-set CHANGED: scene=FLIGHT drawn=[1-9][^\\r\\n]*8da7c2c2a6d84505b4bc121fdb9f528f.*?Marker DRAWN: rec=[0-9]+ vessel=Kerbal X With Probe source=traj polylinePhase=True meshActive=True [^\\r\\n]*ridesPolyline=True .*?MISSIONMARK label=fw23-map-done ",
+  "farwatch status state=Idle ",
+  # The predicted coast's line (todo FAR-WATCH-PREDICTED-COAST-MAP-LINE): the current arc drawn for
+  # the pod tip, sampled, and forward arcs drawn over the coast and again over the descent.
+  "(?s)MISSIONMARK label=fw23-map .*?Forward pass draws the current arc \\(no stock line: no map vessel, terminal=Destroyed\\): rec=8da7c2c2a6d84505b4bc121fdb9f528f headUT=[0-9]+\\.[0-9] arcs=1(?![0-9]).*?Forward arcs drawn: scene=FLIGHT count=[1-9][0-9]* .*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
+  "Forward-arc sample: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ selected=1 sampled=1 routedToStock=0 bodyMissing=0",
+  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Forward arcs drawn: scene=FLIGHT count=[1-9][0-9]* .*?MISSIONMARK label=fw23-map-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "follow re-keyed to the watched recording",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "drone follow target jumped",
+  "notRendered=[1-9]",
+  # A Destroyed end never puts the drone on an orbit, and never holds it inertially.
+  "drone placed on the end orbit",
+  "follow past the recording end: drone hold=Inertial",
+  "droneMinAltM=-",
+  "timejump refused reason=backward-jump",
+  "warptout refused",
+  "Forward-arc sample: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ selected=[0-9]+ sampled=0 ",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

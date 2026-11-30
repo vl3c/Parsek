@@ -327,6 +327,8 @@ namespace Parsek.Tests
             "Parsek.Patches.VesselCycleReFlySwitchPatch.Prefix",
             "Parsek.Patches.VesselRenameAcceptCapturePatch.Postfix",
             "Parsek.Patches.PartVesselNamingAcceptCapturePatch.Postfix",
+            "Parsek.Patches.PauseMenuEscapeSwallowPatch.Prefix",
+            "Parsek.Patches.SpaceCenterEscapeSwallowPatch.Prefix",
         };
 
         public static IEnumerable<object[]> GatedEntryPoints()
