@@ -286,7 +286,21 @@ namespace Parsek
         /// retired with its owner by a Re-Fly supersede. Explicitly numbered and append-only;
         /// an older build reads it as an unknown type (Warn) and loses only the evidence there.</para>
         /// </summary>
-        VesselTerminated = 42
+        VesselTerminated = 42,
+
+        /// <summary>
+        /// A crew-sensitive progress node first held a completion kind (todo
+        /// REPLAY-MANNED-UPGRADE-LOST): stock's <c>CrewSensitiveComplete</c> set
+        /// <c>IsCompleteManned</c> or <c>IsCompleteUnmanned</c> (on the first completion, or
+        /// later on a node already complete, which fires no <c>OnProgressComplete</c>).
+        /// Carries <see cref="GameAction.MilestoneId"/> and <see cref="GameAction.MilestoneKind"/>
+        /// ("manned" / "unmanned"). Tagged to the live recording and written when its tree
+        /// commits, like every flight event, so a discarded or superseded flight leaves no
+        /// kind; the patch walk restores the kinds of the rows it processes.
+        /// No value, not resource-impacting, retired with its owner by a Re-Fly supersede.
+        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        MilestoneKindAchieved = 43
     }
 
     /// <summary>
@@ -1018,6 +1032,11 @@ namespace Parsek
         /// <summary>See <see cref="MilestoneMannedUT"/>.</summary>
         internal double MilestoneUnmannedUT = double.NaN;
 
+        /// <summary><see cref="GameActionType.MilestoneKindAchieved"/> rows: "manned" or "unmanned".</summary>
+        internal string MilestoneKind;
+
+        internal const string MilestoneKindKey = "milestoneKind";
+
         internal const string MilestoneMannedUTKey = "milestoneMannedUT";
         internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
 
@@ -1448,6 +1467,10 @@ namespace Parsek
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
                     break;
+                case GameActionType.MilestoneKindAchieved:
+                    if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
+                    if (MilestoneKind != null) node.AddValue(MilestoneKindKey, MilestoneKind);
+                    break;
                 case GameActionType.ScienceLabEarning:
                     SerializeScienceLabEarning(node);
                     break;
@@ -1632,6 +1655,10 @@ namespace Parsek
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);
+                    break;
+                case GameActionType.MilestoneKindAchieved:
+                    a.MilestoneId = node.GetValue("milestoneId");
+                    a.MilestoneKind = node.GetValue(MilestoneKindKey);
                     break;
                 case GameActionType.ScienceLabEarning:
                     DeserializeScienceLabEarning(node, a);

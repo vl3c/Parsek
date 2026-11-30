@@ -1217,30 +1217,85 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Stock fires <c>OnProgressAchieved</c> right after <c>CrewSensitiveComplete</c> on every
-        /// achievement of a crew-sensitive node (decompiled KSP 1.12.5: CelestialBodyFlyby,
-        /// CelestialBodyOrbit, ...), including the one that only adds the crewed or uncrewed kind
-        /// to a node already complete, which has no <c>OnProgressComplete</c> and no ledger row.
-        /// Records on the crediting row when that kind was first held
-        /// (todo REPLAY-MANNED-UPGRADE-LOST); no state of the node changes.
+        /// The completion kinds stock's <c>CrewSensitiveComplete</c> just set on a node
+        /// (todo REPLAY-MANNED-UPGRADE-LOST): every crew-sensitive node calls it on each
+        /// achievement (decompiled KSP 1.12.5), and on a node already complete it is the only
+        /// trace of a crewed (or uncrewed) repeat, which fires no <c>OnProgressComplete</c>.
+        /// Called by <see cref="Patches.MilestoneKindCapturePatch"/>'s postfix with the flags
+        /// from before the call. Each kind it turned on becomes a
+        /// <see cref="GameStateEventType.MilestoneKindAdded"/> event, staged like every flight
+        /// event (tagged to the live recording, a ledger row only when its tree commits).
         /// </summary>
-        private void OnProgressAchieved(ProgressNode node)
+        internal static void OnMilestoneKindsChanged(ProgressNode node, bool mannedBefore, bool unmannedBefore,
+            double ut)
         {
-            if (IsReplayingActions || node == null || !node.IsComplete)
+            if (node == null)
                 return;
-            // Records nodes fire this on every improvement and have no crew kind.
-            if (FarWatchAwardScope.IsRecordsNode(node))
-                return;
-            if (!node.IsCompleteManned && !node.IsCompleteUnmanned)
-                return;
-            string milestoneId = QualifyMilestoneId(node);
+            bool mannedAfter = node.IsCompleteManned;
+            bool unmannedAfter = node.IsCompleteUnmanned;
+            if ((mannedAfter && !mannedBefore) || (unmannedAfter && !unmannedBefore))
+            {
+                string milestoneId = QualifyMilestoneId(node);
+                if (FarWatchAwardScope.ShouldRefuseAward(node, "MilestoneKind", milestoneId))
+                    return;
+                RegisterMilestoneKindChange(milestoneId, mannedBefore, unmannedBefore,
+                    mannedAfter, unmannedAfter, ut);
+            }
+        }
+
+        /// <summary>
+        /// Pure: the <see cref="GameStateEventType.MilestoneKindAdded"/> event of one kind.
+        /// </summary>
+        internal static GameStateEvent BuildMilestoneKindEvent(double ut, string milestoneId, string kind)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.MilestoneKindAdded,
+                key = milestoneId ?? "",
+                detail = "kind=" + (kind ?? "")
+            };
+        }
+
+        /// <summary>
+        /// Emits one <see cref="GameStateEventType.MilestoneKindAdded"/> event per kind turned
+        /// on, tagged to the live recording, and forwards an ownerless one straight to the
+        /// ledger (a KSC achievement). Refused during action replay (the patcher writes the
+        /// flags itself and never through stock) and for an unnamed node. Returns how many
+        /// events it emitted. Internal static for testability.
+        /// </summary>
+        internal static int RegisterMilestoneKindChange(string milestoneId,
+            bool mannedBefore, bool unmannedBefore, bool mannedAfter, bool unmannedAfter, double ut)
+        {
+            if (IsReplayingActions)
+            {
+                ParsekLog.Verbose("GameStateRecorder",
+                    $"MilestoneKindAdded '{milestoneId ?? ""}' suppressed during action replay");
+                return 0;
+            }
             if (string.IsNullOrEmpty(milestoneId))
-                return;
-            if (FarWatchAwardScope.ShouldRefuseAward(node, "OnProgressAchieved", milestoneId))
-                return;
-            MilestoneNodeDetails.ObserveAchievedNode(node, milestoneId,
-                CommittedMilestoneReach.FindCreditingRow(EffectiveState.ComputeELS(), milestoneId),
-                Planetarium.GetUniversalTime());
+            {
+                ParsekLog.Verbose("GameStateRecorder", "MilestoneKindAdded: empty node Id - skipped");
+                return 0;
+            }
+            int emitted = 0;
+            if (mannedAfter && !mannedBefore)
+                emitted += EmitMilestoneKind(milestoneId, MilestoneNodeDetails.Manned, ut);
+            if (unmannedAfter && !unmannedBefore)
+                emitted += EmitMilestoneKind(milestoneId, MilestoneNodeDetails.Unmanned, ut);
+            return emitted;
+        }
+
+        private static int EmitMilestoneKind(string milestoneId, string kind, double ut)
+        {
+            var evt = BuildMilestoneKindEvent(ut, milestoneId, kind);
+            Emit(ref evt, "MilestoneKindAdded");
+            ParsekLog.Info("GameStateRecorder",
+                $"Game state: MilestoneKindAdded '{milestoneId}' kind={kind} " +
+                $"ut={ut.ToString("R", CultureInfo.InvariantCulture)} recordingId='{evt.recordingId ?? ""}'");
+            if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
+                LedgerOrchestrator.OnKscSpending(evt);
+            return 1;
         }
 
         /// <summary>

@@ -112,13 +112,25 @@ namespace Parsek
                 RecordingStore.RewindUTAdjustmentPending,
                 onLoad ? ParsekScenario.ReadLoadedFlightStateUTRaw() : double.NaN,
                 ParsekScenario.GetCurrentTimelineUTForLedgerRecalc,
-                out double kindClockUT, out double observeClockUT);
+                out double kindClockUT, out double loadedSaveObserveUT);
+            bool armed = LegacyKindReadArmed;
+            LegacyKindReadArmed = false;
+            var scenario = ParsekScenario.Instance;
+            bool readLegacy = ShouldReadLegacyKinds(armed, onLoad,
+                GameStateRecorder.HasActiveUncommittedTree(), PendingTreeSlot.HasPendingTree,
+                !ReferenceEquals(null, scenario) && scenario.ActiveReFlySessionMarker != null);
+            if (armed)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"PatchMilestones: legacy completion-kind read {(readLegacy ? "runs" : "skipped")} " +
+                    $"(onLoad={(onLoad ? "true" : "false")}, savedUT={loadedSaveObserveUT.ToString("R", IC)})");
+            }
             PatchProgressNodeTree(tree, milestones, reachedField, completeField,
                 mannedProp, unmannedProp,
                 "", authoritativeRepeatableRecordState,
                 ref credited, ref unreached, ref skipped,
                 ref seedKept, ref seedRecordBands, detailCounts,
-                observeClockUT, kindClockUT);
+                readLegacy ? loadedSaveObserveUT : double.NaN, kindClockUT);
 
             ParsekLog.Info(Tag,
                 $"PatchMilestones: credited={credited.ToString(IC)}, " +
@@ -147,30 +159,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The one subtree a legacy bare body-child milestone id ("Orbit", "Landing") may
-        /// name. Such rows carry no body, and every body's subtree has a child of that name,
-        /// so matching them under any body marked every body's node complete (one Kerbin
-        /// orbit row completed Mun/Orbit, Minmus/Orbit, ... and stock then never paid them).
-        /// The capture writes "Body/Id" for every body-specific node, so a bare row is
-        /// legacy data; legacy rows were overwhelmingly home-body ones, and no wider
-        /// compatibility is kept.
-        /// </summary>
-        /// <summary>
         /// Pure: the two clocks a patch walk reads the completion kinds by.
         /// <paramref name="kindClockUT"/> is the time the replayed state stands for: a real
         /// walk cutoff, else the loaded save's own UT while a load runs, else the live clock;
         /// NaN while a rewind's UT adjustment is pending (the clock is not the loaded game's
-        /// yet). <paramref name="observeClockUT"/> is the time the live tree's flags are
-        /// evidence for: the loaded save's UT while a load runs, else the live clock, and NaN
-        /// for a cutoff walk (its tree is still the world from before the jump).
+        /// yet). <paramref name="loadedSaveObserveUT"/> is the loaded save's UT while a load
+        /// runs and NaN otherwise: the only time the live tree's flags are evidence of a
+        /// save's own state (a cutoff walk's tree is the world from before the jump, and a
+        /// live tree can hold a flight that is not committed).
         /// </summary>
         internal static void ResolveMilestonePatchClocks(
             double? walkUtCutoff, bool onLoadInProgress, bool rewindUTAdjustmentPending,
             double loadedSaveUT, Func<double> liveClockUT,
-            out double kindClockUT, out double observeClockUT)
+            out double kindClockUT, out double loadedSaveObserveUT)
         {
             kindClockUT = double.NaN;
-            observeClockUT = double.NaN;
+            loadedSaveObserveUT = double.NaN;
             if (walkUtCutoff.HasValue && CommittedMilestoneReach.IsRealClock(walkUtCutoff.Value))
             {
                 kindClockUT = walkUtCutoff.Value;
@@ -183,11 +187,41 @@ namespace Parsek
                 now = liveClockUT();
             if (!CommittedMilestoneReach.IsRealClock(now))
                 return;
-            observeClockUT = now;
+            if (onLoadInProgress)
+                loadedSaveObserveUT = now;
             if (!rewindUTAdjustmentPending)
                 kindClockUT = now;
         }
 
+        /// <summary>
+        /// Armed by the Cold ledger load (<see cref="LedgerOrchestrator"/>'s OnLoad), consumed
+        /// by the next <see cref="PatchMilestones"/>: the one walk that may read the completion
+        /// kinds of rows an older build captured from the loaded save itself
+        /// (todo REPLAY-MANNED-UPGRADE-LOST).
+        /// </summary>
+        internal static bool LegacyKindReadArmed;
+
+        /// <summary>
+        /// Pure: the walk reads legacy completion kinds only inside the Cold load that armed it,
+        /// and only when the loaded save holds no flight Parsek has not committed (an active
+        /// uncommitted or pending tree) and no Re-Fly session: a flag such a flight set is not
+        /// committed history and would outlive a discard.
+        /// </summary>
+        internal static bool ShouldReadLegacyKinds(bool armed, bool onLoadInProgress,
+            bool hasUncommittedTree, bool hasPendingTree, bool reFlySessionActive)
+        {
+            return armed && onLoadInProgress && !hasUncommittedTree && !hasPendingTree && !reFlySessionActive;
+        }
+
+        /// <summary>
+        /// The one subtree a legacy bare body-child milestone id ("Orbit", "Landing") may
+        /// name. Such rows carry no body, and every body's subtree has a child of that name,
+        /// so matching them under any body marked every body's node complete (one Kerbin
+        /// orbit row completed Mun/Orbit, Minmus/Orbit, ... and stock then never paid them).
+        /// The capture writes "Body/Id" for every body-specific node, so a bare row is
+        /// legacy data; legacy rows were overwhelmingly home-body ones, and no wider
+        /// compatibility is kept.
+        /// </summary>
         internal const string LegacyBareIdBodyName = "Kerbin";
 
         internal static bool IsLegacyBareIdSubtree(string pathPrefix)
@@ -217,7 +251,7 @@ namespace Parsek
             ref int credited, ref int unreached, ref int skipped,
             ref int seedKept, ref int seedRecordBands,
             MilestoneNodeDetails.Counts detailCounts = null,
-            double observeClockUT = double.NaN, double kindClockUT = double.NaN)
+            double legacyObserveUT = double.NaN, double kindClockUT = double.NaN)
         {
             if (detailCounts == null)
                 detailCounts = new MilestoneNodeDetails.Counts();
@@ -307,8 +341,10 @@ namespace Parsek
 
                         ParsekLog.Verbose(Tag,
                             $"PatchMilestones: set achieved '{qualifiedId}'");
-                        MilestoneNodeDetails.ApplyRow(node, milestones.GetCreditingRow(creditedId),
-                            qualifiedId, detailCounts, kindClockUT);
+                        GameAction creditingRow = milestones.GetCreditingRow(creditedId);
+                        MilestoneNodeDetails.ApplyRow(node, creditingRow, qualifiedId, detailCounts,
+                            MilestoneNodeDetails.ResolveHeldKinds(milestones.GetWalkKinds(qualifiedId),
+                                creditingRow, kindClockUT));
                     }
                     else if (!shouldBeAchieved && isCurrentlyAchieved)
                     {
@@ -329,7 +365,7 @@ namespace Parsek
                         {
                             MilestoneNodeDetails.SyncCompleteNode(node,
                                 milestones.GetCreditingRow(creditedId), qualifiedId, detailCounts,
-                                observeClockUT, kindClockUT);
+                                milestones.GetWalkKinds(qualifiedId), kindClockUT, legacyObserveUT);
                         }
                     }
                 }
@@ -342,7 +378,7 @@ namespace Parsek
                         qualifiedId, authoritativeRepeatableRecordState,
                         ref credited, ref unreached, ref skipped,
                         ref seedKept, ref seedRecordBands, detailCounts,
-                        observeClockUT, kindClockUT);
+                        legacyObserveUT, kindClockUT);
 
                     ParentReachChange parentChange =
                         SyncParentReachedToSubtree(node, reachedField, allowUnreach: true,

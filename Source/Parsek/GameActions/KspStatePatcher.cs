@@ -299,6 +299,7 @@ namespace Parsek
         /// </summary>
         internal static void ResetForSaveLoad()
         {
+            LegacyKindReadArmed = false;
             ResetDrawdownGuardSessionLatches();
             // A contract patch deferred for the previous save must not run against this one.
             ResetDeferredContractPatch();

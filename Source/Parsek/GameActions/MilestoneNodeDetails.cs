@@ -144,8 +144,36 @@ namespace Parsek
         }
 
         // ------------------------------------------------------------------
-        // Crewed / uncrewed completion over time (todo REPLAY-MANNED-UPGRADE-LOST)
+        // Crewed / uncrewed completion kinds (todo REPLAY-MANNED-UPGRADE-LOST)
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// When a node first held each completion kind: the earliest UT, NaN when not held.
+        /// Its default is not a value (zeros would read as held at UT 0): start from
+        /// <see cref="None"/>.
+        /// </summary>
+        internal struct NodeKinds
+        {
+            internal double MannedUT;
+            internal double UnmannedUT;
+
+            internal static NodeKinds None => new NodeKinds { MannedUT = double.NaN, UnmannedUT = double.NaN };
+
+            internal bool Known => !double.IsNaN(MannedUT) || !double.IsNaN(UnmannedUT);
+            internal bool Manned => !double.IsNaN(MannedUT);
+            internal bool Unmanned => !double.IsNaN(UnmannedUT);
+        }
+
+        /// <summary>Pure: <paramref name="kinds"/> with <paramref name="kind"/> held from
+        /// <paramref name="ut"/> (an earlier UT wins). An unknown kind changes nothing.</summary>
+        internal static NodeKinds AddKind(NodeKinds kinds, string kind, double ut)
+        {
+            if (kind == Manned)
+                kinds.MannedUT = EarlierOf(kinds.MannedUT, ut);
+            else if (kind == Unmanned)
+                kinds.UnmannedUT = EarlierOf(kinds.UnmannedUT, ut);
+            return kinds;
+        }
 
         internal static bool HasKindUTs(GameAction row)
         {
@@ -154,32 +182,35 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the completion kinds the row says the node holds at <paramref name="clockUT"/>.
-        /// With no trusted clock only the kinds known at the row's own UT (the completion kind).
-        /// False when the row knows no kind UT (an older row: the caller falls back to
-        /// <see cref="GameAction.MilestoneCompletedAs"/>).
+        /// Pure: the kinds a replay writes. <paramref name="walk"/> is what the walk's own
+        /// <see cref="GameActionType.MilestoneKindAchieved"/> rows give (every one at or before
+        /// the walk's clock, of a flight the effective ledger keeps); a crediting row an older
+        /// build captured adds the kinds a cold load of its save showed
+        /// (<see cref="ObserveKinds"/>), those held by <paramref name="legacyClockUT"/> (no
+        /// trusted clock: by the row's own UT).
         /// </summary>
-        internal static bool TryResolveKindsAt(GameAction row, double clockUT, out bool manned, out bool unmanned)
+        internal static NodeKinds ResolveHeldKinds(NodeKinds walk, GameAction row, double legacyClockUT)
         {
-            manned = false;
-            unmanned = false;
-            if (!HasKindUTs(row))
-                return false;
-            double at = IsRealDate(clockUT) ? clockUT : row.UT;
-            manned = !double.IsNaN(row.MilestoneMannedUT) && row.MilestoneMannedUT <= at + SameDateTolerance;
-            unmanned = !double.IsNaN(row.MilestoneUnmannedUT) && row.MilestoneUnmannedUT <= at + SameDateTolerance;
-            return true;
+            NodeKinds held = walk;
+            if (row == null || !HasKindUTs(row))
+                return held;
+            double at = IsRealDate(legacyClockUT) ? legacyClockUT : row.UT;
+            if (!double.IsNaN(row.MilestoneMannedUT) && row.MilestoneMannedUT <= at + SameDateTolerance)
+                held.MannedUT = EarlierOf(held.MannedUT, row.MilestoneMannedUT);
+            if (!double.IsNaN(row.MilestoneUnmannedUT) && row.MilestoneUnmannedUT <= at + SameDateTolerance)
+                held.UnmannedUT = EarlierOf(held.UnmannedUT, row.MilestoneUnmannedUT);
+            return held;
         }
 
         /// <summary>
-        /// Records on the crediting row when each completion kind is known held, from a live
-        /// node that is the completion the row recorded (same achieve date). Stock sets exactly
-        /// one kind when it completes a node (<c>CrewSensitiveComplete</c> right before
-        /// <c>Complete()</c>) and never clears one, so a node holding one kind holds the
-        /// completion kind, known from the row's UT. A node holding both shows the other kind
-        /// was added by <paramref name="observedUT"/> (exact from the live
-        /// <c>OnProgressAchieved</c> event, an upper bound from a save). A UT only moves
-        /// earlier. Returns true when the row changed.
+        /// The legacy read, for a crediting row an older build captured (no kind row of this
+        /// milestone, no kind UT yet): records on the row when each completion kind is held,
+        /// from the node of a cold-loaded save that is the completion the row recorded (same
+        /// achieve date). Stock sets exactly one kind when it completes a node and never clears
+        /// one, so a node holding one kind holds the completion kind, known from the row's UT;
+        /// a node holding both shows the other kind was added by <paramref name="observedUT"/>,
+        /// the loaded save's UT (an upper bound). A UT only moves earlier. Returns true when
+        /// the row changed.
         /// </summary>
         internal static bool ObserveKinds(ProgressNode node, GameAction row, double observedUT,
             string qualifiedId, string source, Counts counts)
@@ -223,22 +254,21 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Adds to a complete node the completion kinds its crediting row says it holds at
-        /// <paramref name="clockUT"/> and it lacks (a node the loaded save completed before a
-        /// later crewed or uncrewed flight the clock has passed). Never clears a kind: one the
-        /// node holds is the loaded save's own state. Returns true when a flag was set.
+        /// Adds to a complete node the completion kinds <paramref name="held"/> names and it
+        /// lacks (a node a loaded save completed before a later flight that added the other
+        /// kind, which the replay's clock has passed). Only the completion its crediting row
+        /// records (same achieve date). Never clears a kind: one the node holds is the loaded
+        /// save's own state. Returns true when a flag was set.
         /// </summary>
-        internal static bool UpgradeKinds(ProgressNode node, GameAction row, double clockUT,
+        internal static bool UpgradeKinds(ProgressNode node, GameAction row, NodeKinds held,
             string qualifiedId, Counts counts)
         {
-            if (node == null || row == null || !node.IsComplete || !IsRealDate(clockUT))
+            if (node == null || row == null || !node.IsComplete || !held.Known)
                 return false;
             if (!TryReadAchieveDate(node, out double date) || !IsSameDate(date, row.UT))
                 return false;
-            if (!TryResolveKindsAt(row, clockUT, out bool manned, out bool unmanned))
-                return false;
-            bool addManned = manned && !node.IsCompleteManned;
-            bool addUnmanned = unmanned && !node.IsCompleteUnmanned;
+            bool addManned = held.Manned && !node.IsCompleteManned;
+            bool addUnmanned = held.Unmanned && !node.IsCompleteUnmanned;
             if (!addManned && !addUnmanned)
                 return false;
             if (addManned && MannedProperty != null) MannedProperty.SetValue(node, true, null);
@@ -247,29 +277,10 @@ namespace Parsek
                 counts.KindsUpgraded++;
             ParsekLog.Verbose(Tag,
                 $"Milestone kinds: '{qualifiedId}' set {(addManned ? "manned" : "")}" +
-                $"{(addManned && addUnmanned ? "+" : "")}{(addUnmanned ? "unmanned" : "")} at clock " +
-                $"{clockUT.ToString("R", IC)} (row mannedUT={FormatUT(row.MilestoneMannedUT)} " +
-                $"unmannedUT={FormatUT(row.MilestoneUnmannedUT)}; the loaded save predates it)");
+                $"{(addManned && addUnmanned ? "+" : "")}{(addUnmanned ? "unmanned" : "")} " +
+                $"(held mannedUT={FormatUT(held.MannedUT)} unmannedUT={FormatUT(held.UnmannedUT)}; " +
+                "the loaded save predates it)");
             return true;
-        }
-
-        /// <summary>
-        /// The live <c>OnProgressAchieved</c> capture: stock fires it right after
-        /// <c>CrewSensitiveComplete</c> on every achievement of a crew-sensitive node, including
-        /// one that only adds the other kind to an already complete node (no
-        /// <c>OnProgressComplete</c>, no ledger row). Records the kinds on the crediting row.
-        /// </summary>
-        internal static bool ObserveAchievedNode(ProgressNode node, string milestoneId,
-            GameAction row, double ut)
-        {
-            if (row == null)
-            {
-                ParsekLog.VerboseRateLimited(Tag, "kinds-no-row-" + (milestoneId ?? ""),
-                    $"Milestone kinds: '{milestoneId}' achieved at ut={FormatUT(ut)} has no committed " +
-                    "ledger row yet; the patch walk reads it once the row is committed");
-                return false;
-            }
-            return ObserveKinds(node, row, ut, milestoneId, "OnProgressAchieved", null);
         }
 
         private static double EarlierOf(double current, double candidate)
@@ -434,7 +445,7 @@ namespace Parsek
         /// the details (beyond the date) were written; <paramref name="counts"/> may be null.
         /// </summary>
         internal static bool ApplyRow(ProgressNode node, GameAction row, string qualifiedId, Counts counts,
-            double kindClockUT = double.NaN)
+            NodeKinds held)
         {
             if (node == null || row == null)
                 return false;
@@ -442,10 +453,11 @@ namespace Parsek
             if (IsRealDate(row.UT) && TrySetAchieveDate(node, row.UT) && counts != null)
                 counts.DatesRestored++;
 
-            // The kinds held at the replay's clock (REPLAY-MANNED-UPGRADE-LOST); an older row
-            // with no kind UTs falls back to the kinds last read.
-            bool kindsKnown = TryResolveKindsAt(row, kindClockUT, out bool manned, out bool unmanned)
-                && (manned || unmanned);
+            // The kinds held at the replay's clock (REPLAY-MANNED-UPGRADE-LOST); a milestone
+            // with no kind known falls back to the kinds last read.
+            bool kindsKnown = held.Known;
+            bool manned = held.Manned;
+            bool unmanned = held.Unmanned;
             if (kindsKnown)
             {
                 if (MannedProperty != null) MannedProperty.SetValue(node, manned, null);
@@ -517,7 +529,7 @@ namespace Parsek
         /// completion this pass does not own, and is left alone.
         /// </summary>
         internal static void SyncCompleteNode(ProgressNode node, GameAction row, string qualifiedId, Counts counts,
-            double observeClockUT = double.NaN, double kindClockUT = double.NaN)
+            NodeKinds walkKinds, double kindClockUT, double legacyObserveUT)
         {
             if (node == null || row == null || !node.IsComplete)
                 return;
@@ -525,16 +537,18 @@ namespace Parsek
                 return;
             if (IsSameDate(date, row.UT))
             {
-                // The loaded flags first (evidence of the save's own time), then the kinds a
-                // later flight added by the replay's clock, then the details as they now stand.
-                ObserveKinds(node, row, observeClockUT, qualifiedId, "patch walk", counts);
-                UpgradeKinds(node, row, kindClockUT, qualifiedId, counts);
+                // A row an older build captured is read once, from a cold-loaded save (the
+                // caller arms legacyObserveUT only then); then the kinds the walk's rows (and
+                // that read) hold by the replay's clock; then the details as they now stand.
+                if (IsRealDate(legacyObserveUT) && !walkKinds.Known && !HasKindUTs(row))
+                    ObserveKinds(node, row, legacyObserveUT, qualifiedId, "cold load", counts);
+                UpgradeKinds(node, row, ResolveHeldKinds(walkKinds, row, kindClockUT), qualifiedId, counts);
                 if (TryReadIntoRow(node, row, qualifiedId) && counts != null)
                     counts.RowsRead++;
                 return;
             }
             if (!IsRealDate(date))
-                ApplyRow(node, row, qualifiedId, counts, kindClockUT);
+                ApplyRow(node, row, qualifiedId, counts, ResolveHeldKinds(walkKinds, row, kindClockUT));
         }
 
         /// <summary>
