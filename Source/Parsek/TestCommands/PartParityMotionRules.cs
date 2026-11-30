@@ -764,6 +764,13 @@ namespace Parsek.TestCommands
         internal static double SurfaceSeconds(double deployAngleDeg, double actuatorSpeedDegPerS)
             => actuatorSpeedDegPerS <= 0.0 ? double.NaN : Math.Abs(deployAngleDeg) / actuatorSpeedDegPerS;
 
+        /// <summary>A surface's predicted T: <see cref="SurfaceSeconds"/>, except a
+        /// displaceVelocity blade, whose deploy angle stock adds straight onto the deflection in
+        /// one physics frame (RotatingCtrlSurfaceUpdate): the shortest window, so its frames are
+        /// dense enough to see the snap.</summary>
+        internal static double SurfacePredictedSeconds(double deployAngleDeg, double actuatorSpeedDegPerS, bool displaceVelocity)
+            => displaceVelocity ? MinPredictedSeconds : SurfaceSeconds(deployAngleDeg, actuatorSpeedDegPerS);
+
         /// <summary>A servo's target (H.2): toward its upper limit by <see cref="ServoSweepDeg"/>
         /// (a piston by <see cref="PistonSweepFraction"/> of its travel), stopping at the
         /// limit; from a rest at the upper limit, the same toward the lower one.</summary>

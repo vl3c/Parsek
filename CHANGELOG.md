@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
+  blades pitch at once, and the AV-R8 and delta winglets move. (GHOST-SURFACE-DEPLOY-MOTION)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight

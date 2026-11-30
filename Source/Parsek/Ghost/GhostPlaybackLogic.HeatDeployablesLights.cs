@@ -568,6 +568,12 @@ namespace Parsek
                 immediate = true;
             }
 
+            // A control surface: the deploy event carries stock's signed deflection, and a
+            // displaceVelocity blade reaches its pose in one frame (GhostPlaybackLogic.SurfaceDeflection.cs).
+            bool surfaceReposed = ApplyRecordedSurfaceDeflection(info, deployed, evt.value);
+            if (info.snapsOnEvent)
+                immediate = true;
+
             float target = deployed ? 1f : 0f;
 
             if (immediate)
@@ -594,6 +600,10 @@ namespace Parsek
             if (!info.transitionActive && Math.Abs(info.deployFraction - target) <= 1e-4f)
             {
                 info.currentDeployed = deployed;
+                // A surface already deployed whose recorded deflection re-posed its deployed end
+                // shows that end now.
+                if (surfaceReposed)
+                    ApplyDeployableFraction(info, target);
                 // Historically `return info.transforms.Count > 0`, preserved exactly: a
                 // pose-carrying info already at the target counts as APPLIED (the ghost
                 // is in the state the event asks for), and a pose-less one is a

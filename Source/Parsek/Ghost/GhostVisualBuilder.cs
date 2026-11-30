@@ -1448,14 +1448,10 @@ namespace Parsek
                 hasAnimateHeat, animateHeatAnimName,
                 hasAnimateThrottle, animateThrottleAnimName,
                 animateRcsAnimName);
-            string aeroSurfaceTransformName;
-            float aeroSurfaceDeployAngle;
-            bool hasAeroSurfaceDeploy = TryGetAeroSurfaceDeployInfo(
-                prefab, out aeroSurfaceTransformName, out aeroSurfaceDeployAngle);
-            string controlSurfaceTransformName;
-            float controlSurfaceDeployAngle;
-            bool hasControlSurfaceDeploy = TryGetControlSurfaceDeployInfo(
-                prefab, out controlSurfaceTransformName, out controlSurfaceDeployAngle);
+            SurfaceDeployConfig aeroSurfaceConfig;
+            bool hasAeroSurfaceDeploy = TryGetAeroSurfaceDeployInfo(prefab, out aeroSurfaceConfig);
+            SurfaceDeployConfig controlSurfaceConfig;
+            bool hasControlSurfaceDeploy = TryGetControlSurfaceDeployInfo(prefab, out controlSurfaceConfig);
             List<string> robotArmScannerAnimCandidates;
             bool hasRobotArmScannerDeploy = TryGetRobotArmScannerDeployAnimations(
                 prefab, out robotArmScannerAnimCandidates);
@@ -1499,8 +1495,8 @@ namespace Parsek
                 hasRetractableLadder, ladderAnimName, ladderAnimRootName,
                 hasAnimationGroupDeploy, animationGroupDeployAnimName,
                 hasStandaloneAnimateGenericDeploy, standaloneAnimateGenericAnimName,
-                hasAeroSurfaceDeploy, aeroSurfaceTransformName, aeroSurfaceDeployAngle,
-                hasControlSurfaceDeploy, controlSurfaceTransformName, controlSurfaceDeployAngle,
+                hasAeroSurfaceDeploy, aeroSurfaceConfig,
+                hasControlSurfaceDeploy, controlSurfaceConfig,
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);
 
             // Detect ModuleAnimateHeat / FXModuleAnimateThrottle / FXModuleAnimateRCS visual states

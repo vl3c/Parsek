@@ -356,6 +356,32 @@ namespace Parsek
         public double transitionDurationSeconds = double.NaN;
         /// <summary>The recorded event UT an end-marked transition ends at; NaN otherwise.</summary>
         public double transitionEventUT = double.NaN;
+
+        /// <summary>
+        /// How stock turns this part's control-surface transform (ModuleControlSurface /
+        /// ModuleAeroSurface); None for every other family. A deploy event carrying a recorded
+        /// signed deflection re-poses the deployed end through it
+        /// (GhostPlaybackLogic.ApplyRecordedSurfaceDeflection).
+        /// </summary>
+        public SurfaceDeflectionComposition surfaceComposition;
+        /// <summary>The deflection (degrees, unsigned) the current clip length was sized for.</summary>
+        public float surfaceClipAngleDeg;
+        /// <summary>
+        /// True for a stock surface that reaches its deploy pose in one physics frame (a
+        /// displaceVelocity prop / rotor blade, whose deploy angle is added straight onto the
+        /// deflection): every deploy event of the part snaps.
+        /// </summary>
+        public bool snapsOnEvent;
+    }
+
+    /// <summary>How stock composes a control surface's deflection onto its neutral rotation.</summary>
+    internal enum SurfaceDeflectionComposition
+    {
+        None = 0,
+        /// <summary>A fixed surface or an airbrake: <c>AngleAxis(d, right) * neutral</c>.</summary>
+        Fixed = 1,
+        /// <summary>A displaceVelocity blade: <c>neutral * AngleAxis(-d, right)</c>.</summary>
+        Blade = 2,
     }
 
 

@@ -188,8 +188,9 @@ namespace Parsek
                         rcsStates[key] = BuildTransientState(evt, active: false, value: 0f);
                         break;
                     case PartEventType.DeployableExtended:
+                        // value: a control surface's recorded signed deflection (0 for every other part).
                         deployableStates[key] = BuildTransientState(
-                            evt, active: true, value: 0f, seedEventType: PartEventType.DeployableExtended);
+                            evt, active: true, value: evt.value, seedEventType: PartEventType.DeployableExtended);
                         break;
                     case PartEventType.DeployableRetracted:
                         deployableStates[key] = BuildTransientState(
