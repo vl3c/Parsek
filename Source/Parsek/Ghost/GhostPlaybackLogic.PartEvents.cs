@@ -414,6 +414,13 @@ namespace Parsek
                         evt.partPersistentId,
                         SetRcsEmissionWithOutcome(state, evt, evt.value));
                     break;
+                case PartEventType.RCSNozzles:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.RcsFx,
+                        evt.partPersistentId,
+                        ApplyRcsNozzleMaskWithOutcome(state, evt));
+                    break;
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:

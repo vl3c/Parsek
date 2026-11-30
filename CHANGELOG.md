@@ -14,6 +14,8 @@ Not released yet.
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
 - **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
+- **A ghost's RCS block puffs only from the nozzles that fired,** such as one side for a
+  translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
 
 ### Fixed
 

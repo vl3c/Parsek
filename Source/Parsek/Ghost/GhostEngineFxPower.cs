@@ -280,6 +280,72 @@ namespace Parsek
         internal static float RcsEmission(float curveEmission, float nozzlePower, int activeNozzles)
             => activeNozzles > 1 ? Math.Max(curveEmission, nozzlePower) : curveEmission;
 
+        /// <summary>
+        /// The power of each lit nozzle of an RCS module whose fired nozzles are recorded
+        /// (todo RCS-PER-NOZZLE-RECORDING): the recorded mean over every thruster transform,
+        /// spread over the <paramref name="litNozzles"/> that fired instead of the active ones.
+        /// Stock's 0.1 floor and the cap of 1 apply. No lit count: <see cref="RcsNozzlePower"/>
+        /// over the active nozzles.
+        /// </summary>
+        internal static float RcsLitNozzlePower(
+            float recordedPower, int recordedNozzles, int activeNozzles, int litNozzles)
+        {
+            if (!(recordedPower > 0f)) return 0f;
+            if (litNozzles <= 0) return RcsNozzlePower(recordedPower, recordedNozzles, activeNozzles);
+            float power = recordedPower * Math.Max(recordedNozzles, 1) / litNozzles;
+            return Math.Min(Math.Max(power, 0.1f), 1f);
+        }
+
+        /// <summary>
+        /// Whether a module's FX definition maps one to one onto the recorded nozzles: its FX
+        /// transform is the module's <paramref name="thrusterTransformName"/> and the FX walk finds
+        /// <paramref name="mappedTransforms"/> equal to stock's <paramref name="recordedNozzles"/>.
+        /// A module with any definition that does not keeps every nozzle at the mean.
+        /// </summary>
+        internal static bool IsRcsFxNozzleMapped(
+            string fxTransformName, int mappedTransforms, string thrusterTransformName, int recordedNozzles)
+        {
+            if (string.IsNullOrEmpty(fxTransformName) || string.IsNullOrEmpty(thrusterTransformName))
+                return false;
+            if (!string.Equals(fxTransformName, thrusterTransformName, StringComparison.Ordinal))
+                return false;
+            return recordedNozzles >= 2 && recordedNozzles <= RcsNozzleMask.MaxNozzles
+                && mappedTransforms == recordedNozzles;
+        }
+
+        /// <summary>
+        /// The nozzles an RCS module draws: the recorded mask's nozzles that carry FX, or -1
+        /// (every nozzle, today's look) when no mask is known, the module cannot use one, or none
+        /// of its lit nozzles has FX.
+        /// </summary>
+        internal static int ResolveRcsDrawnNozzleMask(int nozzleMask, bool maskUsable, int mappedNozzleMask)
+        {
+            if (!maskUsable || nozzleMask <= 0) return -1;
+            int drawn = nozzleMask & mappedNozzleMask;
+            return drawn != 0 ? drawn : -1;
+        }
+
+        /// <summary>
+        /// Whether nozzle <paramref name="nozzleIndex"/> draws under <paramref name="drawnMask"/>
+        /// (<see cref="ResolveRcsDrawnNozzleMask"/>): every nozzle for -1, and a source whose nozzle
+        /// is unknown always.
+        /// </summary>
+        internal static bool IsRcsNozzleDrawn(int drawnMask, int nozzleIndex)
+        {
+            if (drawnMask < 0 || nozzleIndex < 0) return true;
+            if (nozzleIndex >= 31) return false;
+            return (drawnMask & (1 << nozzleIndex)) != 0;
+        }
+
+        /// <summary>The number of nozzles in a mask (0 for -1).</summary>
+        internal static int CountRcsNozzles(int mask)
+        {
+            if (mask <= 0) return 0;
+            int n = 0;
+            for (uint m = (uint)mask; m != 0; m &= m - 1) n++;
+            return n;
+        }
+
         /// <summary><c>ModuleEngines.FXUpdate</c>'s running-group power, which
         /// <c>FXGroup.SetPower</c> multiplies particle size and lifetime by.</summary>
         internal static float LegacyRunningPower(float thrustOverMax)

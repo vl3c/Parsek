@@ -2047,6 +2047,12 @@ Owner rulings, 2026-11-22:
   DIFFERENCE for now: reported, never failed. Per-nozzle RCS recording is a separate improvement
   (todo RCS-PER-NOZZLE-RECORDING). The RCS input is chosen so the judged comparison is not decided
   by that gap (E.2), and the difference is shown apart (E.7).
+  Update 2026-11-30 (owner go, todo RCS-PER-NOZZLE-RECORDING): recordings made from 1.0.4 on carry
+  which nozzles fired (part event `RCSNozzles`, a lit-nozzle mask per module of 2 to 24 nozzles),
+  and a ghost whose FX map one to one onto the module's thrusters draws only those nozzles, each
+  at the recorded mean spread over them. Older recordings, and a module whose FX do not map, keep
+  the all-nozzle look. The rig's reported-only RCS measures can become judged; that switch is left
+  to the part parity work.
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
   camera, AFTER the P8 core (E.9 piece R1).
 - R6 (Waterfall-free profile). Yes to a modded profile without Waterfall and its config packs,
@@ -2361,7 +2367,8 @@ F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refa
   filter: stock's `ModuleRCS.thrusterTransforms` walk (`Part.FindHeirarchyTransforms` from the
   part's `model` child), so it is stock's nozzle index when the EFFECTS transform name equals
   the module's `thrusterTransformName` and every match sits under `model`. F3 is to check both
-  per case (a mismatch is a setup fault, not a hide). Nothing in the build or playback reads it.
+  per case (a mismatch is a setup fault, not a hide). Since RCS-PER-NOZZLE-RECORDING playback
+  reads it through `TryGetParticleThruster` to draw only a recorded mask's nozzles.
   Proof: `TryBuildRcsFX` and the `RcsGhostInfo` constructor are their old bodies with
   instructions inserted only (P3's check).
 - The recorder source pin, `PartParityFxRecorderPinTests`: at every call site of

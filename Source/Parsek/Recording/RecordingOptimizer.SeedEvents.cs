@@ -150,6 +150,8 @@ namespace Parsek
 
             var engineStates = new Dictionary<ulong, TransientPartState>();
             var rcsStates = new Dictionary<ulong, TransientPartState>();
+            // The lit-nozzle mask an RCS module last recorded in its current firing span.
+            var rcsMasks = new Dictionary<ulong, int>();
             var deployableStates = new Dictionary<ulong, TransientPartState>();
             var gearStates = new Dictionary<ulong, TransientPartState>();
             var cargoBayStates = new Dictionary<ulong, TransientPartState>();
@@ -186,6 +188,10 @@ namespace Parsek
                         break;
                     case PartEventType.RCSStopped:
                         rcsStates[key] = BuildTransientState(evt, active: false, value: 0f);
+                        rcsMasks.Remove(key);
+                        break;
+                    case PartEventType.RCSNozzles:
+                        if (evt.value > 0f) rcsMasks[key] = (int)evt.value;
                         break;
                     case PartEventType.DeployableExtended:
                         deployableStates[key] = BuildTransientState(
@@ -330,6 +336,7 @@ namespace Parsek
             int engineIdleSeeds = 0;
             int engineShutdownSeeds = 0;
             int rcsSeeds = 0;
+            int rcsMaskSeeds = 0;
             var engineKeys = new List<ulong>(engineStates.Keys);
             engineKeys.Sort();
             for (int i = 0; i < engineKeys.Count; i++)
@@ -383,6 +390,20 @@ namespace Parsek
                 var state = rcsStates[rcsKeys[i]];
                 if (!state.Active) continue;
 
+                // The nozzle mask goes first, so the tail's activation draws the right nozzles.
+                if (rcsMasks.TryGetValue(rcsKeys[i], out int mask) && mask > 0)
+                {
+                    seeds.Add(new PartEvent
+                    {
+                        ut = splitUT,
+                        partPersistentId = state.PartPersistentId,
+                        eventType = PartEventType.RCSNozzles,
+                        partName = state.PartName,
+                        value = mask,
+                        moduleIndex = state.ModuleIndex
+                    });
+                    rcsMaskSeeds++;
+                }
                 seeds.Add(new PartEvent
                 {
                     ut = splitUT,
@@ -431,7 +452,7 @@ namespace Parsek
                 ParsekLog.Info("Optimizer",
                     $"Built {seeds.Count} transient state seed event(s) at UT={splitUT:F1} " +
                     $"(enginesOn={engineIgnitedSeeds} engineIdle={engineIdleSeeds} " +
-                    $"engineSentinels={engineShutdownSeeds} rcsOn={rcsSeeds} " +
+                    $"engineSentinels={engineShutdownSeeds} rcsOn={rcsSeeds} rcsNozzles={rcsMaskSeeds} " +
                     $"visualStates={visualStateSeeds} visualStatesOff={visualStateOffSeeds} " +
                     $"robotics={roboticSeeds})");
 
@@ -506,6 +527,9 @@ namespace Parsek
                 case PartEventType.RCSStopped:
                     return boundaryEvent.eventType == PartEventType.RCSStopped
                         || (boundaryEvent.eventType == PartEventType.RCSThrottle && boundaryEvent.value <= 0f);
+                case PartEventType.RCSNozzles:
+                    // Only a boundary mask carries a mask; a boundary activation does not.
+                    return boundaryEvent.eventType == PartEventType.RCSNozzles;
                 case PartEventType.LightBlinkEnabled:
                     return boundaryEvent.eventType == PartEventType.LightBlinkEnabled;
                 case PartEventType.RoboticMotionStopped:
@@ -537,7 +561,8 @@ namespace Parsek
         {
             return type == PartEventType.RCSActivated
                 || type == PartEventType.RCSStopped
-                || type == PartEventType.RCSThrottle;
+                || type == PartEventType.RCSThrottle
+                || type == PartEventType.RCSNozzles;
         }
 
         private static bool IsReversibleVisualStateEvent(PartEventType type)

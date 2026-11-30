@@ -1,6 +1,7 @@
 # Plan: ghost RCS puffs per nozzle (todo RCS-PER-NOZZLE-RECORDING)
 
-Status: PLAN, 2026-11-30. Owner go: Vlad 2026-11-30 ("it really helps to see accurate RCS puffs
+Status: step 1 (recording and puffs) BUILT 2026-11-30 on branch `rcs-per-nozzle`, not flown;
+step 2 (nozzle glow) not started, see section 11. Planned 2026-11-30. Owner go: Vlad 2026-11-30 ("it really helps to see accurate RCS puffs
 during mission watching"), reversing the 2026-11-24 "stays a known difference" ruling.
 
 ## 1. Player rule
@@ -154,3 +155,32 @@ direction measure (a tool issue, reported to the part parity session).
    48, and grep the analyzer and harness Python for part-event-type whitelists.
 9. Glow is a second commit; `TryReadGlowPower` returns false for the mask event and the mask
    timeline gets its own reader.
+
+## 11. Build notes (2026-11-30)
+
+- Step 1 as section 10 says, with these shapes: the window lives in `RcsNozzleMaskState` (per
+  module key, `FlightRecorder.ApplyRcsNozzleMask` after the power half of `ProcessRcsDebounce`);
+  `PartTrackingSets.rcsNozzleStates` points at the recorder's map, so a seed marks its mask as
+  written and the next poll writes only a change (section 5's `lastRcsMask` is that map). The
+  post-switch watch passes no map: it drops its events. The mask limit lives in
+  `RcsNozzleMask.MaxNozzles` (`PartEvent.cs`), a type that references nothing, so the ghost's
+  pure helpers do not join the type knot. All lit nozzles share one power, so the per-nozzle
+  split of `ApplyFxMagnitudeScale` is that power for every drawn source (the unlit ones are dark).
+- A ghost's mask resets to -1 when the RECORDED power is 0 (`RCSStopped`) and at the direct
+  power resets, not when the deadband draws a positive mean dark: the recorder writes no new mask
+  after such a dip.
+- `PartEventApplyCharacterizationTests`' digest is measured on mono only (CI); member 48 is pinned
+  by its own transcript cell and left out of the digest loop, so the digest stays mono's.
+- Step 2 (glow) was not built, for two findings that make it more than a gate flip:
+  (a) the FXModuleAnimateRCS clips are sampled all at once (`SampleNozzleGlowClip` over every
+  Animation), so per-nozzle glow needs a per-Animation sampling pass (Unity-only, untestable
+  headless) to attribute each colour to nozzle i; (b) binding a glow builds a `HeatGhostInfo` on
+  the part (`AddNozzleGlow`, `throttleGlowsOnly` false for a clip with colours), which takes the
+  block out of the reentry glow on EVERY recording, old ones included, unless the glows are bound
+  only for a recording that carries masks. Design for it: one `NozzleGlowInfo` per nozzle
+  (`nozzleIndex`, the persisted `animStates[i]` as its initial level), per-Animation samples
+  cached per part and nozzle, ReStock's `ModuleRestockRCSGlow` one material per thruster; a
+  mask reader beside `TryReadGlowPower` sets each glow's power to the lit-nozzle force
+  (mean x N / lit, no floor) or 0, reset on a recorded power of 0; and per-nozzle glows built or
+  bound only when the trajectory holds an `RCSNozzles` event for the module, so a recording
+  without one keeps today's dark block and its reentry glow.
