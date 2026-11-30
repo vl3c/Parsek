@@ -848,6 +848,15 @@ namespace Parsek.InGameTests
                 }
                 return entries.Count;
             }
+
+            public KerbalsModule.FlightCounterAdvance AdvanceFlightCounters(
+                string kerbalName, int nextFlight,
+                out int careerFlightBefore, out int flightLogFlightBefore)
+            {
+                careerFlightBefore = 0;
+                flightLogFlightBefore = 0;
+                return KerbalsModule.FlightCounterAdvance.Unchanged;
+            }
         }
     }
 }

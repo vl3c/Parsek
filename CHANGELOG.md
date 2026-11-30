@@ -25,6 +25,8 @@ Not released yet.
 
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
+- **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
+  XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
   (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
