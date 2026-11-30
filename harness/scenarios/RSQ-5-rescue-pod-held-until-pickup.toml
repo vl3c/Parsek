@@ -1,0 +1,224 @@
+schema = 1
+id = "RSQ-5-rescue-pod-held-until-pickup"
+# =====================================================================================
+# RSQ-5: A RESCUE FLIGHT IS COMMITTED, AND A REWIND TO BEFORE THE PICKUP HOLDS THE STRANDED POD
+# AND ITS KERBAL UNTIL THE COMMITTED PICKUP, THEN RELEASES THE POD AS ITS EMPTY DERELICT; A LOAD
+# OF A SAVE WRITTEN WHILE HELD BRINGS THE HOLD BACK (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER,
+# PR #2931, and todo REWOUND-RESCUE-POD-STAYS-LIVE, PR #2940: their owed lane).
+#
+# THE FIXES UNDER TEST. #2931's capture (found authoring this lane): in this, the usual rescue,
+# the craft is in the background when the kerbal boards it (the player flies the pod, which is
+# outside the tree), so no recorder is live when stock flips his type; the KerbalRescued event is
+# now filed under the craft's recording (`Game state: KerbalRescued '..' ... directToLedger=False
+# owner=boarded-background-member`), before the fix it was an ownerless ledger row and nothing
+# below happened. #2931: a kerbal a committed rescue picked up stays the stranded kerbal
+# until the flight that rescued him ends (`Rescued kerbal hold: '..' stranded until the flight
+# that rescued him ends (...) - no slot or stand-in`, the ledger walk), then joins the roster
+# (`Committed rescue applied: '..' Unowned -> Crew as the clock reached the end of the flight that
+# rescued him`). #2940: the rewind holds the pod the committed rescue emptied (`Rewind held vessel
+# for its committed future: ... evidence=rescue`, `Rewind vessel hold: ... rescueClaims=1`) and,
+# when the clock reaches the pickup, brings it back without him (`Rescue pod released as its
+# empty derelict: ... crewLeftOut=Rayvan Kerman`); a save written while held carries the hold, so
+# an in-session load of it holds the pod again (`rescueHoldsFromSave=1`) and the warp releases it
+# once more.
+#
+# PLAN (cs-career-mun4, UT ~185734; RecoverAsset e8ba5ea6-570c-4b7f-99b4-44c9dee51030 Offered,
+# Rayvan Kerman Unowned, low Kerbin orbit; every craft launches full, AutoHireCrews off):
+#   boot       LoadGame persistent at the Space Center; warp to 185800.
+#   accept     accept-contract e8ba5ea6: stock spawns Rayvan's pod in low Kerbin orbit.
+#   free seat  a Jumping Flea (F) onto the pad unrecorded; Jebediah steps out onto the pad and
+#              stays there (unrecorded), the Flea's pod is empty; CycleVessel back to F.
+#   place      PlaceBeside crew="Rayvan Kerman" distance=30: F in orbit 30 m ahead of the pod
+#              (stock's Rendezvous cheat); the settle wait.
+#   F          StartRecording on F: the rewind save holds F beside the crewed pod.
+#   pickup     CycleVessel to the pod (F backgrounds; the pod is outside the tree and stays
+#              unrecorded), Rayvan out unrecorded, PlaceBeside targetPid=F distance=4 (Rayvan 4 m
+#              from F, inside EvaBoard's 10 m), EvaBoard onto F: the KerbalRescue row.
+#   commit     1x to pr.ut+60, stop, CommitTree, stop (RC-6).
+#   rewind     InvokeRewindToLaunch tree=latest: the clock is before the pickup; the pod is held
+#              (rescueClaims=1) and Rayvan is the stranded kerbal with no slot.
+#   held save  SaveGame rsq5-held.
+#   release 1  warp at the Space Center to pr.ut+200: past the pickup the pod comes back empty,
+#              past F's end Rayvan becomes Crew.
+#   reload     LoadGame rsq5-held (in-session, no playerLoad): the hold comes back from the save.
+#   release 2  the same warp: the pod comes back empty once more.
+#   save       the default slot (persistent), read by saveParse: Rayvan aboard exactly one vessel
+#              (`crewAboard`, report-only until the first green flight arms it).
+#
+# STEP SAVES (temporary analysis artifacts): rsq5-held.
+#
+# PINNED LITERALS (read 2026-11-30 on `claude/85awjp-rescue-lane`, #2940's head plus this lane):
+#   placebeside applied: vessel= pid= target= targetPid= targetSit= distance= before= ut=
+#                                                TestCommands/TestCommandPlaceBeside.cs
+#   Rewind held vessel for its committed future: pid= name='' guid= rec= firstClaimUT= evidence=
+#     flying= snapshot=                          Rewind/RewindVesselHold.cs FormatHeldLine
+#   Rewind vessel hold: survivors= held= ... rescueClaims= rescueRowsSkipped= rescueHoldsCarried=
+#     cutoffUT= source=                          Controllers/ParsekScenario.RewindVesselHold.cs
+#   Rescued kerbal hold: '' stranded until the flight that rescued him ends (...) - no slot or
+#     stand-in                                   Crew/KerbalsModule.Walk.cs (Verbose)
+#   Game state: KerbalRescued '' (trait=) recordingId='' directToLedger= owner=boarded-background-member
+#                                                GameActions/GameStateRecorder.Handlers.cs
+#   Rescue pod released as its empty derelict: '' pid= spawnedPid= pickupUT= nowUT= crewLeftOut=
+#     recording=                                 Rewind/RewindVesselHold.RescuePod.cs
+#   Committed rescue applied: '' Unowned -> Crew as the clock reached the end of the flight that
+#     rescued him                                Crew/KerbalsModule.Roster.cs
+#   Load (<kind>): rewind vessel holds kept from memory (<action>): holds= rescueHoldsFromMemory=
+#     rescueHoldsFromSave=                       Controllers/ParsekScenario.RewindVesselHold.cs
+#
+# NOT COVERED. The early-completion refusal (a recovery of Rayvan before the committed pickup)
+# needs a second craft and a recovery; it is not cheap here. A Re-Fly over a pod that is still
+# live is #2940's known gap.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 considered, not applied: the
+# RSQ-1..4 hosts never leave the pad, and this lane's pickup needs the pod and a free seat in
+# orbit. 2 applied: every wait is an explicit-UT WarpToUT, offsets from PlaceBeside's own `ut`.
+# 3 the only dwells are EvaExit's 10 s settle and the two 5 s PlaceBeside settles. 4-5 n/a (no
+# burn: the cheat places F). 6: `[retry] policy = "once"`. 7: the recordings count windowed
+# (34 host + F's tree; the board may chain F); crewAboard pinned to the one claim. 8-9 owed on the
+# first flight.
+#
+# STATUS: AUTHORED 2026-11-30 (branch `claude/85awjp-rescue-lane`), NEVER FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "Rescue pod held until the committed pickup (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER and REWOUND-RESCUE-POD-STAYS-LIVE): on cs-career-mun4 the rescue of Rayvan Kerman (RecoverAsset e8ba5ea6) is accepted, an empty Jumping Flea is put beside his pod in orbit with the new PlaceBeside seam verb, recorded, and Rayvan boards it from the pod; after commit and Rewind-to-Launch the pod is held (rescueClaims=1) and Rayvan is the stranded kerbal with no slot or stand-in, a Space Center warp past the pickup releases the pod as its empty derelict and past the flight's end makes Rayvan Crew, and an in-session load of a save written while held holds the pod again and the warp releases it once more."
+instanceProfile = "stock-tree"
+tags = ["RSQ-5", "career", "ledger", "rewind", "rewind-to-launch", "rewind-hold", "contracts",
+        "contract-accept", "rescue", "eva", "board", "foreign-vessel", "reading-run", "editor",
+        "timeline-ops", "save-load", "scene-change"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: 2 x 300 LoadGame + 4 x 120 warps + 180 (the 1x warp) + 60 KscAction + 120
+# GoToEditor + 180 LaunchFromEditor + 2 x 120 EvaExit + 2 x 60 CycleVessel + 2 x 60 PlaceBeside
+# + 2 x 120 settle warps + 180 StartRecording + 120 EvaBoard + 120 CommitTree + 300 rewind + 2 x
+# 120 SaveGame = 3540; runtime 4200 adds the inert steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- the accept: stock spawns the stranded pod ----
+  { cmd = "MissionMark",    args = { label = "rsq5-before-accept" },                       expect = "OK" },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "e8ba5ea6-570c-4b7f-99b4-44c9dee51030" }, expect = "OK", budget = 60 },
+  # ---- a free seat: the Flea onto the pad, Jebediah out onto the pad, back to the empty Flea ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "f",             expect = "OK", budget = 180 },
+  { cmd = "EvaExit",        args = { kerbal = "Jebediah Kerman", release = "true", settleSeconds = "10" }, expect = "OK", budget = 120 },
+  { cmd = "CycleVessel",    args = { direction = "next" },                                 expect = "OK", budget = 60 },
+  # ---- the Flea beside the pod in orbit ----
+  { cmd = "PlaceBeside",    args = { crew = "Rayvan Kerman", distance = "30" }, label = "pb", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "${pb.settleUT}", maxRate = "1" },               expect = "OK", budget = 120 },
+  # ---- F recorded: the rewind save holds F beside the crewed pod ----
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "rsq5-recording" },                           expect = "OK" },
+  # ---- the pickup: Rayvan out of his pod, put beside F, boards it ----
+  { cmd = "CycleVessel",    args = { direction = "next" },                                 expect = "OK", budget = 60 },
+  { cmd = "EvaExit",        args = { kerbal = "Rayvan Kerman", release = "true", settleSeconds = "10" }, expect = "OK", budget = 120 },
+  { cmd = "PlaceBeside",    args = { targetPid = "${f.pid}", distance = "4" }, label = "pr", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "${pr.settleUT}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rsq5-board" },                               expect = "OK" },
+  { cmd = "EvaBoard",       args = { targetPid = "${f.pid}" },                             expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${pr.ut+60}", maxRate = "1" },                  expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active Flea; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rsq5-committed" },                           expect = "OK" },
+  # ---- the rewind, to before the pickup ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rsq5-rewound" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rsq5-held" },                                 expect = "OK", budget = 120 },
+  # ---- release 1: past the pickup and past F's end ----
+  { cmd = "WarpToUT",       args = { ut = "${pr.ut+200}", maxRate = "100" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rsq5-released" },                            expect = "OK" },
+  # ---- the reload of the held save (in-session, the F9 path): the hold comes back ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rsq5-held", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rsq5-reloaded" },                            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${pr.ut+200}", maxRate = "100" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rsq5-released-again" },                      expect = "OK" },
+  # The DEFAULT slot (persistent): the one saveParse reads.
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["contracts", "recalc-engine"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+D18 = ["committed-interaction-claiming"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34 recordings plus F's tree (F, and a board continuation if the board chains it).
+count = { min = 35, max = 37 }
+
+# REPORT-ONLY until the first green flight: Rayvan aboard exactly one vessel (F's end spawn). Two
+# would mean the released pod kept him.
+[expectations.recordings.structure]
+crewAboard = { "Rayvan Kerman" = 1 }
+
+[expectations.logContracts]
+required = [
+  # ---- the setup ----
+  "MISSIONMARK label=rsq5-before-accept ut=(?:(?!LaunchFromEditor)[\\s\\S])*?kscaction action=accept-contract target=e8ba5ea6-570c-4b7f-99b4-44c9dee51030 applied=true",
+  "evaexit complete kerbal=Jebediah Kerman evaPid=[0-9]+ released=true",
+  "placebeside applied: vessel=[^\\r\\n]* target=[^\\r\\n]* targetSit=ORBITING distance=30\\.0 ",
+  "MISSIONMARK label=rsq5-recording ut=[\\s\\S]*?evaexit complete kerbal=Rayvan Kerman evaPid=[0-9]+ released=true",
+  "MISSIONMARK label=rsq5-recording ut=[\\s\\S]*?placebeside applied: vessel=Rayvan Kerman [^\\r\\n]*distance=4\\.0 ",
+  "MISSIONMARK label=rsq5-board ut=(?:(?!MISSIONMARK label=rsq5-committed )[\\s\\S])*?evaboard complete kerbal=Rayvan Kerman boardedPid=",
+  "MISSIONMARK label=rsq5-board ut=(?:(?!MISSIONMARK label=rsq5-committed )[\\s\\S])*?Game state: KerbalRescued 'Rayvan Kerman' \\(trait=\\w+\\) recordingId='[0-9a-f]+' directToLedger=False owner=boarded-background-member",
+  "MISSIONMARK label=rsq5-board ut=[\\s\\S]*?committree committed=true",
+
+  # ---- the rewind: the pod held by the rescue, Rayvan stranded with no slot ----
+  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=[0-9]+ name='[^'\\r\\n]*' guid=\\S+ rec=\\S+ firstClaimUT=[0-9]+\\.[0-9] evidence=rescue flying=[0-9]+ snapshot=yes",
+  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Rewind vessel hold: survivors=[0-9]+ held=[1-9][0-9]* [^\\r\\n]*rescueClaims=1 rescueRowsSkipped=0 rescueHoldsCarried=0 ",
+  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-released )[\\s\\S])*?Rescued kerbal hold: 'Rayvan Kerman' stranded until the flight that rescued him ends \\([^\\r\\n]*\\) - no slot or stand-in",
+
+  # ---- release 1: the pod back without him, then Rayvan joins the roster ----
+  "MISSIONMARK label=rsq5-rewound ut=(?:(?!MISSIONMARK label=rsq5-released )[\\s\\S])*?Rescue pod released as its empty derelict: '[^'\\r\\n]*' pid=[0-9]+ spawnedPid=[1-9][0-9]* pickupUT=[0-9.]+ nowUT=[0-9.]+ crewLeftOut=Rayvan Kerman ",
+  "MISSIONMARK label=rsq5-rewound ut=(?:(?!MISSIONMARK label=rsq5-released )[\\s\\S])*?Committed rescue applied: 'Rayvan Kerman' Unowned -> Crew as the clock reached the end of the flight that rescued him",
+
+  # ---- the reload of the held save: the hold back from the save, released again ----
+  "MISSIONMARK label=rsq5-released ut=(?:(?!MISSIONMARK label=rsq5-reloaded )[\\s\\S])*?loadgame start save=\\S+ name=rsq5-held [^\\r\\n]*playerLoad=false",
+  "MISSIONMARK label=rsq5-released ut=(?:(?!MISSIONMARK label=rsq5-reloaded )[\\s\\S])*?Load \\(\\w+\\): rewind vessel holds kept from memory \\(\\w+\\): holds=[1-9][0-9]* rescueHoldsFromMemory=0 rescueHoldsFromSave=1",
+  "MISSIONMARK label=rsq5-reloaded ut=(?:(?!MISSIONMARK label=rsq5-released-again )[\\s\\S])*?Rescue pod released as its empty derelict: '[^'\\r\\n]*' pid=[0-9]+ spawnedPid=[1-9][0-9]* pickupUT=[0-9.]+ nowUT=[0-9.]+ crewLeftOut=Rayvan Kerman ",
+]
+forbidden = [
+  "placebeside rejected",
+  "Game state: KerbalRescued 'Rayvan Kerman' [^\\r\\n]*directToLedger=True",
+  "evaboard refused",
+  "invokerewindtolaunch refused",
+  # The pod is never released before the warp that crosses the pickup, nor twice per world.
+  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Rescue pod released as its empty derelict: ",
+  "MISSIONMARK label=rsq5-rewound ut=(?:(?!MISSIONMARK label=rsq5-reloaded )[\\s\\S])*Rescue pod released as its empty derelict: (?:(?!MISSIONMARK label=rsq5-reloaded )[\\s\\S])*Rescue pod released as its empty derelict: ",
+  "MISSIONMARK label=rsq5-reloaded ut=[\\s\\S]*Rescue pod released as its empty derelict: [\\s\\S]*Rescue pod released as its empty derelict: ",
+  # The release never fails, never finds the pod already in the world, never keeps him aboard.
+  "Rescue pod release failed: ",
+  "Rescue pod release skipped: ",
+  "Rescue pod released as its empty derelict: [^\\r\\n]*crewLeftOut=\\(none\\)",
+  # Rayvan is never promoted before his flight ends in the rewound world.
+  "MISSIONMARK label=rsq5-rewound ut=(?:(?!Rescue pod released as its empty derelict: )[\\s\\S])*?Committed rescue applied: 'Rayvan Kerman'",
+  "Committed rescue reached but promoting 'Rayvan Kerman' failed",
+]
+
+[runtime]
+budgetSeconds = 4200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
