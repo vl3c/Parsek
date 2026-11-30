@@ -1464,6 +1464,32 @@ namespace Parsek
         /// recording keeps its accumulated samples and the new continuation
         /// starts clean.</para>
         /// </summary>
+        /// <summary>
+        /// Pure: is a live recorder bound to the parent across an unrecorded gap? Its first
+        /// buffered sample starts more than <see cref="ParsekFlight.ResumeInPlaceMaxGapSeconds"/>
+        /// after the parent's end (a restore that resumed the parent at the switch). A recorder
+        /// that has been sampling the parent since its end (or flushed into it) is contiguous.
+        /// </summary>
+        internal static bool ShouldDropPriorRecorderAcrossGap(double priorEndUT, double bufferedStartUT)
+        {
+            return !double.IsNaN(bufferedStartUT)
+                && ParsekFlight.IsResumeAcrossRecordingGap(priorEndUT, bufferedStartUT, out _);
+        }
+
+        /// <summary>The UT of a recorder's earliest buffered point or orbit segment, NaN when it holds none.</summary>
+        private static double FirstBufferedSampleUT(FlightRecorder recorder)
+        {
+            double first = double.NaN;
+            if (recorder == null)
+                return first;
+            if (recorder.Recording != null && recorder.Recording.Count > 0)
+                first = recorder.Recording[0].ut;
+            if (recorder.OrbitSegments != null && recorder.OrbitSegments.Count > 0
+                && (double.IsNaN(first) || recorder.OrbitSegments[0].startUT < first))
+                first = recorder.OrbitSegments[0].startUT;
+            return first;
+        }
+
         internal bool BindLiveRecorderToSwitchSegment(
             Vessel newVessel,
             string priorActiveRecordingId,
@@ -1517,7 +1543,31 @@ namespace Parsek
             // (including the recorder's own sampling loop). If you need async
             // work in the flush, capture the prior id into a local, do the
             // async, then re-acquire the tree state and recompute the swap.
+            double priorEndUT = double.NaN;
+            double bufferedStartUT = double.NaN;
             if (host.recorder != null && host.recorder.IsRecording
+                && !string.IsNullOrEmpty(priorActiveRecordingId)
+                && !string.Equals(priorActiveRecordingId, newRecordingId, StringComparison.Ordinal)
+                && host.activeTree.Recordings.TryGetValue(priorActiveRecordingId, out Recording priorRec)
+                && priorRec != null)
+            {
+                priorEndUT = priorRec.EndUT;
+                bufferedStartUT = FirstBufferedSampleUT(host.recorder);
+            }
+            if (ShouldDropPriorRecorderAcrossGap(priorEndUT, bufferedStartUT))
+            {
+                // The prior recorder was bound to the parent by a restore at the switch, after
+                // the vessel coasted unrecorded: its samples belong to the new segment's time,
+                // and flushed into the parent they would bridge the gap by interpolation.
+                ParsekLog.Info("SwitchSegment", string.Format(CultureInfo.InvariantCulture,
+                    "recorder-prior-dropped-across-gap route={0} priorRecordingId={1} newRecordingId={2} " +
+                    "priorEndUT={3:F1} bufferedStartUT={4:F1} vesselPid={5}",
+                    routeTag, priorActiveRecordingId, newRecordingId, priorEndUT, bufferedStartUT,
+                    newVessel.persistentId));
+                host.recorder.IsRecording = false;
+                host.recorder = null;
+            }
+            else if (host.recorder != null && host.recorder.IsRecording
                 && !string.IsNullOrEmpty(priorActiveRecordingId)
                 && !string.Equals(priorActiveRecordingId, newRecordingId,
                     StringComparison.Ordinal))

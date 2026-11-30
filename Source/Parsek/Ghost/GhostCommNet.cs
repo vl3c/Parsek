@@ -1199,10 +1199,9 @@ namespace Parsek
                 chainIntermediateWouldSpawn,
                 superseded,
                 spawnable,
-                // The spawn gate's own leaf test: a breakup-continuous recording (its child
-                // branch point has no same-PID child) is its vessel's leaf and spawns.
-                string.IsNullOrEmpty(rec.ChildBranchPointId)
-                    || GhostPlaybackLogic.IsEffectiveLeafForVessel(rec),
+                // A breakup-continuous recording (no same-PID child) or one a switch
+                // continuation of the same launch continues is its vessel's leaf here.
+                GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec),
                 rec.IsDebris,
                 rec.ChainBranch > 0,
                 rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.VesselDestroyed);
