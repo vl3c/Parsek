@@ -113,9 +113,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # The provisioned instance profiles (design + M-A6). stock-tree is stock-minimal
 # minus the two tech-tree mods, the scripted campaign program's host;
 # modded-restock is modded-compat minus the four Waterfall folders, the host of
-# the judged ReStock plume cases (part ghost parity P8, design E.6).
+# the judged ReStock plume cases (part ghost parity P8, design E.6); c1-career is
+# modded-compat minus ProbesBeforeCrew, the mirror of V's play install that his
+# career lanes (RFF-1 / RFF-2, operator-local fixture) fly on.
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
-                                      "modded-restock")
+                                      "modded-restock", "c1-career")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -992,6 +994,19 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name is REJECTED `far-watch-active`.
     "FarWatch",
+    # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
+    # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
+    # `LoadGame scene=trackstation` (a cold save load) cannot reach. Both no-arg,
+    # TWO-PHASE, 120 s, each pressing one stock control once it is usable:
+    #   GoToTrackingStation, at the Space Center: the building click
+    #     (SpaceCenterBuilding.OnLeftClick -> TrackingStationBuilding.OnClicked: save
+    #     persistent, load TRACKSTATION). OK `scene=TRACKSTATION introDismissed=` once the
+    #     Tracking Station drew its settle frames (a new-game intro closed through its own
+    #     button first).
+    #   LeaveTrackingStation, in the Tracking Station: the Leave button
+    #     (SpaceTracking.BtnOnClick_LeaveTrackingStation: save persistent, load
+    #     SPACECENTER). OK `scene=SPACECENTER introDismissed=`.
+    "GoToTrackingStation", "LeaveTrackingStation",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1400,6 +1415,10 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.FarWatchSeconds: the drone build, the two hand-overs and the teardown's
     # terrain wait. Unmeasured (never flown).
     "FarWatch": 120.0,
+    # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
+    # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
+    "GoToTrackingStation": 120.0,
+    "LeaveTrackingStation": 120.0,
 }
 
 # Per-verb TAIL ROLE: what a seam verb DOES, used to decide whether it may still be
@@ -1683,6 +1702,10 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "EvaMove": TAIL_ROLE_WORLD_MUTATING,
     # FarWatch builds and removes the camera drone and switches the active vessel twice.
     "FarWatch": TAIL_ROLE_WORLD_MUTATING,
+    # The Tracking Station route writes persistent.sfs and changes scene: ExitToSpaceCenter's
+    # role.
+    "GoToTrackingStation": TAIL_ROLE_WORLD_MUTATING,
+    "LeaveTrackingStation": TAIL_ROLE_WORLD_MUTATING,
 }
 
 # ---------------------------------------------------------------------------
@@ -1932,6 +1955,10 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # FarWatch is `recording`: its OK is a statement about Parsek's watch state machine and
     # the drone it owns, never a kerbal's or the ship's in-world state.
     "FarWatch": POST_MISSION_ROLE_RECORDING,
+    # The Tracking Station route is `recording` for ExitToSpaceCenter's reason: its OK is a
+    # statement about the scene change, never a kerbal's in-world state.
+    "GoToTrackingStation": POST_MISSION_ROLE_RECORDING,
+    "LeaveTrackingStation": POST_MISSION_ROLE_RECORDING,
 }
 
 
@@ -4094,6 +4121,34 @@ KSCRECOVER_REASONS: Tuple[str, ...] = (
     "kscrecover-wrong-scene", "kscrecover-vessel-not-found",
     "kscrecover-target-is-ghost", "kscrecover-not-recoverable",
     "kscrecover-marker-not-found", "kscrecover-button-locked",
+)
+
+
+# The Tracking Station route: mirrored from TestCommands/TestCommandTrackingStationRoute.cs
+# (TrackingStationRouteSourceSyncTests keeps them byte-equal). No args. The REJECTED
+# reasons are the C# `Reasons` array in order (the two *-locked ones arrive late, from the
+# poll, with nothing pressed); the ERROR reasons follow a press and stay unmapped, the
+# EDITORROUTE_POST_ACT_REASONS rule.
+TSROUTE_GO_VERB = "GoToTrackingStation"
+TSROUTE_LEAVE_VERB = "LeaveTrackingStation"
+TSROUTE_REFUSAL_REASONS: Tuple[str, ...] = (
+    "gototrackingstation-wrong-scene",
+    "gototrackingstation-merge-dialog-pending",
+    "gototrackingstation-building-not-found",
+    "gototrackingstation-facility-closed",
+    "gototrackingstation-facilities-locked",
+    "leavetrackingstation-wrong-scene",
+    "leavetrackingstation-merge-dialog-pending",
+    "leavetrackingstation-not-allowed",
+    "leavetrackingstation-leave-locked",
+)
+TSROUTE_POST_ACT_REASONS: Tuple[str, ...] = (
+    "gototrackingstation-returned-to-menu",
+    "gototrackingstation-timeout",
+    "gototrackingstation-intro-not-dismissed",
+    "leavetrackingstation-returned-to-menu",
+    "leavetrackingstation-timeout",
+    "leavetrackingstation-intro-not-dismissed",
 )
 
 
@@ -9667,6 +9722,15 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     warnings.extend(ghostlife.ghost_lifecycle_expectation_warnings(
         expectations, steps))
 
+    # Career-compare verifier spec surface: [expectations.careerCompare]
+    # (careercmp.py). A malformed pair, an unknown facet in `known` / `minCompared`
+    # or an unknown tolerance key is a pre-launch rejection; a pair file no
+    # `SaveGame` step names is a warning (a mission may write it).
+    if careercmp.CAREER_COMPARE_BLOCK in expectations:
+        errors.extend(careercmp.validate_career_compare_expectations(
+            expectations.get(careercmp.CAREER_COMPARE_BLOCK)))
+    warnings.extend(careercmp.career_compare_expectation_warnings(expectations, steps))
+
     # Part ghost parity verifier spec surface: [expectations.partParity]
     # (partparity.py, design-part-ghost-parity.md section 10). Only `gating` is a key;
     # a declared block with no PartParitySweep step naming a literal label is refused,
@@ -9922,6 +9986,7 @@ import saveparse  # noqa: E402  (the M-C2/R9 pure sibling; save-parse spec-surfa
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
+import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
 import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reason - the [expectations.recordings.sampling] surface is validated by the module that evaluates it)
 import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
@@ -13064,6 +13129,9 @@ def is_hold_result(result) -> bool:
     """True for a result record an attended ``--hold`` run wrote."""
     return isinstance(result, dict) and result.get(RESULT_MODE_KEY) == RESULT_MODE_HOLD
 
+# The careerCompare row's PARSEK-FAIL subkind (careercmp.py).
+CAREER_COMPARE_SUBKIND = "career-compare"
+
 # The PARSEK-FAIL subkinds classify_verdict can assign (the analyzer PARSEK-FAIL
 # path carries subkind "analyzer"). An expectedFail.subkind, when present, must
 # name one of these so the signature match is against a real failure class (S2).
@@ -13107,6 +13175,13 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # NO committed spec arming it; the PARTPARITY_ARMED_SPECS sweep in test_hlib.py
     # keeps that set deliberate.
     "part-parity",
+    # A GATING-armed [expectations.careerCompare] problem (careercmp.evaluate_career_compare):
+    # a reference / candidate save pair differs on a facet the spec does not list as
+    # known, a declared save file is missing, or a facet compared fewer items than its
+    # `minCompared` floor. Its own class: a red names career state (pools, techs,
+    # milestones, roster, vessels) that a rewind + fast-forward did not reproduce. The
+    # CAREERCMP_ARMED_SPECS roster in test_hlib.py keeps the armed set deliberate.
+    CAREER_COMPARE_SUBKIND,
     # DRIVER-VALIDITY-PASSES-WITH-UNMET-STEPS: the driver stage stayed valid but a
     # driven seam step missed its expect (a post-mission recording verb answered
     # ERROR). The last red before PASS, so a run never reads green over an unmet step.
@@ -13599,6 +13674,19 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "kscrecover-not-recoverable": "driver-gate",
     "kscrecover-marker-not-found": "driver-gate",
     "kscrecover-button-locked": "driver-gate",
+    # The Tracking Station route: every refusal is a live state the click would not act in
+    # (the wrong scene, a merge dialog up, a closed or missing building, a lock stock's own
+    # control respects); the verbs take no args, so none is the spec's spelling. Mirrored
+    # from the C# `Reasons` array (TrackingStationRouteSourceSyncTests).
+    "gototrackingstation-wrong-scene": "driver-gate",
+    "gototrackingstation-merge-dialog-pending": "driver-gate",
+    "gototrackingstation-building-not-found": "driver-gate",
+    "gototrackingstation-facility-closed": "driver-gate",
+    "gototrackingstation-facilities-locked": "driver-gate",
+    "leavetrackingstation-wrong-scene": "driver-gate",
+    "leavetrackingstation-merge-dialog-pending": "driver-gate",
+    "leavetrackingstation-not-allowed": "driver-gate",
+    "leavetrackingstation-leave-locked": "driver-gate",
     # ReFlyRevert: a malformed arg is the SPEC's fault; the wrong scene, no live Re-Fly
     # session, a pause menu that never opened, a greyed Revert Flight and an option stock
     # does not offer (Revert to VAB / SPH on a resumed flight) are live states the press
@@ -14360,7 +14448,7 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
           completeness, the row names one) -> INVALID (no retry)
       log-contract / results / anomaly / unity-exception / expectation /
           save-structure / render-composition / ghost-lifecycle / part-parity /
-          ledger -> PARSEK-FAIL
+          career-compare / ledger -> PARSEK-FAIL
       else -> PASS
     ``retryable`` is a recommendation; ``should_retry`` is the authority
     combining attempt + policy.
@@ -14504,6 +14592,14 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # deliberate). A red names a part whose ghost differs from the real part.
                 base = V(VERDICT_PARSEK_FAIL, PARTPARITY_PARSEK_FAIL_SUBKIND,
                          "gating part-parity verdicts: a part case failed")
+            elif verifiers.get("career_compare_mismatch", False):
+                # Only reachable for a scenario that DECLARED
+                # [expectations.careerCompare] with gating = true (the
+                # CAREERCMP_ARMED_SPECS roster in test_hlib.py). Placed before ledger:
+                # a red names the save pair that differs, which is the more specific
+                # statement when both rows red over the same career.
+                base = V(VERDICT_PARSEK_FAIL, CAREER_COMPARE_SUBKIND,
+                         "gating career-compare: a reference / candidate save pair differs")
             elif verifiers.get("ledger_drift", False):
                 base = V(VERDICT_PARSEK_FAIL, "ledger", "world/ledger oracle drift")
             elif verifiers.get("unmet_step", False):

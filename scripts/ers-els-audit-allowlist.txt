@@ -191,6 +191,10 @@ Source/Parsek/Controllers/ParsekFlightSplitBrancher.cs
 # bookkeeping over the raw list the commit wrote, never visibility.
 Source/Parsek/Controllers/ParsekFlightMergeFlow.cs
 Source/Parsek/Controllers/ParsekPlaybackPolicy.cs
+# The policy's continuation coast partial: like the policy, it resolves the coasting slot and
+# the later recording by INDEX in the committed list (the engine's index-keyed ghost slots).
+# Which later recording may take over is a visibility decision and reads ComputeERS's ids.
+Source/Parsek/Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs
 Source/Parsek/Controllers/ParsekTrackingStation.cs
 Source/Parsek/Diagnostics/DiagnosticsComputation.cs
 # FlightRecorder's partial-class split: the one raw read (BootstrapAvgBytesPerPoint, the

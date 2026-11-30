@@ -1,0 +1,769 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.Serialization;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A recording that ends in orbit while a later recording of the same vessel owns its
+    /// continuation (GhostCommNet's continuation hold, takeover=later-recording-of-vessel)
+    /// keeps its ghost coasting on its end orbit until that recording starts; a watch stays on
+    /// it and is handed to the later recording. With no owning later recording the end is
+    /// today's: a 3 s watch hold, or the ghost destroyed at its end.
+    /// </summary>
+    [Collection("Sequential")]
+    public class ContinuationCoastTests : IDisposable
+    {
+        private const string Guid = "aaaaaaaa-0000-0000-0000-00000000000a";
+        private readonly List<string> logLines = new List<string>();
+
+        public ContinuationCoastTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = false;
+            RecordingStore.ResetForTesting();
+            GhostPlaybackLogic.ResetForTesting();
+            RewindContext.ResetForTesting();
+            ParsekScenario.SetInstanceForTesting(null);
+            EffectiveState.ResetCachesForTesting();
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            RecordingStore.ResetForTesting();
+            GhostPlaybackLogic.ResetForTesting();
+            RewindContext.ResetForTesting();
+            ParsekScenario.SetInstanceForTesting(null);
+            EffectiveState.ResetCachesForTesting();
+        }
+
+        // ---- pure: the coast orbit ----
+
+        [Fact]
+        public void ChooseSegment_OrbitEndpoint_KeepsTheLastOrbitSegment()
+        {
+            Recording rec = Ended("a", 100, 200);
+            rec.OrbitSegments.Add(Segment(50, 120, "Kerbin"));
+            rec.OrbitSegments.Add(Segment(120, 200, "Mun"));
+
+            Assert.True(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(
+                rec, endsOnOrbitSegment: true, out OrbitSegment seg, out bool encode, out string source));
+            Assert.Equal("Mun", seg.bodyName);
+            Assert.Equal(120.0, seg.startUT);
+            Assert.False(encode);
+            Assert.Equal("last-orbit-segment", source);
+        }
+
+        [Fact]
+        public void ChooseSegment_PhysicsEnd_UsesTheTerminalOrbitAndEncodesTheEndAttitude()
+        {
+            Recording rec = Ended("a", 100, 200);
+            rec.OrbitSegments.Add(Segment(50, 120, "Kerbin"));   // an earlier coast, not the end
+
+            Assert.True(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(
+                rec, endsOnOrbitSegment: false, out OrbitSegment seg, out bool encode, out string source));
+            Assert.Equal("Mun", seg.bodyName);
+            Assert.Equal(rec.TerminalOrbitSemiMajorAxis, seg.semiMajorAxis);
+            Assert.Equal(rec.TerminalOrbitMeanAnomalyAtEpoch, seg.meanAnomalyAtEpoch);
+            Assert.Equal(rec.TerminalOrbitEpoch, seg.epoch);
+            Assert.Equal(200.0, seg.startUT);
+            Assert.True(encode);
+            Assert.Equal("terminal-orbit", source);
+        }
+
+        [Theory]
+        [InlineData(TerminalState.Landed, "Mun", "terminal-not-orbiting")]
+        [InlineData(TerminalState.Destroyed, "Mun", "terminal-not-orbiting")]
+        [InlineData(TerminalState.Orbiting, null, "no-terminal-orbit")]
+        public void ChooseSegment_NoOrbitToCoastOn_Refuses(TerminalState terminal, string body, string expected)
+        {
+            Recording rec = Ended("a", 100, 200);
+            rec.TerminalStateValue = terminal;
+            rec.TerminalOrbitBody = body;
+
+            Assert.False(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(
+                rec, endsOnOrbitSegment: false, out _, out _, out string source));
+            Assert.Equal(expected, source);
+        }
+
+        // ---- pure: one frame of a coast ----
+
+        [Theory]
+        // currentUT, takeoverDrawn, intact, candidate, waited, expected
+        [InlineData(150.0, false, true, true, float.NaN, "Hold")]
+        [InlineData(150.0, false, false, true, float.NaN, "ReleaseGhostLost")]
+        [InlineData(150.0, false, false, false, float.NaN, "ReleaseGhostLost")]
+        [InlineData(90.0, false, true, true, float.NaN, "ReleaseInsideRecording")]
+        [InlineData(90.0, false, true, false, float.NaN, "ReleaseInsideRecording")]
+        [InlineData(100.0, true, true, true, float.NaN, "ReleaseInsideRecording")]
+        [InlineData(150.0, false, true, false, float.NaN, "ReleaseTakeoverLost")]
+        [InlineData(210.0, true, true, false, 0f, "ReleaseTakeoverLost")]
+        [InlineData(210.0, true, true, true, 0f, "HandOver")]
+        [InlineData(210.0, false, true, true, 1f, "Hold")]
+        [InlineData(210.0, false, true, true, 30f, "ReleaseTakeoverMissed")]
+        [InlineData(400.0, false, true, true, 0f, "ReleaseTakeoverMissed")]
+        public void DecideStep_TruthTable(double currentUT, bool takeoverDrawn, bool intact, bool candidate,
+            float waited, string expectedName)
+        {
+            var expected = (ContinuationCoastStep)Enum.Parse(typeof(ContinuationCoastStep), expectedName);
+            // Recording ends at 100, the later one runs 200 to 300.
+            Assert.Equal(expected, ParsekPlaybackPolicy.DecideContinuationCoastStep(
+                currentUT, 100.0, 200.0, 300.0, intact, candidate, takeoverDrawn, waited, 30f));
+        }
+
+        // ---- the policy, driven through the engine's real completion tail ----
+
+        [Fact]
+        public void WatchedEnd_LaterRecordingOwnsIt_CoastsThenHandsTheWatchOver()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first), li = IndexOf(later);
+
+            double ut = 201.0;
+            float now = 10f;
+            bool laterDrawn = false;
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => now, () => fi, calls, () => laterDrawn);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+
+            Assert.True(engine.HasGhost(fi));
+            Assert.True(policy.continuationCoasts.ContainsKey(first.RecordingId));
+            Assert.DoesNotContain(calls, c => c.StartsWith("hold:", StringComparison.Ordinal));
+            Assert.Contains(logLines, l => l.Contains("[Policy]")
+                && l.Contains("Watch hold extended: the watched ghost coasts past its end for the later recording")
+                && l.Contains("endUT=200.0") && l.Contains("until=1082.0") && l.Contains("id=later")
+                && l.Contains("orbit=terminal-orbit"));
+
+            // The gap: the ghost is drawn on its orbit every frame, the watch untouched.
+            for (int k = 0; k < 3; k++)
+            {
+                ut = 300.0 + k * 200.0;
+                now += 1f;
+                policy.UpdateContinuationCoasts();
+            }
+            Assert.Equal(3, calls.FindAll(c => c == "position:first").Count);
+            Assert.True(engine.HasGhost(fi));
+
+            // The engine keeps holding the coasting ghost.
+            Assert.True(engine.IsGhostHeld(fi));
+
+            // The later recording starts and its ghost is drawn: watch handed over, coast gone.
+            ut = 1082.5;
+            laterDrawn = true;
+            policy.UpdateContinuationCoasts();
+            Assert.Contains("transfer:" + li, calls);
+            Assert.False(engine.HasGhost(fi));
+            Assert.Empty(policy.continuationCoasts);
+            Assert.Contains(logLines, l => l.Contains("Continuation coast HandOver")
+                && l.Contains("watch handed to the later recording"));
+        }
+
+        [Fact]
+        public void UnwatchedEnd_LaterRecordingOwnsIt_GhostCoastsUntilTheTakeover()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            double ut = 201.0;
+            bool laterDrawn = false;
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => 5f, () => -1, calls, () => laterDrawn);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+            Assert.True(engine.HasGhost(fi));
+            Assert.Contains(logLines, l => l.Contains("Ghost coasts past its end for the later recording"));
+
+            ut = 1083.0;
+            laterDrawn = true;
+            policy.UpdateContinuationCoasts();
+            Assert.False(engine.HasGhost(fi));
+            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void WatchedCoast_TakeoverNeverDrawn_FallsBackToTheEndHold()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            double ut = 201.0;
+            float now = 10f;
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => now, () => fi, calls, () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+
+            ut = 1083.0;
+            policy.UpdateContinuationCoasts();   // reaches the takeover UT, starts the wait
+            now += ParsekPlaybackPolicy.ContinuationCoastTakeoverWaitSeconds + 1f;
+            policy.UpdateContinuationCoasts();
+
+            Assert.Contains("hold:" + (now + ParsekPlaybackPolicy.ContinuationCoastFallbackHoldSeconds)
+                .ToString("F1", System.Globalization.CultureInfo.InvariantCulture), calls);
+            Assert.Empty(policy.continuationCoasts);
+            Assert.True(engine.HasGhost(fi));   // the end hold destroys it when it expires
+            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverMissed")
+                && l.Contains("fallback to the end hold"));
+        }
+
+        [Fact]
+        public void WatchedEnd_NoLaterRecording_KeepsTheThreeSecondHold()
+        {
+            Recording only = Ended("only", 100, 200);
+            RecordingStore.AddRecordingWithTreeForTesting(only);
+            int oi = IndexOf(only);
+
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => oi, calls, () => false);
+            engine.ghostStates[oi] = new GhostPlaybackState { vesselName = only.VesselName };
+
+            engine.RunPastEndFrameTailForTesting(oi, only, Flags(only), 201.0, queueCompletion: true);
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.Contains(logLines, l => l.Contains("No continuation coast for #" + oi)
+                && l.Contains("watched=True") && l.Contains("end behaviour unchanged"));
+            // Today's end hold: 3 real seconds from now (10), and the ghost kept for it.
+            Assert.Contains("endhold:13.0", calls);
+            Assert.Contains(logLines, l => l.Contains("Watch hold started for #" + oi + ": 3s"));
+            Assert.True(engine.HasGhost(oi));
+        }
+
+        [Fact]
+        public void UnwatchedEnd_NoLaterRecording_GhostDestroyedAtItsEnd()
+        {
+            Recording only = Ended("only", 100, 200);
+            RecordingStore.AddRecordingWithTreeForTesting(only);
+            int oi = IndexOf(only);
+
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[oi] = new GhostPlaybackState { vesselName = only.VesselName };
+
+            engine.RunPastEndFrameTailForTesting(oi, only, Flags(only), 201.0, queueCompletion: true);
+
+            Assert.False(engine.HasGhost(oi));
+            Assert.Empty(policy.continuationCoasts);
+        }
+
+        [Fact]
+        public void DestroyedCoastingGhost_DropsItsCoast()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+            Assert.NotEmpty(policy.continuationCoasts);
+
+            engine.DestroyGhost(fi, first, default(TrajectoryPlaybackFlags), reason: "soft cap");
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.Contains(logLines, l => l.Contains("Continuation coast dropped: ghost destroyed id=first"));
+        }
+
+        [Fact]
+        public void TakeoverCandidate_OnlyADrawnRecordingInEffect()
+        {
+            Recording rec = Ended("x", 100, 200);
+            var effective = new HashSet<string> { "x" };
+            Assert.True(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, new HashSet<string>(), null));
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, null, null));
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(null, effective, null));
+            // The core's timeline-inactive rule applies on top of the ERS membership.
+            var retired = new Dictionary<string, TimelineInactiveReason>
+            {
+                { "x", TimelineInactiveReason.RewindRetired },
+            };
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, retired));
+            rec.PlaybackEnabled = false;
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
+        }
+
+        [Fact]
+        public void UnwatchedEnd_TakeoverToggledOff_NoCoast()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            later.PlaybackEnabled = false;
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.False(engine.HasGhost(fi));
+            Assert.Contains(logLines, l => l.Contains("No continuation coast for")
+                && l.Contains("id=first") && l.Contains("1 hidden or inactive left out"));
+        }
+
+        [Fact]
+        public void UnwatchedEnd_TakeoverRetiredByARewind_NoCoast()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            var scenario = new ParsekScenario();
+            scenario.RecordingRewindRetirements.Add(new RecordingRewindRetirement { RecordingId = "later" });
+            ParsekScenario.SetInstanceForTesting(scenario);
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.False(engine.HasGhost(fi));
+            Assert.Contains(logLines, l => l.Contains("No continuation coast for") && l.Contains("id=first"));
+        }
+
+        [Fact]
+        public void HiddenEarlierCarrier_TheCoastWaitsForTheDrawnLaterRecording()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording hidden = Ended("hidden", 500, 520);
+            hidden.PlaybackEnabled = false;
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(hidden);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+
+            Assert.True(policy.continuationCoasts.TryGetValue("first", out ContinuationCoast coast));
+            Assert.Equal("later", coast.TakeoverRecordingId);
+            Assert.Equal(1082.0, coast.TakeoverUT);
+            Assert.Contains(logLines, l => l.Contains("Ghost coasts past its end for the later recording")
+                && l.Contains("until=1082.0") && l.Contains("id=later"));
+        }
+
+        // catches: an unwatched coast missing its takeover (and destroying its ghost through the
+        // missed-takeover release) because the later recording's ghost is beyond the render
+        // range, where the distance tier keeps its state but unloads its visuals.
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void Takeover_StateWithoutVisuals_HandsAnUnwatchedCoastOverButNotAWatchedOne(
+            bool watched, bool expectHandOver)
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first), li = IndexOf(later);
+
+            double ut = 201.0;
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => watched ? fi : -1, calls, () => false);
+            policy.IsGhostDrawnOverrideForTesting = null;
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+
+            // The later recording plays, its visuals unloaded by the distance tier.
+            engine.ghostStates[li] = new GhostPlaybackState { vesselName = later.VesselName };
+            ut = 1082.5;
+            policy.UpdateContinuationCoasts();
+
+            Assert.Equal(!expectHandOver, policy.continuationCoasts.ContainsKey("first"));
+            Assert.Equal(expectHandOver, logLines.Exists(l => l.Contains("Continuation coast HandOver")));
+            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
+        }
+
+        // catches: a coasting ghost whose visuals the distance tier unloaded before its end
+        // warning `could not be placed on its orbit` (a WRN line) instead of drawing nothing.
+        [Fact]
+        public void CoastWithUnloadedVisuals_DrawsNothingAndDoesNotWarn()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            double ut = 201.0;
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, calls, () => false);
+            policy.PositionContinuationCoastOverrideForTesting = null;
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+
+            for (int k = 0; k < 3; k++)
+            {
+                ut = 300.0 + k * 100.0;
+                policy.UpdateContinuationCoasts();
+            }
+
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            Assert.Single(logLines.FindAll(l => l.Contains("Coasting ghost has no loaded visuals (distance tier)")
+                && l.Contains("id=first")));
+            Assert.DoesNotContain(logLines, l => l.Contains("could not be placed on its orbit"));
+        }
+
+        // ---- the takeover candidate is re-checked every frame ----
+
+        /// <summary>A coast in its gap at UT 300; <paramref name="watchedIndex"/> -1 for unwatched.</summary>
+        private ParsekPlaybackPolicy StartCoast(bool watched, List<string> calls, Func<double> ut,
+            out GhostPlaybackEngine engine, out Recording first, out Recording later, out int fi)
+        {
+            first = Ended("first", 100, 200);
+            later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int index = IndexOf(first);
+            fi = index;
+            engine = MakeEngine();
+            var policy = MakePolicy(engine, ut, () => 10f, () => watched ? index : -1, calls, () => false);
+            engine.ghostStates[index] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(index, first, Flags(first), 201.0, queueCompletion: true);
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            policy.UpdateContinuationCoasts();
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            return policy;
+        }
+
+        [Fact]
+        public void WatchedCoast_TakeoverToggledOffMidGap_ReleasesToTheEndHold()
+        {
+            double ut = 300.0;
+            var calls = new List<string>();
+            var policy = StartCoast(true, calls, () => ut, out var engine, out _, out Recording later, out int fi);
+
+            later.PlaybackEnabled = false;
+            ut = 500.0;
+            policy.UpdateContinuationCoasts();
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.Contains("hold:13.0", calls);
+            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
+            Assert.True(engine.HasGhost(fi));   // the end hold destroys it when it expires
+            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverLost")
+                && l.Contains("fallback to the end hold"));
+        }
+
+        [Fact]
+        public void UnwatchedCoast_TakeoverSupersededMidGap_DestroysTheGhost()
+        {
+            var scenario = new ParsekScenario();
+            ParsekScenario.SetInstanceForTesting(scenario);
+            double ut = 300.0;
+            var calls = new List<string>();
+            var policy = StartCoast(false, calls, () => ut, out var engine, out _, out _, out int fi);
+
+            scenario.RecordingSupersedes.Add(new RecordingSupersedeRelation
+            {
+                RelationId = "rsr_test",
+                OldRecordingId = "later",
+                NewRecordingId = "elsewhere",
+            });
+            scenario.SupersedeStateVersion++;
+            ut = 500.0;
+            policy.UpdateContinuationCoasts();
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.False(engine.HasGhost(fi));
+            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverLost") && l.Contains("id=first"));
+        }
+
+        [Fact]
+        public void UnwatchedCoast_TakeoverRemovedFromTheCommittedList_DestroysTheGhost()
+        {
+            double ut = 300.0;
+            var calls = new List<string>();
+            var policy = StartCoast(false, calls, () => ut, out var engine, out _, out Recording later, out int fi);
+
+            RecordingStore.RemoveCommittedAt(IndexOf(later), null);
+            ut = 500.0;
+            policy.UpdateContinuationCoasts();
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.False(engine.HasGhost(fi));
+            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverLost") && l.Contains("takeover=#-1"));
+        }
+
+        [Fact]
+        public void UnwatchedCoast_TakeoverSuppressedByAReFlySession_DestroysTheGhost()
+        {
+            var scenario = new ParsekScenario();
+            ParsekScenario.SetInstanceForTesting(scenario);
+            double ut = 300.0;
+            var calls = new List<string>();
+            var policy = StartCoast(false, calls, () => ut, out var engine, out _, out _, out int fi);
+
+            scenario.ActiveReFlySessionMarker = new ReFlySessionMarker
+            {
+                SessionId = "sess_test",
+                OriginChildRecordingId = "later",
+                ActiveReFlyRecordingId = "later",
+            };
+            Assert.DoesNotContain(EffectiveState.ComputeERS(), r => r.RecordingId == "later");
+            ut = 500.0;
+            policy.UpdateContinuationCoasts();
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.False(engine.HasGhost(fi));
+        }
+
+        [Fact]
+        public void TakeoverNotCommitted_NoCoast()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            later.MergeState = MergeState.NotCommitted;
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+
+            Assert.Empty(policy.continuationCoasts);
+            Assert.False(engine.HasGhost(fi));
+        }
+
+        // ---- the warp mesh hide ----
+
+        [Fact]
+        public void UnwatchedCoast_FollowsTheEnginesWarpHide_AndShowsAgainBelowTheHideRate()
+        {
+            double ut = 300.0;
+            var calls = new List<string>();
+            var policy = StartCoast(false, calls, () => ut, out var engine, out _, out _, out int fi);
+            Assert.Contains("visible:first=True", calls);
+
+            calls.Clear();
+            engine.lastFrameWarpRate = 1000f;
+            ut = 400.0;
+            policy.UpdateContinuationCoasts();
+            Assert.Contains("visible:first=False", calls);
+
+            calls.Clear();
+            engine.lastFrameWarpRate = 5f;
+            ut = 500.0;
+            policy.UpdateContinuationCoasts();
+            Assert.Contains("visible:first=True", calls);
+
+            // The map view keeps ghosts placed and drawn at any rate.
+            calls.Clear();
+            engine.lastFrameWarpRate = 1000f;
+            engine.lastFrameMapViewEnabled = true;
+            policy.UpdateContinuationCoasts();
+            Assert.Contains("visible:first=True", calls);
+        }
+
+        [Fact]
+        public void WarpHideQuery_IsTheEnginesRule()
+        {
+            Recording rec = Ended("x", 100, 200);
+            var engine = MakeEngine();
+            engine.lastFrameWarpRate = 1000f;
+            Assert.True(engine.IsWarpHidingGhostMesh(0, rec, 300.0));
+            engine.lastFrameProtectedIndex = 0;   // a watch on it exempts it
+            Assert.False(engine.IsWarpHidingGhostMesh(0, rec, 300.0));
+            Assert.True(engine.IsWarpHidingGhostMesh(1, rec, 300.0));
+            engine.lastFrameProtectedIndex = -1;
+            engine.lastFrameWarpRate = 1f;
+            Assert.False(engine.IsWarpHidingGhostMesh(0, rec, 300.0));
+        }
+
+        // ---- the loop guards ----
+
+        [Fact]
+        public void LoopFirstRunCompletion_NeverCoasts()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            var state = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.ghostStates[fi] = state;
+
+            var evt = new PlaybackCompletedEvent
+            {
+                Index = fi, Trajectory = first, State = state, Flags = Flags(first),
+                CurrentUT = 201.0, LoopFirstRun = true,
+            };
+            Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.Empty(policy.continuationCoasts);
+
+            evt.LoopFirstRun = false;
+            Assert.True(policy.TryStartContinuationCoast(evt, watched: false));
+        }
+
+        [Fact]
+        public void LoopUnitMemberCompletion_NeverCoasts()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            var state = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.ghostStates[fi] = state;
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: fi, memberIndices: new[] { fi },
+                spanStartUT: 100, spanEndUT: 200, cadenceSeconds: 150, phaseAnchorUT: 100);
+            engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { fi, unit } },
+                new Dictionary<int, int> { { fi, fi } }));
+
+            var evt = new PlaybackCompletedEvent
+            {
+                Index = fi, Trajectory = first, State = state, Flags = Flags(first), CurrentUT = 201.0,
+            };
+            Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.Empty(policy.continuationCoasts);
+        }
+
+        // ---- fixtures ----
+
+        private static Recording Ended(string id, double start, double end)
+        {
+            return new Recording
+            {
+                RecordingId = id,
+                VesselName = "P1",
+                VesselPersistentId = 4242,
+                RecordedVesselGuid = Guid,
+                ExplicitStartUT = start,
+                ExplicitEndUT = end,
+                TerminalStateValue = TerminalState.Orbiting,
+                TerminalOrbitBody = "Mun",
+                TerminalOrbitInclination = 3.0,
+                TerminalOrbitEccentricity = 0.01,
+                TerminalOrbitSemiMajorAxis = 250000.0,
+                TerminalOrbitLAN = 10.0,
+                TerminalOrbitArgumentOfPeriapsis = 20.0,
+                TerminalOrbitMeanAnomalyAtEpoch = 0.5,
+                TerminalOrbitEpoch = end,
+            };
+        }
+
+        private static OrbitSegment Segment(double start, double end, string body)
+        {
+            return new OrbitSegment
+            {
+                startUT = start,
+                endUT = end,
+                bodyName = body,
+                semiMajorAxis = 700000.0,
+                eccentricity = 0.01,
+                epoch = start,
+            };
+        }
+
+        private static TrajectoryPlaybackFlags Flags(Recording rec)
+        {
+            return new TrajectoryPlaybackFlags
+            {
+                recordingId = rec.RecordingId,
+                needsSpawn = false,
+                chainEndUT = rec.EndUT,
+            };
+        }
+
+        private static GhostPlaybackEngine MakeEngine()
+        {
+            return new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+        }
+
+        private static ParsekPlaybackPolicy MakePolicy(GhostPlaybackEngine engine, Func<double> ut,
+            Func<float> now, Func<int> watched, List<string> calls, Func<bool> laterDrawn)
+        {
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            return new ParsekPlaybackPolicy(engine, host)
+            {
+                IsWarpActiveOverrideForTesting = () => false,
+                WarpRateOverrideForTesting = () => 1f,
+                StartEndWatchHoldOverrideForTesting = (until, pending, max) => calls.Add(
+                    "endhold:" + until.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)),
+                ApplyContinuationCoastVisibilityOverrideForTesting = (coast, visible) => calls.Add(
+                    "visible:" + coast.RecordingId + "=" + visible),
+                CurrentUTOverrideForTesting = ut,
+                CurrentRealTimeOverrideForTesting = now,
+                WatchedRecordingIndexOverrideForTesting = watched,
+                ExitWatchModeOverrideForTesting = () => calls.Add("exit-watch"),
+                SpawnVesselOrChainTipOverrideForTesting = (r, i) => calls.Add("spawn"),
+                PositionContinuationCoastOverrideForTesting = (coast, t) =>
+                {
+                    calls.Add("position:" + coast.RecordingId);
+                    return true;
+                },
+                TransferWatchOverrideForTesting = idx =>
+                {
+                    calls.Add("transfer:" + idx);
+                    return true;
+                },
+                StartWatchHoldOverrideForTesting = until => calls.Add(
+                    "hold:" + until.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)),
+                IsGhostDrawnOverrideForTesting = idx => laterDrawn(),
+                FindNextWatchTargetOverrideForTesting = (idx, rec) => -1,
+            };
+        }
+
+        private static int IndexOf(Recording rec)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            for (int k = 0; k < committed.Count; k++)
+                if (ReferenceEquals(committed[k], rec)) return k;
+            return -1;
+        }
+    }
+}

@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
+  ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
   legs.** (TS-GHOSTS-OF-FINISHED-CHAIN-LEGS)
 - **The map no longer draws part of a flight before that flight starts,** such as a stray line

@@ -356,7 +356,7 @@ save load, including a `LoadGame`.
 Reserving the phase-3 names now means the envelope (id/cmd/args, percent-encoding,
 journal, verdicts) is designed once and the later commands slot in without a format break.
 
-The table today is **59 implemented / 4 reserved**. `TestCommandVerbs.cs` is the authority
+The table today is **68 implemented / 4 reserved**. `TestCommandVerbs.cs` is the authority
 (`hlib.IMPLEMENTED_SEAM_VERBS` mirrors it as an ordered list, and a cell pins both lengths);
 the updates below record how each verb arrived.
 
@@ -770,6 +770,13 @@ the updates below record how each verb arrived.
 > Re-Fly session, through the stock pause menu and revert option into Parsek's Re-Fly revert
 > dialog, answered with the chosen button (todo HARNESS-VERBS-FOR-TIMELINE-OPS, roadmap TC-1).
 > Full contract below (`#### ReFlyRevert`).
+
+> Update (the Tracking Station route, 2026-11-30): two ADDITIVE verbs,
+> `GoToTrackingStation` and `LeaveTrackingStation`, taking the table to **68 implemented / 4
+> reserved**. The in-session Space Center <-> Tracking Station scene change a player makes
+> with the building click and the Leave button, which `LoadGame scene=trackstation` (a COLD
+> save load) cannot reach. Full contract below (`#### GoToTrackingStation /
+> LeaveTrackingStation`).
 
 > Update (KscMarkerRecover, 2026-10-04): one ADDITIVE verb, `KscMarkerRecover pid=`, taking
 > the table to **48 implemented / 4 reserved**. The third recovery a player makes, from the
@@ -4745,6 +4752,73 @@ MissionRecoveryDialog`, `kscrecover complete pid= vessel= scene= quick= elapsed=
 pre-launch. Pure half `TestCommandKscMarkerRecover`; applier
 `ParsekTestCommandAddon.KscMarkerRecover.cs`. Lane:
 `CI-10-chain-tip-ksc-marker-recover-no-respawn` (CI-7's host and steps; never flown).
+
+#### GoToTrackingStation / LeaveTrackingStation (additive; the Tracking Station route)
+
+**Why.** A player at the Space Center who clicks the Tracking Station building, looks at the
+ghosts there and presses Leave makes two IN-SESSION scene changes (`LoadReconcilePolicy`:
+`Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION`). The only seam
+route into the Tracking Station was `LoadGame scene=trackstation`, a COLD save load, so a
+defect that lives on the in-session path (stale Tracking Station ghosts after a rewind and
+fast-forward, PR #2903) had no driven subject. `TrackingStationRecover` walks the same two
+clicks but only as part of a recovery.
+
+**Grammar.** `cmd=GoToTrackingStation` (no args), issued at the Space Center;
+`cmd=LeaveTrackingStation` (no args), issued in the Tracking Station. Two verbs, not a
+`scene=` arg on `ExitToSpaceCenter`: that verb is `RequiresFlight` (a defer while FLIGHT
+settles) with a flight wedge gate, and each of these is one stock click in its own scene, the
+`GoToEditor` / `LaunchFromEditor` shape.
+
+**Production path** (decompiled, KSP 1.12.5 `Assembly-CSharp.dll`):
+- Enter: `SpaceCenterBuilding.OnMouseDown` / `OnMouseUp` return while a control lock covers
+  `ControlTypes.KSC_FACILITIES` (0x800000000000); otherwise `OnLeftClick` (structural damage
+  under 70%, else the repair context menu) -> `EnterBuilding` (a game scene) ->
+  `TrackingStationBuilding.OnClicked`: returns in `SCENARIO_NON_RESUMABLE` (`IsOpen` false),
+  pops "FacilityLocked" when `Parameters.SpaceCenter.CanGoInTrackingStation` is false, and
+  otherwise runs `GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, OVERWRITE)`
+  then `HighLogic.LoadScene(GameScenes.TRACKSTATION)`. No `onSceneConfirmExit`.
+- Leave: `SpaceTracking.LeaveBtn` -> `BtnOnClick_LeaveTrackingStation`: `SaveGame("persistent",
+  ...)`, then (not a mission-builder game) `LoadScene(SPACECENTER)` when
+  `Parameters.TrackingStation.CanLeaveToSpaceCenter`, else `LoadScene(MAINMENU)` when
+  `CanLeaveToMainMenu`. Stock greys Leave (`LeaveBtn.Lock`) while a lock covers
+  `TRACKINGSTATION_UI` and on a game that may not leave to the Space Center.
+
+The seam presses what a player presses: `TrackingStationBuilding.OnLeftClick()` and
+`LeaveBtn.onClick.Invoke()`. Neither passes Parsek's scene-exit prefix (it acts only when the
+loaded scene is FLIGHT), so there is no wedge gate.
+
+**Refusals** (REJECTED, nothing pressed, in this order). GoToTrackingStation:
+`gototrackingstation-wrong-scene` (not SPACECENTER), `-merge-dialog-pending`
+(`ParsekScenario.MergeDialogPending`: a Parsek merge dialog is up and its input lock would
+swallow the click), `-building-not-found`, `-facility-closed` (`IsOpen` false,
+`CanGoInTrackingStation` false, or damage >= 70%), and, from the poll,
+`-facilities-locked` (a `KSC_FACILITIES` lock held for 120 frames; the holders are named in
+the log line). LeaveTrackingStation: `leavetrackingstation-wrong-scene` (not TRACKSTATION or
+no `SpaceTracking`), `-merge-dialog-pending`, `-not-allowed` (`CanLeaveToSpaceCenter` false or
+a mission-builder game), and, from the poll, `-leave-locked` (Leave not interactable for 120
+frames; the `TRACKINGSTATION_UI` holders are named). Post-press ERROR: `-returned-to-menu`,
+`-timeout`, `-intro-not-dismissed`.
+
+**Completion.** Phases `AwaitingControl` -> `Transitioning`. A new-game Tracking Station intro
+(`ScenarioNewGameIntro`, lock `intro_TS`) is closed through its own page button, as
+`TrackingStationRecover` does: on arrival for Enter, before the press for Leave. Enter answers
+OK once TRACKSTATION is loaded with `SpaceTracking` up for 15 frames and no intro lock; Leave
+once SPACECENTER is loaded with a game. Payload `scene= introDismissed=`. Lines (TestCommands
+tag): `<verb> start scene= ...`, `<verb> driving scene change dest=<TRACKSTATION|SPACECENTER>
+persistBy=<TrackingStationBuilding.OnClicked|SpaceTracking.BtnOnClick_LeaveTrackingStation>
+from= waitedFrames= ut=`, `<verb> dismiss intro ...`, `<verb> complete scene= introDismissed=
+elapsed=`, `<verb> rejected reason=` (Warn) / `<verb> error reason=` (Error), where `<verb>`
+is `gototrackingstation` / `leavetrackingstation`.
+
+**Phases and roles.** Both TWO-PHASE, `RequiresGameLoaded` (the GoToEditor row: one valid
+scene each, the wrong one a typed REJECTED), 120 s (`DeferralBudget.TrackingStationRouteSeconds`),
+NOT `DEFERRED_SEAM_VERBS`. Dispatch rejects `load-in-flight` and `merge-journal-in-flight`
+(the Recover pair). State-mutating (each writes persistent.sfs), tail role world-mutating,
+post-mission role `recording`, lane-catalog op `scene-change`. hlib mirrors both reason arrays
+(`TSROUTE_REFUSAL_REASONS` / `TSROUTE_POST_ACT_REASONS`, pinned by
+`TrackingStationRouteSourceSyncTests`); every refusal maps to `driver-gate`. Pure half
+`TestCommandTrackingStationRoute`; applier `ParsekTestCommandAddon.TrackingStationRoute.cs`;
+xUnit `TestCommandTrackingStationRouteTests`. No lane flies it yet.
 
 #### ReFlyRevert (additive; the Esc menu's Revert during a Re-Fly)
 
