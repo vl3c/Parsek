@@ -605,9 +605,8 @@ namespace Parsek
                 // the arc. Loop members re-apply every tick (cheap; the shift is constant within a
                 // cycle so this is idempotent until the wrap).
                 if (loopEpochShiftSeconds == 0.0
-                    && seg.Value.bodyName == kvp.Value.body
-                    && seg.Value.semiMajorAxis == kvp.Value.sma
-                    && seg.Value.eccentricity == kvp.Value.ecc)
+                    && GhostMapPresence.IsFlightOrbitReseedUnchanged(
+                        idx, seg.Value, kvp.Value.body, kvp.Value.sma, kvp.Value.ecc))
                     continue;
 
                 GhostMapPresence.UpdateGhostOrbitForRecording(

@@ -650,6 +650,13 @@ namespace Parsek
                 out _,
                 out RecordingEndpointResolver.EndpointOrbitSeedDiagnostics endpointDiagnostics);
             endpointSeedSource = endpointDiagnostics.Source;
+            // A recording that goes on past its last orbit segment now seeds its endpoint from
+            // the terminal orbit (todo FLIGHT-END-SEGMENT-BEFORE-POINTS); the tail check reads it
+            // as the stale-segment family it was, and the tail seed's own epoch test still
+            // yields to a terminal orbit captured after the tail.
+            bool pointsPastSegment = RecordingEndpointResolver.PointsContinuePastLastOrbitSegment(traj);
+            endpointSeedSource = RecordingEndpointResolver.EndpointTailFamilySource(
+                endpointSeedSource, pointsPastSegment);
 
             RecordingEndpointResolver.TryGetPersistedEndpointDecision(
                 traj,
@@ -673,7 +680,7 @@ namespace Parsek
             bool persistedPhaseAccepted =
                 (endpointPhase == RecordingEndpointPhase.OrbitSegment
                     && string.Equals(endpointBodyName, preferredEndpointBody, StringComparison.Ordinal))
-                || (acceptTerminalOrbitSource
+                || ((acceptTerminalOrbitSource || pointsPastSegment)
                     && endpointPhase == RecordingEndpointPhase.TrajectoryPoint
                     && IsTrackingTerminalOrbitBody(traj, endpointBodyName));
 

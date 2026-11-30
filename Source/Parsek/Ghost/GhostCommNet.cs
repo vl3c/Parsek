@@ -880,6 +880,18 @@ namespace Parsek
         /// is checked structurally: a spawnable terminal on a leaf that is not debris or an
         /// undock branch, and has not spawned, been adopted or been destroyed.
         /// </summary>
+        /// <summary>
+        /// Pure: may a continuation gap hold keep a relay node at a recording's end? Not along an
+        /// escape (patched-conic) end: the watch's gap coast refuses every end that is not
+        /// Orbiting and the map keeps no orbit for a SubOrbital end, so a node held there would
+        /// relay from a vessel nothing else shows (todo ESCAPE-END-COMMNET-ONLY). Orbiting,
+        /// Docked and surface ends keep the hold.
+        /// </summary>
+        internal static bool IsContinuationHoldableEnd(bool isEscapeTrajectoryTerminal)
+        {
+            return !isEscapeTrajectoryTerminal;
+        }
+
         internal static bool ContinuationOwnsTerminalSpawn(
             bool chainIntermediateWouldSpawn,
             bool terminalSpawnSuperseded,
@@ -1208,7 +1220,14 @@ namespace Parsek
                         "real vessel exists and carries its own node");
                 return;
             }
-            GhostChain chain = chains != null ? GhostChainWalker.FindIntermediateLinkChain(chains, rec) : null;
+            if (!IsContinuationHoldableEnd(Recording.IsEscapeTrajectoryTerminal(rec)))
+            {
+                if (ParsekLog.IsVerboseEnabled)
+                    LogContinuationHold(key, rec.VesselName, scene, false, rec.EndUT, 0.0, null,
+                        "escape-trajectory end: the gap coast and the map hold nothing either");
+                return;
+            }
+            GhostChain chain =chains != null ? GhostChainWalker.FindIntermediateLinkChain(chains, rec) : null;
             if (TryResolveContinuationHold(rec, committed, chain, claimScratch, carrierScratch,
                     out double until, out string source, timelineInactiveIds))
             {

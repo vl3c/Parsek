@@ -23,6 +23,14 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost that kept flying after its last time warp ends where the vessel ended,** not back at
+  the end of the warp. (FLIGHT-END-SEGMENT-BEFORE-POINTS)
+- **Flying a vessel on from the Tracking Station no longer rewrites how its earlier flight ended**
+  (its orbit and saved craft). (TERMINAL-ORBIT-RESTAMPED-BY-LATER-RECORDING)
+- **A map ghost no longer stops partway along its orbit** when the flight was saved during time
+  warp. (ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN)
+- **Ghost CommNet no longer relays from a vessel left on an escape path** until a later flight of
+  it starts; nothing else showed it there. (ESCAPE-END-COMMNET-ONLY)
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
