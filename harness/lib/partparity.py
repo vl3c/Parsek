@@ -578,6 +578,34 @@ FX_SPLIT_HALF_PCT = 0.10
 PLATE_LIT_MIN_PCT = 0.02
 PLATE_LIT_MIN_LUM = 8
 
+# The judge's noise rules (E.4, "What the judge leaves to the picture's own noise"): Python
+# only, over the recorded measures, so an archived sweep re-judges without a flight. None of
+# them changes a measure or a baseline band.
+# A sample half's core may differ from the other half's by this factor at most, and the whole
+# set's core may not fall under this fraction of either half's, before the side is unsettled:
+# puffs that land in different places in each half (orbit smoke, PARTPARITY-ORBIT-SMOKE-PUFF-NOISE).
+FX_SPLIT_HALF_CORE_RATIO = 4.0
+FX_SPLIT_HALF_WHOLE_CORE_FRACTION = 0.5
+# The cross-section offset line grows with the plume: base + slope x (real side-view length /
+# nozzle diameter), the end-on centroid of a plume tilted about 2.3 deg moving that far over
+# its half length.
+FX_CROSS_SECTION_OFFSET_SLOPE = 0.02
+# Hue is not judged where both sides' mean core colour is this close to grey ((max - min) / max):
+# a grey or dim flame's hue histogram is 8-bit noise. Before the L1, each histogram is spread
+# over its two neighbour bins (1/4, 1/2, 1/4, circular), so a hue near a bin edge does not jump.
+FX_HUE_MIN_SATURATION = 0.15
+FX_HUE_SMOOTHING: Tuple[float, float, float] = (0.25, 0.5, 0.25)
+FX_HUE_L1_MATCH = 1e-6
+# Direction is not judged where the REAL plume is shorter than this fraction of the tile (40 px
+# of a 512 px tile) or shorter than it is wide: one line through a short, wide puff turns with
+# its brightest pixels.
+FX_DIRECTION_MIN_LENGTH_FRACTION = 40.0 / 512.0
+# fx-weak-core stands down where the two weak cores agree within max(this, fraction x larger)
+# px and the envelopes within this ratio, and for orbit smoke with no core on either side.
+FX_WEAK_CORE_MATCH_PX = 4
+FX_WEAK_CORE_MATCH_FRACTION = 0.2
+FX_WEAK_CORE_ENVELOPE_RATIO = 2.0
+
 # The threshold defaults (starting guesses, re-pinned from the reading runs and the controls).
 FX_THRESHOLDS: Dict[str, float] = {
     "originFailMinPx": 4.0, "originFailLengthFraction": 0.10,
@@ -2325,16 +2353,34 @@ def fx_both_cores_weak(real_core: int, ghost_core: int) -> bool:
     return real_core < FX_PRESENCE_MIN_PX and ghost_core < FX_PRESENCE_MIN_PX
 
 
-def fx_weak_core_flag(entry: Dict) -> Optional[str]:
+def fx_weak_cores_agree(layer: Any, cores: Tuple[int, int], envelopes: Tuple[int, int],
+                        orbit: bool) -> bool:
+    """Two weak cores that say the same thing: orbit smoke with no core on either side (the
+    stray envelope pixels of a vacuum trail), or cores within max(FX_WEAK_CORE_MATCH_PX,
+    FX_WEAK_CORE_MATCH_FRACTION x the larger) px of each other whose envelopes are within
+    FX_WEAK_CORE_ENVELOPE_RATIO of each other (an empty envelope only beside an empty one)."""
+    if orbit and layer == FX_LAYER_SMOKE and cores == (0, 0):
+        return True
+    if abs(cores[0] - cores[1]) > max(FX_WEAK_CORE_MATCH_PX, FX_WEAK_CORE_MATCH_FRACTION * max(cores)):
+        return False
+    lo, hi = min(envelopes), max(envelopes)
+    if lo == 0:
+        return hi == 0
+    return hi <= FX_WEAK_CORE_ENVELOPE_RATIO * lo
+
+
+def fx_weak_core_flag(entry: Dict, orbit: bool = False) -> Optional[str]:
     """The flag of an entry with a weak core, so none passes silently. Both weak with anything
-    drawn (an envelope pixel on either side): its measures were skipped. One weak and presence
-    does not decide (its core is under the minimum but not 0, or a smoke core is under
-    FX_SMOKE_MIN_PX): every measure is still judged. None otherwise."""
+    drawn (an envelope pixel on either side): its measures were skipped, unless the two weak
+    cores agree (``fx_weak_cores_agree``). One weak and presence does not decide (its core is
+    under the minimum but not 0, or a smoke core is under FX_SMOKE_MIN_PX): every measure is
+    still judged. None otherwise. ``orbit``: the case is not an air case."""
     real = entry.get("real") if isinstance(entry.get("real"), dict) else {}
     ghost = entry.get("ghost") if isinstance(entry.get("ghost"), dict) else {}
     cores = (_fx_count(real, "corePx"), _fx_count(ghost, "corePx"))
     if fx_both_cores_weak(*cores):
-        if not (_fx_count(real, "envelopePx") or _fx_count(ghost, "envelopePx")):
+        envelopes = (_fx_count(real, "envelopePx"), _fx_count(ghost, "envelopePx"))
+        if not any(envelopes) or fx_weak_cores_agree(entry.get("layer"), cores, envelopes, orbit):
             return None
     elif min(cores) >= FX_PRESENCE_MIN_PX or fx_presence_reason(entry.get("layer"), *cores) is not None:
         return None
@@ -2350,10 +2396,23 @@ def _outside(v: float, lo: float, hi: float) -> bool:
     return v < lo or v > hi
 
 
-def fx_severity(key: str, value: float, real_length: float) -> Tuple[str, float]:
+def fx_cross_section_offset_line(plume_diameters: Optional[float]) -> float:
+    """The cross-section offset's fail line: FX_THRESHOLDS' base plus
+    FX_CROSS_SECTION_OFFSET_SLOPE per nozzle diameter of real plume length (the longest real
+    side view of the entry's route and layer, ``FX_ENTRY_PLUME_DIAMETERS``; unknown: the base)."""
+    base = FX_THRESHOLDS["crossSectionOffsetFail"]
+    if plume_diameters is None or not plume_diameters > 0.0 or math.isinf(plume_diameters):
+        return base
+    return base + FX_CROSS_SECTION_OFFSET_SLOPE * plume_diameters
+
+
+def fx_severity(key: str, value: float, real_length: float,
+                plume_diameters: Optional[float] = None) -> Tuple[str, float]:
     """(side, distance) of one compare value: the side of the line it lies on
     (``FxFinding.side``) and its distance from a perfect match in fail lines, so 1.0 is the
-    line. ``real_length``: the real plume's length, which scales the origin and lateral lines."""
+    line. ``real_length``: the real plume's length, which scales the origin and lateral lines;
+    ``plume_diameters``: the plume's length in nozzle diameters, which scales the cross-section
+    offset line (``fx_cross_section_offset_line``)."""
     th = FX_THRESHOLDS
     if key in ("originDeltaPx", "lateralOffsetPx"):
         measure = "origin" if key == "originDeltaPx" else "lateral"
@@ -2370,8 +2429,81 @@ def fx_severity(key: str, value: float, real_length: float) -> Tuple[str, float]
             return "cross-section:area+", (value - 1.0) / (th["crossSectionAreaFailMax"] - 1.0)
         return "cross-section:area-", (1.0 - value) / (1.0 - th["crossSectionAreaFailMin"])
     if key == "crossSectionOffset":
-        return "cross-section:offset", value / th["crossSectionOffsetFail"]
+        return "cross-section:offset", value / fx_cross_section_offset_line(plume_diameters)
     return "colour:" + key, value / th["chromaFail" if key == "chromaDistance" else "hueL1Fail"]
+
+
+# Keys the case judge writes into an entry it judges (never into a sidecar): the plume length
+# in nozzle diameters, whether the case is an orbit case, whether its rcs block fires more than
+# one nozzle, and whether both sides of the entry's route draw smoke in some view.
+FX_ENTRY_PLUME_DIAMETERS = "_plumeDiameters"
+FX_ENTRY_ORBIT = "_orbit"
+FX_ENTRY_MULTI_PUFF = "_multiPuff"
+FX_ENTRY_SMOKE_BOTH_SIDES = "_smokeBothSides"
+# What one line cannot measure on a fan of puffs (an rcs block firing more than one nozzle):
+# one direction and one centroid fitted to 2 to 4 puffs turn with their brightness, seen from
+# the side (direction, lateral) or end-on (the cross-section offset).
+FX_MULTI_PUFF_SKIPPED_KEYS: Tuple[str, ...] = ("directionDeg", "lateralOffsetPx", "crossSectionOffset")
+
+
+def _fx_saturation(color: Any) -> Optional[float]:
+    if not (isinstance(color, list) and len(color) >= 3):
+        return None
+    vals = [_num(x) for x in color[:3]]
+    if any(v is None for v in vals):
+        return None
+    hi, lo = max(vals), min(vals)
+    return (hi - lo) / hi if hi > 0 else 0.0
+
+
+def fx_noise_skipped_keys(entry: Dict, rcs_case: bool) -> Tuple[str, ...]:
+    """The compare keys the judge leaves out of an entry as the picture's own noise: hue where
+    both mean core colours are under FX_HUE_MIN_SATURATION; direction where the real plume is
+    under FX_DIRECTION_MIN_LENGTH_FRACTION of the tile long or shorter than it is wide; FX_MULTI_PUFF_SKIPPED_KEYS
+    on an rcs block firing more than one nozzle (``FX_ENTRY_MULTI_PUFF``)."""
+    real = entry.get("real") if isinstance(entry.get("real"), dict) else {}
+    ghost = entry.get("ghost") if isinstance(entry.get("ghost"), dict) else {}
+    out: List[str] = []
+    sr, sg = _fx_saturation(real.get("meanColor")), _fx_saturation(ghost.get("meanColor"))
+    if sr is not None and sg is not None and sr < FX_HUE_MIN_SATURATION and sg < FX_HUE_MIN_SATURATION:
+        out.append("hueL1")
+    length, width = _num(real.get("lengthPx")), _num(real.get("widthPx"))
+    tile = _num(entry.get("width")) or 0.0
+    if length is not None and (length < FX_DIRECTION_MIN_LENGTH_FRACTION * tile
+                               or (width is not None and length < width)):
+        out.append("directionDeg")
+    if rcs_case and entry.get(FX_ENTRY_MULTI_PUFF) is True:
+        out.extend(k for k in FX_MULTI_PUFF_SKIPPED_KEYS if k not in out)
+    return tuple(out)
+
+
+def fx_hue_smooth(hist: Any) -> Optional[List[float]]:
+    """A hue histogram normalised to 1 and spread over its two neighbour bins
+    (FX_HUE_SMOOTHING, circular); None when it is not a list of numbers or sums to 0."""
+    if not isinstance(hist, list) or not hist or any(_num(x) is None for x in hist):
+        return None
+    total = sum(float(x) for x in hist)
+    if not total > 0.0:
+        return None
+    n = len(hist)
+    a, b, c = FX_HUE_SMOOTHING
+    return [(a * float(hist[(i - 1) % n]) + b * float(hist[i]) + c * float(hist[(i + 1) % n])) / total
+            for i in range(n)]
+
+
+def fx_hue_l1_smoothed(real_hist: Any, ghost_hist: Any, recorded: Optional[float]) -> Optional[float]:
+    """The hue L1 the judge reads: of the two smoothed histograms (``fx_hue_smooth``). The
+    recorded value when either histogram is unusable or the two do not reproduce it unsmoothed
+    (within FX_HUE_L1_MATCH): a value its histograms do not stand behind is read as written.
+    A whole-bin hue shift still reads 1.0 (twice hueL1Fail), half a bin about 0.5."""
+    sr, sg = fx_hue_smooth(real_hist), fx_hue_smooth(ghost_hist)
+    if sr is None or sg is None or len(sr) != len(sg) or recorded is None:
+        return recorded
+    tr, tg = sum(float(x) for x in real_hist), sum(float(x) for x in ghost_hist)
+    raw = sum(abs(float(x) / tr - float(y) / tg) for x, y in zip(real_hist, ghost_hist))
+    if abs(raw - recorded) > FX_HUE_L1_MATCH:
+        return recorded
+    return sum(abs(x - y) for x, y in zip(sr, sg))
 
 
 def fx_entry_findings(entry: Dict, rcs_case: bool) -> List[FxFinding]:
@@ -2388,12 +2520,17 @@ def fx_entry_findings(entry: Dict, rcs_case: bool) -> List[FxFinding]:
     compare = entry.get("compare") if isinstance(entry.get("compare"), dict) else {}
     c = {k: _num(compare.get(k)) for k in FX_COMPARE_KEYS}
     length = _num(real.get("lengthPx")) or 0.0
+    plume = _num(entry.get(FX_ENTRY_PLUME_DIAMETERS))
+    for key in fx_noise_skipped_keys(entry, rcs_case):
+        c[key] = None
+    if c["hueL1"] is not None:
+        c["hueL1"] = fx_hue_l1_smoothed(real.get("hueHistogram"), ghost.get("hueHistogram"), c["hueL1"])
     found: List[FxFinding] = []
 
     def add(measure: str, level: Optional[str], text: str, side: str, key: str = "") -> None:
         if level is not None:
             found.append(FxFinding(measure, level, text, side, key=key,
-                                   severity=fx_severity(key, c[key], length)[1] if key else 0.0))
+                                   severity=fx_severity(key, c[key], length, plume)[1] if key else 0.0))
 
     def sign(value: float) -> str:
         return "+" if value > 0 else "-"
@@ -2429,7 +2566,7 @@ def fx_entry_findings(entry: Dict, rcs_case: bool) -> List[FxFinding]:
         add("cross-section", level, "cross-section=area %.3f" % area,
             "cross-section:area" + sign(area - 1.0), "crossSectionAreaRatio")
     offset = c["crossSectionOffset"]
-    if offset is not None and offset > th["crossSectionOffsetFail"]:
+    if offset is not None and offset > fx_cross_section_offset_line(plume):
         add("cross-section", VERDICT_FAIL, "cross-section=offset %.3f" % offset,
             "cross-section:offset", "crossSectionOffset")
     for key, line in (("chromaDistance", "chromaFail"), ("hueL1", "hueL1Fail")):
@@ -2462,15 +2599,37 @@ def fx_split_half_disagreement(entry: Dict) -> Optional[str]:
         return None
     split = entry.get("splitHalf") if isinstance(entry.get("splitHalf"), dict) else {}
     halves = [split.get(h) if isinstance(split.get(h), dict) else {} for h in FX_SPLIT_HALF_KEYS]
-    for side in ("real", "ghost"):
+    for side, whole_side in zip(("real", "ghost"), whole):
         even, odd = [h.get(side) if isinstance(h.get(side), dict) else {} for h in halves]
         cores = (_fx_count(even, "corePx"), _fx_count(odd, "corePx"))
         if fx_presence_reason(entry.get("layer"), *cores) is not None:
             return "%s presence even=%d odd=%d" % ((side,) + cores)
+        why = fx_split_half_core_unsettled(
+            _fx_count(whole_side, "corePx"), cores,
+            FX_SMOKE_MIN_PX if entry.get("layer") == FX_LAYER_SMOKE else FX_PRESENCE_MIN_PX)
+        if why is not None:
+            return "%s %s" % (side, why)
         for name in ("length", "width"):
             a, b = _num(even.get(name + "Px")), _num(odd.get(name + "Px"))
             if a is not None and b is not None and abs(a - b) > FX_SPLIT_HALF_PCT * max(a, b):
                 return "%s %s even=%.3f odd=%.3f" % (side, name, a, b)
+    return None
+
+
+def fx_split_half_core_unsettled(whole: int, cores: Tuple[int, int],
+                                 min_px: int = FX_PRESENCE_MIN_PX) -> Optional[str]:
+    """One side's core against its own halves, where the larger half reaches ``min_px`` (the
+    layer's presence minimum): the halves differ by more than FX_SPLIT_HALF_CORE_RATIO (a puff in one
+    half only), or the whole set's core is under FX_SPLIT_HALF_WHOLE_CORE_FRACTION of a half's
+    (the halves' puffs lie in different places, so few pixels are covered in half the samples).
+    A steady plume's whole core is about each half's."""
+    lo, hi = min(cores), max(cores)
+    if hi < min_px:
+        return None
+    if lo * FX_SPLIT_HALF_CORE_RATIO < hi:
+        return "core even=%d odd=%d" % cores
+    if whole < FX_SPLIT_HALF_WHOLE_CORE_FRACTION * lo:
+        return "core whole=%d even=%d odd=%d" % ((whole,) + cores)
     return None
 
 
@@ -2505,6 +2664,23 @@ def fx_self_failing(entry: Dict, rcs_case: bool) -> FrozenSet[str]:
     picture, so a fail of that value says nothing about the ghost. By key and not by measure: a
     puff whose centre jitters says nothing about its area. Direction needs the pixels and is
     not read here."""
+    return _fx_self_findings(entry, rcs_case, (VERDICT_FAIL,))
+
+
+# The extent keys: read off the envelope's extremes, so one stray particle moves them
+# (PARTPARITY-SPARK-FLAME-ORIGIN). A warn of one that a side gives against itself is noise.
+FX_EXTENT_KEYS: Tuple[str, ...] = ("originDeltaPx", "lengthRatio", "widthRatio")
+
+
+def fx_self_noisy_extents(entry: Dict, rcs_case: bool) -> FrozenSet[str]:
+    """The extent keys (FX_EXTENT_KEYS) one side of an entry warns or fails on against itself,
+    even samples against odd ones."""
+    return frozenset(k for k in _fx_self_findings(entry, rcs_case, (VERDICT_WARN, VERDICT_FAIL))
+                     if k in FX_EXTENT_KEYS)
+
+
+def _fx_self_findings(entry: Dict, rcs_case: bool, levels: Sequence[str]) -> FrozenSet[str]:
+    """The keys of the findings at ``levels`` either side of an entry reads against itself."""
     split = entry.get("splitHalf") if isinstance(entry.get("splitHalf"), dict) else {}
     halves = [split.get(h) if isinstance(split.get(h), dict) else {} for h in FX_SPLIT_HALF_KEYS]
     view, axis = entry.get("view"), entry.get("axis")
@@ -2523,7 +2699,7 @@ def fx_self_failing(entry: Dict, rcs_case: bool) -> FrozenSet[str]:
             continue  # an integer no double's square can hold: malformed too
         out.update(f.key or f.measure for f in fx_entry_findings(
             dict(entry, real=even, ghost=odd, compare=compare), rcs_case)
-            if f.level == VERDICT_FAIL)
+            if f.level in levels)
     return frozenset(out)
 
 
@@ -2537,6 +2713,7 @@ def fx_cap_findings(entry: Dict, findings: Sequence[FxFinding], rcs_case: bool,
     nothing about a layer the real part shows in both halves and the ghost in neither. An extra
     one stays held (the orbit smoke noise, E.4), and the gate asks the baseline
     (``fx_unmeasured``)."""
+    findings = fx_hold_noise_findings(entry, findings, rcs_case)
     if not any(f.level == VERDICT_FAIL for f in findings):
         return tuple(findings)
     split = entry.get("splitHalf") if isinstance(entry.get("splitHalf"), dict) else {}
@@ -2556,6 +2733,39 @@ def fx_cap_findings(entry: Dict, findings: Sequence[FxFinding], rcs_case: bool,
 
     return tuple(replace(f, level=VERDICT_WARN, capped=True)
                  if f.level == VERDICT_FAIL and not stands(f) else f for f in findings)
+
+
+def fx_orbit_smoke_placement(entry: Dict, f: FxFinding) -> bool:
+    """A finding of an orbit case's smoke entry where both sides draw smoke in some view of the
+    entry's route (``FX_ENTRY_SMOKE_BOTH_SIDES``) and this view shows less than FX_SMOKE_MIN_PX
+    on one side: in vacuum the trail's puffs land in whichever view the samples catch them
+    (PARTPARITY-ORBIT-SMOKE-PUFF-NOISE), so which view shows smoke, and the shape of the few puffs
+    a view caught, say nothing about the ghost. A side with no smoke in any view of the route
+    still reads missing or extra, and two full trails are judged on every measure."""
+    if entry.get("layer") != FX_LAYER_SMOKE or entry.get(FX_ENTRY_ORBIT) is not True             or entry.get(FX_ENTRY_SMOKE_BOTH_SIDES) is not True:
+        return False
+    cores = [_fx_count(entry.get(side), "corePx") for side in ("real", "ghost")]
+    return f.measure == "smoke" or min(cores) < FX_SMOKE_MIN_PX
+
+
+def fx_hold_noise_findings(entry: Dict, findings: Sequence[FxFinding],
+                           rcs_case: bool) -> Tuple[FxFinding, ...]:
+    """The findings the picture's own noise explains, before the split-half rule: an orbit
+    smoke placement (``fx_orbit_smoke_placement``) is held at ``warn``; a warn on an extent
+    key a side gives against itself (``fx_self_noisy_extents``) is dropped."""
+    out: List[FxFinding] = []
+    noisy: Optional[FrozenSet[str]] = None
+    for f in findings:
+        if fx_orbit_smoke_placement(entry, f):
+            out.append(replace(f, level=VERDICT_WARN, capped=True) if f.level == VERDICT_FAIL else f)
+            continue
+        if f.level == VERDICT_WARN and f.key in FX_EXTENT_KEYS:
+            if noisy is None:
+                noisy = fx_self_noisy_extents(entry, rcs_case)
+            if f.key in noisy:
+                continue
+        out.append(f)
+    return tuple(out)
 
 
 def fx_entry_skipped(entry: Dict) -> bool:
@@ -2728,10 +2938,11 @@ def fx_flags(sidecar: Dict, unsettled: bool) -> Tuple[str, ...]:
             if e.get("view") == FX_VIEW_AXIS and not (_num(axis.get("nozzleDiameterPx")) or 0.0) > 0.0:
                 out.append(FLAG_FX_NOZZLE_NOT_MEASURED)
                 break
-        if not fx_real_effect(sidecar):
+        if not fx_real_effect(sidecar) and not fx_quiet_at_reached_state(sidecar):
             out.append(FLAG_FX_NO_REAL_EFFECT)
+        orbit = fx_is_orbit_case(sidecar)
         for e in fx_entries(sidecar):
-            weak = fx_weak_core_flag(e) if str(e.get("route")) in FX_JUDGED_ROUTES else None
+            weak = fx_weak_core_flag(e, orbit) if str(e.get("route")) in FX_JUDGED_ROUTES else None
             if weak is not None and weak not in out:
                 out.append(weak)
     return tuple(out)
@@ -2748,6 +2959,73 @@ def _fx_rendered_assets(entries: Any) -> List[str]:
         elif isinstance(e, dict) and e.get("rendered") is not False:
             keys.append(str(e.get("key")))
     return keys
+
+
+# The two side views, whose length reads the plume's own (the far view's box is stretched).
+FX_SIDE_VIEW_NAMES: Tuple[str, ...] = ("fx-side-a", "fx-side-b")
+
+
+def fx_is_orbit_case(sidecar: Dict) -> bool:
+    """Every FX case but an air one (``context`` ``air``) runs in vacuum."""
+    return sidecar.get("context") != CONTEXT_AIR
+
+
+def fx_rcs_multi_puff(sidecar: Dict) -> bool:
+    """An rcs case whose block fired more than one nozzle (``fx.rcs.fired``)."""
+    rcs = (fx_block(sidecar) or {}).get("rcs")
+    fired = _fx_len(rcs.get("fired")) if isinstance(rcs, dict) else None
+    return fired is not None and fired >= 2
+
+
+def fx_annotate_entries(sidecar: Dict, entries: Sequence[Dict]) -> List[Dict]:
+    """Copies of a case's entries with what the judge reads from the case around them
+    (``FX_ENTRY_*``): the orbit context, an rcs fan, the route's plume length in nozzle
+    diameters on its axis view (the longest real side view of that route and layer), and
+    whether both sides of the route draw smoke (a core of FX_SMOKE_MIN_PX in some view)."""
+    orbit = fx_is_orbit_case(sidecar)
+    multi = fx_rcs_multi_puff(sidecar)
+    longest: Dict[Tuple[str, str], float] = {}
+    smoke: Dict[str, List[bool]] = {}
+    for e in entries:
+        route, layer = str(e.get("route")), str(e.get("layer"))
+        real = e.get("real") if isinstance(e.get("real"), dict) else {}
+        ghost = e.get("ghost") if isinstance(e.get("ghost"), dict) else {}
+        if e.get("view") in FX_SIDE_VIEW_NAMES:
+            length = _num(real.get("lengthPx"))
+            if length is not None and length > longest.get((route, layer), 0.0):
+                longest[(route, layer)] = length
+        if layer == FX_LAYER_SMOKE:
+            seen = smoke.setdefault(route, [False, False])
+            seen[0] = seen[0] or _fx_count(real, "corePx") >= FX_SMOKE_MIN_PX
+            seen[1] = seen[1] or _fx_count(ghost, "corePx") >= FX_SMOKE_MIN_PX
+    out: List[Dict] = []
+    for e in entries:
+        route, layer = str(e.get("route")), str(e.get("layer"))
+        a = dict(e)
+        a[FX_ENTRY_ORBIT] = orbit
+        a[FX_ENTRY_MULTI_PUFF] = multi
+        a[FX_ENTRY_SMOKE_BOTH_SIDES] = all(smoke.get(route, [False, False]))
+        axis = e.get("axis") if isinstance(e.get("axis"), dict) else {}
+        nozzle = _num(axis.get("nozzleDiameterPx"))
+        if e.get("view") == FX_VIEW_AXIS and nozzle and nozzle > 0.0 and (route, layer) in longest:
+            a[FX_ENTRY_PLUME_DIAMETERS] = longest[(route, layer)] / nozzle
+        out.append(a)
+    return out
+
+
+def fx_quiet_at_reached_state(sidecar: Dict) -> bool:
+    """Neither side drew anything at a state both reached: the engine ignited, both plateaus
+    settled, and every entry is empty on both sides (a jet at 30 % in the air: stock and the
+    ghost both draw nothing). The two pictures agree; ``fx-no-real-effect`` stands down."""
+    fx = fx_block(sidecar) or {}
+    drive = fx.get("drive") if isinstance(fx.get("drive"), dict) else {}
+    plateau = fx.get("plateau") if isinstance(fx.get("plateau"), dict) else {}
+    settled = all(isinstance(plateau.get(side), dict) and plateau[side].get("settled") is True
+                  for side in ("real", "ghost"))
+    entries = fx_entries(sidecar)
+    return (drive.get("ignited") is True and settled and bool(entries)
+            and not any(_fx_count(e.get(side), "envelopePx")
+                        for e in entries for side in ("real", "ghost")))
 
 
 def judge_fx(sidecar: Dict) -> Optional[FxJudgement]:
@@ -2768,7 +3046,8 @@ def judge_fx(sidecar: Dict) -> Optional[FxJudgement]:
         and fx.get("reference") == REFERENCE_WATERFALL else None
     entries: List[FxEntryVerdict] = []
     reported: List[Dict[str, Any]] = []
-    judged = [e for e in fx_entries(sidecar) if str(e.get("route")) in FX_JUDGED_ROUTES]
+    judged = fx_annotate_entries(sidecar, [e for e in fx_entries(sidecar)
+                                           if str(e.get("route")) in FX_JUDGED_ROUTES])
     loose = fx_unsettled_entries(judged) if stochastic else {}
     unsettled = [fx_reason(*key, why) for key, why in loose.items()]
     for e in judged:
@@ -5485,7 +5764,7 @@ def fx_case_measures(sidecar: Dict) -> Dict[str, Dict[str, Tuple[float, float]]]
     skip = {m + "Ratio" for m in FX_RCS_REPORT_ONLY_MEASURES} \
         if fx.get("family") == FX_FAMILY_RCS else set()
     out: Dict[str, Dict[str, Tuple[float, float]]] = {}
-    for e in fx_entries(sidecar):
+    for e in fx_annotate_entries(sidecar, fx_entries(sidecar)):
         sides = [e.get(s) if isinstance(e.get(s), dict) else {} for s in ("real", "ghost")]
         cores = tuple(_fx_count(s, "corePx") for s in sides)
         if str(e.get("route")) not in FX_JUDGED_ROUTES or fx_both_cores_weak(*cores) \
@@ -5497,7 +5776,7 @@ def fx_case_measures(sidecar: Dict) -> Dict[str, Dict[str, Tuple[float, float]]]
         for k in FX_BAND_KEYS:
             x = _num(compare.get(k))
             if x is not None and k not in skip:
-                rec[k] = (x, fx_severity(k, x, length)[1])
+                rec[k] = (x, fx_severity(k, x, length, _num(e.get(FX_ENTRY_PLUME_DIAMETERS)))[1])
         out[fx_entry_label(fx_entry_key(e))] = rec
     return out
 
@@ -5524,12 +5803,12 @@ def fx_baseline_bands(sidecars: Sequence[Dict]) -> Dict[str, Dict[str, List[floa
 
 
 def fx_drift_limit(band: Optional[Sequence[float]], key: str, side: str,
-                   real_length: float) -> float:
+                   real_length: float, plume_diameters: Optional[float] = None) -> float:
     """The distance, in fail lines, past which a standing fail on ``side`` reds: the band's far
     end on that side plus its tolerance, never under the fail line itself."""
     hi = 0.0
     for x in band or ():
-        band_side, severity = fx_severity(key, float(x), real_length)
+        band_side, severity = fx_severity(key, float(x), real_length, plume_diameters)
         if band_side == side:
             hi = max(hi, severity)
     return max(1.0, hi + max(DRIFT_FX_ABS, DRIFT_FX_REL * hi))
@@ -6067,9 +6346,11 @@ def fx_drift_text(at: str, f: FxFinding, reason: str, base: Dict, sidecar: Optio
         return None
     bands = base.get("fx") if isinstance(base.get("fx"), dict) else {}
     band = (bands.get(at) or {}).get(f.key)
-    entry = next((e for e in fx_entries(sidecar) if fx_entry_label(fx_entry_key(e)) == at), {})
+    entries = fx_annotate_entries(sidecar, fx_entries(sidecar)) if isinstance(sidecar, dict) else []
+    entry = next((e for e in entries if fx_entry_label(fx_entry_key(e)) == at), {})
     real = entry.get("real") if isinstance(entry.get("real"), dict) else {}
-    limit = fx_drift_limit(band, f.key, f.side, _num(real.get("lengthPx")) or 0.0) \
+    limit = fx_drift_limit(band, f.key, f.side, _num(real.get("lengthPx")) or 0.0,
+                           _num(entry.get(FX_ENTRY_PLUME_DIAMETERS))) \
         * FX_FAR ** waivers
     if f.severity <= limit:
         return None

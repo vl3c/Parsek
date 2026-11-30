@@ -973,8 +973,10 @@ class PartParitySourceSyncTests(unittest.TestCase):
         self.assertIn("if (!AnyInNeighbourhood(real, width, height, p))", text)
         self.assertIn("m.Iou = m.OrPx > 0 ? (double)m.AndPx / m.OrPx : 1.0;", text)
         self.assertIn("sx += p % width + 0.5;", text)
-        flood = text[text.index("internal static int LargestBlob("):text.index("private static void Push(")]
+        flood = text[text.index("internal static int LargestBlob("):text.index("internal static int LargestThickBlob(")]
         self.assertEqual(4, flood.count("Push(mask, seen, stack, ref top,"))
+        # The colour blob leaves out lines up to 2 px thick (todo PARTPARITY-EDGE-LINE-COLOUR).
+        self.assertIn("m.ColorBlobPx = LargestThickBlob(over, width, height);", text)
 
     @staticmethod
     def _string_consts(text):
@@ -3352,16 +3354,17 @@ class FxJudgeTests(unittest.TestCase):
         self.assertEqual(pp.VERDICT_FAIL, c.verdict)
         self.assertEqual({"event:%s:flame:fx-missing" % v for v in pp.FX_VIEWS}, set(c.reasons))
 
-    def _faint(self, real_px, ghost_px):
+    def _faint(self, real_px, ghost_px, context="air"):
         """A case whose smoke is a one-sample smear on each side: an envelope, no core."""
         tile = lambda n: _fx_tile({(x, y): (1, GREY) for x in range(FTILE) for y in range(FTILE)
                                    if y * FTILE + x < n})
         real = dict(REAL_FX, smoke=(tile(real_px), tile(real_px)))
         ghost = {"smoke": (tile(ghost_px), tile(ghost_px))}
-        return _fx_case(real=real, event=ghost, start=ghost)
+        return _fx_case(real=real, event=ghost, start=ghost, context=context)
 
     def test_two_empty_cores_with_different_envelopes_warn_and_never_pass(self):
-        for real_px, ghost_px in ((300, 2000), (2000, 0), (0, 2000), (500, 500)):
+        # In the air: a smear on one side only, or more than twice the other's, is named.
+        for real_px, ghost_px in ((300, 2000), (2000, 0), (0, 2000), (500, 1100)):
             with self.subTest(real=real_px, ghost=ghost_px):
                 doc, _m, tiles = self._faint(real_px, ghost_px)
                 self.assertEqual([], pp.fx_block_problems(doc))
@@ -3374,9 +3377,31 @@ class FxJudgeTests(unittest.TestCase):
                 self.assertEqual({"flag:" + f for f in want}, set(c.reasons))
                 self.assertEqual(want, set(c.to_dict()["fx"]["flags"]))
 
+    def test_two_weak_cores_that_agree_raise_no_flag(self):
+        # Equal smears in the air (two envelopes within 2x, no core on either side) agree.
+        c = pp.judge_case(self._faint(500, 900)[0])
+        self.assertEqual((pp.VERDICT_PASS, ()), (c.verdict, c.fx.flags))
+        # Orbit smoke with no core on either side is the vacuum trail's stray pixels, whatever
+        # the envelopes (PARTPARITY-ORBIT-SMOKE-PUFF-NOISE).
+        c = pp.judge_case(self._faint(300, 2000, context="alone")[0])
+        self.assertEqual((pp.VERDICT_PASS, ()), (c.verdict, c.fx.flags))
+        agree = lambda r, g, re_, ge, layer="flame", orbit=False: pp.fx_weak_cores_agree(  # noqa: E731
+            layer, (r, g), (re_, ge), orbit)
+        self.assertTrue(agree(31, 31, 120, 130))
+        self.assertTrue(agree(63, 51, 200, 150))      # 12 px apart, within 20 % of 63
+        self.assertFalse(agree(8, 20, 100, 100))      # 12 px apart, over max(4, 4)
+        self.assertFalse(agree(31, 31, 100, 201))     # envelopes over 2x
+        self.assertFalse(agree(0, 0, 0, 5))           # a smear on one side only
+        self.assertFalse(agree(0, 0, 10, 300, "smoke"))
+        self.assertTrue(agree(0, 0, 10, 300, "smoke", orbit=True))
+        self.assertFalse(agree(0, 3, 10, 300, "smoke", orbit=True))
+
     def test_a_weak_core_never_hides_a_fail_elsewhere(self):
         smear = _fx_tile({(x, 0): (1, GREY) for x in range(FTILE)})
-        doc = _fx_case(real=dict(REAL_FX, smoke=(smear, smear)), event={"flame": FX_DARK})[0]
+        wide = _fx_tile({(x, y): (1, GREY) for x in range(FTILE) for y in range(3)})
+        doc = _fx_case(real=dict(REAL_FX, smoke=(smear, smear)), event={"flame": FX_DARK,
+                                                                         "smoke": (wide, wide)},
+                       start={"smoke": (wide, wide)}, context="air")[0]
         c = pp.judge_case(doc)
         self.assertEqual(pp.VERDICT_FAIL, c.verdict)
         self.assertTrue(any(f.startswith("fx-weak-core:") for f in c.fx.flags))
@@ -3461,11 +3486,32 @@ class FxJudgeTests(unittest.TestCase):
         self.assertEqual({"length", "width"}, {m for ms in _fx_fails(_fx_case(event=small)[0]).values()
                                                for m in ms})
 
+    RCS_ONE = dict(RCS, predicted=[0], fired=[0])
+
     def test_an_rcs_case_still_fails_on_the_judged_measures(self):
-        for name in ("off", "shifted-along", "shifted-across", "turned", "hue"):
+        for name in ("off", "shifted-along", "shifted-across", "turned", "hue", "offset-section"):
+            with self.subTest(name):
+                doc = _fx_case(family="rcs", state="rcs-fire", rcs=self.RCS_ONE, event=_broken(name))[0]
+                self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
+
+    def test_a_fan_of_puffs_is_not_judged_on_one_line(self):
+        # A block firing 2 nozzles: one direction and one centroid fitted to the fan turn with
+        # their brightness, so direction, lateral and the cross-section offset are left out ...
+        for name in ("shifted-across", "turned", "offset-section"):
             with self.subTest(name):
                 doc = _fx_case(family="rcs", state="rcs-fire", rcs=self.RCS, event=_broken(name))[0]
-                self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
+                c = pp.judge_case(doc)
+                self.assertNotEqual(pp.VERDICT_FAIL, c.verdict, c.reasons)
+                self.assertFalse([r for r in c.reasons if any(
+                    k in r for k in (":direction=", ":lateral=", "cross-section=offset"))], c.reasons)
+        # ... and a fan that is missing, shifted along its axis or another colour still fails.
+        for name in ("off", "shifted-along", "hue", "thin-section"):
+            with self.subTest(name):
+                doc = _fx_case(family="rcs", state="rcs-fire", rcs=self.RCS, event=_broken(name))[0]
+                self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict, name)
+        self.assertTrue(pp.fx_rcs_multi_puff(_fx_case(family="rcs", state="rcs-fire", rcs=self.RCS)[0]))
+        self.assertFalse(pp.fx_rcs_multi_puff(_fx_case(family="rcs", state="rcs-fire", rcs=self.RCS_ONE)[0]))
+        self.assertFalse(pp.fx_rcs_multi_puff(_fx_case()[0]))
 
     def test_the_known_difference_flag(self):
         kd = lambda **rcs: pp.fx_rcs_known_difference({"fx": {"family": "rcs", "rcs": rcs}})  # noqa: E731
@@ -4096,6 +4142,177 @@ def _judge_fx_dir(label_dir, gating=False, read_png=gui_mirror.read_png):
 
 def _fx_cases(n=3, **kw):
     return [_fx_case("engine%d--default--burn-full--0000aaa%d" % (i, i), **kw) for i in range(n)]
+
+
+class FxNoiseRuleTests(unittest.TestCase):
+    """The judge's noise rules (design E.4, "What the judge leaves to the picture's own noise"):
+    each leaves a recorded difference unjudged only where the picture's own noise explains it,
+    and each has a cell where a real difference of the same kind still reds."""
+
+    @staticmethod
+    def _entry(real=None, ghost=None, compare=None, view="fx-side-a", layer="flame", **extra):
+        base = dict({k: None for k in pp.FX_SIDE_MEASURE_KEYS}, corePx=5000, envelopePx=6000,
+                    saturatedPx=0, originPx=10.0, lengthPx=300.0, widthPx=80.0,
+                    coreCentroid=[150.0, 40.0], meanColor=[200.0, 100.0, 50.0],
+                    chromaticity=[0.57, 0.29], luminance=120.0, hueHistogram=[0.0] * 12)
+        side = lambda d: dict(base, **(d or {}))  # noqa: E731
+        e = {"route": "event", "view": view, "layer": layer, "width": 512, "height": 512,
+             "real": side(real), "ghost": side(ghost), "compare": compare or {}}
+        e.update(extra)
+        return e
+
+    def _levels(self, e, rcs=False):
+        return [(f.measure, f.level) for f in pp.fx_entry_findings(e, rcs)]
+
+    # --- F6: hue on grey, dim or bin-edge flames ---
+
+    def test_hue_is_not_judged_on_two_grey_flames(self):
+        grey = {"meanColor": [26.0, 26.0, 25.0], "hueHistogram": [18, 29, 41, 0, 8, 0, 0, 0, 0, 0, 5, 0]}
+        ghost = {"meanColor": [26.0, 25.0, 25.0], "hueHistogram": [9, 58, 18, 0, 9, 0, 0, 0, 0, 0, 6, 0]}
+        e = self._entry(grey, ghost, {"hueL1": 0.7863})  # PP-9 OMS at 30 %
+        self.assertEqual([], self._levels(e))
+        # One coloured side keeps the hue judged: a ghost flame where stock draws grey smoke.
+        e = self._entry(grey, dict(ghost, meanColor=[200.0, 100.0, 50.0],
+                                   hueHistogram=[0, 0, 0, 0, 0, 0, 0, 90, 10, 0, 0, 0]), {"hueL1": 1.9})
+        self.assertEqual([("colour", "fail")], self._levels(e))
+
+    def test_hue_reads_smoothed_histograms(self):
+        bins = lambda *pairs: [dict(pairs).get(i, 0.0) for i in range(12)]  # noqa: E731
+        # A hue split across a bin edge (PP-7 RK-7: bins 10 / 11 at 0.29 / 0.70 against
+        # 0.55 / 0.44) is under the fail line once each bin is spread over its neighbours.
+        real, ghost = bins((10, 0.29), (11, 0.70)), bins((10, 0.55), (11, 0.44))
+        raw = sum(abs(x / sum(real) - y / sum(ghost)) for x, y in zip(real, ghost))
+        self.assertGreater(raw, pp.FX_THRESHOLDS["hueL1Fail"])
+        smoothed = pp.fx_hue_l1_smoothed(real, ghost, raw)
+        self.assertLess(smoothed, pp.FX_THRESHOLDS["hueL1Fail"])
+        # Histograms that do not reproduce the recorded value are not read.
+        self.assertEqual(0.9, pp.fx_hue_l1_smoothed(real, ghost, 0.9))
+        # A whole bin of shift (30 degrees) still reads 1.0, a fail; the hue control's opposite
+        # side of the circle still reads 2.0.
+        self.assertAlmostEqual(1.0, pp.fx_hue_l1_smoothed(bins((1, 1.0)), bins((2, 1.0)), 2.0))
+        self.assertAlmostEqual(2.0, pp.fx_hue_l1_smoothed(bins((1, 1.0)), bins((7, 1.0)), 2.0))
+        e = self._entry({"hueHistogram": bins((1, 1.0))}, {"hueHistogram": bins((2, 1.0))}, {"hueL1": 2.0})
+        self.assertEqual([("colour", "fail")], self._levels(e))
+        # An unusable histogram keeps the recorded value.
+        self.assertEqual(0.6, pp.fx_hue_l1_smoothed(None, bins((1, 1.0)), 0.6))
+        self.assertEqual(0.6, pp.fx_hue_l1_smoothed([0] * 12, bins((1, 1.0)), 0.6))
+
+    # --- F7: direction on a short, wide core ---
+
+    def test_direction_is_not_judged_on_a_short_or_wide_real_plume(self):
+        turned = {"directionDeg": 31.3}
+        # PP-9 LV-T91 smoke: 35 px long, 119 px wide.
+        self.assertEqual([], self._levels(self._entry({"lengthPx": 35.0, "widthPx": 119.0}, None, turned)))
+        # Long and narrow but under 40 px of a 512 px tile.
+        self.assertEqual([], self._levels(self._entry({"lengthPx": 39.0, "widthPx": 10.0}, None, turned)))
+        # A real plume that is long enough: a turned ghost fails, even a ghost turned so far that
+        # its own shape is short and wide (the rule reads the REAL side only).
+        self.assertEqual([("direction", "fail")], self._levels(self._entry(
+            {"lengthPx": 300.0, "widthPx": 80.0}, {"lengthPx": 40.0, "widthPx": 300.0}, turned)))
+
+    # --- F5: the cross-section offset of a long plume seen end-on ---
+
+    def test_the_cross_section_offset_line_grows_with_the_plume(self):
+        self.assertEqual(0.1, pp.fx_cross_section_offset_line(None))
+        self.assertAlmostEqual(0.1 + 0.02 * 2.4, pp.fx_cross_section_offset_line(2.4))
+        axis = lambda off, diam: self._entry(None, None, {"crossSectionOffset": off},  # noqa: E731
+                                             view="fx-bottom", **{pp.FX_ENTRY_PLUME_DIAMETERS: diam})
+        # PP-9 Shrimp: 0.146 at 2.4 nozzle diameters of plume.
+        self.assertEqual([], self._levels(axis(0.146, 2.4)))
+        # Without a plume length, the 0.10 line.
+        self.assertEqual([("cross-section", "fail")], self._levels(axis(0.146, None)))
+        # A nozzle really off centre still fails on a long plume (the shift control reads 0.93).
+        self.assertEqual([("cross-section", "fail")], self._levels(axis(0.3, 3.0)))
+        self.assertEqual([("cross-section", "fail")], self._levels(axis(0.93, 2.9)))
+
+    def test_the_plume_length_is_the_routes_longest_real_side_view(self):
+        sc = {"context": "alone", "fx": {"family": "plume", "views": []}}
+        entries = [self._entry({"lengthPx": 200.0}), self._entry({"lengthPx": 283.0}, view="fx-side-b"),
+                   self._entry({"lengthPx": 900.0}, view="fx-far"),
+                   self._entry(None, None, {}, view="fx-bottom", axis={"nozzleDiameterPx": 118.5})]
+        got = pp.fx_annotate_entries(sc, entries)
+        self.assertAlmostEqual(283.0 / 118.5, got[3][pp.FX_ENTRY_PLUME_DIAMETERS])
+        self.assertNotIn(pp.FX_ENTRY_PLUME_DIAMETERS, got[0])
+        self.assertTrue(all(e[pp.FX_ENTRY_ORBIT] for e in got))
+        self.assertNotIn(pp.FX_ENTRY_ORBIT, entries[0])  # copies: the sidecar is untouched
+
+    # --- F4: orbit smoke puffs ---
+
+    def test_a_core_that_jumps_between_halves_is_unsettled(self):
+        u = pp.fx_split_half_core_unsettled
+        self.assertEqual("core even=5521 odd=566", u(1256, (5521, 566), 256))      # PP-8 Shrimp
+        self.assertEqual("core whole=383 even=1096 odd=2535", u(383, (1096, 2535), 256))
+        self.assertIsNone(u(175719, (175788, 175975), 256))   # a steady trail (the smoke control)
+        self.assertIsNone(u(200, (240, 30), 256))              # under the layer's minimum
+        self.assertEqual("core even=240 odd=30", u(200, (240, 30), 64))
+
+    def _smoke(self, real_core, ghost_core, orbit=True, both=True):
+        e = self._entry({"corePx": real_core, "envelopePx": real_core or 10},
+                        {"corePx": ghost_core, "envelopePx": ghost_core or 10}, layer="smoke")
+        half = {"real": dict(e["real"]), "ghost": dict(e["ghost"]), "compare": {}}
+        e["splitHalf"] = {"even": half, "odd": half}
+        e[pp.FX_ENTRY_ORBIT], e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] = orbit, both
+        return pp.judge_fx_entry(e, False)
+
+    def test_orbit_smoke_in_another_view_only_warns(self):
+        # Both sides draw smoke in some view of the route: which view says nothing in vacuum.
+        for real, ghost in ((388, 0), (0, 337)):
+            self.assertEqual(pp.VERDICT_WARN, self._smoke(real, ghost).verdict)
+        # A side with smoke in no view of the route still reads missing / extra, in orbit too
+        # (the smoke-dropped control), and so does any air case.
+        self.assertEqual(pp.VERDICT_FAIL, self._smoke(388, 0, both=False).verdict)
+        self.assertEqual(pp.VERDICT_FAIL, self._smoke(388, 0, orbit=False).verdict)
+
+    def test_the_shape_of_a_few_orbit_puffs_only_warns(self):
+        def judged(real_core, ghost_core):
+            e = self._entry({"corePx": real_core}, {"corePx": ghost_core}, {"directionDeg": 34.6},
+                            layer="smoke")
+            half = {"real": dict(e["real"]), "ghost": dict(e["ghost"]), "compare": dict(e["compare"])}
+            e["splitHalf"] = {"even": half, "odd": copy.deepcopy(half)}
+            e[pp.FX_ENTRY_ORBIT] = e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] = True
+            return pp.judge_fx_entry(e, False).verdict
+        # PP-9 LV-909 at 30 %: a 42 px puff against a 411 px one, turned 34.6 deg.
+        self.assertEqual(pp.VERDICT_WARN, judged(42, 411))
+        # Two full trails are judged on every measure.
+        self.assertEqual(pp.VERDICT_FAIL, judged(4000, 4100))
+
+    def test_the_smoke_dropped_control_still_fails_in_orbit(self):
+        doc = _fx_case(case_id="ctl-fx-smoke-dropped", event={"smoke": FX_DARK}, context="alone")[0]
+        c = pp.judge_case(doc)
+        self.assertEqual(pp.VERDICT_FAIL, c.verdict)
+        self.assertTrue(any(r.endswith(":smoke:smoke-missing") for r in c.reasons))
+
+    # --- F10: an extent warn the plume gives against itself ---
+
+    def test_an_extent_warn_the_side_repeats_against_itself_is_dropped(self):
+        def entry(odd_origin):
+            e = self._entry(None, None, {"originDeltaPx": -24.0}, view="fx-far")
+            e["axis"] = {"originPx": [0.0, 0.0], "dirPx": [1.0, 0.0], "nozzleDiameterPx": 20.0}
+            even = {"real": dict(e["real"], originPx=10.0), "ghost": dict(e["ghost"], originPx=10.0)}
+            odd = {"real": dict(e["real"], originPx=10.0 + odd_origin), "ghost": dict(e["ghost"], originPx=10.0)}
+            for h in (even, odd):
+                h["compare"] = {"originDeltaPx": -24.0}
+            e["splitHalf"] = {"even": even, "odd": odd}
+            return e
+        # The real side's own halves differ by 25 px (one stray particle): the warn is its noise.
+        self.assertEqual(pp.VERDICT_PASS, pp.judge_fx_entry(entry(25.0), False).verdict)
+        # Settled halves keep it.
+        self.assertEqual(pp.VERDICT_WARN, pp.judge_fx_entry(entry(0.0), False).verdict)
+
+    # --- F9: nothing drawn at a reached state ---
+
+    def test_no_real_effect_stands_down_when_both_sides_draw_nothing(self):
+        def doc(ghost=NO_FX, ignited=True):
+            d = _fx_case(real=NO_FX, event=ghost, start=ghost, context="air")[0]
+            d["fx"]["drive"] = {"ignited": ignited}
+            d["fx"]["plateau"] = {"real": {"settled": True}, "ghost": {"settled": True}}
+            return d
+        self.assertNotIn(pp.FLAG_FX_NO_REAL_EFFECT, pp.judge_case(doc()).fx.flags)
+        # The flag stays when the engine never ignited, or when the ghost draws a plume.
+        self.assertIn(pp.FLAG_FX_NO_REAL_EFFECT, pp.judge_case(doc(ignited=False)).fx.flags)
+        c = pp.judge_case(doc(ghost={"flame": REAL_FX["flame"]}))
+        self.assertIn(pp.FLAG_FX_NO_REAL_EFFECT, c.fx.flags)
+        self.assertEqual(pp.VERDICT_FAIL, c.verdict)
 
 
 class FxSweepTests(unittest.TestCase):

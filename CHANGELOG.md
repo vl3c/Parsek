@@ -31,6 +31,10 @@ Not released yet.
   warp. (ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN)
 - **Ghost CommNet no longer relays from a vessel left on an escape path** until a later flight of
   it starts; nothing else showed it there. (ESCAPE-END-COMMNET-ONLY)
+- **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
+  a second.
+- **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
+  does.
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
@@ -46,6 +50,11 @@ Not released yet.
 - **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
 - **A replayed parachute opens over the seconds the real one took** instead of snapping open at
   each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **A far-watched ghost that ends in orbit stays in orbit** instead of the camera, the ghost and its
+  map icon falling into the planet after the end. (FAR-WATCH-PAST-END-DRONE-FALLS)
+- **A ghost coasting until a later recording takes over keeps its map orbit line** through the gap.
+- **The far watch keeps your camera angle and zoom** instead of switching modes by altitude or
+  zooming out when it moves to the next recording in map view. (FAR-WATCH-CAMERA-VIEW-LOST)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
   and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its

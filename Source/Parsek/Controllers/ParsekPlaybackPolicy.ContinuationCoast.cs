@@ -32,6 +32,14 @@ namespace Parsek
     }
 
     /// <summary>One frame's decision for a coasting ghost.</summary>
+    /// <summary>Which orbit a recording's vessel is on past its orbiting end.</summary>
+    internal enum ContinuationEndOrbitSource
+    {
+        None,
+        SpawnSeed,
+        CoastChoice,
+    }
+
     internal enum ContinuationCoastStep
     {
         Hold,
@@ -136,6 +144,146 @@ namespace Parsek
             encodeEndAttitude = true;
             source = "terminal-orbit";
             return true;
+        }
+
+        /// <summary>
+        /// The orbit a recording's vessel is on past its orbiting end, the one its end spawn
+        /// would use: the spawn seed (<see cref="VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(Recording, CelestialBody, double, out Orbit, out string)"/>
+        /// at the spawn body, <see cref="VesselSpawner.ResolveSpawnBody"/>), else the coast's own
+        /// choice (<see cref="TryChooseContinuationCoastSegment"/>). The continuation coast, the
+        /// held ghost, the far-watch drone and the map vessel through a continuation gap all read
+        /// it, so none of them follows the last orbit segment while CommNet and the spawn use a
+        /// later orbit (a recording whose last segment precedes a burn flown in points). An
+        /// escape end keeps the coast's choice (todo FAR-WATCH-ESCAPE-END-COAST). The seed's
+        /// attitude is encoded from the ghost at its first placement, as for the terminal orbit.
+        /// </summary>
+        internal static bool TryResolveContinuationEndOrbit(Recording rec, double ut,
+            out OrbitSegment segment, out bool encodeEndAttitude, out string source)
+        {
+            segment = default(OrbitSegment);
+            encodeEndAttitude = false;
+            source = null;
+            if (rec == null || rec.TerminalStateValue != TerminalState.Orbiting)
+            {
+                source = "terminal-not-orbiting";
+                return false;
+            }
+            OrbitSegment seed;
+            string seedSource;
+            bool seeded = false;
+            if (VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec)
+                && !Recording.IsEscapeTrajectoryTerminal(rec))
+            {
+                try
+                {
+                    seeded = TryBuildSpawnSeedSegmentCore(rec, ut, out seed, out seedSource);
+                }
+                catch (Exception ex)
+                {
+                    seeded = false;
+                    seed = default(OrbitSegment);
+                    seedSource = "seed-threw:" + ex.GetType().Name;
+                }
+            }
+            else
+            {
+                seed = default(OrbitSegment);
+                seedSource = "no-spawn-seed";
+            }
+            bool endsOnSegment = RecordingEndpointResolver.TryGetOrbitEndpointUT(rec, out _);
+            bool chosen = !seeded && TryChooseContinuationCoastSegment(rec, endsOnSegment,
+                out segment, out encodeEndAttitude, out source);
+            switch (ChooseContinuationEndOrbitSource(seeded, chosen))
+            {
+                case ContinuationEndOrbitSource.SpawnSeed:
+                    segment = seed;
+                    encodeEndAttitude = true;
+                    source = "spawn-seed:" + (seedSource ?? "(none)");
+                    return true;
+                case ContinuationEndOrbitSource.CoastChoice:
+                    return true;
+                default:
+                    if (string.IsNullOrEmpty(source))
+                        source = seedSource ?? "none";
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the UT the coast's end orbit is built at: the completion's own UT, so a
+        /// trajectory-tail seed (built with the body's rotation now) is not off by the rotation
+        /// over a completion fired well past the end at high warp; the end itself when the
+        /// completion's UT is unknown or before it.
+        /// </summary>
+        internal static double ChooseCoastSeedUT(double completionUT, double endUT)
+        {
+            if (double.IsNaN(completionUT) || double.IsInfinity(completionUT) || completionUT < endUT)
+                return endUT;
+            return completionUT;
+        }
+
+        /// <summary>Pure: the spawn seed wins; the coast's own choice only when there is none.</summary>
+        internal static ContinuationEndOrbitSource ChooseContinuationEndOrbitSource(bool spawnSeedBuilt,
+            bool coastChoiceMade)
+        {
+            if (spawnSeedBuilt)
+                return ContinuationEndOrbitSource.SpawnSeed;
+            return coastChoiceMade ? ContinuationEndOrbitSource.CoastChoice : ContinuationEndOrbitSource.None;
+        }
+
+        /// <summary>The spawn seed as an orbit segment (live: the spawn body and the seed build).</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool TryBuildSpawnSeedSegmentCore(Recording rec, double ut, out OrbitSegment segment,
+            out string seedSource)
+        {
+            segment = default(OrbitSegment);
+            seedSource = null;
+            TrajectoryPoint? lastPoint = rec.Points != null && rec.Points.Count > 0
+                ? (TrajectoryPoint?)rec.Points[rec.Points.Count - 1]
+                : null;
+            CelestialBody body = VesselSpawner.ResolveSpawnBody(rec, lastPoint, ut);
+            if (body == null)
+            {
+                seedSource = "no-spawn-body";
+                return false;
+            }
+            if (!VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(rec, body, ut, out Orbit orbit, out seedSource)
+                || orbit == null)
+                return false;
+            segment = new OrbitSegment
+            {
+                startUT = rec.EndUT,
+                endUT = rec.EndUT,
+                inclination = orbit.inclination,
+                eccentricity = orbit.eccentricity,
+                semiMajorAxis = orbit.semiMajorAxis,
+                longitudeOfAscendingNode = orbit.LAN,
+                argumentOfPeriapsis = orbit.argumentOfPeriapsis,
+                meanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch,
+                epoch = orbit.epoch,
+                bodyName = body.name,
+            };
+            return TrajectoryMath.HasUsableOrbitSegmentElements(segment);
+        }
+
+        /// <summary>
+        /// Pure: does a ghost the policy holds past its end (a warp-deferred or blocked end spawn,
+        /// #96) ride its end orbit? Only an orbiting end, and not a chain tip the blocked-tip hold
+        /// already places. A held ghost left at its last pose rides the floating origin with an
+        /// orbiting camera vessel (the far watch's drone), away from where the vessel really
+        /// coasts (todo FAR-WATCH-PAST-END-DRONE-FALLS: the Mun watch's held ghost and its map
+        /// marker fell with the drone). Null when it rides it, else the reason it does not.
+        /// </summary>
+        internal static string DecideHeldGhostEndOrbit(TerminalState? terminal, bool chainTipHeld,
+            bool hasLoadedVisuals)
+        {
+            if (!terminal.HasValue || terminal.Value != TerminalState.Orbiting)
+                return "terminal-not-orbiting";
+            if (chainTipHeld)
+                return "chain-tip-hold";
+            if (!hasLoadedVisuals)
+                return "no-loaded-visuals";
+            return null;
         }
 
         /// <summary>
@@ -336,8 +484,7 @@ namespace Parsek
                 LogNoContinuationCoast(evt.Index, rec, watched, why);
                 return false;
             }
-            bool endsOnOrbitSegment = RecordingEndpointResolver.TryGetOrbitEndpointUT(rec, out _);
-            if (!TryChooseContinuationCoastSegment(rec, endsOnOrbitSegment,
+            if (!TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(evt.CurrentUT, rec.EndUT),
                     out OrbitSegment segment, out bool encode, out string segmentSource))
             {
                 LogNoContinuationCoast(evt.Index, rec, watched, "no orbit to coast on (" + segmentSource + ")");
@@ -474,7 +621,7 @@ namespace Parsek
             else
             {
                 placed = host.Positioner.TryPositionContinuationCoast(coast.State.ghost, ref coast.Segment,
-                    coast.EncodeEndAttitude, currentUT, coast.OrbitCacheKey, coast.RecordingId);
+                    coast.EncodeEndAttitude, currentUT, coast.OrbitCacheKey, coast.RecordingId, coast.State);
             }
             coast.EncodeEndAttitude = false;
             if (!placed && !coast.PositionFailureLogged)

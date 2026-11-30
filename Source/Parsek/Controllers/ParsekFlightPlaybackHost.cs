@@ -2067,6 +2067,9 @@ namespace Parsek
             // at the tip's propagated position, or release it once the tip spawned.
             UpdateSpawnBlockedChainTipGhosts(currentUT);
 
+            // Every other held ghost with an orbiting end rides its end orbit.
+            UpdateHeldOrbitGhosts(committed, currentUT);
+
             // Ghosts coasting past their end for a later recording of the same vessel: draw
             // each on its end orbit, or hand it (and the watch) to that recording.
             host.policy.UpdateContinuationCoasts();
@@ -3289,6 +3292,133 @@ namespace Parsek
         }
 
         private const float BlockedChainTipGhostPositionLogIntervalSeconds = 5f;
+
+        /// <summary>A policy-held ghost drawn on its recording's end orbit (keyed by recording id).</summary>
+        private sealed class HeldOrbitGhost
+        {
+            public int Index;
+            public OrbitSegment Segment;
+            public bool EncodeEndAttitude;
+            public string Source;
+            public long OrbitCacheKey;
+            public GameObject Ghost;
+            public bool FailureLogged;
+        }
+
+        private const long HeldOrbitGhostCacheKeyBase = -(1L << 34);
+        private long heldOrbitGhostSerial;
+        private readonly Dictionary<string, HeldOrbitGhost> heldOrbitGhosts =
+            new Dictionary<string, HeldOrbitGhost>(StringComparer.Ordinal);
+        private readonly HashSet<string> heldOrbitGhostSeen = new HashSet<string>(StringComparer.Ordinal);
+        private readonly List<string> heldOrbitGhostReleaseScratch = new List<string>();
+
+        /// <summary>
+        /// Draws each ghost the policy holds past its end with an orbiting ending on that end
+        /// orbit (the end spawn's seed,
+        /// <see cref="ParsekPlaybackPolicy.TryResolveContinuationEndOrbit"/>, the orbit the
+        /// far-watch drone is put on), and lets go of it once the policy no longer holds it. A
+        /// chain tip whose spawn is blocked is placed by its own hold.
+        /// </summary>
+        private void UpdateHeldOrbitGhosts(IReadOnlyList<Recording> committed, double currentUT)
+        {
+            var held = host.policy != null ? host.policy.heldGhosts : null;
+            if ((held == null || held.Count == 0) && heldOrbitGhosts.Count == 0)
+                return;
+            heldOrbitGhostSeen.Clear();
+            if (held != null && committed != null && host.engine != null)
+            {
+                foreach (var kvp in held)
+                {
+                    int index = kvp.Key;
+                    string id = kvp.Value.recordingId;
+                    if (index < 0 || index >= committed.Count || committed[index] == null
+                        || string.IsNullOrEmpty(id) || committed[index].RecordingId != id)
+                        continue;
+                    Recording rec = committed[index];
+                    GhostPlaybackState state;
+                    bool visuals = host.engine.TryGetGhostState(index, out state) && state != null
+                        && GhostPlaybackEngine.HasLoadedGhostVisuals(state);
+                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(rec.TerminalStateValue,
+                        IsChainTipHeldGhost(id), visuals);
+                    if (skip != null)
+                        continue;
+                    HeldOrbitGhost h;
+                    if (!heldOrbitGhosts.TryGetValue(id, out h) || !ReferenceEquals(h.Ghost, state.ghost))
+                    {
+                        OrbitSegment segment;
+                        bool encode;
+                        string source;
+                        if (!ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
+                                out segment, out encode, out source))
+                        {
+                            ParsekLog.VerboseRateLimited("Policy", "held-orbit-ghost-none-" + id,
+                                string.Format(CultureInfo.InvariantCulture,
+                                    "Held ghost keeps its end pose: #{0} id={1} no end orbit ({2})",
+                                    index, id, source), 10.0);
+                            continue;
+                        }
+                        heldOrbitGhostSerial++;
+                        h = new HeldOrbitGhost
+                        {
+                            Index = index,
+                            Segment = segment,
+                            EncodeEndAttitude = encode,
+                            Source = source,
+                            OrbitCacheKey = HeldOrbitGhostCacheKeyBase - heldOrbitGhostSerial,
+                            Ghost = state.ghost,
+                        };
+                        heldOrbitGhosts[id] = h;
+                        ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                            "Held ghost placed on its end orbit: #{0} \"{1}\" id={2} orbit={3} body={4} ut={5:F1}",
+                            index, rec.VesselName, id, source, segment.bodyName ?? "(none)", currentUT));
+                    }
+                    heldOrbitGhostSeen.Add(id);
+                    h.Index = index;
+                    bool placed = host.Positioner.TryPositionContinuationCoast(state.ghost, ref h.Segment,
+                        h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, id, state);
+                    h.EncodeEndAttitude = false;
+                    if (!placed && !h.FailureLogged)
+                    {
+                        h.FailureLogged = true;
+                        ParsekLog.Warn("Policy", string.Format(CultureInfo.InvariantCulture,
+                            "Held ghost could not be placed on its end orbit: #{0} id={1} orbit={2} ut={3:F1}; it stays where it is",
+                            index, id, h.Source, currentUT));
+                    }
+                    else if (placed)
+                    {
+                        Vector3 p = state.ghost.transform.position;
+                        ParsekLog.VerboseRateLimited("Policy", "held-orbit-ghost-" + id,
+                            string.Format(CultureInfo.InvariantCulture,
+                                "Held ghost on its end orbit: #{0} id={1} orbit={2} ut={3:F1} pos=({4:F0},{5:F0},{6:F0})",
+                                index, id, h.Source, currentUT, p.x, p.y, p.z), 5.0);
+                    }
+                }
+            }
+            if (heldOrbitGhosts.Count == 0)
+                return;
+            heldOrbitGhostReleaseScratch.Clear();
+            foreach (var kvp in heldOrbitGhosts)
+                if (!heldOrbitGhostSeen.Contains(kvp.Key))
+                    heldOrbitGhostReleaseScratch.Add(kvp.Key);
+            for (int i = 0; i < heldOrbitGhostReleaseScratch.Count; i++)
+            {
+                string id = heldOrbitGhostReleaseScratch[i];
+                if (host.orbitCache != null)
+                    host.orbitCache.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                heldOrbitGhosts.Remove(id);
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Held ghost released from its end orbit: id={0} ut={1:F1}", id, currentUT));
+            }
+            heldOrbitGhostReleaseScratch.Clear();
+        }
+
+        private bool IsChainTipHeldGhost(string recordingId)
+        {
+            foreach (var kvp in blockedChainTipGhosts)
+                if (kvp.Value != null && kvp.Value.recordingId == recordingId)
+                    return true;
+            return false;
+        }
 
         internal readonly Dictionary<uint, ParsekFlight.BlockedChainTipGhostState> blockedChainTipGhosts =
             new Dictionary<uint, ParsekFlight.BlockedChainTipGhostState>();
