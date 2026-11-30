@@ -207,9 +207,19 @@ namespace Parsek.TestCommands
         /// a scout UT lands exactly on that point (the pose is a pure function of the event UTs),
         /// so the same-time check of H.2 step 3 compares like with like. NaN when no scout
         /// transform moved or the poses do not line up with the tracks.
+        /// <para>With the render's own offset (<paramref name="scoutS"/> and
+        /// <paramref name="renderS"/>), the nearest pose is the local minimum reached from the
+        /// scout point nearest that offset, not the global one: a transform that comes back to
+        /// a pose it held earlier (out and back, a spinning drill bit) is equally near both
+        /// points, and the global search would take the earlier one.</para>
         /// </summary>
         internal static double ProgressOnScout(IList<PartParityMotionTrack> scoutTracks,
             PartParityMotionSideProgress scoutSide, IList<PartParityMotionPose> renderPoses)
+            => ProgressOnScout(scoutTracks, scoutSide, renderPoses, null, double.NaN);
+
+        internal static double ProgressOnScout(IList<PartParityMotionTrack> scoutTracks,
+            PartParityMotionSideProgress scoutSide, IList<PartParityMotionPose> renderPoses,
+            IList<double> scoutS, double renderS)
         {
             if (scoutTracks == null || scoutSide == null || renderPoses == null
                 || renderPoses.Count != scoutTracks.Count || scoutSide.Transforms.Count != scoutTracks.Count)
@@ -229,6 +239,8 @@ namespace Parsek.TestCommands
                     d[k] = Step(track.Poses[k], pose, t.Channel);
                     if (d[k] < d[best]) best = k;
                 }
+                int anchor = scoutS != null && scoutS.Count == n ? IndexOfOffset(scoutS, renderS) : -1;
+                if (anchor >= 0) best = LocalMinimumFrom(d, anchor);
                 double f = t.Fraction[best];
                 if (d[best] > 0.0)
                 {
@@ -241,6 +253,21 @@ namespace Parsek.TestCommands
                 sum += t.Weight * f;
             }
             return weights > 0.0 ? sum / weights : double.NaN;
+        }
+
+        /// <summary>Pure: the index of the local minimum of <paramref name="d"/> reached by
+        /// stepping downhill from <paramref name="start"/> (the start itself on a plateau).</summary>
+        internal static int LocalMinimumFrom(IList<double> d, int start)
+        {
+            int best = start;
+            while (true)
+            {
+                int next = best;
+                if (best > 0 && d[best - 1] < d[next]) next = best - 1;
+                if (best < d.Count - 1 && d[best + 1] < d[next]) next = best + 1;
+                if (next == best) return best;
+                best = next;
+            }
         }
 
         /// <summary>

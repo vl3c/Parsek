@@ -61,6 +61,7 @@ namespace Parsek.Tests
         [InlineData("KscMarkerRecover")]
         [InlineData("GoToTrackingStation")]
         [InlineData("LeaveTrackingStation")]
+        [InlineData("MemoryProbe")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -244,7 +245,8 @@ namespace Parsek.Tests
             // drone start / stop / status (design-far-watch.md 17.4).
             // The Tracking Station route is ADDITIVE (66 -> 68; reserved unchanged at 4): the
             // in-session building click and the Leave button.
-            Assert.Equal(68, TestCommandVerbs.ImplementedVerbNames.Count);
+            // MemoryProbe is ADDITIVE (68 -> 69; reserved unchanged at 4): the leak soak's reading.
+            Assert.Equal(69, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

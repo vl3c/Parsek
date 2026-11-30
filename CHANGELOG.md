@@ -20,6 +20,9 @@ Not released yet.
 
 - **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
   not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
+- **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
+  easing, pausing and folding the full way round, not in one straight line.
+- **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
 - **A replayed parachute opens over the seconds the real one took** instead of snapping open at
   each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
