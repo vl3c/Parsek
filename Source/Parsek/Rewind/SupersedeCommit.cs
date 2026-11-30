@@ -1004,6 +1004,7 @@ namespace Parsek
             if (preserveMarker) return;
 
             string sessionId = marker.SessionId;
+            CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:merged");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             // The prune's hand-over slot is session-scoped state, so it dies with
             // the marker (dropped by ClearActiveReFlySessionMarker above - the
@@ -3295,6 +3296,7 @@ namespace Parsek
             int tagsCleared = Ledger.ClearRecordingTagForRecording(retired.RecordingId);
 
             ClearPreReFlyAnchorSnapshotsForSession(marker.SessionId);
+            CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:concluded-no-supersede");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             scenario.BumpSupersedeStateVersion();
             ReFlyRevertButtonGate.Apply("SupersedeCommit:concluded-no-supersede");
@@ -3375,6 +3377,48 @@ namespace Parsek
                 // Unit tests outside Unity: Planetarium is unavailable.
                 return 0.0;
             }
+        }
+
+        /// <summary>
+        /// Called on every path that ends a Re-Fly session as MERGED, before its marker is
+        /// cleared: the recoveries the session skipped
+        /// (<see cref="ReFlySessionMarker.SkippedRecoveries"/>) happened in the timeline the
+        /// merge keeps, so each becomes a <see cref="GameActionType.VesselRecovered"/> row on the
+        /// committed predicted endings of its launch
+        /// (<see cref="LedgerOrchestrator.RecordMergedSessionRecovery"/>), which the
+        /// predicted-crash pass converts (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY).
+        /// A Discard never calls it. Idempotent (the rows dedup per recording). Returns rows written.
+        /// </summary>
+        internal static int CommitSkippedRecoveriesOnMerge(ReFlySessionMarker marker, string context)
+        {
+            List<ReFlySkippedRecovery> skipped = marker?.SkippedRecoveries;
+            if (skipped == null || skipped.Count == 0)
+                return 0;
+            string sess = marker.SessionId ?? "<no-id>";
+            int written = 0;
+            for (int i = 0; i < skipped.Count; i++)
+            {
+                ReFlySkippedRecovery r = skipped[i];
+                if (r == null) continue;
+                try
+                {
+                    written += LedgerOrchestrator.RecordMergedSessionRecovery(
+                        r.LaunchGuid, r.RecoveryUT, r.VesselName, r.VesselPersistentId,
+                        (context ?? "merge") + ":sess=" + sess);
+                }
+                catch (Exception ex)
+                {
+                    // A merge must never fail on this bookkeeping.
+                    ParsekLog.Warn("Supersede",
+                        $"Skipped recovery not recorded on merge: sess={sess} " +
+                        $"guid={r.LaunchGuid} {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            ParsekLog.Info("Supersede",
+                $"Skipped recoveries recorded on merge: sess={sess} " +
+                $"entries={skipped.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"rowsWritten={written.ToString(CultureInfo.InvariantCulture)} context={context ?? "(none)"}");
+            return written;
         }
     }
 }

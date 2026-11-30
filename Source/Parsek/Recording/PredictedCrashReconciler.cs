@@ -78,6 +78,10 @@ namespace Parsek
     {
         public readonly List<Recording> Contradicted = new List<Recording>();
         public readonly List<Recording> Gone = new List<Recording>();
+        // Gone with a recovery or termination row (Q13b): the host converts the ones the player
+        // recovered (a recovery skipped while a Re-Fly session ran, todo
+        // ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY).
+        public readonly List<Recording> RemovedByPlayer = new List<Recording>();
         public readonly Dictionary<PredictedCrashReconcileOutcome, int> Counts =
             new Dictionary<PredictedCrashReconcileOutcome, int>();
         public int Candidates;
@@ -293,6 +297,9 @@ namespace Parsek
                             break;
                         case PredictedCrashReconcileOutcome.VesselGone:
                             result.Gone.Add(rec);
+                            break;
+                        case PredictedCrashReconcileOutcome.RemovedByPlayer:
+                            result.RemovedByPlayer.Add(rec);
                             break;
                     }
                 }

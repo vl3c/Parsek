@@ -372,9 +372,15 @@ namespace Parsek
             return true;
         }
 
+        // The resume UT of this start's quickload resume prep (NaN when no resume prep ran), set
+        // whether or not the trim removed anything: a burst the quicksave left open ended at the
+        // load either way, so it is that burst's stop UT (PartStateSeeder.EmitOpenBurstStops).
+        private double quickloadResumeCutUT = double.NaN;
+
         private void PrepareQuickloadResumeStateIfNeeded()
         {
             pendingRestoreEnvironmentResync = false;
+            quickloadResumeCutUT = double.NaN;
 
             if (ActiveTree == null || string.IsNullOrEmpty(ActiveTree.Id))
                 return;
@@ -411,6 +417,7 @@ namespace Parsek
             var quicksaveFacts = ParsekScenario.GetPendingQuickloadQuicksaveFacts(ActiveTree.Id);
             bool treeTrimmed = ParsekScenario.TrimForQuickloadResume(
                 ActiveTree, activeRec, resumeUT, trimScope, quicksaveFacts);
+            quickloadResumeCutUT = resumeUT;
 
             bool hasTailEnv = TryGetTailTrackSectionEnvironment(activeRec, out SegmentEnvironment tailEnv);
             if (hasTailEnv)
