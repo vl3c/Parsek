@@ -3562,6 +3562,101 @@ namespace Parsek.Tests
             Assert.Equal(0, tailSegs);
         }
 
+        // ---- FAR-WATCH-PREDICTED-COAST-MAP-LINE (FW-23 flight 2026-11-30_1802) ----
+        // The forward pass does not read rec.OrbitSegments: it reads each chain member's list
+        // through TrajectoryMath.CoalesceSameOrbitFragments. The finalizer's coast and descent are
+        // the SAME conic split at atmosphere entry, so a coalesce that merged them handed the
+        // selector one conic whose span reaches the ground: excluded from orbit ownership, no arc,
+        // no line along the coast for the whole flight. The cells below go through the coalesce.
+
+        /// <summary>The FW-23 recorded checkpoint conic before the tail (sma 791370, ecc 0.4412,
+        /// periapsis radius 442 km, so it is a recorded below-surface conic FIX #27 excludes).</summary>
+        private static OrbitSegment Fw23RecordedCheckpointConic()
+        {
+            return new OrbitSegment
+            {
+                startUT = 216.70000000003705,
+                endUT = 1041.7928338768686,
+                bodyName = "Kerbin",
+                semiMajorAxis = 791370.05283977953,
+                eccentricity = 0.44124279173795367,
+                inclination = 0.51005677923359127,
+                longitudeOfAscendingNode = 188.36293255144545,
+                argumentOfPeriapsis = 108.42656232834156,
+                meanAnomalyAtEpoch = 0.87060522290754561,
+                epoch = 216.70000000003705,
+                isPredicted = false
+            };
+        }
+
+        [Fact]
+        public void PredictedTail_CoalesceKeepsTheAtmosphereEntrySplit()
+        {
+            var rec = MakePredictedTailRecording();
+            Assert.True(TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(
+                rec.OrbitSegments[0], rec.OrbitSegments[1]),
+                "the coast and the descent must be the same conic, or this cell tests nothing");
+
+            var coalesced = TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
+
+            Assert.Same(rec.OrbitSegments, coalesced);
+            Assert.Equal(2, coalesced.Count);
+            Assert.Equal(TailAtmosphereEntryUT, coalesced[0].endUT, 3);
+        }
+
+        [Fact]
+        public void PredictedTail_ForwardPassOverCoalescedSegments_DrawsTheCoastUnderTheHead()
+        {
+            // The FW-23 member list as the forward pass builds it: the recorded checkpoint conic,
+            // then the predicted coast and descent, coalesced; the head on the coast at UT 1500;
+            // no map vessel and a Destroyed ending, so the current arc is the pass's to draw.
+            var segs = new List<OrbitSegment>
+            {
+                Fw23RecordedCheckpointConic(),
+                TailSegment(TailCoastStartUT, TailAtmosphereEntryUT, predicted: true),
+                TailSegment(TailAtmosphereEntryUT, TailImpactUT, predicted: true),
+            };
+            var memberCoalesced = TrajectoryMath.CoalesceSameOrbitFragments(segs);
+            const double headUT = 1500.0;
+
+            var window = ForwardRenderWindow.ComputeForwardWindow(
+                memberCoalesced, headUT, body => KerbinGravParameter, TailImpactUT, 32.9);
+            Assert.True(window.HasForwardRange);
+            Assert.Equal(TailCoastStartUT, memberCoalesced[window.CurrentIndex].startUT, 3);
+
+            bool includeCurrentArc = GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(
+                0u, TerminalState.Destroyed);
+            Assert.True(includeCurrentArc);
+
+            var picked = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                memberCoalesced, window.RunStartUT, window.StopUT, headUT, KerbinSurface,
+                includeCurrentArc);
+
+            Assert.Single(picked);
+            var arc = memberCoalesced[picked[0]];
+            Assert.True(arc.isPredicted);
+            Assert.Equal(TailCoastStartUT, arc.startUT, 3);
+            Assert.Equal(TailAtmosphereEntryUT, arc.endUT, 3);
+        }
+
+        [Fact]
+        public void PredictedTail_CoalescedCoverAgreesWithTheRawCover()
+        {
+            // The Director's ChainAssembler builds its cover from the COALESCED list and the
+            // polyline builder from the raw one; both must give the coast to the orbit line, or the
+            // Director calls the coast a traced span no leg covers.
+            var rec = MakePredictedTailRecording();
+            var raw = GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                rec.OrbitSegments, KerbinSurface);
+            var coalesced = GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments), KerbinSurface);
+
+            Assert.Equal(raw, coalesced);
+            Assert.Single(coalesced);
+            Assert.Equal(TailAtmosphereEntryUT, coalesced[0].endUT, 3);
+        }
+
+
         [Fact]
         public void PredictedTail_WithoutGravParameter_StillDrawsAsOneLeg()
         {

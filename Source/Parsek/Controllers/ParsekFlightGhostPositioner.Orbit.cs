@@ -626,7 +626,8 @@ namespace Parsek
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool TryPositionContinuationCoast(GameObject ghost, ref OrbitSegment segment,
-            bool encodeEndAttitude, double ut, long cacheKey, string recordingId)
+            bool encodeEndAttitude, double ut, long cacheKey, string recordingId,
+            GhostPlaybackState state = null)
         {
             if (ghost == null || !TrajectoryMath.HasUsableOrbitSegmentElements(segment))
                 return false;
@@ -653,6 +654,12 @@ namespace Parsek
             }
             PositionGhostFromOrbit(ghost, segment, ut, cacheKey, recordingId, traj: null,
                 cacheContinuityOffset: false);
+            // The ghost's altitude and velocity from its orbit, for the watch camera's horizon
+            // basis and the FX readers: a coasting or held ghost past its end is not interpolated,
+            // so without this they kept the last point's frame (the Mun watch's horizon read
+            // alt=21143m playbackVel=0 for the whole gap).
+            if (state != null && ReferenceEquals(state.ghost, ghost))
+                SetOrbitTailInterpolated(state, segment, ut, cacheKey);
             return true;
         }
 

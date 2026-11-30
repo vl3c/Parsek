@@ -82,26 +82,49 @@ namespace Parsek
         // without expanding solver work for long multi-SOI plans.
         internal const int PatchedConicSolverCaptureLimit = 8;
 
+        /// <param name="readPatchedConicsUnlocked">Reads whether the career has unlocked
+        /// patched conics (null when unknown); called only when the vessel has no solver, to
+        /// choose how that logs. The live read sits with the caller, outside this headless
+        /// module.</param>
         internal static PatchedConicSnapshotResult SnapshotPatchedConicChain(
             Vessel vessel,
             double snapshotUT,
-            int captureLimit = PatchedConicSolverCaptureLimit)
+            int captureLimit = PatchedConicSolverCaptureLimit,
+            Func<bool?> readPatchedConicsUnlocked = null)
         {
             if (vessel == null)
                 return SnapshotPatchedConicChain((IPatchedConicSnapshotSource)null, snapshotUT, captureLimit, "(null)");
 
+            var source = new VesselPatchedConicSnapshotSource(vessel);
+            // Read only on the no-solver path: it decides how that path logs.
+            bool? patchedConicsUnlocked = source.IsAvailable || readPatchedConicsUnlocked == null
+                ? (bool?)null
+                : readPatchedConicsUnlocked();
             return SnapshotPatchedConicChain(
-                new VesselPatchedConicSnapshotSource(vessel),
+                source,
                 snapshotUT,
                 captureLimit,
-                vessel.vesselName);
+                vessel.vesselName,
+                patchedConicsUnlocked);
+        }
+
+        /// <summary>
+        /// How a missing solver logs: Warn unless the career has not unlocked patched
+        /// conics (<paramref name="patchedConicsUnlocked"/> is false), where stock attaches no
+        /// solver to any vessel and the live-orbit fallback is the designed path. Unknown
+        /// (null) keeps the Warn. Pure.
+        /// </summary>
+        internal static bool ShouldWarnSolverUnavailable(bool? patchedConicsUnlocked)
+        {
+            return patchedConicsUnlocked != false;
         }
 
         internal static PatchedConicSnapshotResult SnapshotPatchedConicChain(
             IPatchedConicSnapshotSource source,
             double snapshotUT,
             int captureLimit,
-            string vesselName = null)
+            string vesselName = null,
+            bool? patchedConicsUnlocked = null)
         {
             int normalizedLimit = Math.Max(0, captureLimit);
             string safeVesselName = !string.IsNullOrEmpty(vesselName)
@@ -132,6 +155,15 @@ namespace Parsek
                 // piloted craft mid-flight still surfaces immediately, while the
                 // repeating per-debris-vessel floor is absorbed into a single
                 // line per 30 s window with a `suppressed=N` suffix.
+                if (!ShouldWarnSolverUnavailable(patchedConicsUnlocked))
+                {
+                    ParsekLog.VerboseRateLimited("PatchedSnapshot",
+                        "solver-unavailable-locked-" + safeVesselName,
+                        $"SnapshotPatchedConicChain: vessel={safeVesselName} solver unavailable " +
+                        "(patched conics not unlocked at this Tracking Station level; live-orbit fallback)",
+                        minIntervalSeconds: 30.0);
+                    return result;
+                }
                 ParsekLog.WarnRateLimited("PatchedSnapshot",
                     "solver-unavailable-" + safeVesselName,
                     $"SnapshotPatchedConicChain: vessel={safeVesselName} solver unavailable",

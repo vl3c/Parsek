@@ -391,7 +391,7 @@ namespace Parsek.Tests
             string src = Read("Controllers/FarWatchController.Gaps.cs");
             string resolve = Body(src, "private bool TryResolveFollowTarget(");
             int past = resolve.IndexOf("src == FarWatchFollowSource.Trajectory", StringComparison.Ordinal);
-            int isPast = resolve.IndexOf("FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, rec.EndUT)", StringComparison.Ordinal);
+            int isPast = resolve.IndexOf("FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec))", StringComparison.Ordinal);
             int hold = resolve.IndexOf("HoldPastRecordingEnd(index, rec, playbackUT);", StringComparison.Ordinal);
             int release = resolve.IndexOf("ReleasePastEndHold(index, rec, playbackUT);", StringComparison.Ordinal);
             int trajectory = resolve.IndexOf("TryResolvePlaybackWorldPosition(", StringComparison.Ordinal);

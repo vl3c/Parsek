@@ -279,6 +279,73 @@ namespace Parsek.Tests
             Assert.Contains(logLines, line => line.Contains("RejectedAlreadyFinalized"));
         }
 
+        // ABANDONED-STAGE-ALREADY-FINALIZED-WARN: a loaded crash's destroy refresh stamps
+        // Destroyed, then EndDebrisRecording applies the same Destroyed at the same UT; the
+        // refusal loses nothing, so it is Verbose. A different ending stays a Warn.
+        [Fact]
+        public void TryApply_AlreadyFinalizedWithTheSameEnding_RejectsAtVerbose()
+        {
+            var rec = MakeRecording("rec-same-ending", 42u, 100.0);
+            rec.TerminalStateValue = TerminalState.Destroyed;
+            rec.ExplicitEndUT = 160.0;
+            var cache = MakeCache("rec-same-ending", 42u, TerminalState.Destroyed, 160.0);
+
+            bool applied = RecordingFinalizationCacheApplier.TryApply(
+                rec, cache, Options("EndDebrisRecording"), out RecordingFinalizationCacheApplyResult result);
+
+            Assert.False(applied);
+            Assert.Equal(RecordingFinalizationCacheApplyStatus.RejectedAlreadyFinalized, result.Status);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("Apply rejected"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][FinalizerCache]")
+                && l.Contains("Apply rejected: consumer=EndDebrisRecording reason=RejectedAlreadyFinalized")
+                && l.Contains("sameEnding=true"));
+        }
+
+        [Theory]
+        [InlineData(TerminalState.Landed, 160.0)]      // a different ending
+        [InlineData(TerminalState.Destroyed, 150.0)]   // the same state at another UT
+        public void TryApply_AlreadyFinalizedWithADifferentEnding_StillWarns(
+            TerminalState existing, double existingEndUT)
+        {
+            var rec = MakeRecording("rec-other-ending", 42u, 100.0);
+            rec.TerminalStateValue = existing;
+            rec.ExplicitEndUT = existingEndUT;
+            var cache = MakeCache("rec-other-ending", 42u, TerminalState.Destroyed, 160.0);
+
+            RecordingFinalizationCacheApplier.TryApply(
+                rec, cache, Options("EndDebrisRecording"), out RecordingFinalizationCacheApplyResult result);
+
+            Assert.Equal(RecordingFinalizationCacheApplyStatus.RejectedAlreadyFinalized, result.Status);
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][WARN][FinalizerCache]")
+                && l.Contains("reason=RejectedAlreadyFinalized")
+                && !l.Contains("sameEnding"));
+        }
+
+        [Fact]
+        public void IsSameEndingAlreadyStamped_ComparesStateAndEndUT()
+        {
+            var cache = MakeCache("r", 1u, TerminalState.Destroyed, 160.0);
+            var rec = MakeRecording("r", 1u, 100.0, 160.0);
+
+            // No ending stamped yet.
+            Assert.False(RecordingFinalizationCacheApplier.IsSameEndingAlreadyStamped(rec, cache));
+
+            rec.TerminalStateValue = TerminalState.Destroyed;
+            // No explicit end: the trajectory's own end (160) is read.
+            Assert.True(RecordingFinalizationCacheApplier.IsSameEndingAlreadyStamped(rec, cache));
+
+            rec.ExplicitEndUT = 160.0 + RecordingFinalizationCacheApplier.UtEpsilon / 2;
+            Assert.True(RecordingFinalizationCacheApplier.IsSameEndingAlreadyStamped(rec, cache));
+
+            rec.ExplicitEndUT = 160.5;
+            Assert.False(RecordingFinalizationCacheApplier.IsSameEndingAlreadyStamped(rec, cache));
+
+            Assert.False(RecordingFinalizationCacheApplier.IsSameEndingAlreadyStamped(null, cache));
+            Assert.False(RecordingFinalizationCacheApplier.IsSameEndingAlreadyStamped(rec, null));
+        }
+
         [Fact]
         public void TryApply_PreservesAuthoredData_AndUsesTrackSectionEndUtAsLastAuthoredUT()
         {
