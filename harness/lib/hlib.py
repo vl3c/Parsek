@@ -992,6 +992,19 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name is REJECTED `far-watch-active`.
     "FarWatch",
+    # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
+    # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
+    # `LoadGame scene=trackstation` (a cold save load) cannot reach. Both no-arg,
+    # TWO-PHASE, 120 s, each pressing one stock control once it is usable:
+    #   GoToTrackingStation, at the Space Center: the building click
+    #     (SpaceCenterBuilding.OnLeftClick -> TrackingStationBuilding.OnClicked: save
+    #     persistent, load TRACKSTATION). OK `scene=TRACKSTATION introDismissed=` once the
+    #     Tracking Station drew its settle frames (a new-game intro closed through its own
+    #     button first).
+    #   LeaveTrackingStation, in the Tracking Station: the Leave button
+    #     (SpaceTracking.BtnOnClick_LeaveTrackingStation: save persistent, load
+    #     SPACECENTER). OK `scene=SPACECENTER introDismissed=`.
+    "GoToTrackingStation", "LeaveTrackingStation",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1400,6 +1413,10 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.FarWatchSeconds: the drone build, the two hand-overs and the teardown's
     # terrain wait. Unmeasured (never flown).
     "FarWatch": 120.0,
+    # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
+    # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
+    "GoToTrackingStation": 120.0,
+    "LeaveTrackingStation": 120.0,
 }
 
 # Per-verb TAIL ROLE: what a seam verb DOES, used to decide whether it may still be
@@ -1683,6 +1700,10 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "EvaMove": TAIL_ROLE_WORLD_MUTATING,
     # FarWatch builds and removes the camera drone and switches the active vessel twice.
     "FarWatch": TAIL_ROLE_WORLD_MUTATING,
+    # The Tracking Station route writes persistent.sfs and changes scene: ExitToSpaceCenter's
+    # role.
+    "GoToTrackingStation": TAIL_ROLE_WORLD_MUTATING,
+    "LeaveTrackingStation": TAIL_ROLE_WORLD_MUTATING,
 }
 
 # ---------------------------------------------------------------------------
@@ -1932,6 +1953,10 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # FarWatch is `recording`: its OK is a statement about Parsek's watch state machine and
     # the drone it owns, never a kerbal's or the ship's in-world state.
     "FarWatch": POST_MISSION_ROLE_RECORDING,
+    # The Tracking Station route is `recording` for ExitToSpaceCenter's reason: its OK is a
+    # statement about the scene change, never a kerbal's in-world state.
+    "GoToTrackingStation": POST_MISSION_ROLE_RECORDING,
+    "LeaveTrackingStation": POST_MISSION_ROLE_RECORDING,
 }
 
 
@@ -4094,6 +4119,34 @@ KSCRECOVER_REASONS: Tuple[str, ...] = (
     "kscrecover-wrong-scene", "kscrecover-vessel-not-found",
     "kscrecover-target-is-ghost", "kscrecover-not-recoverable",
     "kscrecover-marker-not-found", "kscrecover-button-locked",
+)
+
+
+# The Tracking Station route: mirrored from TestCommands/TestCommandTrackingStationRoute.cs
+# (TrackingStationRouteSourceSyncTests keeps them byte-equal). No args. The REJECTED
+# reasons are the C# `Reasons` array in order (the two *-locked ones arrive late, from the
+# poll, with nothing pressed); the ERROR reasons follow a press and stay unmapped, the
+# EDITORROUTE_POST_ACT_REASONS rule.
+TSROUTE_GO_VERB = "GoToTrackingStation"
+TSROUTE_LEAVE_VERB = "LeaveTrackingStation"
+TSROUTE_REFUSAL_REASONS: Tuple[str, ...] = (
+    "gototrackingstation-wrong-scene",
+    "gototrackingstation-merge-dialog-pending",
+    "gototrackingstation-building-not-found",
+    "gototrackingstation-facility-closed",
+    "gototrackingstation-facilities-locked",
+    "leavetrackingstation-wrong-scene",
+    "leavetrackingstation-merge-dialog-pending",
+    "leavetrackingstation-not-allowed",
+    "leavetrackingstation-leave-locked",
+)
+TSROUTE_POST_ACT_REASONS: Tuple[str, ...] = (
+    "gototrackingstation-returned-to-menu",
+    "gototrackingstation-timeout",
+    "gototrackingstation-intro-not-dismissed",
+    "leavetrackingstation-returned-to-menu",
+    "leavetrackingstation-timeout",
+    "leavetrackingstation-intro-not-dismissed",
 )
 
 
@@ -13599,6 +13652,19 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "kscrecover-not-recoverable": "driver-gate",
     "kscrecover-marker-not-found": "driver-gate",
     "kscrecover-button-locked": "driver-gate",
+    # The Tracking Station route: every refusal is a live state the click would not act in
+    # (the wrong scene, a merge dialog up, a closed or missing building, a lock stock's own
+    # control respects); the verbs take no args, so none is the spec's spelling. Mirrored
+    # from the C# `Reasons` array (TrackingStationRouteSourceSyncTests).
+    "gototrackingstation-wrong-scene": "driver-gate",
+    "gototrackingstation-merge-dialog-pending": "driver-gate",
+    "gototrackingstation-building-not-found": "driver-gate",
+    "gototrackingstation-facility-closed": "driver-gate",
+    "gototrackingstation-facilities-locked": "driver-gate",
+    "leavetrackingstation-wrong-scene": "driver-gate",
+    "leavetrackingstation-merge-dialog-pending": "driver-gate",
+    "leavetrackingstation-not-allowed": "driver-gate",
+    "leavetrackingstation-leave-locked": "driver-gate",
     # ReFlyRevert: a malformed arg is the SPEC's fault; the wrong scene, no live Re-Fly
     # session, a pause menu that never opened, a greyed Revert Flight and an option stock
     # does not offer (Revert to VAB / SPH on a resumed flight) are live states the press
