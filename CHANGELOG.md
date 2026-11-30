@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
+  rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
