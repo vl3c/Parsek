@@ -51,14 +51,18 @@ namespace Parsek.InGameTests
             internal string ScreenError;
         }
 
-        [InGameTest(Category = "GhostLighting", Scene = GameScenes.FLIGHT, RunLast = true,
+        [InGameTest(Category = "GhostLighting", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = "Isolated-run only - warps the clock up to half a day and hides renderers while it measures; "
+                + "use Run All + Isolated (lanes LGT-1 / LGT-2) or the row play button in a disposable FLIGHT session.",
             Description = "A ghost of the landed or orbiting active vessel is as bright as the vessel in sunlight and as dark in the planet's shadow")]
         public IEnumerator GhostMatchesRealVesselLightingInDaylightAndPlanetShadow()
         {
             Vessel v = FlightGlobals.ActiveVessel;
             if (v == null || !v.loaded || !IsSupportedHost(v))
             {
-                InGameAssert.Skip("Needs a loaded active vessel that is landed or in a stable orbit above the atmosphere "
+                InGameAssert.Skip("Needs a loaded active vessel that is landed or in a stable orbit above the atmosphere and the first warp limit "
                     + "(lanes LGT-1 on the b1-pad-craft pad host, LGT-2 on the gs2-orbital-stack orbit).");
                 yield break;
             }
@@ -73,6 +77,9 @@ namespace Parsek.InGameTests
             }
             GameObject root = ghost.Build.root;
             GhostCoOrbitalRig.NeutralisePhysics(root, out int colliders, out int bodies);
+            // Hidden until a measurement places it, so it does not hang in view through the warps.
+            root.SetActive(false);
+            TimeWarp.Modes warpModeBefore = TimeWarp.fetch != null ? TimeWarp.fetch.Mode : TimeWarp.Modes.HIGH;
             ParsekLog.Info(Tag, $"ghost built vessel='{v.vesselName}' parts={v.parts.Count.ToString(Ic)} " +
                 $"collidersDisabled={colliders.ToString(Ic)} rigidbodiesFrozen={bodies.ToString(Ic)}");
 
@@ -104,6 +111,7 @@ namespace Parsek.InGameTests
             finally
             {
                 if (TimeWarp.CurrentRateIndex != 0) TimeWarp.SetRate(0, true);
+                if (TimeWarp.fetch != null) TimeWarp.fetch.Mode = warpModeBefore;
                 GhostCoOrbitalRig.DestroyLiveGhost(ghost);
             }
 
@@ -152,7 +160,8 @@ namespace Parsek.InGameTests
             if (v.Landed || v.situation == Vessel.Situations.PRELAUNCH) return true;
             if (v.situation != Vessel.Situations.ORBITING || v.orbit == null || v.mainBody == null) return false;
             double floor = v.mainBody.atmosphere ? v.mainBody.atmosphereDepth : 10000.0;
-            return v.orbit.PeA > floor;
+            // Below the body's first warp limit the warp to the shadow would run at 1x for hours.
+            return v.orbit.PeA > floor && WarpIndexFor(v) >= 1;
         }
 
         private static double NightDot(Vessel v)

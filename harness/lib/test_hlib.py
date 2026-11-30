@@ -5727,6 +5727,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # push-out and the spawn gate's live lookup spawn vessels). Authored 2026-11-22 and
         # flown green the same day (run 2026-11-22_1141, 4 of 4), pinned whole.
         "OSC-1-orbit-spawn-clearance-lko": ("OrbitSpawnClearance", 4),
+        # Ghost lighting against the real vessel (todo GHOST-LIT-IN-PLANET-SHADOW): one
+        # FLIGHT cell, isolated-only because it warps the clock up to half a day, on the
+        # pad host and on the parked Kerbin orbit. Wholly batch-disabled (H21's shape).
+        "LGT-1-ghost-lighting-night": ("GhostLighting", 1),
+        "LGT-2-ghost-lighting-orbit-shadow": ("GhostLighting", 1),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -7075,6 +7080,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # the active vessel's orbit); a PRELAUNCH or LANDED host skips them all. Hence
         # `orbiting`, the class `AutoMergeCommit` added.
         "OrbitSpawnClearance": "orbiting",
+        # GhostLighting's one cell flies a landed OR an orbiting host (it warps either into
+        # the planet's shadow) and needs only a real craft to snapshot and render.
+        "GhostLighting": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
