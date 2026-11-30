@@ -188,8 +188,166 @@ namespace Parsek
                 return rp;
             }
 
+            RegisterPendingWrite(scenario, rp, branchPoint, ctx);
             scenario.StartCoroutine(RunDeferred(rp, branchPoint, ctx));
             return rp;
+        }
+
+        /// <summary>What a scene exit does with a rewind point whose deferred write has not run.</summary>
+        internal enum PendingWriteAction
+        {
+            /// <summary>Write the quicksave now: the flight is still loaded.</summary>
+            WriteNow,
+            /// <summary>The flight is gone: roll the synchronous wiring back, as the coroutine would.</summary>
+            RollBack,
+            /// <summary>Nothing to do: already written or rolled back, or no longer listed.</summary>
+            Skip,
+        }
+
+        /// <summary>
+        /// Pure: the scene-exit decision for one pending write. A settled entry, or a point
+        /// no longer in the scenario's list (reaped or rolled back elsewhere), is skipped;
+        /// otherwise the write runs now while the scene is still FLIGHT and rolls back
+        /// otherwise (the deferred coroutine's own scene guard).
+        /// </summary>
+        internal static PendingWriteAction DecidePendingWriteAtSceneExit(
+            bool settled, bool stillListed, GameScenes loadedScene)
+        {
+            if (settled || !stillListed)
+                return PendingWriteAction.Skip;
+            return loadedScene == GameScenes.FLIGHT
+                ? PendingWriteAction.WriteNow
+                : PendingWriteAction.RollBack;
+        }
+
+        /// <summary>
+        /// Records <paramref name="ctx"/> as the pending deferred write of <paramref name="rp"/>
+        /// on the scenario that runs its coroutine, so a scene exit inside the deferred frame
+        /// can write it before stock destroys that scenario (and the coroutine with it). The
+        /// context is per Begin call, so it carries the write's own state.
+        /// </summary>
+        internal static void RegisterPendingWrite(
+            ParsekScenario scenario, RewindPoint rp, BranchPoint branchPoint, RewindPointAuthorContext ctx)
+        {
+            if (object.ReferenceEquals(null, scenario) || rp == null || ctx == null)
+                return;
+            ctx.DeferredRewindPoint = rp;
+            ctx.DeferredBranchPoint = branchPoint;
+            ctx.DeferredWriteSettled = false;
+            if (scenario.PendingRewindPointWrites == null)
+                scenario.PendingRewindPointWrites = new List<RewindPointAuthorContext>();
+            scenario.PendingRewindPointWrites.Add(ctx);
+        }
+
+        /// <summary>
+        /// Takes <paramref name="rp"/>'s entry off the scenario's pending list. False when
+        /// the entry was settled by an earlier scene-exit write or rollback (the coroutine
+        /// must not write it twice); true otherwise, including when no entry exists.
+        /// </summary>
+        internal static bool TryClaimPendingWrite(ParsekScenario scenario, RewindPoint rp)
+        {
+            if (object.ReferenceEquals(null, scenario) || scenario.PendingRewindPointWrites == null || rp == null)
+                return true;
+            var list = scenario.PendingRewindPointWrites;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                var entry = list[i];
+                if (entry == null || !ReferenceEquals(entry.DeferredRewindPoint, rp)) continue;
+                list.RemoveAt(i);
+                return !entry.DeferredWriteSettled;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Runs, now, every deferred rewind-point write still pending on
+        /// <paramref name="scenario"/>. Called when the flight scene is about to go
+        /// (<c>onGameSceneLoadRequested</c>, before stock's <c>ScenarioRunner</c> destroys
+        /// the scenario and with it the one-frame coroutine): a separation flushed by the
+        /// scene-exit save or the exit's own flush otherwise loses its quicksave, and its
+        /// rewind point with it. Not called from inside <c>OnSave</c>: the write is a stock
+        /// <c>GamePersistence.SaveGame</c>, which would re-enter every scenario's
+        /// <c>OnSave</c>. Returns the number written.
+        /// </summary>
+        internal static int CompletePendingWritesBeforeSceneExit(ParsekScenario scenario, string reason)
+        {
+            if (object.ReferenceEquals(null, scenario) || scenario.PendingRewindPointWrites == null)
+                return 0;
+            var list = scenario.PendingRewindPointWrites;
+            if (list.Count == 0)
+                return 0;
+
+            GameScenes loadedScene = HighLogic.LoadedScene;
+            int written = 0;
+            int rolledBack = 0;
+            int skipped = 0;
+            // Snapshot: the write runs a stock save, which runs OnSave; nothing there adds an
+            // entry today, but the walk must not depend on that.
+            var entries = new List<RewindPointAuthorContext>(list);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                if (entry == null) continue;
+                RewindPoint rp = entry.DeferredRewindPoint;
+                bool stillListed = scenario.RewindPoints != null && rp != null
+                    && scenario.RewindPoints.Contains(rp);
+                var action = DecidePendingWriteAtSceneExit(entry.DeferredWriteSettled, stillListed, loadedScene);
+                entry.DeferredWriteSettled = true;
+                if (action == PendingWriteAction.Skip)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (action == PendingWriteAction.RollBack)
+                {
+                    ParsekLog.Warn("RewindSave",
+                        $"Aborted before the deferred frame: rp={rp.RewindPointId} " +
+                        $"scene={loadedScene} ({reason ?? "scene exit"})");
+                    RollbackBegin(rp, entry.DeferredBranchPoint, scenario);
+                    rolledBack++;
+                    continue;
+                }
+
+                ParsekLog.Info("RewindSave",
+                    $"Writing rp={rp.RewindPointId} now: the scene is leaving before its deferred frame " +
+                    $"({reason ?? "scene exit"})");
+                ExecuteDeferredBody(rp, entry.DeferredBranchPoint, entry);
+                written++;
+            }
+
+            ParsekLog.Info("RewindSave",
+                $"Pending rewind-point writes completed before scene exit ({reason ?? "scene exit"}): " +
+                $"written={written.ToString(CultureInfo.InvariantCulture)} " +
+                $"rolledBack={rolledBack.ToString(CultureInfo.InvariantCulture)} " +
+                $"skipped={skipped.ToString(CultureInfo.InvariantCulture)}");
+            return written;
+        }
+
+        /// <summary>
+        /// Called from <c>ParsekScenario.OnDestroy</c>: a pending write still unsettled
+        /// here will never run (its coroutine dies with the instance). The point is left
+        /// as it is, so the next load's missing-quicksave sweep concludes its slots and
+        /// reaps it; this only makes the loss visible. Returns the number reported.
+        /// </summary>
+        internal static int ReportUnwrittenPendingWritesAtDestroy(ParsekScenario scenario)
+        {
+            if (object.ReferenceEquals(null, scenario) || scenario.PendingRewindPointWrites == null)
+                return 0;
+            int reported = 0;
+            var list = scenario.PendingRewindPointWrites;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var entry = list[i];
+                if (entry == null || entry.DeferredWriteSettled) continue;
+                entry.DeferredWriteSettled = true;
+                reported++;
+                ParsekLog.Warn("RewindSave",
+                    $"Deferred write never ran: rp={entry.DeferredRewindPoint?.RewindPointId ?? "<null>"} - the scenario was " +
+                    "destroyed before its frame; the next load's sweep drops the point");
+            }
+            list.Clear();
+            return reported;
         }
 
         /// <summary>
@@ -203,6 +361,15 @@ namespace Parsek
             RewindPointAuthorContext ctx)
         {
             yield return null; // one-frame defer (§6.1 deferred quicksave)
+
+            // A scene exit inside the deferred frame may already have written (or rolled
+            // back) this point (CompletePendingWritesBeforeSceneExit).
+            if (!TryClaimPendingWrite(ctx?.Scenario, rp))
+            {
+                ParsekLog.Verbose("RewindSave",
+                    $"Deferred frame: rp={rp?.RewindPointId ?? "<null>"} already settled before the scene exit");
+                yield break;
+            }
 
             // Re-check scene guard: if the player quit to KSC / reverted between
             // Begin and the deferred frame, roll back the synchronous wiring.
@@ -743,5 +910,17 @@ namespace Parsek
         /// so the capture is drivable without the game runtime.
         /// </summary>
         public Func<List<RewindPointAuthor.ActiveContractCapture>> ActiveContractSource;
+
+        /// <summary>
+        /// The write this context was handed to <see cref="RewindPointAuthor.Begin"/> for, set
+        /// when Begin schedules the deferred coroutine (one context per Begin call). Read by
+        /// the scene-exit write and the coroutine, never persisted.
+        /// </summary>
+        internal RewindPoint DeferredRewindPoint;
+        internal BranchPoint DeferredBranchPoint;
+
+        /// <summary>True once the deferred write ran early at a scene exit or was rolled back:
+        /// the coroutine then does nothing.</summary>
+        internal bool DeferredWriteSettled;
     }
 }

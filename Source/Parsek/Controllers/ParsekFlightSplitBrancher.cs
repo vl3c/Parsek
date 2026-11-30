@@ -1742,6 +1742,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Writes, now, every rewind-point quicksave still waiting for its deferred frame on
+        /// the live scenario (<see cref="RewindPointAuthor.CompletePendingWritesBeforeSceneExit"/>).
+        /// The scene-exit handler calls it before stock destroys the scenario and its coroutines.
+        /// </summary>
+        internal int CompletePendingRewindPointWrites(string reason)
+        {
+            try
+            {
+                return RewindPointAuthor.CompletePendingWritesBeforeSceneExit(ParsekScenario.Instance, reason);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("RewindSave",
+                    $"Pending rewind-point writes before scene exit threw ({reason}): {ex.GetType().Name}: {ex.Message}");
+                return 0;
+            }
+        }
+
+        /// <summary>
         /// Emits a split the crash coalescer is still holding, before the active recording
         /// stops being active (its vessel goes to the background recorder on a focus
         /// change), through <see cref="FlushPendingSplits"/>. <see cref="ProcessBreakupEvent"/>

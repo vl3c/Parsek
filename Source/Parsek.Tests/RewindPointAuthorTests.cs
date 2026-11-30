@@ -878,5 +878,167 @@ namespace Parsek.Tests
             }
             finally { HighLogic.LoadedScene = GameScenes.LOADING; }
         }
+
+        // --- Scene exit inside the deferred frame ---------------------------
+        // Todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT: a split flushed by the scene-exit
+        // save starts its deferred quicksave coroutine on a scenario stock destroys before the
+        // next frame. The scene-exit handler writes it first.
+
+        [Theory]
+        [InlineData(false, true, GameScenes.FLIGHT, "WriteNow")]
+        [InlineData(false, true, GameScenes.SPACECENTER, "RollBack")]
+        [InlineData(false, true, GameScenes.MAINMENU, "RollBack")]
+        [InlineData(true, true, GameScenes.FLIGHT, "Skip")]
+        [InlineData(false, false, GameScenes.FLIGHT, "Skip")]
+        [InlineData(true, false, GameScenes.SPACECENTER, "Skip")]
+        public void DecidePendingWriteAtSceneExit_TruthTable(
+            bool settled, bool stillListed, GameScenes scene, string expected)
+        {
+            Assert.Equal(expected,
+                RewindPointAuthor.DecidePendingWriteAtSceneExit(settled, stillListed, scene).ToString());
+        }
+
+        private (ParsekScenario scenario, RewindPoint rp, BranchPoint bp, RewindPointAuthorContext ctx, Func<int> saves)
+            PreparePendingWriteFixture()
+        {
+            var vessels = new Dictionary<uint, VesselSnapshot>
+            {
+                { 100u, new VesselSnapshot(100u, 1001u, true) },
+                { 200u, new VesselSnapshot(200u, 2001u, true) }
+            };
+            var recMap = new Dictionary<string, uint> { { "rec0", 100u }, { "rec1", 200u } };
+            var (scenario, rp, bp, ctx) = PrepareDeferredBodyFixture(vessels, recMap);
+            int saveCalls = 0;
+            var inner = ctx.SaveAction;
+            ctx.SaveAction = (name, folder) => { saveCalls++; return inner(name, folder); };
+            // Begin under SyncRunForTesting registers nothing; register as the coroutine path does.
+            RewindPointAuthor.RegisterPendingWrite(scenario, rp, bp, ctx);
+            return (scenario, rp, bp, ctx, () => saveCalls);
+        }
+
+        [Fact]
+        public void SceneExit_InFlight_WritesThePendingQuicksaveNow_AndTheCoroutineDoesNotWriteAgain()
+        {
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                int written = RewindPointAuthor.CompletePendingWritesBeforeSceneExit(scenario, "OnSceneChangeRequested:SPACECENTER");
+
+                Assert.Equal(1, written);
+                Assert.Equal(1, saves());
+                Assert.True(File.Exists(Path.Combine(tempDir, "RewindPoints", rp.RewindPointId + ".sfs")));
+                Assert.Equal(2, rp.PidSlotMap.Count);
+                Assert.Contains(rp, scenario.RewindPoints);
+                Assert.Equal(rp.RewindPointId, bp.RewindPointId);
+                Assert.Contains(logLines, l => l.Contains("[RewindSave]")
+                    && l.Contains("Writing rp=" + rp.RewindPointId + " now")
+                    && l.Contains("OnSceneChangeRequested:SPACECENTER"));
+                Assert.Contains(logLines, l => l.Contains("[RewindSave]") && l.Contains("Wrote rp=" + rp.RewindPointId));
+                Assert.Contains(logLines, l => l.Contains("[RewindSave]")
+                    && l.Contains("Pending rewind-point writes completed before scene exit")
+                    && l.Contains("written=1 rolledBack=0 skipped=0"));
+
+                // The coroutine, if it ever resumes, finds the write settled and does nothing.
+                var coroutine = RewindPointAuthor.RunDeferred(rp, bp, ctx);
+                Assert.True(coroutine.MoveNext());
+                Assert.False(coroutine.MoveNext());
+                Assert.Equal(1, saves());
+                Assert.Empty(scenario.PendingRewindPointWrites);
+
+                // A second scene-exit pass has nothing left to write.
+                Assert.Equal(0, RewindPointAuthor.CompletePendingWritesBeforeSceneExit(scenario, "again"));
+                Assert.Equal(1, saves());
+            }
+            finally { HighLogic.LoadedScene = GameScenes.LOADING; }
+        }
+
+        [Fact]
+        public void SceneExit_OutOfFlight_RollsThePendingPointBack()
+        {
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                HighLogic.LoadedScene = GameScenes.SPACECENTER;
+                int written = RewindPointAuthor.CompletePendingWritesBeforeSceneExit(scenario, "test-exit");
+
+                Assert.Equal(0, written);
+                Assert.Equal(0, saves());
+                Assert.DoesNotContain(rp, scenario.RewindPoints);
+                Assert.Null(bp.RewindPointId);
+                Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("[RewindSave]")
+                    && l.Contains("Aborted before the deferred frame") && l.Contains("scene=SPACECENTER"));
+                Assert.Contains(logLines, l => l.Contains("RewindPoint rolled back: rp=" + rp.RewindPointId));
+            }
+            finally { HighLogic.LoadedScene = GameScenes.LOADING; }
+        }
+
+        [Fact]
+        public void SceneExit_PointNoLongerListed_IsSkipped()
+        {
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                scenario.RewindPoints.Remove(rp);
+                Assert.Equal(0, RewindPointAuthor.CompletePendingWritesBeforeSceneExit(scenario, "test-exit"));
+                Assert.Equal(0, saves());
+                Assert.Contains(logLines, l => l.Contains("written=0 rolledBack=0 skipped=1"));
+            }
+            finally { HighLogic.LoadedScene = GameScenes.LOADING; }
+        }
+
+        [Fact]
+        public void SceneExit_NoPendingWrites_IsANoOp()
+        {
+            var scenario = MakeScenario();
+            Assert.Equal(0, RewindPointAuthor.CompletePendingWritesBeforeSceneExit(scenario, "test-exit"));
+            Assert.Equal(0, RewindPointAuthor.CompletePendingWritesBeforeSceneExit(null, "test-exit"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Pending rewind-point writes completed"));
+        }
+
+        [Fact]
+        public void ScenarioDestroy_ReportsAnUnwrittenPendingPoint_AndLeavesItForTheSweep()
+        {
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                Assert.Equal(1, RewindPointAuthor.ReportUnwrittenPendingWritesAtDestroy(scenario));
+
+                Assert.Equal(0, saves());
+                Assert.Contains(rp, scenario.RewindPoints);
+                Assert.Equal(rp.RewindPointId, bp.RewindPointId);
+                Assert.Empty(scenario.PendingRewindPointWrites);
+                Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("[RewindSave]")
+                    && l.Contains("Deferred write never ran: rp=" + rp.RewindPointId));
+            }
+            finally { HighLogic.LoadedScene = GameScenes.LOADING; }
+        }
+
+        [Fact]
+        public void ScenarioDestroy_AfterTheSceneExitWrite_ReportsNothing()
+        {
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                RewindPointAuthor.CompletePendingWritesBeforeSceneExit(scenario, "test-exit");
+                Assert.Equal(0, RewindPointAuthor.ReportUnwrittenPendingWritesAtDestroy(scenario));
+                Assert.DoesNotContain(logLines, l => l.Contains("Deferred write never ran"));
+            }
+            finally { HighLogic.LoadedScene = GameScenes.LOADING; }
+        }
+
+        [Fact]
+        public void TryClaimPendingWrite_UnsettledEntryIsClaimedOnce_UnregisteredPointRunsAsBefore()
+        {
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                Assert.True(RewindPointAuthor.TryClaimPendingWrite(scenario, rp));
+                Assert.Empty(scenario.PendingRewindPointWrites);
+                // No entry left (or never registered): the coroutine runs its body as before.
+                Assert.True(RewindPointAuthor.TryClaimPendingWrite(scenario, rp));
+                Assert.True(RewindPointAuthor.TryClaimPendingWrite(null, rp));
+            }
+            finally { HighLogic.LoadedScene = GameScenes.LOADING; }
+        }
     }
 }
