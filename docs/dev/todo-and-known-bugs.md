@@ -980,11 +980,13 @@ checkpoint, a NaN conic, the two mirror cells, the optimizer pass, every committ
 one pass), `RouteSourceEpochMetadataRewriteTests.OptimizationPass_OverAWideCheckpointSource_LeavesItClean_RouteStaysActive`;
 six mutations, all red.
 
-## CONVERTER-LOOP-DRIVE-LOG-SHARED-KEY-2026-11-24: one rate-limit key covers every ghost's "Converter loops driven" line, so it names only the first loop to drive [FILED 2026-11-24 from S1.9 `2026-11-24_0640`; OPEN; low, log only]
+## ~~CONVERTER-LOOP-DRIVE-LOG-SHARED-KEY-2026-11-24~~: one rate-limit key covers every ghost's "Converter loops driven" line, so it names only the first loop to drive [FILED 2026-11-24 from S1.9 `2026-11-24_0640`; FIXED 2026-11-30, branch `claude/85awjp-false-warns` (1.0.4); xUnit `ConverterLoopDriveLogKeyTests`; low, log only]
 
 `GhostPlaybackLogic.DriveConverterLoops` logs `Converter loops driven: N (vessel='X')` under the single key `converter-loop-drive` (5 s). Since 6d9bd2732 a deploy-driven loop (the Orbital Scanner's) runs whenever it is deployed and spends the key, so the line a lane reads for a drill or ISRU is suppressed (`S1.9` had 1.5 s between them). The drive itself is per loop and unaffected: the drills' events applied and their loops were on at the same frame as before.
 
 Proposed fix (smallest): key by vessel, `"converter-loop-drive-" + (state.vesselName ?? "unknown")`, at `GhostPlaybackLogic.SynthesizedMotion.cs` (the `VerboseRateLimited` call in `DriveConverterLoops`). Then `S1.9` can name the three vessels again. MINE-6 reads the line for `Mining Rover RC` and is exposed if another loop drives in the 5 s before it.
+
+**Fix:** as proposed: the line is rate-limited under `GhostPlaybackLogic.ConverterLoopDriveRateKey(state.vesselName)` (`converter-loop-drive-<vessel>`), so each ghost keeps its own 5 s slot. The line text is unchanged, so the MINE-6 and S1.9 tokens still match; S1.9 can re-pin the three vessels on its next flight (not done here, no flight).
 
 ## ~~MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24~~: a looped ghost's map icon is shown for one frame far from its orbit when the polyline hands it back on a frame with no physics step [FILED 2026-11-24 from TP-6 `2026-11-24_0531` (PARSEK-FAIL anomaly, 1 `icon-teleport`) against `2026-11-11_2248` / `2026-11-16_2234`; log and code read; FIXED 2026-11-24, branch `icon-driven`, not flown yet; product, low: looped ghosts, above 50 fps or paused; FLOWN 2026-11-24: S1.7 `2026-11-24_1630` PASS (22 / 21 / 0 / 1, IconRevealDrive stale 1472037 m, placed 0.000 m), TP-6 `2026-11-24_1625` PASS]
 

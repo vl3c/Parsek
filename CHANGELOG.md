@@ -133,6 +133,8 @@ Not released yet.
   predictor before the Tracking Station upgrade. (SOLVER-UNAVAILABLE-WARN-EARLY-CAREER)
 - **Dev: relaunching after a revert to the VAB no longer logs a false funds warning** for the
   rollout. (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT)
+- **Dev: the log notes running drill and ISRU animations for every ghost,** not just the first
+  one. (CONVERTER-LOOP-DRIVE-LOG-SHARED-KEY-2026-11-24)
 
 ### Added
 
