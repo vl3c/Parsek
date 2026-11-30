@@ -20,6 +20,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## SEALED-FATE-RULINGS-2026-11-30: a vessel or kerbal a committed mission interacts with is sealed; the rulings are recorded, the code is being built [RULED 2026-11-30 by the owner (19:16Z, 19:21Z, 19:24Z, interview 19:30-19:33Z), while fixing REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER; design `docs/parsek-rewind-to-separation-design.md` section 1.8; OPEN until the PRs below land; design, Re-Fly, crew, high]
+
+The player-level rules live in the design section; this entry tracks who builds which part.
+- Seal predicate (one predicate shared with the rewind hold classifier), the refusal in every Re-Fly entry (`RewindInvoker.EvaluateCanInvoke`, `UnfinishedFlightClassifier`, Stash, Site B-1), the seal at another mission's commit and on load, supply-route deliveries sealing (rules 1-4, 6): todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER, PR #2929.
+- Fly greyed for a claimed vessel in the Tracking Station and at the Space Center markers (rule 5): todo FLY-GATE-CLAIMED-VESSEL.
+- Rescued kerbal a ghost until the rescue flight ends, then crew where it left him, created if missing; the stranded vessel a ghost until the rescue, then a real empty derelict; crew pickup as a claim; rescue / part-recovery contracts not completable earlier (rules 7-9): todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, PR #2931 plus a follow-up.
+- Not yet assigned (from the second-opinion list): a vessel a later committed flight flies, recovers or destroys is held at a rewind but not on a flight load outside a rewind, and GC-2 does not see it; ground science / dropped parts picked up later are unchecked; a grabbed asteroid's hold in the rewind save is unconfirmed.
+
 ## ~~ESC-CLOSES-WINDOWS~~: Esc did nothing to Parsek windows, and closing the main window left the others to come back with it [FILED 2026-11-30 (owner request: "pressing Esc should close the currently focused Parsek UI window (like pressing Close); closing the main UI window should close everything"); BUILT 2026-11-30, branch `esc-close-windows` (1.0.4); xUnit `EscapeCloseTests`; in-game `EscClose` on lane `ESC-1-esc-closes-windows`; feature, UI]
 
 The rules (player terms; code `UI/ParsekEscapeClose.cs`):

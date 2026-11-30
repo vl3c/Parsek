@@ -1707,6 +1707,8 @@ Each transition has resource effects:
 - **Cancel**: partial penalty (funds + reputation loss). Stock scales it with time: with `t` the share of the accept-to-deadline span that had passed at the cancel, the funds penalty runs from the advance (`t = 0`) to the fail penalty (`t = 1`) and the reputation penalty from the career's decline loss to the fail loss (`Contract.PenalizeCancellation`, KSP 1.12.5). A contract with no deadline is charged at `t = 0`. The ledger records exactly that amount, never the full fail penalty.
 - **Ended by stock (requirements no longer met)**: no penalty. Stock's `Contract.Update()` ends an Active contract whose requirements stop holding as `OfferExpired`. The contract leaves the active list, its slot frees, and nothing is charged.
 
+**Contracts tied to a sealed object (owner ruling 2026-11-30, `parsek-rewind-to-separation-design.md` section 1.8 rule 9).** After a rewind, a rescue or part-recovery contract whose completion is committed cannot be completed earlier: its object (the stranded kerbal, the vessel or part) is a sealed ghost until the committed flight reaches it. Every other contract can still be completed earlier than its committed completion, as before. Being built with todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER.
+
 **Game rules for contract outcomes (0.10.6, todos CONTRACT-CANCEL-PENALTY-IGNORES-STOCK-TIME-LERP, CONTRACT-CANCEL-ALSO-FILES-A-FAIL-ROW, STOCK-OFFER-EXPIRED-ACTIVE-CONTRACT-NO-TERMINAL-ROW):**
 
 1. A contract that ends has exactly one outcome row: complete, fail, cancel, or ended.
@@ -2214,6 +2216,7 @@ Not all kerbals exist from UT=0:
 - **Default crew** (Jeb, Bill, Val, Bob): exist from UT=0.
 - **Hired kerbals**: exist from their hire UT onward.
 - **Rescued kerbals**: exist from the recovery UT of the recording that rescued them. Rescue contracts spawn a stranded kerbal in orbit or on a surface; completing the rescue and recovering adds them to the roster for free (no hiring cost). This is a recording-associated action — the rescued kerbal's appearance is tied to the recording that brought them home.
+  - **After a rewind (owner rulings 2026-11-30, `parsek-rewind-to-separation-design.md` section 1.8 rules 7-8):** a kerbal a committed mission rescued is a ghost until that rescue flight ends: not usable crew, no stand-in. When the rescue flight ends he becomes crew where the flight left him (aboard its end vessel, or at the Astronaut Complex if it was recovered); if the loaded save does not hold him at all (the contract appeared after the rewind point), he is created as crew then, under his name. The stranded vessel he was taken from is a ghost until the rescue, then a real empty derelict where the committed history left it. Being built, todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER.
 - **Stand-in kerbals**: exist from the moment they're generated (the commit that triggered the reservation).
 
 A kerbal cannot be assigned to a recording that starts before their existence UT. This is naturally enforced: hired kerbals don't appear in the roster until after the hire action, rescued kerbals don't appear until their rescue recording recovers, and stand-ins don't appear until they're generated.
