@@ -25,6 +25,8 @@ Not released yet.
 
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
+- **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
+  XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
   (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
