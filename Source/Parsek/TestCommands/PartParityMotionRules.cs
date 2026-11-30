@@ -440,6 +440,10 @@ namespace Parsek.TestCommands
         internal const string FlagTravelDiffers = "travel-differs";
         internal const string FlagProgressDisagree = "progress-disagree";
 
+        /// <summary>A case flag: a skinned piece of the render ghost whose mesh is not readable
+        /// kept its renderer, so its rows show its last skinning, not each pose (H.2).</summary>
+        internal const string FlagSkinUnbaked = "motion-skin-unbaked";
+
         // ----- verdict thresholds (H.3; starting guesses, mirrored by partparity.py) -----
 
         internal const double LagFailMinSeconds = 0.5;
@@ -550,6 +554,13 @@ namespace Parsek.TestCommands
                         PartParityStateRules.ContextAlone));
                     continue;
                 }
+                if (s.Family == FamilyAnimateGeneric && IsColourOnlyClip(ModuleAt(part, s.ModuleIndex)))
+                {
+                    // Its clip moves no transform (colours only): no pose to time (P6's no-pose).
+                    r.Exclusions.Add(Ex(name, s.Family, s.Module, s.ModuleIndex, PartParityStateRules.ExcludeNoPose,
+                        PartParityStateRules.ContextAlone));
+                    continue;
+                }
                 string kind = s.Family == FamilyAirbrake ? KindSurface
                     : s.Family == FamilyParachute ? KindCanopy : KindClip;
                 cases.Add(FromP6(s, kind, k.Context, false));
@@ -625,6 +636,15 @@ namespace Parsek.TestCommands
         /// </summary>
         internal static bool HasNoDeployAnimation(PartParityStateModule m)
             => m?.Config != null && string.IsNullOrEmpty(m.Value(KeyDeployAnimationName));
+
+        /// <summary>
+        /// Whether a standalone <c>ModuleAnimateGeneric</c>'s deploy clip moves no transform
+        /// (todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS: ReStock's surface scanner switches its
+        /// screen colour only). The motion run times poses, so such a case has no progress to
+        /// read on either side; it is the P6 <c>no-pose</c> exclusion. Its colour is judged by
+        /// the still deployed state.
+        /// </summary>
+        internal static bool IsColourOnlyClip(PartParityStateModule m) => m != null && m.ClipMovesNoTransform;
 
         private static PartParityMotionOption FromP6(PartParityStateOption s, string kind, string context, bool readingOnly)
             => new PartParityMotionOption
@@ -763,6 +783,13 @@ namespace Parsek.TestCommands
         /// <summary>An airbrake's or control surface's, <c>deployAngle / actuatorSpeed</c>.</summary>
         internal static double SurfaceSeconds(double deployAngleDeg, double actuatorSpeedDegPerS)
             => actuatorSpeedDegPerS <= 0.0 ? double.NaN : Math.Abs(deployAngleDeg) / actuatorSpeedDegPerS;
+
+        /// <summary>A surface's predicted T: <see cref="SurfaceSeconds"/>, except a
+        /// displaceVelocity blade, whose deploy angle stock adds straight onto the deflection in
+        /// one physics frame (RotatingCtrlSurfaceUpdate): the shortest window, so its frames are
+        /// dense enough to see the snap.</summary>
+        internal static double SurfacePredictedSeconds(double deployAngleDeg, double actuatorSpeedDegPerS, bool displaceVelocity)
+            => displaceVelocity ? MinPredictedSeconds : SurfaceSeconds(deployAngleDeg, actuatorSpeedDegPerS);
 
         /// <summary>A servo's target (H.2): toward its upper limit by <see cref="ServoSweepDeg"/>
         /// (a piston by <see cref="PistonSweepFraction"/> of its travel), stopping at the

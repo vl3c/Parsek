@@ -2047,6 +2047,13 @@ Owner rulings, 2026-11-22:
   DIFFERENCE for now: reported, never failed. Per-nozzle RCS recording is a separate improvement
   (todo RCS-PER-NOZZLE-RECORDING). The RCS input is chosen so the judged comparison is not decided
   by that gap (E.2), and the difference is shown apart (E.7).
+  Update 2026-11-30 (owner go, todo RCS-PER-NOZZLE-RECORDING): recordings made from 1.0.4 on carry
+  which nozzles fired (part event `RCSNozzles`, a lit-nozzle mask per module of 2 to 24 nozzles),
+  and a ghost draws only those nozzles, each at the recorded mean spread over them, when every FX
+  transform is a stock nozzle's emitter (FX transform i under the model plays nozzle i, whatever
+  it is called: RCSBlock.v2's `RCSjet` puffs over its `RCSthruster` nozzles). Older recordings, and a module whose FX do not map, keep
+  the all-nozzle look. The rig's reported-only RCS measures can become judged; that switch is left
+  to the part parity work.
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
   camera, AFTER the P8 core (E.9 piece R1).
 - R6 (Waterfall-free profile). Yes to a modded profile without Waterfall and its config packs,
@@ -2361,7 +2368,8 @@ F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refa
   filter: stock's `ModuleRCS.thrusterTransforms` walk (`Part.FindHeirarchyTransforms` from the
   part's `model` child), so it is stock's nozzle index when the EFFECTS transform name equals
   the module's `thrusterTransformName` and every match sits under `model`. F3 is to check both
-  per case (a mismatch is a setup fault, not a hide). Nothing in the build or playback reads it.
+  per case (a mismatch is a setup fault, not a hide). Since RCS-PER-NOZZLE-RECORDING playback
+  reads it through `TryGetParticleThruster` to draw only a recorded mask's nozzles.
   Proof: `TryBuildRcsFX` and the `RcsGhostInfo` constructor are their old bodies with
   instructions inserted only (P3's check).
 - The recorder source pin, `PartParityFxRecorderPinTests`: at every call site of
@@ -6186,7 +6194,13 @@ Counted by M1 over the committed part lists `Source/Parsek.Tests/Fixtures/PartPa
 <profile>.txt` (the state lists' parts with a case or an exclusion here): 91 orbit cases and 10 chute
 cases on stock-minimal, 101 and 10 on modded-compat, plus the reading-only light cases (15 + 26 /
 18 + 37). Every P6 exclusion of a motion family carries over with its P6 reason (`ground-deploy`,
-`no-pose`, `fairing-bay`, `bay-deploy-not-animated`, `no-animation`, `auto-deploy`).
+`no-pose`, `fairing-bay`, `bay-deploy-not-animated`, `no-animation`, `auto-deploy`). A standalone
+`ModuleAnimateGeneric` whose clip moves no transform between its two ends (ReStock's surface
+scanner switches its screen colour only) is `no-pose` too: the live builder samples the clip on
+the prefab's model (`GhostVisualBuilder.ClipMovesTransforms`, the rest-state sample the ghost
+builder reads) into `PartParityStateModule.ClipMovesNoTransform`, which the pure enumeration reads
+(todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS; the committed part lists carry no such field, so
+their counts are unchanged). Its colour is judged by the still deployed state.
 
 Not in P7, each a manifest exclusion with its reason (never silently dropped). An exclusion names
 a MOTION, not a part: `synthesized-from-trajectory` and `loop-phase` also stand beside a case of the
@@ -6305,10 +6319,31 @@ Ghost side, after the real motion: once the window has ended,
    the scout's at that exact UT within 1e-4, and a matched render's must be the progress it targeted
    within the scout's own change across the interval it was interpolated in (else the instrument flag
    `scout-render-disagree`), so a snap or a step the defects of H.6 predict is never read as an
-   instrument fault. Primes go only forward in UT, and each re-walk lands on the same pose because
+   instrument fault. A render's progress is read per transform at the scout pose nearest its own,
+   found by walking downhill from the scout point nearest the render's offset
+   (`PartParityMotionMetrics.ProgressOnScout`): a transform that comes back to a pose it held
+   earlier (out and back, a spinning bit) is equally near two scout points, and a global search
+   took the earlier one (2026-11-30, the claw's folding caps). Primes go only forward in UT, and each re-walk lands on the same pose because
    the pose is a pure function of the event UTs (D.5); for a part with a sun
    tracker, uncaptured sub-primes keep every step under `MaxSynthSampleSeconds` (1 s,
    `GhostPlaybackLogic.SynthesizedMotion.cs:19`).
+
+   Skinned pieces in the motion rows (triage M10, 2026-11-30). Unity skins a
+   `SkinnedMeshRenderer` once a frame, before that frame's cameras render, and every pose of
+   step 3 is photographed inside ONE Unity frame (the live wave cannot yield there: the other
+   cases' real frames are still being taken), so a skinned piece (a dish's petals, an airlock's
+   bellows, the inflatable heat shield, a drill's arm, ReStock's claw and chute canopies) showed
+   its last skinning, the bind pose of a ghost built that frame, in every ghost tile, although
+   its transforms (and so every timing measure) moved. `PartParitySkinBake` gives each skinned
+   renderer of the shown ghost side a proxy `MeshRenderer` whose mesh is skinned on the CPU at
+   each prime from the bones' current transforms (`PartParitySkinMath`: linear blend skinning,
+   `bone.localToWorld * bindpose` per bone, in world space, the same sum Unity computes); the shot
+   shows the proxy in its renderer's place, with its materials, property block, layer and
+   render-off flag. A renderer whose mesh is not readable keeps itself and the case carries
+   `motion-skin-unbaked` (none on either install so far). The real side needs nothing: each real
+   frame is taken at end of frame, after that frame's own skinning. Live proof: throwaway lane
+   on modded-compat `2026-11-30_1348` (DLL line `motion render skinned pieces baked=N`), the
+   dishes, airlocks, heat shield, drills, claw and antennas now photographed through their motion.
 
 Views: `side-a` and `side-b` (4.3) at 256 px by default (`views=` widens them, `tile=` sets the
 size; the motion defaults apply only when the step names neither); a motion row of 17 frames is a
@@ -6639,6 +6674,12 @@ as lag again.
    (`GhostPlaybackLogic.HeatDeployablesLights.cs:249-254`). Stock's keyframe curves (ease in and
    out), a staged clip (one panel segment after another) and a transform that turns more than 180
    degrees (Slerp takes the short way) are lost: `curveShapeDev`, `staggerDev`, `travelRatio`.
+   Fixed on playback 2026-11-30 (branch `pp-fix-clips`): the build samples each clip densely and
+   keeps the fewest keys that reproduce it within 0.5 mm / 0.25 deg / 0.002 scale, no key step
+   turning more than 90 deg (`GhostPlaybackLogic.DeployCurve.cs`,
+   `GhostVisualBuilder.DeployCurveSampling.cs`); playback blends the two keys around the fraction.
+   The ends write the old two poses unchanged, and a transform the clip moves only in between its
+   ends (its two ends at its rest pose) is driven too.
 3. Chutes snap open. The semi and full canopy poses are written at once
    (`Ghost/GhostPlaybackLogic.PartEvents.cs:916-919`, `:1702-1705`), while stock plays its clips
    over seconds: the five stock-minimal chutes carry `semiDeploymentSpeed = 0.5` and
@@ -6659,12 +6700,20 @@ as lag again.
    0.25 s on a deadband change (`Recording/FlightRecorder.cs:606`, `BackgroundRecorder.cs:209`). So a
    sweep replays as a staircase up to one sample behind: `motion-stepped`, `angleMaxDevDeg`.
 
-To measure, not claimed: an airbrake or control surface has no Animation, so its ghost runs the
-3 s default clip (`GhostVisualBuilder.AnimationSampling.cs:732-740`,
-`GhostPlaybackLogic.HeatDeployablesLights.cs:150`) where stock moves at `actuatorSpeed` (the
-`airbrake1` config: 20 deg/s), so the duration is right only for a 60 degree deploy; a part with
-two clip-driven families shares one clip length, last written wins
-(`GhostVisualBuilder.AnimationSampling.cs:459`).
+Measured and FIXED (todo GHOST-SURFACE-DEPLOY-MOTION): an airbrake or control surface has no
+Animation, so its ghost ran the 3 s default clip. Stock moves every flight surface at 25 deg/s
+whatever its config says (`actuatorSpeed` is reset each FixedUpdate to `originalActuatorSpeed`,
+captured in OnAwake before the config is applied; PP-14 `2026-11-27_2359` measured 25 deg/s on
+parts configured 20 to 40), so the ghost now runs |deploy angle| / 25 deg/s
+(`GhostPlaybackLogic.SurfaceDeflection.cs`). A displaceVelocity blade adds its deploy angle straight
+onto the deflection (no rate limit), so its ghost snaps, and the planner predicts the shortest
+window for it (`PartParityMotionRules.SurfacePredictedSeconds`). A module naming no
+`transformName` uses stock's `obj_ctrlSrf`. Stock's deployed pose is
+`AngleAxis(d, right) * neutral` (fixed surface, airbrake) or `neutral * AngleAxis(-d, right)`
+(blade) with a sign from the centre of mass and the invert flags, so the recorder stores the signed
+`d` in the DeployableExtended event's value (`Recording/SurfaceDeployDeflection.cs`; 0 in older
+recordings keeps the built pose). Still open: a part with two clip-driven families shares one clip
+length, last written wins (`GhostVisualBuilder.AnimationSampling.cs:459`).
 
 ### H.7 Work breakdown
 

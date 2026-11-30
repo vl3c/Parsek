@@ -121,7 +121,7 @@ namespace Parsek.Tests
             int mark = rcs.IndexOf("MarkStockRuledRcsFx(result[i], partName);", StringComparison.Ordinal);
             Assert.True(capture > 0 && mark > capture);
             string apply = GhostSource("GhostPlaybackLogic.EngineRcsFx.cs");
-            int ratio = apply.IndexOf("\"rcs\", info.partPersistentId, info.moduleIndex, power);", StringComparison.Ordinal);
+            int ratio = apply.IndexOf("\"rcs\", info.partPersistentId, info.moduleIndex, sourcePower);", StringComparison.Ordinal);
             int rule = apply.IndexOf("ApplyRcsFxRules(info);", StringComparison.Ordinal);
             Assert.True(ratio > 0 && rule > ratio);
         }

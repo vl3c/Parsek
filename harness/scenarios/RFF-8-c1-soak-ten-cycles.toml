@@ -1,0 +1,384 @@
+schema = 1
+id = "RFF-8-c1-soak-ten-cycles"
+# =====================================================================================
+# RFF-8: TEN REWIND / FAST-FORWARD CYCLES ON V'S CAREER, A LEAK SOAK
+# (rewind-ff-state-checks, V's ask 2026-11-30: "make sure there is no memory or storage
+# leaking no matter how many times we cycle rewind + fast-forward").
+#
+# RFF-1's cycle (career-start reset with the Timeline's Warp to time, forward jump to
+# Y1 D7 5:59 = 151140, in-session Tracking Station visit, save), ten times in a row without
+# reloading in between, with a `MemoryProbe label=rff8-cycle<N>` after each cycle's save.
+# The probe runs a full garbage collection and Resources.UnloadUnusedAssets, waits for the
+# unload, and logs ONE `memprobe` line: managed and Unity memory, texture memory, live
+# GameObject / mesh / material / texture counts, vessels, ghost map vessels and the ghost
+# map tables, ghost playback states, Parsek's store sizes (recordings, trees, ledger
+# actions, game-state events, milestones, rewind points, supersede rows, retirements,
+# tombstones, log rate-limit keys) and the save folder's footprint on disk. The `soak` row
+# (harness/lib/soakcheck.py, row 7g) reads the ten lines, drops the first two (warm-up:
+# caches fill and the first reset loads assets the later ones reuse) and judges the other
+# eight: every `counts` metric must stay EXACTLY equal, every `growth` metric's
+# least-squares slope per cycle must stay under its limit. A missing probe or a metric the
+# probe could not read gates too.
+#
+# THE THRESHOLDS BELOW ARE STARTING VALUES, NOT MEASUREMENTS. Nothing has flown this lane
+# yet; the first flight's report (each metric's first / last / min / max / slope, in the
+# result JSON's verifiers.soak.metrics and the `verify soak` harness line) sets them, and
+# V re-pins the block from it. A metric that turns out noisy moves from `counts` to
+# `growth`; a slope limit is set a little above the first flight's measured noise.
+#
+# STORAGE: the lane saves `rff8-cycle<N>` every cycle ON PURPOSE (careerCompare reads three
+# of them), so the save folder grows by one .sfs + .loadmeta per cycle by design. The soak
+# judges `saveBytesNet` / `saveFilesNet`, the footprint WITHOUT the save-root named saves
+# and stock's Backup folder (TestCommandMemoryProbe.SummarizeFootprint), plus the Parsek
+# folders and persistent.sfs on their own.
+#
+# careerCompare: cycles 1, 5 and 10 against the one reference, RFF-1's `known` and
+# `minCompared` (a cycle-to-cycle drift reads as a growing mismatch list).
+#
+# Stage the host first (gitignored, operator-local), as for RFF-1:
+#
+#   python harness/tools/stage_local_fixture.py \
+#       --from "C:/Users/vlad3/Documents/Code/logs/saves-copy/parsek-c1-2026-11-29" \
+#       --as parsek-c1
+#
+# ANALYZER: report-only, RFF-1's reason (V's months-old recording set).
+#
+# STATUS: AUTHORED 2026-11-30, NEVER FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "Ten rewind / fast-forward cycles in a row on V's career Parsek C1 with a MemoryProbe after each: the soak row checks that store sizes and object counts stay equal and that memory, texture memory and the save folder's footprint do not grow per cycle after a two-cycle warm-up; cycles 1, 5 and 10 are compared save to save with a reference, and the Tracking Station ghost count after the last cycle equals the count before the first."
+instanceProfile = "c1-career"
+tags = ["RFF-8", "career", "rewind", "career-start", "fast-forward", "timeline", "warp-to-time",
+        "tracking-station", "ghost-map", "save-compare", "soak", "memory", "operator-local-fixture",
+        "ui-action", "timeline-ops"]
+
+[fixture]
+saveTemplate = "fixtures/local-saves/parsek-c1"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: RFF-1 flew one cycle plus boot and reference in 119 s wall, so ten
+# cycles with a probe each (a full GC and an asset unload, a few seconds) should take
+# 15-20 minutes. The step budgets are RFF-1's (300 reset settle, 600 forward jump, 120 per
+# Tracking Station trip and save, 60 per probe); the runtime budget 4800 s is about four
+# times the estimate, so a slow cycle is not killed while a hung one still ends.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "3", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-booted" },                              expect = "OK" },
+  { cmd = "MemoryProbe",    args = { label = "rff8-base" },                                expect = "OK" },
+  # ---- the reference Tracking Station visit (an in-session click, V's path) ----
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-ref" },                       expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-ref" },                           expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  # ---- the reference save at the cycle's target date ----
+  { cmd = "WarpToUT",       args = { ut = "151140", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-ref" },                                  expect = "OK", budget = 120 },
+  # ---- cycle 1: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset1" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset1" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward1" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward1" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle1" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle1" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle1" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle1" },                            expect = "OK" },
+  # ---- cycle 2: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset2" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset2" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward2" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward2" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle2" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle2" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle2" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle2" },                            expect = "OK" },
+  # ---- cycle 3: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset3" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset3" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward3" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward3" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle3" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle3" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle3" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle3" },                            expect = "OK" },
+  # ---- cycle 4: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset4" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset4" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward4" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward4" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle4" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle4" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle4" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle4" },                            expect = "OK" },
+  # ---- cycle 5: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset5" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset5" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward5" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward5" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle5" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle5" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle5" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle5" },                            expect = "OK" },
+  # ---- cycle 6: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset6" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset6" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward6" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward6" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle6" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle6" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle6" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle6" },                            expect = "OK" },
+  # ---- cycle 7: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset7" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset7" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward7" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward7" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle7" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle7" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle7" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle7" },                            expect = "OK" },
+  # ---- cycle 8: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset8" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset8" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward8" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward8" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle8" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle8" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle8" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle8" },                            expect = "OK" },
+  # ---- cycle 9: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset9" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset9" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward9" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward9" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle9" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle9" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle9" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle9" },                            expect = "OK" },
+  # ---- cycle 10: reset to Y1 D1 0:00, forward to Y1 D7 5:59, Tracking Station, save, probe ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-reset10" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-reset10" },                            expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-before-forward10" },                   expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff8-forward10" },                          expect = "OK", budget = 600 },
+  { cmd = "MissionMark",    args = { label = "rff8-before-ts-cycle10" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff8-in-ts-cycle10" },                      expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff8-cycle10" },                             expect = "OK", budget = 120 },
+  { cmd = "MemoryProbe",    args = { label = "rff8-cycle10" },                            expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "contracts", "recalc-engine", "ksp-state-patcher"]
+D9  = ["fast-forward"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [
+  { reference = "rff8-ref", candidate = "rff8-cycle1" },
+  { reference = "rff8-ref", candidate = "rff8-cycle5" },
+  { reference = "rff8-ref", candidate = "rff8-cycle10" },
+]
+known = [
+  { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" },
+  { facet = "milestones", key = "RecordsDepth", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
+  # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
+  { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+]
+# Floors measured off save 3 (V's own file), RFF-1's.
+minCompared = { milestones = 10, "milestones.details" = 3, techs = 5, vessels = 3, kerbals = 4 }
+
+# STARTING VALUES (see the header): the first flight's reading re-pins every number here.
+[expectations.soak]
+gating = true
+probes = "rff8-cycle"
+warmup = 2
+minProbes = 10
+# Must stay EXACTLY equal after the warm-up: every cycle lands at the same UT in the same
+# scene, so a store row, a ghost or a file more than the cycle before is a leak.
+counts = [
+  "vessels", "ghostMapVessels", "mapStateEntries", "ghostStates",
+  "recordings", "trees", "ledgerActions", "gameStateEvents", "milestones",
+  "rewindPoints", "supersedes", "retirements", "tombstones",
+  "recordingsFiles", "parsekSavesFiles", "gameStateFiles", "rewindPointsFiles",
+]
+
+# Max least-squares slope per cycle after the warm-up (bytes, or objects / keys per cycle).
+[expectations.soak.growth]
+gcBytes = 8000000
+unityAllocated = 16000000
+textureMemory = 4000000
+gameObjectsAll = 1
+meshes = 1
+materials = 1
+textures = 1
+# Stock regenerates contract offers at random; a snapshot per offer may churn.
+contractSnapshots = 1
+# A rate-limit / on-change key composed from a changing value is never dropped.
+logRateKeys = 10
+logOnChangeKeys = 10
+# persistent.sfs carries random contract offers, so its size moves by noise.
+saveBytesNet = 65536
+saveFilesNet = 0
+persistentBytes = 65536
+parsekBytes = 65536
+
+[expectations.logContracts]
+required = [
+  # ---- the reset: the career-start snapshot reloads ----
+  "uiaction warp pressed window=timeline date=Y1 D1 0:00 targetUT=0\\.0 plan=rewind rewindKind=career-start inFlight=false",
+  "User confirmed warp: plan=RewindThenForward targetUT=0\\.0 rewindKind=CareerStart",
+  "\\[Rewind\\] Warp-to-game-start initiated to UT 0 \\(snapshot: parsek_career_start\\)",
+  "uiaction warp pressed window=timeline date=Y1 D7 5:59 targetUT=151140\\.0 plan=forward ",
+  "User confirmed warp: plan=ForwardOnly targetUT=151140\\.0 ",
+
+  # ---- each cycle: the reset landed at the start of the game, and the forward jump
+  # crossed committed rows and landed at Y1 D7 5:59 (one ordered pattern per cycle) ----
+  "MISSIONMARK label=rff8-reset1 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward1 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward1 ut=1511",
+  "MISSIONMARK label=rff8-reset2 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward2 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward2 ut=1511",
+  "MISSIONMARK label=rff8-reset3 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward3 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward3 ut=1511",
+  "MISSIONMARK label=rff8-reset4 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward4 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward4 ut=1511",
+  "MISSIONMARK label=rff8-reset5 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward5 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward5 ut=1511",
+  "MISSIONMARK label=rff8-reset6 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward6 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward6 ut=1511",
+  "MISSIONMARK label=rff8-reset7 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward7 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward7 ut=1511",
+  "MISSIONMARK label=rff8-reset8 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward8 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward8 ut=1511",
+  "MISSIONMARK label=rff8-reset9 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward9 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward9 ut=1511",
+  "MISSIONMARK label=rff8-reset10 ut=[0-9]{1,2}\\.[\\s\\S]*?MISSIONMARK label=rff8-before-forward10 ut=[\\s\\S]*?Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=rff8-forward10 ut=1511",
+
+  # ---- #2903 after the LAST cycle: the Tracking Station ghost count equals the reference
+  # count (RFF-2's form: the last settled lifecycle summary of each visit, matched by
+  # back-reference), and the past-end ownership rule kept the ended legs out ----
+  "MISSIONMARK label=rff8-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff8-in-ts-ref [\\s\\S]*MISSIONMARK label=rff8-before-ts-cycle10 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff8-in-ts-cycle10 ",
+  "MISSIONMARK label=rff8-before-ts-cycle10 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=[0-9]+ from [^\\n]*(?:chainContinued=[1-9]|spawnSuperseded=[1-9])",
+  "MISSIONMARK label=rff8-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
+  "MISSIONMARK label=rff8-before-ts-cycle10 ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
+
+  # ---- the probes: the baseline and all ten cycles measured after a collection ----
+  "memprobe label=rff8-base collect=true ",
+  "memprobe label=rff8-cycle10 collect=true ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "InitiateRewindToCareerStart refused",
+  "Career-start reset aborted",
+  "Career-start reset refused",
+  "Pending warp dropped: ",
+  "Pending warp aborted: ",
+  "uiaction rejected reason=warp-",
+  "memoryprobe read failed ",
+  "memoryprobe footprint failed ",
+]
+
+[runtime]
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

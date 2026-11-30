@@ -24,6 +24,11 @@ namespace Parsek.TestCommands
         /// <summary>The module's MODULE node of the part config; null when it has none.</summary>
         internal ConfigNode Config;
 
+        /// <summary>A <c>ModuleAnimateGeneric</c> whose clip was found on the part's model and
+        /// moves no transform between its two ends (it changes colours only, ReStock's surface
+        /// scanner screen): read from the prefab by the live builder, false when unknown.</summary>
+        internal bool ClipMovesNoTransform;
+
         internal bool Implements(string typeName)
             => string.Equals(Name, typeName, StringComparison.Ordinal)
                || (TypeChain != null && TypeChain.Contains(typeName));

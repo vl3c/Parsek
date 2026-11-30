@@ -72,24 +72,37 @@ namespace Parsek
         internal static int ApplyRcsFxRules(RcsGhostInfo info)
         {
             if (info?.fxRules == null || info.fxRules.Count == 0 || !(info.currentPower > 0f)) return 0;
-            float power = GhostEngineFxPower.RcsNozzlePower(
-                info.currentPower, info.recordedNozzles, info.activeNozzles);
+            // A recorded nozzle mask (RCS-PER-NOZZLE-RECORDING) writes only the lit nozzles' rules,
+            // each at the mean spread over the lit nozzles; one lit nozzle takes stock's curve.
+            int drawnMask = ResolveRcsDrawnNozzleMask(info);
+            int emitting = drawnMask < 0 ? info.activeNozzles : GhostEngineFxPower.CountRcsNozzles(drawnMask);
+            float power = drawnMask < 0
+                ? GhostEngineFxPower.RcsNozzlePower(info.currentPower, info.recordedNozzles, info.activeNozzles)
+                : GhostEngineFxPower.RcsLitNozzlePower(
+                    info.currentPower, info.recordedNozzles, info.activeNozzles, emitting);
             float emission = 0f;
+            int written = 0;
             for (int i = 0; i < info.fxRules.Count; i++)
             {
+                int nozzleIndex = drawnMask >= 0 && info.fxRuleNozzles != null && i < info.fxRuleNozzles.Count
+                    ? info.fxRuleNozzles[i]
+                    : -1;
+                if (!GhostEngineFxPower.IsRcsNozzleDrawn(drawnMask, nozzleIndex)) continue;
                 GhostEngineFxRule rule = info.fxRules[i];
                 emission = GhostEngineFxPower.RcsEmission(
-                    rule.curves.emission.Value(power), power, info.activeNozzles);
+                    rule.curves.emission.Value(power), power, emitting);
                 WriteModelEmitter(rule, emission, power);
+                written++;
             }
             ParsekLog.VerboseRateLimited("GhostVisual",
                 $"rcs-fx-power-{info.partPersistentId}-{info.moduleIndex}",
                 $"RCS FX power: pid={info.partPersistentId} midx={info.moduleIndex} " +
                 $"recorded={info.currentPower.ToString("F3", CultureInfo.InvariantCulture)} " +
                 $"nozzles={info.activeNozzles}/{info.recordedNozzles} " +
+                (drawnMask >= 0 ? $"lit={emitting} " : "") +
                 $"power={power.ToString("F3", CultureInfo.InvariantCulture)} " +
-                $"emission={emission.ToString("F3", CultureInfo.InvariantCulture)} models={info.fxRules.Count}", 10.0);
-            return info.fxRules.Count;
+                $"emission={emission.ToString("F3", CultureInfo.InvariantCulture)} models={written}", 10.0);
+            return written;
         }
 
         // Particle ECalls; NoInlining keeps them out of ApplyEngineFxRules, which a headless test

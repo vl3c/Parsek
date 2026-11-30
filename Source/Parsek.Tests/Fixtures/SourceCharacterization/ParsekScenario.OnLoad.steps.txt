@@ -123,6 +123,7 @@ call ParsekScenario.DeferredSeedAndRecalculate
 coroutine DeferredSeedAndRecalculate
 phase load-summary
 phase optimization
+call SwitchSegmentBuilder.RelinkOrphanSegments
 call CommittedListOptimizer.RunOptimizationPass
 phase crew-auto-unreserve
 phase pending-outside-flight
