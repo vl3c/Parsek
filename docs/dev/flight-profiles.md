@@ -1859,7 +1859,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RFF-3-c1-rewind-to-launch | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
 | RFF-6-c1-stock-warp-forward | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
 | RFF-7-c1-save-load-mid-forward | operator | parsek-c1 | seam | Kerbin | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
-| RFF-8-c1-soak-ten-cycles | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | c1-career, operator-local host parsek-c1 |
+| RFF-8-c1-soak-ten-cycles | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | FLOWN 2026-11-30 |
 
 ### RFK (2)
 
