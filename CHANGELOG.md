@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
+  the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
