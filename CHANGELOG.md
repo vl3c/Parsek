@@ -25,6 +25,8 @@ Not released yet.
 
 - **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
+- **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
+  empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston

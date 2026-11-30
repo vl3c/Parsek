@@ -2540,7 +2540,54 @@ exists does the hold remove the pod, and `RescueOrphanedCrew` then frees him (Un
 When the accept is after the load the rebuild never regenerates the pod (`CommittedResolution`).
 
 A lane would be the full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5, or a rewind
-lane over the RSQ fixtures.
+lane over the RSQ fixtures. The pod half is REWOUND-RESCUE-POD-STAYS-LIVE (below).
+
+## ~~REWOUND-RESCUE-POD-STAYS-LIVE~~: after a rewind past a committed rescue, the stranded pod stays a live vessel with the kerbal aboard, and the rescue contract can be completed again early [FILED 2026-11-30 by code reading (owner ruling 2026-11-30, second opinion B1 / B2); FIXED 2026-11-30, branch `claude/85awjp-rescue-pod-claim` (1.0.4), stacked on `claude/85awjp-rescue-roster`; xUnit `RescuePodClaimTests`; not flown; medium (a second rescue of a kerbal the timeline already rescued: double reward, then a duplicate kerbal fight at the end spawn)]
+
+Owner ruling (Vlad, 2026-11-30): "if I interact with a mission vessel or kerbal, then mission gets
+committed, then I rewind - the mission vessel and kerbal are ghosts, because they're fate is sealed on
+the timeline". Q3: rescue and part-recovery contracts with a committed completion cannot be completed
+earlier after a rewind; other contracts still can. Q4: the stranded pod after the ghost rescue becomes
+a real empty derelict at its recording's tip.
+
+What was wrong (code reading, REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER above): a crew pickup is not a
+claim on the vessel the kerbal leaves. Only Dock / Board branch points name a target, the switched-to pod
+is root lineage to the chain walker and crew events are non-structural, so the plain rewind's hold pass
+kept the pod live with the kerbal aboard (B2: it removes the pod only when a committed recording of the
+pod's own launch flies it, which the usual switch-and-EVA rescue does not record). The player could fly
+the rescue again and stock would complete the contract a second time.
+
+Fix:
+- Pickup claim: `ReFlyInvokeHold.CollectRescuePickupClaims` turns every committed `KerbalRescue` row
+  after the rewind UT, tagged to a recording the rewind world replays (not superseded), into a change
+  claim on each surviving vessel carrying that kerbal (positive identity: the survivor's own launch
+  guid). `ParsekScenario.ApplyRewindVesselHolds` (plain rewind and Discard Re-fly) adds those claims;
+  `Classify` holds the pod with evidence `rescue` and first claim UT = the boarding row. Its crew is
+  freed by the existing `RescueOrphanedCrew`; the hold ghost draws until the pickup.
+- Release: `ParsekScenario.ReleaseDueRescuePods` (each Update, skipped while a rewind UT adjustment is
+  pending or the flight scene is not ready) releases a due `rescue` hold (`RewindVesselHold.IsRescuePodDue`: clock
+  at the pickup, snapshot kept, no committed recording flies the pod): the flight drops the hold ghost
+  and the ghoster entry (`ParsekFlight.ReleaseRescuePodHold`), the snapshot respawns with identity kept
+  and the rescued kerbals left out (`VesselSpawner.RespawnVessel(preserveIdentity: true)`), and the hold
+  is removed either way (`RewindVesselHold.Remove`).
+- Early completion (Q3): `ContractEarlyFailPatch` also refuses `SetState(Completed)` of an Active
+  `RecoverAsset` contract while the committed-future index holds a later completion of it
+  (`DecideRecoveryCompletion`; a completion whose recording a live Re-Fly replaces does not block).
+  Other contract types still complete early.
+- Persistence: the hold is an ordinary `REWIND_VESSEL_HOLDS` entry with a new `evidence = rescue` value
+  (additive, no format bump), so the existing load-policy row and in-session carry cover it.
+
+Lines: `rescueClaims= rescueRowsSkipped=` on the hold summary, `Rescue pod released as its empty derelict:
+'<name>' pid= spawnedPid= pickupUT= nowUT= crewLeftOut= recording=`, `Rescue pod release failed`,
+`Rescue pod release pass: due= released= failed= nowUT=`, `Rewind vessel hold dropped: pid= remaining=
+reason=`, `refusing early completion of recovery contract`.
+
+Not covered (open gaps): the Re-Fly invoke hold (`HoldResurrectedVesselsWithCommittedFuture`) does not
+read the pickup claim, so a Re-Fly started before a later mission's rescue leaves that pod live; a flight
+load outside a rewind and the GC-2 Recover / Delete gate still use the chain walker, which does not count
+a crew pickup (second opinion B1, the one-predicate recommendation). A part-recovery contract's part
+vessel is held only when its committed recording flies it (no pickup row exists for a part). Lane: the
+full rescue rendezvous of TEST-GAPS-BATCH4-CAREER item 5 followed by a Rewind-to-Launch.
 
 ## TEST-GAPS-BATCH3-FLIGHTS-2026-11-21: the batch 3 re-flights, every owed lane green, 14 report-only save blocks armed [FILED 2026-11-21, branch `test-gaps-batch3`; one seam fix (C#, automation-only `PartAction`); OPEN: nothing; the operator / nightly promotion calls of the new lanes are the ordinary ones]
 

@@ -84,10 +84,19 @@ namespace Parsek
                 trees, rewindUT,
                 id => supersededClaimants.ContainsKey(id) || !recordingReplays(id),
                 out claimsSkipped);
+            // A committed rescue takes its kerbal out of the vessel he was stranded in: that
+            // vessel is held until the pickup and released empty after it (RewindVesselHold.ReleaseDueRescuePods).
+            var els = EffectiveState.ComputeELS();
+            int rescueRowsSkipped;
+            List<ReFlyInvokeHold.ChangeClaim> rescueClaims = ReFlyInvokeHold.CollectRescuePickupClaims(
+                CollectCrewedSurvivors(protoVessels, survivors), els, rewindUT,
+                id => !supersededClaimants.ContainsKey(id) && recordingReplays(id),
+                out rescueRowsSkipped);
+            changeClaims.AddRange(rescueClaims);
             int matchedWithoutFuture;
             int fliesNotReplayed;
             List<ReFlyHoldEntry> futureEntries = ReFlyInvokeHold.Classify(
-                survivors, null, EffectiveState.ComputeERS(), EffectiveState.ComputeELS(),
+                survivors, null, EffectiveState.ComputeERS(), els,
                 changeClaims, rewindUT, rec => RewindSpawnScope.WillReplayAfterRewind(rec, rewindUT),
                 out matchedWithoutFuture, out fliesNotReplayed);
 
@@ -141,11 +150,89 @@ namespace Parsek
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
                 "Rewind vessel hold: survivors={0} held={1} chainHolds={2} futureHolds={3} notInWorld={4} " +
                 "matchedWithoutFuture={5} changeClaims={6} claimsSkipped={7} spawnClaimsReleased={8} " +
-                "chainsNotReplayed={9} fliesNotReplayed={10} cutoffUT={11:F1} source={12}",
+                "chainsNotReplayed={9} fliesNotReplayed={10} rescueClaims={11} rescueRowsSkipped={12} " +
+                "cutoffUT={13:F1} source={14}",
                 survivors.Count, held.Count, chainEntries.Count, futureEntries.Count, notInWorld,
                 matchedWithoutFuture, changeClaims.Count, claimsSkipped, claimsReleased,
-                chainsNotReplayed, fliesNotReplayed, rewindUT, source));
+                chainsNotReplayed, fliesNotReplayed, rescueClaims.Count, rescueRowsSkipped,
+                rewindUT, source));
             return held.Count;
+        }
+
+        /// <summary>
+        /// The survivors of <paramref name="protoVessels"/> (the identities
+        /// <see cref="CollectSurvivingVesselIdentities"/> read) with the kerbals aboard each.
+        /// A ghost map ProtoVessel carries no crew, so it never claims a kerbal.
+        /// </summary>
+        private static List<ReFlyInvokeHold.CrewedSurvivor> CollectCrewedSurvivors(
+            List<ProtoVessel> protoVessels, IReadOnlyList<(uint pid, string guid)> survivors)
+        {
+            var result = new List<ReFlyInvokeHold.CrewedSurvivor>();
+            if (protoVessels == null || survivors == null) return result;
+            var crewByPid = new Dictionary<uint, List<string>>();
+            for (int i = 0; i < protoVessels.Count; i++)
+            {
+                ProtoVessel pv = protoVessels[i];
+                if (pv == null || pv.persistentId == 0u || crewByPid.ContainsKey(pv.persistentId)) continue;
+                var names = new List<string>();
+                List<ProtoCrewMember> crew = null;
+                try { crew = pv.GetVesselCrew(); }
+                catch (Exception) { crew = null; }
+                if (crew != null)
+                    for (int c = 0; c < crew.Count; c++)
+                        if (crew[c] != null && !string.IsNullOrEmpty(crew[c].name))
+                            names.Add(crew[c].name);
+                crewByPid[pv.persistentId] = names;
+            }
+            for (int i = 0; i < survivors.Count; i++)
+            {
+                List<string> names;
+                if (survivors[i].pid != 0u && crewByPid.TryGetValue(survivors[i].pid, out names) && names.Count > 0)
+                    result.Add(new ReFlyInvokeHold.CrewedSurvivor(survivors[i].pid, survivors[i].guid, names));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Brings back every rescue pod whose pickup the clock has reached as the empty
+        /// derelict the committed timeline left (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>), in every scene
+        /// this scenario runs in. Waits while a rewind's UT adjustment is pending (the clock is
+        /// not yet the landing world's), before the game's vessel list exists, and in FLIGHT
+        /// until the flight globals are ready. Cheap when nothing is due.
+        /// </summary>
+        private static void ReleaseDueRescuePods(double currentUT)
+        {
+            if (!RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, currentUT)) return;
+            if (RecordingStore.RewindUTAdjustmentPending) return;
+            if (HighLogic.CurrentGame?.flightState?.protoVessels == null) return;
+            if (HighLogic.LoadedSceneIsFlight && !ReadFlightGlobalsReadyCore()) return;
+            try
+            {
+                var rescued = new HashSet<string>(StringComparer.Ordinal);
+                var els = EffectiveState.ComputeELS();
+                if (els != null)
+                    for (int i = 0; i < els.Count; i++)
+                        if (els[i] != null && els[i].Type == GameActionType.KerbalRescue
+                            && !string.IsNullOrEmpty(els[i].KerbalName))
+                            rescued.Add(els[i].KerbalName);
+                RewindVesselHold.ReleaseDueRescuePods(
+                    currentUT,
+                    rescued.Contains,
+                    pid => ParsekFlight.Instance?.ReleaseRescuePodHold(pid, currentUT),
+                    (hold, leftOut) => VesselSpawner.RespawnVessel(
+                        hold.Snapshot, leftOut, preserveIdentity: true));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewindVesselHold.Tag,
+                    $"Rescue pod release threw {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ReadFlightGlobalsReadyCore()
+        {
+            return FlightGlobals.ready;
         }
 
         internal const string RewindHoldSourcePlainRewind = "plain-rewind";

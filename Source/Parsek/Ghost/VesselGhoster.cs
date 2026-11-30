@@ -1639,6 +1639,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Stops tracking a held vessel no chain owns (a rescue pod released as its derelict,
+        /// <see cref="RewindVesselHold.ReleaseDueRescuePods"/>), so the real vessel that comes back under the same pid
+        /// is not read as ghosted. Returns whether one was tracked.
+        /// </summary>
+        internal bool ReleaseHeldVessel(uint vesselPid)
+        {
+            return CleanupGhostedVessel(vesselPid);
+        }
+
+        /// <summary>
         /// Destroy ghost GO and remove tracking entry for a ghosted vessel.
         /// </summary>
         private bool CleanupGhostedVessel(uint originalPid)
