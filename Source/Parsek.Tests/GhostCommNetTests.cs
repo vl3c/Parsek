@@ -1048,7 +1048,7 @@ namespace Parsek.Tests
         // ---- the shared carrier filter (CommNet, map and watch read it) ----
 
         [Fact]
-        public void IsContinuationCarrierCandidate_DrawnAndNotTimelineInactive()
+        public void IsContinuationCarrierCandidate_NotTimelineInactive_VisibilityNotRead()
         {
             Recording rec = Rec("cand", 42, GuidA, 100, 200);
             Assert.True(GhostCommNetMath.IsContinuationCarrierCandidate(rec, null));
@@ -1059,14 +1059,16 @@ namespace Parsek.Tests
                 new Dictionary<string, TimelineInactiveReason> { { "cand", TimelineInactiveReason.RewindRetired } }));
             Assert.False(GhostCommNetMath.IsContinuationCarrierCandidate(rec,
                 new Dictionary<string, TimelineInactiveReason> { { "cand", TimelineInactiveReason.SupersededByRelation } }));
+            // The playback toggle is display-only: a hidden recording still carries its vessel.
             rec.PlaybackEnabled = false;
-            Assert.False(GhostCommNetMath.IsContinuationCarrierCandidate(rec, null));
+            Assert.True(GhostCommNetMath.IsContinuationCarrierCandidate(rec, null));
         }
 
-        // catches: a hidden later recording ending CommNet's hold (or being read as the
-        // vessel's carrier) although playback never draws it.
+        // catches: the display-only hide toggle cutting CommNet's continuation hold (CommNet
+        // relays a hidden ghost's vessel, lane CN-1), so hiding a later recording of the vessel
+        // would leave the earlier one dark past its end.
         [Fact]
-        public void TryResolveContinuationHold_HiddenCarrier_Skipped()
+        public void TryResolveContinuationHold_HiddenCarrier_StillCounts()
         {
             Recording tip = Rec("hTip", 42, GuidA, 100, 200);
             tip.TerminalSpawnSupersededByRecordingId = "hNext";
@@ -1077,23 +1079,23 @@ namespace Parsek.Tests
 
             Assert.True(GhostCommNetMath.TryResolveContinuationHold(
                 tip, committed, null, null, null, out double until, out string source));
-            Assert.Equal(800.0, until, 6);
+            Assert.Equal(400.0, until, 6);
             Assert.Equal("later-recording-of-vessel", source);
 
             next.PlaybackEnabled = false;
-            Assert.False(GhostCommNetMath.TryResolveContinuationHold(
+            committed.Remove(hidden);
+            Assert.True(GhostCommNetMath.TryResolveContinuationHold(
                 tip, committed, null, null, null, out until, out _));
-            Assert.True(double.IsNaN(until));
+            Assert.Equal(800.0, until, 6);
 
-            // A hidden carrier already running at the end no longer carries the vessel.
+            // A hidden carrier already running at the end still carries the vessel.
             Recording runningHidden = Rec("hRunning", 42, GuidA, 150, 300);
             runningHidden.PlaybackEnabled = false;
-            next.PlaybackEnabled = true;
             committed.Add(runningHidden);
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
                 tip, committed, null, null, out Recording carrier);
-            Assert.Equal(ContinuationTakeoverKind.HoldUntil, takeover.Kind);
-            Assert.Same(next, carrier);
+            Assert.Equal(ContinuationTakeoverKind.CarriedAtEnd, takeover.Kind);
+            Assert.Same(runningHidden, carrier);
         }
 
         // catches: a superseded or rewind-retired later recording ending CommNet's hold.
@@ -1127,7 +1129,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ApplyContinuationHold_InactiveOrHiddenSuperseder_NoHold()
+        public void ApplyContinuationHold_InactiveSuperseder_NoHold_HiddenSuperseder_Holds()
         {
             Recording tip = Rec("aTip", 42, GuidA, 100, 200);
             tip.TerminalSpawnSupersededByRecordingId = "aNext";
@@ -1140,13 +1142,8 @@ namespace Parsek.Tests
                 new Dictionary<string, TimelineInactiveReason> { { "aNext", TimelineInactiveReason.RewindRetired } });
             Assert.False(input.HasContinuationHold);
 
+            // Hidden (display-only): the hold still runs to the superseder's start.
             next.PlaybackEnabled = false;
-            input = InWindowInput();
-            GhostCommNetMath.ApplyContinuationHold(ref input, tip, committed, null, false,
-                r => false, "TRACKSTATION", null, null);
-            Assert.False(input.HasContinuationHold);
-
-            next.PlaybackEnabled = true;
             input = InWindowInput();
             GhostCommNetMath.ApplyContinuationHold(ref input, tip, committed, null, false,
                 r => false, "TRACKSTATION", null, null);

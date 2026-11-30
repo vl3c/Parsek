@@ -189,11 +189,10 @@ namespace Parsek
         /// continuation, and when and with which recording does it take over? Scoped as map
         /// presence and CommNet scope it: only a tip whose terminal spawn a later recording
         /// superseded (<see cref="GhostCommNetMath.ContinuationOwnsTerminalSpawn"/>). The core
-        /// skips carriers that are hidden or timeline-inactive
-        /// (<see cref="GhostCommNetMath.IsContinuationCarrierCandidate"/>); the watch also hands
-        /// it only recordings in the Effective Recording Set (<see cref="IsCoastTakeoverCandidate"/>),
-        /// so a watch never waits on a hidden, superseded, rewind-retired, uncommitted or
-        /// Re-Fly-suppressed recording.
+        /// skips timeline-inactive carriers (<see cref="GhostCommNetMath.IsContinuationCarrierCandidate"/>);
+        /// the watch also hands it only recordings playback draws and that are in the Effective
+        /// Recording Set (<see cref="IsCoastTakeoverCandidate"/>), so a watch never waits on a
+        /// hidden, superseded, rewind-retired, uncommitted or Re-Fly-suppressed recording.
         /// </summary>
         private bool TryResolveCoastTakeover(Recording rec, IReadOnlyList<Recording> committed,
             out double takeoverUT, out int takeoverIndex, out string reason)
@@ -223,7 +222,7 @@ namespace Parsek
                 Recording other = committed[i];
                 if (other == null)
                     continue;
-                if (ReferenceEquals(other, rec) || effectiveIds.Contains(other.RecordingId ?? string.Empty))
+                if (ReferenceEquals(other, rec) || IsCoastTakeoverCandidate(other, effectiveIds, inactive))
                     coastCandidateScratch.Add(other);
                 if (!ReferenceEquals(other, rec) && IsPotentialCoastCarrier(rec, other)
                     && !IsCoastTakeoverCandidate(other, effectiveIds, inactive))
@@ -269,16 +268,17 @@ namespace Parsek
 
         /// <summary>
         /// A recording the watch may wait for: the core's carrier candidacy
-        /// (<see cref="GhostCommNetMath.IsContinuationCarrierCandidate"/>: drawn by playback,
-        /// <see cref="Recording.GhostVisible"/>, and not superseded or rewind-retired, absent
-        /// from <paramref name="timelineInactiveIds"/>) and, the watch's own extra rule, in the
+        /// (<see cref="GhostCommNetMath.IsContinuationCarrierCandidate"/>: not superseded or
+        /// rewind-retired, absent from <paramref name="timelineInactiveIds"/>) and the watch's own
+        /// two rules: drawn by playback (<see cref="Recording.GhostVisible"/>: the playback toggle
+        /// and the ghost-hide rule, display-only, so the core leaves them to the watch) and in the
         /// Effective Recording Set (<see cref="EffectiveState.ComputeERS"/>: also committed and
         /// not suppressed by an active Re-Fly session; <paramref name="effectiveIds"/> holds its ids).
         /// </summary>
         internal static bool IsCoastTakeoverCandidate(Recording rec, ICollection<string> effectiveIds,
             IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
         {
-            return rec != null && !string.IsNullOrEmpty(rec.RecordingId)
+            return rec != null && !string.IsNullOrEmpty(rec.RecordingId) && rec.GhostVisible
                 && effectiveIds != null && effectiveIds.Contains(rec.RecordingId)
                 && GhostCommNetMath.IsContinuationCarrierCandidate(rec, timelineInactiveIds);
         }

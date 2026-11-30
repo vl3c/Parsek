@@ -704,10 +704,12 @@ namespace Parsek.Tests
                 ResolveSource(p1, 155478, out string _));
         }
 
-        // catches: map presence giving the vessel to a later recording playback never draws
-        // (toggled off) or that a rewind retired, through the shared continuation core.
+        // catches: map presence giving the vessel to a later recording a rewind retired, and
+        // the display-only hide toggle changing who owns the vessel past the end, through the
+        // shared continuation core: a hidden successor still takes over at its start, a retired
+        // one leaves the map vessel with the earlier recording.
         [Fact]
-        public void SuccessorTookOver_HiddenOrRetiredSuccessor_KeepsTheMapVessel()
+        public void SuccessorTookOver_HiddenSuccessorTakesOver_RetiredKeepsTheMapVessel()
         {
             const string guid = "6f1b0c2e-0000-4000-8000-0000000000bb";
             var p1 = Orbiting("rec-h43", 59000, 60067.55);
@@ -726,8 +728,10 @@ namespace Parsek.Tests
 
             later.PlaybackEnabled = false;
             Assert.False(GhostMapPresence.TryDecideSuccessorTookOverPastEnd(
+                p1, 60500, RecordingStore.CommittedRecordings, out reason, out string _));
+            Assert.True(GhostMapPresence.TryDecideSuccessorTookOverPastEnd(
                 p1, 61000, RecordingStore.CommittedRecordings, out reason, out string _));
-            Assert.Null(reason);
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, reason);
 
             later.PlaybackEnabled = true;
             var scenario = new ParsekScenario();

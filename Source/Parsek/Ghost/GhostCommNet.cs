@@ -1029,18 +1029,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A recording that may carry another recording's vessel past that one's end: drawn by
-        /// playback (<see cref="Recording.GhostVisible"/>: its playback toggle on and no
-        /// ghost-hide rule) and not timeline-inactive (not superseded by a relation, not
-        /// rewind-retired: absent from <paramref name="timelineInactiveIds"/>, null when the
-        /// caller has no such rows). A hidden or retired recording is no proof the vessel
-        /// moved on, so CommNet's hold, map presence and the watch's coast all skip it.
+        /// A recording that may carry another recording's vessel past that one's end: not
+        /// timeline-inactive (not superseded by a relation, not rewind-retired: absent from
+        /// <paramref name="timelineInactiveIds"/>, null when the caller has no such rows). A
+        /// superseded or retired recording is not on the timeline, so CommNet's hold, map
+        /// presence and the watch's coast all skip it. Playback visibility is NOT read here:
+        /// the playback toggle and the ghost-hide rule are display-only, and CommNet relays a
+        /// hidden ghost's vessel as it does a drawn one (lane CN-1); only the watch, which must
+        /// draw the takeover, adds <see cref="Recording.GhostVisible"/> on its own side.
         /// </summary>
         internal static bool IsContinuationCarrierCandidate(
             Recording carrier,
             IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
         {
-            if (carrier == null || !carrier.GhostVisible)
+            if (carrier == null)
                 return false;
             return timelineInactiveIds == null
                 || string.IsNullOrEmpty(carrier.RecordingId)
