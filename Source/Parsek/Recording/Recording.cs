@@ -732,7 +732,15 @@ namespace Parsek
             if (OrbitSegments != null && OrbitSegments.Count > 0)
             {
                 double orbitStartUT = OrbitSegments[0].startUT;
+                // The segment that ends last, not [Count-1]: a rails span closed twice can sort
+                // its shorter copy last (todo ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN). Inline, so this
+                // plain data type references no resolver.
                 double orbitEndUT = OrbitSegments[OrbitSegments.Count - 1].endUT;
+                for (int i = OrbitSegments.Count - 2; i >= 0; i--)
+                {
+                    if (OrbitSegments[i].endUT > orbitEndUT)
+                        orbitEndUT = OrbitSegments[i].endUT;
+                }
                 if (!found || orbitStartUT < startUT)
                     startUT = orbitStartUT;
                 if (!found || orbitEndUT > endUT)

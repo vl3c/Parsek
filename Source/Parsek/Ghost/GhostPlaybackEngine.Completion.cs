@@ -487,7 +487,8 @@ namespace Parsek
             }
 
             if (traj.HasOrbitSegments)
-                positioner.PositionFromOrbit(index, traj, state, traj.OrbitSegments[traj.OrbitSegments.Count - 1].endUT);
+                positioner.PositionFromOrbit(index, traj, state,
+                    traj.OrbitSegments[RecordingEndpointResolver.LastEndingOrbitSegmentIndex(traj.OrbitSegments)].endUT);
         }
 
         /// <summary>
@@ -528,7 +529,7 @@ namespace Parsek
             if (traj?.Points != null && traj.Points.Count > 0)
                 return traj.Points[traj.Points.Count - 1].ut;
             if (traj != null && traj.HasOrbitSegments)
-                return traj.OrbitSegments[traj.OrbitSegments.Count - 1].endUT;
+                return traj.OrbitSegments[RecordingEndpointResolver.LastEndingOrbitSegmentIndex(traj.OrbitSegments)].endUT;
             return traj?.EndUT ?? 0.0;
         }
 

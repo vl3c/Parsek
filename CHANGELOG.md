@@ -27,12 +27,22 @@ Not released yet.
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
 - **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
   empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
+- **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
+  with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
   XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
   (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
+- **A ghost that kept flying after its last time warp ends where the vessel ended,** not back at
+  the end of the warp. (FLIGHT-END-SEGMENT-BEFORE-POINTS)
+- **Flying a vessel on from the Tracking Station no longer rewrites how its earlier flight ended**
+  (its orbit and saved craft). (TERMINAL-ORBIT-RESTAMPED-BY-LATER-RECORDING)
+- **A map ghost no longer stops partway along its orbit** when the flight was saved during time
+  warp. (ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN)
+- **Ghost CommNet no longer relays from a vessel left on an escape path** until a later flight of
+  it starts; nothing else showed it there. (ESCAPE-END-COMMNET-ONLY)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston

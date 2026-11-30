@@ -685,10 +685,59 @@ namespace Parsek
             if (currentTrackSection.referenceFrame != ReferenceFrame.OrbitalCheckpoint) return;
             if (currentTrackSection.checkpoints == null) return;
 
-            currentTrackSection.checkpoints.Add(segment);
+            // A save mid-rails closes the open checkpoint section and opens a new one
+            // (CheckpointOpenTrackSectionForSerialization) while the rails segment stays
+            // open with its original start. The section keeps only its own span of it; the
+            // span before belongs to the earlier section, which the checkpoint bridge fills
+            // from the flat list (todo ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN).
+            CheckpointSegmentClip clip = ClipCheckpointSegmentToSectionStart(
+                segment, currentTrackSection.startUT, out OrbitSegment sectionSegment);
+            if (clip == CheckpointSegmentClip.EndsBeforeSection)
+            {
+                ParsekLog.Verbose("Recorder",
+                    "Orbit segment not added to TrackSection checkpoints: it ends at the section start " +
+                    $"(segment UT={segment.startUT.ToString("F2", CultureInfo.InvariantCulture)}-" +
+                    $"{segment.endUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"sectionStartUT={currentTrackSection.startUT.ToString("F2", CultureInfo.InvariantCulture)})");
+                return;
+            }
+
+            currentTrackSection.checkpoints.Add(sectionSegment);
             ParsekLog.Verbose("Recorder",
-                $"Orbit segment added to TrackSection checkpoints: body={segment.bodyName} " +
-                $"UT={segment.startUT.ToString("F2", CultureInfo.InvariantCulture)}-{segment.endUT.ToString("F2", CultureInfo.InvariantCulture)}");
+                $"Orbit segment added to TrackSection checkpoints: body={sectionSegment.bodyName} " +
+                $"UT={sectionSegment.startUT.ToString("F2", CultureInfo.InvariantCulture)}-{sectionSegment.endUT.ToString("F2", CultureInfo.InvariantCulture)}" +
+                (clip == CheckpointSegmentClip.ClippedToSectionStart
+                    ? $" (clipped from startUT={segment.startUT.ToString("F2", CultureInfo.InvariantCulture)} to the section start)"
+                    : ""));
+        }
+
+        /// <summary>How a closed rails segment fits the checkpoint section it is added to.</summary>
+        internal enum CheckpointSegmentClip
+        {
+            Unchanged,
+            ClippedToSectionStart,
+            EndsBeforeSection,
+        }
+
+        /// <summary>
+        /// Pure: the part of a closed rails segment that belongs to a checkpoint section
+        /// opened at <paramref name="sectionStartUT"/>. A segment that starts before the
+        /// section (the section was reopened mid-rails) keeps only the span from the section
+        /// start; one that ends at or before it has nothing in the section. The orbital
+        /// elements are unchanged: startUT is only the span bound.
+        /// </summary>
+        internal static CheckpointSegmentClip ClipCheckpointSegmentToSectionStart(
+            OrbitSegment segment, double sectionStartUT, out OrbitSegment sectionSegment)
+        {
+            const double tol = 1e-6;
+            sectionSegment = segment;
+            if (double.IsNaN(sectionStartUT) || double.IsInfinity(sectionStartUT)
+                || segment.startUT >= sectionStartUT - tol)
+                return CheckpointSegmentClip.Unchanged;
+            if (segment.endUT <= sectionStartUT + tol)
+                return CheckpointSegmentClip.EndsBeforeSection;
+            sectionSegment.startUT = sectionStartUT;
+            return CheckpointSegmentClip.ClippedToSectionStart;
         }
 
         /// <summary>
