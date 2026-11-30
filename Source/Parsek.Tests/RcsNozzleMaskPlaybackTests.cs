@@ -104,14 +104,16 @@ namespace Parsek.Tests
             => Assert.Equal((double)expected, GhostEngineFxPower.RcsLitNozzlePower(recorded, nozzles, active, lit), 4);
 
         [Theory]
-        [InlineData("RCSthruster", 4, "RCSthruster", 4, true)]
-        [InlineData("RCSthruster", 3, "RCSthruster", 4, false)]   // the walk found another count
-        [InlineData("fxPoint", 4, "RCSthruster", 4, false)]       // FX on another transform
-        [InlineData("RCSthruster", 1, "RCSthruster", 1, false)]   // one nozzle: no mask
-        [InlineData("RCSthruster", 25, "RCSthruster", 25, false)] // past 24: no mask
-        [InlineData(null, 4, "RCSthruster", 4, false)]
-        public void FxNozzleMapped(string fxName, int mapped, string thrusterName, int recorded, bool expected)
-            => Assert.Equal(expected, GhostEngineFxPower.IsRcsFxNozzleMapped(fxName, mapped, thrusterName, recorded));
+        [InlineData(0, 0, 4, true)]
+        [InlineData(3, 3, 4, true)]
+        [InlineData(3, 3, 9, true)]    // RCSBlock.v2: 4 RCSjet puffs over 9 RCSthruster nozzles
+        [InlineData(2, 3, 4, false)]   // the walk order is not stock's emitter order
+        [InlineData(0, -1, 4, false)]  // a transform outside the part model: stock never lights it
+        [InlineData(4, 4, 4, false)]   // more puffs than nozzles
+        [InlineData(0, 0, 1, false)]   // one nozzle: no mask
+        [InlineData(0, 0, 25, false)]  // past 24: no mask
+        public void FxNozzleMapped(int walkIndex, int modelIndex, int recorded, bool expected)
+            => Assert.Equal(expected, GhostEngineFxPower.IsRcsFxNozzleMapped(walkIndex, modelIndex, recorded));
 
         [Theory]
         [InlineData(-1, true, 0xF, -1)]   // unknown

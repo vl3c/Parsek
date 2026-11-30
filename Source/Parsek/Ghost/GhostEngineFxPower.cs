@@ -297,20 +297,19 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a module's FX definition maps one to one onto the recorded nozzles: its FX
-        /// transform is the module's <paramref name="thrusterTransformName"/> and the FX walk finds
-        /// <paramref name="mappedTransforms"/> equal to stock's <paramref name="recordedNozzles"/>.
-        /// A module with any definition that does not keeps every nozzle at the mean.
+        /// Whether one RCS FX transform plays a known nozzle. Stock lights nozzle i's puff on
+        /// emitter i of the EFFECTS node, over <c>FindModelTransforms(fxTransformName)</c>
+        /// (<c>ModuleRCSFX.UpdatePowerFX</c> -> <c>Part.Effect(name, power, i)</c> ->
+        /// <c>ModelMultiParticleFX.OnEvent(power, i)</c>, decompiled), whatever that transform is
+        /// called (RCSBlock.v2's puffs sit on <c>RCSjet</c>, its thrusters on <c>RCSthruster</c>).
+        /// So the ghost's FX walk index <paramref name="walkIndex"/> is the nozzle when it is the
+        /// transform's index under the model (<paramref name="modelIndex"/>) and stock has a nozzle
+        /// of that index; <paramref name="recordedNozzles"/> must be a recordable mask size.
         /// </summary>
-        internal static bool IsRcsFxNozzleMapped(
-            string fxTransformName, int mappedTransforms, string thrusterTransformName, int recordedNozzles)
+        internal static bool IsRcsFxNozzleMapped(int walkIndex, int modelIndex, int recordedNozzles)
         {
-            if (string.IsNullOrEmpty(fxTransformName) || string.IsNullOrEmpty(thrusterTransformName))
-                return false;
-            if (!string.Equals(fxTransformName, thrusterTransformName, StringComparison.Ordinal))
-                return false;
-            return recordedNozzles >= 2 && recordedNozzles <= RcsNozzleMask.MaxNozzles
-                && mappedTransforms == recordedNozzles;
+            if (recordedNozzles < 2 || recordedNozzles > RcsNozzleMask.MaxNozzles) return false;
+            return walkIndex >= 0 && walkIndex == modelIndex && walkIndex < recordedNozzles;
         }
 
         /// <summary>

@@ -231,8 +231,8 @@ namespace Parsek
                 info.emissionCurve = emissionCurve;
                 info.speedCurve = speedCurve;
                 CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
-                // The recorded nozzle mask is usable only when every FX definition maps one to
-                // one onto stock's thruster list (no mixing of mapped and unmapped puffs in a block).
+                // The recorded nozzle mask is usable only when every FX transform of every definition
+                // is a stock nozzle's emitter (no mixing of mapped and unmapped puffs in a block).
                 bool maskUsable = true;
                 int mappedDefinitions = 0;
 
@@ -250,9 +250,18 @@ namespace Parsek
                     if (fxTransforms.Count > 0)
                     {
                         mappedDefinitions++;
-                        if (!GhostEngineFxPower.IsRcsFxNozzleMapped(
-                                transformName, fxTransforms.Count, rcs.thrusterTransformName, info.recordedNozzles))
-                            maskUsable = false;
+                        Transform[] modelFxTransforms = prefab.FindModelTransforms(transformName);
+                        for (int t = 0; t < fxTransforms.Count; t++)
+                        {
+                            int modelIndex = modelFxTransforms != null
+                                ? System.Array.IndexOf(modelFxTransforms, fxTransforms[t])
+                                : -1;
+                            if (!GhostEngineFxPower.IsRcsFxNozzleMapped(t, modelIndex, info.recordedNozzles))
+                            {
+                                maskUsable = false;
+                                break;
+                            }
+                        }
                     }
                     // #242c: exclude transforms under disabled variant GameObjects
                     if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0)

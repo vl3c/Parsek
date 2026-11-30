@@ -133,9 +133,11 @@ direction measure (a tool issue, reported to the part parity session).
    physics frame only while new nozzles keep joining, bounded by N additions per drop cycle;
    steady state is one write per input change. Tracking runs during the 8-frame start
    debounce, so the first mask is the OR of those frames.
-2. Per-module `maskUsable` at ghost build: the mask is used only when the FX transform name
-   equals `ModuleRCS.thrusterTransformName` and the mapped thruster count equals
-   `recordedNozzles`; otherwise the whole module ignores the mask (today's behaviour). No
+2. Per-module `maskUsable` at ghost build: the mask is used only when every FX transform is a
+   stock nozzle's emitter: its index under the model (`FindModelTransforms(fxTransformName)`,
+   stock's emitter order) equals the ghost walk's and is below `recordedNozzles` (amended after
+   the first flight: requiring the thruster's name refused RCSBlock.v2 and every ReStock block,
+   whose puffs sit on `RCSjet`); otherwise the whole module ignores the mask (today's behaviour). No
    per-system "unmapped stays lit" mixing inside one block.
 3. `lit` = popcount(mask AND mapped nozzles); 0 means unknown (all nozzles, old power). Never
    write a zero mask; a seed takes the mask from the tracked window, not a quiet frame's

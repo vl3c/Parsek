@@ -2049,8 +2049,9 @@ Owner rulings, 2026-11-22:
   by that gap (E.2), and the difference is shown apart (E.7).
   Update 2026-11-30 (owner go, todo RCS-PER-NOZZLE-RECORDING): recordings made from 1.0.4 on carry
   which nozzles fired (part event `RCSNozzles`, a lit-nozzle mask per module of 2 to 24 nozzles),
-  and a ghost whose FX map one to one onto the module's thrusters draws only those nozzles, each
-  at the recorded mean spread over them. Older recordings, and a module whose FX do not map, keep
+  and a ghost draws only those nozzles, each at the recorded mean spread over them, when every FX
+  transform is a stock nozzle's emitter (FX transform i under the model plays nozzle i, whatever
+  it is called: RCSBlock.v2's `RCSjet` puffs over its `RCSthruster` nozzles). Older recordings, and a module whose FX do not map, keep
   the all-nozzle look. The rig's reported-only RCS measures can become judged; that switch is left
   to the part parity work.
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
