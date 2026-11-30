@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
+  XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
