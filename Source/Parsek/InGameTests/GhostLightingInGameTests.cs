@@ -18,11 +18,13 @@ namespace Parsek.InGameTests
     /// mods (PlanetShine) add their own lights and ambient on top, so the check reads the
     /// scene as it is, whatever is installed.
     ///
-    /// <para>The test warps a landed active vessel through the day itself (1000x, about 10 s
-    /// of real time per quarter day), so it runs last in a batch. Lane
-    /// <c>LGT-1-ghost-lighting-night</c> pins this category's tally.</para>
+    /// <para>The test warps the active vessel itself until the sun is where each phase needs
+    /// it: a landed vessel at 1000x through the day (about 10 s of real time per quarter
+    /// day), an orbiting one at the fastest rate its altitude allows into the planet's
+    /// shadow. It runs last in a batch. Lanes <c>LGT-1-ghost-lighting-night</c> (pad) and
+    /// <c>LGT-2-ghost-lighting-orbit-shadow</c> (orbit) pin this category's tally.</para>
     /// </summary>
-    public class GhostLightingInGameTests
+    public partial class GhostLightingInGameTests
     {
         internal const string Tag = "GhostLighting";
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
@@ -34,22 +36,30 @@ namespace Parsek.InGameTests
         {
             internal string Phase;
             internal double SunDot;
+            internal double NightDot;
+            internal double Altitude;
             internal bool Measured;
             internal double RealLuma;
             internal double GhostLuma;
             internal int RealCovered;
             internal int GhostCovered;
             internal string Error;
+            internal bool ScreenMeasured;
+            internal double ScreenReal;
+            internal double ScreenGhost;
+            internal int ScreenCovered;
+            internal string ScreenError;
         }
 
         [InGameTest(Category = "GhostLighting", Scene = GameScenes.FLIGHT, RunLast = true,
-            Description = "A ghost of the landed active vessel is as bright as the vessel in daylight and as dark at night")]
+            Description = "A ghost of the landed or orbiting active vessel is as bright as the vessel in sunlight and as dark in the planet's shadow")]
         public IEnumerator GhostMatchesRealVesselLightingInDaylightAndPlanetShadow()
         {
             Vessel v = FlightGlobals.ActiveVessel;
-            if (v == null || !v.loaded || !(v.Landed || v.situation == Vessel.Situations.PRELAUNCH))
+            if (v == null || !v.loaded || !IsSupportedHost(v))
             {
-                InGameAssert.Skip("Needs a loaded landed active vessel (the lane flies the b1-pad-craft pad host).");
+                InGameAssert.Skip("Needs a loaded active vessel that is landed or in a stable orbit above the atmosphere "
+                    + "(lanes LGT-1 on the b1-pad-craft pad host, LGT-2 on the gs2-orbital-stack orbit).");
                 yield break;
             }
 
@@ -72,7 +82,10 @@ namespace Parsek.InGameTests
                 foreach (string phase in new[] { "day", "night" })
                 {
                     bool wantDay = phase == "day";
-                    IEnumerator warp = WarpUntil(v, wantDay);
+                    // The shadow line is read once at 1x and the warp stops a little past it, so
+                    // the drift of an eccentric orbit cannot leave the measurement on the line.
+                    double nightDot = NightDot(v);
+                    IEnumerator warp = WarpUntil(v, wantDay, nightDot - WarpPastShadowLine);
                     while (warp.MoveNext()) yield return warp.Current;
                     // Let the vessel unpack and Sun.LateUpdate settle at 1x.
                     for (int i = 0; i < 30; i++) yield return null;
@@ -82,6 +95,9 @@ namespace Parsek.InGameTests
                         yield break;
                     }
                     PhaseResult r = Measure(v, root, phase);
+                    r.NightDot = nightDot;
+                    IEnumerator screen = MeasureScreen(v, root, r);
+                    while (screen.MoveNext()) yield return screen.Current;
                     results.Add(r);
                 }
             }
@@ -94,9 +110,9 @@ namespace Parsek.InGameTests
             var failures = new List<string>();
             foreach (PhaseResult r in results)
             {
-                bool dayOk = r.Phase == "day" ? GhostLightingMath.IsDay(r.SunDot) : GhostLightingMath.IsNight(r.SunDot);
+                bool dayOk = r.Phase == "day" ? GhostLightingMath.IsDay(r.SunDot) : GhostLightingMath.IsNight(r.SunDot, r.NightDot);
                 bool match = r.Measured && GhostLightingMath.Matches(r.RealLuma, r.GhostLuma);
-                ParsekLog.Info(Tag, $"verdict phase={r.Phase} sunDot={r.SunDot.ToString("F3", Ic)} " +
+                ParsekLog.Info(Tag, $"verdict phase={r.Phase} sunDot={r.SunDot.ToString("F3", Ic)} nightDot={r.NightDot.ToString("F3", Ic)} altitude={r.Altitude.ToString("F0", Ic)} " +
                     $"real={r.RealLuma.ToString("F1", Ic)} ghost={r.GhostLuma.ToString("F1", Ic)} " +
                     $"realPx={r.RealCovered.ToString(Ic)} ghostPx={r.GhostCovered.ToString(Ic)} " +
                     $"phaseReached={dayOk} result={(match ? "match" : "mismatch")}" +
@@ -105,6 +121,15 @@ namespace Parsek.InGameTests
                 else if (!r.Measured) failures.Add(r.Phase + ": not measured (" + (r.Error ?? "?") + ")");
                 else if (!match) failures.Add(r.Phase + ": ghost luma " + r.GhostLuma.ToString("F1", Ic)
                     + " vs real " + r.RealLuma.ToString("F1", Ic));
+                bool screenMatch = r.ScreenMeasured && GhostLightingMath.Matches(r.ScreenReal, r.ScreenGhost);
+                ParsekLog.Info(Tag, $"screen verdict phase={r.Phase} real={r.ScreenReal.ToString("F1", Ic)} " +
+                    $"ghost={r.ScreenGhost.ToString("F1", Ic)} px={r.ScreenCovered.ToString(Ic)} " +
+                    $"result={(screenMatch ? "match" : "mismatch")}" + (r.ScreenError != null ? " error=" + r.ScreenError : ""));
+                if (dayOk && !r.ScreenMeasured)
+                    failures.Add(r.Phase + ": screen not measured (" + (r.ScreenError ?? "?") + ")");
+                else if (dayOk && !screenMatch)
+                    failures.Add(r.Phase + ": on screen the ghost luma " + r.ScreenGhost.ToString("F1", Ic)
+                        + " vs real " + r.ScreenReal.ToString("F1", Ic));
             }
             if (results.Count == 2 && results[0].Measured && results[1].Measured)
                 InGameAssert.IsTrue(results[1].RealLuma < results[0].RealLuma,
@@ -122,23 +147,55 @@ namespace Parsek.InGameTests
             return Vector3d.Dot(up, toSun);
         }
 
-        private static IEnumerator WarpUntil(Vessel v, bool day)
+        private static bool IsSupportedHost(Vessel v)
+        {
+            if (v.Landed || v.situation == Vessel.Situations.PRELAUNCH) return true;
+            if (v.situation != Vessel.Situations.ORBITING || v.orbit == null || v.mainBody == null) return false;
+            double floor = v.mainBody.atmosphere ? v.mainBody.atmosphereDepth : 10000.0;
+            return v.orbit.PeA > floor;
+        }
+
+        private static double NightDot(Vessel v)
+            => v.mainBody != null ? GhostLightingMath.NightDotFor(v.mainBody.Radius, v.altitude) : GhostLightingMath.NightDot;
+
+        /// <summary>The highest warp index up to <see cref="WarpRateIndex"/> the body allows at
+        /// the vessel's altitude (landed vessels may use any).</summary>
+        private static int WarpIndexFor(Vessel v)
+        {
+            if (v.Landed || v.situation == Vessel.Situations.PRELAUNCH) return WarpRateIndex;
+            float[] limits = v.mainBody != null ? v.mainBody.timeWarpAltitudeLimits : null;
+            if (limits == null) return 1;
+            int best = 0;
+            // At most 50x in orbit: a faster rate steps the orbit past the shadow between frames.
+            for (int i = 1; i <= Math.Min(WarpRateIndex, OrbitWarpRateIndexCap) && i < limits.Length; i++)
+                if (v.altitude > limits[i]) best = i;
+            return best;
+        }
+
+        private const int OrbitWarpRateIndexCap = 3;
+
+        private const double WarpPastShadowLine = 0.05;
+
+        private static IEnumerator WarpUntil(Vessel v, bool day, double nightDot)
         {
             double start = Planetarium.GetUniversalTime();
             double dot = SunDot(v);
-            if (day ? GhostLightingMath.IsDay(dot) : GhostLightingMath.IsNight(dot))
+            if (day ? GhostLightingMath.IsDay(dot) : GhostLightingMath.IsNight(dot, nightDot))
             {
                 ParsekLog.Info(Tag, $"warp skipped: already {(day ? "day" : "night")} sunDot={dot.ToString("F3", Ic)}");
                 yield break;
             }
+            int index = WarpIndexFor(v);
             TimeWarp.fetch.Mode = TimeWarp.Modes.HIGH;
-            TimeWarp.SetRate(WarpRateIndex, true);
+            TimeWarp.SetRate(index, true);
+            ParsekLog.Info(Tag, $"warp start index={index.ToString(Ic)} altitude={v.altitude.ToString("F0", Ic)} " +
+                $"situation={v.situation} nightDot={nightDot.ToString("F3", Ic)}");
             while (true)
             {
                 yield return null;
                 if (v == null) break;
                 dot = SunDot(v);
-                if (day ? GhostLightingMath.IsDay(dot) : GhostLightingMath.IsNight(dot)) break;
+                if (day ? GhostLightingMath.IsDay(dot) : GhostLightingMath.IsNight(dot, nightDot)) break;
                 if (Planetarium.GetUniversalTime() - start > MaxWarpGameSeconds) break;
             }
             TimeWarp.SetRate(0, true);
@@ -156,9 +213,36 @@ namespace Parsek.InGameTests
             {
                 if (r == null || !r.enabled || r.forceRenderingOff || !r.gameObject.activeInHierarchy) continue;
                 if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
+                if (!IsVesselSurface(r)) continue;
                 list.Add(r);
             }
             return list;
+        }
+
+        /// <summary>
+        /// The vessel's lit surface only: layer 0, a vessel-sized bound, and no FX material
+        /// (plume, depth mask, mod helper quads). Mods hang their own renderers under parts
+        /// (Deferred's forward-compatibility quad carries a 1e18 m bound), and those would
+        /// wreck the framing and say nothing about lighting.
+        /// </summary>
+        private static bool IsVesselSurface(Renderer r)
+        {
+            if (r.gameObject.layer != 0) return false;
+            float extent = r.bounds.extents.magnitude;
+            if (!(extent > 0.001f) || extent > 500f) return false;
+            Material[] mats = r.sharedMaterials;
+            if (mats == null || mats.Length == 0) return false;
+            foreach (Material m in mats)
+            {
+                string n = m != null && m.shader != null ? m.shader.name : null;
+                if (n == null) return false;
+                if (n.IndexOf("Particle", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("DepthMask", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Dummy", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Waterfall", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return false;
+            }
+            return true;
         }
 
         private static bool TryBounds(List<Renderer> rs, out Bounds b)
@@ -175,7 +259,7 @@ namespace Parsek.InGameTests
 
         private static PhaseResult Measure(Vessel v, GameObject ghostRoot, string phase)
         {
-            var result = new PhaseResult { Phase = phase, SunDot = SunDot(v) };
+            var result = new PhaseResult { Phase = phase, SunDot = SunDot(v), NightDot = NightDot(v), Altitude = v.altitude };
             var realRenderers = new List<Renderer>();
             foreach (Part p in v.parts)
                 if (p != null) realRenderers.AddRange(p.GetComponentsInChildren<Renderer>(false));
@@ -186,11 +270,12 @@ namespace Parsek.InGameTests
                 return result;
             }
 
-            // Hang the ghost straight above the vessel, same attitude, clear of its bounds.
+            // The ghost stands exactly on the vessel (same pose), and each is drawn alone: both
+            // then sit in the same reflection and light probes, the same PlanetShine and the
+            // same sun fade, so any difference is the ghost's own.
             Vector3 up = (v.transform.position - (Vector3)v.mainBody.position).normalized;
-            float radius = realBounds.extents.magnitude;
             ghostRoot.SetActive(true);
-            ghostRoot.transform.SetPositionAndRotation(v.transform.position + up * (2f * radius + 15f), v.transform.rotation);
+            ghostRoot.transform.SetPositionAndRotation(v.transform.position, v.transform.rotation);
             List<Renderer> ghostList = VisibleMeshRenderers(ghostRoot.GetComponentsInChildren<Renderer>(false));
             if (!TryBounds(ghostList, out Bounds ghostBounds))
             {
@@ -201,6 +286,7 @@ namespace Parsek.InGameTests
             LogSceneLighting(phase, v);
             LogRendererFacts(phase, "real", real);
             LogRendererFacts(phase, "ghost", ghostList);
+            LogShaderIdentity(phase, real, ghostList);
 
             int mask = 0;
             foreach (Renderer r in real) mask |= 1 << r.gameObject.layer;
@@ -213,10 +299,12 @@ namespace Parsek.InGameTests
             if (flat.sqrMagnitude < 1e-4f) flat = Vector3.ProjectOnPlane(v.transform.forward, up);
             Vector3 viewDir = (flat.normalized + up * 0.3f).normalized;
 
-            var all = new List<Renderer>(real);
-            all.AddRange(ghostList);
+            // Hide every renderer of the other side, not only its lit surface (a depth mask
+            // or a plume of one would cut into the other's render).
+            var all = new List<Renderer>(realRenderers);
+            all.AddRange(ghostRoot.GetComponentsInChildren<Renderer>(false));
             var saved = new Dictionary<Renderer, bool>();
-            foreach (Renderer r in all) saved[r] = r.forceRenderingOff;
+            foreach (Renderer r in all) if (r != null && !saved.ContainsKey(r)) saved[r] = r.forceRenderingOff;
 
             GameObject camGo = null;
             RenderTexture rt = null;
@@ -241,7 +329,7 @@ namespace Parsek.InGameTests
                 result.Measured =
                     RenderSide(cam, rt, readback, saved, real, realBounds, viewDir, up, phase, "real",
                         out result.RealLuma, out result.RealCovered)
-                    & RenderSide(cam, rt, readback, saved, ghostList, ghostBounds, viewDir, up, phase, "ghost",
+                    & RenderSide(cam, rt, readback, saved, ghostList, realBounds, viewDir, up, phase, "ghost",
                         out result.GhostLuma, out result.GhostCovered);
                 if (!result.Measured) result.Error = "too few covered pixels";
             }
@@ -365,6 +453,45 @@ namespace Parsek.InGameTests
                 if (a != null && Array.IndexOf(LightingMods, a.name) >= 0 && !found.Contains(a.name))
                     found.Add(a.name);
             return found.Count > 0 ? string.Join(",", found.ToArray()) : "none";
+        }
+
+        /// <summary>
+        /// Same-named shaders can be different objects: a mod that swaps shaders on the
+        /// materials that existed when it ran (Deferred) leaves later-built materials on the
+        /// original object of the same name. Reports, per shader name both sides use, whether
+        /// the two sides share the shader object.
+        /// </summary>
+        private static void LogShaderIdentity(string phase, List<Renderer> real, List<Renderer> ghost)
+        {
+            Dictionary<string, HashSet<int>> a = ShaderIds(real), b = ShaderIds(ghost);
+            var same = new List<string>();
+            var differ = new List<string>();
+            foreach (var kv in b)
+            {
+                if (!a.TryGetValue(kv.Key, out HashSet<int> ids)) continue;
+                if (kv.Value.SetEquals(ids)) same.Add(kv.Key);
+                else differ.Add(kv.Key + "(real=" + string.Join("/", ids.Select(i => i.ToString(Ic)).ToArray())
+                    + " ghost=" + string.Join("/", kv.Value.Select(i => i.ToString(Ic)).ToArray()) + ")");
+            }
+            ParsekLog.Info(Tag, $"shader identity phase={phase} sameObject={same.Count.ToString(Ic)} " +
+                $"differentObject={differ.Count.ToString(Ic)} differing=[{string.Join("; ", differ.ToArray())}]");
+        }
+
+        private static Dictionary<string, HashSet<int>> ShaderIds(List<Renderer> rs)
+        {
+            var d = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
+            foreach (Renderer r in rs)
+            {
+                Material[] mats = r.sharedMaterials;
+                if (mats == null) continue;
+                foreach (Material m in mats)
+                {
+                    if (m == null || m.shader == null) continue;
+                    if (!d.TryGetValue(m.shader.name, out HashSet<int> set)) d[m.shader.name] = set = new HashSet<int>();
+                    set.Add(m.shader.GetInstanceID());
+                }
+            }
+            return d;
         }
 
         private static void LogRendererFacts(string phase, string side, List<Renderer> rs)

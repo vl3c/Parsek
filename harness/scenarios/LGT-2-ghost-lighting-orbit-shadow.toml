@@ -1,0 +1,71 @@
+schema = 1
+id = "LGT-2-ghost-lighting-orbit-shadow"
+tier = "nightly"
+# =====================================================================================
+# LGT-2: A GHOST IN KERBIN'S SHADOW IS AS DARK AS THE REAL VESSEL THERE (todo
+# GHOST-LIT-IN-PLANET-SHADOW). Authored 2026-11-30; the orbital twin of LGT-1.
+#
+# The same in-game category GhostLighting, over the ORBITING `gs2-orbital-stack` host (Kerbal X
+# in a ~100 km circular Kerbin orbit): the ghost of the vessel is built from its own snapshot,
+# hung above it, and each is rendered alone with one camera under the scene's own lights and
+# ambient, once in sunlight and once after the cell warps (the fastest rate the altitude
+# allows, 50x at 100 km) until the vessel is past the stock sunlight fade behind Kerbin
+# (sun-dot under the 100 km horizon, -0.515, minus 0.15). This is the player's report: a
+# ghost watched in Kerbin's shadow. The mean luma of the ghost must match the real vessel's
+# in both phases, and the real vessel must be darker in the shadow. Pictures:
+# Screenshots/ghostlight-<day|night>-<real|ghost>.png.
+#
+# Fast-lane checklist: 1 the parked orbit of gs2-orbital-stack, no flight; 2 the warp runs
+# inside the test; 3 no dwell beyond 30 frames per phase; 4-5 no burn, no coast beyond the
+# warp; 6 the test fails on its own; 7 counts pinned exactly (one cell); 8 nightly;
+# 9 flight_efficiency.py after the first green flight.
+# =====================================================================================
+description = "Ghost lighting in orbit: a ghost of Kerbal X matches the real vessel's brightness in sunlight and in Kerbin's shadow."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "ghost-visual", "lighting", "screenshots", "orbit"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gs2-orbital-stack"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "RunTests",   args = { category = "GhostLighting" },               expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GhostLighting scene=FLIGHT",
+  "PASSED: GhostLightingInGameTests\\.GhostMatchesRealVesselLightingInDaylightAndPlanetShadow \\(",
+  "\\[GhostLighting\\] verdict phase=day .* phaseReached=True result=match",
+  "\\[GhostLighting\\] verdict phase=night .* phaseReached=True result=match",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "FAILED: GhostLightingInGameTests\\.",
+  "SKIPPED: GhostLightingInGameTests\\.",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

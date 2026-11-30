@@ -70,5 +70,47 @@ namespace Parsek.Tests
             Assert.False(GhostLightingMath.IsNight(-0.1));
             Assert.False(GhostLightingMath.Matches(double.NaN, 1.0));
         }
+
+        [Fact]
+        public void TryMeasureMasked_ReadsTheImageOnlyInsideTheMask()
+        {
+            byte[] black = new byte[200 * 4], white = new byte[200 * 4], image = new byte[200 * 4];
+            for (int p = 0; p < 200; p++)
+            {
+                int o = p * 4;
+                bool obj = p < 100;
+                black[o] = black[o + 1] = black[o + 2] = obj ? (byte)50 : (byte)0;
+                white[o] = white[o + 1] = white[o + 2] = obj ? (byte)50 : (byte)255;
+                byte v = obj ? (byte)90 : (byte)240;   // the screen: object at 90, bright sky elsewhere
+                image[o] = image[o + 1] = image[o + 2] = v;
+            }
+            Assert.True(GhostLightingMath.TryMeasureMasked(black, white, image, out int covered, out double luma));
+            Assert.Equal(100, covered);
+            Assert.Equal(90.0, luma, 6);
+            Assert.False(GhostLightingMath.TryMeasureMasked(black, white, new byte[10], out _, out _));
+        }
+
+        [Theory]
+        [InlineData(84.7, 84.6, false)]  // a popup over the vessel reads the same with it gone
+        [InlineData(84.7, 6.0, true)]    // a lit vessel against black space
+        [InlineData(3.5, 3.0, true)]     // a dark vessel against black space is a real reading
+        [InlineData(double.NaN, 3.0, false)]
+        public void SilhouetteVisible_RejectsACoveredSilhouette(double withVessel, double empty, bool expected)
+        {
+            Assert.Equal(expected, GhostLightingMath.SilhouetteVisible(withVessel, empty));
+        }
+
+        [Fact]
+        public void NightDotFor_FollowsTheHorizonDipWithAltitude()
+        {
+            // On the ground the horizon is level: the fixed night threshold holds.
+            Assert.Equal(GhostLightingMath.NightDot, GhostLightingMath.NightDotFor(600000.0, 0.0), 9);
+            // 100 km over Kerbin the horizon dips 31 degrees: -sin(acos(600/700)) - 0.15.
+            double expected = -System.Math.Sqrt(1.0 - (6.0 / 7.0) * (6.0 / 7.0)) - GhostLightingMath.ShadowMargin;
+            Assert.Equal(expected, GhostLightingMath.NightDotFor(600000.0, 100000.0), 9);
+            Assert.True(GhostLightingMath.IsNight(-0.7, GhostLightingMath.NightDotFor(600000.0, 100000.0)));
+            Assert.False(GhostLightingMath.IsNight(-0.5, GhostLightingMath.NightDotFor(600000.0, 100000.0)));
+            Assert.Equal(GhostLightingMath.NightDot, GhostLightingMath.NightDotFor(0.0, 1000.0), 9);
+        }
     }
 }
