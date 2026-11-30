@@ -534,6 +534,27 @@ namespace Parsek.Tests
                 && l.Contains("owner=boarded-background-member"));
         }
 
+        // A plain discard of the background craft's recording (merge dialog Discard, a scoped
+        // or no-op switch-segment discard) reloads no quicksave, so the kerbal stays crew
+        // aboard: the rescue must survive as an untagged ledger row, as before the carrier tag.
+        [Fact]
+        public void RescueFiledUnderABackgroundCraft_SurvivesADiscardOfThatRecording()
+        {
+            LedgerOrchestrator.Initialize();
+            GameStateRecorder.TagResolverForTesting = () => "";
+            GameStateRecorder.HasLiveRecorderProviderForTesting = () => false;
+            GameStateRecorder.RecordKerbalRescued("Bill Kerman", "Pilot", 1234.5,
+                carrierRecordingId: "rec-craft");
+            var ids = new HashSet<string> { "rec-craft" };
+
+            LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard(ids, "test");
+            GameStateStore.PurgeEventsForRecordings(ids, "test");
+
+            GameAction a = Assert.Single(Ledger.Actions, x => x.Type == GameActionType.KerbalRescue);
+            Assert.Null(a.RecordingId);
+            Assert.Equal(1234.5, a.UT);
+        }
+
         [Fact]
         public void RescueOnALiveRecording_KeepsTheLiveTag_OverACarrier()
         {
