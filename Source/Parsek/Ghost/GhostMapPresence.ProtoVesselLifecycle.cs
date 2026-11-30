@@ -182,6 +182,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Drops the log rate-limit and on-change keys that name a removed ghost map vessel's
+        /// pid. Every ghost ProtoVessel gets a fresh pid, so pid-keyed log state would grow by a
+        /// few keys per ghost created for the rest of the process (todo
+        /// LOG-RATE-KEYS-GROW-PER-REWIND-CYCLE).
+        /// </summary>
+        internal static int ForgetGhostPidLogKeys(uint ghostPid, string reason)
+        {
+            if (ghostPid == 0)
+                return 0;
+            return ForgetGhostPidLogKeys(new[] { ghostPid }, reason);
+        }
+
+        internal static int ForgetGhostPidLogKeys(ICollection<uint> ghostPids, string reason)
+        {
+            int removed = ParsekLog.ForgetKeysNamingNumbers(ghostPids);
+            if (removed > 0)
+            {
+                ParsekLog.VerboseRateLimited(Tag, "ghost-pid-log-keys-forgotten",
+                    string.Format(ic,
+                        "Forgot {0} log key(s) naming {1} removed ghost map vessel pid(s) (reason={2})",
+                        removed, ghostPids.Count, reason ?? "(none)"));
+            }
+            return removed;
+        }
+
+        /// <summary>
         /// Remove a single ghost vessel. Captures target state before Die().
         /// Returns true if the ghost was the current navigation target (caller
         /// should set the newly spawned real vessel as target).
@@ -223,6 +249,7 @@ namespace Parsek
             }
 
             ghostMapVesselPids.Remove(ghostPid);
+            ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
@@ -310,6 +337,12 @@ namespace Parsek
             vessels.AddRange(vesselsByChainPid.Values);
             vessels.AddRange(vesselsByRecordingIndex.Values);
             vessels.AddRange(overlapInstanceVessels.Values);
+            var removedGhostPids = new List<uint>(vessels.Count);
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                if (vessels[i] != null)
+                    removedGhostPids.Add(vessels[i].persistentId);
+            }
 
             if (sceneTeardown || ParsekProcess.IsApplicationQuitting)
             {
@@ -351,6 +384,7 @@ namespace Parsek
             }
 
             ghostMapVesselPids.Clear();
+            ForgetGhostPidLogKeys(removedGhostPids, reason);
             ghostsWithSuppressedIcon.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
@@ -777,6 +811,7 @@ namespace Parsek
             }
 
             ghostMapVesselPids.Remove(ghostPid);
+            ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
@@ -2066,6 +2101,7 @@ namespace Parsek
         private static void RemoveGhostProtoVessel(ProtoVessel pv, bool nullSafeFlightState)
         {
             ghostMapVesselPids.Remove(pv.persistentId);
+            ForgetGhostPidLogKeys(pv.persistentId, "proto-vessel-removed");
             if (nullSafeFlightState)
                 HighLogic.CurrentGame?.flightState?.protoVessels?.Remove(pv);
             else
