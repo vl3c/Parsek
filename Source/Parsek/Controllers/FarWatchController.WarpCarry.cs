@@ -188,6 +188,7 @@ namespace Parsek
                     handbackWarpLockWaits++;
                 ParsekLog.VerboseRateLimited(WarpTag, "far-watch-warp-carry-wait-" + FarWatchWarpCarry.StepToken(step),
                     FarWatchWarpCarry.FormatWaitLine(step, handbackWarpMoment, handbackWarp, handbackWarpLockWaits), 5.0);
+                return;
             }
             FarWatchWarpSnapshot from = handbackWarp;
             FarWatchWarpCarryMoment at = handbackWarpMoment;

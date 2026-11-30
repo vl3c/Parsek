@@ -188,6 +188,8 @@ namespace Parsek
             out string refusalOut)
         {
             refusalOut = refusal;
+            if (settleArmed)
+                return FarWatchHandbackWarpStep.WaitSettle;
             if (moment == FarWatchWarpCarryMoment.Abort && refusal == null && heldRealSeconds < AbortRetryHoldSeconds)
                 return FarWatchHandbackWarpStep.WaitRetry;
             if (refusal != null)
