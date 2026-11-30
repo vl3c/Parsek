@@ -2769,7 +2769,8 @@ namespace Parsek
                     alreadyHeld++;
                     continue;
                 }
-                if (FlightRecorder.FindVesselByPid(entry.Pid) == null || !host.vesselGhoster.GhostVessel(entry.Pid))
+                if (FlightRecorder.FindVesselByPid(entry.Pid) == null
+                    || !host.vesselGhoster.GhostVessel(entry.Pid, host.SpawnHost.ResolveReFlyVesselPid()))
                 {
                     notLive++;
                     continue;
@@ -2828,6 +2829,8 @@ namespace Parsek
             ConfigNode rpFlightState = null;
             bool rpFlightStateRead = false;
             int restored = 0, heldLive = 0, alreadyHeld = 0, claimPassed = 0, noSnapshot = 0, otherLaunch = 0;
+            int keptLive = 0;
+            uint reFlyVesselPid = host.SpawnHost.ResolveReFlyVesselPid();
             for (int i = 0; i < marker.InvokeHolds.Count; i++)
             {
                 ReFlyHoldEntry entry = marker.InvokeHolds[i];
@@ -2853,7 +2856,8 @@ namespace Parsek
                     case "other-launch": otherLaunch++; continue;
                     case "no-snapshot": noSnapshot++; continue;
                     case "hold-live":
-                        if (!host.vesselGhoster.GhostVessel(entry.Pid)) { noSnapshot++; continue; }
+                        if (VesselGhoster.ResolveChainGhostExemption(entry.Pid, reFlyVesselPid) != null) { keptLive++; continue; }
+                        if (!host.vesselGhoster.GhostVessel(entry.Pid, reFlyVesselPid)) { noSnapshot++; continue; }
                         heldLive++;
                         break;
                     case "restore":
@@ -2882,7 +2886,7 @@ namespace Parsek
                 $"heldLive={heldLive.ToString(ic)} alreadyHeld={alreadyHeld.ToString(ic)} " +
                 $"claimPassed={claimPassed.ToString(ic)} otherLaunch={otherLaunch.ToString(ic)} " +
                 $"noSnapshot={noSnapshot.ToString(ic)} UT={currentUT.ToString("F1", ic)} " +
-                $"marker={(marker.LoadedFromSave ? "save" : "memory")}");
+                $"marker={(marker.LoadedFromSave ? "save" : "memory")} keptLive={keptLive.ToString(ic)}");
         }
 
         /// <summary>
@@ -2903,6 +2907,8 @@ namespace Parsek
                 host.vesselGhoster = new VesselGhoster();
 
             int restored = 0, heldLive = 0, alreadyHeld = 0, claimPassed = 0, noSnapshot = 0, otherLaunch = 0;
+            int keptLive = 0;
+            uint reFlyVesselPid = host.SpawnHost.ResolveReFlyVesselPid();
             for (int i = 0; i < holds.Count; i++)
             {
                 RewindVesselHold.Hold hold = holds[i];
@@ -2920,7 +2926,8 @@ namespace Parsek
                     case "other-launch": otherLaunch++; continue;
                     case "no-snapshot": noSnapshot++; continue;
                     case "hold-live":
-                        if (!host.vesselGhoster.GhostVessel(entry.Pid)) { noSnapshot++; continue; }
+                        if (VesselGhoster.ResolveChainGhostExemption(entry.Pid, reFlyVesselPid) != null) { keptLive++; continue; }
+                        if (!host.vesselGhoster.GhostVessel(entry.Pid, reFlyVesselPid)) { noSnapshot++; continue; }
                         heldLive++;
                         break;
                     case "restore":
@@ -2949,7 +2956,7 @@ namespace Parsek
                 $"restored={restored.ToString(ic)} heldLive={heldLive.ToString(ic)} " +
                 $"alreadyHeld={alreadyHeld.ToString(ic)} claimPassed={claimPassed.ToString(ic)} " +
                 $"otherLaunch={otherLaunch.ToString(ic)} noSnapshot={noSnapshot.ToString(ic)} " +
-                $"UT={currentUT.ToString("F1", ic)}");
+                $"UT={currentUT.ToString("F1", ic)} keptLive={keptLive.ToString(ic)}");
         }
 
         /// <summary>The FLIGHTSTATE of the rewind point's quicksave, or null when it cannot be read.</summary>

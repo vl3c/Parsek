@@ -23,8 +23,8 @@ Not released yet.
 
 ### Fixed
 
-- **Re-flying a ship that a later mission docks to keeps that ship;** it was taken away at once,
-  leaving an empty view. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
+- **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
+  taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
