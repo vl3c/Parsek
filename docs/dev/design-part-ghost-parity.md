@@ -6700,12 +6700,20 @@ as lag again.
    0.25 s on a deadband change (`Recording/FlightRecorder.cs:606`, `BackgroundRecorder.cs:209`). So a
    sweep replays as a staircase up to one sample behind: `motion-stepped`, `angleMaxDevDeg`.
 
-To measure, not claimed: an airbrake or control surface has no Animation, so its ghost runs the
-3 s default clip (`GhostVisualBuilder.AnimationSampling.cs:732-740`,
-`GhostPlaybackLogic.HeatDeployablesLights.cs:150`) where stock moves at `actuatorSpeed` (the
-`airbrake1` config: 20 deg/s), so the duration is right only for a 60 degree deploy; a part with
-two clip-driven families shares one clip length, last written wins
-(`GhostVisualBuilder.AnimationSampling.cs:459`).
+Measured and FIXED (todo GHOST-SURFACE-DEPLOY-MOTION): an airbrake or control surface has no
+Animation, so its ghost ran the 3 s default clip. Stock moves every flight surface at 25 deg/s
+whatever its config says (`actuatorSpeed` is reset each FixedUpdate to `originalActuatorSpeed`,
+captured in OnAwake before the config is applied; PP-14 `2026-11-27_2359` measured 25 deg/s on
+parts configured 20 to 40), so the ghost now runs |deploy angle| / 25 deg/s
+(`GhostPlaybackLogic.SurfaceDeflection.cs`). A displaceVelocity blade adds its deploy angle straight
+onto the deflection (no rate limit), so its ghost snaps, and the planner predicts the shortest
+window for it (`PartParityMotionRules.SurfacePredictedSeconds`). A module naming no
+`transformName` uses stock's `obj_ctrlSrf`. Stock's deployed pose is
+`AngleAxis(d, right) * neutral` (fixed surface, airbrake) or `neutral * AngleAxis(-d, right)`
+(blade) with a sign from the centre of mass and the invert flags, so the recorder stores the signed
+`d` in the DeployableExtended event's value (`Recording/SurfaceDeployDeflection.cs`; 0 in older
+recordings keeps the built pose). Still open: a part with two clip-driven families shares one clip
+length, last written wins (`GhostVisualBuilder.AnimationSampling.cs:459`).
 
 ### H.7 Work breakdown
 

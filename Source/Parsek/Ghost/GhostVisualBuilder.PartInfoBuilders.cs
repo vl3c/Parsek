@@ -498,8 +498,8 @@ namespace Parsek
             bool hasRetractableLadder, string ladderAnimName, string ladderAnimRootName,
             bool hasAnimationGroupDeploy, string animationGroupDeployAnimName,
             bool hasStandaloneAnimateGenericDeploy, string standaloneAnimateGenericAnimName,
-            bool hasAeroSurfaceDeploy, string aeroSurfaceTransformName, float aeroSurfaceDeployAngle,
-            bool hasControlSurfaceDeploy, string controlSurfaceTransformName, float controlSurfaceDeployAngle,
+            bool hasAeroSurfaceDeploy, SurfaceDeployConfig aeroSurfaceConfig,
+            bool hasControlSurfaceDeploy, SurfaceDeployConfig controlSurfaceConfig,
             bool hasRobotArmScannerDeploy, List<string> robotArmScannerAnimCandidates)
         {
             // Detect deployable parts (solar panels, antennas, radiators) and pre-resolve transform states
@@ -604,8 +604,7 @@ namespace Parsek
             {
                 deployableInfo = BuildSurfaceDeployableInfo(
                     modelRoot, modelNodeTransform, cloneMap,
-                    aeroSurfaceTransformName, aeroSurfaceDeployAngle,
-                    persistentId, partName, "AeroSurface");
+                    aeroSurfaceConfig, persistentId, partName, "AeroSurface");
             }
 
             // Detect ModuleControlSurface visual transforms (elevons/rudders/prop blades).
@@ -613,8 +612,7 @@ namespace Parsek
             {
                 deployableInfo = BuildSurfaceDeployableInfo(
                     modelRoot, modelNodeTransform, cloneMap,
-                    controlSurfaceTransformName, controlSurfaceDeployAngle,
-                    persistentId, partName, "ControlSurface");
+                    controlSurfaceConfig, persistentId, partName, "ControlSurface");
             }
 
             // Detect ModuleRobotArmScanner deploy/unpack animation (Breaking Ground ROC arms).
@@ -1320,12 +1318,16 @@ namespace Parsek
         private static DeployableGhostInfo BuildSurfaceDeployableInfo(
             Transform modelRoot, Transform modelNodeTransform,
             Dictionary<Transform, Transform> cloneMap,
-            string transformName, float deployAngleDegrees,
+            SurfaceDeployConfig config,
             uint persistentId, string partName, string moduleLabel)
         {
+            string transformName = config.transformName;
+            float deployAngleDegrees = config.deployAngleDeg;
             var sourceTransforms = FindTransformsRecursive(modelRoot, transformName);
             if (sourceTransforms == null || sourceTransforms.Count == 0)
             {
+                ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-missing-{partName}",
+                    $"    {moduleLabel} '{partName}' pid={persistentId}: no model transform '{transformName}'", 60.0);
                 return null;
             }
 
@@ -1362,16 +1364,28 @@ namespace Parsek
 
             if (resolvedTransforms.Count > 0)
             {
-                return new DeployableGhostInfo
+                // Stock turns the surface transform itself (no clip): a fixed surface or an
+                // airbrake at its flight actuator speed, a displaceVelocity blade in one frame.
+                bool snaps = config.displaceVelocity;
+                var info = new DeployableGhostInfo
                 {
                     partPersistentId = persistentId,
                     transforms = resolvedTransforms,
-                    // S2: the prefab clip's own length, so a 1.2 s gear cycle and a 12 s solar
-                    // array each animate at their real pace instead of a shared guess.
-                    clipLengthSeconds = ResolveDeployableClipSeconds(partName)
+                    clipLengthSeconds = GhostPlaybackLogic.SurfaceDeployClipSeconds(deployAngleDegrees, snaps),
+                    surfaceComposition = snaps ? SurfaceDeflectionComposition.Blade : SurfaceDeflectionComposition.Fixed,
+                    surfaceClipAngleDeg = Mathf.Abs(deployAngleDegrees),
+                    snapsOnEvent = snaps,
                 };
+                ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-motion-{partName}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    {0} '{1}' pid={2}: surface transform '{3}' x{4} deployAngle={5:F1}deg motion={6} clip={7:F3}s",
+                        moduleLabel, partName, persistentId, transformName, resolvedTransforms.Count,
+                        deployAngleDegrees, snaps ? "snap" : "actuator", info.clipLengthSeconds), 60.0);
+                return info;
             }
 
+            ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-unresolved-{partName}",
+                $"    {moduleLabel} '{partName}' pid={persistentId}: surface transform '{transformName}' not found on the ghost", 60.0);
             return null;
         }
 
