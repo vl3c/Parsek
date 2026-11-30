@@ -2284,7 +2284,8 @@ Facets: `pools.funds` / `pools.science` / `pools.reputation` (tolerances 1.0 /
 Cancelled, DeadlineExpired, Declined; Offered and other random offer churn is
 info), `milestones` (the ProgressTracking tree as paths; a missing body node is
 its own line naming the body and its sub-milestone count), `milestones.ut`
-(reached / completed UTs, 1 s), `kerbals` (type, state, trait, experience;
+(reached / completed UTs, 1 s), `milestones.details` (a milestone's own crew
+and vessel record), `kerbals` (type, state, trait, experience;
 Applicant and Unowned kerbals are random and only counted), `kerbals.careerLog`
 (CAREER_LOG entries and the CAREER_LOG / FLIGHT_LOG `flight` counters),
 `vessels` (FLIGHTSTATE vessels matched by name and type, duplicates paired by
@@ -2297,7 +2298,9 @@ saved). The other tolerance keys are `kerbals.experience`, `facilities`,
 
 Report lines read `<facet> <key>: ref=<x> cand=<y>`, prefixed with the pair.
 Missing scenario on both sides skips the facet; on one side it is a mismatch.
-A facet listed in `known` is reported and never gates; one that showed no
+A facet listed in `known` is reported and never gates (an entry with a
+`key = "<prefix>"` covers only the lines whose key starts with it, e.g. one
+milestone path, and the rest of that facet still gates); one that showed no
 mismatch on any pair is reported as `knownButClean` (the bug may be fixed).
 `minCompared` gates when a facet compared fewer items than declared on any
 pair (the comparer looked at nothing). A missing pair file or a parse error

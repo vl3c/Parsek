@@ -20,6 +20,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## REPLAY-RECORD-UNPAID-REACH-LOST: after a rewind and fast-forward, a world record reached only in its unpaid first band is gone from the save [FILED 2026-11-30 from lane RFF-1 on V's career (`2026-11-30_1050_RFF-1-c1-one-cycle`); OPEN; display only, no money; low]
+
+V's save 3 carries `RecordsDepth { reached = 1059.0 record = 0.987 }` (a dive under 1 m that paid nothing). After one career-start rewind and a Warp to time back to the same date, the node is missing from SCENARIO ProgressTracking. No ledger row records a reach that paid nothing, so the replay has nothing to restore it from (the replay restores the paid record bands, dates included, since REPLAY-MILESTONE-DETAILS-LOST). Effect: stock forgets that depth record; the next dive re-reaches it, again for no reward. Lanes RFF-1 / RFF-2 list it as a keyed known divergence (`milestones` key `RecordsDepth`), so the rest of the milestone facet still gates.
+
+Fix (not started): record the unpaid first-band reach (a zero-value milestone row, or the reach UT alone) so the replay can restore `reached` and `record`; decide whether that is worth a ledger row.
+
 ## REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET: after a rewind and fast-forward, kerbals' career-log flight counters read 0 and recover-only flights are missing [FILED 2026-11-29 from `2026-11-29_2324_steam-c1-bugs`; OPEN; display only, XP unaffected; low]
 
 Compared with the original day-8 save `3.sfs`, the replayed `3 - after rewind.sfs` has Jebediah's `CAREER_LOG` / `FLIGHT_LOG` flight counter at 0 (was 9) and Valentina's at 0 (was 5); the recover-only flights are missing (Jeb flights 4, 5, 8; Val flight 0). `KerbalsModule.Roster.cs` `ReassertCareerLogEntries` (~line 1025) appends the ledger's entries (`Career-log re-assert: ... patched=2 entriesAppended=47`, KSP.log ~44496) but never advances the `flight` counter, and recover-only flights carry no ledger row to re-assert. XP looks unaffected (Recover entries carry none).

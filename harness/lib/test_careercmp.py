@@ -465,6 +465,39 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn("CAREER_LOG.flight", res.known_mismatches[0])
         self.assertEqual(["milestones.ut (SOME-TODO)"], res.known_but_clean)
 
+    def test_milestone_details_blanked_by_a_replay_are_mismatches(self):
+        blank = DEFAULT_PROGRESS.replace("crews = Jebediah Kerman", "crews = ")
+        res = self._eval(_block(), _save(), _save(progress=blank))
+        self.assertEqual("FAIL", res.status)
+        self.assertEqual(["[rwff1-ref.sfs->rwff1-cycle1.sfs] milestones.details "
+                          "Kerbin/Orbit.crew: ref=Jebediah Kerman cand="], res.mismatches)
+        self.assertEqual(1, res.compared_min["milestones.details"])
+
+    def test_keyed_known_entry_covers_only_its_path(self):
+        cand_progress = DEFAULT_PROGRESS.replace(
+            _node("FirstLaunch", _vals([("completed", 300.5)], 4), 3), "")
+        cand = _save(progress=cand_progress.replace(
+            _node("Flyby", _vals([("completed", 9000.0)], 5), 4), ""))
+        known = [{"facet": "milestones", "key": "FirstLaunch", "todo": "SOME-TODO"},
+                 {"facet": "milestones", "key": "RecordsDepth", "todo": "OTHER-TODO"}]
+        res = self._eval(_block(known=known), _save(), cand)
+        self.assertEqual("FAIL", res.status)
+        self.assertEqual(1, len(res.known_mismatches))
+        self.assertIn("milestones FirstLaunch", res.known_mismatches[0])
+        self.assertEqual(1, len(res.mismatches))
+        self.assertIn("milestones Mun/Flyby", res.mismatches[0])
+        self.assertEqual(["milestones RecordsDepth (OTHER-TODO)"], res.known_but_clean)
+
+    def test_keyed_known_entry_validation(self):
+        bad = careercmp.validate_career_compare_expectations(_block(known=[
+            {"facet": "milestones", "key": "", "todo": "X"}]))
+        self.assertTrue(any("non-empty" in e for e in bad), bad)
+        ok = careercmp.validate_career_compare_expectations(_block(known=[
+            {"facet": "milestones", "key": "A", "todo": "X"},
+            {"facet": "milestones", "key": "B", "todo": "Y"},
+            {"facet": "milestones", "todo": "Z"}]))
+        self.assertEqual([], ok)
+
     def test_min_compared_gates_a_comparer_that_looked_at_nothing(self):
         res = self._eval(_block(minCompared={"milestones": 1}),
                          _save(progress=""), _save(progress=""))

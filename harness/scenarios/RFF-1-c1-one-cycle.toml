@@ -122,10 +122,13 @@ gating = false
 [expectations.careerCompare]
 gating = true
 pairs = [ { reference = "rff1-ref", candidate = "rff1-cycle1" } ]
-known = [ { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" } ]
+known = [
+  { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" },
+  { facet = "milestones", key = "RecordsDepth", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+]
 # Floors measured off save 3 (V's own file): it carries the Kerbin and Mun body nodes with
 # their children, 11 techs, 3 vessels. A lower count means the comparer read nothing.
-minCompared = { milestones = 10, techs = 5, vessels = 1, kerbals = 4 }
+minCompared = { milestones = 10, "milestones.details" = 3, techs = 5, vessels = 3, kerbals = 4 }
 
 [expectations.logContracts]
 required = [

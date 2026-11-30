@@ -29,6 +29,9 @@ Facets (each name is stable: it appears in every report line and in a spec's
     nodes (``crew``, ``vessel``) are milestone data, not milestones.
   - ``milestones.ut``: the ``reached`` / ``completed*`` UTs of a path present on
     both sides, tolerance 1 s. Separate so a lane can list it as known on its own.
+  - ``milestones.details``: a milestone's own crew and vessel record (``crew {
+    crews }``, ``vessel { name flag }``) on a path present on both sides (todo
+    REPLAY-MILESTONE-DETAILS-LOST: a replay blanked them).
   - ``kerbals``: ROSTER KERBAL by name: type, state, trait, ``experienceLevel``,
     ``experience``. Applicant and Unowned kerbals are stock's random applicant
     pool and offered-contract kerbals: counted as info, never compared.
@@ -71,6 +74,7 @@ FACET_FACILITIES = "facilities"
 FACET_CONTRACTS = "contracts"
 FACET_MILESTONES = "milestones"
 FACET_MILESTONES_UT = "milestones.ut"
+FACET_MILESTONES_DETAILS = "milestones.details"
 FACET_KERBALS = "kerbals"
 FACET_CAREER_LOG = "kerbals.careerLog"
 FACET_VESSELS = "vessels"
@@ -78,7 +82,8 @@ FACET_GHOST_VESSELS = "ghostVessels"
 
 FACETS: Tuple[str, ...] = (
     FACET_FUNDS, FACET_SCIENCE, FACET_REPUTATION, FACET_TECHS, FACET_FACILITIES,
-    FACET_CONTRACTS, FACET_MILESTONES, FACET_MILESTONES_UT, FACET_KERBALS,
+    FACET_CONTRACTS, FACET_MILESTONES, FACET_MILESTONES_UT, FACET_MILESTONES_DETAILS,
+    FACET_KERBALS,
     FACET_CAREER_LOG, FACET_VESSELS, FACET_GHOST_VESSELS,
 )
 
@@ -215,6 +220,9 @@ class Milestone:
     path: str
     body: bool
     uts: Dict[str, Optional[float]]
+    # The milestone's own record of who and what: `crew { crews = ... }` and
+    # `vessel { name flag }` (stock ProgressNode save). Empty when absent.
+    details: Dict[str, str] = field(default_factory=dict)
 
     @property
     def reached(self) -> bool:
@@ -300,7 +308,14 @@ def _flatten_progress(node: saveparse.SfsNode, prefix: str,
                 uts[key] = _float(raw)
         has_sub = any(n.name and n.name[0].isupper() for n in child.nodes)
         body = (not prefix) and (name in STOCK_BODIES or has_sub)
-        out[path] = Milestone(path=path, body=body, uts=uts)
+        details: Dict[str, str] = {}
+        for sub in child.nodes:
+            if sub.name == "crew":
+                details["crew"] = (sub.value("crews") or "").strip()
+            elif sub.name == "vessel":
+                details["vessel.name"] = (sub.value("name") or "").strip()
+                details["vessel.flag"] = (sub.value("flag") or "").strip()
+        out[path] = Milestone(path=path, body=body, uts=uts, details=details)
         _flatten_progress(child, path, out)
 
 
@@ -574,6 +589,18 @@ def _cmp_milestones(cmp: CareerComparison, ref: CareerState, cand: CareerState,
                                  r.uts.get(key) if in_r else None,
                                  c.uts.get(key) if in_c else None))
     cmp.compared[FACET_MILESTONES_UT] = ut_compared
+    out_det = cmp.mismatches[FACET_MILESTONES_DETAILS]
+    det_compared = 0
+    for path in paths:
+        r, c = ref.milestones.get(path), cand.milestones.get(path)
+        if r is None or c is None:
+            continue
+        for key in sorted(set(r.details) | set(c.details)):
+            det_compared += 1
+            rv, cv = r.details.get(key), c.details.get(key)
+            if rv != cv:
+                out_det.append(_line(FACET_MILESTONES_DETAILS, "%s.%s" % (path, key), rv, cv))
+    cmp.compared[FACET_MILESTONES_DETAILS] = det_compared
     ref_bodies = sorted(m.path for m in ref.milestones.values() if m.body)
     cand_bodies = sorted(m.path for m in cand.milestones.values() if m.body)
     cmp.info.append("milestones body nodes: ref=%s cand=%s" % (ref_bodies, cand_bodies))
@@ -863,6 +890,9 @@ PAIR_REFERENCE_KEY = "reference"
 PAIR_CANDIDATE_KEY = "candidate"
 KNOWN_FACET_KEY = "facet"
 KNOWN_TODO_KEY = "todo"
+# Optional: narrows a known divergence to the mismatch lines whose key starts
+# with this text (e.g. one milestone path), so the rest of the facet still gates.
+KNOWN_ITEM_KEY = "key"
 
 CAREER_COMPARE_BLOCK_KEYS: Tuple[str, ...] = (
     GATING_KEY, PAIRS_KEY, KNOWN_KEY, MIN_COMPARED_KEY, TOLERANCES_KEY,
@@ -933,17 +963,23 @@ def validate_career_compare_expectations(block: Any) -> List[str]:
                 if not isinstance(entry, dict):
                     errs.append("%s: must be a table" % p)
                     continue
-                extra = sorted(k for k in entry if k not in (KNOWN_FACET_KEY, KNOWN_TODO_KEY))
+                extra = sorted(k for k in entry
+                               if k not in (KNOWN_FACET_KEY, KNOWN_TODO_KEY, KNOWN_ITEM_KEY))
                 if extra:
                     errs.append("%s: unknown key(s) %s" % (p, extra))
                 facet = entry.get(KNOWN_FACET_KEY)
                 if facet not in FACETS:
                     errs.append("%s.%s: %r is not a facet (known facets: %s)"
                                 % (p, KNOWN_FACET_KEY, facet, list(FACETS)))
-                elif facet in seen:
-                    errs.append("%s.%s: %r listed twice" % (p, KNOWN_FACET_KEY, facet))
-                else:
-                    seen.add(facet)
+                item = entry.get(KNOWN_ITEM_KEY)
+                if item is not None and (not isinstance(item, str) or not item.strip()):
+                    errs.append("%s.%s: must be a non-empty string" % (p, KNOWN_ITEM_KEY))
+                if facet in FACETS:
+                    ident = (facet, item if isinstance(item, str) else None)
+                    if ident in seen:
+                        errs.append("%s.%s: %r listed twice" % (p, KNOWN_FACET_KEY, facet))
+                    else:
+                        seen.add(ident)
                 todo = entry.get(KNOWN_TODO_KEY)
                 if not isinstance(todo, str) or not todo.strip():
                     errs.append("%s.%s: a known divergence must name its filed todo id"
@@ -1054,16 +1090,30 @@ class CareerCompareResult:
     declared: Optional[Dict]
 
 
+def _known_match(known: Dict[Tuple[str, Optional[str]], str], facet: str,
+                 line: str) -> Optional[Tuple[str, Optional[str]]]:
+    """The known entry that covers this mismatch line, a keyed entry first."""
+    prefix = facet + " "
+    body = line[len(prefix):] if line.startswith(prefix) else line
+    for (f, k) in known:
+        if f == facet and k is not None and body.startswith(k):
+            return (f, k)
+    return (facet, None) if (facet, None) in known else None
+
+
 def evaluate_career_compare(expectations: Optional[Dict],
                             inputs: Sequence[PairInput]) -> CareerCompareResult:
     """Compare every declared pair and fold the results into one row. REPORT
     when unarmed, PASS / FAIL when ``gating = true``."""
     block = declared_career_compare_block(expectations) or {}
     gating = block.get(GATING_KEY) is True
-    known = {}
+    # (facet, key prefix or None) -> todo id
+    known: Dict[Tuple[str, Optional[str]], str] = {}
     for entry in block.get(KNOWN_KEY) or []:
         if isinstance(entry, dict) and entry.get(KNOWN_FACET_KEY) in FACETS:
-            known[entry[KNOWN_FACET_KEY]] = str(entry.get(KNOWN_TODO_KEY) or "")
+            item = entry.get(KNOWN_ITEM_KEY)
+            item = item if isinstance(item, str) and item.strip() else None
+            known[(entry[KNOWN_FACET_KEY], item)] = str(entry.get(KNOWN_TODO_KEY) or "")
     minc = {k: v for k, v in (block.get(MIN_COMPARED_KEY) or {}).items()
             if k in FACETS and isinstance(v, int) and not isinstance(v, bool)}
     tols = block.get(TOLERANCES_KEY) or {}
@@ -1089,9 +1139,10 @@ def evaluate_career_compare(expectations: Optional[Dict],
             problems.append("[%s] parse error %s" % (label, err))
         for facet in FACETS:
             for m in cmp.mismatches.get(facet, []):
-                if facet in known:
+                hit = _known_match(known, facet, m)
+                if hit is not None:
                     known_lines.append("[%s] %s" % (label, m))
-                    known_hit[facet] += 1
+                    known_hit[hit] += 1
                 else:
                     problems.append("[%s] %s" % (label, m))
         for facet, n in sorted(minc.items()):
@@ -1113,7 +1164,9 @@ def evaluate_career_compare(expectations: Optional[Dict],
             "parseErrors": list(cmp.parse_errors),
         })
         pairs_out.append(rec)
-    known_but_clean = ["%s (%s)" % (f, known[f]) for f in sorted(known) if known_hit[f] == 0]
+    known_but_clean = ["%s%s (%s)" % (f, "" if k is None else " " + k, known[(f, k)])
+                       for (f, k) in sorted(known, key=lambda t: (t[0], t[1] or ""))
+                       if known_hit[(f, k)] == 0]
     if not gating:
         status = STATUS_REPORT
     else:
