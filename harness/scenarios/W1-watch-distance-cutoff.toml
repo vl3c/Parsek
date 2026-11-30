@@ -2,6 +2,8 @@ schema = 1
 id = "W1-watch-distance-cutoff"
 # =====================================================================================
 # THE WATCH-ENTRY 300 km DISTANCE CUTOFF, MADE THE SINGLE MEASURED VARIABLE.
+# (V, 2026-11-30: the cutoff is 200 km, exit 205 km; the readings below were taken at
+# 300 km and both probes sit far from either value: 1,064 km refused, 0.46 km entered.)
 #
 # AUTHORED 2026-08-28. READING RUN 1 (`2026-08-28_1902`, both attempts) flew INVALID and
 # REFUTED THE SPEC'S CENTRAL ASSUMPTION - not the product. Round 2 is re-derived off that
@@ -470,7 +472,7 @@ required  = [
   # resolved, SAME body (the body check sits above it and returns silently), NOT within
   # 300 km. The digits form is justified by run 1's 65 finite
   # `hidden-by-zone_distance=` prints at this exact epoch (section 5A).
-  "EnterWatchMode refused: ghost #1 \"Kerbal X\" is [0-9]+km from active vessel \\(max 300km\\)",
+  "EnterWatchMode refused: ghost #1 \"Kerbal X\" is [0-9]+km from active vessel \\(max 200km\\)",
   # -- PROBE A: the seam's own half of the same event -------------------------------
   "enterwatchmode timeout elapsed=",
   # -- PROBE B: the DESCENT member is the live one at this epoch --------------------

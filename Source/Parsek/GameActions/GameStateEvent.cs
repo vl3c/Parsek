@@ -87,7 +87,16 @@ namespace Parsek
         /// expiry, the Lost list's dead removal). Explicitly numbered and append-only, like
         /// <see cref="ExperienceGained"/>.
         /// </summary>
-        CrewDismissed = 27
+        CrewDismissed = 27,
+
+        /// <summary>
+        /// Stock's <c>CrewSensitiveComplete</c> set a completion kind on a progress node
+        /// (todo REPLAY-MANNED-UPGRADE-LOST). <c>key</c> is the qualified milestone id and
+        /// <c>detail</c> <c>kind=manned</c> or <c>kind=unmanned</c>. Converted to a
+        /// <see cref="GameActionType.MilestoneKindAchieved"/> row. Explicitly numbered and
+        /// append-only, like <see cref="ExperienceGained"/>.
+        /// </summary>
+        MilestoneKindAdded = 28
     }
 
     public struct GameStateEvent
@@ -235,6 +244,7 @@ namespace Parsek
                 case GameStateEventType.ReputationChanged:
                     return "Reputation";
                 case GameStateEventType.MilestoneAchieved:
+                case GameStateEventType.MilestoneKindAdded:
                     return "Milestone";
                 case GameStateEventType.StrategyActivated:
                 case GameStateEventType.StrategyDeactivated:
@@ -361,6 +371,11 @@ namespace Parsek
                     string how = string.Equals(key, "VesselRecovery", StringComparison.Ordinal)
                         ? "recovered" : "transmitted";
                     return $"Lab science {how}: +{credit.ToString("N1", ic)}";
+                }
+                case GameStateEventType.MilestoneKindAdded:
+                {
+                    string kind = ExtractDetailField(detail, "kind");
+                    return $"Milestone {kind ?? "unknown"}: {key}";
                 }
                 case GameStateEventType.ResourceScanCompleted:
                 {

@@ -213,6 +213,10 @@ namespace Parsek.Tests
             // stock already applied; the merge retires it via IsSupersedeTombstoneEligible
             // and the rewind quicksave predates the scan. The strict gate does not block; the value gate seals.
             yield return new object[] { GameActionType.ResourceScanUnlocked, true, false };
+            // MilestoneKindAchieved (REPLAY-MANNED-UPGRADE-LOST): a record of a crew kind stock
+            // already set on a progress node; the merge retires it via
+            // IsSupersedeTombstoneEligible. The strict gate does not block; the value gate seals.
+            yield return new object[] { GameActionType.MilestoneKindAchieved, true, false };
             // ScienceLabEarning (LAB-SCIENCE-NEVER-LEDGERED): the lab's subject-less credit;
             // the merge retires it via IsSupersedeTombstoneEligible. The strict gate does not block; the value gate seals.
             yield return new object[] { GameActionType.ScienceLabEarning, true, false };

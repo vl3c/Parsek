@@ -51,8 +51,8 @@ namespace Parsek.Tests
         [InlineData(true, false, false, true, 1000.0, (int)FarWatchMissionCopyStep.NoCopyFlying)]
         [InlineData(true, true, false, true, 1000.0, (int)FarWatchMissionCopyStep.NoCopyFlying)]
         [InlineData(true, true, true, true, double.NaN, (int)FarWatchMissionCopyStep.NoCopyFlying)]
-        [InlineData(true, true, true, true, 249000.0, (int)FarWatchMissionCopyStep.HandBackNear)]
-        [InlineData(true, true, true, true, 251000.0, (int)FarWatchMissionCopyStep.FollowFar)]
+        [InlineData(true, true, true, true, 149000.0, (int)FarWatchMissionCopyStep.HandBackNear)]
+        [InlineData(true, true, true, true, 151000.0, (int)FarWatchMissionCopyStep.FollowFar)]
         [InlineData(true, true, true, false, 1000.0, (int)FarWatchMissionCopyStep.FollowFar)]
         public void MissionCopyAfterHold_NearHandsBack_FarFollows(bool following, bool flying, bool resolved,
             bool onShipBody, double dist, int want)
