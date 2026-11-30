@@ -78,7 +78,8 @@ namespace Parsek.TestCommands
     ///
     /// While a far watch runs, the dispatcher refuses every verb that could change a vessel,
     /// the scene or a save other than a named residual save (WarpToUT, the player's own rails
-    /// warp, and AlarmJump, the stock alarm dialog's Jump the far watch routes, pass), with <c>far-watch-active</c>
+    /// warp, AlarmJump, the stock alarm dialog's Jump the far watch routes, and the map view
+    /// toggle EnterMapView / ExitMapView pass), with <c>far-watch-active</c>
     /// (<see cref="IsAllowedDuringFarWatch"/>).
     /// </summary>
     internal static class TestCommandFarWatch
@@ -377,6 +378,10 @@ namespace Parsek.TestCommands
             // The stock alarm dialog's Jump is a player's switch the far watch routes itself
             // (8.5, ruled): it hands back first, then today's switch rules run.
             if (verb == "AlarmJump")
+                return true;
+            // The map view toggle is a player's view change: no vessel, scene or save moves,
+            // and the watch camera's map-view rules (design 7.7) need a lane to toggle it mid-watch.
+            if (verb == "EnterMapView" || verb == "ExitMapView")
                 return true;
             return false;
         }

@@ -113,11 +113,19 @@ namespace Parsek
                 }
                 else
                 {
-                    // No write: the drone keeps the orbit its last follow write gave it, the
-                    // ghost's, and coasts on rails beside the vessel spawned on that orbit.
+                    // The drone goes onto the recording's end orbit, the one the end spawn uses,
+                    // and coasts on rails beside the vessel spawned on it.
                     surfaceHeld = false;
                     holdBody = holdAt;
                 }
+            }
+            LogPastEndHoldSummary("end-spawn");
+            pastEndHeldRecordingId = null;
+            if (hold == FarWatchEndSpawnHold.Inertial)
+            {
+                Recording endRec = EndSpawnRecordingOf(armed);
+                if (endRec != null)
+                    PlaceDroneOnEndOrbit("end-spawn", ghostIndex, endRec, hold, Planetarium.GetUniversalTime());
             }
             ParsekLog.Info(Tag, FarWatchGapDecisions.FormatEndSpawnHoldLine(hold, terminal, ghostIndex, armed,
                 holdAt != null ? holdAt.bodyName : null));
@@ -130,13 +138,20 @@ namespace Parsek
         /// <summary>The armed recording's terminal state, read from the committed list by id (null when gone).</summary>
         private TerminalState? EndSpawnTerminalOf(string recordingId)
         {
+            Recording rec = EndSpawnRecordingOf(recordingId);
+            return rec != null ? rec.TerminalStateValue : null;
+        }
+
+        /// <summary>The armed recording, read from the committed list by id (null when gone).</summary>
+        private Recording EndSpawnRecordingOf(string recordingId)
+        {
             var committed = RecordingStore.CommittedRecordings;
             if (ghostIndex >= 0 && ghostIndex < committed.Count && committed[ghostIndex].RecordingId == recordingId)
-                return committed[ghostIndex].TerminalStateValue;
+                return committed[ghostIndex];
             for (int i = 0; i < committed.Count; i++)
             {
                 if (committed[i].RecordingId == recordingId)
-                    return committed[i].TerminalStateValue;
+                    return committed[i];
             }
             return null;
         }
@@ -325,10 +340,12 @@ namespace Parsek
                     watchedCycle, slotCycle));
                 lastFollowSource = src;
             }
+            if (src == FarWatchFollowSource.Trajectory)
+                NotePredictedTailFollow(index, rec, playbackUT);
             // Past the followed recording's end nothing is authored: the drone holds where it
             // last followed the ghost, as the near watch's camera stays on the ended ghost.
             if (src == FarWatchFollowSource.Trajectory
-                && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, rec.EndUT))
+                && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec)))
             {
                 HoldPastRecordingEnd(index, rec, playbackUT);
                 return false;
@@ -368,8 +385,185 @@ namespace Parsek
             }
         }
 
+        // The follow on a predicted (finalizer) tail: the segment it is on, and the samples there.
+        private int predictedSegmentIndex = -1;
+        private string predictedRecordingId;
+        private int predictedIndex = -1;
+        private int predictedSamples;
+        private int predictedNotRendered;
+        private double predictedMaxDevM;
+        private double predictedFirstUT = double.NaN;
+        private double predictedLastUT = double.NaN;
+
+        /// <summary>True while the follow target is on a predicted segment (the deviation sample reads it).</summary>
+        private bool OnPredictedTail => predictedSegmentIndex >= 0;
+
+        /// <summary>
+        /// Each trajectory follow tick: logs the follow entering a predicted segment of the
+        /// followed recording and, when it leaves the predicted tail (its end, a segment change,
+        /// another recording), the summary of the drone-to-ghost samples taken on it.
+        /// </summary>
+        private void NotePredictedTailFollow(int index, Recording rec, double playbackUT)
+        {
+            int seg = rec != null ? FarWatchGapDecisions.FindPredictedSegmentIndex(rec.OrbitSegments, playbackUT) : -1;
+            string id = rec != null ? rec.RecordingId : null;
+            if (seg == predictedSegmentIndex && id == predictedRecordingId)
+            {
+                if (seg >= 0)
+                    predictedLastUT = playbackUT;
+                return;
+            }
+            if (predictedSegmentIndex >= 0)
+                LogPredictedTailSummary(seg >= 0 ? "segment-change" : "left-predicted-tail");
+            predictedSegmentIndex = seg;
+            predictedRecordingId = id;
+            predictedIndex = index;
+            if (seg < 0)
+                return;
+            OrbitSegment s = rec.OrbitSegments[seg];
+            predictedSamples = 0;
+            predictedNotRendered = 0;
+            predictedMaxDevM = 0.0;
+            predictedFirstUT = playbackUT;
+            predictedLastUT = playbackUT;
+            ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPredictedTailEnterLine(index, id, seg, s.startUT,
+                s.endUT, playbackUT, s.bodyName));
+        }
+
+        private void LogPredictedTailSummary(string reason)
+        {
+            ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPredictedTailSummaryLine(reason, predictedIndex,
+                predictedRecordingId, predictedSamples, predictedNotRendered, predictedMaxDevM,
+                predictedFirstUT, predictedLastUT));
+        }
+
+        /// <summary>A deviation sample (or a frame the ghost was not drawn) while on the predicted tail.</summary>
+        private void NotePredictedTailSample(bool rendered, double devM)
+        {
+            if (!OnPredictedTail)
+                return;
+            if (!rendered)
+            {
+                predictedNotRendered++;
+                return;
+            }
+            predictedSamples++;
+            if (devM > predictedMaxDevM)
+                predictedMaxDevM = devM;
+        }
+
+        private void ResetPredictedTailFollow()
+        {
+            predictedSegmentIndex = -1;
+            predictedRecordingId = null;
+            predictedIndex = -1;
+            predictedSamples = 0;
+            predictedNotRendered = 0;
+            predictedMaxDevM = 0.0;
+            predictedFirstUT = double.NaN;
+            predictedLastUT = double.NaN;
+        }
+
         /// <summary>The recording the drone holds past the end of (null when the follow is not held there).</summary>
         private string pastEndHeldRecordingId;
+        private FarWatchEndSpawnHold pastEndHold;
+        private int pastEndHoldIndex = -1;
+        private int pastEndHoldTicks;
+        private double pastEndMinAltM = double.NaN;
+        // The recording whose end orbit the drone was last put on (one placement per ending).
+        private string endOrbitPlacedRecordingId;
+
+        /// <summary>
+        /// The last UT the follow reads from <paramref name="rec"/>'s trajectory
+        /// (<see cref="FarWatchGapDecisions.ResolveFollowEndUT"/>): past its last authored sample
+        /// the positioner clamps to a still point, which the follow velocity must never read.
+        /// </summary>
+        internal static double FollowEndUT(Recording rec)
+        {
+            if (rec == null)
+                return double.NaN;
+            double lastPointUT = rec.Points != null && rec.Points.Count > 0
+                ? rec.Points[rec.Points.Count - 1].ut : double.NaN;
+            double lastSegmentEndUT = rec.OrbitSegments != null && rec.OrbitSegments.Count > 0
+                ? rec.OrbitSegments[rec.OrbitSegments.Count - 1].endUT : double.NaN;
+            return FarWatchGapDecisions.ResolveFollowEndUT(rec.StartUT, rec.EndUT, lastPointUT, lastSegmentEndUT);
+        }
+
+        /// <summary>
+        /// An orbiting hold starts (past the followed recording's end, or for its end spawn): the
+        /// drone is written onto the recording's end orbit, the end spawn's own seed
+        /// (<see cref="ParsekPlaybackPolicy.TryResolveContinuationEndOrbit"/>), the orbit the
+        /// coasting or held ghost is drawn on. An end orbit that dips into the atmosphere, or a
+        /// ground-scan end (its low point among the peaks), is not taken: the drone holds its
+        /// spot body-fixed instead (pure <see cref="FarWatchGapDecisions.DecideEndOrbitPlacement"/>). Without it the drone kept the orbit of
+        /// its last follow write, which a still target turns into a fall (todo
+        /// FAR-WATCH-PAST-END-DRONE-FALLS). Once per recording ending.
+        /// </summary>
+        private void PlaceDroneOnEndOrbit(string context, int index, Recording rec, FarWatchEndSpawnHold hold,
+            double evalUT)
+        {
+            if (drone == null || rec == null)
+                return;
+            if (hold == FarWatchEndSpawnHold.Inertial && endOrbitPlacedRecordingId == rec.RecordingId)
+                return;
+            OrbitSegment segment = default(OrbitSegment);
+            bool encode;
+            string source = "body-fixed";
+            bool chosen = hold == FarWatchEndSpawnHold.Inertial
+                && ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, evalUT,
+                    out segment, out encode, out source);
+            CelestialBody body = chosen ? FlightGlobals.GetBodyByName(segment.bodyName) : null;
+            bool valid = false;
+            Vector3d pos = Vector3d.zero;
+            Vector3d vel = Vector3d.zero;
+            Orbit orbit = null;
+            if (body != null)
+            {
+                try
+                {
+                    orbit = new Orbit(segment.inclination, segment.eccentricity, segment.semiMajorAxis,
+                        segment.longitudeOfAscendingNode, segment.argumentOfPeriapsis,
+                        segment.meanAnomalyAtEpoch, segment.epoch, body);
+                    pos = orbit.getPositionAtUT(evalUT);
+                    vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(orbit.getOrbitalVelocityAtUT(evalUT));
+                    valid = CameraDrone.ValidateState(pos - body.position, vel, body.Radius, body.gravParameter)
+                        == CameraDroneStateCheck.Valid;
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(DroneTag, string.Format(ic,
+                        "end orbit state failed rec=#{0} id={1} source={2}: {3}",
+                        index, rec.RecordingId, source, ex.Message));
+                    valid = false;
+                }
+            }
+            bool peInAtmosphere = orbit != null && body != null && body.atmosphere
+                && orbit.PeA < body.atmosphereDepth;
+            FarWatchEndOrbitPlacement placement = FarWatchGapDecisions.DecideEndOrbitPlacement(
+                hold, chosen, body != null, valid, rec.GroundScanEndOrbit, peInAtmosphere);
+            if (placement == FarWatchEndOrbitPlacement.NotOrbital)
+                return;
+            endOrbitPlacedRecordingId = rec.RecordingId;
+            if (placement != FarWatchEndOrbitPlacement.Place)
+            {
+                ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatEndOrbitPlacementLine(placement, context, index,
+                    rec.RecordingId, source, chosen ? segment.bodyName : null, double.NaN,
+                    orbit != null ? orbit.PeA : double.NaN, orbit != null ? orbit.ApA : double.NaN, double.NaN));
+                if (placement == FarWatchEndOrbitPlacement.KeepUnsafeOrbit && drone.mainBody != null)
+                {
+                    SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+                    WriteHoldPoint();
+                }
+                return;
+            }
+            double jump = (drone.GetWorldPos3D() - pos).magnitude;
+            if (!CameraDrone.WriteState(drone, body, pos, vel))
+                return;
+            surfaceHeld = false;
+            holdBody = body;
+            ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatEndOrbitPlacementLine(placement, context, index,
+                rec.RecordingId, source, body.bodyName, body.GetAltitude(pos), orbit.PeA, orbit.ApA, jump));
+        }
 
         /// <summary>
         /// The follow tick past the followed recording's end: the first tick picks the hold
@@ -383,9 +577,15 @@ namespace Parsek
                 return;
             if (pastEndHeldRecordingId != rec.RecordingId)
             {
+                if (pastEndHeldRecordingId != null)
+                    LogPastEndHoldSummary("other-recording");
                 pastEndHeldRecordingId = rec.RecordingId;
+                pastEndHoldIndex = index;
+                pastEndHoldTicks = 0;
+                pastEndMinAltM = double.NaN;
                 TerminalState? terminal = rec.TerminalStateValue;
                 FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChoosePastEndHold(terminal);
+                pastEndHold = hold;
                 if (hold == FarWatchEndSpawnHold.BodyFixed)
                 {
                     SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
@@ -397,9 +597,34 @@ namespace Parsek
                 }
                 ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPastEndHoldLine(hold, terminal, index,
                     rec.RecordingId, playbackUT, rec.EndUT, drone.mainBody.bodyName));
+                PlaceDroneOnEndOrbit("past-end", index, rec, hold, playbackUT);
             }
             if (surfaceHeld)
                 WriteHoldPoint();
+            NotePastEndHoldTick();
+        }
+
+        /// <summary>One past-end hold tick: the lowest drone altitude of the hold is kept for its summary.</summary>
+        private void NotePastEndHoldTick()
+        {
+            if (drone == null || drone.mainBody == null)
+                return;
+            pastEndHoldTicks++;
+            double alt = drone.mainBody.GetAltitude(drone.GetWorldPos3D());
+            if (double.IsNaN(pastEndMinAltM) || alt < pastEndMinAltM)
+                pastEndMinAltM = alt;
+        }
+
+        /// <summary>The one summary line of a past-end hold that ends (released, end spawn, teardown).</summary>
+        private void LogPastEndHoldSummary(string reason)
+        {
+            if (pastEndHeldRecordingId == null)
+                return;
+            double alt = drone != null && drone.mainBody != null
+                ? drone.mainBody.GetAltitude(drone.GetWorldPos3D()) : double.NaN;
+            ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPastEndHoldSummaryLine(reason, pastEndHoldIndex,
+                pastEndHeldRecordingId, pastEndHold, pastEndHoldTicks, pastEndMinAltM, alt,
+                drone != null && drone.mainBody != null ? drone.mainBody.bodyName : null));
         }
 
         /// <summary>
@@ -409,6 +634,10 @@ namespace Parsek
         /// </summary>
         private void ReleasePastEndHold(int index, Recording rec, double playbackUT)
         {
+            LogPastEndHoldSummary("released");
+            // A later past-end hold of the same recording (a loop restart, a jump back and
+            // forward) places the drone on its end orbit again.
+            endOrbitPlacedRecordingId = null;
             ParsekLog.Info(Tag, string.Format(ic,
                 "follow resumed inside a recording after the past-end hold of id={0} rec=#{1} id={2} playbackUT={3:F2}; velocity sample restarts",
                 pastEndHeldRecordingId, index, rec.RecordingId, playbackUT));
