@@ -23,6 +23,10 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
+  a second.
+- **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
+  does.
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
