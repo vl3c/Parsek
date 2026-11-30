@@ -1649,14 +1649,15 @@ namespace Parsek
         /// </summary>
         internal void RequestEnd(FarWatchEndReason reason)
         {
-            if (!IsRunning)
-            {
-                ParsekLog.Verbose(Tag, "RequestEnd ignored (idle) reason=" + reason);
-                return;
-            }
+            // A scene exit also reaches an idle watch: a carry still waiting must not cross it.
             if (reason == FarWatchEndReason.SceneExit)
             {
                 OnSceneExit();
+                return;
+            }
+            if (!IsRunning)
+            {
+                ParsekLog.Verbose(Tag, "RequestEnd ignored (idle) reason=" + reason);
                 return;
             }
             switch (state)
@@ -1716,7 +1717,12 @@ namespace Parsek
         internal bool EndForTestRunnerReset(string reason)
         {
             if (!IsRunning)
+            {
+                // A hand-back carry or a resume's camera carry may still wait for the idle tick.
+                DropWarpCarries("test-runner-reset");
+                DropCameraCarry("test-runner-reset");
                 return true;
+            }
             Vessel active = null;
             try { active = FlightGlobals.ActiveVessel; } catch (Exception) { }
             bool droneActive = drone != null && active == drone;
@@ -1757,7 +1763,12 @@ namespace Parsek
         internal void OnSceneExit()
         {
             if (!IsRunning)
+            {
+                // A hand-back carry or a resume's camera carry may still wait for the idle tick.
+                DropWarpCarries("scene-exit");
+                DropCameraCarry("scene-exit");
                 return;
+            }
             endReason = FarWatchEndReason.SceneExit;
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
             DropWarpCarries("scene-exit");

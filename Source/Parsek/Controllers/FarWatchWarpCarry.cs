@@ -39,6 +39,19 @@ namespace Parsek
         internal string Refusal;
     }
 
+    /// <summary>What a pending hand-back carry does on one idle Update (design-far-watch.md 8.4).</summary>
+    internal enum FarWatchHandbackWarpStep
+    {
+        /// <summary>The ship's settle check is still reading it (a landed ship: rails warp would pack it again first).</summary>
+        WaitSettle,
+        /// <summary>An aborted start's carry waits out the takeover's retry, which adopts it.</summary>
+        WaitRetry,
+        /// <summary>A TIMEWARP input lock is set: waited up to <see cref="FarWatchWarpCarry.LockWaitMaxUpdates"/>.</summary>
+        WaitLock,
+        /// <summary>Plan the carry now, with the refusal the decision hands back.</summary>
+        Go,
+    }
+
     /// <summary>
     /// The far watch's warp carry (design-far-watch.md 8.4, V 2026-11-29: "if I set it to 10x
     /// during near-watch, when far-watch loads it should also be set as 10x"). The takeover and the
@@ -74,6 +87,15 @@ namespace Parsek
 
         /// <summary>Updates a deferred hand-back carry waits for a TIMEWARP lock to clear.</summary>
         internal const int LockWaitMaxUpdates = 600;
+
+        /// <summary>
+        /// Real seconds an aborted start's carry waits before it goes back on the ship. The near
+        /// watch is still on the ghost past the takeover distance, so the takeover is tried again
+        /// (at once, or after <see cref="FarWatchTakeoverGate.RetrySeconds"/> when refused); that
+        /// retry adopts the waiting rate, so a drone that keeps failing to load does not flip the
+        /// rate 1x, carried, 1x on every attempt. Must stay above the retry pace.
+        /// </summary>
+        internal const double AbortRetryHoldSeconds = 3.0;
 
         /// <summary>The snapshot of a live rate: the rung clamped to its ladder and the rate there.</summary>
         internal static FarWatchWarpSnapshot Capture(int rateIndex, bool physics, float[] railsRates, float[] physicsRates)
@@ -150,6 +172,84 @@ namespace Parsek
                 default:
                     return RefusalLoss;
             }
+        }
+
+        /// <summary>
+        /// One idle Update of a pending hand-back carry, in this order: the ship's settle check
+        /// still armed waits (the guard that keeps a rate off a landed ship before it unpacked and
+        /// settled); an aborted start's carry waits <see cref="AbortRetryHoldSeconds"/> for the
+        /// takeover's retry; a refusal already decided goes at once; a ship that does not hold
+        /// focus refuses <see cref="RefusalShipNotActive"/>; a TIMEWARP lock waits until the
+        /// <see cref="LockWaitMaxUpdates"/>th locked Update (<paramref name="lockWaits"/> counts the
+        /// earlier ones) and then refuses <see cref="RefusalTimeWarpLocked"/>.
+        /// </summary>
+        internal static FarWatchHandbackWarpStep DecideHandbackStep(bool settleArmed, FarWatchWarpCarryMoment moment,
+            double heldRealSeconds, string refusal, bool shipActive, bool timeWarpLocked, int lockWaits,
+            out string refusalOut)
+        {
+            refusalOut = refusal;
+            if (moment == FarWatchWarpCarryMoment.Abort && refusal == null && heldRealSeconds < AbortRetryHoldSeconds)
+                return FarWatchHandbackWarpStep.WaitRetry;
+            if (refusal != null)
+                return FarWatchHandbackWarpStep.Go;
+            if (!shipActive)
+            {
+                refusalOut = RefusalShipNotActive;
+                return FarWatchHandbackWarpStep.Go;
+            }
+            if (timeWarpLocked)
+            {
+                if (lockWaits + 1 < LockWaitMaxUpdates)
+                    return FarWatchHandbackWarpStep.WaitLock;
+                refusalOut = RefusalTimeWarpLocked;
+            }
+            return FarWatchHandbackWarpStep.Go;
+        }
+
+        /// <summary>The wait token of a step, also the tail of its rate-limit key.</summary>
+        internal static string StepToken(FarWatchHandbackWarpStep step)
+        {
+            switch (step)
+            {
+                case FarWatchHandbackWarpStep.WaitSettle: return "settle";
+                case FarWatchHandbackWarpStep.WaitRetry: return "takeover-retry";
+                case FarWatchHandbackWarpStep.WaitLock: return "timewarp-lock";
+                default: return "go";
+            }
+        }
+
+        /// <summary>
+        /// The wait line, rate-limited per wait reason: <c>far watch warp carry waiting for=&lt;settle|
+        /// takeover-retry|timewarp-lock&gt; at=&lt;moment&gt; rateIndex=&lt;idx&gt; &lt;rails|physics&gt; lockWaits=&lt;n&gt;</c>.
+        /// </summary>
+        internal static string FormatWaitLine(FarWatchHandbackWarpStep step, FarWatchWarpCarryMoment at,
+            FarWatchWarpSnapshot from, int lockWaits)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return string.Format(ic, "far watch warp carry waiting for={0} at={1} rateIndex={2} {3} lockWaits={4}",
+                StepToken(step), MomentToken(at), from.RateIndex.ToString(ic), ModeToken(from.Physics),
+                lockWaits.ToString(ic));
+        }
+
+        /// <summary>
+        /// Whether a new watch takes over a pending carry's rate: the live rate is still the
+        /// switch's 1x and the carry has a rate to give.
+        /// </summary>
+        internal static bool AdoptsPendingCarry(FarWatchWarpSnapshot live, FarWatchWarpSnapshot carried)
+        {
+            return live.Valid && live.RateIndex == 0 && carried.Valid && carried.RateIndex > 0;
+        }
+
+        /// <summary>
+        /// The rate a hand-back carries: the takeover's snapshot while its carry has not run yet (an
+        /// end during Spawning or HandoverOut, when the live rate is still the takeover's 1x),
+        /// otherwise the live rate.
+        /// </summary>
+        internal static FarWatchWarpSnapshot HandBackFrom(bool takeoverPending, FarWatchWarpSnapshot takeover,
+            FarWatchWarpSnapshot live, out bool fromTakeover)
+        {
+            fromTakeover = takeoverPending && takeover.Valid;
+            return fromTakeover ? takeover : live;
         }
 
         /// <summary>

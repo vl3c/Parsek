@@ -25,6 +25,8 @@ namespace Parsek
         private double handbackWarpReturnUT = double.NaN;
         private Vessel handbackWarpShip;
         private int handbackWarpLockWaits;
+        // Real time an aborted start's carry was scheduled (FarWatchWarpCarry.AbortRetryHoldSeconds).
+        private float handbackWarpScheduledRealTime;
 
         /// <summary>The live rate as a snapshot, or an invalid one with no TimeWarp.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -47,7 +49,9 @@ namespace Parsek
         /// <summary>
         /// TryStart, before its 1x drop: the near watch's rate is kept for the takeover. A hand-back
         /// carry still waiting (a new watch right after a hand-back) hands its rate to this watch
-        /// when the live rate is still the hand-back's 1x.
+        /// when the live rate is still the hand-back's 1x. An aborted start's carry waiting for this
+        /// retry is adopted the same way, logged rate-limited: a drone that keeps failing to load
+        /// retries every few seconds, and the one Info line is the carry that finally runs.
         /// </summary>
         private void CaptureTakeoverWarp()
         {
@@ -55,15 +59,19 @@ namespace Parsek
             if (handbackWarpPending)
             {
                 FarWatchWarpSnapshot carried = handbackWarp;
-                bool adopt = live.Valid && live.RateIndex == 0 && carried.Valid && carried.RateIndex > 0;
+                bool adopt = FarWatchWarpCarry.AdoptsPendingCarry(live, carried);
                 var plan = new FarWatchWarpCarryPlan
                 {
                     Reason = FarWatchWarpCarry.ReasonRefused,
                     LimitedBy = FarWatchWarpCarry.LimitNone,
                     Refusal = FarWatchWarpCarry.RefusalNewWatch,
                 };
-                ParsekLog.Info(WarpTag, FarWatchWarpCarry.FormatCarryLine(carried, live.RateIndex, live.Physics, live.Rate,
-                    handbackWarpMoment, plan) + " adoptedByNewWatch=" + (adopt ? "True" : "False"));
+                string line = FarWatchWarpCarry.FormatCarryLine(carried, live.RateIndex, live.Physics, live.Rate,
+                    handbackWarpMoment, plan) + " adoptedByNewWatch=" + (adopt ? "True" : "False");
+                if (handbackWarpMoment == FarWatchWarpCarryMoment.Abort)
+                    ParsekLog.VerboseRateLimited(WarpTag, "far-watch-warp-carry-retry-adopted", line, 5.0);
+                else
+                    ParsekLog.Info(WarpTag, line);
                 if (adopt)
                     live = carried;
                 ClearHandbackWarpCarry();
@@ -99,12 +107,15 @@ namespace Parsek
 
         /// <summary>
         /// BeginHandoverBack, before its 1x drop: the far watch's rate and whether this end carries
-        /// it (<see cref="FarWatchWarpCarry.HandBackRefusal"/>). It goes back after the teardown.
+        /// it (<see cref="FarWatchWarpCarry.HandBackRefusal"/>). It goes back after the teardown. An
+        /// end before the takeover's carry ran carries the near watch's rate the takeover read.
         /// </summary>
         private void CaptureHandbackWarp()
         {
+            bool fromTakeover;
+            handbackWarp = FarWatchWarpCarry.HandBackFrom(takeoverWarpPending, takeoverWarp, ReadLiveWarpCore(),
+                out fromTakeover);
             takeoverWarpPending = false;
-            handbackWarp = ReadLiveWarpCore();
             handbackWarpPending = handbackWarp.Valid;
             handbackWarpMoment = FarWatchWarpCarryMoment.HandBack;
             handbackWarpRefusal = FarWatchWarpCarry.HandBackRefusal(endReason);
@@ -112,14 +123,15 @@ namespace Parsek
             handbackWarpShip = ship;
             handbackWarpLockWaits = 0;
             ParsekLog.Verbose(WarpTag, string.Format(ic,
-                "far watch warp carry captured at=hand-back rateIndex={0} mode={1} endReason={2} refusal={3}",
+                "far watch warp carry captured at=hand-back rateIndex={0} mode={1} endReason={2} refusal={3} source={4}",
                 handbackWarp.RateIndex, FarWatchWarpCarry.ModeToken(handbackWarp.Physics), endReason,
-                handbackWarpRefusal ?? "none"));
+                handbackWarpRefusal ?? "none", fromTakeover ? "takeover-snapshot" : "live"));
         }
 
         /// <summary>
         /// A start that aborted before the drone took focus (the ship never lost it): the near
-        /// watch's rate goes back on the ship the same way as after a hand-back.
+        /// watch's rate goes back on the ship the same way as after a hand-back, once the
+        /// takeover's retry had its chance to adopt it (<see cref="FarWatchWarpCarry.AbortRetryHoldSeconds"/>).
         /// </summary>
         private void ScheduleAbortWarpCarry()
         {
@@ -133,6 +145,7 @@ namespace Parsek
             handbackWarpReturnUT = double.NaN;
             handbackWarpShip = ship;
             handbackWarpLockWaits = 0;
+            handbackWarpScheduledRealTime = Time.realtimeSinceStartup;
         }
 
         private void ClearHandbackWarpCarry()
@@ -156,25 +169,25 @@ namespace Parsek
         /// <summary>
         /// One Update while idle: the hand-back's carry goes back once the ship holds focus, its
         /// settle check has read the unpacked ship (a landed ship; rails warp would pack it again
-        /// first) and no TIMEWARP lock is set. The ship is the active vessel again and the far watch
-        /// no longer owns the warp, so stock's own limits for the ship apply through stock's
-        /// <c>SetRate</c>, and a physics rate goes through stock's own mode switch.
+        /// first) and no TIMEWARP lock is set (<see cref="FarWatchWarpCarry.DecideHandbackStep"/>).
+        /// The ship is the active vessel again and the far watch no longer owns the warp, so
+        /// stock's own limits for the ship apply through stock's <c>SetRate</c>, and a physics rate
+        /// goes through stock's own mode switch.
         /// </summary>
         private void TickHandbackWarpCarry()
         {
             if (!handbackWarpPending || IsRunning)
                 return;
-            if (settleWatch.Armed)
-                return;
-            string refusal = handbackWarpRefusal;
-            if (refusal == null && !IsActiveVesselCore(handbackWarpShip))
-                refusal = FarWatchWarpCarry.RefusalShipNotActive;
-            if (refusal == null && ReadTimeWarpLockedCore())
+            string refusal;
+            FarWatchHandbackWarpStep step = FarWatchWarpCarry.DecideHandbackStep(settleWatch.Armed, handbackWarpMoment,
+                Time.realtimeSinceStartup - handbackWarpScheduledRealTime, handbackWarpRefusal,
+                IsActiveVesselCore(handbackWarpShip), ReadTimeWarpLockedCore(), handbackWarpLockWaits, out refusal);
+            if (step != FarWatchHandbackWarpStep.Go)
             {
-                handbackWarpLockWaits++;
-                if (handbackWarpLockWaits < FarWatchWarpCarry.LockWaitMaxUpdates)
-                    return;
-                refusal = FarWatchWarpCarry.RefusalTimeWarpLocked;
+                if (step == FarWatchHandbackWarpStep.WaitLock)
+                    handbackWarpLockWaits++;
+                ParsekLog.VerboseRateLimited(WarpTag, "far-watch-warp-carry-wait-" + FarWatchWarpCarry.StepToken(step),
+                    FarWatchWarpCarry.FormatWaitLine(step, handbackWarpMoment, handbackWarp, handbackWarpLockWaits), 5.0);
             }
             FarWatchWarpSnapshot from = handbackWarp;
             FarWatchWarpCarryMoment at = handbackWarpMoment;

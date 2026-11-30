@@ -193,6 +193,131 @@ namespace Parsek.Tests
                 ParsekLog.ResetTestOverrides();
             }
         }
+
+        // ---- the hand-back carry's idle step (review of 07abe4334: the guards had no cell)
+
+        private static FarWatchHandbackWarpStep Step(bool settle, FarWatchWarpCarryMoment at, double held,
+            string refusal, bool active, bool locked, int waits, out string refusalOut)
+            => FarWatchWarpCarry.DecideHandbackStep(settle, at, held, refusal, active, locked, waits, out refusalOut);
+
+        // catches: the settle wait deleted or moved after a branch that goes; the rate would go
+        // back onto a landed ship before it unpacked and settled (the hand-back bounce), whatever
+        // else holds, a decided refusal included.
+        [Theory]
+        [InlineData(null, true, false)]
+        [InlineData(null, false, true)]
+        [InlineData("forced-return", true, false)]
+        [InlineData(null, true, true)]
+        public void HandBackStep_TheSettleCheckWaitsFirst(string refusal, bool active, bool locked)
+        {
+            string r;
+            Assert.Equal(FarWatchHandbackWarpStep.WaitSettle,
+                Step(true, FarWatchWarpCarryMoment.HandBack, 100, refusal, active, locked, 0, out r));
+            Assert.Equal(FarWatchHandbackWarpStep.WaitSettle,
+                Step(true, FarWatchWarpCarryMoment.Abort, 100, refusal, active, locked, 0, out r));
+            Assert.Equal(refusal, r);
+        }
+
+        // catches: the ship-not-active refusal dropped (the rate would go onto whatever vessel
+        // holds focus) or read before a refusal already decided.
+        [Fact]
+        public void HandBackStep_AShipWithoutFocusRefuses_ADecidedRefusalWins()
+        {
+            string r;
+            Assert.Equal(FarWatchHandbackWarpStep.Go,
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0, null, false, false, 0, out r));
+            Assert.Equal(FarWatchWarpCarry.RefusalShipNotActive, r);
+            Assert.Equal(FarWatchHandbackWarpStep.Go,
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0, FarWatchWarpCarry.RefusalLoss, false, true, 0, out r));
+            Assert.Equal(FarWatchWarpCarry.RefusalLoss, r);
+            Assert.Equal(FarWatchHandbackWarpStep.Go,
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0, null, true, false, 0, out r));
+            Assert.Null(r);
+        }
+
+        // catches: the TIMEWARP lock wait dropped (a carry under a lock) or never ending.
+        [Fact]
+        public void HandBackStep_ALockWaitsUntilTheCapThenRefuses()
+        {
+            string r;
+            Assert.Equal(FarWatchHandbackWarpStep.WaitLock,
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0, null, true, true, 0, out r));
+            Assert.Null(r);
+            Assert.Equal(FarWatchHandbackWarpStep.WaitLock,
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0, null, true, true, FarWatchWarpCarry.LockWaitMaxUpdates - 2, out r));
+            Assert.Equal(FarWatchHandbackWarpStep.Go,
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0, null, true, true, FarWatchWarpCarry.LockWaitMaxUpdates - 1, out r));
+            Assert.Equal(FarWatchWarpCarry.RefusalTimeWarpLocked, r);
+        }
+
+        // catches: an aborted start's carry put back at once, so a drone that keeps failing to
+        // load flips the rate 1x, carried, 1x on every retry (review of 07abe4334); and the hold
+        // shorter than the retry pace, so the retry could never adopt it.
+        [Fact]
+        public void HandBackStep_AnAbortWaitsForTheTakeoversRetry()
+        {
+            Assert.True(FarWatchWarpCarry.AbortRetryHoldSeconds > FarWatchTakeoverGate.RetrySeconds);
+            string r;
+            Assert.Equal(FarWatchHandbackWarpStep.WaitRetry,
+                Step(false, FarWatchWarpCarryMoment.Abort, 0.5, null, true, false, 0, out r));
+            Assert.Equal(FarWatchHandbackWarpStep.Go,
+                Step(false, FarWatchWarpCarryMoment.Abort, FarWatchWarpCarry.AbortRetryHoldSeconds, null, true, false, 0, out r));
+            Assert.Null(r);
+            Assert.Equal(FarWatchHandbackWarpStep.Go,
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0.5, null, true, false, 0, out r));
+            Assert.Equal(FarWatchHandbackWarpStep.Go,
+                Step(false, FarWatchWarpCarryMoment.Takeover, 0.5, null, true, false, 0, out r));
+        }
+
+        // catches: a retry that does not adopt the waiting rate (the flip comes back), or adopts
+        // over a rate the player set meanwhile.
+        [Fact]
+        public void ANewWatch_AdoptsAWaitingRate_OnlyOverTheSwitchs1x()
+        {
+            var tenX = Snap(2, false, StockRails, StockPhysics);
+            var oneX = Snap(0, false, StockRails, StockPhysics);
+            var fiftyX = Snap(3, false, StockRails, StockPhysics);
+            Assert.True(FarWatchWarpCarry.AdoptsPendingCarry(oneX, tenX));
+            Assert.False(FarWatchWarpCarry.AdoptsPendingCarry(fiftyX, tenX));
+            Assert.False(FarWatchWarpCarry.AdoptsPendingCarry(oneX, oneX));
+            Assert.False(FarWatchWarpCarry.AdoptsPendingCarry(default(FarWatchWarpSnapshot), tenX));
+        }
+
+        // catches: an end before the takeover's carry ran (HandoverOut) carrying the live 1x,
+        // which loses the near watch's rate.
+        [Fact]
+        public void HandBackFrom_UsesTheTakeoverSnapshotUntilItsCarryRan()
+        {
+            var tenX = Snap(2, false, StockRails, StockPhysics);
+            var oneX = Snap(0, false, StockRails, StockPhysics);
+            var fiftyX = Snap(3, false, StockRails, StockPhysics);
+            bool fromTakeover;
+            Assert.Equal(2, FarWatchWarpCarry.HandBackFrom(true, tenX, oneX, out fromTakeover).RateIndex);
+            Assert.True(fromTakeover);
+            Assert.Equal(3, FarWatchWarpCarry.HandBackFrom(false, tenX, fiftyX, out fromTakeover).RateIndex);
+            Assert.False(fromTakeover);
+            Assert.Equal(0, FarWatchWarpCarry.HandBackFrom(true, default(FarWatchWarpSnapshot), oneX, out fromTakeover).RateIndex);
+            Assert.False(fromTakeover);
+        }
+
+        [Fact]
+        public void WaitLine_IsPinnedAndInvariant()
+        {
+            CultureInfo saved = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                string line = FarWatchWarpCarry.FormatWaitLine(FarWatchHandbackWarpStep.WaitLock,
+                    FarWatchWarpCarryMoment.HandBack, Snap(2, false, StockRails, StockPhysics), 1234);
+                Assert.Equal("far watch warp carry waiting for=timewarp-lock at=hand-back rateIndex=2 rails lockWaits=1234", line);
+                Assert.Equal("settle", FarWatchWarpCarry.StepToken(FarWatchHandbackWarpStep.WaitSettle));
+                Assert.Equal("takeover-retry", FarWatchWarpCarry.StepToken(FarWatchHandbackWarpStep.WaitRetry));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
     }
 
     /// <summary>
@@ -466,6 +591,82 @@ namespace Parsek.Tests
             string place = FarWatchSource.Body(carry, "private void PlaceSwitchCameraCarried(");
             Assert.Contains("takeoverViewHoldPending = applied && followGhost && followJumpPending;", place);
             Assert.Contains("!takeoverViewHoldPending", place);
+        }
+
+        private static string Squash(string code) => System.Text.RegularExpressions.Regex.Replace(code, @"\s+", " ");
+
+        private static string WarpCarrySrc()
+            => FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.WarpCarry.cs"));
+
+        // catches (the review blocker on 07abe4334): the hand-back carry's guards bypassed. The
+        // settle check is all that keeps the rate off a landed ship before it unpacked and settled
+        // (the bounce); the ship-focus and TIMEWARP lock reads feed the same decision. Each must be
+        // the live read, the decision must run before the carry is cleared, and every step but Go
+        // must return.
+        [Fact]
+        public void TheHandBackCarryTick_FeedsTheLiveGuardsToTheDecision_AndReturnsUntilGo()
+        {
+            string body = Squash(FarWatchSource.Body(WarpCarrySrc(), "private void TickHandbackWarpCarry()"));
+            int decide = body.IndexOf("FarWatchWarpCarry.DecideHandbackStep(settleWatch.Armed, handbackWarpMoment, "
+                + "Time.realtimeSinceStartup - handbackWarpScheduledRealTime, handbackWarpRefusal, "
+                + "IsActiveVesselCore(handbackWarpShip), ReadTimeWarpLockedCore(), handbackWarpLockWaits, out refusal);",
+                StringComparison.Ordinal);
+            int gate = body.IndexOf("if (step != FarWatchHandbackWarpStep.Go) {", StringComparison.Ordinal);
+            int ret = body.IndexOf("return; }", gate < 0 ? 0 : gate, StringComparison.Ordinal);
+            int clear = body.IndexOf("ClearHandbackWarpCarry();", StringComparison.Ordinal);
+            int plan = body.IndexOf("FarWatchWarpCarry.Plan(from, tw.current_rate_index, tw.warpRates, "
+                + "tw.physicsWarpRates, ceiling, PhysicsWarpAllowedCore(), refusal);", StringComparison.Ordinal);
+            Assert.True(decide >= 0, "the decision call with the live guards");
+            Assert.True(gate > decide, "the non-Go branch after the decision");
+            Assert.True(ret > gate && clear > ret, "the non-Go branch returns before the carry is cleared");
+            Assert.True(plan > clear, "the plan reads the decision's refusal");
+            Assert.Equal(1, CountOf(body, "ClearHandbackWarpCarry();"));
+        }
+
+        // catches: an aborted start's hold measured from a stale time, or the retry's adoption
+        // logged at Info on every failed attempt.
+        [Fact]
+        public void TheAbortCarry_StampsItsHold_AndARetrysAdoptionIsRateLimited()
+        {
+            string src = WarpCarrySrc();
+            string schedule = FarWatchSource.Body(src, "private void ScheduleAbortWarpCarry()");
+            Assert.Contains("handbackWarpScheduledRealTime = Time.realtimeSinceStartup;", schedule);
+            string capture = Squash(FarWatchSource.Body(src, "private void CaptureTakeoverWarp()"));
+            Assert.Contains("if (handbackWarpMoment == FarWatchWarpCarryMoment.Abort) ParsekLog.VerboseRateLimited(WarpTag, "
+                + "\"far-watch-warp-carry-retry-adopted\", line, 5.0); else ParsekLog.Info(WarpTag, line);", capture);
+            string handback = FarWatchSource.Body(src, "private void CaptureHandbackWarp()");
+            int from = handback.IndexOf("FarWatchWarpCarry.HandBackFrom(takeoverWarpPending, takeoverWarp,", StringComparison.Ordinal);
+            int clear = handback.IndexOf("takeoverWarpPending = false;", StringComparison.Ordinal);
+            Assert.True(from >= 0 && clear > from, "the takeover snapshot is read before its pending flag clears");
+        }
+
+        // catches: an idle watch's scene exit or test-runner reset leaving a waiting carry to run
+        // in the next scene or the next test.
+        [Fact]
+        public void AnIdleSceneExitOrReset_DropsTheWaitingCarries()
+        {
+            string ctl = Squash(Ctl());
+            string end = FarWatchSource.Body(Squash(Ctl()), "internal void RequestEnd(FarWatchEndReason reason)");
+            int exit = end.IndexOf("if (reason == FarWatchEndReason.SceneExit) { OnSceneExit(); return; }", StringComparison.Ordinal);
+            int idle = end.IndexOf("if (!IsRunning)", StringComparison.Ordinal);
+            Assert.True(exit >= 0 && idle > exit, "a scene exit reaches OnSceneExit before the idle return");
+            foreach (string sig in new[] { "internal void OnSceneExit()", "internal bool EndForTestRunnerReset(string reason)" })
+            {
+                string body = FarWatchSource.Body(ctl, sig);
+                int idleBranch = body.IndexOf("if (!IsRunning) {", StringComparison.Ordinal);
+                int drop = body.IndexOf("DropWarpCarries(", StringComparison.Ordinal);
+                int cam = body.IndexOf("DropCameraCarry(", StringComparison.Ordinal);
+                int firstReturn = body.IndexOf("return", StringComparison.Ordinal);
+                Assert.True(idleBranch >= 0 && drop > idleBranch && cam > idleBranch && firstReturn > drop && firstReturn > cam, sig);
+            }
+        }
+
+        private static int CountOf(string text, string needle)
+        {
+            int n = 0;
+            for (int k = text.IndexOf(needle, StringComparison.Ordinal); k >= 0; k = text.IndexOf(needle, k + 1, StringComparison.Ordinal))
+                n++;
+            return n;
         }
     }
 }
