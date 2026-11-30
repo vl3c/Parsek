@@ -135,6 +135,8 @@ Not released yet.
   rollout. (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT)
 - **Dev: the log notes running drill and ISRU animations for every ghost,** not just the first
   one. (CONVERTER-LOOP-DRIVE-LOG-SHARED-KEY-2026-11-24)
+- **Dev: a crashed stage that is already marked destroyed no longer logs a warning** when its
+  recording closes. (ABANDONED-STAGE-ALREADY-FINALIZED-WARN)
 
 ### Added
 
