@@ -28,19 +28,30 @@ namespace Parsek
         private static readonly Dictionary<int, int> lastDrawFrameById = new Dictionary<int, int>();
         private static readonly Dictionary<int, long> rankById = new Dictionary<int, long>();
         private static long nextRank;
+        private static int lastAnyDrawFrame = int.MinValue;
+        private static int layerResumeFrame = int.MinValue;
         private static int lastMouseDownFrame = int.MinValue;
         private static Vector2 lastMouseDownPoint;
 
         /// <summary>
         /// Records a draw of window <paramref name="id"/> at <paramref name="frame"/>. A
         /// window not drawn within <see cref="OpenMaxFrameAge"/> frames before this one
-        /// has just appeared, so it moves to the front.
+        /// has just appeared, so it moves to the front, unless the whole Parsek layer was
+        /// hidden and is coming back (the pause menu, the hidden game UI): then every
+        /// window that had a place keeps it, and only a window never seen goes in front.
         /// </summary>
         internal static void NoteDrawn(int id, int frame)
         {
+            if (frame != lastAnyDrawFrame)
+            {
+                if (lastAnyDrawFrame != int.MinValue && frame - lastAnyDrawFrame > OpenMaxFrameAge)
+                    layerResumeFrame = frame;
+                lastAnyDrawFrame = frame;
+            }
             int last;
             bool seen = lastDrawFrameById.TryGetValue(id, out last);
-            if (!seen || frame - last > OpenMaxFrameAge)
+            bool reappeared = seen && frame - last > OpenMaxFrameAge;
+            if (!seen || (reappeared && frame != layerResumeFrame))
                 BringToFront(id);
             lastDrawFrameById[id] = frame;
         }
@@ -112,6 +123,8 @@ namespace Parsek
             lastDrawFrameById.Clear();
             rankById.Clear();
             nextRank = 0;
+            lastAnyDrawFrame = int.MinValue;
+            layerResumeFrame = int.MinValue;
             lastMouseDownFrame = int.MinValue;
             lastMouseDownPoint = default(Vector2);
         }

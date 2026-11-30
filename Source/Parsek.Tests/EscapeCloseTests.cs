@@ -165,11 +165,40 @@ namespace Parsek.Tests
             ParsekWindowFocus.NoteDrawn(10, 101);
             ParsekWindowFocus.NoteDrawn(20, 101);
             Assert.True(ParsekWindowFocus.RankOf(20) > ParsekWindowFocus.RankOf(10));
-            // 10 is closed for a while, then reopened: it comes back in front.
-            ParsekWindowFocus.NoteDrawn(20, 110);
+            // 10 is closed for a while (20 keeps drawing), then reopened: it comes back
+            // in front.
+            for (int f = 102; f <= 110; f++)
+                ParsekWindowFocus.NoteDrawn(20, f);
             ParsekWindowFocus.NoteDrawn(10, 110);
             Assert.True(ParsekWindowFocus.RankOf(10) > ParsekWindowFocus.RankOf(20));
             Assert.Equal(-1, ParsekWindowFocus.RankOf(30));
+        }
+
+        [Fact]
+        public void TheWholeLayerComingBack_KeepsTheOrder()
+        {
+            // Kerbals (10) opened, then Settings (20), then the player clicked Kerbals.
+            ParsekWindowFocus.NoteDrawn(10, 100);
+            ParsekWindowFocus.NoteDrawn(20, 101);
+            ParsekWindowFocus.BringToFront(10);
+            ParsekWindowFocus.NoteDrawn(10, 102);
+            ParsekWindowFocus.NoteDrawn(20, 102);
+            // The pause menu hides every Parsek window for a while; they come back in
+            // draw order (Kerbals first), but the click order holds.
+            ParsekWindowFocus.NoteDrawn(10, 200);
+            ParsekWindowFocus.NoteDrawn(20, 200);
+            Assert.True(ParsekWindowFocus.RankOf(10) > ParsekWindowFocus.RankOf(20));
+            // A window seen for the first time in the comeback frame still goes in front.
+            ParsekWindowFocus.NoteDrawn(30, 200);
+            Assert.True(ParsekWindowFocus.RankOf(30) > ParsekWindowFocus.RankOf(10));
+            // One window closed and reopened while the others stayed: it goes in front.
+            for (int f = 201; f <= 210; f++)
+            {
+                ParsekWindowFocus.NoteDrawn(10, f);
+                ParsekWindowFocus.NoteDrawn(30, f);
+            }
+            ParsekWindowFocus.NoteDrawn(20, 210);
+            Assert.True(ParsekWindowFocus.RankOf(20) > ParsekWindowFocus.RankOf(30));
         }
 
         [Fact]
