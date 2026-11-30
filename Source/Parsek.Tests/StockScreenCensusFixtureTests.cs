@@ -70,8 +70,9 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The committed fixture is exactly what the builder produces from the committed base.
-        /// Compared after CRLF -> LF normalization on BOTH sides, because the flight's
-        /// sidecars are written by the running platform's own writer and CI builds on Linux.
+        /// Compared by content (<see cref="FixtureFileComparison"/>): line endings and a
+        /// snapshot sidecar's compressed bytes come from the running platform's writer and
+        /// zlib, so neither is part of the fixture's identity.
         /// </summary>
         [Fact]
         public void CommittedFixture_MatchesTheBuilder()
@@ -88,20 +89,9 @@ namespace Parsek.Tests
             foreach (var kv in expected)
             {
                 byte[] onDisk = File.ReadAllBytes(Path.Combine(target, kv.Key));
-                Assert.True(Normalize(onDisk).SequenceEqual(Normalize(kv.Value)),
+                Assert.True(FixtureFileComparison.SameContent(onDisk, kv.Value),
                     kv.Key + " differs from a fresh build - rebuild the fixture, never hand-edit it");
             }
-        }
-
-        private static byte[] Normalize(byte[] bytes)
-        {
-            var result = new List<byte>(bytes.Length);
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                if (bytes[i] == (byte)'\r' && i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n') continue;
-                result.Add(bytes[i]);
-            }
-            return result.ToArray();
         }
 
         // ------------------------------------------------------------------ the save

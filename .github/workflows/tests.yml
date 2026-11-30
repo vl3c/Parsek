@@ -18,13 +18,13 @@ concurrency:
   # commit with a cancelled (never verified) check and a cancelled README badge.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Three jobs share the required `tests` check. The C# half (job id `tests`,
+# Four jobs share the required `tests` check. The C# part (job id `tests`,
 # shown as "tests (C#)") builds Parsek and runs xUnit and the compiled-IL
-# graph; the harness half (`harness`) runs the stdlib-only Python suites and
-# the architecture map; the gate (`gate`, shown as "tests") passes only when
-# both halves passed, and it is the check branch protection requires. The two
-# halves run in parallel, so a run takes as long as the slower half instead of
-# the sum of both.
+# graph; `harness` runs the stdlib-only harness Python suites; `arch` runs the
+# DLL-free architecture map; the gate (`gate`, shown as "tests") passes only
+# when all three passed, and it is the check branch protection requires. The
+# three run in parallel, so a run takes as long as the slowest one instead of
+# the sum of all.
 #
 # Where the C# half runs: the repository variable CI_LOCAL_RUNNER. When it is
 # `on`, the job runs on Vlad's PC (a self-hosted Linux runner in WSL with the
@@ -215,8 +215,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The harness half: stdlib-only Python, no KSP reference DLLs, no secrets.
-  # Always on GitHub's hosted runner, in parallel with the C# half.
+  # The harness suites: stdlib-only Python, no KSP reference DLLs, no secrets.
+  # Always on GitHub's hosted runner, in parallel with the C# part.
   harness:
     name: tests (harness)
     runs-on: ubuntu-latest
@@ -229,8 +229,7 @@ jobs:
       # the one `git show 96ac15dfb:harness/missions/lib/mlib.py` produces -
       # over one scripted flight. `actions/checkout` defaults to depth 1, so
       # that sha would not resolve and the class would SELF-SKIP on every CI
-      # run: the claim would read green while proving nothing. The
-      # architecture map's co-change cells read the same history.
+      # run: the claim would read green while proving nothing.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -253,6 +252,19 @@ jobs:
           python3 -m unittest discover -s missions/lib -q
           python3 -m unittest discover -s provision -q
 
+  # The architecture map: DLL-free, stdlib-only, about 2.5 minutes. Its own
+  # job so it does not queue behind the harness suites (about 5.5 minutes).
+  arch:
+    name: tests (arch map)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history for the co-change cells.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
       # The architecture map's own suite. Its real-tree cells are the placement
       # contract (every production file matched by a rule in
       # scripts/arch/modules.toml) and the knot / first-cut canaries; before
@@ -267,7 +279,7 @@ jobs:
   # required check as passed, so the gate must run and fail instead.
   gate:
     name: tests
-    needs: [tests, harness]
+    needs: [tests, harness, arch]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -276,9 +288,10 @@ jobs:
         env:
           CSHARP_RESULT: ${{ needs.tests.result }}
           HARNESS_RESULT: ${{ needs.harness.result }}
+          ARCH_RESULT: ${{ needs.arch.result }}
         run: |
-          echo "tests (C#): $CSHARP_RESULT; tests (harness): $HARNESS_RESULT"
-          [ "$CSHARP_RESULT" = "success" ] && [ "$HARNESS_RESULT" = "success" ]
+          echo "tests (C#): $CSHARP_RESULT; tests (harness): $HARNESS_RESULT; tests (arch map): $ARCH_RESULT"
+          [ "$CSHARP_RESULT" = "success" ] && [ "$HARNESS_RESULT" = "success" ] && [ "$ARCH_RESULT" = "success" ]
 
   # Appends main's row to metrics.jsonl on the `metrics` branch
   # (scripts/arch/metrics_append.py; it creates the branch as an orphan when
