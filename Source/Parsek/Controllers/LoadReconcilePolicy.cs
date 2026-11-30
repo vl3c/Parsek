@@ -1079,7 +1079,11 @@ namespace Parsek
 
         private const string RewindVesselHoldsMemory =
             "RewindVesselHold is static memory: the vessels a plain rewind held back stay held across "
-            + "scene changes and reverts, which reload a world that no longer holds them";
+            + "scene changes and reverts, which reload a world that no longer holds them; except a rescue "
+            + "pickup hold (evidence rescue), which is released in place when the clock reaches the pickup, so "
+            + "the loaded node's rescue holds replace memory's (RewindVesselHold.MergeRescueHoldsFromSave): a "
+            + "revert to a launch made before the release gets the hold back for a world that lacks the pod, "
+            + "a save written after it brings none";
 
         // Rewind design 10.13: the holds describe the world of the save that holds them (the
         // held vessels are absent from it), so a cold load takes the save's; a plain rewind

@@ -66,13 +66,16 @@ namespace Parsek
         /// <paramref name="prepare"/> lets the scene drop its hold ghost for the pid, then
         /// <paramref name="spawn"/> brings the rewind-save copy back without the rescued crew
         /// (returns the spawned pid, 0 on failure), and the hold is dropped either way, so a
-        /// failed spawn is logged once and never retried every frame. Returns how many spawned.
+        /// failed spawn is logged once and never retried every frame. A pod
+        /// <paramref name="alreadyInWorld"/> names is not spawned; its hold only goes. Returns
+        /// how many spawned.
         /// </summary>
         internal static int ReleaseDueRescuePods(
             double nowUT,
             Func<string, bool> isRescued,
             Action<uint> prepare,
-            Func<Hold, HashSet<string>, uint> spawn)
+            Func<Hold, HashSet<string>, uint> spawn,
+            Func<Hold, bool> alreadyInWorld = null)
         {
             IReadOnlyList<Hold> holds = Holds;
             if (spawn == null || !HasDueRescuePod(holds, nowUT)) return 0;
@@ -80,11 +83,26 @@ namespace Parsek
             for (int i = 0; i < holds.Count; i++)
                 if (IsRescuePodDue(holds[i], nowUT)) due.Add(holds[i]);
 
-            int released = 0, failed = 0;
+            int released = 0, failed = 0, present = 0;
             for (int i = 0; i < due.Count; i++)
             {
                 Hold hold = due[i];
                 uint pid = hold.Entry.Pid;
+                if (alreadyInWorld != null && alreadyInWorld(hold))
+                {
+                    // The loaded world already holds the vessel (a save written after an
+                    // earlier release, loaded under holds that predate it): a second copy
+                    // would duplicate it, so the hold only goes.
+                    present++;
+                    prepare?.Invoke(pid);
+                    ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
+                        "Rescue pod release skipped: '{0}' pid={1} guid={2} is already in the loaded world; " +
+                        "the hold is dropped and nothing spawns (pickupUT={3:F1} nowUT={4:F1})",
+                        hold.VesselName ?? "(unnamed)", pid, hold.Entry.LaunchGuid ?? "(none)",
+                        hold.Entry.FirstClaimUT, nowUT));
+                    Remove(pid, "rescue-pod-already-in-world");
+                    continue;
+                }
                 HashSet<string> leftOut = CollectRescuedCrew(hold.Snapshot, isRescued);
                 prepare?.Invoke(pid);
                 uint spawnedPid = 0u;
@@ -119,9 +137,103 @@ namespace Parsek
                 Remove(pid, spawnedPid != 0u ? "rescue-pod-released" : "rescue-pod-release-failed");
             }
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
-                "Rescue pod release pass: due={0} released={1} failed={2} nowUT={3:F1}",
-                due.Count, released, failed, nowUT));
+                "Rescue pod release pass: due={0} released={1} alreadyInWorld={2} failed={3} nowUT={4:F1}",
+                due.Count, released, present, failed, nowUT));
             return released;
+        }
+
+        /// <summary>
+        /// The release pass over its reads, so a test drives what
+        /// <c>ParsekScenario.ReleaseDueRescuePods</c> wires: nothing while a rewind's UT
+        /// adjustment is pending (the clock is not yet the landing world's); a pod the loaded
+        /// world already holds (<paramref name="world"/>, <see cref="IsHeldVesselInWorld"/>) is
+        /// not spawned again; the derelict leaves out only the kerbals a committed rescue picked
+        /// up at or before <paramref name="nowUT"/> (<see cref="CollectRescuedByUT"/>).
+        /// </summary>
+        internal static int RunRescuePodReleasePass(
+            double nowUT,
+            bool rewindPending,
+            IReadOnlyList<GameAction> ledgerActions,
+            IReadOnlyList<(uint pid, string guid)> world,
+            Action<uint> prepare,
+            Func<Hold, HashSet<string>, uint> spawn)
+        {
+            if (rewindPending || !HasDueRescuePod(Holds, nowUT)) return 0;
+            HashSet<string> rescued = CollectRescuedByUT(ledgerActions, nowUT);
+            return ReleaseDueRescuePods(nowUT, rescued.Contains, prepare, spawn,
+                hold => IsHeldVesselInWorld(hold?.Entry, world));
+        }
+
+        /// <summary>
+        /// Pure: the kerbals a committed <see cref="GameActionType.KerbalRescue"/> row at or
+        /// before <paramref name="nowUT"/> names: the ones the committed timeline has taken out
+        /// of their vessel by then. A later pickup's kerbal is still aboard.
+        /// </summary>
+        internal static HashSet<string> CollectRescuedByUT(IReadOnlyList<GameAction> ledgerActions, double nowUT)
+        {
+            var result = new HashSet<string>(StringComparer.Ordinal);
+            if (ledgerActions == null || double.IsNaN(nowUT)) return result;
+            for (int i = 0; i < ledgerActions.Count; i++)
+            {
+                GameAction a = ledgerActions[i];
+                if (a != null && a.Type == GameActionType.KerbalRescue
+                    && !string.IsNullOrEmpty(a.KerbalName) && a.UT <= nowUT)
+                    result.Add(a.KerbalName);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: whether <paramref name="world"/> (the loaded game's vessels, pid and launch
+        /// guid) already holds the held vessel. A pid is craft-baked, so a pid match counts
+        /// only when the launch guids do not conclusively differ; an equal launch guid always
+        /// counts.
+        /// </summary>
+        internal static bool IsHeldVesselInWorld(ReFlyHoldEntry entry, IReadOnlyList<(uint pid, string guid)> world)
+        {
+            if (entry == null || world == null) return false;
+            bool heldGuidKnown = !string.IsNullOrEmpty(entry.LaunchGuid);
+            for (int i = 0; i < world.Count; i++)
+            {
+                bool worldGuidKnown = !string.IsNullOrEmpty(world[i].guid);
+                if (heldGuidKnown && worldGuidKnown
+                    && string.Equals(world[i].guid, entry.LaunchGuid, StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (entry.Pid != 0u && world[i].pid == entry.Pid
+                    && !(heldGuidKnown && worldGuidKnown))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>Pure: a rescue pickup hold (<see cref="ReFlyInvokeHold.EvidenceRescue"/>).</summary>
+        internal static bool IsRescueHold(Hold hold)
+        {
+            return hold?.Entry != null
+                && string.Equals(hold.Entry.Evidence, ReFlyInvokeHold.EvidenceRescue, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: the holds an in-session load keeps. Every other hold stays memory's
+        /// (LoadReconcilePolicy, RewindVesselHolds), but a rescue pickup hold is released in
+        /// place, so whether its pod is still owed describes the world of the save, not memory:
+        /// memory's rescue holds are replaced by the loaded node's (<paramref name="saved"/>).
+        /// A revert to a launch made before the release gets its hold back (the launch save
+        /// lacks the pod), and a save written after the release keeps none.
+        /// </summary>
+        internal static List<Hold> MergeRescueHoldsFromSave(IReadOnlyList<Hold> memory, IList<Hold> saved)
+        {
+            var result = new List<Hold>();
+            var pids = new HashSet<uint>();
+            if (memory != null)
+                for (int i = 0; i < memory.Count; i++)
+                    if (memory[i]?.Entry != null && !IsRescueHold(memory[i]) && pids.Add(memory[i].Entry.Pid))
+                        result.Add(memory[i]);
+            if (saved != null)
+                for (int i = 0; i < saved.Count; i++)
+                    if (IsRescueHold(saved[i]) && pids.Add(saved[i].Entry.Pid))
+                        result.Add(saved[i]);
+            return result;
         }
     }
 }

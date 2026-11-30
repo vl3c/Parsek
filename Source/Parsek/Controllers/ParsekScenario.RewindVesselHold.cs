@@ -9,7 +9,9 @@ namespace Parsek
         /// <summary>
         /// Installs the vessel holds the loaded node carries when the policy cell says the save
         /// owns them (a cold load), clears them on a plain rewind and a Discard Re-fly (each then
-        /// computes its own) and on a Re-Fly start, and keeps memory's on every other in-session load. See
+        /// computes its own) and on a Re-Fly start, and keeps memory's on every other in-session load, except
+        /// the rescue pickup holds, which follow the loaded node there too
+        /// (<see cref="RewindVesselHold.MergeRescueHoldsFromSave"/>). See
         /// <see cref="LoadReconcilePolicy"/>, <see cref="LoadStateCategory.RewindVesselHolds"/>.
         /// </summary>
         private static void LoadRewindVesselHolds(ConfigNode node, EarlyLoadKind earlyLoadKind)
@@ -25,11 +27,29 @@ namespace Parsek
                     RewindVesselHold.Clear("load " + earlyLoadKind);
                     return;
                 default:
+                    // A rescue pickup hold follows the loaded save even here (its release is
+                    // in place, so only the save knows whether the pod is still owed).
+                    List<RewindVesselHold.Hold> kept = RewindVesselHold.MergeRescueHoldsFromSave(
+                        RewindVesselHold.Holds, RewindVesselHold.LoadFrom(node));
+                    int rescueBefore = CountRescueHolds(RewindVesselHold.Holds);
+                    int rescueAfter = CountRescueHolds(kept);
+                    if (rescueBefore != 0 || rescueAfter != 0)
+                        RewindVesselHold.Replace(kept, "load " + earlyLoadKind + " rescue-holds-from-save");
                     ParsekLog.Verbose(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
-                        "Load ({0}): rewind vessel holds kept from memory ({1}): holds={2}",
-                        earlyLoadKind, decision.Action, RewindVesselHold.Holds.Count));
+                        "Load ({0}): rewind vessel holds kept from memory ({1}): holds={2} " +
+                        "rescueHoldsFromMemory={3} rescueHoldsFromSave={4}",
+                        earlyLoadKind, decision.Action, RewindVesselHold.Holds.Count, rescueBefore, rescueAfter));
                     return;
             }
+        }
+
+        private static int CountRescueHolds(IReadOnlyList<RewindVesselHold.Hold> holds)
+        {
+            int n = 0;
+            if (holds != null)
+                for (int i = 0; i < holds.Count; i++)
+                    if (RewindVesselHold.IsRescueHold(holds[i])) n++;
+            return n;
         }
 
         /// <summary>
@@ -88,8 +108,8 @@ namespace Parsek
             // vessel is held until the pickup and released empty after it (RewindVesselHold.ReleaseDueRescuePods).
             var els = EffectiveState.ComputeELS();
             int rescueRowsSkipped;
-            List<ReFlyInvokeHold.ChangeClaim> rescueClaims = ReFlyInvokeHold.CollectRescuePickupClaims(
-                CollectCrewedSurvivors(protoVessels, survivors), els, rewindUT,
+            List<ReFlyInvokeHold.ChangeClaim> rescueClaims = CollectRescueClaimsForWorld(
+                ReadVesselCrews(protoVessels), els, rewindUT,
                 id => !supersededClaimants.ContainsKey(id) && recordingReplays(id),
                 out rescueRowsSkipped);
             changeClaims.AddRange(rescueClaims);
@@ -160,20 +180,19 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The survivors of <paramref name="protoVessels"/> (the identities
-        /// <see cref="CollectSurvivingVesselIdentities"/> read) with the kerbals aboard each.
-        /// A ghost map ProtoVessel carries no crew, so it never claims a kerbal.
+        /// The loaded world's vessels (pid, launch guid, the kerbals aboard), read in the order
+        /// <see cref="CollectSurvivingVesselIdentities"/> reads them. A ghost map ProtoVessel
+        /// carries no crew, so it never claims a kerbal.
         /// </summary>
-        private static List<ReFlyInvokeHold.CrewedSurvivor> CollectCrewedSurvivors(
-            List<ProtoVessel> protoVessels, IReadOnlyList<(uint pid, string guid)> survivors)
+        private static List<(uint pid, string guid, IList<string> crew)> ReadVesselCrews(
+            List<ProtoVessel> protoVessels)
         {
-            var result = new List<ReFlyInvokeHold.CrewedSurvivor>();
-            if (protoVessels == null || survivors == null) return result;
-            var crewByPid = new Dictionary<uint, List<string>>();
+            var result = new List<(uint pid, string guid, IList<string> crew)>();
+            if (protoVessels == null) return result;
             for (int i = 0; i < protoVessels.Count; i++)
             {
                 ProtoVessel pv = protoVessels[i];
-                if (pv == null || pv.persistentId == 0u || crewByPid.ContainsKey(pv.persistentId)) continue;
+                if (pv == null) continue;
                 var names = new List<string>();
                 List<ProtoCrewMember> crew = null;
                 try { crew = pv.GetVesselCrew(); }
@@ -182,15 +201,28 @@ namespace Parsek
                     for (int c = 0; c < crew.Count; c++)
                         if (crew[c] != null && !string.IsNullOrEmpty(crew[c].name))
                             names.Add(crew[c].name);
-                crewByPid[pv.persistentId] = names;
-            }
-            for (int i = 0; i < survivors.Count; i++)
-            {
-                List<string> names;
-                if (survivors[i].pid != 0u && crewByPid.TryGetValue(survivors[i].pid, out names) && names.Count > 0)
-                    result.Add(new ReFlyInvokeHold.CrewedSurvivor(survivors[i].pid, survivors[i].guid, names));
+                string g = pv.vesselID != Guid.Empty ? pv.vesselID.ToString("N") : null;
+                result.Add((pv.persistentId, g, names));
             }
             return result;
+        }
+
+        /// <summary>
+        /// The rescue pickup claims of one rewind world (<paramref name="world"/>: every vessel
+        /// with its launch guid and crew), as <see cref="ApplyRewindVesselHolds"/> adds them to
+        /// the change claims before <see cref="ReFlyInvokeHold.Classify"/>.
+        /// </summary>
+        internal static List<ReFlyInvokeHold.ChangeClaim> CollectRescueClaimsForWorld(
+            IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
+            IReadOnlyList<GameAction> ledgerActions, double rewindUT,
+            Func<string, bool> rowReplays, out int skipped)
+        {
+            var crewed = new List<ReFlyInvokeHold.CrewedSurvivor>();
+            if (world != null)
+                for (int i = 0; i < world.Count; i++)
+                    if (world[i].pid != 0u && world[i].crew != null && world[i].crew.Count > 0)
+                        crewed.Add(new ReFlyInvokeHold.CrewedSurvivor(world[i].pid, world[i].guid, world[i].crew));
+            return ReFlyInvokeHold.CollectRescuePickupClaims(crewed, ledgerActions, rewindUT, rowReplays, out skipped);
         }
 
         /// <summary>
@@ -203,21 +235,16 @@ namespace Parsek
         private static void ReleaseDueRescuePods(double currentUT)
         {
             if (!RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, currentUT)) return;
-            if (RecordingStore.RewindUTAdjustmentPending) return;
-            if (HighLogic.CurrentGame?.flightState?.protoVessels == null) return;
+            List<ProtoVessel> protoVessels = HighLogic.CurrentGame?.flightState?.protoVessels;
+            if (protoVessels == null) return;
             if (HighLogic.LoadedSceneIsFlight && !ReadFlightGlobalsReadyCore()) return;
             try
             {
-                var rescued = new HashSet<string>(StringComparer.Ordinal);
-                var els = EffectiveState.ComputeELS();
-                if (els != null)
-                    for (int i = 0; i < els.Count; i++)
-                        if (els[i] != null && els[i].Type == GameActionType.KerbalRescue
-                            && !string.IsNullOrEmpty(els[i].KerbalName))
-                            rescued.Add(els[i].KerbalName);
-                RewindVesselHold.ReleaseDueRescuePods(
+                RewindVesselHold.RunRescuePodReleasePass(
                     currentUT,
-                    rescued.Contains,
+                    RecordingStore.RewindUTAdjustmentPending,
+                    EffectiveState.ComputeELS(),
+                    CollectSurvivingVesselIdentities(protoVessels),
                     pid => ParsekFlight.Instance?.ReleaseRescuePodHold(pid, currentUT),
                     (hold, leftOut) => VesselSpawner.RespawnVessel(
                         hold.Snapshot, leftOut, preserveIdentity: true));

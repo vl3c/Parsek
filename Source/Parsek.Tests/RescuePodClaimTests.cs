@@ -165,7 +165,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[RewindHold]")
                 && l.Contains("Rescue pod released as its empty derelict: 'Bill's Shipwreck' pid=4242")
                 && l.Contains("crewLeftOut=Bill Kerman"));
-            Assert.Contains(logLines, l => l.Contains("Rescue pod release pass: due=1 released=1 failed=0"));
+            Assert.Contains(logLines, l => l.Contains("Rescue pod release pass: due=1 released=1 alreadyInWorld=0 failed=0"));
 
             // Released once: the next frame finds nothing due.
             calls.Clear();
@@ -193,6 +193,174 @@ namespace Parsek.Tests
                 RewindVesselHold.CollectRescuedCrew(PodSnapshot(), n => n == "Bill Kerman").ToArray());
             Assert.Empty(RewindVesselHold.CollectRescuedCrew(null, n => true));
             Assert.Empty(RewindVesselHold.CollectRescuedCrew(PodSnapshot(), null));
+        }
+
+        // ---------------- the world read and the release wiring ----------------
+
+        private static List<(uint pid, string guid, IList<string> crew)> World(params (uint pid, string guid, string[] crew)[] vessels)
+        {
+            return vessels.Select(v => (v.pid, v.guid, (IList<string>)v.crew.ToList())).ToList();
+        }
+
+        [Fact]
+        public void WorldRead_ClaimsOnlyTheVesselOfThatLaunchCarryingHim_AndClassifyHoldsIt()
+        {
+            // Same craft relaunched (pid baked, other launch) carrying nobody, a crewless probe,
+            // and the stranded pod: only the pod carries Bill.
+            var world = World(
+                (PodPid, "cccccccccccccccccccccccccccccccc", new string[0]),
+                (55u, "dddddddddddddddddddddddddddddddd", new string[0]),
+                (PodPid, PodGuid, new[] { "Bill Kerman" }));
+            var rows = new List<GameAction> { RescueRow(500, "Bill Kerman", "rec-rescue") };
+            int skipped;
+            List<ReFlyInvokeHold.ChangeClaim> claims = ParsekScenario.CollectRescueClaimsForWorld(
+                world, rows, 100, id => true, out skipped);
+            ReFlyInvokeHold.ChangeClaim claim = Assert.Single(claims);
+            Assert.Equal(PodGuid, claim.LaunchGuid);
+            Assert.Equal(0, skipped);
+
+            // The same survivor list ApplyRewindVesselHolds hands Classify.
+            var survivors = world.Select(v => (v.pid, v.guid)).ToList();
+            int matchedWithoutFuture;
+            List<ReFlyHoldEntry> held = ReFlyInvokeHold.Classify(
+                survivors, null, new List<Recording>(), rows, claims, 100, out matchedWithoutFuture);
+            ReFlyHoldEntry entry = Assert.Single(held);
+            Assert.Equal(PodGuid, entry.LaunchGuid);
+            Assert.Equal(ReFlyInvokeHold.EvidenceRescue, entry.Evidence);
+        }
+
+        [Fact]
+        public void ReleasePass_WaitsForThePendingRewindClock()
+        {
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot()) }, "test");
+            int spawns = 0;
+            Assert.Equal(0, RewindVesselHold.RunRescuePodReleasePass(600, true,
+                new List<GameAction> { RescueRow(500, "Bill Kerman", "rec-rescue") },
+                new List<(uint pid, string guid)>(), null, (h, l) => { spawns++; return 1u; }));
+            Assert.Equal(0, spawns);
+            Assert.Single(RewindVesselHold.Holds);
+        }
+
+        [Fact]
+        public void ReleasePass_APodTheLoadedWorldHolds_IsNotSpawnedAgain_TheHoldGoes()
+        {
+            // Review scenario B: a save written after an earlier release holds the derelict;
+            // a hold from a later rewind is still in memory when it loads.
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot()) }, "test");
+            var calls = new List<string>();
+            Assert.Equal(0, RewindVesselHold.RunRescuePodReleasePass(600, false,
+                new List<GameAction> { RescueRow(500, "Bill Kerman", "rec-rescue") },
+                new List<(uint pid, string guid)> { (PodPid, PodGuid) },
+                pid => calls.Add("prepare " + pid), (h, l) => { calls.Add("spawn"); return 1u; }));
+            Assert.Equal(new[] { "prepare 4242" }, calls.ToArray());
+            Assert.Empty(RewindVesselHold.Holds);
+            Assert.Contains(logLines, l => l.Contains("Rescue pod release skipped: 'Bill's Shipwreck' pid=4242")
+                && l.Contains("already in the loaded world"));
+            Assert.Contains(logLines, l => l.Contains("Rescue pod release pass: due=1 released=0 alreadyInWorld=1 failed=0"));
+        }
+
+        [Fact]
+        public void ReleasePass_ARelaunchOfTheSameCraft_DoesNotCountAsThePod_AndOnlyPickedUpCrewIsLeftOut()
+        {
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot()) }, "test");
+            HashSet<string> leftOut = null;
+            var rows = new List<GameAction>
+            {
+                RescueRow(500, "Bill Kerman", "rec-rescue"),
+                RescueRow(800, "Ride Kerman", "rec-second")   // picked up later: still aboard at 600
+            };
+            Assert.Equal(1, RewindVesselHold.RunRescuePodReleasePass(600, false, rows,
+                new List<(uint pid, string guid)> { (PodPid, "cccccccccccccccccccccccccccccccc") },
+                null, (h, l) => { leftOut = l; return PodPid; }));
+            Assert.Equal(new[] { "Bill Kerman" }, leftOut.ToArray());
+            Assert.Empty(RewindVesselHold.Holds);
+        }
+
+        [Theory]
+        [InlineData(4242u, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true)]   // same launch
+        [InlineData(1u, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true)]      // same launch, re-pidded
+        [InlineData(4242u, "cccccccccccccccccccccccccccccccc", false)]  // relaunch of the craft
+        [InlineData(4242u, null, true)]                                  // guid unknown: pid decides
+        [InlineData(5u, null, false)]
+        public void IsHeldVesselInWorld_GuidAware(uint pid, string guid, bool expected)
+        {
+            var entry = new ReFlyHoldEntry { Pid = PodPid, LaunchGuid = PodGuid };
+            Assert.Equal(expected, RewindVesselHold.IsHeldVesselInWorld(entry,
+                new List<(uint pid, string guid)> { (pid, guid) }));
+            var noGuid = new ReFlyHoldEntry { Pid = PodPid };
+            Assert.Equal(pid == PodPid, RewindVesselHold.IsHeldVesselInWorld(noGuid,
+                new List<(uint pid, string guid)> { (pid, guid) }));
+        }
+
+        [Fact]
+        public void CollectRescuedByUT_OnlyPickupsAtOrBeforeNow()
+        {
+            var rows = new List<GameAction>
+            {
+                RescueRow(500, "Bill Kerman", "r1"), RescueRow(800, "Ride Kerman", "r2"),
+                new GameAction { UT = 100, Type = GameActionType.KerbalHire, KerbalName = "Val Kerman" }
+            };
+            Assert.Equal(new[] { "Bill Kerman" }, RewindVesselHold.CollectRescuedByUT(rows, 500).ToArray());
+            Assert.Equal(2, RewindVesselHold.CollectRescuedByUT(rows, 800).Count);
+            Assert.Empty(RewindVesselHold.CollectRescuedByUT(rows, 499));
+            Assert.Empty(RewindVesselHold.CollectRescuedByUT(null, 900));
+        }
+
+        [Fact]
+        public void InSessionLoad_RescueHoldsFollowTheSave_OtherHoldsStayMemorys()
+        {
+            var chainA = Hold(ReFlyInvokeHold.EvidenceChanges, 300, PodSnapshot()); chainA.Entry.Pid = 1u;
+            var rescueP = Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot());
+            var chainB = Hold(ReFlyInvokeHold.EvidenceChanges, 300, PodSnapshot()); chainB.Entry.Pid = 2u;
+            var rescueQ = Hold(ReFlyInvokeHold.EvidenceRescue, 700, PodSnapshot()); rescueQ.Entry.Pid = 3u;
+
+            // Review scenario A: memory released P (no rescue hold), the launch save still has it.
+            List<RewindVesselHold.Hold> reverted = RewindVesselHold.MergeRescueHoldsFromSave(
+                new List<RewindVesselHold.Hold> { chainA },
+                new List<RewindVesselHold.Hold> { rescueP, chainB });
+            Assert.Equal(new uint[] { 1u, PodPid }, reverted.Select(h => h.Entry.Pid).ToArray());
+
+            // A save written after the release carries none: memory's rescue hold goes.
+            List<RewindVesselHold.Hold> later = RewindVesselHold.MergeRescueHoldsFromSave(
+                new List<RewindVesselHold.Hold> { chainA, rescueP }, new List<RewindVesselHold.Hold>());
+            Assert.Equal(new uint[] { 1u }, later.Select(h => h.Entry.Pid).ToArray());
+
+            List<RewindVesselHold.Hold> swapped = RewindVesselHold.MergeRescueHoldsFromSave(
+                new List<RewindVesselHold.Hold> { chainA, rescueP }, new List<RewindVesselHold.Hold> { rescueQ });
+            Assert.Equal(new uint[] { 1u, 3u }, swapped.Select(h => h.Entry.Pid).ToArray());
+        }
+
+        [Fact]
+        public void Wiring_TheLiveWrappersCallTheTestedCores()
+        {
+            string root = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 5; i++) root = System.IO.Path.GetDirectoryName(root.TrimEnd('/', '\\'));
+            string text = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
+                "Source", "Parsek", "Controllers", "ParsekScenario.RewindVesselHold.cs")).Replace("\r\n", "\n");
+
+            string apply = Between(text, "private int ApplyRewindVesselHolds(", "internal static List<ReFlyInvokeHold.ChangeClaim> CollectRescueClaimsForWorld(");
+            int read = apply.IndexOf("CollectRescueClaimsForWorld(\n                ReadVesselCrews(protoVessels)", StringComparison.Ordinal);
+            int add = apply.IndexOf("changeClaims.AddRange(rescueClaims);", StringComparison.Ordinal);
+            int classify = apply.IndexOf("ReFlyInvokeHold.Classify(", StringComparison.Ordinal);
+            Assert.True(read >= 0 && read < add && add < classify, "the rescue claims join the change claims before Classify");
+
+            string release = Between(text, "private static void ReleaseDueRescuePods(double currentUT)", "ReadFlightGlobalsReadyCore()\n        {");
+            Assert.Contains("RewindVesselHold.RunRescuePodReleasePass(", release);
+            Assert.Contains("RecordingStore.RewindUTAdjustmentPending", release);
+            Assert.Contains("CollectSurvivingVesselIdentities(protoVessels)", release);
+            Assert.Contains("preserveIdentity: true", release);
+
+            string load = Between(text, "private static void LoadRewindVesselHolds(", "private static int CountRescueHolds(");
+            Assert.Contains("RewindVesselHold.MergeRescueHoldsFromSave(", load);
+        }
+
+        private static string Between(string text, string start, string end)
+        {
+            int s = text.IndexOf(start, StringComparison.Ordinal);
+            Assert.True(s >= 0, "missing " + start);
+            int e = text.IndexOf(end, s + start.Length, StringComparison.Ordinal);
+            Assert.True(e > s, "missing " + end);
+            return text.Substring(s, e - s);
         }
 
         // ---------------- no early completion of a recovery contract ----------------

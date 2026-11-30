@@ -2643,14 +2643,28 @@ Fix:
   (`DecideRecoveryCompletion`; a completion whose recording a live Re-Fly replaces does not block).
   Other contract types still complete early.
 - Persistence: the hold is an ordinary `REWIND_VESSEL_HOLDS` entry with a new `evidence = rescue` value
-  (additive, no format bump), so the existing load-policy row and in-session carry cover it.
+  (additive, no format bump). A cold load takes the save's holds as before. Review follow-up: because
+  the release happens in place, an in-session load (stock revert, scene change, the in-session reload
+  kinds) no longer keeps memory's rescue holds: the loaded node's rescue holds replace them
+  (`RewindVesselHold.MergeRescueHoldsFromSave`, LoadReconcilePolicy RewindVesselHolds reason text), so a
+  Revert to Launch made before the release gets the hold back for a launch save that lacks the pod,
+  and a save written after the release brings none. Every other hold stays memory's.
+- Never twice (review follow-up): the release pass (`RewindVesselHold.RunRescuePodReleasePass`) skips
+  the spawn when the loaded world already holds the pod (`IsHeldVesselInWorld`: an equal launch guid,
+  or an equal pid when the guids do not conclusively differ, so a relaunch of the same craft does not
+  count) and only drops the hold; the derelict leaves out only the kerbals a committed rescue picked up
+  at or before the release (`CollectRescuedByUT`), so a second pickup's kerbal stays aboard.
 
 Lines: `rescueClaims= rescueRowsSkipped=` on the hold summary, `Rescue pod released as its empty derelict:
 '<name>' pid= spawnedPid= pickupUT= nowUT= crewLeftOut= recording=`, `Rescue pod release failed`,
-`Rescue pod release pass: due= released= failed= nowUT=`, `Rewind vessel hold dropped: pid= remaining=
+`Rescue pod release skipped: '<name>' pid= guid= is already in the loaded world`, `Rescue pod release
+pass: due= released= alreadyInWorld= failed= nowUT=`, `rescueHoldsFromMemory= rescueHoldsFromSave=` on the
+in-session load line, `Rewind vessel hold dropped: pid= remaining=
 reason=`, `refusing early completion of recovery contract`.
 
-Not covered (open gaps): the Re-Fly invoke hold (`HoldResurrectedVesselsWithCommittedFuture`) does not
+Not covered (open gaps): a pod with two kerbals picked up by two different later missions is
+released at the first pickup with the second kerbal still aboard (live until his own pickup). The
+Re-Fly invoke hold (`HoldResurrectedVesselsWithCommittedFuture`) does not
 read the pickup claim, so a Re-Fly started before a later mission's rescue leaves that pod live; a flight
 load outside a rewind and the GC-2 Recover / Delete gate still use the chain walker, which does not count
 a crew pickup (second opinion B1, the one-predicate recommendation). A part-recovery contract's part
