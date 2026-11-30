@@ -1217,6 +1217,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Stock fires <c>OnProgressAchieved</c> right after <c>CrewSensitiveComplete</c> on every
+        /// achievement of a crew-sensitive node (decompiled KSP 1.12.5: CelestialBodyFlyby,
+        /// CelestialBodyOrbit, ...), including the one that only adds the crewed or uncrewed kind
+        /// to a node already complete, which has no <c>OnProgressComplete</c> and no ledger row.
+        /// Records on the crediting row when that kind was first held
+        /// (todo REPLAY-MANNED-UPGRADE-LOST); no state of the node changes.
+        /// </summary>
+        private void OnProgressAchieved(ProgressNode node)
+        {
+            if (IsReplayingActions || node == null || !node.IsComplete)
+                return;
+            // Records nodes fire this on every improvement and have no crew kind.
+            if (FarWatchAwardScope.IsRecordsNode(node))
+                return;
+            if (!node.IsCompleteManned && !node.IsCompleteUnmanned)
+                return;
+            string milestoneId = QualifyMilestoneId(node);
+            if (string.IsNullOrEmpty(milestoneId))
+                return;
+            if (FarWatchAwardScope.ShouldRefuseAward(node, "OnProgressAchieved", milestoneId))
+                return;
+            MilestoneNodeDetails.ObserveAchievedNode(node, milestoneId,
+                CommittedMilestoneReach.FindCreditingRow(EffectiveState.ComputeELS(), milestoneId),
+                Planetarium.GetUniversalTime());
+        }
+
+        /// <summary>
         /// #443: emit-and-register half of <see cref="OnProgressComplete"/>, extracted as
         /// an internal static so the cached pending-map entry vs. stored-slot identity
         /// match is directly testable without going through the live

@@ -39,7 +39,7 @@ namespace Parsek
         /// re-triggered milestones as new events.
         /// </summary>
         internal static void PatchMilestones(MilestonesModule milestones,
-            bool authoritativeRepeatableRecordState = false)
+            bool authoritativeRepeatableRecordState = false, double? walkUtCutoff = null)
         {
             if (milestones == null)
             {
@@ -107,11 +107,18 @@ namespace Parsek
             // milestone changed-set (and a presence read-back) when Tier-B is extended
             // to milestones; until then milestone changes are not traced.
             var detailCounts = new MilestoneNodeDetails.Counts();
+            bool onLoad = ParsekScenario.IsOnLoadInProgress;
+            ResolveMilestonePatchClocks(walkUtCutoff, onLoad,
+                RecordingStore.RewindUTAdjustmentPending,
+                onLoad ? ParsekScenario.ReadLoadedFlightStateUTRaw() : double.NaN,
+                ParsekScenario.GetCurrentTimelineUTForLedgerRecalc,
+                out double kindClockUT, out double observeClockUT);
             PatchProgressNodeTree(tree, milestones, reachedField, completeField,
                 mannedProp, unmannedProp,
                 "", authoritativeRepeatableRecordState,
                 ref credited, ref unreached, ref skipped,
-                ref seedKept, ref seedRecordBands, detailCounts);
+                ref seedKept, ref seedRecordBands, detailCounts,
+                observeClockUT, kindClockUT);
 
             ParsekLog.Info(Tag,
                 $"PatchMilestones: credited={credited.ToString(IC)}, " +
@@ -148,6 +155,39 @@ namespace Parsek
         /// legacy data; legacy rows were overwhelmingly home-body ones, and no wider
         /// compatibility is kept.
         /// </summary>
+        /// <summary>
+        /// Pure: the two clocks a patch walk reads the completion kinds by.
+        /// <paramref name="kindClockUT"/> is the time the replayed state stands for: a real
+        /// walk cutoff, else the loaded save's own UT while a load runs, else the live clock;
+        /// NaN while a rewind's UT adjustment is pending (the clock is not the loaded game's
+        /// yet). <paramref name="observeClockUT"/> is the time the live tree's flags are
+        /// evidence for: the loaded save's UT while a load runs, else the live clock, and NaN
+        /// for a cutoff walk (its tree is still the world from before the jump).
+        /// </summary>
+        internal static void ResolveMilestonePatchClocks(
+            double? walkUtCutoff, bool onLoadInProgress, bool rewindUTAdjustmentPending,
+            double loadedSaveUT, Func<double> liveClockUT,
+            out double kindClockUT, out double observeClockUT)
+        {
+            kindClockUT = double.NaN;
+            observeClockUT = double.NaN;
+            if (walkUtCutoff.HasValue && CommittedMilestoneReach.IsRealClock(walkUtCutoff.Value))
+            {
+                kindClockUT = walkUtCutoff.Value;
+                return;
+            }
+            double now = double.NaN;
+            if (onLoadInProgress)
+                now = loadedSaveUT;
+            else if (liveClockUT != null)
+                now = liveClockUT();
+            if (!CommittedMilestoneReach.IsRealClock(now))
+                return;
+            observeClockUT = now;
+            if (!rewindUTAdjustmentPending)
+                kindClockUT = now;
+        }
+
         internal const string LegacyBareIdBodyName = "Kerbin";
 
         internal static bool IsLegacyBareIdSubtree(string pathPrefix)
@@ -176,7 +216,8 @@ namespace Parsek
             bool authoritativeRepeatableRecordState,
             ref int credited, ref int unreached, ref int skipped,
             ref int seedKept, ref int seedRecordBands,
-            MilestoneNodeDetails.Counts detailCounts = null)
+            MilestoneNodeDetails.Counts detailCounts = null,
+            double observeClockUT = double.NaN, double kindClockUT = double.NaN)
         {
             if (detailCounts == null)
                 detailCounts = new MilestoneNodeDetails.Counts();
@@ -267,7 +308,7 @@ namespace Parsek
                         ParsekLog.Verbose(Tag,
                             $"PatchMilestones: set achieved '{qualifiedId}'");
                         MilestoneNodeDetails.ApplyRow(node, milestones.GetCreditingRow(creditedId),
-                            qualifiedId, detailCounts);
+                            qualifiedId, detailCounts, kindClockUT);
                     }
                     else if (!shouldBeAchieved && isCurrentlyAchieved)
                     {
@@ -287,7 +328,8 @@ namespace Parsek
                         if (shouldBeAchieved)
                         {
                             MilestoneNodeDetails.SyncCompleteNode(node,
-                                milestones.GetCreditingRow(creditedId), qualifiedId, detailCounts);
+                                milestones.GetCreditingRow(creditedId), qualifiedId, detailCounts,
+                                observeClockUT, kindClockUT);
                         }
                     }
                 }
@@ -299,7 +341,8 @@ namespace Parsek
                         reachedField, completeField, mannedProp, unmannedProp,
                         qualifiedId, authoritativeRepeatableRecordState,
                         ref credited, ref unreached, ref skipped,
-                        ref seedKept, ref seedRecordBands, detailCounts);
+                        ref seedKept, ref seedRecordBands, detailCounts,
+                        observeClockUT, kindClockUT);
 
                     ParentReachChange parentChange =
                         SyncParentReachedToSubtree(node, reachedField, allowUnreach: true,

@@ -111,7 +111,7 @@ namespace Parsek
                     stockReferenceNowUT = previousNow;
                 }
                 PatchFacilities(facilities);
-                PatchMilestones(milestones, authoritativeRepeatableRecordState);
+                PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff);
                 // One clock rule for both committed-row filters: NaN for a cutoff walk (its
                 // state is already the state at the cutoff) and while OnLoad runs (the live
                 // clock is still the pre-load one there).

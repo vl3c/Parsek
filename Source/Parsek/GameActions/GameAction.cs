@@ -1004,6 +1004,23 @@ namespace Parsek
         internal const string MilestoneVesselFlagKey = "milestoneVesselFlag";
         internal const string MilestoneCrewKey = "milestoneCrew";
 
+        /// <summary>
+        /// Once-ever milestone rows only: the earliest UT the node is known complete by a
+        /// crewed (<see cref="MilestoneMannedUT"/>) or an uncrewed
+        /// (<see cref="MilestoneUnmannedUT"/>) vessel, NaN when unknown (todo
+        /// REPLAY-MANNED-UPGRADE-LOST). The completion kind is the row's own UT; the other kind
+        /// is the UT stock first set it on the already complete node (an upper bound when it
+        /// was first seen set in a save). A replay at clock C writes the kinds known by C.
+        /// Additive: written only when known.
+        /// </summary>
+        internal double MilestoneMannedUT = double.NaN;
+
+        /// <summary>See <see cref="MilestoneMannedUT"/>.</summary>
+        internal double MilestoneUnmannedUT = double.NaN;
+
+        internal const string MilestoneMannedUTKey = "milestoneMannedUT";
+        internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
+
         // ---- Contract fields ----
 
         /// <summary>KSP's unique contract instance ID.</summary>
@@ -1831,6 +1848,10 @@ namespace Parsek
                 if (MilestoneVesselFlag != null) n.AddValue(MilestoneVesselFlagKey, MilestoneVesselFlag);
                 if (MilestoneCrew != null) n.AddValue(MilestoneCrewKey, MilestoneCrew);
             }
+            if (!double.IsNaN(MilestoneMannedUT))
+                n.AddValue(MilestoneMannedUTKey, MilestoneMannedUT.ToString("R", IC));
+            if (!double.IsNaN(MilestoneUnmannedUT))
+                n.AddValue(MilestoneUnmannedUTKey, MilestoneUnmannedUT.ToString("R", IC));
         }
 
         private static void DeserializeMilestone(ConfigNode n, GameAction a)
@@ -1849,6 +1870,8 @@ namespace Parsek
                 a.MilestoneVesselFlag = n.GetValue(MilestoneVesselFlagKey);
                 a.MilestoneCrew = n.GetValue(MilestoneCrewKey);
             }
+            a.MilestoneMannedUT = ParseOptionalUT(n, MilestoneMannedUTKey);
+            a.MilestoneUnmannedUT = ParseOptionalUT(n, MilestoneUnmannedUTKey);
 
             // An absent band key is a row that does not name its thresholds (every row an
             // older build wrote): the walk derives its positions from the count below.
@@ -2332,6 +2355,18 @@ namespace Parsek
         }
 
         // ---- Parse helpers ----
+
+        /// <summary>An optional UT key: NaN when absent or not a finite number.</summary>
+        private static double ParseOptionalUT(ConfigNode n, string key)
+        {
+            string raw = n.GetValue(key);
+            if (raw != null && double.TryParse(raw, NumberStyles.Float, IC, out double value)
+                && !double.IsNaN(value) && !double.IsInfinity(value))
+            {
+                return value;
+            }
+            return double.NaN;
+        }
 
         private static bool TryParseFloat(ConfigNode n, string key, out float result)
         {

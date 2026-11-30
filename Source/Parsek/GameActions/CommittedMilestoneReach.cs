@@ -403,6 +403,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure over the rows: the row the walk credits for a once-ever id (the earliest by UT,
+        /// the first listed on a tie), or null.
+        /// </summary>
+        internal static GameAction FindCreditingRow(IReadOnlyList<GameAction> rows, string milestoneId)
+        {
+            if (rows == null || string.IsNullOrEmpty(milestoneId))
+                return null;
+            GameAction best = null;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction a = rows[i];
+                if (!IsOnceEverMilestoneRow(a)
+                    || !string.Equals(a.MilestoneId, milestoneId, StringComparison.Ordinal))
+                    continue;
+                if (best == null || a.UT < best.UT)
+                    best = a;
+            }
+            return best;
+        }
+
+        /// <summary>
         /// Pure: the UT of the earliest mirrored row (<see cref="IsMirroredRow"/>) strictly
         /// after <paramref name="afterUT"/>, or +infinity when there is none.
         /// </summary>
@@ -465,7 +486,7 @@ namespace Parsek
             ProgressTree tree, ISet<string> creditedIds,
             FieldInfo reachedField, FieldInfo completeField, string pathPrefix,
             ref ReachCounts counts, List<string> markedIds,
-            IDictionary<string, GameAction> creditingRows = null)
+            IDictionary<string, GameAction> creditingRows = null, double kindClockUT = double.NaN)
         {
             if (tree == null || creditedIds == null || creditedIds.Count == 0
                 || reachedField == null || completeField == null)
@@ -490,6 +511,11 @@ namespace Parsek
                     else if (node.IsComplete)
                     {
                         counts.AlreadyComplete++;
+                        // A node the loaded save completed with one kind, which a later flight
+                        // the clock has passed completed with the other (REPLAY-MANNED-UPGRADE-LOST).
+                        GameAction completeRow;
+                        if (creditingRows != null && creditingRows.TryGetValue(qualifiedId, out completeRow))
+                            MilestoneNodeDetails.UpgradeKinds(node, completeRow, kindClockUT, qualifiedId, null);
                     }
                     else
                     {
@@ -499,14 +525,14 @@ namespace Parsek
                         markedIds?.Add(qualifiedId);
                         GameAction row;
                         if (creditingRows != null && creditingRows.TryGetValue(qualifiedId, out row))
-                            MilestoneNodeDetails.ApplyRow(node, row, qualifiedId, null);
+                            MilestoneNodeDetails.ApplyRow(node, row, qualifiedId, null, kindClockUT);
                     }
                 }
 
                 if (node.Subtree != null && node.Subtree.Count > 0)
                 {
                     MarkCreditedNodes(node.Subtree, creditedIds, reachedField, completeField,
-                        qualifiedId, ref counts, markedIds, creditingRows);
+                        qualifiedId, ref counts, markedIds, creditingRows, kindClockUT);
 
                     // Add-only: a marked child reaches its parent so stock saves the subtree.
                     if (KspStatePatcher.SyncParentReachedToSubtree(node, reachedField, allowUnreach: false,
@@ -633,8 +659,8 @@ namespace Parsek
             using (SuppressionGuard.ResourcesAndReplay())
             {
                 if (credited.Count > 0 || recordCounts.Count > 0)
-                    MirrorProgressNodes(credited, creditingRows, recordCounts, ref counts, markedIds, raisedIds,
-                        out treeSkip);
+                    MirrorProgressNodes(credited, creditingRows, recordCounts, clockUT, ref counts, markedIds,
+                        raisedIds, out treeSkip);
                 if (parameters.Count > 0)
                     parametersCompleted = MirrorContractParameters(parameters, clockUT);
                 if (scanRows.Count > 0)
@@ -685,7 +711,7 @@ namespace Parsek
 
         private static void MirrorProgressNodes(
             HashSet<string> credited, Dictionary<string, GameAction> creditingRows,
-            Dictionary<string, int> recordCounts,
+            Dictionary<string, int> recordCounts, double clockUT,
             ref ReachCounts counts, List<string> markedIds, List<string> raisedIds, out string skip)
         {
             ProgressTree tree = ReadProgressTree(out skip);
@@ -707,7 +733,7 @@ namespace Parsek
             }
 
             MarkCreditedNodes(tree, credited, reachedField, completeField, "", ref counts, markedIds,
-                creditingRows);
+                creditingRows, clockUT);
             RaiseCommittedRecordBands(tree, recordCounts, reachedField, completeField, "", ref counts, raisedIds);
         }
 

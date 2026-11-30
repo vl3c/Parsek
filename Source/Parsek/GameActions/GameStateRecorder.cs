@@ -786,6 +786,7 @@ namespace Parsek
 
             // Progress milestones
             GameEvents.OnProgressComplete.Add(OnProgressComplete);
+            GameEvents.OnProgressAchieved.Add(OnProgressAchieved);
 
             // Kerbal experience: fires immediately AFTER VesselRecovery archives each crew
             // member's flight log into their career log (decompile-verified ordering).
@@ -859,6 +860,7 @@ namespace Parsek
 
             // Progress milestones
             GameEvents.OnProgressComplete.Remove(OnProgressComplete);
+            GameEvents.OnProgressAchieved.Remove(OnProgressAchieved);
 
             // Kerbal experience
             GameEvents.onVesselRecoveryProcessing.Remove(OnVesselRecoveryProcessingForExperience);
