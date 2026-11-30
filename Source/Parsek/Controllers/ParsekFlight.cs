@@ -192,6 +192,23 @@ namespace Parsek
                         && Instance.activeTree.BackgroundMap.ContainsKey(persistentId)));
 
         /// <summary>
+        /// The recording of the active tree's BACKGROUND member <paramref name="persistentId"/>
+        /// (the tree's vessel the player is not flying), or null off-flight, for 0 or for a
+        /// vessel the tree does not background.
+        /// </summary>
+        internal static string GetBackgroundRecordingIdForTagging(uint persistentId)
+        {
+            if (persistentId == 0u || Instance == null || Instance.activeTree == null
+                || Instance.activeTree.BackgroundMap == null)
+                return null;
+            string recordingId;
+            return Instance.activeTree.BackgroundMap.TryGetValue(persistentId, out recordingId)
+                && !string.IsNullOrEmpty(recordingId)
+                ? recordingId
+                : null;
+        }
+
+        /// <summary>
         /// #466: returns true whenever the flight scene is carrying an uncommitted tree,
         /// including outsider-state restores where <see cref="recorder"/> is intentionally
         /// null until the player returns to a tracked vessel.

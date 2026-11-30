@@ -2687,6 +2687,17 @@ Fix:
 - Ownerless rescue: `GameStateRecorder.RecordKerbalRescued` forwards a KerbalRescued with no live
   recorder and no tag straight to the ledger through `OnKscSpending`, the CrewHired / CrewDismissed
   pattern.
+- The usual rescue is NOT ownerless (found authoring lane RSQ-5): the player switches to the stranded
+  pod (the recording craft goes to the background, `ActiveRecordingId` null, no live recorder; the
+  pod is outside the tree, so its kerbal's EVA is not recorded either: the deferred EVA auto-record
+  refuses `active-recording-id-missing`), the kerbal steps out and boards the craft, and stock flips
+  his type inside `KerbalEVA.proceedAndBoard`'s `onCrewBoardVessel` (decompiled: the kerbal is already
+  in the target part, the focus has not moved). With no live tag, `OnKerbalTypeChange` now files the
+  event under the recording of the loaded vessel that carries him when it is a background member of
+  the active tree (`ResolveRescueCarrierRecordingIdLive` -> `ParsekFlight.GetBackgroundRecordingIdForTagging`,
+  pure `SelectRescueCarrierTag`; a live tag always wins), logged `... directToLedger=False
+  owner=boarded-background-member`; before, that rescue went to the ledger as an ownerless row, so
+  it promoted him at the boarding and claimed no pod.
 
 Lines: `Committed rescue of '<name>' ... waits for the flight that rescued him to end at ut=`,
 `Committed rescue applied: '<name>' Unowned -> Crew as the clock reached the end of the flight that
