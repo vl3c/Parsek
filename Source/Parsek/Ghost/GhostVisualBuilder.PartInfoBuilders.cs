@@ -108,6 +108,8 @@ namespace Parsek
                 poses.Add(new CanopyBonePose
                 {
                     bone = ghostBone,
+                    semiCurve = s.semiCurve,
+                    deployedCurve = s.deployedCurve,
                     stowedPos = ghostBone.localPosition,
                     stowedRot = ghostBone.localRotation,
                     stowedScale = ghostBone.localScale,
@@ -154,16 +156,47 @@ namespace Parsek
             {
                 info.deployedCanopyPos = parent.InverseTransformPoint(ghostModel.TransformPoint(sample.dPos));
                 info.deployedCanopyRot = toParent * sample.dRot;
+                MoveGrowthCurveToParentFrame(info.deployedGrowth, parent, ghostModel, toParent);
             }
             if (sample.semiDeployedSampled)
             {
                 info.semiDeployedCanopyPos = parent.InverseTransformPoint(ghostModel.TransformPoint(sample.sdPos));
                 info.semiDeployedCanopyRot = toParent * sample.sdRot;
+                MoveGrowthCurveToParentFrame(info.semiGrowth, parent, ghostModel, toParent);
             }
             ParsekLog.Verbose("GhostVisual",
                 $"  Part '{partName}' pid={persistentId}: canopy sample moved to parent frame " +
                 $"deployed={sample.deployedInModelFrame} semi={sample.semiDeployedSampled} " +
                 $"offset={(info.deployedCanopyPos - sample.dPos).magnitude.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}m");
+        }
+
+        /// <summary>The per-sample twin of the end-pose move above (the curve is this ghost's own copy).</summary>
+        private static void MoveGrowthCurveToParentFrame(
+            CanopyGrowthCurve curve, Transform parent, Transform ghostModel, Quaternion toParent)
+        {
+            if (curve?.pos == null || curve.rot == null)
+                return;
+            for (int k = 0; k < curve.pos.Length; k++)
+                curve.pos[k] = parent.InverseTransformPoint(ghostModel.TransformPoint(curve.pos[k]));
+            for (int k = 0; k < curve.rot.Length; k++)
+                curve.rot[k] = toParent * curve.rot[k];
+        }
+
+        /// <summary>
+        /// A ghost's own copy of a stage curve (the sampled one is cached per part type and is
+        /// moved into this ghost's parent frame in place). Null in, null out.
+        /// </summary>
+        private static CanopyGrowthCurve CopyGrowthCurve(CanopyGrowthCurve src)
+        {
+            if (src == null)
+                return null;
+            return new CanopyGrowthCurve
+            {
+                durationSeconds = src.durationSeconds,
+                scale = src.scale != null ? (Vector3[])src.scale.Clone() : null,
+                pos = src.pos != null ? (Vector3[])src.pos.Clone() : null,
+                rot = src.rot != null ? (Quaternion[])src.rot.Clone() : null
+            };
         }
 
         private static ParachuteGhostInfo TryBuildParachuteInfo(
@@ -265,6 +298,9 @@ namespace Parsek
                     semiDeployedCanopyPos = sample.sdPos,
                     semiDeployedCanopyRot = sample.sdRot,
                     semiDeployedSampled = sample.semiDeployedSampled,
+                    semiGrowth = CopyGrowthCurve(sample.semiCurve),
+                    deployedGrowth = CopyGrowthCurve(sample.deployedCurve),
+                    growthStage = CanopyPoseStage.Stowed,
                     // Stock's airflow aim inputs. ModuleEvaChute poses its canopy kerbal-relative
                     // (and is the one module that sets the protected dontRotateParachute), so an
                     // EVA canopy keeps the fixed overhead pose below.
@@ -301,6 +337,11 @@ namespace Parsek
                     parachuteInfo.semiDeployedCanopyRot = Quaternion.Euler(270f, 0f, 0f);
                     parachuteInfo.deployedCanopyPos = new Vector3(0f, 1f, 0f);
                     parachuteInfo.deployedCanopyRot = Quaternion.Euler(270f, 0f, 0f);
+                    // The canopy grows in place over the head: only the curves' scale is kept.
+                    GhostPlaybackLogic.PinGrowthCurvePose(parachuteInfo.semiGrowth,
+                        parachuteInfo.semiDeployedCanopyPos, parachuteInfo.semiDeployedCanopyRot);
+                    GhostPlaybackLogic.PinGrowthCurvePose(parachuteInfo.deployedGrowth,
+                        parachuteInfo.deployedCanopyPos, parachuteInfo.deployedCanopyRot);
                 }
                 else if (canopySubtreeRoot != null)
                 {
@@ -761,6 +802,7 @@ namespace Parsek
                 return null;
 
             var resolvedTransforms = new List<DeployableTransformState>();
+            var resolvedPaths = new List<string>();
             int unresolved = 0;
             for (int s = 0; s < sampledStates.Count; s++)
             {
@@ -768,6 +810,7 @@ namespace Parsek
                 Transform ghostT = FindTransformByPath(modelNodeTransform, path);
                 if (ghostT != null)
                 {
+                    resolvedPaths.Add(path);
                     resolvedTransforms.Add(new DeployableTransformState
                     {
                         t = ghostT,
@@ -790,6 +833,8 @@ namespace Parsek
 
             if (resolvedTransforms.Count > 0)
             {
+                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedPaths,
+                    modelNodeTransform, partName, persistentId, moduleLabel);
                 return new DeployableGhostInfo
                 {
                     partPersistentId = persistentId,

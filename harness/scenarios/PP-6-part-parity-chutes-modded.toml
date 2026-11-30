@@ -58,8 +58,8 @@ tier = "operator"
 # logs the exact counts on its `motion cases: motion=all contexts=air` line. It runs LAST, so
 # the newest label cannot stop the two older ones (an unmet step ends the drive). Its
 # motion verdicts are report-only like the rest of the lane; the H.6 item 3 snap (the ghost
-# writes the canopy pose at once) is the expected finding (todo
-# GHOST-DEPLOY-MOTION-TIMING-2026-11-26). Flown 2026-11-27 as a motion-label-only local copy
+# wrote the canopy pose at once) was the finding until the 2026-11-30 fix, which opens each
+# stage over stock's clip time (todo GHOST-DEPLOY-MOTION-TIMING-2026-11-26). Flown 2026-11-27 as a motion-label-only local copy
 # of this spec (`2026-11-27_2308`: PASS, all controls ok, 0 setup faults, all 10 fail (snap on 5 of 5 semi; the full cases stepped or late by 1.5 to 1.65 s at duration ratio 0.32 to 0.41), 90 s wall); the committed
 # lane has not flown whole with the label.
 #

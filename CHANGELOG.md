@@ -18,10 +18,13 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
+  easing, pausing and folding the full way round, not in one straight line.
+- **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
+- **A replayed parachute opens over the seconds the real one took** instead of snapping open at
+  each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
   and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
-- **A replayed ReStock surface scanner switches its screen on with the real one,** not one
-  animation later. (PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight

@@ -76,6 +76,33 @@ namespace Parsek
         public Quaternion canopyAimWorldRot;
         public double canopyAimUT = double.NaN;
         public CanopyAimSource canopyAimLastSource;
+
+        // Stock plays each stage's clip from its event at the module's speed
+        // (ModuleParachute.PlayDeployAnimation: semiDeploymentSpeed, deploymentSpeed), so a
+        // canopy grows over seconds. These are the two clips sampled along their length, the
+        // root pose in the canopy's parent frame (bones carry their own curves). Null: the
+        // stage was not sampled, so its event snaps to the end pose as before.
+        public CanopyGrowthCurve semiGrowth;
+        public CanopyGrowthCurve deployedGrowth;
+        // Runtime growth state: the stage growing (Stowed = none) and the recorded event UT it
+        // started at; the pose is a pure function of (UT - start) (GhostPlaybackLogic.CanopyGrowth.cs).
+        public CanopyPoseStage growthStage;
+        public double growthStartUT = double.NaN;
+        // The last progress the growth wrote (0..1), read by the aim's spread ease; 1 when settled.
+        public float growthProgress = 1f;
+    }
+
+    /// <summary>
+    /// One parachute stage's clip, sampled at evenly spaced normalized times from 0 to 1, and
+    /// stock's time for it (clip length over the module's speed). Root pose arrays are
+    /// index-parallel; empty position / rotation arrays mean the root keeps its end pose.
+    /// </summary>
+    internal sealed class CanopyGrowthCurve
+    {
+        public float durationSeconds;
+        public Vector3[] scale;
+        public Vector3[] pos;
+        public Quaternion[] rot;
     }
 
     /// <summary>Where a ghost canopy's aim direction came from (see GhostPlaybackLogic.ResolveCanopyAimForward).</summary>
@@ -114,6 +141,18 @@ namespace Parsek
         public Vector3 deployedPos;
         public Quaternion deployedRot;
         public Vector3 deployedScale;
+        // The bone's local pose along each stage's clip (CanopyGrowthCurve sampling); null
+        // when that stage was not sampled.
+        public CanopyBoneCurve semiCurve;
+        public CanopyBoneCurve deployedCurve;
+    }
+
+    /// <summary>A canopy bone's local pose at each sample of one stage's clip (index-parallel).</summary>
+    internal sealed class CanopyBoneCurve
+    {
+        public Vector3[] pos;
+        public Quaternion[] rot;
+        public Vector3[] scale;
     }
 
     /// <summary>
@@ -130,6 +169,8 @@ namespace Parsek
         public Vector3 deployedPos;
         public Quaternion deployedRot;
         public Vector3 deployedScale;
+        public CanopyBoneCurve semiCurve;
+        public CanopyBoneCurve deployedCurve;
     }
 
     /// <summary>
@@ -149,6 +190,10 @@ namespace Parsek
         // them into the ghost canopy's parent frame, which is what localPosition reads.
         public bool deployedInModelFrame;
         public List<CanopyBoneSample> bones;
+        // Each stage's clip along its length (root pose in the sampled model's frame, like
+        // sdPos / dPos when deployedInModelFrame); null when the stage was not sampled.
+        public CanopyGrowthCurve semiCurve;
+        public CanopyGrowthCurve deployedCurve;
     }
 
     internal struct KspEmitterRef
@@ -280,6 +325,17 @@ namespace Parsek
         public Vector3 deployedPos;
         public Quaternion deployedRot;
         public Vector3 deployedScale;
+        /// <summary>
+        /// The clip's shape between the two ends, or null (the in-between pose is then the
+        /// straight blend of the ends). Fraction keys along stowed(0) -&gt; deployed(1), shared by
+        /// every transform of one clip and by every ghost of the part (read-only after build).
+        /// The first and last keys are 0 and 1; the ends themselves always write the stowed /
+        /// deployed fields above.
+        /// </summary>
+        public float[] curveFractions;
+        public Vector3[] curvePos;
+        public Quaternion[] curveRot;
+        public Vector3[] curveScale;
     }
 
     /// <summary>One material colour a deploy clip animates, at its stowed and deployed ends.</summary>

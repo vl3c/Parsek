@@ -6311,7 +6311,11 @@ Ghost side, after the real motion: once the window has ended,
    the scout's at that exact UT within 1e-4, and a matched render's must be the progress it targeted
    within the scout's own change across the interval it was interpolated in (else the instrument flag
    `scout-render-disagree`), so a snap or a step the defects of H.6 predict is never read as an
-   instrument fault. Primes go only forward in UT, and each re-walk lands on the same pose because
+   instrument fault. A render's progress is read per transform at the scout pose nearest its own,
+   found by walking downhill from the scout point nearest the render's offset
+   (`PartParityMotionMetrics.ProgressOnScout`): a transform that comes back to a pose it held
+   earlier (out and back, a spinning bit) is equally near two scout points, and a global search
+   took the earlier one (2026-11-30, the claw's folding caps). Primes go only forward in UT, and each re-walk lands on the same pose because
    the pose is a pure function of the event UTs (D.5); for a part with a sun
    tracker, uncaptured sub-primes keep every step under `MaxSynthSampleSeconds` (1 s,
    `GhostPlaybackLogic.SynthesizedMotion.cs:19`).
@@ -6662,12 +6666,26 @@ as lag again.
    (`GhostPlaybackLogic.HeatDeployablesLights.cs:249-254`). Stock's keyframe curves (ease in and
    out), a staged clip (one panel segment after another) and a transform that turns more than 180
    degrees (Slerp takes the short way) are lost: `curveShapeDev`, `staggerDev`, `travelRatio`.
+   Fixed on playback 2026-11-30 (branch `pp-fix-clips`): the build samples each clip densely and
+   keeps the fewest keys that reproduce it within 0.5 mm / 0.25 deg / 0.002 scale, no key step
+   turning more than 90 deg (`GhostPlaybackLogic.DeployCurve.cs`,
+   `GhostVisualBuilder.DeployCurveSampling.cs`); playback blends the two keys around the fraction.
+   The ends write the old two poses unchanged, and a transform the clip moves only in between its
+   ends (its two ends at its rest pose) is driven too.
 3. Chutes snap open. The semi and full canopy poses are written at once
    (`Ghost/GhostPlaybackLogic.PartEvents.cs:916-919`, `:1702-1705`), while stock plays its clips
    over seconds: the five stock-minimal chutes carry `semiDeploymentSpeed = 0.5` and
    `deploymentSpeed = 0.12` / `0.16667` (the install's ConfigCache; that they are the clip speeds is
    M0 U6), and P6 measured semi done 1.7 to 3.5 s after the press and full 4.9 to 13 s (D.4).
-   `motion-snap`.
+   `motion-snap`. Fixed on playback 2026-11-30 (branch `pp-fix-chutes`): the chute events mark the
+   START of stock's clips (the poller reads the state stock sets before `PlayDeployAnimation`), so
+   each stage now plays from its event UT over the clip length divided by the module's speed
+   (`semiDeploymentSpeed` / `deploymentSpeed`), sampled at 25 points along the clip at build time
+   (canopy root scale and position, and every rigged canopy bone; `GhostPlaybackLogic.CanopyGrowth.cs`).
+   The full clip is sampled after the semi one ends, as stock plays it. A pure function of the
+   event UT; a start seed and a snapshot baseline still show the stage's end at once. The aim keeps
+   the root's rotation, and its full-stage spread now eases from a third to full over the clip as
+   stock's does (`spread / (3 - 2 * normalizedTime)`).
 4. Servos move in 4 Hz steps. A hinge, rotation servo or piston ghost is posed only when an event
    is applied (`Ghost/GhostPlaybackLogic.Robotics.cs:287-300`); the per-frame pass advances only
    rotors and wheels (`:353`, `:371`, `:411`); the recorder samples a moving servo at most every

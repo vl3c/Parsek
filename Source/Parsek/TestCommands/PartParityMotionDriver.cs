@@ -1938,8 +1938,9 @@ namespace Parsek.TestCommands
                 {
                     GhostCoOrbitalRig.ApplySeedPrefix(g, p.Ut);
                     if (p.Frame < 0) continue;
-                    double prog = PartParityMotionMetrics.ProgressOnScout(scout.Tracks, scoutSide, ReadPoses(ts, space, m.ScaleOnly));
                     double atS = p.Ut - m.PressUT;
+                    double prog = PartParityMotionMetrics.ProgressOnScout(scout.Tracks, scoutSide, ReadPoses(ts, space, m.ScaleOnly),
+                        scout.S, atS);
                     double expected = p.Matched ? record.Frames[p.Frame].RealProgress
                         : PartParityMotionRules.Interpolate(scout.S, scoutP, atS);
                     double change = p.Matched ? PartParityMotionMetrics.IntervalChange(scout.S, scoutP, atS) : 0.0;

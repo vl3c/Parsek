@@ -1245,6 +1245,10 @@ namespace Parsek.TestCommands
         {
             if (state?.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d != null)
                 return GhostPlaybackLogic.ClampDeployableClipSeconds(d.clipLengthSeconds);
+            // A chute grows each stage from its event over stock's clip time, so the event route
+            // is primed after the longer stage has opened.
+            if (state?.parachuteInfos != null && state.parachuteInfos.TryGetValue(pid, out ParachuteGhostInfo pc) && pc != null)
+                return GhostPlaybackLogic.ParachuteSettleSeconds(pc, GhostPlaybackLogic.ClampDeployableClipSeconds(0f));
             return GhostPlaybackLogic.ClampDeployableClipSeconds(0f);
         }
 

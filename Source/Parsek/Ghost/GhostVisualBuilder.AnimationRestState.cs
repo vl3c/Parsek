@@ -215,16 +215,8 @@ namespace Parsek
                     {
                         if (deployableInfo == null)
                         {
-                            deployableInfo = new DeployableGhostInfo
-                            {
-                                partPersistentId = persistentId,
-                                transforms = new List<DeployableTransformState>(),
-                                clipLengthSeconds = ResolveDeployableClipSeconds(partKey),
-                            };
-                            // A standalone animate generic records at the END of its clip (the
-                            // poller reads animTime >= 0.99), so the colour switch is placed
-                            // over the clip before the event, as the posed families are.
-                            GhostPlaybackLogic.StampEndMarkedMotion(deployableInfo, 1f, 1f, 1f);
+                            deployableInfo = CreateColorOnlyDeployableInfo(
+                                persistentId, partName, ResolveDeployableClipSeconds(partKey));
                         }
                         if (deployableInfo.colors == null)
                             deployableInfo.colors = new List<DeployableColorState>();
@@ -276,6 +268,25 @@ namespace Parsek
                 $"skippedNoClip={skippedNoClip} colorsWritten={colorsWritten} " +
                 $"colorsLeftToOwner={colorsLeftToOwner} activeWritten={activeWritten} " +
                 $"heatStates={heatStates} deployColors={deployColors}", 60.0);
+        }
+
+        /// <summary>
+        /// The deployable info of a part whose standalone ModuleAnimateGeneric deploy clip only
+        /// animates colours. That family's recorder event marks the END of stock's motion
+        /// (PollAnimateGeneric, speed 1), so the info is end-marked like the pose families and the
+        /// colour plays over [event - clip, event] instead of starting at the event.
+        /// </summary>
+        internal static DeployableGhostInfo CreateColorOnlyDeployableInfo(
+            uint persistentId, string partName, float clipSeconds)
+        {
+            var info = new DeployableGhostInfo
+            {
+                partPersistentId = persistentId,
+                transforms = new List<DeployableTransformState>(),
+                clipLengthSeconds = clipSeconds,
+            };
+            StampEndMarkedDeployMotion(info, partName, persistentId, "AnimateGenericColor", 1f, 1f, 1f);
+            return info;
         }
 
         /// <summary>
