@@ -202,6 +202,8 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-room": None,
     # TSS-3's two landed deliveries on one spot: two committed single-recording trees, no RP.
     "spawn-stack": None,
+    # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
+    "future-recording-map": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 
