@@ -412,6 +412,32 @@ namespace Parsek
         public double transitionDurationSeconds = double.NaN;
         /// <summary>The recorded event UT an end-marked transition ends at; NaN otherwise.</summary>
         public double transitionEventUT = double.NaN;
+
+        /// <summary>
+        /// How stock turns this part's control-surface transform (ModuleControlSurface /
+        /// ModuleAeroSurface); None for every other family. A deploy event carrying a recorded
+        /// signed deflection re-poses the deployed end through it
+        /// (GhostPlaybackLogic.ApplyRecordedSurfaceDeflection).
+        /// </summary>
+        public SurfaceDeflectionComposition surfaceComposition;
+        /// <summary>The deflection (degrees, unsigned) the current clip length was sized for.</summary>
+        public float surfaceClipAngleDeg;
+        /// <summary>
+        /// True for a stock surface that reaches its deploy pose in one physics frame (a
+        /// displaceVelocity prop / rotor blade, whose deploy angle is added straight onto the
+        /// deflection): every deploy event of the part snaps.
+        /// </summary>
+        public bool snapsOnEvent;
+    }
+
+    /// <summary>How stock composes a control surface's deflection onto its neutral rotation.</summary>
+    internal enum SurfaceDeflectionComposition
+    {
+        None = 0,
+        /// <summary>A fixed surface or an airbrake: <c>AngleAxis(d, right) * neutral</c>.</summary>
+        Fixed = 1,
+        /// <summary>A displaceVelocity blade: <c>neutral * AngleAxis(-d, right)</c>.</summary>
+        Blade = 2,
     }
 
 
@@ -453,15 +479,36 @@ namespace Parsek
         public Vector2 lookAtDeflection = new Vector2(float.NaN, float.NaN);
     }
 
+    /// <summary>How one transform constraint moves its movers (see <see cref="LookAtConstraintGhostInfo"/>).</summary>
+    internal enum GhostTransformConstraintKind
+    {
+        /// <summary>Stock FXModuleLookAtConstraint: LookAt(target, part.transform.up).</summary>
+        LookAtPartUp = 0,
+        /// <summary>ReStock LookAtConstraint: rotation = LookRotation(target - mover, mover.up).</summary>
+        LookAtSelfUp = 1,
+        /// <summary>ReStock CopyRotationConstraint: the mover takes the target's rotation.</summary>
+        CopyRotation = 2,
+        /// <summary>ReStock CopyPositionConstraint: the mover takes the target's position.</summary>
+        CopyPosition = 3,
+    }
+
     /// <summary>
-    /// One FXModuleLookAtConstraint CONSTRAINLOOKFX pair on a ghost: every mover (the clones of
-    /// stock's <c>FindModelTransforms(rotatorsName)</c>) LookAt the target clone with the ghost
-    /// part root's up, as stock <c>Track</c> does every frame on the live part.
+    /// One transform constraint on a ghost, re-applied in part-config order after every pose
+    /// write on its part. Stock FXModuleLookAtConstraint CONSTRAINLOOKFX: every mover (the clones
+    /// of <c>FindModelTransforms(rotatorsName)</c>) LookAt the target clone with the ghost part
+    /// root's up. ReStock ModuleRestockConstraints (Restock.dll, decompiled): one mover (the
+    /// first <c>FindModelTransform</c>) per LOOKATCONSTRAINT / CONSTRAINLOOKFX (aimed with its
+    /// own current up), COPYROTATIONCONSTRAINT or COPYPOSITIONCONSTRAINT (world, or local when
+    /// <c>isLocal</c>).
     /// </summary>
     internal class LookAtConstraintGhostInfo
     {
+        public GhostTransformConstraintKind kind = GhostTransformConstraintKind.LookAtPartUp;
+        /// <summary>Copy kinds only: copy the local value rather than the world one.</summary>
+        public bool isLocal;
         public List<Transform> movers = new List<Transform>();
         public Transform target;
+        /// <summary>LookAtPartUp only: the transform whose up is the aim's up hint.</summary>
         public Transform upReference;
     }
 
@@ -809,11 +856,29 @@ namespace Parsek
         /// <summary>Those of them the recorded part variant leaves active: the ones that can fire.</summary>
         public int activeNozzles = 1;
         /// <summary>
-        /// Read-only record, index-parallel to <see cref="particleSystems"/> as built: the FX
-        /// transform each system was built under. Nothing in the build or playback reads it
-        /// (the part parity FX sweep hides the systems of the nozzles stock did not fire).
-        /// Teardown clears <see cref="particleSystems"/> but not this list, so read it only
-        /// through <see cref="TryGetParticleThruster"/>.
+        /// The lit-nozzle mask the recording last gave this module (<see cref="PartEventType.RCSNozzles"/>);
+        /// -1 = unknown: every nozzle draws at the mean, as before the mask was recorded. Back to
+        /// -1 whenever the module's power goes to 0.
+        /// </summary>
+        public int nozzleMask = -1;
+        /// <summary>
+        /// Whether this module's FX map one to one onto the recorded nozzles: every FX transform
+        /// is the module's <c>thrusterTransformName</c> and the walk finds as many as stock's
+        /// thruster list holds. False: the module ignores the mask (every nozzle at the mean).
+        /// </summary>
+        public bool maskUsable;
+        /// <summary>The nozzle indices that carry FX on this ghost, as a bit mask.</summary>
+        public int mappedNozzleMask;
+        /// <summary>The nozzle index of each <see cref="kspEmitters"/> entry, index-parallel; -1 unknown.</summary>
+        public List<int> kspEmitterNozzles = new List<int>();
+        /// <summary>The nozzle index of each <see cref="fxRules"/> entry, index-parallel; -1 unknown.</summary>
+        public List<int> fxRuleNozzles = new List<int>();
+        /// <summary>
+        /// Index-parallel to <see cref="particleSystems"/> as built: the FX transform each system
+        /// was built under. Playback reads it to draw only the recorded lit nozzles
+        /// (<see cref="nozzleMask"/>); the part parity FX sweep hides the systems of the nozzles
+        /// stock did not fire. Teardown clears <see cref="particleSystems"/> but not this list, so
+        /// read it only through <see cref="TryGetParticleThruster"/>.
         /// </summary>
         public List<RcsParticleThruster> particleThrusters = new List<RcsParticleThruster>();
 
@@ -947,6 +1012,12 @@ namespace Parsek
         /// </summary>
         public List<ServoFollower> followers;
         /// <summary>
+        /// The part's transform constraints (ReStock wheel linkages follow the steering caliper
+        /// and the spinning wheel), re-applied after every write of this servo's transform.
+        /// Shared by every robotic info of the part; null when the part has none.
+        /// </summary>
+        public List<LookAtConstraintGhostInfo> transformConstraints;
+        /// <summary>
         /// Servos whose part rides this servo (they are among <see cref="followers"/>); their
         /// own followers are re-posed after this servo's followers move. Null when none.
         /// </summary>
@@ -961,6 +1032,26 @@ namespace Parsek
         /// rotor; that first spin writes one Verbose line (GhostPlaybackLogic.ConsumeFirstRotorSpin).
         /// </summary>
         public bool rotorSpinLogged;
+        /// <summary>
+        /// Linear / Rotational servos: the recorded motion segment the pose is interpolated over,
+        /// from the last consumed Started / Sample event to the next event of the same module
+        /// (GhostPlaybackLogic.ArmRoboticInterpolation). False holds the last applied value.
+        /// </summary>
+        public bool hasSegment;
+        public double segStartUT;
+        public float segStartValue;
+        public double segEndUT;
+        public float segEndValue;
+        /// <summary>False from each build until the first interpolated pose writes one Verbose line.</summary>
+        public bool interpolationLogged;
+        /// <summary>
+        /// Telescoping pistons only: the sleeves stock's <c>ModuleRoboticServoPiston.LateUpdate</c>
+        /// spreads evenly between the moving and the base transform (<c>slaveTransformNames</c>),
+        /// siblings of <see cref="servoTransform"/>. Null for every other servo.
+        /// </summary>
+        public Transform[] pistonSlaves;
+        /// <summary>The base transform's local position (<c>baseTransformName</c>), the far end of the sleeve spread.</summary>
+        public Vector3 pistonBaseLocalPos;
     }
 
     /// <summary>

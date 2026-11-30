@@ -243,13 +243,18 @@ namespace Parsek
             if (state.rcsInfos != null)
             {
                 foreach (var info in state.rcsInfos.Values)
-                    if (info != null) info.currentPower = 0f;
+                {
+                    if (info == null) continue;
+                    info.currentPower = 0f;
+                    info.nozzleMask = -1;
+                }
             }
             if (state.audioInfos != null)
             {
                 foreach (var info in state.audioInfos.Values)
                     if (info != null) info.currentPower = 0f;
             }
+            state.roboticSegmentsArmed = false;
             if (state.roboticInfos != null)
             {
                 foreach (var info in state.roboticInfos.Values)
@@ -258,6 +263,7 @@ namespace Parsek
                     info.currentValue = 0f;
                     info.active = false;
                     info.lastUpdateUT = double.NaN;
+                    info.hasSegment = false;
                     // S3 wheel steering: the eased caliper angle is per-cycle state like
                     // currentValue. RestoreRoboticSpawnBaselines puts the TRANSFORM back.
                     info.steeringAngleDegrees = 0f;

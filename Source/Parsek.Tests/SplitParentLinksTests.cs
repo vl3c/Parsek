@@ -596,11 +596,26 @@ namespace Parsek.Tests
             },
         };
 
+        // The other visible change: a Fly / Switch-To continuation's branch point names its
+        // real parent only after the repair, and the Log draws no End on a leg a switch
+        // continuation carries on (todo SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS), so the stale
+        // side's End where Kerbal X was left in Duna orbit goes away.
+        private static readonly string[] KnownRemovals =
+        {
+            "log 49217516.410373956 End: Orbiting|Duna orbit|Kerbal X",
+        };
+
         private void AssertSameBehaviour(string stage, List<string> staleSide, List<string> fixedSide,
             List<string> corrections)
         {
             var expected = new List<string>(staleSide);
             var actual = new List<string>(fixedSide);
+            foreach (string removed in KnownRemovals)
+            {
+                if (!expected.Contains(removed) || actual.Contains(removed)) continue;
+                expected.Remove(removed);
+                corrections.Add(removed + " -> (none)");
+            }
             foreach (string[] pair in KnownCorrections)
             {
                 int i = expected.IndexOf(pair[0]);
@@ -711,7 +726,10 @@ namespace Parsek.Tests
                 $"liveRepoints={repointedLive} staledThenRepaired={repaired} " +
                 $"corrections={corrections.Count}");
             foreach (string c in corrections) output.WriteLine("  corrected: " + c);
-            Assert.Equal(fixture == "duna-park-recorded" ? 2 : 0, corrections.Count);
+            // duna-park: the staging Location; interbody-route: the End row the switch
+            // continuation carries on (disk-repair and stale stages, one each).
+            int expectedCorrections = fixture == "duna-park-recorded" || fixture == "interbody-route-recorded" ? 2 : 0;
+            Assert.Equal(expectedCorrections, corrections.Count);
         }
     }
 }

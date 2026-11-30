@@ -504,6 +504,73 @@ namespace Parsek
             onChangeStateByIdentity[compositeIdentity] = state;
         }
 
+        /// <summary>
+        /// Drops every rate-limit key and on-change identity that names one of
+        /// <paramref name="numbers"/> as a whole decimal token (a run of digits with no digit
+        /// on either side), across all subsystems. For an identity that dies with an object
+        /// (a ghost map vessel's fresh pid): its keys would otherwise stay for the rest of the
+        /// process. Returns the number of entries removed. A key that shares the digits only
+        /// by accident loses its throttle state and prints once more, nothing worse.
+        /// </summary>
+        internal static int ForgetKeysNamingNumbers(ICollection<uint> numbers)
+        {
+            if (numbers == null || numbers.Count == 0)
+                return 0;
+
+            var tokens = new HashSet<string>(StringComparer.Ordinal);
+            foreach (uint n in numbers)
+                tokens.Add(n.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            int removed = 0;
+            if (t_rateLimitStateByKey != null)
+                removed += RemoveKeysNamingTokens(t_rateLimitStateByKey, tokens);
+            if (t_onChangeStateByIdentity != null)
+                removed += RemoveKeysNamingTokens(t_onChangeStateByIdentity, tokens);
+            return removed;
+        }
+
+        private static int RemoveKeysNamingTokens<TValue>(
+            Dictionary<string, TValue> table, HashSet<string> tokens)
+        {
+            List<string> keysToRemove = null;
+            foreach (string key in table.Keys)
+            {
+                if (!KeyNamesAnyToken(key, tokens))
+                    continue;
+                if (keysToRemove == null)
+                    keysToRemove = new List<string>();
+                keysToRemove.Add(key);
+            }
+
+            if (keysToRemove == null)
+                return 0;
+            for (int i = 0; i < keysToRemove.Count; i++)
+                table.Remove(keysToRemove[i]);
+            return keysToRemove.Count;
+        }
+
+        /// <summary>True when a maximal digit run of <paramref name="key"/> is one of the tokens. Pure.</summary>
+        internal static bool KeyNamesAnyToken(string key, HashSet<string> tokens)
+        {
+            if (string.IsNullOrEmpty(key))
+                return false;
+            int i = 0;
+            while (i < key.Length)
+            {
+                if (key[i] < '0' || key[i] > '9')
+                {
+                    i++;
+                    continue;
+                }
+                int start = i;
+                while (i < key.Length && key[i] >= '0' && key[i] <= '9')
+                    i++;
+                if (tokens.Contains(key.Substring(start, i - start)))
+                    return true;
+            }
+            return false;
+        }
+
         internal static int ClearVerboseOnChangeIdentitiesWithPrefix(
             string subsystem,
             string identityPrefix)

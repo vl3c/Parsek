@@ -107,5 +107,7 @@ namespace Parsek
         IStructureLogWindow StructureList { get; }
         IStructureLogWindow RouteHistory { get; }
         IMissionProfileWindow MissionProfile { get; }
+        // The sub-windows and pickers the Esc key and the main window's close reach.
+        IList<EscClosableWindow> EscClosableSubWindows { get; }
     }
 }

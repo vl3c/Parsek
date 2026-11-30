@@ -267,18 +267,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OnlyTheThreeContinuouslySampledFamiliesAreRateLimited()
+        public void OnlyTheContinuouslySampledFamiliesAreRateLimited()
         {
-            // The recorder samples these three every frame while the signal moves; every
-            // other family is a state CHANGE, bounded by the recorded event count.
+            // The recorder samples these every frame while the signal moves (the RCS nozzle
+            // mask with every change of the fired nozzles); every other family is a state
+            // CHANGE, bounded by the recorded event count.
             Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.EngineThrottle));
             Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.RCSThrottle));
+            Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.RCSNozzles));
             Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.RoboticPositionSample));
 
             foreach (PartEventType family in Enum.GetValues(typeof(PartEventType)))
             {
                 if (family == PartEventType.EngineThrottle
                     || family == PartEventType.RCSThrottle
+                    || family == PartEventType.RCSNozzles
                     || family == PartEventType.RoboticPositionSample)
                     continue;
                 Assert.False(GhostPartEventApplyLog.IsPerFrameFamily(family),

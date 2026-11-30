@@ -102,6 +102,7 @@ namespace Parsek
             public HashSet<ulong> activeRcsKeys = new HashSet<ulong>();
             public Dictionary<ulong, float> lastRcsThrottle = new Dictionary<ulong, float>();
             public Dictionary<ulong, int> rcsActiveFrameCount = new Dictionary<ulong, int>();
+            public Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
             public HashSet<ulong> loggedRcsModuleKeys = new HashSet<ulong>();
             public List<(Part part, PartModule module, int moduleIndex, string moduleName)> cachedRoboticModules;
             public HashSet<ulong> activeRoboticKeys = new HashSet<ulong>();

@@ -376,7 +376,8 @@ namespace Parsek
                 FlightRecorder.ProcessRcsDebounce(
                     key, pid, moduleIndex, partName,
                     active, rcs.thrustForces, rcs.thrusterPower, ut,
-                    state.rcsActiveFrameCount, state.activeRcsKeys, state.lastRcsThrottle, reusableEventBuffer);
+                    state.rcsActiveFrameCount, state.activeRcsKeys, state.lastRcsThrottle, reusableEventBuffer,
+                    state.rcsNozzleStates);
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
                     treeRec.PartEvents.Add(reusableEventBuffer[e]);

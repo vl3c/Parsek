@@ -139,7 +139,8 @@ namespace Parsek
             double pressure = body.GetPressure(altitude);
             // Stock's FlightIntegrator: GetFullTemperature(altitude, the sun and latitude offset
             // GetAtmoThermalStats gives at the vessel), not the standard atmosphere's.
-            double temperatureOffset = ReadAtmosphereTemperatureOffset(body, state.ghost, altitude);
+            double temperatureOffset = GhostPlaybackLogic.ReadAtmosphereTemperatureOffset(
+                body, state.ghost, altitude, "ReentryFx");
             double temperature = body.GetFullTemperature(altitude, temperatureOffset);
             if (double.IsNaN(pressure) || pressure < 0 || double.IsNaN(temperature) || temperature < 0)
             {
@@ -391,41 +392,6 @@ namespace Parsek
                                 Color.Lerp(ms.coldColor, ms.hotColor, glowFraction));
                     }
                 }
-            }
-        }
-
-        /// <summary>
-        /// Stock's sun and latitude temperature offset at a ghost, as
-        /// <c>FlightIntegrator.CalculateSunBodyFlux</c> takes it for the active vessel: the
-        /// normalized scaled-space vector to the sun, the up axis at the position and
-        /// <c>CelestialBody.GetAtmoThermalStats</c> (body flux not needed). 0 when there is no
-        /// sun or the body is the sun. Not inlined: every read here is a live game call.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static double ReadAtmosphereTemperatureOffset(CelestialBody body, GameObject ghost, double altitude)
-        {
-            try
-            {
-                if (ghost == null) return 0.0;
-                Vector3d worldPosition = ghost.transform.position;
-                CelestialBody sun = Planetarium.fetch != null ? Planetarium.fetch.Sun : null;
-                if (sun == null || ReferenceEquals(sun, body) || sun.scaledBody == null) return 0.0;
-                Vector3d scaledPosition = ScaledSpace.LocalToScaledSpace(worldPosition);
-                Vector3d toSun = (Vector3d)sun.scaledBody.transform.position - scaledPosition;
-                double distance = toSun.magnitude;
-                if (distance == 0.0) distance = 1.0;
-                Vector3d sunVector = toSun / distance;
-                Vector3d up = FlightGlobals.getUpAxis(body, worldPosition);
-                double sunDot = Vector3d.Dot(sunVector, up);
-                body.GetAtmoThermalStats(false, sun, sunVector, sunDot, up, altitude,
-                    out double offset, out double _, out double _);
-                return double.IsNaN(offset) || double.IsInfinity(offset) ? 0.0 : offset;
-            }
-            catch (Exception e)
-            {
-                ParsekLog.WarnRateLimited("ReentryFx", "temp-offset-failed",
-                    $"Ghost reentry temperature offset unavailable, standard atmosphere used: {e.GetType().Name}: {e.Message}", 30.0);
-                return 0.0;
             }
         }
 

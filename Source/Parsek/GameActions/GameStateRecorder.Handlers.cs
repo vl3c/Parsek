@@ -1101,6 +1101,21 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// True for a kerbal of stock's random pool, which is not the player's crew: an
+        /// Unowned kerbal (stock makes one for every tourism and rescue contract OFFER and flips
+        /// it Available -> Assigned, and regenerates the offers whenever time jumps) or an
+        /// Applicant. No consumer reads a CrewStatusChanged event for one: the converter drops
+        /// the type, milestones and the timeline filter it, and a pool kerbal that becomes real
+        /// is recorded by its own transition (KerbalRescued for Unowned -> Crew, CrewHired for a
+        /// hire); an accepted tourist is type Tourist from the accept on. Pure.
+        /// </summary>
+        internal static bool IsStockRandomPoolKerbal(ProtoCrewMember.KerbalType kerbalType)
+        {
+            return kerbalType == ProtoCrewMember.KerbalType.Unowned
+                || kerbalType == ProtoCrewMember.KerbalType.Applicant;
+        }
+
         private void OnKerbalStatusChange(ProtoCrewMember crew,
             ProtoCrewMember.RosterStatus oldStatus, ProtoCrewMember.RosterStatus newStatus)
         {
@@ -1110,24 +1125,46 @@ namespace Parsek
                 return;
             }
 
+            RecordCrewStatusChange(crew.name, crew.type, oldStatus, newStatus, Planetarium.GetUniversalTime);
+        }
+
+        /// <summary>
+        /// The <c>onKerbalStatusChange</c> decision and capture for one kerbal, with the
+        /// clock passed in so a test drives it without KSP. Returns true when an event was
+        /// stored.
+        /// </summary>
+        internal bool RecordCrewStatusChange(string crewName, ProtoCrewMember.KerbalType kerbalType,
+            ProtoCrewMember.RosterStatus oldStatus, ProtoCrewMember.RosterStatus newStatus,
+            Func<double> utNow)
+        {
+            if (IsStockRandomPoolKerbal(kerbalType))
+            {
+                // One shared key: a cycle's batch of offer kerbals folds into one line with a
+                // suppressed count, and no per-kerbal key is ever kept.
+                ParsekLog.VerboseRateLimited("GameStateRecorder", "skip-stock-pool-crew-status",
+                    $"Skipped CrewStatusChanged for stock-pool kerbal '{crewName}' (type={kerbalType}): " +
+                    $"{oldStatus} -> {newStatus}, no consumer reads a contract-offer or applicant kerbal's status", 5.0);
+                return false;
+            }
+
             bool isIdentity = !IsRealStatusChange(oldStatus, newStatus);
-            if (ShouldSuppressCrewStatusChange(crew.name, SuppressCrewEvents, isIdentity))
+            if (ShouldSuppressCrewStatusChange(crewName, SuppressCrewEvents, isIdentity))
             {
                 if (SuppressCrewEvents)
                     ParsekLog.VerboseRateLimited("GameStateRecorder", "suppress-crew-status",
                         "Suppressed CrewStatusChanged event while Parsek mutates crew state", 5.0);
                 else if (isIdentity)
                     ParsekLog.Verbose("GameStateRecorder",
-                        $"Filtered identity crew status transition for '{crew.name}': {oldStatus} -> {newStatus}");
+                        $"Filtered identity crew status transition for '{crewName}': {oldStatus} -> {newStatus}");
                 else
                     ParsekLog.VerboseRateLimited("GameStateRecorder", "suppress-managed-crew",
-                        $"Suppressed CrewStatusChanged for managed kerbal '{crew.name}': {oldStatus} -> {newStatus}", 5.0);
-                return;
+                        $"Suppressed CrewStatusChanged for managed kerbal '{crewName}': {oldStatus} -> {newStatus}", 5.0);
+                return false;
             }
 
-            var name = crew.name ?? "";
+            var name = crewName ?? "";
 
-            double ut = Planetarium.GetUniversalTime();
+            double ut = utNow();
 
             // Debounce: if we have a pending event for this crew within 0.1s game time
             // and this event reverses the previous one, cancel both.
@@ -1139,7 +1176,7 @@ namespace Parsek
                     GameStateStore.RemoveEvent(prev.gameEvent);
                     pendingCrewEvents.Remove(name);
                     ParsekLog.Verbose("GameStateRecorder", $"Debounced crew status bounce for '{name}'");
-                    return;
+                    return false;
                 }
             }
 
@@ -1153,6 +1190,7 @@ namespace Parsek
             Emit(ref evt, "KerbalStatusChange");
             pendingCrewEvents[name] = new PendingCrewEvent { gameEvent = evt, from = oldStatus, to = newStatus };
             ParsekLog.Info("GameStateRecorder", $"Game state: CrewStatusChanged '{name}' {oldStatus} → {newStatus}");
+            return true;
         }
 
         private void OnKerbalTypeChange(ProtoCrewMember pcm, ProtoCrewMember.KerbalType fromType, ProtoCrewMember.KerbalType toType)

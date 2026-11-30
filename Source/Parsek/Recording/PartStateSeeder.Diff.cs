@@ -41,6 +41,10 @@ namespace Parsek
             clone.lastThrottle = new Dictionary<ulong, float>(source.lastThrottle ?? new Dictionary<ulong, float>());
             clone.activeRcsKeys = new HashSet<ulong>(source.activeRcsKeys ?? new HashSet<ulong>());
             clone.lastRcsThrottle = new Dictionary<ulong, float>(source.lastRcsThrottle ?? new Dictionary<ulong, float>());
+            clone.rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
+            if (source.rcsNozzleStates != null)
+                foreach (var kv in source.rcsNozzleStates)
+                    if (kv.Value != null) clone.rcsNozzleStates[kv.Key] = kv.Value.Clone();
             clone.allEngineKeys = new HashSet<ulong>(source.allEngineKeys ?? new HashSet<ulong>());
             return clone;
         }
@@ -404,11 +408,20 @@ namespace Parsek
             {
                 foreach (ulong key in after.activeRcsKeys)
                 {
-                    if (before.activeRcsKeys != null && before.activeRcsKeys.Contains(key)) continue;
                     FlightRecorder.DecodeEngineKey(key, out uint pid, out int midx);
+                    int mask = SeededRcsNozzleMask(after, key);
+                    if (before.activeRcsKeys != null && before.activeRcsKeys.Contains(key))
+                    {
+                        // Firing on both sides: only a changed lit-nozzle set needs a word.
+                        if (mask != 0 && mask != SeededRcsNozzleMask(before, key))
+                            emit(pid, midx, PartEventType.RCSNozzles, mask);
+                        continue;
+                    }
                     float power = 0f;
                     if (after.lastRcsThrottle != null)
                         after.lastRcsThrottle.TryGetValue(key, out power);
+                    if (mask != 0)
+                        emit(pid, midx, PartEventType.RCSNozzles, mask);
                     emit(pid, midx, PartEventType.RCSActivated, power);
                 }
             }

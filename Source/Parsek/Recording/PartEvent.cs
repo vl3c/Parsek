@@ -128,7 +128,35 @@ namespace Parsek
         /// <c>moduleIndex</c> is the index of the part's <c>ModuleScienceExperiment</c> that
         /// ran it (-1 when none matched), <c>value</c> the stock <c>ExperimentSituations</c>
         /// flag the vessel was in. It has no ghost visual: it exists for the mission Log.
-        ScienceExperimentRun = 47
+        ScienceExperimentRun = 47,
+
+        // ------------------------------------------------------------------
+        // RCS nozzles (member 48, explicit and append-only; additive, no schema bump, the P8
+        // forward-compat argument above applies: an older build carries the raw int and its
+        // applier leaves it unhandled, so its ghost keeps every nozzle at the mean).
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Which nozzles of an RCS module are firing (todo RCS-PER-NOZZLE-RECORDING).
+        /// <c>value</c> is the lit-nozzle mask as an exact integer in a float: bit i is the
+        /// module's thruster i (stock's <c>thrusterTransforms</c> / <c>thrustForces</c> index),
+        /// written only for a module of 2 to 24 nozzles and never 0. Written at the same UT as,
+        /// and before, the <c>RCSActivated</c> that starts a firing span, and afterwards whenever
+        /// the lit set changes (<c>FlightRecorder.ProcessRcsDebounce</c>). It carries no power:
+        /// the lit nozzles share the recorded mean. No mask (an older recording, a module of one
+        /// nozzle or more than 24) draws every nozzle at the mean, as before.
+        /// </summary>
+        RCSNozzles = 48
+    }
+
+    /// <summary>
+    /// The RCS nozzle mask's shared limit (<see cref="PartEventType.RCSNozzles"/>), in a type that
+    /// references nothing, so the recorder and the ghost can both read it.
+    /// </summary>
+    internal static class RcsNozzleMask
+    {
+        /// <summary>The most nozzles a mask holds: bit 23 is the highest a float keeps exact.</summary>
+        internal const int MaxNozzles = 24;
     }
 
     internal enum HeatLevel { Cold, Medium, Hot }

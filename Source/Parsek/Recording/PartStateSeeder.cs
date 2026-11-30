@@ -513,10 +513,51 @@ namespace Parsek
                     ulong key = FlightRecorder.EncodeEngineKey(part.persistentId, moduleIndex);
                     sets.activeRcsKeys.Add(key);
                     sets.lastRcsThrottle[key] = power;
+                    int mask = SeedRcsNozzleMask(sets, key, rcs.thrustForces);
                     ParsekLog.Verbose(logTag,
-                        $"Seeded already-active RCS: '{part.partInfo?.name}' pid={part.persistentId} midx={moduleIndex} power={power:F2}");
+                        $"Seeded already-active RCS: '{part.partInfo?.name}' pid={part.persistentId} midx={moduleIndex} power={power:F2}" +
+                        (mask != 0 ? " nozzles=" + FlightRecorder.FormatRcsNozzleMask(mask) : ""));
                 }
             }
+        }
+
+        /// <summary>
+        /// The lit-nozzle mask a module seeded as firing starts with: the window the recorder
+        /// already tracks for it, else this firing frame's nozzles (a seed is only taken on a
+        /// frame that fires, so this is never a quiet frame's empty mask). Marked as written,
+        /// so the recorder's next poll writes only a change. 0 when the module's nozzles are not
+        /// recorded or no nozzle fires.
+        /// </summary>
+        internal static int SeedRcsNozzleMask(PartTrackingSets sets, ulong key, float[] thrustForces)
+        {
+            if (sets?.rcsNozzleStates == null || thrustForces == null) return 0;
+            int nozzleCount = thrustForces.Length;
+            if (!FlightRecorder.IsRcsNozzleMaskRecordable(nozzleCount))
+            {
+                sets.rcsNozzleStates.Remove(key);
+                return 0;
+            }
+            int mask = FlightRecorder.ComputeRcsFrameNozzleMask(thrustForces);
+            if (sets.rcsNozzleStates.TryGetValue(key, out RcsNozzleMaskState state)
+                && state != null && state.nozzleCount == nozzleCount)
+                mask |= state.litMask;
+            else
+            {
+                state = new RcsNozzleMaskState(nozzleCount);
+                sets.rcsNozzleStates[key] = state;
+            }
+            if (mask == 0) return 0;
+            state.SeedWritten(mask);
+            return mask;
+        }
+
+        /// <summary>The mask a seeded firing module's seed event carries; 0 for none.</summary>
+        internal static int SeededRcsNozzleMask(PartTrackingSets sets, ulong key)
+        {
+            if (sets?.rcsNozzleStates == null) return 0;
+            return sets.rcsNozzleStates.TryGetValue(key, out RcsNozzleMaskState state) && state != null
+                ? state.lastWrittenMask
+                : 0;
         }
 
         private static void SeedAnimateHeat(Vessel v, PartTrackingSets sets, string logTag)
@@ -1000,7 +1041,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Emits RCSActivated seed events from activeRcsKeys with power values.
+        /// Emits RCSActivated seed events from activeRcsKeys with power values, each after the
+        /// module's RCSNozzles seed when its lit-nozzle mask is known.
         /// </summary>
         private static void EmitRcsSeedEvents(
             PartTrackingSets sets, List<PartEvent> events,
@@ -1015,6 +1057,20 @@ namespace Parsek
                 float power = 0f;
                 if (sets.lastRcsThrottle != null)
                     sets.lastRcsThrottle.TryGetValue(key, out power);
+                int mask = SeededRcsNozzleMask(sets, key);
+                if (mask != 0)
+                {
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT,
+                        partPersistentId = pid,
+                        eventType = PartEventType.RCSNozzles,
+                        partName = NameFor(pid),
+                        value = mask,
+                        moduleIndex = midx
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: RCSNozzles pid={pid} midx={midx} mask={FlightRecorder.FormatRcsNozzleMask(mask)} part='{NameFor(pid)}'");
+                }
                 events.Add(new PartEvent
                 {
                     ut = startUT,
@@ -1071,6 +1127,12 @@ namespace Parsek
         public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();
         public HashSet<ulong> activeRcsKeys = new HashSet<ulong>();
         public Dictionary<ulong, float> lastRcsThrottle = new Dictionary<ulong, float>();
+        /// <summary>
+        /// The recorder's lit-nozzle window per RCS module key
+        /// (<see cref="FlightRecorder.ProcessRcsDebounce"/>). A seed of a firing module marks its
+        /// mask as written here, and the seed event carries it.
+        /// </summary>
+        public Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
         /// <summary>
         /// All engine keys present on the vessel (active + inactive). Populated by
         /// SeedEngines. Used by EmitEngineSeedEvents to emit EngineShutdown sentinels

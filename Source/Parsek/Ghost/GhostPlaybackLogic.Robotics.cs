@@ -256,6 +256,8 @@ namespace Parsek
             if (info.visualMode == RoboticVisualMode.Linear)
             {
                 info.servoTransform.localPosition = info.stowedPos + (axis * value);
+                if (info.pistonSlaves != null)
+                    ApplyPistonSlaves(info);
             }
             else if (info.visualMode == RoboticVisualMode.Rotational)
             {
@@ -265,6 +267,7 @@ namespace Parsek
 
             if (info.followers != null)
                 PropagateServoFollowers(info);
+            ApplyLookAtConstraints(info.transformConstraints);
         }
 
         internal static GhostPartEventOutcome ApplyRoboticEvent(
@@ -285,6 +288,9 @@ namespace Parsek
                 return GhostPartEventOutcome.IgnoredRecordedSignal;
 
             info.currentValue = evt.value;
+            // The walk re-arms the segment to this module's next event right after this call
+            // (ArmRoboticInterpolation); any other caller poses and holds.
+            info.hasSegment = false;
 
             if (info.visualMode == RoboticVisualMode.RotorRpm)
             {
@@ -327,11 +333,31 @@ namespace Parsek
             // them is also once-per-ghost (every steered wheel on a craft turns off one heading).
             bool steeringRateResolved = false;
             float steeringHeadingRate = 0f;
+            // A part's transform constraints are re-applied once after the LAST write of its
+            // servos (a steered, driven wheel writes two); its infos sit next to each other in
+            // the map (one key range per part), so a pending list flushes when the part changes.
+            List<LookAtConstraintGhostInfo> pendingConstraints = null;
 
             foreach (var kv in state.roboticInfos)
             {
                 RoboticGhostInfo info = kv.Value;
-                if (info == null || info.servoTransform == null)
+                if (pendingConstraints != null
+                    && !ReferenceEquals(pendingConstraints, info?.transformConstraints))
+                {
+                    ApplyLookAtConstraints(pendingConstraints);
+                    pendingConstraints = null;
+                }
+                if (info == null)
+                    continue;
+
+                // A hinge / rotation servo / piston between two recorded samples: the pose is a
+                // pure function of the playback UT, so it runs before the frame-delta guards
+                // (a scrub or a re-walk at an earlier UT poses too). ApplyRoboticPose applies the
+                // part's transform constraints itself.
+                if (info.hasSegment)
+                    TryApplyRoboticSegmentPose(info, currentUT);
+
+                if (info.servoTransform == null)
                     continue;
 
                 if (double.IsNaN(info.lastUpdateUT) || double.IsInfinity(info.lastUpdateUT))
@@ -362,6 +388,8 @@ namespace Parsek
                             info.servoTransform.localRotation * Quaternion.AngleAxis(deltaDegrees, axis);
                         if (info.followers != null)
                             PropagateServoFollowers(info);
+                        if (info.transformConstraints != null)
+                            pendingConstraints = info.transformConstraints;
                         if (ConsumeFirstRotorSpin(info))
                             ParsekLog.Verbose("GhostVisual", FormatRotorSpinLine(
                                 info.partPersistentId, info.moduleName, info.currentValue,
@@ -405,6 +433,8 @@ namespace Parsek
                                 : Vector3.right;
                             info.servoTransform.localRotation =
                                 info.servoTransform.localRotation * Quaternion.AngleAxis(deltaDegrees, axis);
+                            if (info.transformConstraints != null)
+                                pendingConstraints = info.transformConstraints;
                         }
                     }
                 }
@@ -437,9 +467,13 @@ namespace Parsek
                     // point INTO the turn — so the two negations cancel. Shared clamp/deadband/NaN
                     // handling is worth the one confusing sign.
                     float targetSteering = ComputeTargetWheelSteeringDegrees(steeringHeadingRate);
+                    float previousSteering = info.steeringAngleDegrees;
                     info.steeringAngleDegrees = SlewTowardDegrees(
                         info.steeringAngleDegrees, targetSteering,
                         WheelSteeringSlewDegPerSec, deltaSeconds);
+                    if (info.transformConstraints != null
+                        && info.steeringAngleDegrees != previousSteering)
+                        pendingConstraints = info.transformConstraints;
 
                     Vector3 steerAxis = info.axisLocal.sqrMagnitude > 0.0001f
                         ? info.axisLocal.normalized
@@ -450,6 +484,8 @@ namespace Parsek
 
                 info.lastUpdateUT = currentUT;
             }
+
+            ApplyLookAtConstraints(pendingConstraints);
         }
 
         /// <summary>

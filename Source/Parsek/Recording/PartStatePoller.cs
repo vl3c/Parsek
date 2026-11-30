@@ -625,12 +625,36 @@ namespace Parsek
                         isDeployed, deployedModules, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("aero-surface")}");
+                        PartEvent surfaceEvt = WithSurfaceDeployDeflection(evt.Value, module, v, sink.Tag);
+                        sink.Events.Add(surfaceEvt);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
+                            $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("aero-surface")}");
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// A surface's DeployableExtended event carries the signed deflection stock deploys it to
+        /// (SurfaceDeployDeflection), so the ghost turns it the same way; a retract and an
+        /// unreadable module keep value 0.
+        /// </summary>
+        internal static PartEvent WithSurfaceDeployDeflection(PartEvent evt, PartModule module, Vessel v, string tag)
+        {
+            if (evt.eventType != PartEventType.DeployableExtended) return evt;
+            if (SurfaceDeployDeflection.TryRead(module, v, out float deflection, out string detail))
+            {
+                evt.value = deflection;
+                ParsekLog.Verbose(tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Surface deploy deflection: '{0}' pid={1} midx={2} deflection={3:F2}deg ({4})",
+                    evt.partName, evt.partPersistentId, evt.moduleIndex, deflection, detail));
+            }
+            else if (detail != null)
+            {
+                ParsekLog.Verbose(tag, $"Surface deploy deflection: '{evt.partName}' pid={evt.partPersistentId} " +
+                    $"midx={evt.moduleIndex} not recorded ({detail})");
+            }
+            return evt;
         }
 
         internal static void PollControlSurfaces(Vessel v, HashSet<ulong> deployedModules,
@@ -671,9 +695,10 @@ namespace Parsek
                         isDeployed, deployedModules, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("control-surface")}");
+                        PartEvent surfaceEvt = WithSurfaceDeployDeflection(evt.Value, module, v, sink.Tag);
+                        sink.Events.Add(surfaceEvt);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
+                            $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("control-surface")}");
                     }
                 }
             }
