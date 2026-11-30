@@ -121,6 +121,17 @@ namespace Parsek
             /// </summary>
             int AppendCareerLogEntries(
                 string kerbalName, IReadOnlyList<KerbalCareerLogEntry> entries);
+
+            /// <summary>
+            /// Raises the kerbal's CAREER_LOG and FLIGHT_LOG <c>flight</c> counters to
+            /// <paramref name="nextFlight"/> through stock's <c>FlightLog.AddFlight</c>, as
+            /// <see cref="DecideFlightCounterAdvance"/> rules. Never lowers a counter and never
+            /// touches an entry, so the XP stock derives from the career log is unchanged.
+            /// The out values are the counters before the call (0 when absent).
+            /// </summary>
+            FlightCounterAdvance AdvanceFlightCounters(
+                string kerbalName, int nextFlight,
+                out int careerFlightBefore, out int flightLogFlightBefore);
         }
 
         private sealed class KerbalRosterFacade : IKerbalRosterFacade
@@ -203,6 +214,34 @@ namespace Parsek
                     member.UpdateExperience();
                 }
                 return appended;
+            }
+
+            public FlightCounterAdvance AdvanceFlightCounters(
+                string kerbalName, int nextFlight,
+                out int careerFlightBefore, out int flightLogFlightBefore)
+            {
+                careerFlightBefore = 0;
+                flightLogFlightBefore = 0;
+                var member = FindMember(kerbalName);
+                if (member == null || member.careerLog == null || member.flightLog == null)
+                    return FlightCounterAdvance.Absent;
+
+                careerFlightBefore = member.careerLog.Flight;
+                flightLogFlightBefore = member.flightLog.Flight;
+                int careerSteps, flightLogSteps;
+                var decision = DecideFlightCounterAdvance(
+                    careerFlightBefore, flightLogFlightBefore, member.flightLog.Count, nextFlight,
+                    out careerSteps, out flightLogSteps);
+                if (decision != FlightCounterAdvance.Advanced)
+                    return decision;
+
+                // FlightLog.flight is private; AddFlight (flight + 1) is stock's only writer
+                // outside Load, and the one ArchiveFlightLog uses on both logs.
+                for (int i = 0; i < careerSteps; i++)
+                    member.careerLog.AddFlight();
+                for (int i = 0; i < flightLogSteps; i++)
+                    member.flightLog.AddFlight();
+                return decision;
             }
 
             public bool TryCreateGeneratedStandIn(string trait, out string generatedName)
@@ -1245,6 +1284,102 @@ namespace Parsek
             return missing;
         }
 
+        /// <summary>What <see cref="IKerbalRosterFacade.AdvanceFlightCounters"/> did.</summary>
+        internal enum FlightCounterAdvance
+        {
+            /// <summary>Both counters already at or above the target.</summary>
+            Unchanged,
+            /// <summary>At least one counter was raised.</summary>
+            Advanced,
+            /// <summary>
+            /// The kerbal's open FLIGHT_LOG holds entries: raising its counter now would split
+            /// that flight across two flight numbers, so neither counter moves until it archives.
+            /// </summary>
+            DeferredOpenFlight,
+            /// <summary>The target is implausibly far ahead (a corrupt entry): nothing moved.</summary>
+            Implausible,
+            /// <summary>The kerbal or one of its logs is missing.</summary>
+            Absent,
+        }
+
+        /// <summary>
+        /// Upper bound on how far one re-assert may raise a counter. Stock flight numbers grow
+        /// by one per recovery or death; a step count past this reads a corrupt entry, and
+        /// AddFlight is the only way to raise a counter, one step per call.
+        /// </summary>
+        internal const int MaxFlightCounterAdvanceSteps = 100000;
+
+        /// <summary>
+        /// Pure: the flight number the career log's counters must reach so they exceed every
+        /// entry's flight number, i.e. the highest entry flight + 1 (0 for an empty log).
+        ///
+        /// <para>
+        /// Decompile-verified stock invariant (KSP 1.12.5): an entry is stamped with the
+        /// FLIGHT_LOG counter when it is logged (<c>FlightLog.AddEntry(type, target)</c>,
+        /// <c>AddEntryUnique</c>), <c>ProtoCrewMember.ArchiveFlightLog</c> copies the entries
+        /// into the career log with their numbers and then calls <c>AddFlight()</c> on BOTH
+        /// logs, and its only callers (<c>VesselRecovery.recoverVesselCrew</c>, which first
+        /// logs <c>Recover</c>; <c>ProtoCrewMember.Die</c>, which first logs <c>Die</c>;
+        /// <c>ModuleExperienceManagement.FinalizeExperience</c>) run once per finished flight. So
+        /// after any archive both counters are above every archived entry. Nothing in
+        /// Assembly-CSharp reads the counter except <c>FlightLog.Save</c> and the stamping
+        /// above: <c>KerbalRoster.CalculateExperience</c> groups by the ENTRIES' numbers.
+        /// </para>
+        /// </summary>
+        internal static int ResolveNextFlightNumber(
+            IReadOnlyList<KerbalCareerLogEntry> rosterEntries,
+            IReadOnlyList<KerbalCareerLogEntry> appendedEntries)
+        {
+            int next = 0;
+            if (rosterEntries != null)
+            {
+                for (int i = 0; i < rosterEntries.Count; i++)
+                {
+                    if (string.IsNullOrEmpty(rosterEntries[i].Type)) continue;
+                    if (rosterEntries[i].Flight >= next) next = rosterEntries[i].Flight + 1;
+                }
+            }
+            if (appendedEntries != null)
+            {
+                for (int i = 0; i < appendedEntries.Count; i++)
+                {
+                    if (string.IsNullOrEmpty(appendedEntries[i].Type)) continue;
+                    if (appendedEntries[i].Flight >= next) next = appendedEntries[i].Flight + 1;
+                }
+            }
+            return next;
+        }
+
+        /// <summary>
+        /// Pure decision for <see cref="IKerbalRosterFacade.AdvanceFlightCounters"/>: how many
+        /// <c>AddFlight()</c> steps each counter takes to reach <paramref name="nextFlight"/>.
+        /// Never negative (a counter already past the target keeps its value: a kerbal can have
+        /// finished flights no ledger row describes). When the FLIGHT_LOG counter must move
+        /// while that log holds entries (a kerbal in flight), nothing moves: the open flight's
+        /// later entries would get another number than its earlier ones, splitting one flight
+        /// into two scoring groups when it archives, and moving only the career counter would
+        /// break stock's lockstep of the two. The next recalc after the archive catches up.
+        /// </summary>
+        internal static FlightCounterAdvance DecideFlightCounterAdvance(
+            int careerFlight, int flightLogFlight, int flightLogEntryCount, int nextFlight,
+            out int careerSteps, out int flightLogSteps)
+        {
+            careerSteps = 0;
+            flightLogSteps = 0;
+            long careerGap = (long)nextFlight - careerFlight;
+            long flightLogGap = (long)nextFlight - flightLogFlight;
+            if (careerGap <= 0 && flightLogGap <= 0)
+                return FlightCounterAdvance.Unchanged;
+            if (flightLogGap > 0 && flightLogEntryCount > 0)
+                return FlightCounterAdvance.DeferredOpenFlight;
+            if (careerGap > MaxFlightCounterAdvanceSteps || flightLogGap > MaxFlightCounterAdvanceSteps)
+                return FlightCounterAdvance.Implausible;
+
+            careerSteps = careerGap > 0 ? (int)careerGap : 0;
+            flightLogSteps = flightLogGap > 0 ? (int)flightLogGap : 0;
+            return FlightCounterAdvance.Advanced;
+        }
+
         /// <summary>
         /// Stock's <c>FlightLog.EntryType.Die</c>, matched by NAME because the ledger stores
         /// the entry type as the string stock serializes.
@@ -1295,6 +1430,9 @@ namespace Parsek
             int entriesAppended = 0;
             int alreadyComplete = 0;
             int absentKerbals = 0;
+            int countersAdvanced = 0;
+            int countersDeferred = 0;
+            int countersImplausible = 0;
             foreach (var kvp in careerEntriesByKerbal)
             {
                 var rosterEntries = roster.GetCareerLogEntries(kvp.Key);
@@ -1308,25 +1446,61 @@ namespace Parsek
                 if (missing.Count == 0)
                 {
                     alreadyComplete++;
-                    continue;
+                }
+                else
+                {
+                    int appended = roster.AppendCareerLogEntries(kvp.Key, missing);
+                    if (appended < 0)
+                    {
+                        absentKerbals++;
+                        continue;
+                    }
+                    kerbalsPatched++;
+                    entriesAppended += appended;
                 }
 
-                int appended = roster.AppendCareerLogEntries(kvp.Key, missing);
-                if (appended < 0)
+                // Todo REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET: the append re-stores entries
+                // with their own flight numbers, but the counters stay where the rewind
+                // point's roster left them (0 after a career-start rewind), so the save showed
+                // 0 flights and the next flight reused a replayed number. Runs on every pass,
+                // not only when this pass appended, so a log an older build re-asserted heals.
+                int nextFlight = ResolveNextFlightNumber(rosterEntries, missing);
+                int careerBefore, flightLogBefore;
+                var advance = roster.AdvanceFlightCounters(
+                    kvp.Key, nextFlight, out careerBefore, out flightLogBefore);
+                switch (advance)
                 {
-                    absentKerbals++;
-                    continue;
+                    case FlightCounterAdvance.Advanced:
+                        countersAdvanced++;
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kvp.Key}' flight counters raised to " +
+                            $"{nextFlight} (career was {careerBefore}, flightLog was {flightLogBefore})");
+                        break;
+                    case FlightCounterAdvance.DeferredOpenFlight:
+                        countersDeferred++;
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kvp.Key}' flight counters left at " +
+                            $"career={careerBefore} flightLog={flightLogBefore} (target {nextFlight}) - " +
+                            $"the open flight log holds entries");
+                        break;
+                    case FlightCounterAdvance.Implausible:
+                        countersImplausible++;
+                        ParsekLog.Warn(Tag,
+                            $"Career-log re-assert: '{kvp.Key}' flight counter target {nextFlight} is " +
+                            $"implausible (career={careerBefore} flightLog={flightLogBefore}) - left unchanged");
+                        break;
                 }
-                kerbalsPatched++;
-                entriesAppended += appended;
             }
 
-            if (kerbalsPatched > 0 || absentKerbals > 0)
+            if (kerbalsPatched > 0 || absentKerbals > 0 || countersAdvanced > 0
+                || countersDeferred > 0 || countersImplausible > 0)
             {
                 ParsekLog.Info(Tag,
                     $"Career-log re-assert: kerbals={careerEntriesByKerbal.Count} " +
                     $"patched={kerbalsPatched} entriesAppended={entriesAppended} " +
-                    $"alreadyComplete={alreadyComplete} absent={absentKerbals}");
+                    $"alreadyComplete={alreadyComplete} absent={absentKerbals} " +
+                    $"countersAdvanced={countersAdvanced} countersDeferred={countersDeferred} " +
+                    $"countersImplausible={countersImplausible}");
             }
             else
             {

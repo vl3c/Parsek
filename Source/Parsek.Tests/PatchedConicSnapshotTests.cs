@@ -255,6 +255,59 @@ namespace Parsek.Tests
                 l.Contains("suppressed=2"));
         }
 
+        // SOLVER-UNAVAILABLE-WARN-EARLY-CAREER: with the Tracking Station below the patched
+        // conics level stock attaches no solver to any vessel, so the missing solver is the
+        // designed live-orbit fallback, not a defect.
+        [Fact]
+        public void Snapshot_NullSolver_PatchedConicsLocked_LogsVerboseNotWarn()
+        {
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "R1",
+                patchedConicsUnlocked: false);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.NullSolver, result.FailureReason);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][PatchedSnapshot]")
+                && l.Contains("vessel=R1 solver unavailable")
+                && l.Contains("patched conics not unlocked"));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(null)]
+        public void Snapshot_NullSolver_PatchedConicsUnlockedOrUnknown_StillWarns(bool? unlocked)
+        {
+            PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "P1",
+                patchedConicsUnlocked: unlocked);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][WARN][PatchedSnapshot]")
+                && l.Contains("vessel=P1 solver unavailable"));
+        }
+
+        [Fact]
+        public void Snapshot_SolverAvailable_PatchedConicsLockedFlagIgnored()
+        {
+            var source = new FakePatchedConicSnapshotSource(2) { RootPatch = MakePatch(100, 220) };
+
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source, 150, 8, "Snapshot Vessel", patchedConicsUnlocked: false);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.None, result.FailureReason);
+            Assert.Single(result.Segments);
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(null, true)]
+        public void ShouldWarnSolverUnavailable_OnlyALockedCareerIsQuiet(bool? unlocked, bool warn)
+        {
+            Assert.Equal(warn, PatchedConicSnapshot.ShouldWarnSolverUnavailable(unlocked));
+        }
+
         [Fact]
         public void Snapshot_RestoresLimitOnUpdateException()
         {

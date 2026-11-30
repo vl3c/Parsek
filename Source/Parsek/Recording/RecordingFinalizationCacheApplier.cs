@@ -649,7 +649,7 @@ namespace Parsek
         {
             result.Status = status;
             result.NewExplicitEndUT = recording != null ? recording.ExplicitEndUT : result.OldExplicitEndUT;
-            ParsekLog.Warn(LogTag,
+            string line =
                 string.Format(
                     CultureInfo.InvariantCulture,
                     "Apply rejected: consumer={0} reason={1} rec={2} cacheRec={3} recPid={4} cachePid={5} " +
@@ -664,8 +664,40 @@ namespace Parsek
                     cache != null ? cache.Owner.ToString() : "(null)",
                     FormatUT(result.LastAuthoredUT),
                     cache?.TerminalState?.ToString() ?? "(null)",
-                    cache != null ? FormatUT(cache.TerminalUT) : "(null)"));
+                    cache != null ? FormatUT(cache.TerminalUT) : "(null)");
+            // A refusal to re-apply the ending the recording already carries loses nothing
+            // (a loaded crash's destroy refresh stamps Destroyed, then the debris end applies
+            // the same Destroyed): Verbose. A different ending stays a Warn.
+            if (status == RecordingFinalizationCacheApplyStatus.RejectedAlreadyFinalized
+                && IsSameEndingAlreadyStamped(recording, cache))
+                ParsekLog.Verbose(LogTag, line + " sameEnding=true");
+            else
+                ParsekLog.Warn(LogTag, line);
             return false;
+        }
+
+        /// <summary>
+        /// True when <paramref name="recording"/> already ends the way
+        /// <paramref name="cache"/> would end it: the same terminal state, and its end UT
+        /// (<see cref="Recording.ExplicitEndUT"/>, else <see cref="Recording.EndUT"/>) within
+        /// <see cref="UtEpsilon"/> of the cache's terminal UT. Pure.
+        /// </summary>
+        internal static bool IsSameEndingAlreadyStamped(
+            Recording recording,
+            RecordingFinalizationCache cache)
+        {
+            if (recording == null || cache == null)
+                return false;
+            if (!recording.TerminalStateValue.HasValue || !cache.TerminalState.HasValue)
+                return false;
+            if (recording.TerminalStateValue.Value != cache.TerminalState.Value)
+                return false;
+            double endUT = !double.IsNaN(recording.ExplicitEndUT)
+                ? recording.ExplicitEndUT
+                : recording.EndUT;
+            if (!IsFinite(endUT) || !IsFinite(cache.TerminalUT))
+                return false;
+            return Math.Abs(endUT - cache.TerminalUT) <= UtEpsilon;
         }
 
         private static List<OrbitSegment> BuildRetainedPredictedSegments(
