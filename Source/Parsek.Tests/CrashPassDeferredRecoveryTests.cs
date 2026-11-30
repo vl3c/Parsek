@@ -13,8 +13,8 @@ namespace Parsek.Tests
     /// committed predicted crash (crew dead, death penalty booked) stayed although the player
     /// recovered the stage. The handler now notes the recovery on the session marker; only a
     /// MERGE writes it as a VesselRecovered row, and the predicted-crash pass converts a
-    /// predicted Destroyed gone from the world from that row (never from a payout row, which a
-    /// Discard leaves behind), through the same clone and same-id replace. Cells: skipped, merged,
+    /// predicted Destroyed gone from the world from that row (never from a payout or crew
+    /// row tagged to the stage), through the same clone and same-id replace. Cells: skipped, merged,
     /// then converted with the money unchanged; skipped then DISCARDED, never converted;
     /// idempotence across passes, merges and a save / load; no conversion while the session
     /// runs; another launch of the same craft (same baked pid and name) left alone; a
@@ -168,8 +168,11 @@ namespace Parsek.Tests
         }
 
         // What stock and Parsek's live handlers leave in the ledger when the player recovers the
-        // stage: stock's FundsChanged(VesselRecovery), the #444 funds row, the VesselRecovered
-        // row (refused while a Re-Fly runs). Returns the VesselRecovered rows written.
+        // stage OUTSIDE FLIGHT: stock's FundsChanged(VesselRecovery), the #444 funds row, the
+        // VesselRecovered row (refused while a Re-Fly runs). Called during a Re-Fly it also
+        // writes the funds row, which production does not (an in-session recovery is in FLIGHT,
+        // where no immediate payout is paired); the cells use that as the harder shape.
+        // Returns the VesselRecovered rows written.
         private static int RecoverLive(string guid, double ut)
         {
             var evt = new GameStateEvent
@@ -279,7 +282,7 @@ namespace Parsek.Tests
                 && l.Contains("Deferred recovery of committed predicted crashes skipped")
                 && l.Contains("a Re-Fly session is active"));
 
-            // The payout row alone is never read as the recovery (a Discard leaves it behind).
+            // A payout row tagged to the stage is never read as the recovery.
             Assert.True(double.IsNaN(EffectiveState.EarliestVesselRecoveredRowUTLive(stage)));
 
             // The session merges: its skipped recovery becomes a VesselRecovered row on the
@@ -325,10 +328,12 @@ namespace Parsek.Tests
         // ================================================================== discarded session
 
         // Review repro: a recovery made during a Re-Fly that the player then DISCARDS. The
-        // Discard removes only the attempt's own rows, so the payout row tagged to the stage
-        // survives; the Discard reloads a world where the stage still flies and stock later
-        // deletes it as predicted. catches: the crash pass reading that stale payout row as the
-        // recovery and reviving a crew stock killed.
+        // Discard reloads a world where the stage still flies and stock later deletes it as
+        // predicted. RecoverLive writes the #444 payout row straight to the stage (in FLIGHT
+        // production pairs no immediate payout, ShouldPatchRecoveryFundsOutsideFlight, and a
+        // Discard removes the attempt's rows, design 2.12 Rule 3), so this is the defensive
+        // shape: even with such a row present, nothing converts. catches: the crash pass
+        // reading any recovery-flavoured row as the recovery and reviving a crew stock killed.
         [Fact]
         public void RecoverySkippedDuringReFly_ThenDiscarded_IsNeverConverted()
         {
@@ -391,13 +396,15 @@ namespace Parsek.Tests
 
         // The wiring: the live handler notes a skipped recovery on the marker; every path that
         // ends a session as merged writes the notes before clearing the marker; no discard path
-        // writes them.
+        // (nor the invoker's own marker rollback) writes them. Read comment-blind.
         [Fact]
         public void MergePathsCommitTheSkippedRecoveries_DiscardPathsNever()
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string Read(params string[] rel) => File.ReadAllText(Path.Combine(root, Path.Combine(rel)));
+            // Comments blanked first (same length), so a commented-out call reads as absent.
+            string Read(params string[] rel) => SourceScanText.StripCSharpComments(
+                File.ReadAllText(Path.Combine(root, Path.Combine(rel))));
 
             string lifecycle = Read("Source", "Parsek", "Controllers", "ParsekScenario.VesselLifecycle.cs");
             int handler = lifecycle.IndexOf("private void ReconcileRecoveredCommittedPredictions(", StringComparison.Ordinal);
@@ -412,6 +419,7 @@ namespace Parsek.Tests
             string[][] discardFiles =
             {
                 new[] { "Source", "Parsek", "Rewind", "MergeDialog.ReFlyDiscard.cs" },
+                new[] { "Source", "Parsek", "Rewind", "RewindInvoker.MarkerWrite.cs" },
                 new[] { "Source", "Parsek", "Rewind", "RevertInterceptor.cs" },
                 new[] { "Source", "Parsek", "Rewind", "LoadTimeSweep.cs" },
                 new[] { "Source", "Parsek", "Recording", "TreeDiscardPurge.cs" },

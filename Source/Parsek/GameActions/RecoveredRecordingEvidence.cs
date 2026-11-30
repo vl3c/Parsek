@@ -126,9 +126,11 @@ namespace Parsek
         /// The UT of the earliest <see cref="GameActionType.VesselRecovered"/> row in
         /// <paramref name="ledger"/> tagged to <paramref name="recordingId"/>: when the player
         /// recovered that recording's vessel in the kept timeline. Only that row kind counts:
-        /// it is never written while a Re-Fly session runs (a merge writes it for the
-        /// recoveries the session skipped), whereas a payout or crew-close row written during a
-        /// session survives a Discard that erased the recovery. False when no such row exists.
+        /// it is the one row a recovery writes in every game mode, and the one a Re-Fly Merge
+        /// writes for the recoveries the session skipped (never while the session runs, never on
+        /// a Discard). A payout or crew-close row is not that evidence: an in-flight payout
+        /// pairs under the flight that caused it (design section 2.12 Rule 3), and a crew close
+        /// needs an open-ended hold a predicted crash does not have. False when no such row exists.
         /// Rows with a non-finite UT are ignored.
         /// </summary>
         internal static bool TryGetEarliestVesselRecoveredRowUT(
