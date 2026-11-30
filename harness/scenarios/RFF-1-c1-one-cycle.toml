@@ -33,7 +33,8 @@ id = "RFF-1-c1-one-cycle"
 #
 # The copy keeps every named save (`3.sfs` is the one this lane loads) and
 # `Parsek/Saves/parsek_career_start.sfs` (UT 0.06), the snapshot the career-start rewind
-# loads. stock-minimal carries CommunityTechTree, which V's career uses.
+# loads. It flies on c1-career, which mirrors V's install (CommunityTechTree, ReStock
+# and ReStock+, no ProbesBeforeCrew), so the compare reads Parsek, not the install.
 #
 # PLAN (UTs are the plan; Kerbin calendar, day 7 starts at 129600):
 #   boot     LoadGame "3" at the Space Center (UT 151136.6).
@@ -54,7 +55,7 @@ id = "RFF-1-c1-one-cycle"
 # =====================================================================================
 tier = "operator"
 description = "One rewind / fast-forward cycle on V's career Parsek C1: load save 3, save a reference at Y1 D7 5:59, Warp to time back to the start of the game and forward to the same date, save again and compare the two saves (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after the cycle equals the count before it."
-instanceProfile = "stock-minimal"
+instanceProfile = "c1-career"
 tags = ["RFF-1", "career", "rewind", "career-start", "fast-forward", "timeline", "warp-to-time",
         "milestones", "tracking-station", "ghost-map", "save-compare", "operator-local-fixture",
         "ui-action", "timeline-ops"]

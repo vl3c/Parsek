@@ -184,6 +184,43 @@ class ModdedRestockProfileTests(unittest.TestCase):
                              "modded-restock differs from modded-compat at %r" % key)
 
 
+class C1CareerProfileTests(unittest.TestCase):
+    """c1-career mirrors V's play install for the lanes that replay his career
+    (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus
+    EXACTLY ProbesBeforeCrew, which V does not run and which moves parts between tech
+    nodes. Every other key is modded-compat's (and so modded-restock's), so a career
+    save compared on it differs from V's own only where his install has mods the dev
+    install lacks (listed in the profile header)."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_c1_career_drops_exactly_probes_before_crew(self):
+        mc = self._load("modded-compat.toml")
+        c1 = self._load("c1-career.toml")
+        self.assertIn("ProbesBeforeCrew", mc["devSourcedMods"],
+                      "modded-compat no longer carries ProbesBeforeCrew; re-derive c1-career")
+        self.assertEqual([m for m in mc["devSourcedMods"] if m != "ProbesBeforeCrew"],
+                         c1["devSourcedMods"])
+        self.assertNotIn("ProbesBeforeCrew", c1["devSourcedMods"])
+        self.assertTrue({"CommunityTechTree", "ReStock", "ReStockPlus", "B9PartSwitch"}
+                        <= set(c1["devSourcedMods"]))
+
+    def test_c1_career_matches_modded_compat_and_modded_restock_everywhere_else(self):
+        c1 = self._load("c1-career.toml")
+        self.assertEqual("c1-career", c1["name"])
+        self.assertEqual("automation/c1-career", c1["instanceDir"])
+        for other in ("modded-compat.toml", "modded-restock.toml"):
+            o = self._load(other)
+            self.assertNotEqual(o["instanceDir"], c1["instanceDir"])
+            for key in set(o) | set(c1):
+                if key in ("name", "instanceDir", "devSourcedMods"):
+                    continue
+                self.assertEqual(o.get(key), c1.get(key),
+                                 "c1-career differs from %s at %r" % (other, key))
+
+
 class PhaseInstallEmptyStackTests(unittest.TestCase):
     """Guards reviewer 14 (the mask that hid BLOCKER 1): phase_install must WARN
     loudly when a profile has no stackComponents instead of silently doing

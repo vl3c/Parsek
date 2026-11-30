@@ -18,7 +18,7 @@ id = "RFF-2-c1-three-cycles"
 # =====================================================================================
 tier = "operator"
 description = "Three rewind / fast-forward cycles in a row on V's career Parsek C1: load save 3, save a reference at Y1 D7 5:59, Warp to time back to the start of the game and forward to the same date, save after each cycle and compare each save with the reference (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after the cycle equals the count before it."
-instanceProfile = "stock-minimal"
+instanceProfile = "c1-career"
 tags = ["RFF-2", "career", "rewind", "career-start", "fast-forward", "timeline", "warp-to-time",
         "milestones", "tracking-station", "ghost-map", "save-compare", "operator-local-fixture",
         "ui-action", "timeline-ops"]

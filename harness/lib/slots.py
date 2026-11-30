@@ -36,6 +36,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "stock-tree": 50020,
     "modded-compat": 50040,
     "modded-restock": 50060,
+    "c1-career": 50080,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

@@ -1,0 +1,129 @@
+schema = 1
+name = "c1-career"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/c1-career"        # created by CLONE
+
+# c1-career mirrors V's own play install (the Steam install his career "Parsek C1"
+# was played on) as closely as the dev install and the committed pins allow. It
+# hosts the lanes that replay that career from the operator-local fixture
+# `fixtures/local-saves/parsek-c1` (RFF-1 / RFF-2), operator tier only; it is in
+# no cadence tier and no other lane selects it.
+#
+# Why a fifth profile: a replayed career is compared save to save, so every
+# difference the INSTALL makes reads as a Parsek difference.
+#   - stock-minimal has no ReStock / ReStockPlus, so KSP drops V's ships built
+#     from ReStock+ parts on load (his three P1 relays use
+#     `restock-engine-125-pug`) and Parsek's respawn of them fails
+#     `ProtoVessel.Load() produced null vesselRef`.
+#   - every other profile carries ProbesBeforeCrew, which V does not run. It
+#     moves parts between tech nodes, so the career's purchased parts land in
+#     other nodes on load and parts V bought read as "tech not researched".
+# So c1-career = modded-compat MINUS ProbesBeforeCrew, every other key the
+# same (CommunityTechTree, ReStock, ReStockPlus, B9PartSwitch, Kopernicus and the
+# four Waterfall folders are all in V's install). test_provlib.C1CareerProfileTests
+# asserts it key for key. Checked 2026-11-30: every part name in V's save copy
+# (saves, Ships, Parsek sidecar crafts; 36 names) resolves in modded-compat's
+# ModuleManager cache.
+#
+# Known remaining differences (V's mods neither in the dev install nor pinned,
+# visual or audio or KSC-side, none of which adds a part his saves use):
+# Scatterer, EVE, Parallax, TUFX, PlanetShine, Firefly, SmokeScreen, RSE,
+# Chatterer, SystemHeat, CommunityResourcePack, SafeChute, Trajectories,
+# TrackingStationEvolved (its `Tracking_Persistence` / `DiscoverableObjects`
+# scenario modules log "Cannot find a Module" on load), WaypointManager and a
+# few UI mods. A ship that needs one of them would fail its respawn the same
+# way the ReStock+ relays did on stock-minimal.
+#
+# Squad + SquadExpansion are junctioned stock payloads (see stock-minimal note),
+# not listed here. PersistentRotation + SpaceTuxLibrary, UtilityWeight and
+# PicoPort (GameData/SHED) are PINNED optional mods exactly as on modded-compat;
+# V's install carries all four.
+devSourcedMods = [
+  # --- shared with stock-minimal, ProbesBeforeCrew left out ---
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "CommunityDeltaVMaps", "CommunityTechTree",
+  # --- modded-compat additions, all kept ---
+  "Waterfall", "WaterfallRestock", "RestockWaterfallExpansion",
+  "StockWaterfallEffects", "ReStock", "ReStockPlus", "BetterTimeWarp",
+  "Kopernicus", "ModularFlightIntegrator", "B9PartSwitch", "KSPCommunityFixes",
+  "DistantObject", "KSPTextureLoader", "HideEmptyTechTreeNodes",
+]
+
+# Stack components installed by the script (not from dev GameData): kRPC,
+# TestingTools.dll, MechJeb2, KRPC.MechJeb, Parsek.
+#
+# MUST stay ABOVE the [[optionalMods]] array-of-tables below: TOML assigns every
+# bare key that follows a [[table]] header to THAT table entry, so a
+# stackComponents defined after [[optionalMods]] would silently become a key of
+# the PersistentRotation entry and leave the profile with NO stack components
+# (a live run would install nothing while writing a manifest).
+# Guarded by test_provlib.RealProfileFileTests.
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+# Optional mods that are not in the dev-sourced list (GT-8 / EC-12). Two sources:
+# - `pin = "<pins.toml table>"`: a PINNED mod. The dev GameData is never consulted;
+#   DOWNLOAD fetches the release zip through the shared artifact cache (content
+#   addressed by the committed sha256, re-hashed on every use) and INSTALL extracts the
+#   pin's `gamedataFolders` into the instance GameData, recorded under the manifest's
+#   `pinnedMods` and re-hashed by VERIFY.
+# - no `pin`: copied from the dev GameData when present. required=false => absent is a
+#   WARN + `absent-source` manifest record, not an abort; required=true => aborts.
+[[optionalMods]]
+name = "PersistentRotation"
+required = true
+pin = "persistentrotation"
+reason = "GT-8 closed 2026-09-26: PersistentRotationUpgraded 1.9.2.1, the only KSP 1.12 build, pinned in pins.toml; hosts D17 persistent-rotation."
+
+[[optionalMods]]
+name = "SpaceTuxLibrary"
+required = true
+pin = "spacetuxlibrary"
+reason = "PersistentRotationUpgraded's CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "UtilityWeight"
+required = true
+pin = "utilityweight"
+reason = "Owner request 2026-11-26: Utility Weight 2.0.0 parts, pinned in pins.toml; its B9 size subtypes are the ghost B9 TRANSFORM proof (lane PP-11)."
+
+[[optionalMods]]
+name = "PicoPort"
+required = true
+pin = "picoport"
+reason = "Owner request 2026-11-26: PicoPort 0.1.6.4 docking ports (GameData/SHED/PicoPort), pinned in pins.toml; lane PP-11."
+
+# Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+# Volumes: unattended automation instance, no background audio - same
+# rationale as stock-minimal (operator request 2026-07-19). MASTER_VOLUME alone
+# silences everything; the other per-channel keys are zeroed too so a later
+# master tweak stays silent. SHIP_VOLUME = "1" is the same deliberate exception
+# stock-minimal carries (W2-SHIP-VOLUME-ZERO, 2026-08-05): a zero SHIP_VOLUME
+# makes Parsek's ghost-audio start path structurally unreachable, and the
+# UNATTENDED_SETTINGS contract pins these keys identically across profiles.
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+# Player-default vessel budget and KSC declutter - same ruling and rationale as
+# stock-minimal (S6 / Q4, 2026-09-26).
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"
