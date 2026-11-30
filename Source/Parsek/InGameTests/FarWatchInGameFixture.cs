@@ -22,9 +22,9 @@ namespace Parsek.InGameTests
         internal const float StartTimeoutSeconds = 20f;
         internal const float StopTimeoutSeconds = 60f;
         internal const float AdmissionWaitSeconds = 8f;
-        // The watched ghost must be past the 250 km hand-back distance with margin, or the
+        // The watched ghost must be past the 150 km hand-back distance with margin, or the
         // follow hands straight back (design 8.4 hysteresis).
-        internal const double FarGhostMinMeters = 300_000.0;
+        internal const double FarGhostMinMeters = 200_000.0;
 
         internal static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 

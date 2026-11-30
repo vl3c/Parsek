@@ -76,10 +76,13 @@ namespace Parsek
             // Bold label for header cells that share their box with a toggle (Loop /
             // Hide) — the outer BeginHorizontal(colHdr) provides the box background,
             // but the inner label needs its own bold style (colHdr would double-box).
+            // No word wrap: a header label shares its cell with a toggle, and a wrapping
+            // label shrinks to fit and breaks mid-word ("Loo / p") instead of keeping its width.
             boldHeaderInnerLabel = new GUIStyle(GUI.skin.label)
             {
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
+                wordWrap = false,
                 normal = { textColor = new Color(0.9f, 0.9f, 0.9f) }
             };
 

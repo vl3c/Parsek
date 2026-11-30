@@ -27,7 +27,7 @@ namespace Parsek.TestCommands
     /// </summary>
     internal static class TestCommandVerbs
     {
-        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation): 68 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
+        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe): 69 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
         // the SET below is the authority - test_hlib's
         // test_the_implemented_verb_tuple_mirrors_the_c_sharp_initializer reads that
         // initializer out of this file and pins it against hlib.IMPLEMENTED_SEAM_VERBS as
@@ -467,6 +467,14 @@ namespace Parsek.TestCommands
             // State-mutating (each writes persistent.sfs and changes scene).
             "GoToTrackingStation",
             "LeaveTrackingStation",
+            // MemoryProbe. ADDITIVE (68 -> 69 implemented, reserved unchanged at 4): one
+            // measurement of process memory, live Unity object counts, Parsek's store sizes
+            // and the save folder's footprint, logged as one `memprobe` line a leak soak
+            // reads (RFF-8). Contract on TestCommandMemoryProbe; TWO-PHASE with
+            // collect=true (the default: GC, then Resources.UnloadUnusedAssets and a few
+            // settle frames), single-phase with collect=false; RequiresGameLoaded, 60 s.
+            // NON-mutating (listed in NonMutatingVerbs below).
+            "MemoryProbe",
         };
 
         // Reserved (recognized, not implemented in v1): 4 verbs.
@@ -538,6 +546,10 @@ namespace Parsek.TestCommands
             // TAIL_ROLE_INERT). The marker tap it arms only records positions the marker
             // funnels already compute, and is disarmed after the capture.
             "DumpMapGeometry",       // writes one json, nothing else (hlib: TAIL_ROLE_INERT)
+            // MemoryProbe reads memory, object counts, store sizes and file sizes and logs
+            // one line; the garbage collection and the asset unload it runs free only what
+            // nothing references (hlib: TAIL_ROLE_INERT).
+            "MemoryProbe",           // reads and logs, nothing else (hlib: TAIL_ROLE_INERT)
             "FlushAndQuit",          // the reader of the latch, not a mutator of the world
         };
 

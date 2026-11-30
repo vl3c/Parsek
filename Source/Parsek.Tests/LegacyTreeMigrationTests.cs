@@ -113,6 +113,8 @@ namespace Parsek.Tests
         // VesselTerminated (SPAWNED-VESSEL-TERMINATED-RESPAWNS): spawn evidence for a
         // terminated recording; moves no pool.
         [InlineData(GameActionType.VesselTerminated,     false)]
+        // MilestoneKindAchieved (REPLAY-MANNED-UPGRADE-LOST): a progress node's crew kind; no pool moves.
+        [InlineData(GameActionType.MilestoneKindAchieved, false)]
         // RouteHeld: records that a route's run was held; moves no pool.
         [InlineData(GameActionType.RouteHeld,            false)]
         // ResourceScanUnlocked (RESOURCE-SCAN-UNLOCKS-NOT-LEDGERED): flips stock scan

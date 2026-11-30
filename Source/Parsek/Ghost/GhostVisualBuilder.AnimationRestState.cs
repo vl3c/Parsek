@@ -215,12 +215,8 @@ namespace Parsek
                     {
                         if (deployableInfo == null)
                         {
-                            deployableInfo = new DeployableGhostInfo
-                            {
-                                partPersistentId = persistentId,
-                                transforms = new List<DeployableTransformState>(),
-                                clipLengthSeconds = ResolveDeployableClipSeconds(partKey),
-                            };
+                            deployableInfo = CreateColorOnlyDeployableInfo(
+                                persistentId, partName, ResolveDeployableClipSeconds(partKey));
                         }
                         if (deployableInfo.colors == null)
                             deployableInfo.colors = new List<DeployableColorState>();
@@ -272,6 +268,25 @@ namespace Parsek
                 $"skippedNoClip={skippedNoClip} colorsWritten={colorsWritten} " +
                 $"colorsLeftToOwner={colorsLeftToOwner} activeWritten={activeWritten} " +
                 $"heatStates={heatStates} deployColors={deployColors}", 60.0);
+        }
+
+        /// <summary>
+        /// The deployable info of a part whose standalone ModuleAnimateGeneric deploy clip only
+        /// animates colours. That family's recorder event marks the END of stock's motion
+        /// (PollAnimateGeneric, speed 1), so the info is end-marked like the pose families and the
+        /// colour plays over [event - clip, event] instead of starting at the event.
+        /// </summary>
+        internal static DeployableGhostInfo CreateColorOnlyDeployableInfo(
+            uint persistentId, string partName, float clipSeconds)
+        {
+            var info = new DeployableGhostInfo
+            {
+                partPersistentId = persistentId,
+                transforms = new List<DeployableTransformState>(),
+                clipLengthSeconds = clipSeconds,
+            };
+            StampEndMarkedDeployMotion(info, partName, persistentId, "AnimateGenericColor", 1f, 1f, 1f);
+            return info;
         }
 
         /// <summary>
@@ -333,6 +348,22 @@ namespace Parsek
                 }
             }
             return owned;
+        }
+
+        /// <summary>
+        /// Whether a clip on the part's model moves any transform between its two ends: true or
+        /// false when the clip is found, null when the part has no model or no such clip.
+        /// Shares the rest-state sample (and its cache) the ghost builder reads.
+        /// </summary>
+        internal static bool? ClipMovesTransforms(Part prefab, string animName)
+        {
+            if (prefab == null || string.IsNullOrEmpty(animName)) return null;
+            Transform modelRoot = FindModelRoot(prefab);
+            if (modelRoot == null) return null;
+            string partKey = prefab.partInfo?.name ?? prefab.name;
+            AnimationRestSample sample = GetAnimationRestSample(prefab, modelRoot, partKey, animName, 0f);
+            if (sample == null || !sample.found) return null;
+            return sample.movesTransforms;
         }
 
         private static AnimationRestSample GetAnimationRestSample(

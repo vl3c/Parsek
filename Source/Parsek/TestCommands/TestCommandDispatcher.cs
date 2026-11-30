@@ -342,6 +342,8 @@ namespace Parsek.TestCommands
         // Tracking Station's Leave button): the in-session scene change a player makes -----
         void GoToTrackingStation(ParsedCommand cmd);
         void LeaveTrackingStation(ParsedCommand cmd);
+        // ----- MemoryProbe (one memory / object / store / save-footprint reading; read-only) -----
+        void MemoryProbe(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -810,6 +812,10 @@ namespace Parsek.TestCommands
                 // scene is the verb's typed REJECTED; the row only waits out a game still loading.
                 ["GoToTrackingStation"] = VerbSceneRequirement.RequiresGameLoaded,
                 ["LeaveTrackingStation"] = VerbSceneRequirement.RequiresGameLoaded,
+                // MemoryProbe: RequiresGameLoaded, so a probe waits out a scene still loading
+                // its game (the stores it counts belong to the loaded save); any settled
+                // scene with a game measures. Default 60 s budget (the asset unload).
+                ["MemoryProbe"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the

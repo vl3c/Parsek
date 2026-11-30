@@ -286,7 +286,21 @@ namespace Parsek
         /// retired with its owner by a Re-Fly supersede. Explicitly numbered and append-only;
         /// an older build reads it as an unknown type (Warn) and loses only the evidence there.</para>
         /// </summary>
-        VesselTerminated = 42
+        VesselTerminated = 42,
+
+        /// <summary>
+        /// A crew-sensitive progress node first held a completion kind (todo
+        /// REPLAY-MANNED-UPGRADE-LOST): stock's <c>CrewSensitiveComplete</c> set
+        /// <c>IsCompleteManned</c> or <c>IsCompleteUnmanned</c> (on the first completion, or
+        /// later on a node already complete, which fires no <c>OnProgressComplete</c>).
+        /// Carries <see cref="GameAction.MilestoneId"/> and <see cref="GameAction.MilestoneKind"/>
+        /// ("manned" / "unmanned"). Tagged to the live recording and written when its tree
+        /// commits, like every flight event, so a discarded or superseded flight leaves no
+        /// kind; the patch walk restores the kinds of the rows it processes.
+        /// No value, not resource-impacting, retired with its owner by a Re-Fly supersede.
+        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        MilestoneKindAchieved = 43
     }
 
     /// <summary>
@@ -1004,6 +1018,28 @@ namespace Parsek
         internal const string MilestoneVesselFlagKey = "milestoneVesselFlag";
         internal const string MilestoneCrewKey = "milestoneCrew";
 
+        /// <summary>
+        /// Once-ever milestone rows only: the earliest UT the node is known complete by a
+        /// crewed (<see cref="MilestoneMannedUT"/>) or an uncrewed
+        /// (<see cref="MilestoneUnmannedUT"/>) vessel, NaN when unknown (todo
+        /// REPLAY-MANNED-UPGRADE-LOST). The completion kind is the row's own UT; the other kind
+        /// is the UT stock first set it on the already complete node (an upper bound when it
+        /// was first seen set in a save). A replay at clock C writes the kinds known by C.
+        /// Additive: written only when known.
+        /// </summary>
+        internal double MilestoneMannedUT = double.NaN;
+
+        /// <summary>See <see cref="MilestoneMannedUT"/>.</summary>
+        internal double MilestoneUnmannedUT = double.NaN;
+
+        /// <summary><see cref="GameActionType.MilestoneKindAchieved"/> rows: "manned" or "unmanned".</summary>
+        internal string MilestoneKind;
+
+        internal const string MilestoneKindKey = "milestoneKind";
+
+        internal const string MilestoneMannedUTKey = "milestoneMannedUT";
+        internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
+
         // ---- Contract fields ----
 
         /// <summary>KSP's unique contract instance ID.</summary>
@@ -1431,6 +1467,10 @@ namespace Parsek
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
                     break;
+                case GameActionType.MilestoneKindAchieved:
+                    if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
+                    if (MilestoneKind != null) node.AddValue(MilestoneKindKey, MilestoneKind);
+                    break;
                 case GameActionType.ScienceLabEarning:
                     SerializeScienceLabEarning(node);
                     break;
@@ -1615,6 +1655,10 @@ namespace Parsek
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);
+                    break;
+                case GameActionType.MilestoneKindAchieved:
+                    a.MilestoneId = node.GetValue("milestoneId");
+                    a.MilestoneKind = node.GetValue(MilestoneKindKey);
                     break;
                 case GameActionType.ScienceLabEarning:
                     DeserializeScienceLabEarning(node, a);
@@ -1831,6 +1875,10 @@ namespace Parsek
                 if (MilestoneVesselFlag != null) n.AddValue(MilestoneVesselFlagKey, MilestoneVesselFlag);
                 if (MilestoneCrew != null) n.AddValue(MilestoneCrewKey, MilestoneCrew);
             }
+            if (!double.IsNaN(MilestoneMannedUT))
+                n.AddValue(MilestoneMannedUTKey, MilestoneMannedUT.ToString("R", IC));
+            if (!double.IsNaN(MilestoneUnmannedUT))
+                n.AddValue(MilestoneUnmannedUTKey, MilestoneUnmannedUT.ToString("R", IC));
         }
 
         private static void DeserializeMilestone(ConfigNode n, GameAction a)
@@ -1849,6 +1897,8 @@ namespace Parsek
                 a.MilestoneVesselFlag = n.GetValue(MilestoneVesselFlagKey);
                 a.MilestoneCrew = n.GetValue(MilestoneCrewKey);
             }
+            a.MilestoneMannedUT = ParseOptionalUT(n, MilestoneMannedUTKey);
+            a.MilestoneUnmannedUT = ParseOptionalUT(n, MilestoneUnmannedUTKey);
 
             // An absent band key is a row that does not name its thresholds (every row an
             // older build wrote): the walk derives its positions from the count below.
@@ -2332,6 +2382,18 @@ namespace Parsek
         }
 
         // ---- Parse helpers ----
+
+        /// <summary>An optional UT key: NaN when absent or not a finite number.</summary>
+        private static double ParseOptionalUT(ConfigNode n, string key)
+        {
+            string raw = n.GetValue(key);
+            if (raw != null && double.TryParse(raw, NumberStyles.Float, IC, out double value)
+                && !double.IsNaN(value) && !double.IsInfinity(value))
+            {
+                return value;
+            }
+            return double.NaN;
+        }
 
         private static bool TryParseFloat(ConfigNode n, string key, out float result)
         {

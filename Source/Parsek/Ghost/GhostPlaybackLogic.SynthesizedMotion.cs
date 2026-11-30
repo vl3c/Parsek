@@ -858,8 +858,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Stock <c>FXModuleLookAtConstraint.Track</c> (KSP 1.12.5, decompiled): every mover
-        /// <c>LookAt(target, part.transform.up)</c>, in list order.
+        /// Applies a part's transform constraints in list (config) order. Stock
+        /// <c>FXModuleLookAtConstraint.Track</c> (KSP 1.12.5, decompiled): every mover
+        /// <c>LookAt(target, part.transform.up)</c>. ReStock (Restock.dll, decompiled):
+        /// <c>LookAtConstraint.Update</c> sets <c>rotation = LookRotation(target.position -
+        /// mover.position, mover.up)</c>; <c>CopyRotationConstraint</c> / <c>CopyPositionConstraint</c>
+        /// copy the target's rotation / position, local when <c>isLocal</c>, else world.
         /// </summary>
         internal static void ApplyLookAtConstraints(List<LookAtConstraintGhostInfo> constraints)
         {
@@ -867,14 +871,61 @@ namespace Parsek
             for (int i = 0; i < constraints.Count; i++)
             {
                 LookAtConstraintGhostInfo c = constraints[i];
-                if (c?.target == null || c.upReference == null || c.movers == null) continue;
-                Vector3 up = c.upReference.up;
-                for (int m = 0; m < c.movers.Count; m++)
+                if (c?.target == null || c.movers == null) continue;
+                switch (c.kind)
                 {
-                    if (c.movers[m] != null)
-                        c.movers[m].LookAt(c.target, up);
+                    case GhostTransformConstraintKind.LookAtPartUp:
+                    {
+                        if (c.upReference == null) break;
+                        Vector3 up = c.upReference.up;
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            if (c.movers[m] != null)
+                                c.movers[m].LookAt(c.target, up);
+                        }
+                        break;
+                    }
+                    case GhostTransformConstraintKind.LookAtSelfUp:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            Vector3 forward = c.target.position - mover.position;
+                            if (!IsUsableLookDirection(forward)) continue;
+                            mover.rotation = Quaternion.LookRotation(forward, mover.up);
+                        }
+                        break;
+                    case GhostTransformConstraintKind.CopyRotation:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            if (c.isLocal) mover.localRotation = c.target.localRotation;
+                            else mover.rotation = c.target.rotation;
+                        }
+                        break;
+                    case GhostTransformConstraintKind.CopyPosition:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            if (c.isLocal) mover.localPosition = c.target.localPosition;
+                            else mover.position = c.target.position;
+                        }
+                        break;
                 }
             }
+        }
+
+        /// <summary>
+        /// False for a zero, NaN or infinite aim direction. ReStock would set the identity
+        /// rotation there (Unity's LookRotation of a zero vector); the ghost keeps the mover's
+        /// pose instead, since the two transforms only coincide in a broken model.
+        /// </summary>
+        internal static bool IsUsableLookDirection(Vector3 direction)
+        {
+            float sq = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
+            return sq > 1e-12f && !float.IsNaN(sq) && !float.IsInfinity(sq);
         }
 
         private static void DriveSynthesizedControlSurfaces(

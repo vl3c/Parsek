@@ -78,6 +78,10 @@ namespace Parsek
         internal int lastDecoupleBurstFrame = -1;
         public HashSet<uint> logicalPartIds;
         public Dictionary<uint, ParachuteGhostInfo> parachuteInfos;
+        // The first UT of the trajectory the part events walk, where the recorder writes its
+        // start seeds: a chute event at or before it shows the stage's end, a later one grows
+        // (GhostPlaybackLogic.CanopyGrowth.cs). Set by ApplyPartEvents; NaN: every event grows.
+        internal double parachuteGrowthFloorUT = double.NaN;
         public Dictionary<uint, JettisonGhostInfo> jettisonInfos;
         public Dictionary<ulong, EngineGhostInfo> engineInfos; // key = EncodeEngineKey(pid, moduleIndex)
         public Dictionary<ulong, RcsGhostInfo> rcsInfos;   // separate from engineInfos — keys can overlap for same part

@@ -481,6 +481,7 @@ namespace Parsek
                     ParachuteGhostInfo info = kvp.Value;
                     if (info == null) continue;
                     StopCanopyAim(info);
+                    StopCanopyGrowth(info);
                     if (info.canopyTransform != null)
                     {
                         info.canopyTransform.localScale = info.stowedCanopyScale;

@@ -10,10 +10,12 @@ Not released yet.
 
 ### Changed
 
+- **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
 - **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
+- **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
 
 ### Fixed
 
@@ -21,6 +23,17 @@ Not released yet.
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
   does.
+- **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
+  rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
+- **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
+  not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
+- **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
+  easing, pausing and folding the full way round, not in one straight line.
+- **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
+- **A replayed parachute opens over the seconds the real one took** instead of snapping open at
+  each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **The far watch keeps your warp rate and camera view** when it takes over from the near watch
+  and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
@@ -33,8 +46,12 @@ Not released yet.
   it no longer offers a Mun flyby again. (REPLAY-DROPS-BODY-MILESTONE-NODES)
 - **After a rewind and fast-forward, replayed milestones keep their dates, crew, vessel and manned
   status** instead of showing date 0. (REPLAY-MILESTONE-DETAILS-LOST)
+- **After a rewind and a jump forward, milestones you did both crewed and uncrewed stay both,** so
+  stock no longer offers the other kind again. (REPLAY-MANNED-UPGRADE-LOST)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
+- **Saves no longer grow a little with every rewind.** Stock's contract-offer kerbals are no longer
+  logged as career events. (GAMESTATE-STORE-GROWS-PER-REWIND-CYCLE)
 - **Opening the map while watching a ghost centres the map on that ghost** again.
   (WATCH-MAP-FOCUS-GHOST-LOOKUP)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no

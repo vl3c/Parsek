@@ -660,8 +660,8 @@ and `Warp to...`). No picture: loop ON with a locked period, `Looped by route`, 
 **Recordings tab.** A pinned header row outside the scroll view (`DrawRecordingsTableHeader`),
 then a body of four row kinds. Columns, left to right, with the shared header / body width
 constants: merged [toggle + `#`] 58 (`ColW_Enable` 20 + `ColW_Index` 30 + 8), `Name` expand,
-`Phase` 120, `Site` 80, `Launch` 110, `Duration` 70, `Status` 120, `Group` 60, `Loop` 60,
-`Period` 90, `Watch` 50 (flight only), `Rewind` 60, `Re-Fly` 90, `Archive` 80. The table uses
+`Phase` 120, `Site` 80, `Launch` 110, `Duration` 85, `Status` 120, `Group` 60, `Loop` 80,
+`Period` 90, `Watch` 50 (flight only), `Rewind` 60, `Re-Fly` 90, `Archive` 95. The table uses
 the house table styles: the pinned header opens with `GetTableHeaderRowStyle()` (the scrollbar
 gutter is its right padding), the four row kinds with `GetTableRowStyle()`, the list area with
 `GetTableBodyBoxStyle()`, and the body labels are built on `GetTableCellStyle()`

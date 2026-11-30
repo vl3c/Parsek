@@ -49,6 +49,7 @@ for _p in (LIB_DIR, PROVISION_DIR):
 
 import ghostlife  # noqa: E402  (the pure sibling behind the ghostLifecycle row)
 import careercmp  # noqa: E402  (the pure career comparer behind the careerCompare row)
+import soakcheck  # noqa: E402  (the pure leak-soak judge behind the soak row)
 import hlib  # noqa: E402
 import ledgerverify  # noqa: E402  (the ledger-oracle verifier's decision core, shared with mutledger)
 import partparity  # noqa: E402  (the part ghost parity pure sibling behind the partParity row)
@@ -3346,6 +3347,13 @@ def _career_compare_skipped(expectations: Dict, reason: str) -> Dict:
             "knownButClean": [], "comparedMin": {}}
 
 
+def _soak_skipped(expectations: Dict, reason: str) -> Dict:
+    """The soak row's shape on every non-evaluating path."""
+    return {"status": "SKIPPED", "reason": reason, "gating": False,
+            "declared": soakcheck.declared_soak_block(expectations),
+            "probes": [], "judged": [], "metrics": {}, "problems": []}
+
+
 def read_rewind_point_listing(save_dir: str) -> Optional[List[str]]:
     """The rewind point quicksave files beside the save (``Parsek/RewindPoints``),
     for the rewind block's file facets. A missing folder is an empty listing; an
@@ -3882,6 +3890,11 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
         # a killed attempt may have written none of them, or half of one.
         detail["careerCompare"] = _career_compare_skipped(
             expectations, "killed" if careercmp.declared_career_compare_block(expectations)
+            is not None else "no-block-declared")
+        # The soak row judges the cycle probes of a run that finished; a killed attempt
+        # stopped somewhere inside the series.
+        detail["soak"] = _soak_skipped(
+            expectations, "killed" if soakcheck.declared_soak_block(expectations)
             is not None else "no-block-declared")
         # The ledger-oracle verifier is SKIPPED on any KILLED attempt: a torn save is
         # never ground truth (design edge 11), regardless of whether it was declared.
@@ -4491,6 +4504,36 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                         % ("GATING" if cc.gating else "recorded", len(cc.mismatches),
                            "" if cc.gating else " (report-only, not gating)",
                            cc.mismatches))
+
+    # 7g. Leak-soak verifier (soakcheck.py). Active iff the spec declares
+    # [expectations.soak]: the lane ran one cycle N times with a MemoryProbe after each,
+    # and the row judges the `memprobe` lines in KSP.log (counts stay equal after the
+    # warm-up, memory and footprint slopes stay under their limits). REPORT-ONLY unless
+    # the block arms gating = true (the SOAK_ARMED_SPECS roster in test_hlib.py). Gated
+    # on driver_valid like careerCompare: a driver-INVALID run may have stopped before
+    # its last probe, so a missing one there says nothing. The unread log reaches the
+    # judge as None (a problem), never as an empty text.
+    if soakcheck.declared_soak_block(expectations) is None:
+        detail["soak"] = _soak_skipped(expectations, "no-block-declared")
+    elif not driver_valid:
+        detail["soak"] = _soak_skipped(expectations, "driver-invalid")
+        logger.info("Verify", "verify soak status=SKIPPED reason=driver-invalid")
+    else:
+        sk = soakcheck.evaluate_soak(expectations, ghostlife_log_text)
+        if sk.gating:
+            verifiers["soak_growth"] = (sk.status == soakcheck.STATUS_FAIL)
+        detail["soak"] = {
+            "status": sk.status, "reason": "", "gating": sk.gating,
+            "declared": sk.declared,
+            "probes": [{"cycle": n, "label": label} for n, label in sk.probes],
+            "judged": list(sk.judged), "metrics": dict(sk.metrics),
+            "problems": list(sk.problems),
+        }
+        logger.info("Verify", "verify soak %s" % soakcheck.format_summary(sk))
+        if sk.problems:
+            logger.warn("Verify", "soak %s %d problem(s)%s: %s"
+                        % ("GATING" if sk.gating else "recorded", len(sk.problems),
+                           "" if sk.gating else " (report-only, not gating)", sk.problems))
 
     # 8. Ledger oracle (M-B2). Active iff the scenario declares [expectations.ledger]
     # OR [expectations.world]; else SKIPPED(no-ledger-block-declared), the reserved
@@ -7115,6 +7158,13 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                                % hlib.CAREER_COMPARE_SUBKIND
                                if careercmp.gating_armed(exp) else "report-only",
                                cc_pairs or "no pairs", cc_block))
+        # soak (row 7g): only for a lane that declares the block.
+        sk_block = soakcheck.declared_soak_block(exp)
+        if sk_block is not None:
+            verify_line += (", soak(%s; declared: %s)"
+                            % ("armed -> PARSEK-FAIL(%s) on a problem"
+                               % hlib.SOAK_GROWTH_SUBKIND
+                               if soakcheck.gating_armed(exp) else "report-only", sk_block))
         # partParity (row 7e): only for a lane that sweeps. The three instrument gates
         # (controls, recompute, completeness) always gate; the part verdicts only when
         # armed, so the plan names which.

@@ -836,6 +836,7 @@ namespace Parsek
         {
             if (isLegacyEventVisible != null && !isLegacyEventVisible(e)) return false;
             if (GameStateStore.IsMilestoneFilteredEvent(e.eventType)) return false;
+            if (e.eventType == GameStateEventType.MilestoneKindAdded) return false;
             return !IsFreePartUnlockEvent(e);
         }
 
@@ -911,6 +912,14 @@ namespace Parsek
                 // stock already showed the player (an earning or spend the ledger has no
                 // other row for); it is not an event of the career.
                 if (action.Type == GameActionType.StockPoolAdjustment)
+                {
+                    poolAdjustmentSkipped++;
+                    continue;
+                }
+
+                // A milestone's crew kind (REPLAY-MANNED-UPGRADE-LOST) is the replay's
+                // bookkeeping for a stock flag, not an event of the career.
+                if (action.Type == GameActionType.MilestoneKindAchieved)
                 {
                     poolAdjustmentSkipped++;
                     continue;
@@ -1288,6 +1297,8 @@ namespace Parsek
                     var e = m.Events[j];
                     if (!isLegacyEventVisible(e)) continue;
                     if (GameStateStore.IsMilestoneFilteredEvent(e.eventType)) continue;
+                    // A milestone's crew kind is replay bookkeeping, not a career event.
+                    if (e.eventType == GameStateEventType.MilestoneKindAdded) continue;
 
                     if (IsFreePartUnlockEvent(e))
                     {
