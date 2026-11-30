@@ -511,5 +511,53 @@ namespace Parsek.Tests
             Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.KerbalRescue);
             Assert.Contains(logLines, l => l.Contains("directToLedger=False"));
         }
+
+        // The usual rescue: the player switched to the stranded pod (the tree's craft went to
+        // the background, no recorder is live), the kerbal stepped out and boarded the craft.
+        [Fact]
+        public void RescueAboardABackgroundTreeMember_IsFiledUnderItsRecording_NotTheLedger()
+        {
+            LedgerOrchestrator.Initialize();
+            GameStateRecorder.TagResolverForTesting = () => "";
+            GameStateRecorder.HasLiveRecorderProviderForTesting = () => false;
+
+            bool forwarded = GameStateRecorder.RecordKerbalRescued("Bill Kerman", "Pilot", 1234.5,
+                carrierRecordingId: "rec-craft");
+
+            Assert.False(forwarded);
+            GameStateEvent evt = Assert.Single(GameStateStore.Events,
+                e => e.eventType == GameStateEventType.KerbalRescued);
+            Assert.Equal("rec-craft", evt.recordingId);
+            Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.KerbalRescue);
+            Assert.Contains(logLines, l => l.Contains("Game state: KerbalRescued 'Bill Kerman'")
+                && l.Contains("recordingId='rec-craft'") && l.Contains("directToLedger=False")
+                && l.Contains("owner=boarded-background-member"));
+        }
+
+        [Fact]
+        public void RescueOnALiveRecording_KeepsTheLiveTag_OverACarrier()
+        {
+            LedgerOrchestrator.Initialize();
+            GameStateRecorder.TagResolverForTesting = () => "rec-live";
+            GameStateRecorder.HasLiveRecorderProviderForTesting = () => true;
+
+            GameStateRecorder.RecordKerbalRescued("Bill Kerman", "Pilot", 1234.5, carrierRecordingId: "rec-craft");
+
+            GameStateEvent evt = Assert.Single(GameStateStore.Events,
+                e => e.eventType == GameStateEventType.KerbalRescued);
+            Assert.Equal("rec-live", evt.recordingId);
+            Assert.DoesNotContain(logLines, l => l.Contains("owner=boarded-background-member"));
+        }
+
+        [Theory]
+        [InlineData("", "rec-craft", "rec-craft")]
+        [InlineData(null, "rec-craft", "rec-craft")]
+        [InlineData("rec-live", "rec-craft", null)]
+        [InlineData("", null, null)]
+        [InlineData("", "", null)]
+        public void SelectRescueCarrierTag_OnlyWithoutALiveTag(string liveTag, string carrier, string expected)
+        {
+            Assert.Equal(expected, GameStateRecorder.SelectRescueCarrierTag(liveTag, carrier));
+        }
     }
 }
