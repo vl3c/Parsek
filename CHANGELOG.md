@@ -15,6 +15,7 @@ Not released yet.
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
 - **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
+- **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
 
 ### Fixed
 
@@ -43,6 +44,8 @@ Not released yet.
   stock no longer offers the other kind again. (REPLAY-MANNED-UPGRADE-LOST)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
+- **Saves no longer grow a little with every rewind.** Stock's contract-offer kerbals are no longer
+  logged as career events. (GAMESTATE-STORE-GROWS-PER-REWIND-CYCLE)
 - **Opening the map while watching a ghost centres the map on that ghost** again.
   (WATCH-MAP-FOCUS-GHOST-LOOKUP)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no
