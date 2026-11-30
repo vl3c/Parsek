@@ -321,11 +321,13 @@ namespace Parsek.Tests
             stray.AddValue("targetName", "x");
             stray.AddValue("rotatorsName", "y");
 
-            var pairs = GhostVisualBuilder.ParseLookAtConstraintNames(part);
-            Assert.Single(pairs);
-            Assert.Equal("pistonTargetA", pairs[0].Key);
-            Assert.Equal("pistonA", pairs[0].Value);
-            Assert.Empty(GhostVisualBuilder.ParseLookAtConstraintNames(null));
+            var specs = GhostVisualBuilder.ParseTransformConstraints(part);
+            Assert.Single(specs);
+            Assert.Equal("pistonTargetA", specs[0].targetName);
+            Assert.Equal("pistonA", specs[0].moverName);
+            Assert.Equal(GhostTransformConstraintKind.LookAtPartUp, specs[0].kind);
+            Assert.True(specs[0].allMovers);
+            Assert.Empty(GhostVisualBuilder.ParseTransformConstraints(null));
         }
 
         [Fact]

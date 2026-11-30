@@ -75,10 +75,13 @@ namespace Parsek
         private const float ColW_Phase = 120f;
         private const float ColW_Index = 30f;
         private const float ColW_Launch = 110f;
-        // The longest FormatDuration output ("394d 4h", "10m 57s") is about 55 px of text.
-        private const float ColW_Dur = 70f;
+        // The longest FormatDuration output ("394d 4h", "10m 57s") is about 55 px of text;
+        // the sorted header "Duration" plus its arrow is about 70 px, plus the cell padding.
+        private const float ColW_Dur = 85f;
         private const float ColW_Status = 120f;
-        private const float ColW_Loop = 60f;
+        // The header cell holds "Loop" and its select-all toggle on one line; 60 fit only
+        // at UI Scale 1 with no slack, and the label wrapped to "Loo / p" at 1.2.
+        private const float ColW_Loop = 80f;
         private const float ColW_Watch = 50f;
         private const float ColW_Rewind = 60f;
         private const float ColW_ReFly = 90f;
@@ -90,7 +93,8 @@ namespace Parsek
         // width with the edges every other Interact button has.
         private float reFlyCellWidth = ColW_ReFly;
         private float reFlyCellLeftInset = BodyCellButtonLeftInset;
-        private const float ColW_Hide = 80f;
+        // Same shape as ColW_Loop: "Archive" plus its filter toggle on one header line.
+        private const float ColW_Hide = 95f;
         // The width the window opens at, and its minimum. Held by the WINDOW, not by the
         // Recordings columns: the window is shared with the Missions tab (its default tab,
         // whose header bar needs this width), and the one-line help strip both tabs share is

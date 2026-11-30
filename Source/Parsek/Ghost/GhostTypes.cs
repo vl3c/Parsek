@@ -325,6 +325,17 @@ namespace Parsek
         public Vector3 deployedPos;
         public Quaternion deployedRot;
         public Vector3 deployedScale;
+        /// <summary>
+        /// The clip's shape between the two ends, or null (the in-between pose is then the
+        /// straight blend of the ends). Fraction keys along stowed(0) -&gt; deployed(1), shared by
+        /// every transform of one clip and by every ghost of the part (read-only after build).
+        /// The first and last keys are 0 and 1; the ends themselves always write the stowed /
+        /// deployed fields above.
+        /// </summary>
+        public float[] curveFractions;
+        public Vector3[] curvePos;
+        public Quaternion[] curveRot;
+        public Vector3[] curveScale;
     }
 
     /// <summary>One material colour a deploy clip animates, at its stowed and deployed ends.</summary>
@@ -468,15 +479,36 @@ namespace Parsek
         public Vector2 lookAtDeflection = new Vector2(float.NaN, float.NaN);
     }
 
+    /// <summary>How one transform constraint moves its movers (see <see cref="LookAtConstraintGhostInfo"/>).</summary>
+    internal enum GhostTransformConstraintKind
+    {
+        /// <summary>Stock FXModuleLookAtConstraint: LookAt(target, part.transform.up).</summary>
+        LookAtPartUp = 0,
+        /// <summary>ReStock LookAtConstraint: rotation = LookRotation(target - mover, mover.up).</summary>
+        LookAtSelfUp = 1,
+        /// <summary>ReStock CopyRotationConstraint: the mover takes the target's rotation.</summary>
+        CopyRotation = 2,
+        /// <summary>ReStock CopyPositionConstraint: the mover takes the target's position.</summary>
+        CopyPosition = 3,
+    }
+
     /// <summary>
-    /// One FXModuleLookAtConstraint CONSTRAINLOOKFX pair on a ghost: every mover (the clones of
-    /// stock's <c>FindModelTransforms(rotatorsName)</c>) LookAt the target clone with the ghost
-    /// part root's up, as stock <c>Track</c> does every frame on the live part.
+    /// One transform constraint on a ghost, re-applied in part-config order after every pose
+    /// write on its part. Stock FXModuleLookAtConstraint CONSTRAINLOOKFX: every mover (the clones
+    /// of <c>FindModelTransforms(rotatorsName)</c>) LookAt the target clone with the ghost part
+    /// root's up. ReStock ModuleRestockConstraints (Restock.dll, decompiled): one mover (the
+    /// first <c>FindModelTransform</c>) per LOOKATCONSTRAINT / CONSTRAINLOOKFX (aimed with its
+    /// own current up), COPYROTATIONCONSTRAINT or COPYPOSITIONCONSTRAINT (world, or local when
+    /// <c>isLocal</c>).
     /// </summary>
     internal class LookAtConstraintGhostInfo
     {
+        public GhostTransformConstraintKind kind = GhostTransformConstraintKind.LookAtPartUp;
+        /// <summary>Copy kinds only: copy the local value rather than the world one.</summary>
+        public bool isLocal;
         public List<Transform> movers = new List<Transform>();
         public Transform target;
+        /// <summary>LookAtPartUp only: the transform whose up is the aim's up hint.</summary>
         public Transform upReference;
     }
 
@@ -961,6 +993,12 @@ namespace Parsek
         /// Null when nothing rides it.
         /// </summary>
         public List<ServoFollower> followers;
+        /// <summary>
+        /// The part's transform constraints (ReStock wheel linkages follow the steering caliper
+        /// and the spinning wheel), re-applied after every write of this servo's transform.
+        /// Shared by every robotic info of the part; null when the part has none.
+        /// </summary>
+        public List<LookAtConstraintGhostInfo> transformConstraints;
         /// <summary>
         /// Servos whose part rides this servo (they are among <see cref="followers"/>); their
         /// own followers are re-posed after this servo's followers move. Null when none.
