@@ -1289,12 +1289,18 @@ namespace Parsek
         private static int EmitMilestoneKind(string milestoneId, string kind, double ut)
         {
             var evt = BuildMilestoneKindEvent(ut, milestoneId, kind);
-            Emit(ref evt, "MilestoneKindAdded");
+            // Inside a vessel recovery with no live recorder the open recovery scope tags it to
+            // the recovered recording, like the MilestoneAchieved beside it: a committed owner
+            // is written at once under that tag (a supersede of it retires the row), a pending
+            // owner's commit books it.
+            Emit(ref evt, "MilestoneKindAdded", out RecoveryEventOwner recoveryOwner);
             ParsekLog.Info("GameStateRecorder",
                 $"Game state: MilestoneKindAdded '{milestoneId}' kind={kind} " +
                 $"ut={ut.ToString("R", CultureInfo.InvariantCulture)} recordingId='{evt.recordingId ?? ""}'");
             if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
                 LedgerOrchestrator.OnKscSpending(evt);
+            else
+                WriteRecoveryOwnedMilestoneIfAny(evt, recoveryOwner);
             return 1;
         }
 
