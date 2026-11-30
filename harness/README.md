@@ -73,6 +73,10 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   (`[expectations.careerCompare]`: a reference save and its rewind /
   fast-forward candidates, diffed facet by facet; REPORT-ONLY unless armed
   via `CAREERCMP_ARMED_SPECS`; see "The career-compare row" below),
+  + `soakcheck.py`, the pure leak-soak judge behind the `soak` row
+  (`[expectations.soak]`: the `memprobe` lines a lane's `MemoryProbe` steps log,
+  judged across repeated cycles; REPORT-ONLY unless armed via
+  `SOAK_ARMED_SPECS`; see "The soak row" below),
   `provision/` (`provlib.py` pure, `provision.py`
   shell), `missions/` (M-B1: mission shells + `lib/mlib.py` pure mission
   decisions + `bootstrap_venv.py`), and their `test_*.py`. run.py drives
@@ -2313,6 +2317,61 @@ The armed set is the `CAREERCMP_ARMED_SPECS` roster in `lib/test_hlib.py`
 Offline, the same comparer runs over any two save texts:
 `careercmp.format_comparison(careercmp.compare_careers(ref_text, cand_text))`
 returns the per-facet report lines (compared count, mismatches, info).
+
+### The soak row (`[expectations.soak]`)
+
+Turns "no memory or storage leak, however many times we cycle" into a verdict.
+The lane runs one cycle N times and ends each with a `MemoryProbe
+label=<prefix><n>` seam step. The probe (non-mutating; by default a full GC,
+`Resources.UnloadUnusedAssets` and 5 settle frames first, `collect=false` skips
+them) logs ONE line on the TestCommands tag:
+
+```
+memprobe label=rff8-cycle3 collect=true gcBytes=... unityAllocated=... ... rewindPointsFiles=... elapsed=2.1s
+```
+
+Its keys (`lib/soakcheck.py` `METRIC_KEYS`, kept equal to the C# by
+`MemoryProbeSourceSyncTests`): `gcBytes`, `unityAllocated`, `unityReserved`,
+`monoUsed`, `monoHeap`, `textureMemory`; `gameObjects` (active),
+`gameObjectsAll` (inactive and prefabs too), `meshes`, `materials`, `textures`,
+`vessels`, `ghostMapVessels`, `mapStateEntries` (the ghost map's per-ghost
+tables, summed), `ghostStates` (flight engine or KSC playback); `recordings`,
+`trees`, `ledgerActions`, `gameStateEvents`, `contractSnapshots`, `baselines`,
+`milestones`, `rewindPoints`, `supersedes`, `retirements`, `tombstones`,
+`logRateKeys`, `logOnChangeKeys`; and the save folder: `saveBytes` / `saveFiles`
+(everything), `saveBytesNet` / `saveFilesNet` (without the save-root named saves
+and stock's `Backup/`, which a lane that saves every cycle grows by design),
+`namedSaveBytes` / `namedSaveFiles`, `persistentBytes`, `parsekBytes` /
+`parsekFiles` and bytes / files of `Parsek/Recordings`, `Parsek/Saves`,
+`Parsek/GameState`, `Parsek/RewindPoints`. A reading the scene cannot supply is
+`-1`.
+
+The row (7g, after careerCompare) reads those lines out of KSP.log:
+
+```toml
+[expectations.soak]
+gating = true
+probes = "rff8-cycle"   # label prefix; probes ordered by the number after it
+warmup = 2              # first N cycle probes excluded from the judgement
+minProbes = 10          # fewer cycle probes than this gates
+counts = ["recordings", "ledgerActions", "vessels"]   # must stay EXACTLY equal
+[expectations.soak.growth]                            # max least-squares slope per cycle
+gcBytes = 8000000
+saveBytesNet = 65536
+```
+
+Every `counts` and `growth` metric is reported with first, last, min, max and
+slope (`verifiers.soak.metrics`, and the `verify soak` harness line). A gap in
+the cycle numbers, fewer probes than `minProbes`, a repeated label (the last
+line wins), a metric a probe does not carry or reads as `-1`, a changed count or
+a slope over its limit is a problem; armed, any problem reds
+`PARSEK-FAIL(soak-growth)` (after career-compare, before ledger), unarmed the
+row is `REPORT`. Driver-INVALID and killed runs record `SKIPPED`. A metric is
+judged one way (`counts` or `growth`, never both). The armed set is the
+`SOAK_ARMED_SPECS` roster in `lib/test_hlib.py`. Fewer `MemoryProbe` steps
+named `<probes><n>` than `minProbes` is a pre-launch warning. A probe's
+garbage collection and asset unload make it a few seconds long; keep probes out
+of timing-sensitive stretches.
 
 ### The machine-wide results archive (survives worktree removal)
 
