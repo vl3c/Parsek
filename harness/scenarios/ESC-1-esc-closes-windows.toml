@@ -1,0 +1,78 @@
+schema = 1
+id = "ESC-1-esc-closes-windows"
+tier = "daily"
+# THE ESC KEY CLOSES PARSEK WINDOWS (rules: ParsekEscapeClose). Each press closes the
+# Parsek window in front (last opened or clicked) the way its Close button does; a text
+# field or a stock popup dialog takes the press first; the main window, in front or the
+# last one open, closes with every Parsek window; and a press Parsek used never reaches
+# stock's pause menu.
+#
+# WHAT THE LANE FLIES. The gloops-airshow FLIGHT host (no recordings) and the in-game
+# `EscClose` category. A real key cannot be injected without taking the game window's
+# focus, so each press is ParsekEscapeRouter.HandlePress, the method a real press runs,
+# over live state: the windows' real IMGUI draws and the front order kept from them, the
+# drawn-rect table a mouse press is matched against, the keyboard focus, a real stock
+# PopupDialog and the host's main window.
+#
+# WHAT IT GATES.
+#  1. The walk: Timeline (opened last) closes first; a press on the Kerbals window
+#     (behind Settings) raises it and the next Esc closes it; a focused text field and an
+#     open stock dialog each take the press with nothing closed; Settings closes; the main
+#     window, last open, closes; with nothing open the press stays stock's; and with the
+#     main window in front one press closes everything (the cell's PASS line).
+#  2. Both stock Esc readers (PauseMenu.Update, UISpaceCenter.Update) carry the swallow
+#     prefix in this session (their pure decision is unit-tested).
+#  3. The production log lines of the walk: the close of the front window, the close of
+#     everything, the text field and the stock-dialog refusal.
+description = "The in-game EscClose category on the FLIGHT host: Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, the main window closes everything, and both stock Esc readers carry the swallow prefix."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "ui", "esc-close", "ESC-1"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "EscClose" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: nothing here records.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=EscClose scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS order, press, text field, dialog, last window, main closes all",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS swallow prefixes attached",
+  "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=timeline all=false source=ingame-test reason=front open=timeline,settings,kerbals,main",
+  "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=kerbals all=false source=ingame-test reason=front",
+  "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc left a text field: source=ingame-test",
+  "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=main all=true source=ingame-test reason=main-in-front open=main",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Main window closed with every Parsek window: via=escape closed=2 windows=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Esc close threw",
+]
+
+[runtime]
+budgetSeconds = 720
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

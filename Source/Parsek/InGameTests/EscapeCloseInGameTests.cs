@@ -1,0 +1,223 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using HarmonyLib;
+using KSP.UI.Screens;
+using UnityEngine;
+
+namespace Parsek.InGameTests
+{
+    /// <summary>
+    /// The Esc key for Parsek windows against live IMGUI windows (lane ESC-1). A real key
+    /// cannot be injected without taking the game window's focus, so the press itself is
+    /// <see cref="ParsekEscapeRouter.HandlePress"/>, the method a real press runs; every
+    /// input it reads is live: the windows' real draws (their open state and the front
+    /// order kept from those draws), the drawn-rect table a mouse press is matched
+    /// against, the keyboard focus, the stock popup dialog list and the host's main
+    /// window. The stock swallow half is pinned by its two prefixes being attached to
+    /// their stock targets; its decision is pure and unit-tested.
+    /// </summary>
+    public sealed class EscapeCloseInGameTests
+    {
+        private const string LogTag = "TestRunner";
+        private const int MaxWaitFrames = 120;
+
+        [InGameTest(Category = "EscClose", Scene = GameScenes.FLIGHT,
+            Description = "Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, and the main window closes everything")]
+        public IEnumerator EscClosesTheFrontWindow_ThenTheMainWindowClosesEverything()
+        {
+            ParsekUI ui = ParsekUI.ActiveInstance;
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (ui == null || flight == null || ui.MainWindowId == null)
+            {
+                InGameAssert.Skip("No live ParsekUI / ParsekFlight with a wired main window in this scene");
+                yield break;
+            }
+
+            ParsekWindowSet set = ParsekWindowSet.Of(ui);
+            KerbalsWindowUI kerbals = set.GetKerbalsUI();
+            SettingsWindowUI settings = set.GetSettingsWindowUI();
+            TimelineWindowUI timeline = set.GetTimelineUI();
+            int mainId = ui.MainWindowId();
+            int kerbalsId = KerbalsWindowUI.WindowIdKey.GetHashCode();
+            int settingsId = SettingsWindowUI.WindowIdKey.GetHashCode();
+            int timelineId = TimelineWindowUI.WindowIdKey.GetHashCode();
+
+            bool originalShowUi = flight.ShowUIForTesting;
+            Rect originalMain = flight.MainWindowRectForTesting;
+            Rect originalKerbals = kerbals.WindowRectForTesting;
+            Rect originalSettings = settings.WindowRectForTesting;
+            Rect originalTimeline = timeline.WindowRectForTesting;
+            PopupDialog dialog = null;
+            try
+            {
+                // Apart, so a press at the Kerbals window's corner lands on it alone.
+                flight.MainWindowRectForTesting = new Rect(1000f, 300f, originalMain.width, originalMain.height);
+                kerbals.WindowRectForTesting = new Rect(10f, 10f, originalKerbals.width, originalKerbals.height);
+                settings.WindowRectForTesting = new Rect(700f, 360f, originalSettings.width, originalSettings.height);
+                timeline.WindowRectForTesting = new Rect(700f, 10f, originalTimeline.width, originalTimeline.height);
+
+                // 1. Main, then Kerbals, Settings, Timeline, each opened once the one before
+                // it drew: the order the player opened them is the front order.
+                flight.ShowUIForTesting = true;
+                yield return WaitDrawn(mainId, "main");
+                kerbals.IsOpen = true;
+                yield return WaitDrawn(kerbalsId, "kerbals");
+                settings.IsOpen = true;
+                yield return WaitDrawn(settingsId, "settings");
+                timeline.IsOpen = true;
+                yield return WaitDrawn(timelineId, "timeline");
+                Log("opened main,kerbals,settings,timeline");
+
+                // 2. Esc closes the last one opened, and only it.
+                EscapeCloseDecision d = Press("front");
+                InGameAssert.AreEqual(EscapeCloseOutcome.CloseWindow, d.Outcome, "first Esc must close one window");
+                InGameAssert.IsFalse(timeline.IsOpen, "the Timeline (opened last) must close first");
+                InGameAssert.IsTrue(kerbals.IsOpen && settings.IsOpen && flight.ShowUIForTesting,
+                    "the first Esc closed more than the front window");
+                yield return WaitGone(timelineId, "timeline");
+
+                // 3. A press on the Kerbals window (behind Settings) raises it, matched against
+                // the rects the windows really drew.
+                float scale = ParsekUiScale.CurrentSettingScale();
+                Rect kr = kerbals.WindowRectForTesting;
+                var point = new Vector2((kr.x + 12f) * scale, (kr.y + 12f) * scale);
+                var under = new List<int>();
+                ParsekUiScale.CollectDrawnWindowIdsAt(point, Time.frameCount, under);
+                Log("press point=(" + F(point.x) + "," + F(point.y) + ") under=" + under.Count);
+                InGameAssert.IsTrue(under.Count == 1 && under[0] == kerbalsId,
+                    "the press point is not on the Kerbals window alone (windows overlap); under=" + under.Count);
+                int? raised = ParsekWindowFocus.NoteMouseDown(point, Time.frameCount, under);
+                InGameAssert.IsTrue(raised.HasValue && raised.Value == kerbalsId, "the press did not raise the Kerbals window");
+                d = Press("after-press");
+                InGameAssert.IsFalse(kerbals.IsOpen, "Esc after a press on Kerbals must close Kerbals");
+                InGameAssert.IsTrue(settings.IsOpen, "Esc after a press on Kerbals closed Settings instead");
+                yield return WaitGone(kerbalsId, "kerbals");
+
+                // 4. A focused text field takes the press: the field is left, nothing closes.
+                GUIUtility.keyboardControl = 424242;
+                d = Press("text-field");
+                InGameAssert.AreEqual(EscapeCloseOutcome.LeaveTextField, d.Outcome, "a focused text field must take Esc first");
+                InGameAssert.AreEqual(0, GUIUtility.keyboardControl, "Esc must leave the text field");
+                InGameAssert.IsTrue(settings.IsOpen, "Esc in a text field closed a window");
+
+                // 5. A stock popup dialog on screen takes the press: Parsek leaves it to stock.
+                dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new MultiOptionDialog("ParsekEscProbe", "Esc probe", "Esc probe", HighLogic.UISkin,
+                        new DialogGUIButton("OK", () => { })),
+                    false, HighLogic.UISkin);
+                yield return null;
+                d = Press("stock-dialog");
+                InGameAssert.AreEqual(EscapeCloseOutcome.None, d.Outcome, "Esc with a stock dialog open must stay stock's");
+                InGameAssert.AreEqual("stock-dialog-open", d.Reason, "wrong reason with a stock dialog open");
+                InGameAssert.IsTrue(settings.IsOpen, "Esc closed a Parsek window under a stock dialog");
+                dialog.Dismiss();
+                dialog = null;
+                yield return null;
+
+                // 6. Settings is the last sub-window: Esc closes it; then only the main window
+                // is left, and Esc closes it.
+                d = Press("settings");
+                InGameAssert.IsFalse(settings.IsOpen, "Esc must close Settings");
+                InGameAssert.IsTrue(flight.ShowUIForTesting, "Esc closed the main window while Settings was in front");
+                yield return WaitGone(settingsId, "settings");
+                d = Press("last-window");
+                InGameAssert.AreEqual(EscapeCloseOutcome.CloseAll, d.Outcome, "Esc on the last window must close the main window");
+                InGameAssert.IsFalse(flight.ShowUIForTesting, "the main window is still shown after Esc closed it");
+                yield return WaitGone(mainId, "main");
+                d = Press("nothing-open");
+                InGameAssert.AreEqual(EscapeCloseOutcome.None, d.Outcome, "Esc with no Parsek window must stay stock's");
+
+                // 7. Main in front with windows open: Esc closes everything at once.
+                flight.ShowUIForTesting = true;
+                kerbals.IsOpen = true;
+                settings.IsOpen = true;
+                yield return WaitDrawn(kerbalsId, "kerbals");
+                yield return WaitDrawn(settingsId, "settings");
+                ParsekWindowFocus.BringToFront(mainId);
+                d = Press("main-in-front");
+                InGameAssert.AreEqual(EscapeCloseOutcome.CloseAll, d.Outcome, "Esc with the main window in front must close everything");
+                InGameAssert.IsFalse(flight.ShowUIForTesting || kerbals.IsOpen || settings.IsOpen,
+                    "a window survived closing the main window");
+
+                Log("PASS order, press, text field, dialog, last window, main closes all");
+            }
+            finally
+            {
+                if (dialog != null) dialog.Dismiss();
+                kerbals.IsOpen = false;
+                settings.IsOpen = false;
+                timeline.IsOpen = false;
+                kerbals.WindowRectForTesting = originalKerbals;
+                settings.WindowRectForTesting = originalSettings;
+                timeline.WindowRectForTesting = originalTimeline;
+                flight.MainWindowRectForTesting = originalMain;
+                flight.ShowUIForTesting = originalShowUi;
+            }
+        }
+
+        [InGameTest(Category = "EscClose",
+            Description = "The stock Esc readers (flight pause menu, Space Center) carry Parsek's swallow prefix")]
+        public void StockEscReaders_CarryTheSwallowPrefix()
+        {
+            AssertPrefixed(AccessTools.Method(typeof(PauseMenu), "Update"), "PauseMenuEscapeSwallowPatch");
+            AssertPrefixed(AccessTools.Method(typeof(UISpaceCenter), "Update"), "SpaceCenterEscapeSwallowPatch");
+            Log("PASS swallow prefixes attached");
+        }
+
+        private static void AssertPrefixed(System.Reflection.MethodBase target, string patchClass)
+        {
+            InGameAssert.IsNotNull(target, "stock target for " + patchClass + " not found");
+            HarmonyLib.Patches info = Harmony.GetPatchInfo(target);
+            bool found = false;
+            if (info != null)
+            {
+                foreach (Patch p in info.Prefixes)
+                {
+                    if (p.PatchMethod != null && p.PatchMethod.DeclaringType != null
+                        && p.PatchMethod.DeclaringType.Name == patchClass)
+                        found = true;
+                }
+            }
+            InGameAssert.IsTrue(found, patchClass + " is not attached to " + target.DeclaringType.Name + "." + target.Name);
+        }
+
+        private static EscapeCloseDecision Press(string step)
+        {
+            EscapeCloseDecision d = ParsekEscapeRouter.HandlePress("ingame-test", Time.frameCount);
+            Log("step=" + step + " outcome=" + d.Outcome + " reason=" + d.Reason);
+            return d;
+        }
+
+        private static IEnumerator WaitDrawn(int id, string name)
+        {
+            for (int i = 0; i < MaxWaitFrames; i++)
+            {
+                yield return null;
+                if (ParsekWindowFocus.WasDrawnRecently(id, Time.frameCount))
+                {
+                    // One more frame so its rect is in the drawn-rect table from a Repaint.
+                    yield return null;
+                    yield break;
+                }
+            }
+            InGameAssert.Fail("window " + name + " never drew");
+        }
+
+        private static IEnumerator WaitGone(int id, string name)
+        {
+            for (int i = 0; i < MaxWaitFrames; i++)
+            {
+                yield return null;
+                if (!ParsekWindowFocus.WasDrawnRecently(id, Time.frameCount))
+                    yield break;
+            }
+            InGameAssert.Fail("window " + name + " still draws after it closed");
+        }
+
+        private static void Log(string message)
+            => ParsekLog.Info(LogTag, "EscClose_InGame: " + message);
+
+        private static string F(float v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+    }
+}

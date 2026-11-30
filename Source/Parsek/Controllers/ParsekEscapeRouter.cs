@@ -39,8 +39,8 @@ namespace Parsek
             lastProcessedFrame = frame;
 
             bool down = Input.GetKeyDown(KeyCode.Escape);
-            if (swallowStockEscapeUntilRelease && !down
-                && !Input.GetKey(KeyCode.Escape) && !Input.GetKeyUp(KeyCode.Escape))
+            if (ShouldReleaseLatch(swallowStockEscapeUntilRelease, down,
+                    Input.GetKey(KeyCode.Escape), Input.GetKeyUp(KeyCode.Escape)))
             {
                 swallowStockEscapeUntilRelease = false;
                 ParsekLog.Verbose(Tag, "Esc released: stock gets the key again");
@@ -60,11 +60,23 @@ namespace Parsek
         internal static bool ShouldSwallowStockEscape(string site)
         {
             ProcessFrame();
-            if (!swallowStockEscapeUntilRelease || !Input.GetKeyUp(KeyCode.Escape))
+            if (!ShouldSwallow(swallowStockEscapeUntilRelease, Input.GetKeyUp(KeyCode.Escape)))
                 return false;
             ParsekLog.Info(Tag, "Esc release kept from stock: site=" + (site ?? "unknown"));
             return true;
         }
+
+        /// <summary>Pure: stock skips this frame only on the release of a press Parsek used.</summary>
+        internal static bool ShouldSwallow(bool latched, bool keyUpThisFrame)
+            => latched && keyUpThisFrame;
+
+        /// <summary>
+        /// Pure: the latch clears on the first frame the key is fully up (not pressed, not
+        /// held, not released this frame), so the release frame itself is still swallowed
+        /// and the next press starts clean.
+        /// </summary>
+        internal static bool ShouldReleaseLatch(bool latched, bool down, bool held, bool up)
+            => latched && !down && !held && !up;
 
         /// <summary>
         /// One Esc press: decide over the Parsek windows open now and apply the outcome.
