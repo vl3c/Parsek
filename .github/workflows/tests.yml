@@ -29,11 +29,16 @@ concurrency:
 # Where the C# half runs: the repository variable CI_LOCAL_RUNNER. When it is
 # `on`, the job runs on Vlad's PC (a self-hosted Linux runner in WSL with the
 # label `parsek-pc`); unset or anything else, it runs on GitHub's
-# ubuntu-latest like the harness half always does. A pull request from a fork
-# never reaches the PC: it is routed to ubuntu-latest and then refused at the
-# ksp-refs check, because forks get no secrets. When the PC is off, set the
-# variable to `off` (Settings -> Secrets and variables -> Actions ->
-# Variables), cancel the queued run and re-run it.
+# ubuntu-latest like the harness half always does. The expression routes an
+# honest fork pull request to ubuntu-latest (where the ksp-refs check refuses
+# it, because forks get no secrets), but it is NOT the security boundary: a
+# fork's pull_request run executes the fork's own copy of this file, which can
+# name the PC's labels directly. The boundary is on the PC: the runner's
+# job-started hook refuses every job whose pull request head is not a branch
+# of vl3c/Parsek, and the repository requires approval before any outside
+# contributor's workflow runs. When the PC is off, set the variable to `off`
+# (Settings -> Secrets and variables -> Actions -> Variables), cancel the
+# queued run and start a new one.
 jobs:
   tests:
     name: tests (C#)
