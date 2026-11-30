@@ -704,6 +704,40 @@ namespace Parsek.Tests
                 ResolveSource(p1, 155478, out string _));
         }
 
+        // catches: map presence giving the vessel to a later recording playback never draws
+        // (toggled off) or that a rewind retired, through the shared continuation core.
+        [Fact]
+        public void SuccessorTookOver_HiddenOrRetiredSuccessor_KeepsTheMapVessel()
+        {
+            const string guid = "6f1b0c2e-0000-4000-8000-0000000000bb";
+            var p1 = Orbiting("rec-h43", 59000, 60067.55);
+            p1.VesselPersistentId = 779u;
+            p1.RecordedVesselGuid = guid;
+            p1.TerminalSpawnSupersededByRecordingId = "rec-h45";
+            var later = Orbiting("rec-h45", 60949.4, 62000);
+            later.VesselPersistentId = 779u;
+            later.RecordedVesselGuid = guid;
+            RecordingStore.AddCommittedInternal(p1);
+            RecordingStore.AddCommittedInternal(later);
+
+            Assert.True(GhostMapPresence.TryDecideSuccessorTookOverPastEnd(
+                p1, 61000, RecordingStore.CommittedRecordings, out string reason, out string _));
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSkipTerminalSpawnSuperseded, reason);
+
+            later.PlaybackEnabled = false;
+            Assert.False(GhostMapPresence.TryDecideSuccessorTookOverPastEnd(
+                p1, 61000, RecordingStore.CommittedRecordings, out reason, out string _));
+            Assert.Null(reason);
+
+            later.PlaybackEnabled = true;
+            var scenario = new ParsekScenario();
+            scenario.RecordingRewindRetirements.Add(new RecordingRewindRetirement { RecordingId = "rec-h45" });
+            ParsekScenario.SetInstanceForTesting(scenario);
+            Assert.False(GhostMapPresence.TryDecideSuccessorTookOverPastEnd(
+                p1, 61000, RecordingStore.CommittedRecordings, out reason, out string _));
+            Assert.Null(reason);
+        }
+
         // catches: the takeover rule reaching an orbiting tip that is neither a chain middle
         // nor spawn-superseded, only because another recording of the same launch exists (a
         // toggled-off, superseded or rewind-retired one is no proof the vessel moved on).

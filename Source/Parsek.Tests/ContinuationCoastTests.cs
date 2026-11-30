@@ -295,12 +295,18 @@ namespace Parsek.Tests
         {
             Recording rec = Ended("x", 100, 200);
             var effective = new HashSet<string> { "x" };
-            Assert.True(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective));
-            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, new HashSet<string>()));
-            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, null));
-            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(null, effective));
+            Assert.True(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, new HashSet<string>(), null));
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, null, null));
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(null, effective, null));
+            // The core's timeline-inactive rule applies on top of the ERS membership.
+            var retired = new Dictionary<string, TimelineInactiveReason>
+            {
+                { "x", TimelineInactiveReason.RewindRetired },
+            };
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, retired));
             rec.PlaybackEnabled = false;
-            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective));
+            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
         }
 
         [Fact]
@@ -371,6 +377,73 @@ namespace Parsek.Tests
             Assert.Equal(1082.0, coast.TakeoverUT);
             Assert.Contains(logLines, l => l.Contains("Ghost coasts past its end for the later recording")
                 && l.Contains("until=1082.0") && l.Contains("id=later"));
+        }
+
+        // catches: an unwatched coast missing its takeover (and destroying its ghost through the
+        // missed-takeover release) because the later recording's ghost is beyond the render
+        // range, where the distance tier keeps its state but unloads its visuals.
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void Takeover_StateWithoutVisuals_HandsAnUnwatchedCoastOverButNotAWatchedOne(
+            bool watched, bool expectHandOver)
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first), li = IndexOf(later);
+
+            double ut = 201.0;
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => watched ? fi : -1, calls, () => false);
+            policy.IsGhostDrawnOverrideForTesting = null;
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+
+            // The later recording plays, its visuals unloaded by the distance tier.
+            engine.ghostStates[li] = new GhostPlaybackState { vesselName = later.VesselName };
+            ut = 1082.5;
+            policy.UpdateContinuationCoasts();
+
+            Assert.Equal(!expectHandOver, policy.continuationCoasts.ContainsKey("first"));
+            Assert.Equal(expectHandOver, logLines.Exists(l => l.Contains("Continuation coast HandOver")));
+            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
+        }
+
+        // catches: a coasting ghost whose visuals the distance tier unloaded before its end
+        // warning `could not be placed on its orbit` (a WRN line) instead of drawing nothing.
+        [Fact]
+        public void CoastWithUnloadedVisuals_DrawsNothingAndDoesNotWarn()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first);
+
+            double ut = 201.0;
+            var calls = new List<string>();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, calls, () => false);
+            policy.PositionContinuationCoastOverrideForTesting = null;
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+
+            for (int k = 0; k < 3; k++)
+            {
+                ut = 300.0 + k * 100.0;
+                policy.UpdateContinuationCoasts();
+            }
+
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            Assert.Single(logLines.FindAll(l => l.Contains("Coasting ghost has no loaded visuals (distance tier)")
+                && l.Contains("id=first")));
+            Assert.DoesNotContain(logLines, l => l.Contains("could not be placed on its orbit"));
         }
 
         // ---- the takeover candidate is re-checked every frame ----

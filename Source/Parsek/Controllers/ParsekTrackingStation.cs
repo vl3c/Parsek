@@ -468,7 +468,7 @@ namespace Parsek
                             ref input, rec, committed, chains,
                             spawn.reason == GhostMapPresence.TrackingStationSpawnSkipIntermediateGhostChainLink,
                             GhostPlaybackLogic.RealVesselExistsForRecording,
-                            "TRACKSTATION", ghostCommNetClaimScratch, ghostCommNetCarrierScratch);
+                            "TRACKSTATION", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, inactive);
                         eligibility = GhostCommNetMath.EvaluateEligibility(input, currentUT);
                         if (eligibility.Reason == GhostCommNetMath.ReasonChainGapHold)
                         {

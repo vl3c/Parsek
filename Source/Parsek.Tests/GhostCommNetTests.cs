@@ -1045,6 +1045,115 @@ namespace Parsek.Tests
             Assert.Equal(before, logLines.Count);
         }
 
+        // ---- the shared carrier filter (CommNet, map and watch read it) ----
+
+        [Fact]
+        public void IsContinuationCarrierCandidate_DrawnAndNotTimelineInactive()
+        {
+            Recording rec = Rec("cand", 42, GuidA, 100, 200);
+            Assert.True(GhostCommNetMath.IsContinuationCarrierCandidate(rec, null));
+            Assert.True(GhostCommNetMath.IsContinuationCarrierCandidate(
+                rec, new Dictionary<string, TimelineInactiveReason>()));
+            Assert.False(GhostCommNetMath.IsContinuationCarrierCandidate(null, null));
+            Assert.False(GhostCommNetMath.IsContinuationCarrierCandidate(rec,
+                new Dictionary<string, TimelineInactiveReason> { { "cand", TimelineInactiveReason.RewindRetired } }));
+            Assert.False(GhostCommNetMath.IsContinuationCarrierCandidate(rec,
+                new Dictionary<string, TimelineInactiveReason> { { "cand", TimelineInactiveReason.SupersededByRelation } }));
+            rec.PlaybackEnabled = false;
+            Assert.False(GhostCommNetMath.IsContinuationCarrierCandidate(rec, null));
+        }
+
+        // catches: a hidden later recording ending CommNet's hold (or being read as the
+        // vessel's carrier) although playback never draws it.
+        [Fact]
+        public void TryResolveContinuationHold_HiddenCarrier_Skipped()
+        {
+            Recording tip = Rec("hTip", 42, GuidA, 100, 200);
+            tip.TerminalSpawnSupersededByRecordingId = "hNext";
+            Recording hidden = Rec("hHidden", 42, GuidA, 400, 450);
+            hidden.PlaybackEnabled = false;
+            Recording next = Rec("hNext", 42, GuidA, 800, 900);
+            var committed = new List<Recording> { tip, hidden, next };
+
+            Assert.True(GhostCommNetMath.TryResolveContinuationHold(
+                tip, committed, null, null, null, out double until, out string source));
+            Assert.Equal(800.0, until, 6);
+            Assert.Equal("later-recording-of-vessel", source);
+
+            next.PlaybackEnabled = false;
+            Assert.False(GhostCommNetMath.TryResolveContinuationHold(
+                tip, committed, null, null, null, out until, out _));
+            Assert.True(double.IsNaN(until));
+
+            // A hidden carrier already running at the end no longer carries the vessel.
+            Recording runningHidden = Rec("hRunning", 42, GuidA, 150, 300);
+            runningHidden.PlaybackEnabled = false;
+            next.PlaybackEnabled = true;
+            committed.Add(runningHidden);
+            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
+                tip, committed, null, null, out Recording carrier);
+            Assert.Equal(ContinuationTakeoverKind.HoldUntil, takeover.Kind);
+            Assert.Same(next, carrier);
+        }
+
+        // catches: a superseded or rewind-retired later recording ending CommNet's hold.
+        [Fact]
+        public void TryResolveContinuationHold_RetiredOrSupersededCarrier_Skipped()
+        {
+            Recording tip = Rec("rTip", 42, GuidA, 100, 200);
+            tip.TerminalSpawnSupersededByRecordingId = "rNext";
+            Recording retired = Rec("rRetired", 42, GuidA, 400, 450);
+            Recording next = Rec("rNext", 42, GuidA, 800, 900);
+            var committed = new List<Recording> { tip, retired, next };
+
+            var inactive = new Dictionary<string, TimelineInactiveReason>
+            {
+                { "rRetired", TimelineInactiveReason.RewindRetired },
+            };
+            Assert.True(GhostCommNetMath.TryResolveContinuationHold(
+                tip, committed, null, null, null, out double until, out _, inactive));
+            Assert.Equal(800.0, until, 6);
+
+            inactive["rNext"] = TimelineInactiveReason.SupersededByRelation;
+            Assert.False(GhostCommNetMath.TryResolveContinuationHold(
+                tip, committed, null, null, null, out _, out _, inactive));
+
+            var claims = new List<double>();
+            var carriers = new List<KeyValuePair<double, double>>();
+            GhostCommNetMath.CollectContinuationTakeovers(tip, committed, null, claims, carriers,
+                null, inactive, out int skipped);
+            Assert.Empty(carriers);
+            Assert.Equal(2, skipped);
+        }
+
+        [Fact]
+        public void ApplyContinuationHold_InactiveOrHiddenSuperseder_NoHold()
+        {
+            Recording tip = Rec("aTip", 42, GuidA, 100, 200);
+            tip.TerminalSpawnSupersededByRecordingId = "aNext";
+            Recording next = Rec("aNext", 42, GuidA, 800, 900);
+            var committed = new List<Recording> { tip, next };
+
+            var input = InWindowInput();
+            GhostCommNetMath.ApplyContinuationHold(ref input, tip, committed, null, false,
+                r => false, "FLIGHT", null, null,
+                new Dictionary<string, TimelineInactiveReason> { { "aNext", TimelineInactiveReason.RewindRetired } });
+            Assert.False(input.HasContinuationHold);
+
+            next.PlaybackEnabled = false;
+            input = InWindowInput();
+            GhostCommNetMath.ApplyContinuationHold(ref input, tip, committed, null, false,
+                r => false, "TRACKSTATION", null, null);
+            Assert.False(input.HasContinuationHold);
+
+            next.PlaybackEnabled = true;
+            input = InWindowInput();
+            GhostCommNetMath.ApplyContinuationHold(ref input, tip, committed, null, false,
+                r => false, "TRACKSTATION", null, null);
+            Assert.True(input.HasContinuationHold);
+            Assert.Equal(800.0, input.ContinuationHoldUntilUT, 6);
+        }
+
         [Fact]
         public void ApplyContinuationHold_BreakupContinuousTip_IsTheSpawnOwnerAndHolds()
         {

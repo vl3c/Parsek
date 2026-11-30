@@ -1782,7 +1782,7 @@ namespace Parsek
                         ref commNetInput, rec, committed, host.activeGhostChains,
                         spawnResult.needsSpawn && chainSuppressed.suppressed,
                         GhostPlaybackLogic.RealVesselExistsForRecording,
-                        "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch);
+                        "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, timelineInactiveIds);
                 }
                 ghostCommNetInputs[i] = commNetInput;
 
