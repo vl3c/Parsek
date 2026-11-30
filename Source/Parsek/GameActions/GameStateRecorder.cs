@@ -530,6 +530,7 @@ namespace Parsek
             ClearPendingMilestoneEvents("save-scoped-reset");
             ClearContractCompletionDedup("save-scoped-reset");
             RecoveryPayoutContextStore.Clear("save-scoped-reset");
+            ClearHeldCompletionKind();
             int droppedScience = PendingScienceSubjects.Count;
             PendingScienceSubjects.Clear();
             return droppedScience;
@@ -539,6 +540,7 @@ namespace Parsek
         {
             clockCauseDepth = 0;
             GroundStationSubmissionReasonKey = null;
+            ClearHeldCompletionKind();
             TagResolverForTesting = null;
             HasLiveRecorderProviderForTesting = null;
             HasActiveUncommittedTreeProviderForTesting = null;

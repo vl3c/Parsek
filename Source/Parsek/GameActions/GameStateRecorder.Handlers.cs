@@ -1252,6 +1252,9 @@ namespace Parsek
             // is the only call site that touches Unity statics; tests call
             // RegisterPendingMilestoneEvent directly with a literal UT.
             RegisterPendingMilestoneEvent(milestoneId, Planetarium.GetUniversalTime());
+            // The crew kind CrewSensitiveComplete set just before this Complete() (held while
+            // the node was not complete yet) becomes this first completion's kind row.
+            ConsumeHeldCompletionKind(node);
         }
 
         /// <summary>
@@ -1267,9 +1270,12 @@ namespace Parsek
         /// <c>CrewSensitiveComplete</c> on nodes it never completes (every body's Return* node on
         /// a return to Kerbin, a node whose own check then fails), and on such a node the flags
         /// are invisible (<c>ProgressNode.Save</c> writes the kind keys only for a complete node).
-        /// A node completing in this very call carries its kind on its own milestone row (todo
-        /// REPLAY-MILESTONE-DETAILS-LOST), so it needs no kind row either (todo
-        /// MILESTONE-KIND-ROWS-FROM-INCOMPLETE-NODES).
+        /// A node that was not complete is HELD instead (todo
+        /// MILESTONE-KIND-ROWS-FROM-INCOMPLETE-NODES): stock completes the node right after
+        /// this call in the same achievement, and <see cref="OnProgressComplete"/> then emits
+        /// the held kind through <see cref="ConsumeHeldCompletionKind"/>. The first
+        /// completion's kind row is what the replay restores the first kind from; a node that
+        /// never completes leaves only a held slot the next call overwrites.
         /// </summary>
         internal static void OnMilestoneKindsChanged(ProgressNode node, bool mannedBefore, bool unmannedBefore,
             bool wasComplete, double ut)
@@ -1278,9 +1284,13 @@ namespace Parsek
                 return;
             if (!wasComplete)
             {
-                ParsekLog.VerboseRateLimited("GameStateRecorder", "milestone-kind-not-complete",
-                    "MilestoneKindAdded skipped: stock set a crew kind on a node that was not complete " +
-                    "before the call (no kind row; a completing node's kind rides its milestone row)");
+                heldCompletionKindNode = node;
+                heldCompletionMannedBefore = mannedBefore;
+                heldCompletionUnmannedBefore = unmannedBefore;
+                heldCompletionUT = ut;
+                ParsekLog.VerboseRateLimited("GameStateRecorder", "milestone-kind-held",
+                    "MilestoneKindAdded held: stock set a crew kind on a node that was not complete " +
+                    "before the call; it is emitted only if the same achievement completes the node");
                 return;
             }
             bool mannedAfter = node.IsCompleteManned;
@@ -1293,6 +1303,51 @@ namespace Parsek
                 RegisterMilestoneKindChange(milestoneId, mannedBefore, unmannedBefore,
                     mannedAfter, unmannedAfter, ut);
             }
+        }
+
+        // The crew kinds CrewSensitiveComplete set on a node that was not complete yet, held
+        // until the same achievement's Complete() (OnProgressComplete) or the next call.
+        private static ProgressNode heldCompletionKindNode;
+        private static bool heldCompletionMannedBefore;
+        private static bool heldCompletionUnmannedBefore;
+        private static double heldCompletionUT;
+
+        /// <summary>
+        /// Called from <see cref="OnProgressComplete"/>: emits the kinds held for exactly this
+        /// node (its first completion), then clears the slot. A held slot for another node is
+        /// a node stock flagged but never completed: dropped. Returns the events emitted.
+        /// Internal static for testability.
+        /// </summary>
+        internal static int ConsumeHeldCompletionKind(ProgressNode node)
+        {
+            ProgressNode held = heldCompletionKindNode;
+            heldCompletionKindNode = null;
+            if (held == null)
+                return 0;
+            if (!ReferenceEquals(held, node))
+            {
+                ParsekLog.VerboseRateLimited("GameStateRecorder", "milestone-kind-held-dropped",
+                    "MilestoneKindAdded held kind dropped: the node stock flagged never completed");
+                return 0;
+            }
+            bool mannedAfter = node.IsCompleteManned;
+            bool unmannedAfter = node.IsCompleteUnmanned;
+            if (!((mannedAfter && !heldCompletionMannedBefore)
+                || (unmannedAfter && !heldCompletionUnmannedBefore)))
+                return 0;
+            string milestoneId = QualifyMilestoneId(node);
+            if (FarWatchAwardScope.ShouldRefuseAward(node, "MilestoneKind", milestoneId))
+                return 0;
+            return RegisterMilestoneKindChange(milestoneId, heldCompletionMannedBefore,
+                heldCompletionUnmannedBefore, mannedAfter, unmannedAfter, heldCompletionUT);
+        }
+
+        internal static void ClearHeldCompletionKind()
+        {
+            heldCompletionKindNode = null;
+            heldCompletionMannedBefore = false;
+            heldCompletionUnmannedBefore = false;
+            heldCompletionUT = 0.0;
         }
 
         /// <summary>
