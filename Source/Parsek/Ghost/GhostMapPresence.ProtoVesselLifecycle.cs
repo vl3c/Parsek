@@ -236,7 +236,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag,
                     string.Format(ic,
                         "RemoveGhostVessel: Die() threw for chain pid={0}: {1}",
-                        chainPid, ex.Message));
+                        chainPid, ParsekLog.DescribeException(ex)));
             }
             finally
             {
@@ -367,7 +367,7 @@ namespace Parsek
                         ParsekLog.Warn(Tag,
                             string.Format(ic,
                                 "RemoveAllGhostVessels: Die() threw for '{0}': {1}",
-                                vessel.vesselName, ex.Message));
+                                vessel.vesselName, ParsekLog.DescribeException(ex)));
                     }
                 }
             }
@@ -798,7 +798,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag,
                     string.Format(ic,
                         "RemoveGhostVesselForRecording: Die() threw for index={0}: {1}",
-                        recordingIndex, ex.Message));
+                        recordingIndex, ParsekLog.DescribeException(ex)));
             }
             finally
             {
@@ -2068,7 +2068,7 @@ namespace Parsek
                 ParsekLog.Error(Tag,
                     string.Format(ic,
                         "BuildAndLoadGhostProtoVessel failed for {0}: {1}",
-                        logContext, ex.Message));
+                        logContext, ParsekLog.DescribeException(ex)));
                 return null;
             }
         }
