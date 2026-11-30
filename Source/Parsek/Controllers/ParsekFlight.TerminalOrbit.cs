@@ -789,7 +789,7 @@ namespace Parsek
             // kept when it matches or is newer, healed from the segment when it is stale.
             bool judgeExplicitCacheAgainstSegment = hasExplicitEndpointBody
                 && string.Equals(seg.bodyName, explicitEndpointBody, StringComparison.Ordinal)
-                && RecordingEndpointResolver.PointsContinuePastLastOrbitSegment(rec);
+                && RecordingEndpointResolver.PointsContinuePastLastOrbitSegmentOnBody(rec, explicitEndpointBody);
             if (hasExplicitEndpointBody
                 && string.Equals(rec.TerminalOrbitBody, explicitEndpointBody, StringComparison.Ordinal)
                 && !judgeExplicitCacheAgainstSegment)

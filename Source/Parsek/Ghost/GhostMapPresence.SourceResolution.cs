@@ -654,7 +654,8 @@ namespace Parsek
             // the terminal orbit (todo FLIGHT-END-SEGMENT-BEFORE-POINTS); the tail check reads it
             // as the stale-segment family it was, and the tail seed's own epoch test still
             // yields to a terminal orbit captured after the tail.
-            bool pointsPastSegment = RecordingEndpointResolver.PointsContinuePastLastOrbitSegment(traj);
+            bool pointsPastSegment = RecordingEndpointResolver.PointsContinuePastLastOrbitSegmentOnBody(
+                traj, preferredEndpointBody);
             endpointSeedSource = RecordingEndpointResolver.EndpointTailFamilySource(
                 endpointSeedSource, pointsPastSegment);
 

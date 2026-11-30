@@ -872,15 +872,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Does a later continuation own this recording's real terminal spawn, so that the
-        /// vessel it ended as keeps existing, on rails at its end state, until that
-        /// continuation takes it over (design 15.6 scenario 15)? Either the ghost-chain walker
-        /// suppressed an otherwise ready spawn because a later claim continues the vessel, or
-        /// the terminal spawn was superseded by a continuation recording. The superseded case
-        /// is checked structurally: a spawnable terminal on a leaf that is not debris or an
-        /// undock branch, and has not spawned, been adopted or been destroyed.
-        /// </summary>
-        /// <summary>
         /// Pure: may a continuation gap hold keep a relay node at a recording's end? Not along an
         /// escape (patched-conic) end: the watch's gap coast refuses every end that is not
         /// Orbiting and the map keeps no orbit for a SubOrbital end, so a node held there would
@@ -892,6 +883,15 @@ namespace Parsek
             return !isEscapeTrajectoryTerminal;
         }
 
+        /// <summary>
+        /// Does a later continuation own this recording's real terminal spawn, so that the
+        /// vessel it ended as keeps existing, on rails at its end state, until that
+        /// continuation takes it over (design 15.6 scenario 15)? Either the ghost-chain walker
+        /// suppressed an otherwise ready spawn because a later claim continues the vessel, or
+        /// the terminal spawn was superseded by a continuation recording. The superseded case
+        /// is checked structurally: a spawnable terminal on a leaf that is not debris or an
+        /// undock branch, and has not spawned, been adopted or been destroyed.
+        /// </summary>
         internal static bool ContinuationOwnsTerminalSpawn(
             bool chainIntermediateWouldSpawn,
             bool terminalSpawnSuperseded,
@@ -1227,7 +1227,7 @@ namespace Parsek
                         "escape-trajectory end: the gap coast and the map hold nothing either");
                 return;
             }
-            GhostChain chain =chains != null ? GhostChainWalker.FindIntermediateLinkChain(chains, rec) : null;
+            GhostChain chain = chains != null ? GhostChainWalker.FindIntermediateLinkChain(chains, rec) : null;
             if (TryResolveContinuationHold(rec, committed, chain, claimScratch, carrierScratch,
                     out double until, out string source, timelineInactiveIds))
             {

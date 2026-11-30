@@ -732,7 +732,8 @@ namespace Parsek
             if (OrbitSegments != null && OrbitSegments.Count > 0)
             {
                 double orbitStartUT = OrbitSegments[0].startUT;
-                double orbitEndUT = OrbitSegments[OrbitSegments.Count - 1].endUT;
+                double orbitEndUT = OrbitSegments[
+                    RecordingEndpointResolver.LastEndingOrbitSegmentIndex(OrbitSegments)].endUT;
                 if (!found || orbitStartUT < startUT)
                     startUT = orbitStartUT;
                 if (!found || orbitEndUT > endUT)

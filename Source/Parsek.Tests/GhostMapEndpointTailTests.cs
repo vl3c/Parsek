@@ -125,7 +125,7 @@ namespace Parsek.Tests
             // check still reads as the stale-segment family.
             Assert.Equal("endpoint-terminal-orbit", endpointDiagnostics.Source);
             Assert.Equal("endpoint-segment", RecordingEndpointResolver.EndpointTailFamilySource(
-                endpointDiagnostics.Source, RecordingEndpointResolver.PointsContinuePastLastOrbitSegment(rec)));
+                endpointDiagnostics.Source, RecordingEndpointResolver.PointsContinuePastLastOrbitSegmentOnBody(rec, "Kerbin")));
             Assert.True(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec) <= 135.7);
 
             int cached = -1;

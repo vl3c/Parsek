@@ -100,7 +100,8 @@ namespace Parsek
             }
             if (endsOnOrbitSegment && rec.OrbitSegments != null && rec.OrbitSegments.Count > 0)
             {
-                OrbitSegment last = rec.OrbitSegments[rec.OrbitSegments.Count - 1];
+                OrbitSegment last = rec.OrbitSegments[
+                    RecordingEndpointResolver.LastEndingOrbitSegmentIndex(rec.OrbitSegments)];
                 if (TrajectoryMath.HasUsableOrbitSegmentElements(last))
                 {
                     segment = last;

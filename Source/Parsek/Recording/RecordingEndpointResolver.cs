@@ -69,6 +69,21 @@ namespace Parsek
             return lastSegment.endUT < traj.Points[traj.Points.Count - 1].ut - EndpointEpsilon;
         }
 
+        /// <summary>
+        /// <see cref="PointsContinuePastLastOrbitSegment"/> for a last segment on
+        /// <paramref name="bodyName"/>: the shape the terminal-orbit-aligned decision named an
+        /// orbit endpoint before todo FLIGHT-END-SEGMENT-BEFORE-POINTS (it required the last
+        /// segment on the terminal orbit's body). A last segment on another body (a transfer
+        /// coast before the points in the next SOI) never was. Pure.
+        /// </summary>
+        internal static bool PointsContinuePastLastOrbitSegmentOnBody(IPlaybackTrajectory traj, string bodyName)
+        {
+            if (string.IsNullOrEmpty(bodyName) || !PointsContinuePastLastOrbitSegment(traj))
+                return false;
+            TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment lastSegment);
+            return string.Equals(lastSegment.bodyName, bodyName, StringComparison.Ordinal);
+        }
+
         internal struct EndpointOrbitSeedDiagnostics
         {
             public string Source;

@@ -189,7 +189,82 @@ namespace Parsek.Tests
             Assert.Null(RecordingEndpointResolver.EndpointTailFamilySource(null, true));
         }
 
+        // catches: the endpoint-tail family widened to a last segment on another body (a Kerbin
+        // transfer coast, then points and the terminal orbit in the Mun SOI). The old aligned
+        // decision never named that segment (body mismatch), so its terminal-orbit seed was
+        // declined `endpoint-seed-not-segment`; it still is. Mirror: the same recording with its
+        // last segment in the Mun SOI reads as the segment family.
+        [Fact]
+        public void EndpointTailFamily_LastSegmentOnAnotherBody_StaysDeclined()
+        {
+            CelestialBody mun = TestBodyRegistry.CreateBody("Mun", 200000.0, 6.5138398e10);
+            GhostMapPresence.ResetForTesting();
+            OrbitSeedResolver.ResetForTesting();
+            GhostMapPresence.FindBodyByNameForTesting = name => mun;
+            OrbitSeedResolver.TailSeedResolverForTesting =
+                (IPlaybackTrajectory traj, CelestialBody body, double currentUT, TailSeedUse use, out TailDerivedOrbitSeed seed) =>
+                {
+                    seed = new TailDerivedOrbitSeed
+                    {
+                        Accepted = true,
+                        BodyName = "Mun",
+                        TailUT = 300.0,
+                        LatestStoredSegmentEndUT = 200.0,
+                        UsedHistoricalBodyRotation = true,
+                        Segment = MunSeg(300.0, 300.0),
+                    };
+                    return true;
+                };
+            try
+            {
+                Recording rec = CaptureBurnAfterLastSegment();
+                OrbitSegment kerbinCoast = rec.OrbitSegments[0];
+                kerbinCoast.bodyName = "Kerbin";
+                rec.OrbitSegments[0] = kerbinCoast;
+                RecordingEndpointResolver.RefreshEndpointDecision(rec, "test");
+                Assert.Equal(RecordingEndpointPhase.TrajectoryPoint, rec.EndpointPhase);
+                Assert.Equal("Mun", rec.EndpointBodyName);
+                Assert.True(RecordingEndpointResolver.PointsContinuePastLastOrbitSegment(rec));
+                Assert.False(RecordingEndpointResolver.PointsContinuePastLastOrbitSegmentOnBody(rec, "Mun"));
+
+                Assert.False(GhostMapPresence.TryResolveEndpointTailForMapPresence(
+                    rec, 400.0, selectedSegment: null, terminalMapPresenceRegion: true,
+                    out _, out _, out string detail));
+                Assert.Contains("tailDecline=endpoint-seed-not-segment", detail);
+                Assert.Contains("endpointSeedSource=endpoint-terminal-orbit", detail);
+
+                // Mirror: the last segment in the Mun SOI.
+                Recording sameBody = CaptureBurnAfterLastSegment();
+                RecordingEndpointResolver.RefreshEndpointDecision(sameBody, "test");
+                Assert.True(RecordingEndpointResolver.PointsContinuePastLastOrbitSegmentOnBody(sameBody, "Mun"));
+                GhostMapPresence.TryResolveEndpointTailForMapPresence(
+                    sameBody, 400.0, selectedSegment: null, terminalMapPresenceRegion: true,
+                    out _, out _, out string sameBodyDetail);
+                Assert.DoesNotContain("endpoint-seed-not-segment", sameBodyDetail ?? "");
+            }
+            finally
+            {
+                GhostMapPresence.ResetForTesting();
+                OrbitSeedResolver.ResetForTesting();
+            }
+        }
+
         // ------------------------------------------------------------ the last segment
+
+        // The watch's coast seed and the recording's trajectory bounds read the copy that ends last.
+        [Fact]
+        public void DuplicateRailsSpan_CoastSeedAndTrajectoryBounds_ReadTheLongerCopy()
+        {
+            var rec = new Recording { RecordingId = "dup-coast", TerminalStateValue = TerminalState.Orbiting };
+            rec.OrbitSegments.Add(MunSeg(100, 500));
+            rec.OrbitSegments.Add(MunSeg(100, 200));
+
+            Assert.True(ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(
+                rec, endsOnOrbitSegment: true, out OrbitSegment coast, out _, out string source));
+            Assert.Equal("last-orbit-segment", source);
+            Assert.Equal(500.0, coast.endUT, 9);
+            Assert.Equal(500.0, rec.EndUT, 9);
+        }
 
         [Fact]
         public void LastEndingOrbitSegmentIndex_TakesTheLargestEndUT()
