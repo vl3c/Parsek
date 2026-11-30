@@ -181,10 +181,13 @@ namespace Parsek
                 () => { showUI = true; ParsekLog.Verbose("KSC", "Toolbar button ON"); },
                 () =>
                 {
+                    bool wasShown = showUI;
                     showUI = false;
                     ParsekLog.Verbose("KSC", "Toolbar button OFF");
                     // Like the main window's Close: every Parsek window closes with it.
-                    ui?.CloseAllSubWindows("toolbar");
+                    // Skipped when the main window was already closed: CloseMainWindow's
+                    // SetFalse fires this callback too.
+                    if (wasShown) ui?.CloseAllSubWindows("toolbar");
                 },
                 ApplicationLauncher.AppScenes.SPACECENTER,
                 ParsekFlight.MODID, "parsekKSCButton",

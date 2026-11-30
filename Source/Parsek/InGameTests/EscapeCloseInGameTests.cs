@@ -52,11 +52,6 @@ namespace Parsek.InGameTests
             GameObject probeGo = null;
             try
             {
-                // Apart, so a press at the Kerbals window's corner lands on it alone.
-                flight.MainWindowRectForTesting = new Rect(1000f, 300f, originalMain.width, originalMain.height);
-                kerbals.WindowRectForTesting = new Rect(10f, 10f, originalKerbals.width, originalKerbals.height);
-                settings.WindowRectForTesting = new Rect(700f, 360f, originalSettings.width, originalSettings.height);
-                timeline.WindowRectForTesting = new Rect(700f, 10f, originalTimeline.width, originalTimeline.height);
 
                 // 1. Main, then Kerbals, Settings, Timeline, each opened once the one before
                 // it drew: the order the player opened them is the front order.
@@ -68,7 +63,14 @@ namespace Parsek.InGameTests
                 yield return WaitDrawn(settingsId, "settings");
                 timeline.IsOpen = true;
                 yield return WaitDrawn(timelineId, "timeline");
-                Log("opened main,kerbals,settings,timeline");
+                // Apart once every window has its size (a sub-window places itself beside
+                // the main window on its first draw), so a press at the Kerbals window's
+                // corner lands on it alone.
+                PlaceApart(flight, kerbals, settings, timeline);
+                for (int i = 0; i < 3; i++) yield return null;
+                Log("opened main,kerbals,settings,timeline kerbalsRect=" + FormatRect(kerbals.WindowRectForTesting)
+                    + " settingsRect=" + FormatRect(settings.WindowRectForTesting)
+                    + " mainRect=" + FormatRect(flight.MainWindowRectForTesting));
 
                 // 2. Esc closes the last one opened, and only it.
                 EscapeCloseDecision d = Press("front");
@@ -228,6 +230,22 @@ namespace Parsek.InGameTests
             }
             InGameAssert.Fail("window " + name + " still draws after it closed");
         }
+
+        private static void PlaceApart(ParsekFlight flight, KerbalsWindowUI kerbals,
+            SettingsWindowUI settings, TimelineWindowUI timeline)
+        {
+            Rect main = flight.MainWindowRectForTesting;
+            Rect k = kerbals.WindowRectForTesting;
+            Rect s = settings.WindowRectForTesting;
+            Rect t = timeline.WindowRectForTesting;
+            flight.MainWindowRectForTesting = new Rect(1000f, 300f, main.width, main.height);
+            kerbals.WindowRectForTesting = new Rect(10f, 10f, k.width, k.height);
+            settings.WindowRectForTesting = new Rect(700f, 360f, s.width, s.height);
+            timeline.WindowRectForTesting = new Rect(700f, 10f, t.width, t.height);
+        }
+
+        private static string FormatRect(Rect r)
+            => "(" + F(r.x) + "," + F(r.y) + "," + F(r.width) + "," + F(r.height) + ")";
 
         /// <summary>One IMGUI text field that keeps the keyboard on itself.</summary>
         private sealed class EscTextFieldProbe : MonoBehaviour

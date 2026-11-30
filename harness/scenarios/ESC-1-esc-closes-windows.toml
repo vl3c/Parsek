@@ -68,6 +68,8 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # the toolbar callback that closing the main window fires must not close again.
+  "Main window closed with every Parsek window: via=toolbar",
   "Esc close threw",
 ]
 

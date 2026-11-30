@@ -1297,8 +1297,14 @@ namespace Parsek
             toolbarControl.AddToAllToolbars(
                 () => { showUI = true; },
                 // The toolbar button closes the main window like its Close button, so every
-                // Parsek window closes with it.
-                () => { showUI = false; ui?.CloseAllSubWindows("toolbar"); },
+                // Parsek window closes with it. Skipped when the main window was already
+                // closed: CloseMainWindow's SetFalse fires this callback too.
+                () =>
+                {
+                    bool wasShown = showUI;
+                    showUI = false;
+                    if (wasShown) ui?.CloseAllSubWindows("toolbar");
+                },
                 ApplicationLauncher.AppScenes.FLIGHT | ApplicationLauncher.AppScenes.MAPVIEW,
                 MODID, "parsekButton",
                 "Parsek/Textures/parsek_64",
