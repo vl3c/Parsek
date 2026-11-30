@@ -1271,7 +1271,7 @@ and S0.16 (an F9 inside a switch segment writes nothing) passed attempt 1.
 Left as is: a kerbal's helmet and headlamp have no part event at all, on any path (a recording-format question).
 The mid-burst quickload is QUICKLOAD-LEAVES-A-BURST-OPEN.
 
-## QUICKLOAD-LEAVES-A-BURST-OPEN: a quickload taken in mid-burst leaves a jetpack or RCS start with no stop until the next burst ends [FILED 2026-11-24, split from PART-STATES-LOST-AT-PROMOTION, by code reading; OPEN; visual, low]
+## ~~QUICKLOAD-LEAVES-A-BURST-OPEN~~: a quickload taken in mid-burst leaves a jetpack or RCS start with no stop until the next burst ends [FILED 2026-11-24, split from PART-STATES-LOST-AT-PROMOTION, by code reading; FIXED 2026-11-30, branch `claude/85awjp-quickload-burst` (1.0.4); xUnit `QuickloadOpenBurstTests`; visual, low]
 
 An F5 while a kerbal's pack (or an RCS block) is firing saves `EvaJetpackThrustStarted` / `RCSActivated`
 without its stop; after the F9 nothing fires, the resumed recorder's `thrustingJetpackParts` /
@@ -1279,6 +1279,14 @@ without its stop; after the F9 nothing fires, the resumed recorder's `thrustingJ
 burst ends. A separate mechanism from a lost part state: the truth is an interval that ended at the load, so its
 stop belongs at the quicksave UT, not at the recording's last interesting moment, and a burst that is open at
 the end of a committed recording must not be drawn across the gap to a later resume. No flight has shown it.
+
+Fix: the promotion branch of `FlightRecorder.ResetPartEventTrackingState` (every resume, the quickload one
+included) now closes, after the live part states are seeded, each jetpack thrust or RCS module burst whose
+last recorded edge is a start (`RCSThrottle` with power counts) and that the live vessel is not firing
+(`PartStateSeeder.EmitOpenBurstStops`): stamped at the quickload cut when that start trimmed the recording,
+else at the recording's own end when it lies before now (no plume across the gap of a later resume), never
+before the burst's own start. Engines, lights, robotics and converters stay open: a save carries their state.
+No format change. Not flown yet: no lane quicksaves mid-burst (see EVA-JETPACK-LIVE-LANES-2026-11-23).
 
 ## ~~SEAT-REPLAY-KERBAL-VISIBILITY-2026-11-23~~: no lane replays a command seat, so a seated kerbal could be drawn twice or not at all [FILED 2026-11-23 from the test-gap list, batch 4; FLOWN GREEN 2026-11-23 (`2026-11-23_2114`, branch `b4-eva`); DONE]
 

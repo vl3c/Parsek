@@ -372,9 +372,14 @@ namespace Parsek
             return true;
         }
 
+        // The cut this start's quickload trim made (NaN when none): the stop UT of a burst the
+        // quicksave left open (PartStateSeeder.EmitOpenBurstStops).
+        private double quickloadResumeCutUT = double.NaN;
+
         private void PrepareQuickloadResumeStateIfNeeded()
         {
             pendingRestoreEnvironmentResync = false;
+            quickloadResumeCutUT = double.NaN;
 
             if (ActiveTree == null || string.IsNullOrEmpty(ActiveTree.Id))
                 return;
@@ -411,6 +416,7 @@ namespace Parsek
             var quicksaveFacts = ParsekScenario.GetPendingQuickloadQuicksaveFacts(ActiveTree.Id);
             bool treeTrimmed = ParsekScenario.TrimForQuickloadResume(
                 ActiveTree, activeRec, resumeUT, trimScope, quicksaveFacts);
+            quickloadResumeCutUT = resumeUT;
 
             bool hasTailEnv = TryGetTailTrackSectionEnvironment(activeRec, out SegmentEnvironment tailEnv);
             if (hasTailEnv)

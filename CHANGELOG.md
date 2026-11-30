@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
+  the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
