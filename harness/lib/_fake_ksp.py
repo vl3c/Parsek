@@ -416,6 +416,12 @@ def main(argv=None):
             elif verdict == "OK" and cmd == "ExitToSpaceCenter":
                 landing_scene = "SPACECENTER"
                 payload = " scene=SPACECENTER"
+            elif verdict == "OK" and cmd == "GoToTrackingStation":
+                landing_scene = "TRACKSTATION"
+                payload = " scene=TRACKSTATION introDismissed=false"
+            elif verdict == "OK" and cmd == "LeaveTrackingStation":
+                landing_scene = "SPACECENTER"
+                payload = " scene=SPACECENTER introDismissed=false"
             elif verdict == "OK" and cmd == "ExitToMainMenu":
                 landing_scene = "MAINMENU"
                 payload = " scene=MAINMENU persisted=true"

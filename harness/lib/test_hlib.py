@@ -1271,7 +1271,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 65 / 4 after EvaMove, an ADDITION by one: the active EVA kerbal driven by jetpack
         # or on foot with the player's own movement input (EVA-17).
         # 66 / 4 after FarWatch, an ADDITION by one: the far watch's camera drone (FW-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 66)
+        # 68 / 4 after the Tracking Station route, an ADDITION by two: the in-session
+        # building click (GoToTrackingStation) and the Leave button (LeaveTrackingStation).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 68)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -19406,6 +19408,54 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         errs = v(2, {"mode": "jetpack", "dir": "up", "seconds": 1, "label": "x"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
+
+
+class TrackingStationRouteSourceSyncTests(unittest.TestCase):
+    """The Tracking Station route (`GoToTrackingStation` / `LeaveTrackingStation`). Reads
+    OUTSIDE harness/: the two verbs and the REJECTED / ERROR reason arrays (IN ORDER) of the
+    comment-stripped TestCommands/TestCommandTrackingStationRoute.cs, and the dispatcher
+    rows, and checks both verbs sit on every harness axis."""
+
+    def _source(self, name):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# Tracking Station route tables moved; this mirror is vacuous: %s"
+                        % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_verbs_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommandTrackingStationRoute.cs")
+        self.assertIn('internal const string GoVerb = "%s";' % hlib.TSROUTE_GO_VERB, text)
+        self.assertIn('internal const string LeaveVerb = "%s";' % hlib.TSROUTE_LEAVE_VERB, text)
+        self.assertEqual(list(hlib.TSROUTE_REFUSAL_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.TSROUTE_POST_ACT_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        verbs = self._source("TestCommandVerbs.cs")
+        dispatcher = self._source("TestCommandDispatcher.cs")
+        for verb in (hlib.TSROUTE_GO_VERB, hlib.TSROUTE_LEAVE_VERB):
+            self.assertIn('"%s"' % verb, verbs)
+            self.assertIn('["%s"] = VerbSceneRequirement.RequiresGameLoaded,' % verb, dispatcher)
+
+    def test_the_verbs_are_registered_on_every_axis(self):
+        for verb in (hlib.TSROUTE_GO_VERB, hlib.TSROUTE_LEAVE_VERB):
+            with self.subTest(verb=verb):
+                self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+                self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+                self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+                self.assertEqual(120.0, hlib.dispatch_deferral_budget(verb))
+                self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+                self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING,
+                                 hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+                self.assertFalse(hlib.post_mission_step_gates(verb))
+        for reason in hlib.TSROUTE_REFUSAL_REASONS:
+            self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(reason))
+        # A post-press ERROR names no refusal (the EDITORROUTE_POST_ACT_REASONS rule), and a
+        # wait that ran out is timing, never a deterministic seam error.
+        for reason in hlib.TSROUTE_POST_ACT_REASONS:
+            self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS)
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
 
 
 class FarWatchSourceSyncTests(unittest.TestCase):
