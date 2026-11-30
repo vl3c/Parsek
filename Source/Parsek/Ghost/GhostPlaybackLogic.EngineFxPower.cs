@@ -206,7 +206,7 @@ namespace Parsek
                 || !CanReuseEngineAir(air.bodyName, air.altitude, air.mach, bodyName, altitude, mach))
             {
                 float lastMach = air.mach;
-                if (!TryReadEngineAir(bodyName, altitude, out air))
+                if (!TryReadEngineAir(bodyName, altitude, state.ghost, out air))
                 {
                     ParsekLog.VerboseRateLimited("GhostVisual", $"engine-air-nobody-{bodyName}",
                         $"Engine FX power: body '{bodyName}' not resolved; thrust share left as is", 30.0);
@@ -238,7 +238,9 @@ namespace Parsek
                     $"midx={info.moduleIndex} throttle={info.currentPower.ToString("F3", CultureInfo.InvariantCulture)} " +
                     $"share={fraction.ToString("F3", CultureInfo.InvariantCulture)} " +
                     $"mach={air.mach.ToString("F2", CultureInfo.InvariantCulture)} " +
-                    $"density={air.density.ToString("F3", CultureInfo.InvariantCulture)}", 5.0);
+                    $"density={air.density.ToString("F3", CultureInfo.InvariantCulture)} " +
+                    $"airTemp={air.temperature.ToString("F1", CultureInfo.InvariantCulture)}K " +
+                    $"sunOffset={air.temperatureOffset.ToString("F1", CultureInfo.InvariantCulture)}K", 5.0);
             }
         }
 
@@ -282,8 +284,11 @@ namespace Parsek
         }
 
         // CelestialBody / FlightGlobals reads (mono runs FlightGlobals' initializer at JIT time).
+        // The temperature is stock FlightIntegrator's (the sun and latitude offset at the ghost),
+        // which the live engine's part.atmDensity is made from.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryReadEngineAir(string bodyName, double altitude, out GhostEngineAir air)
+        private static bool TryReadEngineAir(string bodyName, double altitude, GameObject ghost,
+            out GhostEngineAir air)
         {
             air = new GhostEngineAir { bodyName = bodyName, altitude = altitude };
             CelestialBody body = null;
@@ -294,11 +299,14 @@ namespace Parsek
             if (body == null) return false;
             if (!IsInsideAtmosphere(body.atmosphere, body.atmosphereDepth, altitude)) return true;
             double pressure = body.GetPressure(altitude);
-            double temperature = body.GetTemperature(altitude);
+            double temperature = ReadFullAirTemperature(body, ghost, altitude, "GhostVisual",
+                out double temperatureOffset);
             if (double.IsNaN(pressure) || pressure <= 0.0 || double.IsNaN(temperature) || temperature <= 0.0)
                 return true;
             double density = body.GetDensity(pressure, temperature);
             if (double.IsNaN(density) || density < 0.0) return true;
+            air.temperature = temperature;
+            air.temperatureOffset = temperatureOffset;
             air.pressureAtm = pressure * KpaToAtmospheres;
             air.density = density;
             air.soundSpeed = body.GetSpeedOfSound(pressure, density);

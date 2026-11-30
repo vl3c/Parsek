@@ -21,6 +21,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
+  the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
   blades pitch at once, and the AV-R8 and delta winglets move. (GHOST-SURFACE-DEPLOY-MOTION)
 - **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the

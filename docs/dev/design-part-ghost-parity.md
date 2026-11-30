@@ -3468,6 +3468,12 @@ What the sweeps of 2026-11-24 read as real ghost differences, and what the next 
   own, so `transformDiffers` on `FanCone` / `FanBlades` and the top view stay (PARTPARITY-SPIN-PHASE).
 - The Caravel's bell (GHOST-NOZZLE-GLOW-EVENT-RAMP) is hot at once, as stock's. The Kickback's 466 px
   was the recorded throttle's 5 % step (ENGINE-THROTTLE-EVENT-STEP).
+- Air density (GHOST-JET-AIR-TEMPERATURE, 2026-11-30). Every ghost reader of the air density (the
+  engines' thrust share, the smoke trail fade, the reentry FX) takes stock FlightIntegrator's
+  temperature, `GetFullTemperature(altitude, offset)` with the sun and latitude offset
+  `GetAtmoThermalStats` gives at the ghost's own position (`GhostPlaybackLogic.ReadFullAirTemperature`),
+  never the standard atmosphere's `GetTemperature`; on the air sweep's held place that is 299 K, a
+  25 K offset, density 0.925 against the standard 1.007.
 
 ## Appendix F. P5: baselines, the accepted list and the regression gate (2026-11-23)
 
