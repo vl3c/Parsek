@@ -155,6 +155,10 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                     return "Vessel terminated: " + (action.RecoveredVesselName ?? "unknown");
 
+                case GameActionType.MilestoneKindAchieved:
+                    return "Milestone " + (action.MilestoneKind ?? "unknown") + ": " +
+                        (action.MilestoneId ?? "unknown");
+
                 case GameActionType.ResourceScanUnlocked:
                     return string.IsNullOrEmpty(action.ScanBiomeName)
                         ? "Resource scan: " + (action.ScanBodyName ?? "unknown")

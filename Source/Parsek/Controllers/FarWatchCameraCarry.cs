@@ -1,0 +1,215 @@
+using System;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>The stock FlightCamera frame a carried view is decomposed in (design-far-watch.md 7.7).</summary>
+    internal enum FarWatchCameraFrame
+    {
+        /// <summary><c>FoRModes.SRF_NORTH</c> at the ACTIVE vessel (stock FREE, or AUTO resolving to FREE).</summary>
+        SurfaceNorth,
+        /// <summary><c>FoRModes.OBT_ABS</c>, the world axes (stock ORBITAL, or AUTO resolving to ORBITAL).</summary>
+        Absolute,
+        /// <summary>CHASE / LOCKED and anything else: the carry falls back to stock's own placement.</summary>
+        Unsupported,
+    }
+
+    /// <summary>
+    /// The far watch's camera carry (design-far-watch.md 7.7; V 2026-11-29: "keep the same camera
+    /// angles relative to the ghost from near-to-far watch"). Stock's FlightCamera orbits its pivot
+    /// at <c>frame * Yaw(camHdg) * Pitch(camPitch)</c> with the camera at <c>(0, 0, -distance)</c>,
+    /// and the frame is read from the ACTIVE vessel (<c>FlightGlobals.GetFoR</c> uses
+    /// <c>ActiveVessel.ReferenceTransform</c>): the ship's frame in the near watch, the drone's (at
+    /// the ghost) in the far watch. The same angles therefore point another way after the switch,
+    /// so the view is carried as the camera's offset from the ghost and re-expressed in the frame
+    /// the camera reads next. Pure Unity-struct math (no engine calls), the same conventions as
+    /// stock's <c>SetCamCoordsFromPosition</c>.
+    /// </summary>
+    internal static class FarWatchCameraCarry
+    {
+        /// <summary>Frames after a carry before the check reads the camera stock placed.</summary>
+        internal const int CheckDelayFrames = 3;
+
+        /// <summary>
+        /// Stock's angles (radians) and distance that place the camera at
+        /// <paramref name="worldOffset"/> from its pivot in <paramref name="frame"/> (stock's
+        /// <c>SetCamCoordsFromPosition</c>, against a given frame rather than the current one).
+        /// </summary>
+        internal static bool TryDecomposeOffset(Quaternion frame, Vector3 worldOffset,
+            out float pitchRad, out float hdgRad, out float distance)
+        {
+            pitchRad = 0f;
+            hdgRad = 0f;
+            distance = Length(worldOffset);
+            if (!(distance > 1e-4f) || float.IsInfinity(distance))
+                return false;
+            Vector3 dir = new Vector3(worldOffset.x / distance, worldOffset.y / distance, worldOffset.z / distance);
+            Vector3 v = Rotate(new Quaternion(-frame.x, -frame.y, -frame.z, frame.w), dir);
+            hdgRad = (float)(Math.Atan2(-v.z, v.x) - Math.PI / 2.0);
+            pitchRad = (float)Math.Atan2(v.y, Math.Sqrt(v.x * v.x + v.z * v.z));
+            if (hdgRad < -(float)Math.PI) hdgRad += 2f * (float)Math.PI;
+            return !float.IsNaN(pitchRad) && !float.IsNaN(hdgRad);
+        }
+
+        /// <summary>
+        /// The frame stock reads next for camera mode <paramref name="mode"/> on an active vessel
+        /// whose AUTO mode is <paramref name="autoModeForActive"/> (decompiled 1.12.5
+        /// <c>FlightCamera.LateUpdate</c>: FREE and AUTO-FREE read <c>SRF_NORTH</c>, ORBITAL and
+        /// AUTO-ORBITAL read <c>OBT_ABS</c>, which <c>FlightGlobals.getFoR</c> returns as identity).
+        /// </summary>
+        internal static FarWatchCameraFrame ResolveFrame(FlightCamera.Modes mode, FlightCamera.Modes autoModeForActive)
+        {
+            if (mode == FlightCamera.Modes.AUTO)
+                mode = autoModeForActive;
+            switch (mode)
+            {
+                case FlightCamera.Modes.FREE: return FarWatchCameraFrame.SurfaceNorth;
+                case FlightCamera.Modes.ORBITAL: return FarWatchCameraFrame.Absolute;
+                default: return FarWatchCameraFrame.Unsupported;
+            }
+        }
+
+        /// <summary>
+        /// The ghost's local horizon at <paramref name="pivotWorld"/>: up from the body's centre,
+        /// north along the body's spin axis in the tangent plane, east = up x north. False when
+        /// the pivot is at the centre or on the axis line.
+        /// </summary>
+        internal static bool TryHorizonBasis(Vector3 pivotWorld, Vector3 bodyWorld, Vector3 spinAxis,
+            out Vector3 up, out Vector3 north, out Vector3 east)
+        {
+            up = pivotWorld - bodyWorld;
+            north = Vector3.zero;
+            east = Vector3.zero;
+            float r = Length(up);
+            if (!(r > 1e-3f) || float.IsInfinity(r))
+                return false;
+            up = up / r;
+            Vector3 n = spinAxis - up * Vector3.Dot(spinAxis, up);
+            float nl = Length(n);
+            if (!(nl > 1e-6f))
+                return false;
+            north = n / nl;
+            east = Vector3.Cross(up, north);
+            return true;
+        }
+
+        /// <summary>A world direction in the horizon basis: x = east, y = up, z = north.</summary>
+        internal static Vector3 ToHorizon(Vector3 worldDir, Vector3 up, Vector3 north, Vector3 east)
+        {
+            return new Vector3(Vector3.Dot(worldDir, east), Vector3.Dot(worldDir, up), Vector3.Dot(worldDir, north));
+        }
+
+        /// <summary>The inverse of <see cref="ToHorizon"/>.</summary>
+        internal static Vector3 FromHorizon(Vector3 h, Vector3 up, Vector3 north, Vector3 east)
+        {
+            return east * h.x + up * h.y + north * h.z;
+        }
+
+        /// <summary>
+        /// Where the camera sits relative to the ghost's horizon, in degrees: pitch above the
+        /// horizon, heading clockwise from north (90 = east).
+        /// </summary>
+        internal static void HorizonAngles(Vector3 h, out float pitchDeg, out float hdgDeg)
+        {
+            float len = Length(h);
+            if (!(len > 1e-6f))
+            {
+                pitchDeg = 0f;
+                hdgDeg = 0f;
+                return;
+            }
+            double y = Math.Max(-1.0, Math.Min(1.0, h.y / len));
+            pitchDeg = (float)(Math.Asin(y) * 180.0 / Math.PI);
+            hdgDeg = (float)(Math.Atan2(h.x, h.z) * 180.0 / Math.PI);
+        }
+
+        /// <summary>The angle between two directions in degrees (0 for a zero vector).</summary>
+        internal static float AngleBetweenDeg(Vector3 a, Vector3 b)
+        {
+            float la = Length(a), lb = Length(b);
+            if (!(la > 1e-6f) || !(lb > 1e-6f))
+                return 0f;
+            double c = Vector3.Dot(a, b) / (la * lb);
+            c = Math.Max(-1.0, Math.Min(1.0, c));
+            return (float)(Math.Acos(c) * 180.0 / Math.PI);
+        }
+
+        internal static string FrameToken(FarWatchCameraFrame f)
+        {
+            switch (f)
+            {
+                case FarWatchCameraFrame.SurfaceNorth: return "SRF_NORTH";
+                case FarWatchCameraFrame.Absolute: return "OBT_ABS";
+                default: return "unsupported";
+            }
+        }
+
+        /// <summary>
+        /// The carry's one Info line: <c>far watch camera carry: at=&lt;takeover|hand-back&gt;
+        /// stockMode=&lt;m&gt; autoMode=&lt;m&gt; frame=&lt;f&gt; watchMode=&lt;Free|HorizonLocked&gt;
+        /// beforePitchDeg=&lt;p&gt; beforeHdgDeg=&lt;h&gt; afterPitchDeg=&lt;p&gt; afterHdgDeg=&lt;h&gt;
+        /// distM=&lt;d&gt; horizonPitchDeg=&lt;p&gt; horizonHdgDeg=&lt;h&gt; applied=&lt;bool&gt;</c>;
+        /// before / after are stock's camPitch / camHdg in the frame each side read, the horizon
+        /// pair is the carried view relative to the ghost.
+        /// </summary>
+        internal static string FormatCarryLine(string at, string stockMode, string autoMode, FarWatchCameraFrame frame,
+            string watchMode, float beforePitchRad, float beforeHdgRad, float afterPitchRad, float afterHdgRad,
+            float distance, float horizonPitchDeg, float horizonHdgDeg, bool applied)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            const float r2d = 57.29578f;
+            return string.Format(ic,
+                "far watch camera carry: at={0} stockMode={1} autoMode={2} frame={3} watchMode={4} "
+                + "beforePitchDeg={5} beforeHdgDeg={6} afterPitchDeg={7} afterHdgDeg={8} distM={9} "
+                + "horizonPitchDeg={10} horizonHdgDeg={11} applied={12}",
+                at, stockMode, autoMode, FrameToken(frame), watchMode,
+                (beforePitchRad * r2d).ToString("F1", ic), (beforeHdgRad * r2d).ToString("F1", ic),
+                (afterPitchRad * r2d).ToString("F1", ic), (afterHdgRad * r2d).ToString("F1", ic),
+                distance.ToString("F1", ic), horizonPitchDeg.ToString("F1", ic), horizonHdgDeg.ToString("F1", ic),
+                applied ? "True" : "False");
+        }
+
+        /// <summary>
+        /// The measured check a few frames after a carry: <c>far watch camera carry check:
+        /// at=&lt;a&gt; frames=&lt;n&gt; horizonPitchDeg=&lt;p&gt; horizonHdgDeg=&lt;h&gt; distM=&lt;d&gt;
+        /// deltaDeg=&lt;x&gt;</c>, delta being the angle between the carried horizon-relative view
+        /// and the one the camera shows.
+        /// </summary>
+        internal static string FormatCheckLine(string at, int frames, float horizonPitchDeg, float horizonHdgDeg,
+            float distance, float deltaDeg)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return string.Format(ic,
+                "far watch camera carry check: at={0} frames={1} horizonPitchDeg={2} horizonHdgDeg={3} distM={4} deltaDeg={5}",
+                at, frames.ToString(ic), horizonPitchDeg.ToString("F1", ic), horizonHdgDeg.ToString("F1", ic),
+                distance.ToString("F1", ic), deltaDeg.ToString("F2", ic));
+        }
+
+        /// <summary>
+        /// <paramref name="q"/> (normalized here) applied to <paramref name="v"/>, managed math only,
+        /// kept local so this pure type depends on no controller (the watch camera's quaternion
+        /// helper uses the same formula; a test pins the two equal).
+        /// </summary>
+        internal static Vector3 Rotate(Quaternion q, Vector3 v)
+        {
+            double sq = (double)q.x * q.x + (double)q.y * q.y + (double)q.z * q.z + (double)q.w * q.w;
+            if (!(sq > 1e-12) || double.IsInfinity(sq))
+                return v;
+            double inv = 1.0 / Math.Sqrt(sq);
+            double x = q.x * inv, y = q.y * inv, z = q.z * inv, w = q.w * inv;
+            double dot = x * v.x + y * v.y + z * v.z;
+            double aa = x * x + y * y + z * z;
+            double cx = y * v.z - z * v.y, cy = z * v.x - x * v.z, cz = x * v.y - y * v.x;
+            return new Vector3(
+                (float)(2.0 * dot * x + (w * w - aa) * v.x + 2.0 * w * cx),
+                (float)(2.0 * dot * y + (w * w - aa) * v.y + 2.0 * w * cy),
+                (float)(2.0 * dot * z + (w * w - aa) * v.z + 2.0 * w * cz));
+        }
+
+        private static float Length(Vector3 v)
+        {
+            return (float)Math.Sqrt((double)v.x * v.x + (double)v.y * v.y + (double)v.z * v.z);
+        }
+    }
+}

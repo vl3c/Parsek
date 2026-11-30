@@ -109,7 +109,7 @@ namespace Parsek
         /// <summary>
         /// After the end hold of a mission loop whose next copy is not drawn (the through-line
         /// root not spawned near the camera), in a far watch (ruling 2026-11-28 14:39Z): a copy
-        /// flying within 250 km of the ship on its body hands back to the near watch on it, a
+        /// flying within 150 km of the ship on its body hands back to the near watch on it, a
         /// farther one is followed by the far watch, and with no copy flying the watch hands
         /// back as the near watch does when no copy appears (its 3-frame no-target exit).
         /// </summary>
@@ -163,7 +163,7 @@ namespace Parsek
         /// <summary>
         /// W during a far watch on a self-overlapping mission (item 30, owner ruling 2026-11-28):
         /// a copy of the same mission newer than the watched one is next, at any distance. The
-        /// far follow then hands back to the near watch when that copy is within 250 km of the ship.
+        /// far follow then hands back to the near watch when that copy is within 150 km of the ship.
         /// </summary>
         internal static bool IsNewerMissionCopyForW(bool farWatchFollowing, bool newestResolved,
             long newestCycle, long watchedCycle)

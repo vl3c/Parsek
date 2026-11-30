@@ -22,7 +22,7 @@ id = "FW-10-far-watch-window-buttons-autosave"
 #              (the physicsHold defect another branch fixes, seen on FW-7); this lane does
 #              not warp during a watch, but the 10 s leg keeps it off that path.
 #   ~21995+    three starts, one per window button, each stopped at once. The coast member
-#              stays past 300 km and past the 250 km hand-back for all of them (it is still
+#              stays past 200 km and past the 150 km hand-back for all of them (it is still
 #              about 1,000 km out at 22100 by W1's points, and its approach starts only on
 #              the descent member after 22403.1).
 #
