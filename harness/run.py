@@ -48,6 +48,7 @@ for _p in (LIB_DIR, PROVISION_DIR):
         sys.path.insert(0, _p)
 
 import ghostlife  # noqa: E402  (the pure sibling behind the ghostLifecycle row)
+import careercmp  # noqa: E402  (the pure career comparer behind the careerCompare row)
 import hlib  # noqa: E402
 import ledgerverify  # noqa: E402  (the ledger-oracle verifier's decision core, shared with mutledger)
 import partparity  # noqa: E402  (the part ghost parity pure sibling behind the partParity row)
@@ -3319,6 +3320,32 @@ def read_save_structure(save_dir: str) -> Optional["saveparse.ParsekSaveSnapshot
     return saveparse.with_rewind_point_files(snapshot, names)
 
 
+def read_career_compare_inputs(save_dir: str, expectations: Dict
+                               ) -> List["careercmp.PairInput"]:
+    """Read every save file the ``[expectations.careerCompare]`` pairs name from
+    the produced save folder. Thin I/O only; a missing or unreadable file reaches
+    the evaluator as ``None`` (a defined problem), never as an empty text."""
+    def read(name: str) -> Optional[str]:
+        path = os.path.join(save_dir, name)
+        if not os.path.isfile(path):
+            return None
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                return fh.read()
+        except OSError:
+            return None
+    return [careercmp.PairInput(ref, cand, read(ref), read(cand))
+            for ref, cand in careercmp.declared_pairs(expectations)]
+
+
+def _career_compare_skipped(expectations: Dict, reason: str) -> Dict:
+    """The careerCompare row's shape on every non-evaluating path."""
+    return {"status": "SKIPPED", "reason": reason, "gating": False,
+            "declared": careercmp.declared_career_compare_block(expectations),
+            "pairs": [], "mismatches": [], "knownMismatches": [],
+            "knownButClean": [], "comparedMin": {}}
+
+
 def read_rewind_point_listing(save_dir: str) -> Optional[List[str]]:
     """The rewind point quicksave files beside the save (``Parsek/RewindPoints``),
     for the rewind block's file facets. A missing folder is an empty listing; an
@@ -3851,6 +3878,11 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                        killed_gl_facets.get("spawnLines", "-"),
                        killed_gl_facets.get("destroyLines", "-"),
                        len(killed_gl_facets.get("unbalanced", []) or [])))
+        # The career-compare row reads named saves out of the produced save folder;
+        # a killed attempt may have written none of them, or half of one.
+        detail["careerCompare"] = _career_compare_skipped(
+            expectations, "killed" if careercmp.declared_career_compare_block(expectations)
+            is not None else "no-block-declared")
         # The ledger-oracle verifier is SKIPPED on any KILLED attempt: a torn save is
         # never ground truth (design edge 11), regardless of whether it was declared.
         ledger_active_killed = (expectations.get("ledger") is not None
@@ -4423,6 +4455,42 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
         for s_ in pp_row.sweeps:
             for problem in s_.problems:
                 logger.warn("Verify", "partParity label=%s %s" % (s_.label, problem))
+
+    # 7f. Career-compare verifier (careercmp.py). Active iff the spec declares
+    # [expectations.careerCompare]: the lane saved a REFERENCE save, rewound,
+    # fast-forwarded back to the same UT and saved CANDIDATE saves, all in the
+    # produced save folder; each declared pair is diffed facet by facet. REPORT-ONLY
+    # unless the block arms gating = true (the CAREERCMP_ARMED_SPECS roster in
+    # test_hlib.py). Gated on driver_valid like saveParse: a driver-INVALID run may
+    # never have reached the SaveGame steps, so a missing file there says nothing.
+    if careercmp.declared_career_compare_block(expectations) is None:
+        detail["careerCompare"] = _career_compare_skipped(expectations, "no-block-declared")
+    elif not driver_valid:
+        detail["careerCompare"] = _career_compare_skipped(expectations, "driver-invalid")
+        logger.info("Verify", "verify careerCompare status=SKIPPED reason=driver-invalid")
+    else:
+        cc = careercmp.evaluate_career_compare(
+            expectations, read_career_compare_inputs(save_dir, expectations))
+        if cc.gating:
+            verifiers["career_compare_mismatch"] = (cc.status == careercmp.STATUS_FAIL)
+        detail["careerCompare"] = {
+            "status": cc.status, "reason": "", "gating": cc.gating,
+            "declared": cc.declared, "pairs": cc.pairs,
+            "mismatches": list(cc.mismatches),
+            "knownMismatches": list(cc.known_mismatches),
+            "knownButClean": list(cc.known_but_clean),
+            "comparedMin": dict(cc.compared_min),
+        }
+        logger.info("Verify", "verify careerCompare status=%s gating=%s pairs=%d "
+                              "mismatches=%d known=%d knownButClean=%s compared=%s"
+                    % (cc.status, cc.gating, len(cc.pairs), len(cc.mismatches),
+                       len(cc.known_mismatches), cc.known_but_clean or "-",
+                       cc.compared_min or "-"))
+        if cc.mismatches:
+            logger.warn("Verify", "careerCompare %s %d mismatch(es)%s: %s"
+                        % ("GATING" if cc.gating else "recorded", len(cc.mismatches),
+                           "" if cc.gating else " (report-only, not gating)",
+                           cc.mismatches))
 
     # 8. Ledger oracle (M-B2). Active iff the scenario declares [expectations.ledger]
     # OR [expectations.world]; else SKIPPED(no-ledger-block-declared), the reserved
@@ -7038,6 +7106,15 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                             % (", ".join(gl_declared), gl_assertions))
         else:
             verify_line += ", ghostLifecycle(facets only, no block declared)"
+        # careerCompare (row 7f): only for a lane that declares the block.
+        cc_block = careercmp.declared_career_compare_block(exp)
+        if cc_block is not None:
+            cc_pairs = ", ".join("%s->%s" % p for p in careercmp.declared_pairs(exp))
+            verify_line += (", careerCompare(%s: %s; declared: %s)"
+                            % ("armed -> PARSEK-FAIL(%s) on a mismatch"
+                               % hlib.CAREER_COMPARE_SUBKIND
+                               if careercmp.gating_armed(exp) else "report-only",
+                               cc_pairs or "no pairs", cc_block))
         # partParity (row 7e): only for a lane that sweeps. The three instrument gates
         # (controls, recompute, completeness) always gate; the part verdicts only when
         # armed, so the plan names which.

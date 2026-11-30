@@ -9667,6 +9667,15 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     warnings.extend(ghostlife.ghost_lifecycle_expectation_warnings(
         expectations, steps))
 
+    # Career-compare verifier spec surface: [expectations.careerCompare]
+    # (careercmp.py). A malformed pair, an unknown facet in `known` / `minCompared`
+    # or an unknown tolerance key is a pre-launch rejection; a pair file no
+    # `SaveGame` step names is a warning (a mission may write it).
+    if careercmp.CAREER_COMPARE_BLOCK in expectations:
+        errors.extend(careercmp.validate_career_compare_expectations(
+            expectations.get(careercmp.CAREER_COMPARE_BLOCK)))
+    warnings.extend(careercmp.career_compare_expectation_warnings(expectations, steps))
+
     # Part ghost parity verifier spec surface: [expectations.partParity]
     # (partparity.py, design-part-ghost-parity.md section 10). Only `gating` is a key;
     # a declared block with no PartParitySweep step naming a literal label is refused,
@@ -9922,6 +9931,7 @@ import saveparse  # noqa: E402  (the M-C2/R9 pure sibling; save-parse spec-surfa
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
+import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
 import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reason - the [expectations.recordings.sampling] surface is validated by the module that evaluates it)
 import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
@@ -13064,6 +13074,9 @@ def is_hold_result(result) -> bool:
     """True for a result record an attended ``--hold`` run wrote."""
     return isinstance(result, dict) and result.get(RESULT_MODE_KEY) == RESULT_MODE_HOLD
 
+# The careerCompare row's PARSEK-FAIL subkind (careercmp.py).
+CAREER_COMPARE_SUBKIND = "career-compare"
+
 # The PARSEK-FAIL subkinds classify_verdict can assign (the analyzer PARSEK-FAIL
 # path carries subkind "analyzer"). An expectedFail.subkind, when present, must
 # name one of these so the signature match is against a real failure class (S2).
@@ -13107,6 +13120,13 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # NO committed spec arming it; the PARTPARITY_ARMED_SPECS sweep in test_hlib.py
     # keeps that set deliberate.
     "part-parity",
+    # A GATING-armed [expectations.careerCompare] problem (careercmp.evaluate_career_compare):
+    # a reference / candidate save pair differs on a facet the spec does not list as
+    # known, a declared save file is missing, or a facet compared fewer items than its
+    # `minCompared` floor. Its own class: a red names career state (pools, techs,
+    # milestones, roster, vessels) that a rewind + fast-forward did not reproduce. The
+    # CAREERCMP_ARMED_SPECS roster in test_hlib.py keeps the armed set deliberate.
+    CAREER_COMPARE_SUBKIND,
     # DRIVER-VALIDITY-PASSES-WITH-UNMET-STEPS: the driver stage stayed valid but a
     # driven seam step missed its expect (a post-mission recording verb answered
     # ERROR). The last red before PASS, so a run never reads green over an unmet step.
@@ -14360,7 +14380,7 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
           completeness, the row names one) -> INVALID (no retry)
       log-contract / results / anomaly / unity-exception / expectation /
           save-structure / render-composition / ghost-lifecycle / part-parity /
-          ledger -> PARSEK-FAIL
+          career-compare / ledger -> PARSEK-FAIL
       else -> PASS
     ``retryable`` is a recommendation; ``should_retry`` is the authority
     combining attempt + policy.
@@ -14504,6 +14524,14 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # deliberate). A red names a part whose ghost differs from the real part.
                 base = V(VERDICT_PARSEK_FAIL, PARTPARITY_PARSEK_FAIL_SUBKIND,
                          "gating part-parity verdicts: a part case failed")
+            elif verifiers.get("career_compare_mismatch", False):
+                # Only reachable for a scenario that DECLARED
+                # [expectations.careerCompare] with gating = true (the
+                # CAREERCMP_ARMED_SPECS roster in test_hlib.py). Placed before ledger:
+                # a red names the save pair that differs, which is the more specific
+                # statement when both rows red over the same career.
+                base = V(VERDICT_PARSEK_FAIL, CAREER_COMPARE_SUBKIND,
+                         "gating career-compare: a reference / candidate save pair differs")
             elif verifiers.get("ledger_drift", False):
                 base = V(VERDICT_PARSEK_FAIL, "ledger", "world/ledger oracle drift")
             elif verifiers.get("unmet_step", False):

@@ -24,6 +24,7 @@ import textwrap
 import tomllib
 import unittest
 
+import careercmp
 import ghostlife
 import hlib
 import partparity
@@ -14923,6 +14924,102 @@ class SweepStepVocabularyTests(unittest.TestCase):
         self.assertNotEqual([], hlib._check_param_type("recoverCreditPool", 1, decl))
         # A string param with NO `values` keeps its type-only check.
         self.assertEqual([], hlib._check_param_type("x", "anything", {"type": "string"}))
+
+
+class CareerCompareVerifierWiringTests(unittest.TestCase):
+    """The careerCompare row's hlib-side wiring: spec validation routes through
+    ``hlib.validate_spec``, the gating flag classifies its own PARSEK-FAIL subkind,
+    and arming stays a deliberate, per-scenario act.
+
+    NAMING: not ``*ARMED_ALLOWLIST``, for the reason GhostLifecycleVerifierWiringTests
+    gives (a first-match regex in the missions suite scrapes that name)."""
+
+    # THE ARMED ROSTER. Pre-registered 2026-11-30 for the rewind / fast-forward
+    # career lanes, whose specs land after the row on the same branch; an
+    # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
+    # exists must arm, and a spec arming outside the roster reds.
+    CAREERCMP_ARMED_SPECS = {
+        "RFF-1-c1-one-cycle",
+        "RFF-2-c1-three-cycles",
+    }
+
+    def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
+        armed, existing = [], set()
+        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
+                spec = tomllib.load(fh)
+            sid = name[:-len(".toml")]
+            existing.add(sid)
+            if careercmp.gating_armed(spec.get("expectations") or {}):
+                armed.append(sid)
+        self.assertEqual(sorted(self.CAREERCMP_ARMED_SPECS & existing), armed,
+                         "the set of specs arming careerCompare gating changed; add the "
+                         "spec to CAREERCMP_ARMED_SPECS in the same commit that arms it")
+
+    def test_gating_mismatch_classifies_career_compare_parsek_fail(self):
+        d, v = _clean_pass_facts()
+        v["career_compare_mismatch"] = True
+        verdict = hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once")
+        self.assertEqual(("PARSEK-FAIL", "career-compare"),
+                         (verdict.verdict, verdict.subkind))
+        self.assertIn("career-compare", hlib.PARSEK_FAIL_SUBKINDS)
+        self.assertFalse(hlib.should_retry(verdict, 1, "once"))
+
+    def test_absent_or_false_flag_is_a_pass(self):
+        d, v = _clean_pass_facts()
+        self.assertEqual("PASS", hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").verdict)
+        v["career_compare_mismatch"] = False
+        self.assertEqual("PASS", hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").verdict)
+
+    def test_precedence_after_part_parity_and_before_ledger(self):
+        d, v = _clean_pass_facts()
+        v["part_parity_mismatch"] = True
+        v["career_compare_mismatch"] = True
+        self.assertEqual("part-parity",
+                         hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").subkind)
+        d, v = _clean_pass_facts()
+        v["career_compare_mismatch"] = True
+        v["ledger_drift"] = True
+        self.assertEqual("career-compare",
+                         hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").subkind)
+
+    def test_an_expected_fail_may_name_the_subkind(self):
+        d, v = _clean_pass_facts()
+        v["career_compare_mismatch"] = True
+        verdict = hlib.classify_verdict(d, v, {"bugId": "SOME-BUG", "signature_matched": True},
+                                        1, "once")
+        self.assertEqual("EXPECTED-FAIL", verdict.verdict)
+
+    def _spec_with(self, block, save_names=("rwff1-ref", "rwff1-cycle1")):
+        spec = copy.deepcopy(load_spec("B1-pad-hop.toml"))
+        spec["expectations"][careercmp.CAREER_COMPARE_BLOCK] = block
+        for i, name in enumerate(save_names):
+            spec["driver"]["steps"].insert(
+                1 + i, {"cmd": "SaveGame", "args": {"name": name}, "expect": "OK"})
+        return spec
+
+    def test_a_well_formed_block_validates_without_warnings(self):
+        block = {"gating": True,
+                 "pairs": [{"reference": "rwff1-ref", "candidate": "rwff1-cycle1"}],
+                 "known": [{"facet": "kerbals.careerLog",
+                            "todo": "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET"}],
+                 "minCompared": {"milestones": 10, "vessels": 1},
+                 "tolerances": {"pools.funds": 1.0}}
+        res = hlib.validate_spec(self._spec_with(block), load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual([], [w for w in res.warnings if "careerCompare" in w], res.warnings)
+
+    def test_a_malformed_block_rejects_pre_launch(self):
+        res = hlib.validate_spec(self._spec_with({"pairs": []}), load_registry())
+        self.assertFalse(res.ok)
+        self.assertTrue(any("careerCompare" in e for e in res.errors), res.errors)
+
+    def test_an_unsaved_pair_file_warns(self):
+        block = {"pairs": [{"reference": "rwff1-ref", "candidate": "rwff1-cycle1"}]}
+        res = hlib.validate_spec(self._spec_with(block, save_names=("rwff1-ref",)),
+                                 load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertTrue(any("rwff1-cycle1" in w for w in res.warnings), res.warnings)
 
 
 class GhostLifecycleVerifierWiringTests(unittest.TestCase):

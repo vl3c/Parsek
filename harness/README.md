@@ -69,6 +69,10 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   or a fail the accepted list `partparity/accepted.toml` does not cover
   (writer and checker `tools/part_parity_baseline.py`, see "The part parity
   baseline" below),
+  + `careercmp.py`, the pure career comparer behind the `careerCompare` row
+  (`[expectations.careerCompare]`: a reference save and its rewind /
+  fast-forward candidates, diffed facet by facet; REPORT-ONLY unless armed
+  via `CAREERCMP_ARMED_SPECS`; see "The career-compare row" below),
   `provision/` (`provlib.py` pure, `provision.py`
   shell), `missions/` (M-B1: mission shells + `lib/mlib.py` pure mission
   decisions + `bootstrap_venv.py`), and their `test_*.py`. run.py drives
@@ -2254,6 +2258,57 @@ only when the HOST carries findings the lane neither causes nor observes (the
 census case: someone's long-lived career, whose old recordings a screenshot lane
 has nothing to do with), never to get past a finding the lane produced. Full
 contract: `docs/dev/design-autotest-harness-core.md`, verifier 3.
+
+### The career-compare row (`[expectations.careerCompare]`)
+
+Turns "rewind the career to the start, fast-forward back to the same date,
+compare the saves" into a verdict. The lane saves a REFERENCE save
+(`SaveGame name=<ref>`), rewinds, fast-forwards back to the same UT and saves
+one or more CANDIDATES; every file lands in the produced save folder
+`<instance>/saves/<runSave>/<name>.sfs`. The row (7f, after partParity) reads
+each declared pair there and `lib/careercmp.py` diffs them:
+
+```toml
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "rwff1-ref", candidate = "rwff1-cycle1" } ]
+known = [ { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" } ]
+minCompared = { milestones = 10, vessels = 1 }   # optional, per pair
+tolerances = { "pools.funds" = 1.0 }               # optional overrides
+```
+
+Facets: `pools.funds` / `pools.science` / `pools.reputation` (tolerances 1.0 /
+0.01 / 0.01), `techs` (Available techs and their purchased parts), `facilities`
+(levels), `contracts` (by guid, settled states only: Active, Completed, Failed,
+Cancelled, DeadlineExpired, Declined; Offered and other random offer churn is
+info), `milestones` (the ProgressTracking tree as paths; a missing body node is
+its own line naming the body and its sub-milestone count), `milestones.ut`
+(reached / completed UTs, 1 s), `kerbals` (type, state, trait, experience;
+Applicant and Unowned kerbals are random and only counted), `kerbals.careerLog`
+(CAREER_LOG entries and the CAREER_LOG / FLIGHT_LOG `flight` counters),
+`vessels` (FLIGHTSTATE vessels matched by name and type, duplicates paired by
+best orbit match; sit, crew, part count, then lat / lon / alt on the surface or
+REF / SMA / ECC / INC / LAN / LPE in flight, never MNA / EPH; ghost map vessels
+and SpaceObjects excluded) and `ghostVessels` (the count of ghost map vessels
+saved). The other tolerance keys are `kerbals.experience`, `facilities`,
+`vessels.smaRel`, `vessels.ecc`, `vessels.angleDeg`, `vessels.latLonDeg` and
+`vessels.altM`.
+
+Report lines read `<facet> <key>: ref=<x> cand=<y>`, prefixed with the pair.
+Missing scenario on both sides skips the facet; on one side it is a mismatch.
+A facet listed in `known` is reported and never gates; one that showed no
+mismatch on any pair is reported as `knownButClean` (the bug may be fixed).
+`minCompared` gates when a facet compared fewer items than declared on any
+pair (the comparer looked at nothing). A missing pair file or a parse error
+gates as its own line. Armed, any of these reds `PARSEK-FAIL(career-compare)`;
+unarmed, the row is `REPORT`. Driver-INVALID and killed runs record `SKIPPED`.
+The armed set is the `CAREERCMP_ARMED_SPECS` roster in `lib/test_hlib.py`
+(pre-registered ids with no spec file yet are tolerated). A pair file no
+`SaveGame` step names is a pre-launch warning.
+
+Offline, the same comparer runs over any two save texts:
+`careercmp.format_comparison(careercmp.compare_careers(ref_text, cand_text))`
+returns the per-facet report lines (compared count, mismatches, info).
 
 ### The machine-wide results archive (survives worktree removal)
 
