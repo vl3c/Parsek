@@ -408,6 +408,47 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A Re-Fly session that MERGED had skipped the live predicted-ending conversion for a
+        /// recovery of the launch <paramref name="launchGuid"/> at <paramref name="recoveryUT"/>
+        /// (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY): write one
+        /// <see cref="GameActionType.VesselRecovered"/> row per committed recording of that
+        /// launch whose predicted ending the recovery overrides (the live conversion's own pick,
+        /// <see cref="PredictedEndingRecovery.SelectRecoveryTargets"/>, launch guid only). The
+        /// predicted-crash pass reads that row as the recovery and converts the ending. Only
+        /// ever called on a merge, so a Discard leaves no such row. Deduplicated per recording;
+        /// no recalculation (the row moves no resource).
+        /// </summary>
+        /// <returns>Rows written.</returns>
+        internal static int RecordMergedSessionRecovery(
+            string launchGuid, double recoveryUT, string vesselName, uint vesselPid, string context)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            if (string.IsNullOrEmpty(launchGuid) || double.IsNaN(recoveryUT) || double.IsInfinity(recoveryUT))
+                return 0;
+            Initialize();
+            List<Recording> targets = PredictedEndingRecovery.SelectRecoveryTargets(
+                EffectiveState.ComputeERS(), launchGuid, recoveryUT, null, context);
+            int written = 0;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                var row = BuildVesselRecoveredRow(recoveryUT, targets[i], vesselName, vesselPid);
+                if (DeduplicateAgainstLedger(new List<GameAction> { row }).Count == 0)
+                    continue;
+                row.Sequence = AllocateKscSequence();
+                Ledger.AddAction(row, LedgerRowWriter.StockApplied);
+                written++;
+                ParsekLog.Info(Tag,
+                    $"Merged Re-Fly session recovery recorded: vessel='{vesselName ?? "(null)"}' " +
+                    $"guid={launchGuid} recoveryUT={recoveryUT.ToString("F1", ic)} " +
+                    $"recordingId={targets[i].RecordingId} context={context ?? "(none)"}");
+            }
+            ParsekLog.Verbose(Tag,
+                $"Merged Re-Fly session recovery: guid={launchGuid} recoveryUT={recoveryUT.ToString("F1", ic)} " +
+                $"targets={targets.Count.ToString(ic)} written={written.ToString(ic)} context={context ?? "(none)"}");
+            return written;
+        }
+
+        /// <summary>
         /// The termination twin of <see cref="OnRealVesselRecovered"/>: the player terminated
         /// (Tracking Station Terminate / Delete) a real vessel. When it continues a committed
         /// recording (the same owner picker,

@@ -15,7 +15,8 @@ namespace Parsek
         /// repaired emits its own closing event.
         ///
         /// Engines, RCS, converters and the EVA jetpack / ragdoll are not handled here; the first
-        /// and the last two have their own promotion seeds.
+        /// and the last two have their own promotion seeds, and an RCS or jetpack burst the
+        /// recording left open is closed by <see cref="EmitOpenBurstStops"/>.
         ///
         /// The UT (<see cref="ResolvePromotionStateUT"/>) never moves
         /// <see cref="RecordingOptimizer.FindLastInterestingUT"/> past the activity already
