@@ -904,10 +904,13 @@ class FxGateTests(unittest.TestCase):
                         fails = pp.judge_case(self._measured(key, mid, view)).verdict == pp.VERDICT_FAIL
                         lo, hi = (lo, mid) if fails else (mid, hi)
                     doc = self._measured(key, value, view)
-                    length = next(e for e in doc["fx"]["views"] if e["view"] == view)["real"]["lengthPx"] or 0.0
-                    self.assertAlmostEqual(1.0, pp.fx_severity(key, hi, length)[1], 6)
+                    e = next(e for e in pp.fx_annotate_entries(doc, pp.fx_entries(doc))
+                             if (e["route"], e["view"], e["layer"]) == ("event", view, "flame"))
+                    length = e["real"]["lengthPx"] or 0.0
+                    plume = e.get(pp.FX_ENTRY_PLUME_DIAMETERS)
+                    self.assertAlmostEqual(1.0, pp.fx_severity(key, hi, length, plume)[1], 6)
                     f = pp.fail_reasons(pp.judge_case(doc))[0].fx[1]
-                    self.assertEqual((f.side, f.severity), pp.fx_severity(key, value, length))
+                    self.assertEqual((f.side, f.severity), pp.fx_severity(key, value, length, plume))
 
     def test_only_what_is_judged_is_banded(self):
         def bands(*docs):
