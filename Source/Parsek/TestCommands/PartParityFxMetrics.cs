@@ -253,6 +253,34 @@ namespace Parsek.TestCommands
     }
 
     /// <summary>
+    /// One side's measured emitter rate over the sample frames (<see cref="PartParityJson.FxEmissionKeys"/>).
+    /// A stock <c>KSPParticleEmitter</c> rolls its rate below <c>maxEmission</c>, so
+    /// <c>maxEmission * dt</c> bounds what it emits in a frame; under one it emits on a frame cycle
+    /// and has a phase (todo GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE). A side with no lit stock emitter
+    /// writes zero emitters and null bounds.
+    /// </summary>
+    internal sealed class PartParityFxEmissionStats
+    {
+        /// <summary>The most lit emitters any sample frame held.</summary>
+        internal int Emitters;
+        internal double? MinPerFrame;
+        internal double? MaxPerFrame;
+
+        /// <summary>One sample frame: each lit emitter's <c>maxEmission</c> and the frame time.</summary>
+        internal void AddFrame(IList<int> litMaxEmission, double deltaTime)
+        {
+            if (litMaxEmission == null || double.IsNaN(deltaTime) || double.IsInfinity(deltaTime) || deltaTime <= 0.0) return;
+            if (litMaxEmission.Count > Emitters) Emitters = litMaxEmission.Count;
+            for (int i = 0; i < litMaxEmission.Count; i++)
+            {
+                double perFrame = Math.Max(0, litMaxEmission[i]) * deltaTime;
+                if (!MinPerFrame.HasValue || perFrame < MinPerFrame.Value) MinPerFrame = perFrame;
+                if (!MaxPerFrame.HasValue || perFrame > MaxPerFrame.Value) MaxPerFrame = perFrame;
+            }
+        }
+    }
+
+    /// <summary>
     /// The pure FX measures of the part ghost parity sweep (design-part-ghost-parity.md E.3,
     /// E.4, piece F1b). Every measure is read from the 8-bit FX tile the capture writes and the
     /// view's <see cref="PartParityFxAxis"/>, never from the float accumulators, so the harness
@@ -807,6 +835,17 @@ namespace Parsek.TestCommands
                 { "hueL1", PartParityJson.Num(c.HueL1) },
                 { "brightnessRatio", PartParityJson.Num(c.BrightnessRatio) },
                 { "coreIou", PartParityJson.Num(c.CoreIou) },
+            });
+        }
+
+        internal static string EmissionJson(PartParityFxEmissionStats s)
+        {
+            if (s == null) return "null";
+            return PartParityJson.KeyedBlock(PartParityJson.FxEmissionKeys, new Dictionary<string, string>
+            {
+                { "emitters", PartParityJson.Int(s.Emitters) },
+                { "minPerFrame", PartParityJson.Num(s.MinPerFrame) },
+                { "maxPerFrame", PartParityJson.Num(s.MaxPerFrame) },
             });
         }
 

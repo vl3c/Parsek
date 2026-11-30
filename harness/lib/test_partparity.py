@@ -1413,6 +1413,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
                            ("FxCompareKeys", pp.FX_COMPARE_KEYS),
                            ("FxSplitHalfKeys", pp.FX_SPLIT_HALF_KEYS),
                            ("FxHalfKeys", pp.FX_HALF_KEYS), ("FxParticleKeys", pp.FX_PARTICLE_KEYS),
+                           ("FxEmissionKeys", pp.FX_EMISSION_KEYS),
                            ("FxStructureKeys", pp.FX_STRUCTURE_KEYS),
                            ("FxPlateKeys", pp.FX_PLATE_KEYS), ("FxAtlasKeys", pp.FX_ATLAS_KEYS),
                            ("FxStripKeys", pp.FX_STRIP_KEYS),
@@ -3087,26 +3088,34 @@ def _broken(name):
 
 
 class FxSparseEmitterPhaseTests(unittest.TestCase):
-    """The sparse emitter phase rule (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE): a flame drawn by few
-    particles, the same number on both sides, does not fail on the origin offset and the colour
-    of one frame of particle age; every other difference, and a dense flame, still fails."""
+    """The sparse emitter phase rule (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE): where the capture
+    measured every lit stock emitter of both sides under one particle a frame, a flame does not
+    fail on the origin offset and the colour of one frame of particle age; every other
+    difference, and a flame whose emitters emit every frame, still fails."""
 
-    # The RAPIER in air mode at 30 %: about 66 particles a sample on each side (PP-5
-    # ``2026-11-30_1354``, the one run of five that read fail); at full thrust about 214.
-    SPARSE = {"real": 65.5, "ghost": 66.5, "ghostStart": 66.0}
-    DENSE = {"real": 213.7, "ghost": 217.1, "ghostStart": 215.0}
+    # The RAPIER in air mode at 30 %: four lit emitters, maxEmission 32 at the 0.03 s frame cap.
+    SPARSE = {"real": (4, 0.96), "ghost": (4, 0.96), "ghostStart": (4, 0.96)}
+    # The Swivel at full thrust: about 43 live particles a sample (short-lived), emitted every
+    # frame. Few particles, not a sparse emitter.
+    DENSE = {"real": (1, 3.6), "ghost": (1, 3.6), "ghostStart": (1, 3.6)}
+    FEW_PARTICLES = {"real": 43.0, "ghost": 43.0, "ghostStart": 43.0}
 
-    def _judge(self, counts, flame, start=None):
+    def _judge(self, emission, flame, start=None, particles=None):
         doc, _masks, _tiles = _fx_case(event={"flame": flame}, start=start)
-        doc["fx"]["particles"] = None if counts is None else {
-            side: {"count": n} for side, n in counts.items()}
+        if emission is None:
+            doc["fx"].pop("emission", None)
+        else:
+            doc["fx"]["emission"] = {
+                side: None if v is None else {"emitters": v[0], "minPerFrame": v[1], "maxPerFrame": v[1]}
+                for side, v in emission.items()}
+        doc["fx"]["particles"] = {side: {"count": n} for side, n in (particles or self.FEW_PARTICLES).items()}
         return pp.judge_fx(doc)
 
     def _held(self, j):
         return sorted({f.measure for entry in j.entries for f in entry.findings
                        if f.held_by == pp.FLAG_FX_SPARSE_EMITTER_PHASE})
 
-    def test_a_sparse_flame_one_frame_further_out_warns_and_names_the_rule(self):
+    def test_a_measured_sparse_flame_one_frame_further_out_warns_and_names_the_rule(self):
         j = self._judge(self.SPARSE, (_plume(x0=9), _disc()))
         self.assertEqual(pp.VERDICT_WARN, j.verdict)
         self.assertEqual(["origin"], self._held(j))
@@ -3115,57 +3124,74 @@ class FxSparseEmitterPhaseTests(unittest.TestCase):
         self.assertIn("event:fx-side-a:flame:origin=5.00px", j.reasons)
         self.assertFalse(j.capped)  # a settled difference, not an unsettled one
 
-    def test_a_dense_flame_with_the_same_offset_still_fails(self):
+    def test_a_dense_flame_of_few_particles_with_the_same_offset_still_fails(self):
+        # The Swivel shape: 43 live particles, every emitter over one particle a frame.
         j = self._judge(self.DENSE, (_plume(x0=9), _disc()))
         self.assertEqual(pp.VERDICT_FAIL, j.verdict)
         self.assertEqual([], self._held(j))
         self.assertNotIn(pp.FLAG_FX_SPARSE_EMITTER_PHASE, j.flags)
 
-    def test_a_case_with_no_particle_count_still_fails(self):
+    def test_the_committed_shifted_along_plume_fails_dense_and_sparse(self):
+        for emission in (self.DENSE, self.SPARSE, None):
+            with self.subTest(emission=emission):
+                j = self._judge(emission, _broken("shifted-along")["flame"])
+                self.assertEqual(pp.VERDICT_FAIL, j.verdict)
+                self.assertEqual([], self._held(j))
+
+    def test_a_sidecar_with_no_emission_block_still_fails(self):
         self.assertEqual(pp.VERDICT_FAIL, self._judge(None, (_plume(x0=9), _disc())).verdict)
         self.assertEqual(pp.VERDICT_FAIL, self._judge(
-            {"real": 65.5, "ghost": None, "ghostStart": None}, (_plume(x0=9), _disc())).verdict)
+            {"real": (4, 0.96), "ghost": None, "ghostStart": None}, (_plume(x0=9), _disc())).verdict)
 
     def test_a_ghost_that_emits_a_different_amount_still_fails(self):
-        counts = dict(self.SPARSE, ghost=40.0)
-        self.assertEqual(pp.VERDICT_FAIL, self._judge(counts, (_plume(x0=9), _disc())).verdict)
+        for ghost in ((4, 0.6), (2, 0.96)):
+            with self.subTest(ghost=ghost):
+                emission = dict(self.SPARSE, ghost=ghost)
+                self.assertEqual(pp.VERDICT_FAIL, self._judge(emission, (_plume(x0=9), _disc())).verdict)
 
-    def test_an_offset_further_than_the_phase_reaches_still_fails(self):
+    def test_an_offset_further_than_the_bound_still_fails(self):
         j = self._judge(self.SPARSE, (_plume(x0=14), _disc()))
         self.assertEqual(pp.VERDICT_FAIL, j.verdict)
         self.assertEqual([], self._held(j))
 
     def test_any_other_failing_measure_keeps_every_fail_standing(self):
-        for name in ("shifted", "shifted-across", "short", "wide", "turned"):
+        for name in ("shifted", "shifted-along", "shifted-across", "short", "wide", "turned", "hue"):
             with self.subTest(name=name):
                 j = self._judge(self.SPARSE, _broken(name)["flame"])
                 self.assertEqual(pp.VERDICT_FAIL, j.verdict)
                 self.assertEqual([], self._held(j))
 
-    def test_a_whole_hue_shift_still_fails(self):
-        whole = self._judge(self.SPARSE, _broken("hue")["flame"])
-        self.assertEqual(pp.VERDICT_FAIL, whole.verdict)
-        self.assertEqual([], self._held(whole))
-
-    def test_each_route_reads_its_own_ghost_count(self):
+    def test_each_route_reads_its_own_ghost(self):
         flame = {"flame": (_plume(x0=9), _disc())}
-        counts = dict(self.SPARSE, ghostStart=140.0)
-        j = self._judge(counts, flame["flame"], start=flame)
+        emission = dict(self.SPARSE, ghostStart=(4, 2.4))
+        j = self._judge(emission, flame["flame"], start=flame)
         self.assertEqual(pp.VERDICT_FAIL, j.verdict)
         self.assertEqual({"event": pp.VERDICT_WARN, "start": pp.VERDICT_FAIL}, dict(j.routes))
 
-    def test_the_bounds_of_the_count_rule(self):
+    def test_the_bounds_of_the_measured_rule(self):
         def sparse(real, ghost, family="plume"):
-            doc = {"fx": {"family": family, "particles": {"real": {"count": real},
-                                                          "ghost": {"count": ghost}}}}
+            doc = {"fx": {"family": family, "emission": {
+                side: {"emitters": v[0], "minPerFrame": v[1], "maxPerFrame": v[1]}
+                for side, v in (("real", real), ("ghost", ghost))}}}
             return pp.fx_sparse_emitter_route(doc, pp.ROUTE_EVENT)
-        self.assertTrue(sparse(65.5, 66.5))
-        self.assertTrue(sparse(100.0, 91.0))
-        self.assertFalse(sparse(100.5, 100.0))
-        self.assertFalse(sparse(60.0, 50.0))
-        self.assertFalse(sparse(0.0, 0.0))
-        self.assertFalse(sparse(65.5, 66.5, family="rcs"))
+        self.assertTrue(sparse((4, 0.96), (4, 0.96)))
+        self.assertTrue(sparse((4, 0.96), (4, 0.90)))
+        self.assertFalse(sparse((4, 1.0), (4, 1.0)))
+        self.assertFalse(sparse((4, 0.96), (4, 0.80)))
+        self.assertFalse(sparse((0, 0.0), (0, 0.0)))
+        self.assertFalse(sparse((4, 0.96), (3, 0.96)))
+        self.assertFalse(sparse((4, 0.96), (4, 0.96), family="rcs"))
         self.assertFalse(pp.fx_sparse_emitter_route({"fx": {"family": "plume"}}, pp.ROUTE_EVENT))
+        # A particle count never stands for the rate: few live particles alone is not sparse.
+        self.assertFalse(pp.fx_sparse_emitter_route(
+            {"fx": {"family": "plume", "particles": {"real": {"count": 43.0}, "ghost": {"count": 43.0}}}},
+            pp.ROUTE_EVENT))
+
+    def test_an_old_sidecar_without_the_optional_key_has_no_shape_problem(self):
+        doc, _masks, _tiles = _fx_case()
+        doc["fx"].pop("emission", None)
+        self.assertNotIn("emission", " ".join(pp.fx_block_problems(doc)))
+        self.assertEqual(("emission",), pp.FX_OPTIONAL_KEYS)
 
 
 class FxMeasureTests(unittest.TestCase):

@@ -579,6 +579,7 @@ namespace Parsek.Tests
             Assert.Contains("GhostEngineFxPower.ShouldSeedEmitterPhase(", logic);
             Assert.Contains("r.phaseField.SetValue(r.emitter, GhostEngineFxPower.EmitterStartPhase(ReadUnityRandomValue()));", logic);
             Assert.Contains("\"Engine FX emitter phase seeded: emitters=\"", logic);
+            Assert.Contains("field on the emitter, or the write failed); they start in step", logic);
         }
     }
 }

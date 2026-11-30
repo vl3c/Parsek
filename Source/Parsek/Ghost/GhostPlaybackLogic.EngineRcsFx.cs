@@ -415,7 +415,7 @@ namespace Parsek
             if (unseeded > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", "fx-emitter-phase-unavailable",
                     "Engine FX emitter phase not seeded: emitters=" + unseeded.ToString(CultureInfo.InvariantCulture) +
-                    " (no float '" + GhostEngineFxPower.EmitterPhaseFieldName + "' field); they start in step", 3600.0);
+                    " (no float '" + GhostEngineFxPower.EmitterPhaseFieldName + "' field on the emitter, or the write failed); they start in step", 3600.0);
         }
 
         /// <summary>
