@@ -38,7 +38,7 @@ id = "FW-3-far-watch-refused-in-air"
 # one rule earlier, which is forbidden below so the run says which.
 #
 # NOT COVERED: the design row's snap-back line and screen message (a near watch taken
-# over at 300 km while the ship flies). The ascent ghost is never within 300 km of the
+# over at 200 km while the ship flies). The ascent ghost is never within 200 km of the
 # capsule here, so the seam's direct start is the only road to the safety check.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):

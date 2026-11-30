@@ -22,14 +22,14 @@ id = "FW-14-far-watch-loop-mission-end"
 # follows the pod tip 8da7c2c2 (mission UT [191.04, 2348.55], Destroyed) from the takeover
 # at relaunchUt+212. Computed from its predicted segments: it enters the atmosphere at
 # mission UT 2186.6 (relaunchUt+2153.7) and hits the ground at 2348.55 (relaunchUt+2315.6),
-# about 1,400 km from the pad, so it never comes within 250 km of the ship. The loop runs
+# about 1,400 km from the pad, so it never comes within 150 km of the ship. The loop runs
 # one copy per Kerbin day (21549.4 s: the faithful launch period quantizes the cadence,
 # MissionLoopUnitBuilder step 7c), so no other copy flies while this one ends and the
 # next launch is about 19,200 s after the end.
 #
 # THE OWNER'S RULING (2026-11-28 14:39Z, design 13): the camera stays on the watched ghost
 # for its whole flight; it moves only when that ghost's flight ends and the ghost is gone,
-# and then to the newest copy of the same mission (near watch if that copy is within 250 km
+# and then to the newest copy of the same mission (near watch if that copy is within 150 km
 # of the ship, else the far watch follows it).
 #
 # WHAT THE CODE DOES TODAY (read, not flown; reported, not changed):
@@ -80,7 +80,7 @@ id = "FW-14-far-watch-loop-mission-end"
 #   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2223`, 294 s).
 # =====================================================================================
 tier = "operator"
-description = "Far watch to the end of a looped mission on FW-9's host refly-a-recorded: after the 290 km takeover the drone follows the Kerbal X pod tip through a 100x leg and its descent, stays within 10 km of it, holds at its explosion 1,400 km from the pad, and then, with no copy of the mission flying, the code's no-target exit ends the watch with reason WatchExit and hands back to the Jumping Flea. Flights 2026-11-28_1736 red (the camera died with the hold anchor; fixed) and 2026-11-28_1902 red on the ship settle bounce alone (maxSrfSpeed 0.54; not reproduced in batch 6). LIVE-PROVEN 2026-11-28 (2026-11-28_2223)."
+description = "Far watch to the end of a looped mission on FW-9's host refly-a-recorded: after the 190 km takeover the drone follows the Kerbal X pod tip through a 100x leg and its descent, stays within 10 km of it, holds at its explosion 1,400 km from the pad, and then, with no copy of the mission flying, the code's no-target exit ends the watch with reason WatchExit and hands back to the Jumping Flea. Flights 2026-11-28_1736 red (the camera died with the hold anchor; fixed) and 2026-11-28_1902 red on the ship settle bounce alone (maxSrfSpeed 0.54; not reproduced in batch 6). LIVE-PROVEN 2026-11-28 (2026-11-28_2223)."
 instanceProfile = "stock-minimal"
 tags = ["FW-14", "far-watch", "loop-playback", "watch-mode", "warp", "kerbin", "flown"]
 
@@ -101,9 +101,10 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+180}", maxRate = "10" }, expect = "OK", budget = 300 },
-  # 1x across the 290 km crossing: the takeover happens inside this leg (measured
-  # 2026-11-28 by FW-8 / FW-9 at UT 21793.15, about relaunchUt+212).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing: the takeover happens inside this leg (computed from
+  # the recordings' points at mission UT 197.7, about relaunchUt+165; the 190 km takeover
+  # before V's 2026-11-30 200 km near range was measured at relaunchUt+212).
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The coast at 100x (the ghost far above 120 km), to before the atmosphere entry.

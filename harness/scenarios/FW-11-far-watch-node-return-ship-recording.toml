@@ -15,7 +15,7 @@ id = "FW-11-far-watch-node-return-ship-recording"
 # arrival). The load-time optimizer splits the parent recording at UT 212.2, and the
 # looped transfer ghost is index 1 (MEASURED by V6M: `ghostIndex=1`, a per-run child id,
 # so the lane names the index, never the id). At UT 296620 the ghost is about 70 s inside
-# the Mun SOI, 2,000+ km from the ship: the ship's body, past 300 km, so the start is a
+# the Mun SOI, 2,000+ km from the ship: the ship's body, past 200 km, so the start is a
 # direct far start on the SAME body (it does not touch the other-body start defect another
 # branch fixes, which FW-5 depends on).
 #

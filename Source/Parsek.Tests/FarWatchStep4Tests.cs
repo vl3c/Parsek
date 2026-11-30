@@ -15,13 +15,13 @@ namespace Parsek.Tests
     /// </summary>
     public class FarWatchStep4DecisionTests
     {
-        // catches: a ghost at another body inside 300 km read as a near watch (today's near
+        // catches: a ghost at another body inside 200 km read as a near watch (today's near
         // watch refuses another body, so W would do nothing).
         [Fact]
-        public void NearWatch_IsTheShipsBodyInside300KmOnly()
+        public void NearWatch_IsTheShipsBodyInside200KmOnly()
         {
-            Assert.True(FarWatchDecisions.IsWithinNearWatch(true, 299999.0));
-            Assert.False(FarWatchDecisions.IsWithinNearWatch(true, 300000.0));
+            Assert.True(FarWatchDecisions.IsWithinNearWatch(true, 199999.0));
+            Assert.False(FarWatchDecisions.IsWithinNearWatch(true, 200000.0));
             Assert.False(FarWatchDecisions.IsWithinNearWatch(false, 100.0));
             Assert.False(FarWatchDecisions.IsWithinNearWatch(true, double.NaN));
             Assert.False(FarWatchDecisions.IsWithinNearWatch(true, double.PositiveInfinity));
@@ -39,7 +39,7 @@ namespace Parsek.Tests
         }
 
         // catches: the takeover keeping its step-3 body term (a near-watched ghost that left the
-        // ship's SOI would snap back at 305 km instead of being followed).
+        // ship's SOI would snap back at 205 km instead of being followed).
         [Fact]
         public void Takeover_HasNoBodyTerm()
         {
