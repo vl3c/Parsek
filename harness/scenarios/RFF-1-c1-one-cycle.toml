@@ -42,7 +42,12 @@ id = "RFF-1-c1-one-cycle"
 #   ref      WarpToUT 151140 (Y1 D7 5:59), SaveGame rff1-ref.
 #   press 1  Warp to time Y1 D1 0:00: the career-start reset.
 #   press 2  Warp to time Y1 D7 5:59 = 151140: one forward jump across every committed row.
-#   cycle1   SaveGame rff1-cycle1; Tracking Station and back: the cycle's ghost count.
+#   cycle1   Tracking Station and back (the cycle's ghost count), then SaveGame rff1-cycle1.
+#            The save comes AFTER the visit on purpose: the Space Center defers an orbital
+#            vessel's end spawn to the next flight / Tracking Station scene
+#            (`orbital vessel deferred to flight scene`), so a save made at the Space Center
+#            right after the jump holds those ships as pending spawns, not as vessels. V
+#            visited the Tracking Station before saving too.
 #
 # KNOWN DIVERGENCE: kerbals' career-log flight counters (todo
 # REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, low) - listed under `known`, reported, not gating.
@@ -99,12 +104,12 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rff1-before-forward" },                      expect = "OK" },
   { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff1-forward" },                             expect = "OK", budget = 600 },
-  { cmd = "SaveGame",       args = { name = "rff1-cycle1" },                               expect = "OK", budget = 120 },
   # ---- the cycle's Tracking Station visit ----
   { cmd = "MissionMark",    args = { label = "rff1-before-ts-cycle1" },                    expect = "OK" },
   { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "rff1-in-ts-cycle1" },                        expect = "OK" },
   { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff1-cycle1" },                               expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
 
@@ -125,6 +130,9 @@ pairs = [ { reference = "rff1-ref", candidate = "rff1-cycle1" } ]
 known = [
   { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" },
   { facet = "milestones", key = "RecordsDepth", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
+  # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
+  { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
 ]
 # Floors measured off save 3 (V's own file): it carries the Kerbin and Mun body nodes with
 # their children, 11 techs, 3 vessels. A lower count means the comparer read nothing.
@@ -145,9 +153,10 @@ required = [
   "MISSIONMARK label=rff1-before-forward ut=[\\s\\S]*Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff1-forward ut=1511",
 
   # ---- #2903: the Tracking Station ghost count after the cycle equals the count before ----
-  # The first create summary after each visit starts; the reference count is captured and
-  # matched by back-reference.
-  "MISSIONMARK label=rff1-before-ts-ref ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=([0-9]+) from [\\s\\S]*MISSIONMARK label=rff1-before-ts-cycle1 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=\\1 from ",
+  # The LAST settled lifecycle summary of each visit (the create pass can briefly draw an
+  # ended leg whose real vessel spawns in the same tick, then retire it); the reference
+  # count is captured and matched by back-reference.
+  "MISSIONMARK label=rff1-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff1-in-ts-ref [\\s\\S]*MISSIONMARK label=rff1-before-ts-cycle1 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff1-in-ts-cycle1 ",
   # The past-end ownership rule (#2903) is what kept the ended legs out after the cycle.
   "MISSIONMARK label=rff1-before-ts-cycle1 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=[0-9]+ from [^\\n]*(?:chainContinued=[1-9]|spawnSuperseded=[1-9])",
   # Both visits are the in-session load V's click made, not a save-file load.

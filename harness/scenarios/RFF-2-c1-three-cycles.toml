@@ -7,8 +7,8 @@ id = "RFF-2-c1-three-cycles"
 # RFF-1's cycle, repeated three times without reloading in between, so drift that builds
 # up over cycles shows: each cycle's save is compared against the ONE reference made
 # before the first cycle (a cycle-to-cycle drift reads as a growing mismatch list). The
-# host, the reference, the date (Y1 D7 5:59 = 151140), the Tracking Station check (after
-# the third cycle only) and the known divergence are RFF-1's; read its header for why.
+# host, the reference, the date (Y1 D7 5:59 = 151140), the Tracking Station check (after every
+# cycle, before its save) and the known divergences are RFF-1's; read its header for why.
 #
 # Stage the host first (gitignored, operator-local):
 #
@@ -17,7 +17,7 @@ id = "RFF-2-c1-three-cycles"
 # STATUS: AUTHORED 2026-11-30, NEVER FLOWN.
 # =====================================================================================
 tier = "operator"
-description = "Three rewind / fast-forward cycles in a row on V's career Parsek C1: load save 3, save a reference at Y1 D7 5:59, Warp to time back to the start of the game and forward to the same date, save after each cycle and compare each save with the reference (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after the cycle equals the count before it."
+description = "Three rewind / fast-forward cycles in a row on V's career Parsek C1: load save 3, save a reference at Y1 D7 5:59, Warp to time back to the start of the game and forward to the same date, save after each cycle and compare each save with the reference (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after every cycle equals the count before the first."
 instanceProfile = "c1-career"
 tags = ["RFF-2", "career", "rewind", "career-start", "fast-forward", "timeline", "warp-to-time",
         "milestones", "tracking-station", "ghost-map", "save-compare", "operator-local-fixture",
@@ -62,6 +62,11 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rff2-before-forward1" },                      expect = "OK" },
   { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-forward1" },                             expect = "OK", budget = 600 },
+  # ---- cycle 1's Tracking Station visit, then its save ----
+  { cmd = "MissionMark",    args = { label = "rff2-before-ts-cycle1" },                    expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff2-in-ts-cycle1" },                        expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
   { cmd = "SaveGame",       args = { name = "rff2-cycle1" },                               expect = "OK", budget = 120 },
   # ---- cycle 2, press 1: Warp to time, Y1 D1 0:00 (the career-start reset) ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
@@ -77,6 +82,11 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rff2-before-forward2" },                      expect = "OK" },
   { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-forward2" },                             expect = "OK", budget = 600 },
+  # ---- cycle 2's Tracking Station visit, then its save ----
+  { cmd = "MissionMark",    args = { label = "rff2-before-ts-cycle2" },                    expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff2-in-ts-cycle2" },                        expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
   { cmd = "SaveGame",       args = { name = "rff2-cycle2" },                               expect = "OK", budget = 120 },
   # ---- cycle 3, press 1: Warp to time, Y1 D1 0:00 (the career-start reset) ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
@@ -92,12 +102,12 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rff2-before-forward3" },                      expect = "OK" },
   { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-forward3" },                             expect = "OK", budget = 600 },
-  { cmd = "SaveGame",       args = { name = "rff2-cycle3" },                               expect = "OK", budget = 120 },
-  # ---- the cycle's Tracking Station visit ----
+  # ---- cycle 3's Tracking Station visit, then its save ----
   { cmd = "MissionMark",    args = { label = "rff2-before-ts-cycle3" },                    expect = "OK" },
   { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "rff2-in-ts-cycle3" },                        expect = "OK" },
   { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff2-cycle3" },                               expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
 
@@ -122,6 +132,9 @@ pairs = [
 known = [
   { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" },
   { facet = "milestones", key = "RecordsDepth", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
+  # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
+  { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
 ]
 # Floors measured off save 3 (V's own file): it carries the Kerbin and Mun body nodes with
 # their children, 11 techs, 3 vessels. A lower count means the comparer read nothing.
@@ -146,13 +159,20 @@ required = [
   "MISSIONMARK label=rff2-before-forward3 ut=[\\s\\S]*Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff2-forward3 ut=1511",
 
   # ---- #2903: the Tracking Station ghost count after the cycle equals the count before ----
-  # The first create summary after each visit starts; the reference count is captured and
-  # matched by back-reference.
-  "MISSIONMARK label=rff2-before-ts-ref ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=([0-9]+) from [\\s\\S]*MISSIONMARK label=rff2-before-ts-cycle3 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=\\1 from ",
+  # The LAST settled lifecycle summary of each visit (the create pass can briefly draw an
+  # ended leg whose real vessel spawns in the same tick, then retire it); the reference
+  # count is captured and matched by back-reference.
+  "MISSIONMARK label=rff2-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff2-in-ts-ref [\\s\\S]*MISSIONMARK label=rff2-before-ts-cycle1 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff2-in-ts-cycle1 ",
+  "MISSIONMARK label=rff2-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff2-in-ts-ref [\\s\\S]*MISSIONMARK label=rff2-before-ts-cycle2 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff2-in-ts-cycle2 ",
+  "MISSIONMARK label=rff2-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff2-in-ts-ref [\\s\\S]*MISSIONMARK label=rff2-before-ts-cycle3 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff2-in-ts-cycle3 ",
   # The past-end ownership rule (#2903) is what kept the ended legs out after the cycle.
+  "MISSIONMARK label=rff2-before-ts-cycle1 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=[0-9]+ from [^\\n]*(?:chainContinued=[1-9]|spawnSuperseded=[1-9])",
+  "MISSIONMARK label=rff2-before-ts-cycle2 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=[0-9]+ from [^\\n]*(?:chainContinued=[1-9]|spawnSuperseded=[1-9])",
   "MISSIONMARK label=rff2-before-ts-cycle3 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=[0-9]+ from [^\\n]*(?:chainContinued=[1-9]|spawnSuperseded=[1-9])",
   # Both visits are the in-session load V's click made, not a save-file load.
   "MISSIONMARK label=rff2-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
+  "MISSIONMARK label=rff2-before-ts-cycle1 ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
+  "MISSIONMARK label=rff2-before-ts-cycle2 ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
   "MISSIONMARK label=rff2-before-ts-cycle3 ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
 ]
 forbidden = [
@@ -168,7 +188,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 5200
+budgetSeconds = 6000
 
 [retry]
 policy = "once"
