@@ -953,6 +953,13 @@ namespace Parsek.TestCommands
                 TryCompleteDumpMapGeometry(now);
                 return;
             }
+            // MemoryProbe, in the .MemoryProbe.cs partial: the asset unload settles, then
+            // the reading is taken and logged.
+            if (completionVerb == TestCommandMemoryProbe.Verb)
+            {
+                TryCompleteMemoryProbe(now);
+                return;
+            }
             if (completionVerb == TestCommandMapCamera.Verb)
             {
                 TryCompleteMapCamera(now);
@@ -1844,6 +1851,8 @@ namespace Parsek.TestCommands
         // ParsekTestCommandAddon.TrackingStationRoute.cs.
         void ITestCommandExecutor.GoToTrackingStation(ParsedCommand cmd) => GoToTrackingStationImpl(cmd);
         void ITestCommandExecutor.LeaveTrackingStation(ParsedCommand cmd) => LeaveTrackingStationImpl(cmd);
+        // MemoryProbe: body + two-phase completion in ParsekTestCommandAddon.MemoryProbe.cs.
+        void ITestCommandExecutor.MemoryProbe(ParsedCommand cmd) => MemoryProbeImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -1929,6 +1938,7 @@ namespace Parsek.TestCommands
                 case "FarWatch": exec.FarWatch(cmd); break;
                 case "GoToTrackingStation": exec.GoToTrackingStation(cmd); break;
                 case "LeaveTrackingStation": exec.LeaveTrackingStation(cmd); break;
+                case "MemoryProbe": exec.MemoryProbe(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;

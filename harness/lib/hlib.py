@@ -1007,6 +1007,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     (SpaceTracking.BtnOnClick_LeaveTrackingStation: save persistent, load
     #     SPACECENTER). OK `scene=SPACECENTER introDismissed=`.
     "GoToTrackingStation", "LeaveTrackingStation",
+    # ADDITIVE (68 -> 69 implemented, reserved unchanged at 4), the leak soak's reading:
+    #   MemoryProbe label=<l> [collect=true|false], any scene with a loaded game, TWO-PHASE
+    #     with collect=true (the default: a full GC, Resources.UnloadUnusedAssets and a few
+    #     settle frames first), single-phase with collect=false. Logs ONE line
+    #     `memprobe label=<l> collect=<b> k=v ... elapsed=<s>s` (soakcheck.METRIC_KEYS);
+    #     OK `label=` plus a few key numbers. Non-mutating (NonMutatingVerbs).
+    "MemoryProbe",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1706,6 +1713,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # role.
     "GoToTrackingStation": TAIL_ROLE_WORLD_MUTATING,
     "LeaveTrackingStation": TAIL_ROLE_WORLD_MUTATING,
+    # MemoryProbe reads memory, object counts, store sizes and file sizes and logs one line:
+    # DumpMapGeometry's row (its collection frees only what nothing references).
+    "MemoryProbe": TAIL_ROLE_INERT,
 }
 
 # ---------------------------------------------------------------------------
@@ -1959,6 +1969,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # statement about the scene change, never a kerbal's in-world state.
     "GoToTrackingStation": POST_MISSION_ROLE_RECORDING,
     "LeaveTrackingStation": POST_MISSION_ROLE_RECORDING,
+    # MemoryProbe is `recording` for DumpMapGeometry's reason: its OK is a statement about
+    # instrumentation (a reading was logged), never a kerbal's in-world state.
+    "MemoryProbe": POST_MISSION_ROLE_RECORDING,
 }
 
 
@@ -5496,6 +5509,43 @@ def validate_dump_map_geometry_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently "
                       "ignored" % (index, DUMPMAPGEOMETRY_VERB, CAPTURE_LABEL_KEY,
                                    ", ".join(extra)))
+    return errors
+
+
+# MemoryProbe: mirrored from TestCommands/TestCommandMemoryProbe.cs (MemoryProbeSourceSyncTests).
+# The line it logs and the metric keys it carries live in soakcheck.py, the module that
+# reads them.
+MEMORYPROBE_VERB = "MemoryProbe"
+MEMORYPROBE_COLLECT_KEY = "collect"
+MEMORYPROBE_COLLECT_VALUES: Tuple[str, ...] = ("true", "false")
+MEMORYPROBE_REASONS: Tuple[str, ...] = (
+    "label-arg-missing", "label-arg-invalid", "memoryprobe-collect-invalid",
+)
+MEMORYPROBE_ERROR_REASONS: Tuple[str, ...] = (
+    "memoryprobe-timeout", "memoryprobe-measure-failed",
+)
+
+
+def validate_memory_probe_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape checks for one ``MemoryProbe`` step.
+
+    ``label=`` is REQUIRED, ``DumpGuiTree``'s rule (the C# side delegates to
+    ``CaptureScreenshot``'s predicate): the label is one token of the ``memprobe`` line a
+    soak reads. ``collect=`` is optional and exactly ``true`` / ``false`` (the seam's parse
+    is case-sensitive, and a TOML bool would be sent as ``True``). No other key."""
+    errors = [e.replace("DumpGuiTree", MEMORYPROBE_VERB)
+              for e in validate_dump_gui_tree_step(index, step_args)]
+    if MEMORYPROBE_COLLECT_KEY in step_args \
+            and step_args.get(MEMORYPROBE_COLLECT_KEY) not in MEMORYPROBE_COLLECT_VALUES:
+        errors.append("driver.steps[%d].args.%s: %r must be the STRING 'true' or 'false'; "
+                      "the seam answers REJECTED memoryprobe-collect-invalid"
+                      % (index, MEMORYPROBE_COLLECT_KEY, step_args.get(MEMORYPROBE_COLLECT_KEY)))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CAPTURE_LABEL_KEY, MEMORYPROBE_COLLECT_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored" % (index, MEMORYPROBE_VERB, CAPTURE_LABEL_KEY,
+                                            MEMORYPROBE_COLLECT_KEY, ", ".join(extra)))
     return errors
 
 
@@ -9103,6 +9153,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_dump_gui_tree_step(i, step_args))
         elif cmd == DUMPMAPGEOMETRY_VERB:
             errors.extend(validate_dump_map_geometry_step(i, step_args))
+        elif cmd == MEMORYPROBE_VERB:
+            errors.extend(validate_memory_probe_step(i, step_args))
         elif cmd == MAPCAMERA_VERB:
             errors.extend(validate_map_camera_step(i, step_args))
         elif cmd == PARTPARITY_VERB:
@@ -9731,6 +9783,14 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             expectations.get(careercmp.CAREER_COMPARE_BLOCK)))
     warnings.extend(careercmp.career_compare_expectation_warnings(expectations, steps))
 
+    # Leak-soak verifier spec surface: [expectations.soak] (soakcheck.py). A malformed
+    # block or an unknown metric is a pre-launch rejection; fewer MemoryProbe steps
+    # labelled <probes><n> than minProbes is a warning (a mission may probe).
+    if soakcheck.SOAK_BLOCK in expectations:
+        errors.extend(soakcheck.validate_soak_expectations(
+            expectations.get(soakcheck.SOAK_BLOCK)))
+    warnings.extend(soakcheck.soak_expectation_warnings(expectations, steps))
+
     # Part ghost parity verifier spec surface: [expectations.partParity]
     # (partparity.py, design-part-ghost-parity.md section 10). Only `gating` is a key;
     # a declared block with no PartParitySweep step naming a literal label is refused,
@@ -9987,6 +10047,7 @@ import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.l
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
 import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
+import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
 import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reason - the [expectations.recordings.sampling] surface is validated by the module that evaluates it)
 import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
@@ -13132,6 +13193,9 @@ def is_hold_result(result) -> bool:
 # The careerCompare row's PARSEK-FAIL subkind (careercmp.py).
 CAREER_COMPARE_SUBKIND = "career-compare"
 
+# The soak row's PARSEK-FAIL subkind (soakcheck.py).
+SOAK_GROWTH_SUBKIND = "soak-growth"
+
 # The PARSEK-FAIL subkinds classify_verdict can assign (the analyzer PARSEK-FAIL
 # path carries subkind "analyzer"). An expectedFail.subkind, when present, must
 # name one of these so the signature match is against a real failure class (S2).
@@ -13182,6 +13246,13 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # milestones, roster, vessels) that a rewind + fast-forward did not reproduce. The
     # CAREERCMP_ARMED_SPECS roster in test_hlib.py keeps the armed set deliberate.
     CAREER_COMPARE_SUBKIND,
+    # A GATING-armed [expectations.soak] problem (soakcheck.evaluate_soak): across the
+    # post-warm-up cycle probes a store / object count changed, a memory or save-footprint
+    # metric grew faster than its declared slope, or a probe or metric was missing. Its
+    # own class: a red names a leak that repeating a cycle builds up, which no single
+    # save or log line states. The SOAK_ARMED_SPECS roster in test_hlib.py keeps the armed
+    # set deliberate.
+    SOAK_GROWTH_SUBKIND,
     # DRIVER-VALIDITY-PASSES-WITH-UNMET-STEPS: the driver stage stayed valid but a
     # driven seam step missed its expect (a post-mission recording verb answered
     # ERROR). The last red before PASS, so a run never reads green over an unmet step.
@@ -13895,6 +13966,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # tokens and stay unmapped like theirs. The ERROR terminals (the capture failed, the
     # camera did not settle) are post-act and ride driver-verdict-mismatch.
     "mapcamera-focus-arg-missing": "driver-arg",
+    # MemoryProbe's collect= spelling is the spec's fault (its label tokens are
+    # CaptureScreenshot's and stay unmapped like theirs); its ERROR terminals (the unload
+    # timed out, the read threw) are post-act and ride driver-verdict-mismatch.
+    "memoryprobe-collect-invalid": "driver-arg",
     "mapcamera-unknown-body": "driver-arg",
     "mapcamera-pitch-invalid": "driver-arg",
     "mapcamera-pitch-out-of-range": "driver-arg",
@@ -14600,6 +14675,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # statement when both rows red over the same career.
                 base = V(VERDICT_PARSEK_FAIL, CAREER_COMPARE_SUBKIND,
                          "gating career-compare: a reference / candidate save pair differs")
+            elif verifiers.get("soak_growth", False):
+                # Only reachable for a scenario that DECLARED [expectations.soak] with
+                # gating = true (the SOAK_ARMED_SPECS roster in test_hlib.py). After
+                # career-compare: a pair that differs names the state a cycle lost, the
+                # more specific claim when both red over the same run.
+                base = V(VERDICT_PARSEK_FAIL, SOAK_GROWTH_SUBKIND,
+                         "gating soak: a store, object count or footprint grew across cycles")
             elif verifiers.get("ledger_drift", False):
                 base = V(VERDICT_PARSEK_FAIL, "ledger", "world/ledger oracle drift")
             elif verifiers.get("unmet_step", False):
@@ -14740,6 +14822,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "motion-arg-invalid", "frames-arg-invalid",
     "kind-arg-invalid", "kind-arg-missing", "kscrecover-pid-arg-invalid",
     "kscrecover-pid-arg-missing", "label-arg-invalid", "label-arg-missing",
+    "memoryprobe-collect-invalid",
     "loop-arg-invalid",
     "mapcamera-distance-invalid", "mapcamera-distance-out-of-range",
     "mapcamera-focus-arg-missing", "mapcamera-heading-invalid",

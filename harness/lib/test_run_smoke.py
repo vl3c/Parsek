@@ -1003,6 +1003,56 @@ class FakeKspSmokeTests(unittest.TestCase):
         self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
         self.assertEqual("REPORT", result["verifiers"]["careerCompare"]["status"])
 
+    # ---- soak (row 7g) -----------------------------------------------------
+
+    def _run_soak(self, block, probes=10, growth=0):
+        from unittest import mock
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-soak"
+        steps = spec["driver"]["steps"]
+        for n in range(1, probes + 1):
+            steps.insert(len(steps) - 1, {"cmd": "MemoryProbe",
+                                          "args": {"label": "soak-c%d" % n}, "expect": "OK"})
+        if block is not None:
+            spec["expectations"]["soak"] = copy.deepcopy(block)
+        with mock.patch.dict(os.environ, {"PARSEK_FAKE_MEMPROBE_GROWTH": str(growth)}):
+            rt = FakeRuntime("pass")
+            return run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                                   prior_boot_crashed=False, logger=self.logger)
+
+    SOAK_BLOCK = {"gating": True, "probes": "soak-c", "warmup": 2, "minProbes": 8,
+                  "counts": ["recordings", "vessels"],
+                  "growth": {"gcBytes": 8000000, "saveBytesNet": 65536}}
+
+    def test_soak_no_block_is_skipped(self):
+        result = self._run_soak(None, probes=1)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        sk = result["verifiers"]["soak"]
+        self.assertEqual(("SKIPPED", "no-block-declared"), (sk["status"], sk["reason"]))
+
+    def test_soak_armed_flat_series_passes(self):
+        result = self._run_soak(self.SOAK_BLOCK)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("reason"))
+        sk = result["verifiers"]["soak"]
+        self.assertEqual("PASS", sk["status"], sk["problems"])
+        self.assertEqual(list(range(1, 11)), [p["cycle"] for p in sk["probes"]])
+        self.assertEqual(list(range(3, 11)), sk["judged"])
+        self.assertEqual(0.0, sk["metrics"]["gcBytes"]["slope"])
+
+    def test_soak_armed_memory_leak_reds_soak_growth(self):
+        result = self._run_soak(self.SOAK_BLOCK, growth=20000000)
+        self.assertEqual(hlib.VERDICT_PARSEK_FAIL, result["verdict"])
+        self.assertEqual("soak-growth", result["subkind"])
+        sk = result["verifiers"]["soak"]
+        self.assertTrue(any(p.startswith("growth gcBytes:") for p in sk["problems"]),
+                        sk["problems"])
+
+    def test_soak_unarmed_leak_reports_and_passes(self):
+        block = dict(self.SOAK_BLOCK, gating=False)
+        result = self._run_soak(block, growth=20000000)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        self.assertEqual("REPORT", result["verifiers"]["soak"]["status"])
+
     # catches: FW-16 (2026-11-28_2038), `recordingEndsInBackground` not reaching the
     # validator (REC-003 reds a correct background end), or a spec without it losing REC-003.
     def test_a_background_recording_end_suppresses_only_the_stop_rule(self):
