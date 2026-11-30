@@ -1215,11 +1215,11 @@ namespace Parsek
 
         /// <summary>
         /// The recording of the vessel that now carries <paramref name="pcm"/>, when that vessel
-        /// is a background member of the active tree. Stock flips the type inside
+        /// is a background member of the active tree: the fallback for a type flip with no live
+        /// tag. A map Switch-To onto the stranded pod completes the usual rescue and starts a
+        /// switch segment whose recorder tags it (RSQ-5); a flip inside
         /// <c>KerbalEVA.proceedAndBoard</c>'s <c>onCrewBoardVessel</c> (decompiled: the kerbal is
-        /// already in the target part, the focus has not moved yet), so in the usual rescue (the
-        /// player switches to the stranded pod, the kerbal steps out and boards the recording
-        /// craft) the active vessel is the kerbal, outside the tree, and no recorder is live.
+        /// already in the target part, the focus has not moved yet) can come with no live recorder.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static string ResolveRescueCarrierRecordingIdLive(ProtoCrewMember pcm)
