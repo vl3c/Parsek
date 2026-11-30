@@ -11665,6 +11665,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
             "+ 5 s and EnterWatchMode on the tree OK. Owes a flight and the tier call by "
             "measured p50, not a human call",
+        "RF-22-sealed-slot-refused.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-11-30, NEVER FLOWN "
+            "(todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER): the interaction seal at the "
+            "seam, rp0 slot 0 of bdock-recorded REJECTED, slot 1 still OK. Owes a flight, "
+            "then a fold into RH-1, not a human call",
         "RH-1-live-rp-handle-rewind.toml":
             "operator by the reading-run discipline (V1/V2/V24W precedent); AUTHORED "
             "2026-09-08, NEVER FLOWN, reading pending. Owes a flight, not a human call",

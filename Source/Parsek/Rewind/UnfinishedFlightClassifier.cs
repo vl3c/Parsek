@@ -217,6 +217,26 @@ namespace Parsek
                 return false;
             }
 
+            // Owner ruling 2026-11-30 (design section 1.8): once a later committed mission
+            // docks with, boards, grabs, adopts or otherwise uses this slot's vessel, the
+            // slot is sealed - that mission fixed the vessel's history. Read before the
+            // terminal so Stash (which overrides only the stable-terminal reasons) and the
+            // merge-time classification see it too.
+            SlotInteractionSeal.SealingClaim sealingClaim;
+            if (SlotInteractionSeal.IsSlotSealed(rp, slot, rec, treeContext, out sealingClaim))
+            {
+                reason = sealingClaim.ReasonCode;
+                LogVerdict(false, recId, reason,
+                    WithBranchSide(
+                        $"claimTree={sealingClaim.TreeId ?? "<none>"} route={sealingClaim.RouteId ?? "<none>"} " +
+                        $"kind={sealingClaim.Kind} " +
+                        $"bp={sealingClaim.BranchPointId ?? "<none>"} " +
+                        $"claimUT={sealingClaim.UT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} " +
+                        $"claimant={sealingClaim.ClaimantRecordingId ?? "<none>"}",
+                        branchSide));
+                return false;
+            }
+
             // Walks chain hops, VesselSwitchContinuation branch points, and (owner
             // ruling 2026-09-27) the vessel's own EVA branch points plus a Board
             // that re-merges the same vessel with its own EVA crew. A stock Fly /

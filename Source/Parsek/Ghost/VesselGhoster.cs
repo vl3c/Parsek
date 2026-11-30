@@ -51,13 +51,24 @@ namespace Parsek
         /// <summary>
         /// Snapshot the real vessel, despawn it, create ghost GO.
         /// Returns true on success. On failure, vessel is left untouched.
+        /// <para><paramref name="reFlyVesselPid"/> is the live Re-Fly session's vessel (0 when no
+        /// session is live): it is never despawned (<see cref="ResolveChainGhostExemption"/>).</para>
         /// </summary>
-        internal bool GhostVessel(uint vesselPid)
+        internal bool GhostVessel(uint vesselPid, uint reFlyVesselPid = 0u)
         {
             if (!ShouldAttemptGhosting(vesselPid, true))
             {
                 ParsekLog.Warn(Tag,
                     string.Format(ic, "GhostVessel guard: pid={0} — ShouldAttemptGhosting=false", vesselPid));
+                return false;
+            }
+
+            if (ResolveChainGhostExemption(vesselPid, reFlyVesselPid) != null)
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "GhostVessel refused: pid={0} is the live Re-Fly session's vessel - left live",
+                        vesselPid));
                 return false;
             }
 
@@ -1713,6 +1724,88 @@ namespace Parsek
         internal static bool ShouldAttemptGhosting(uint vesselPid, bool vesselExists)
         {
             return vesselPid != 0 && vesselExists;
+        }
+
+        internal const string ExemptReFlyVessel = "refly-vessel";
+
+        /// <summary>
+        /// Pure: why a chain-claimed vessel must stay live, or null when it may be ghosted.
+        /// Only the vessel of a live Re-Fly session (<paramref name="reFlyVesselPid"/>) is kept:
+        /// ghosting it leaves the re-fly with no vessel under the camera. Any other claimed
+        /// vessel, the active one included (a Tracking Station Fly, an F9), is ghosted as the
+        /// chain rule says, so it cannot be recovered in flight and paid for twice at the chain
+        /// tip (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY). A zero pid matches nothing.
+        /// </summary>
+        internal static string ResolveChainGhostExemption(uint claimPid, uint reFlyVesselPid)
+        {
+            if (claimPid == 0 || reFlyVesselPid == 0)
+                return null;
+            return claimPid == reFlyVesselPid ? ExemptReFlyVessel : null;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="claimPids"/> (the vessels a chain holds back) without the one
+        /// <see cref="ResolveChainGhostExemption"/> keeps live. A backstop that should never
+        /// fire: a slot whose vessel a later committed flight uses is sealed and cannot be
+        /// re-flown (<see cref="SlotInteractionSeal"/>), so a Re-Fly vessel is never claimed.
+        /// It stays so the camera never loses the vessel, and logs one Warn line per kept
+        /// vessel (bounded by the chain's claims; the chain feed runs once per flight load or
+        /// commit) and adds the count to <paramref name="exemptCount"/>. The chain itself stays
+        /// active: only the despawn is withheld.
+        /// </summary>
+        internal static List<uint> RemoveChainGhostExemptions(
+            List<uint> claimPids, uint chainKey, GhostChain chain,
+            uint reFlyVesselPid, ref int exemptCount)
+        {
+            var kept = new List<uint>();
+            if (claimPids == null)
+                return kept;
+            for (int i = 0; i < claimPids.Count; i++)
+            {
+                uint pid = claimPids[i];
+                string reason = ResolveChainGhostExemption(pid, reFlyVesselPid);
+                if (reason == null)
+                {
+                    kept.Add(pid);
+                    continue;
+                }
+                exemptCount++;
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "Chain vessel pid={0} kept live: {1} (chain={2} firstClaimUT={3} spawnUT={4}) " +
+                        "- the vessel a live Re-Fly flies is never ghosted; its slot should have been sealed",
+                        pid, reason, chainKey,
+                        FirstClaimUTFor(chain, pid).ToString("F1", ic),
+                        chain != null ? chain.SpawnUT.ToString("F1", ic) : "NaN"));
+            }
+            return kept;
+        }
+
+        /// <summary>
+        /// Is the claimed vessel <paramref name="pid"/> in the scene? Reads the same test seam as
+        /// <see cref="GhostVessel"/> (<see cref="ResolveClaimedVesselForTesting"/>), so the chain
+        /// feed can be driven headless; the live vessel list otherwise.
+        /// </summary>
+        internal static bool ClaimedVesselInScene(uint pid)
+        {
+            if (ResolveClaimedVesselForTesting != null)
+                return ResolveClaimedVesselForTesting(pid) != null;
+            return FlightRecorder.FindVesselByPid(pid) != null;
+        }
+
+        private static double FirstClaimUTFor(GhostChain chain, uint pid)
+        {
+            if (chain == null)
+                return double.NaN;
+            if (chain.ClaimedVessels != null)
+            {
+                for (int i = 0; i < chain.ClaimedVessels.Count; i++)
+                    if (chain.ClaimedVessels[i].Pid == pid)
+                        return chain.ClaimedVessels[i].FirstClaimUT;
+            }
+            if (chain.Links != null && chain.Links.Count > 0)
+                return chain.Links[0].ut;
+            return double.NaN;
         }
 
         /// <summary>
