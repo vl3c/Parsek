@@ -1344,7 +1344,7 @@ and S0.16 (an F9 inside a switch segment writes nothing) passed attempt 1.
 Left as is: a kerbal's helmet and headlamp have no part event at all, on any path (a recording-format question).
 The mid-burst quickload is QUICKLOAD-LEAVES-A-BURST-OPEN.
 
-## QUICKLOAD-LEAVES-A-BURST-OPEN: a quickload taken in mid-burst leaves a jetpack or RCS start with no stop until the next burst ends [FILED 2026-11-24, split from PART-STATES-LOST-AT-PROMOTION, by code reading; OPEN; visual, low]
+## ~~QUICKLOAD-LEAVES-A-BURST-OPEN~~: a quickload taken in mid-burst leaves a jetpack or RCS start with no stop until the next burst ends [FILED 2026-11-24, split from PART-STATES-LOST-AT-PROMOTION, by code reading; FIXED 2026-11-30, branch `claude/85awjp-quickload-burst` (1.0.4); xUnit `QuickloadOpenBurstTests`; RCS half LIVE-PROVEN 2026-11-30 by lane `QL-17-quickload-mid-rcs-burst` (`2026-11-30_2102` PASS attempt 1, DLL f76974fe8537: `closed=2 ... stopUT=370.03`); visual, low]
 
 An F5 while a kerbal's pack (or an RCS block) is firing saves `EvaJetpackThrustStarted` / `RCSActivated`
 without its stop; after the F9 nothing fires, the resumed recorder's `thrustingJetpackParts` /
@@ -1352,6 +1352,36 @@ without its stop; after the F9 nothing fires, the resumed recorder's `thrustingJ
 burst ends. A separate mechanism from a lost part state: the truth is an interval that ended at the load, so its
 stop belongs at the quicksave UT, not at the recording's last interesting moment, and a burst that is open at
 the end of a committed recording must not be drawn across the gap to a later resume. No flight has shown it.
+
+Fix: the promotion branch of `FlightRecorder.ResetPartEventTrackingState` (every resume, the quickload one
+included) now closes, after the live part states are seeded, each jetpack thrust or RCS module burst whose
+last recorded edge is a start (`RCSThrottle` with power counts) and that the live vessel is not firing
+(`PartStateSeeder.EmitOpenBurstStops`): stamped at the quickload resume UT when that start ran the
+quickload resume prep (trimmed or not: the burst ended at the load either way), else at the recording's own
+end when it lies before now (no plume across the gap of a later resume), never before the burst's own start.
+Engines, lights, robotics and converters stay open: a save carries their state. No format change.
+
+Scope gap: only the resumed ACTIVE recording is reconciled. A background tree member left firing RCS at the
+quicksave (an RCS block under SAS on a vessel the player had switched away from) gets no stop: the
+`BackgroundRecorder` resumes the other members and runs no such reconcile. Low (a background vessel holding
+attitude is rarely mid-burst at the save, and its plume is off-screen).
+
+Lane: `QL-17-quickload-mid-rcs-burst` (nightly, never flown; kRPC mission `ql17_rcs_burst_quicksave` on
+`ast-klaw-lko`) quicksaves mid RCS burst through the seam, flies on, F9s, and pins the seeded `RCSStopped` at
+the resume prep's cutoff and `Open burst reconcile: closed>=1 stillFiring=0`. The jetpack half has no lane:
+QUICKLOAD-BURST-JETPACK-LANE.
+
+## QUICKLOAD-BURST-JETPACK-LANE: no lane quicksaves during a jetpack burst, so the jetpack half of QUICKLOAD-LEAVES-A-BURST-OPEN is proven by xUnit only [FILED 2026-11-30 from QUICKLOAD-LEAVES-A-BURST-OPEN's lane work; test gap, low]
+
+QL-17 proves the RCS half live. A jetpack burst is driven only by the seam verb `EvaMove mode=jetpack`
+(kRPC has no jetpack control), and the seam answers one command at a time, so no `SaveGame` can land while
+an `EvaMove` burst runs. A lane needs a new `EvaMove` option that writes a named quicksave at an offset
+inside the burst (for example `saveAt=<seconds> saveName=<name>`, the applier calling the same
+`GamePersistence.SaveGame` the `SaveGame` verb calls), with pure parse cells and the hlib arg-table sync,
+then a lane on EVA-17's host (`eva2-lko-crewed`): a 2 s burst saved at 1 s, the rest of the burst and a
+board as the abandoned future, StopRecording, `LoadGame quicksave playerLoad=true`, and pins on
+`Seed event: EvaJetpackThrustStopped ... (open burst closed at resume)` and `Open burst reconcile:
+closed=1 stillFiring=0 jetpackParts=1`. Not done with the fix because it adds seam C# for a low visual case.
 
 ## ~~SEAT-REPLAY-KERBAL-VISIBILITY-2026-11-23~~: no lane replays a command seat, so a seated kerbal could be drawn twice or not at all [FILED 2026-11-23 from the test-gap list, batch 4; FLOWN GREEN 2026-11-23 (`2026-11-23_2114`, branch `b4-eva`); DONE]
 
