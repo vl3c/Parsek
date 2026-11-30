@@ -807,3 +807,9 @@ minPeAllowedRef = "process: field-ref cache of stock's private TimeWarp.minPeAll
 name = "Parsek.Patches.FarWatchFencePolicy"
 default = "process"
 reason = "how many career fence targets resolved when Harmony applied the patches, once per process"
+
+[[type]]
+name = "Parsek.MilestoneNodeDetails"
+reason = "the progress-node detail sync of the milestone patch; only the static below is tagged"
+[type.fields]
+refFieldsByType = "process: reflection cache per stock node type"

@@ -68,6 +68,7 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 "MilestoneId", "MilestoneFundsAwarded", "MilestoneRepAwarded", "MilestoneScienceAwarded",
                 "MilestoneRecordThresholds", "MilestoneRecordBand",
+                "MilestoneCompletedAs", "MilestoneVesselName", "MilestoneVesselFlag", "MilestoneCrew",
             },
             [GameActionType.ContractAccept] = new[]
             {
