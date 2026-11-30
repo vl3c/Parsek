@@ -1899,6 +1899,7 @@ namespace Parsek.TestCommands
             };
             GhostCoOrbitalRig.LiveGhost g = BuildRouteGhost(wc, altered, altered ? "render-altered" : "render", out fail);
             if (g == null) return null;
+            PartParitySkinBake skin = null;
             try
             {
                 var shown = new List<Renderer>();
@@ -1911,11 +1912,17 @@ namespace Parsek.TestCommands
                     PartParityCaseCapture.RecordSkinProof(wc, snapPart, g.Build);
                 }
                 PartParityStateDriver.ClassifyReal(wc, new List<Transform> { g.Build.root.transform }, out List<Renderer> realShown, out List<Renderer> realHidden);
+                // Skinned pieces are baked at each pose (H.2): Unity skins once per frame, and
+                // every pose of this loop is photographed inside one frame.
+                skin = new PartParitySkinBake(shown, "ParsekPartParity_" + wc.CaseId);
+                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: motion render skinned pieces {skin.Describe()}{(altered ? " (altered)" : "")}");
+                if (skin.Unbaked > 0 && !wc.Flags.Contains(PartParityMotionRules.FlagSkinUnbaked)) wc.Flags.Add(PartParityMotionRules.FlagSkinUnbaked);
                 var all = new List<Renderer>(realShown);
                 all.AddRange(realHidden);
                 all.AddRange(shown);
                 all.AddRange(hidden);
-                var sides = new List<IList<Renderer>> { shown };
+                all.AddRange(skin.Proxies);
+                var sides = new List<IList<Renderer>> { skin.Shown };
                 List<Transform> ts = ResolveGhostTracks(m, g, pid);
                 Transform space = GhostSpace(g, pid, m.PartSpace);
                 var sameUts = new List<double>();
@@ -1944,6 +1951,7 @@ namespace Parsek.TestCommands
                         if (!ff.Contains(PartParityMotionRules.FlagScoutRenderDisagree)) ff.Add(PartParityMotionRules.FlagScoutRenderDisagree);
                     }
                     if (p.Matched) res.MatchedProgress[p.Frame] = prog; else res.SameProgress[p.Frame] = prog;
+                    skin.Refresh();
                     for (int v = 0; v < wc.Views.Count; v++)
                     {
                         PartParityViewShot shot = ctx.Capture.CaptureSides(part.transform, wc.Shared, wc.OrthoSize, wc.Views[v], all, sides, wc.CullingMask);
@@ -1956,6 +1964,7 @@ namespace Parsek.TestCommands
             }
             finally
             {
+                skin?.Dispose();
                 GhostCoOrbitalRig.DestroyLiveGhost(g);
             }
         }

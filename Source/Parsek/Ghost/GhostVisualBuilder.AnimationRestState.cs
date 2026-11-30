@@ -221,6 +221,10 @@ namespace Parsek
                                 transforms = new List<DeployableTransformState>(),
                                 clipLengthSeconds = ResolveDeployableClipSeconds(partKey),
                             };
+                            // A standalone animate generic records at the END of its clip (the
+                            // poller reads animTime >= 0.99), so the colour switch is placed
+                            // over the clip before the event, as the posed families are.
+                            GhostPlaybackLogic.StampEndMarkedMotion(deployableInfo, 1f, 1f, 1f);
                         }
                         if (deployableInfo.colors == null)
                             deployableInfo.colors = new List<DeployableColorState>();
@@ -333,6 +337,22 @@ namespace Parsek
                 }
             }
             return owned;
+        }
+
+        /// <summary>
+        /// Whether a clip on the part's model moves any transform between its two ends: true or
+        /// false when the clip is found, null when the part has no model or no such clip.
+        /// Shares the rest-state sample (and its cache) the ghost builder reads.
+        /// </summary>
+        internal static bool? ClipMovesTransforms(Part prefab, string animName)
+        {
+            if (prefab == null || string.IsNullOrEmpty(animName)) return null;
+            Transform modelRoot = FindModelRoot(prefab);
+            if (modelRoot == null) return null;
+            string partKey = prefab.partInfo?.name ?? prefab.name;
+            AnimationRestSample sample = GetAnimationRestSample(prefab, modelRoot, partKey, animName, 0f);
+            if (sample == null || !sample.found) return null;
+            return sample.movesTransforms;
         }
 
         private static AnimationRestSample GetAnimationRestSample(
