@@ -17,6 +17,8 @@ Not released yet.
 
 ### Fixed
 
+- **A replayed parachute opens over the seconds the real one took** instead of snapping open at
+  each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
