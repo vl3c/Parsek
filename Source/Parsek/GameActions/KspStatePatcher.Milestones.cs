@@ -201,6 +201,10 @@ namespace Parsek
         /// </summary>
         internal static bool LegacyKindReadArmed;
 
+        /// <summary>Arms <see cref="LegacyKindReadArmed"/> (the Cold ledger load's one call),
+        /// so the static is written only by its own type.</summary>
+        internal static void ArmLegacyKindRead() => LegacyKindReadArmed = true;
+
         /// <summary>
         /// Pure: the walk reads legacy completion kinds only inside the Cold load that armed it,
         /// and only when the loaded save holds no flight Parsek has not committed (an active

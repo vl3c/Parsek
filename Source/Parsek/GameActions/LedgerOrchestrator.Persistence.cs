@@ -818,7 +818,7 @@ namespace Parsek
             SeedKscSequenceCounterFromLoadedLedger(Ledger.Actions);
             // The one walk that may read an older build's milestone completion kinds from the
             // loaded save (todo REPLAY-MANNED-UPGRADE-LOST).
-            KspStatePatcher.LegacyKindReadArmed = true;
+            KspStatePatcher.ArmLegacyKindRead();
             CareerSettingsLock.EnsureAndEnforce(KspStatePatcher.ReadLiveAllowNegativeCurrency(), "ledger-load");
             ParsekLog.Verbose(Tag, $"OnLoad: ledger loaded from {source}");
         }
