@@ -32,6 +32,10 @@ Not released yet.
   the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
+- **A watched ghost keeps coasting on its orbit until a flight you took over later starts,** and
+  a held ghost no longer drifts into the ground. (WATCH-COAST-SWITCH-CHILD)
+- **Flying a vessel again after it coasted unrecorded continues it in a new piece,** so its ghost
+  no longer cuts straight across the coast. (COMMITTED-RESTORE-RESUMES-ACROSS-GAP)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;

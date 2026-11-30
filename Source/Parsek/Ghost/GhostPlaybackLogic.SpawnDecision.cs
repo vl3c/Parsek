@@ -1159,6 +1159,86 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The leaf test of continuation ownership (<see cref="GhostCommNetMath.ContinuationOwnsTerminalSpawn"/>,
+        /// read by the watch's continuation coast and CommNet's gap hold): a recording with no
+        /// child branch point, a breakup-continuous one (<see cref="IsEffectiveLeafForVessel(Recording, RecordingTree)"/>),
+        /// or one whose child branch point is a <see cref="BranchPointType.VesselSwitchContinuation"/>
+        /// whose same-PID children are all the same launch
+        /// (<see cref="VesselLaunchIdentity.RecordingsShareLaunch"/>). A switch continuation is a
+        /// later recording of the same vessel linked into the tree (a Tracking Station Fly or a
+        /// Switch-To onto a vessel left coasting), not a split: the vessel coasts on rails from
+        /// the parent's end until the child starts, exactly as it does for an unlinked later
+        /// recording. Whether there is a gap at all is the takeover's question
+        /// (<see cref="GhostCommNetMath.ResolveContinuationTakeover(double, IList{double}, IList{KeyValuePair{double, double}})"/>:
+        /// a child already running at the end is CarriedAtEnd, so nothing coasts or holds).
+        /// </summary>
+        internal static bool IsContinuationOwnershipLeaf(Recording rec, RecordingTree treeContext = null)
+        {
+            if (rec == null)
+                return false;
+            if (string.IsNullOrEmpty(rec.ChildBranchPointId))
+                return true;
+            string why;
+            if (IsSwitchContinuationParentOfSameLaunch(rec, treeContext, out why))
+            {
+                ParsekLog.VerboseRateLimited("Spawner", "switch-continuation-owner-leaf-" + rec.RecordingId,
+                    string.Format(CultureInfo.InvariantCulture,
+                        "IsContinuationOwnershipLeaf: recording {0} vessel={1} is its vessel's leaf for the " +
+                        "continuation: {2}",
+                        rec.RecordingId, rec.VesselPersistentId, why), 30.0);
+                return true;
+            }
+            return IsEffectiveLeafForVessel(rec, treeContext);
+        }
+
+        /// <summary>
+        /// True when <paramref name="rec"/>'s child branch point is a vessel-switch continuation
+        /// and every child recording of it with the recording's vessel PID is the same launch
+        /// (at least one exists). False for any other branch type, an unresolvable tree or
+        /// branch point, or a same-PID child of another launch.
+        /// </summary>
+        internal static bool IsSwitchContinuationParentOfSameLaunch(Recording rec, RecordingTree treeContext,
+            out string detail)
+        {
+            detail = null;
+            if (rec == null || string.IsNullOrEmpty(rec.ChildBranchPointId))
+                return false;
+            RecordingTree tree;
+            if (!TryResolveTreeContext(rec, treeContext, out tree) || tree.BranchPoints == null)
+                return false;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                var bp = tree.BranchPoints[b];
+                if (bp == null || bp.Id != rec.ChildBranchPointId)
+                    continue;
+                if (bp.Type != BranchPointType.VesselSwitchContinuation || bp.ChildRecordingIds == null)
+                    return false;
+                int sameLaunch = 0;
+                string firstChild = null;
+                for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                {
+                    Recording child;
+                    if (tree.Recordings == null
+                        || !tree.Recordings.TryGetValue(bp.ChildRecordingIds[c], out child) || child == null
+                        || child.VesselPersistentId != rec.VesselPersistentId)
+                        continue;
+                    if (!VesselLaunchIdentity.RecordingsShareLaunch(rec, child))
+                        return false;
+                    sameLaunch++;
+                    if (firstChild == null)
+                        firstChild = child.RecordingId;
+                }
+                if (sameLaunch == 0)
+                    return false;
+                detail = string.Format(CultureInfo.InvariantCulture,
+                    "switch-continuation branch point {0} child={1} sameLaunchChildren={2}",
+                    bp.Id, firstChild, sameLaunch);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// True when <paramref name="rec"/> is the last recording of its vessel even though it
         /// carries <c>ChildBranchPointId</c>: the branch point is in <paramref name="tree"/>, no
         /// child of it shares the recording's vessel PID, and the recording kept recording past
