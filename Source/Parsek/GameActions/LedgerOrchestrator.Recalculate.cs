@@ -893,8 +893,9 @@ namespace Parsek
                     HighLogic.CurrentGame?.CrewRoster, hiresToMake);
             }
 
-            // A rescue the clock reached (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER): a load
-            // back in time left the rescued kerbal Unowned; make him crew, once.
+            // A rescue whose rescue flight the clock has seen end (todo
+            // REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER): a load back in time left the rescued
+            // kerbal Unowned (or off the roster); make him crew where the flight left him, once.
             ApplyReachedCommittedRescues(actions, kerbalsModule);
 
             // A dismissal the clock reached (design section 9.12.1): a load back in time put
@@ -961,8 +962,8 @@ namespace Parsek
 
         /// <summary>
         /// The live half of the reached-rescue pass: plans against the kerbal walk's clock
-        /// (raised to the held-through UT), the dismissal pass's clock, and makes each named
-        /// Unowned kerbal crew.
+        /// (raised to the held-through UT), the dismissal pass's clock, reading each rescue
+        /// flight's end off the effective recordings, and makes each named kerbal crew.
         /// </summary>
         private static void ApplyReachedCommittedRescues(
             IReadOnlyList<GameAction> actions, KerbalsModule kerbals)
@@ -970,20 +971,54 @@ namespace Parsek
             if (!HasRowOfType(actions, GameActionType.KerbalRescue))
                 return;
             double clockUT = kerbals != null ? kerbals.WalkClockUT : double.NaN;
+            var infoById = new Dictionary<string, RescueFlightRecordingInfo>(StringComparer.Ordinal);
+            var ers = EffectiveState.ComputeERS();
+            if (ers != null)
+            {
+                for (int i = 0; i < ers.Count; i++)
+                {
+                    Recording rec = ers[i];
+                    if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                    infoById[rec.RecordingId] = new RescueFlightRecordingInfo(rec.TreeId, rec.EndUT);
+                }
+            }
             string skipReason;
-            List<string> names = PlanReachedCommittedRescues(
-                actions, IsCommittedRowRecording, clockUT, LedgerHeldWindow.HeldThroughUT,
+            List<KerbalsModule.RescueToMake> rescues = PlanReachedCommittedRescues(
+                actions, IsCommittedRowRecording,
+                id =>
+                {
+                    RescueFlightRecordingInfo info;
+                    return id != null && infoById.TryGetValue(id, out info)
+                        ? info : (RescueFlightRecordingInfo?)null;
+                },
+                clockUT, LedgerHeldWindow.HeldThroughUT,
                 RecordingStore.RewindUTAdjustmentPending, out skipReason);
-            if (names == null)
+            if (rescues == null)
             {
                 ParsekLog.VerboseOnChange(Tag, "rescue-pass-skip", skipReason,
                     "Committed rescues not applied this pass: reason=" + skipReason +
                     " walkClockUT=" + clockUT.ToString("R", CultureInfo.InvariantCulture));
                 return;
             }
-            if (names.Count > 0)
+            if (rescues.Count > 0)
                 KerbalsModule.PromoteReachedCommittedRescues(
-                    HighLogic.CurrentGame?.CrewRoster, names, KspStatePatcher.ReadCrewAboardAnyVessel);
+                    HighLogic.CurrentGame?.CrewRoster, rescues, KspStatePatcher.ReadCrewAboardAnyVessel);
+        }
+
+        /// <summary>
+        /// What the reached-rescue pass reads of a recording: its tree and its end. A rescued
+        /// kerbal's rescue flight is the tree of the recording his rescue row is tagged to.
+        /// </summary>
+        internal struct RescueFlightRecordingInfo
+        {
+            public string TreeId;
+            public double EndUT;
+
+            public RescueFlightRecordingInfo(string treeId, double endUT)
+            {
+                TreeId = treeId;
+                EndUT = endUT;
+            }
         }
 
         /// <summary>A row counts as committed when it has no recording (a Space Center row) or
@@ -1020,15 +1055,16 @@ namespace Parsek
         /// Pure: the reached-rescue pass's plan, under the dismissal pass's skips and clock
         /// (<see cref="PlanReachedCommittedDismissals"/>), or null when it must not run.
         /// </summary>
-        internal static List<string> PlanReachedCommittedRescues(
+        internal static List<KerbalsModule.RescueToMake> PlanReachedCommittedRescues(
             IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording,
+            Func<string, RescueFlightRecordingInfo?> recordingInfo,
             double clockUT, double heldThroughUT, bool rewindUtAdjustmentPending, out string skipReason)
         {
             double nowUT;
             if (!TryResolveRosterPassNow(clockUT, heldThroughUT, rewindUtAdjustmentPending,
                     out nowUT, out skipReason))
                 return null;
-            return ResolveCommittedRescuesToMake(actions, isCommittedRecording, nowUT);
+            return ResolveCommittedRescuesToMake(actions, isCommittedRecording, recordingInfo, nowUT);
         }
 
         /// <summary>
@@ -1080,20 +1116,91 @@ namespace Parsek
         /// (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER). Per kerbal name, the latest
         /// committed roster row at or before now (walk order; the rows
         /// <see cref="ResolveCommittedDismissalsToMake"/> reads) decides: a
-        /// <see cref="GameActionType.KerbalRescue"/> names him. A later dismissal hides it: a
-        /// dismissed applicant can expire off the roster and stock can give his name to a new
-        /// Unowned contract kerbal, who must never be made crew; so a rescue and a later
-        /// dismissal both reached by one jump leave him as the load left him. A later hire or
-        /// stand-in of the name hides it too. Committed as in
-        /// <see cref="ResolveCommittedDismissalsToMake"/>. Ordered by kerbal name, without
-        /// repeats.
+        /// <see cref="GameActionType.KerbalRescue"/> names him, once the flight that rescued
+        /// him has ended (<see cref="ResolveRescueFlightEndUT"/> at or before now). Until then
+        /// his fate is sealed on the committed timeline: he stays as the load left him
+        /// (Unowned, or off the roster) and his hold demands no stand-in
+        /// (<see cref="KerbalsModule.IsRescueFlightHold"/>). A later dismissal hides the rescue:
+        /// a dismissed applicant can expire off the roster and stock can give his name to a
+        /// new Unowned contract kerbal, who must never be made crew. A later hire or stand-in
+        /// of the name hides it too. Committed as in
+        /// <see cref="ResolveCommittedDismissalsToMake"/>. A null
+        /// <paramref name="recordingInfo"/> reads every flight as ending at its rescue row.
+        /// Ordered by kerbal name, without repeats.
         /// </summary>
-        internal static List<string> ResolveCommittedRescuesToMake(
-            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording, double nowUT)
+        internal static List<KerbalsModule.RescueToMake> ResolveCommittedRescuesToMake(
+            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording,
+            Func<string, RescueFlightRecordingInfo?> recordingInfo, double nowUT)
         {
-            return NamesWhoseLatestRowIs(
-                CollectLatestReachedRosterRows(actions, isCommittedRecording, nowUT),
-                GameActionType.KerbalRescue);
+            var result = new List<KerbalsModule.RescueToMake>();
+            Dictionary<string, GameAction> latest =
+                CollectLatestReachedRosterRows(actions, isCommittedRecording, nowUT);
+            List<string> names = NamesWhoseLatestRowIs(latest, GameActionType.KerbalRescue);
+            for (int i = 0; i < names.Count; i++)
+            {
+                GameAction row = latest[names[i]];
+                double flightEndUT = ResolveRescueFlightEndUT(actions, row, isCommittedRecording, recordingInfo);
+                if (flightEndUT > nowUT)
+                {
+                    ParsekLog.VerboseRateLimited(Tag, "rescue-flight-not-ended|" + names[i],
+                        $"Committed rescue of '{names[i]}' (row ut=" +
+                        row.UT.ToString("R", CultureInfo.InvariantCulture) +
+                        ") waits for the flight that rescued him to end at ut=" +
+                        flightEndUT.ToString("R", CultureInfo.InvariantCulture) +
+                        " (now=" + nowUT.ToString("R", CultureInfo.InvariantCulture) +
+                        "); he stays held as the load left him");
+                    continue;
+                }
+                result.Add(new KerbalsModule.RescueToMake(names[i], row.KerbalRole));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: when the flight that rescued a kerbal ends, as far as he is concerned: the
+        /// latest end among his rescue row's recording and every committed
+        /// <see cref="GameActionType.KerbalAssignment"/> row naming him whose recording is in
+        /// that recording's tree (the leg that carries him last: recovered, or aboard the
+        /// vessel its tip spawns), and never before the rescue row itself. An ownerless rescue
+        /// (no recording, e.g. a recovery from the Tracking Station), or one whose recording
+        /// <paramref name="recordingInfo"/> does not know, ends at its row.
+        /// </summary>
+        internal static double ResolveRescueFlightEndUT(
+            IReadOnlyList<GameAction> actions, GameAction rescueRow, Func<string, bool> isCommittedRecording,
+            Func<string, RescueFlightRecordingInfo?> recordingInfo)
+        {
+            if (rescueRow == null) return double.NaN;
+            double endUT = rescueRow.UT;
+            if (string.IsNullOrEmpty(rescueRow.RecordingId) || recordingInfo == null)
+                return endUT;
+            RescueFlightRecordingInfo? own = recordingInfo(rescueRow.RecordingId);
+            if (!own.HasValue)
+                return endUT;
+            endUT = LaterFiniteUT(endUT, own.Value.EndUT);
+            string treeId = own.Value.TreeId;
+            if (string.IsNullOrEmpty(treeId) || actions == null)
+                return endUT;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction a = actions[i];
+                if (a == null || a.Type != GameActionType.KerbalAssignment
+                    || !string.Equals(a.KerbalName, rescueRow.KerbalName, StringComparison.Ordinal)
+                    || string.IsNullOrEmpty(a.RecordingId))
+                    continue;
+                if (isCommittedRecording == null || !isCommittedRecording(a.RecordingId))
+                    continue;
+                RescueFlightRecordingInfo? leg = recordingInfo(a.RecordingId);
+                if (!leg.HasValue || !string.Equals(leg.Value.TreeId, treeId, StringComparison.Ordinal))
+                    continue;
+                endUT = LaterFiniteUT(endUT, leg.Value.EndUT);
+            }
+            return endUT;
+        }
+
+        private static double LaterFiniteUT(double a, double b)
+        {
+            if (double.IsNaN(b) || double.IsInfinity(b)) return a;
+            return b > a ? b : a;
         }
 
         /// <summary>

@@ -7,9 +7,10 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER: a load back in time to before a committed
-    /// rescue leaves the rescued kerbal Unowned; when the clock reaches the KerbalRescue row the
-    /// reached-rescue pass makes him crew (the counterpart of the reached-hire promotion), and a
-    /// rescue no recording owns reaches the ledger directly like a hire or a dismissal.
+    /// rescue leaves the rescued kerbal Unowned (or off the roster). His fate is sealed on the
+    /// committed timeline (owner ruling 2026-11-30): he is held with no stand-in until the flight
+    /// that rescued him ends, then the reached-rescue pass makes him crew where it left him (or
+    /// creates him); a rescue no recording owns reaches the ledger directly like a hire.
     /// </summary>
     [Collection("Sequential")]
     public class RescuedKerbalRosterTests : IDisposable
@@ -63,6 +64,21 @@ namespace Parsek.Tests
             return Row(GameActionType.KerbalRescue, ut, name, cseq, recordingId);
         }
 
+        private static string[] Names(List<KerbalsModule.RescueToMake> rescues)
+        {
+            return rescues.Select(r => r.Name).ToArray();
+        }
+
+        private static GameAction Assignment(string recordingId, string name, double ut, long cseq)
+        {
+            return new GameAction
+            {
+                UT = ut, Type = GameActionType.KerbalAssignment, KerbalName = name, KerbalRole = "Pilot",
+                CaptureSequence = cseq, RecordingId = recordingId, KerbalEndStateField = KerbalEndState.Recovered,
+                ActionId = "assign-" + recordingId + "-" + name
+            };
+        }
+
         // ---------------- which rescues the clock reached ----------------
 
         [Fact]
@@ -75,13 +91,54 @@ namespace Parsek.Tests
                 Row(GameActionType.KerbalHire, 10, "Jeb Kerman", 3)
             };
 
-            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, 99));
-            // A row AT now is reached.
+            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, null, 99));
+            // A row AT now is reached (no recording info: the flight ends at its row).
             Assert.Equal(new[] { "Bill Kerman" },
-                LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, 100).ToArray());
-            // Ordered by name; a hire is never a rescue.
-            Assert.Equal(new[] { "Bill Kerman", "Val Kerman" },
-                LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, 600).ToArray());
+                Names(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, null, 100)));
+            // Ordered by name; a hire is never a rescue; the recorded trait rides along.
+            var both = LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, null, 600);
+            Assert.Equal(new[] { "Bill Kerman", "Val Kerman" }, Names(both));
+            Assert.Equal("Pilot", both[0].Trait);
+        }
+
+        [Fact]
+        public void Resolve_WaitsForTheRescueFlightToEnd_NotTheBoardingRow()
+        {
+            // Bill boards the rescue ship at 100 (the stock flip, the row's UT); the rescue
+            // tree carries him on to a recovery at 900 on its last leg. Another mission's later
+            // flight with him does not extend the rescue flight.
+            var info = new Dictionary<string, LedgerOrchestrator.RescueFlightRecordingInfo>
+            {
+                { "rec-ship", new LedgerOrchestrator.RescueFlightRecordingInfo("tree-rescue", 400) },
+                { "rec-capsule", new LedgerOrchestrator.RescueFlightRecordingInfo("tree-rescue", 900) },
+                { "rec-later", new LedgerOrchestrator.RescueFlightRecordingInfo("tree-later", 5000) }
+            };
+            Func<string, LedgerOrchestrator.RescueFlightRecordingInfo?> lookup =
+                id => id != null && info.TryGetValue(id, out var v) ? v : (LedgerOrchestrator.RescueFlightRecordingInfo?)null;
+            var actions = new List<GameAction>
+            {
+                Assignment("rec-ship", "Bill Kerman", 50, 1),
+                Rescue(100, "Bill Kerman", 2, "rec-ship"),
+                Assignment("rec-capsule", "Bill Kerman", 400, 3),
+                Assignment("rec-later", "Bill Kerman", 2000, 4)
+            };
+
+            Assert.Equal(900.0, LedgerOrchestrator.ResolveRescueFlightEndUT(
+                actions, actions[1], _ => true, lookup));
+            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, lookup, 100));
+            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, lookup, 899));
+            Assert.Contains(logLines, l => l.Contains("Committed rescue of 'Bill Kerman'")
+                && l.Contains("waits for the flight that rescued him to end at ut=900"));
+            Assert.Equal(new[] { "Bill Kerman" },
+                Names(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, lookup, 900)));
+
+            // An uncommitted leg does not count; an ownerless or unknown rescue ends at its row.
+            Assert.Equal(400.0, LedgerOrchestrator.ResolveRescueFlightEndUT(
+                actions, actions[1], id => id != "rec-capsule", lookup));
+            Assert.Equal(100.0, LedgerOrchestrator.ResolveRescueFlightEndUT(
+                actions, Rescue(100, "Bill Kerman"), _ => true, lookup));
+            Assert.Equal(100.0, LedgerOrchestrator.ResolveRescueFlightEndUT(
+                actions, Rescue(100, "Bill Kerman", 0, "rec-gone"), _ => true, lookup));
         }
 
         [Fact]
@@ -97,10 +154,10 @@ namespace Parsek.Tests
                     Rescue(100, "Bill Kerman", 1),
                     Row(later, 300, "Bill Kerman", 2)
                 };
-                Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, 400));
+                Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, null, 400));
                 // Between the two rows the rescue still decides.
                 Assert.Equal(new[] { "Bill Kerman" },
-                    LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, 250).ToArray());
+                    Names(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, _ => true, null, 250)));
             }
 
             // The dismissal pass reads the same rows: past the dismissal it names him instead.
@@ -117,10 +174,10 @@ namespace Parsek.Tests
         public void Resolve_IgnoresARescueOfAnUncommittedRecording()
         {
             var actions = new List<GameAction> { Rescue(10, "Bill Kerman", 1, recordingId: "rec-pending") };
-            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, id => id == "rec-other", 50));
-            Assert.Single(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, id => id == "rec-pending", 50));
-            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, null, 50));
-            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(null, _ => true, 50));
+            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, id => id == "rec-other", null, 50));
+            Assert.Single(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, id => id == "rec-pending", null, 50));
+            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(actions, null, null, 50));
+            Assert.Empty(LedgerOrchestrator.ResolveCommittedRescuesToMake(null, _ => true, null, 50));
         }
 
         [Fact]
@@ -130,29 +187,93 @@ namespace Parsek.Tests
             string reason;
 
             Assert.Null(LedgerOrchestrator.PlanReachedCommittedRescues(
-                actions, _ => true, 100, double.NaN, true, out reason));
+                actions, _ => true, null, 100, double.NaN, true, out reason));
             Assert.Equal(LedgerOrchestrator.DismissalSkipRewindPending, reason);
 
             Assert.Null(LedgerOrchestrator.PlanReachedCommittedRescues(
-                actions, _ => true, double.NaN, double.NaN, false, out reason));
+                actions, _ => true, null, double.NaN, double.NaN, false, out reason));
             Assert.Equal(LedgerOrchestrator.DismissalSkipClockNotReady, reason);
 
             Assert.Null(LedgerOrchestrator.PlanReachedCommittedRescues(
-                actions, _ => true, 0.0, double.NaN, false, out reason));
+                actions, _ => true, null, 0.0, double.NaN, false, out reason));
             Assert.Equal(LedgerOrchestrator.DismissalSkipClockNotReady, reason);
 
             // A Rewind-to-Launch lead window: the clock sits behind rows the loaded world holds.
             Assert.Empty(LedgerOrchestrator.PlanReachedCommittedRescues(
-                actions, _ => true, 50, double.NaN, false, out reason));
+                actions, _ => true, null, 50, double.NaN, false, out reason));
             Assert.Null(reason);
-            Assert.Equal(new[] { "Bill Kerman" }, LedgerOrchestrator.PlanReachedCommittedRescues(
-                actions, _ => true, 50, 100, false, out reason).ToArray());
+            Assert.Equal(new[] { "Bill Kerman" }, Names(LedgerOrchestrator.PlanReachedCommittedRescues(
+                actions, _ => true, null, 50, 100, false, out reason)));
+        }
+
+        // ---------------- no stand-in while the rescue flight holds him ----------------
+
+        private static void WalkRows(KerbalsModule module, params GameAction[] rows)
+        {
+            var list = new List<GameAction>(rows);
+            module.PrePass(list);
+            foreach (var a in list) module.ProcessAction(a);
+            module.PostWalk();
+        }
+
+        private static Recording CrewRecording(string id, string treeId, string name, double startUT, double endUT)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddNode("PART").AddValue("crew", name);
+            var rec = new Recording
+            {
+                RecordingId = id, TreeId = treeId, VesselName = id, VesselSnapshot = snapshot,
+                TerminalStateValue = TerminalState.Recovered, ExplicitStartUT = startUT, ExplicitEndUT = endUT,
+                CrewEndStates = new Dictionary<string, KerbalEndState> { { name, KerbalEndState.Recovered } }
+            };
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            return rec;
+        }
+
+        [Fact]
+        public void Walk_TheRescueFlightsHoldDemandsNoStandIn_ALaterMissionsHoldDoes()
+        {
+            CrewRecording("rec-ship", "tree-rescue", "Bill Kerman", 0, 900);
+            var rescueRow = Rescue(100, "Bill Kerman", 2, "rec-ship");
+            var shipRow = Assignment("rec-ship", "Bill Kerman", 0, 1);
+
+            var module = new KerbalsModule();
+            WalkRows(module, shipRow, rescueRow);
+
+            Assert.True(module.Reservations.ContainsKey("Bill Kerman"));
+            Assert.Empty(module.Slots);
+            Assert.Contains(logLines, l => l.Contains("[KerbalsModule]")
+                && l.Contains("Rescued kerbal hold: 'Bill Kerman'") && l.Contains("no slot or stand-in"));
+            Assert.Contains(logLines, l => l.Contains("PostWalk summary:") && l.Contains("rescueHolds=1"));
+
+            // A later mission flying him (another tree) is an ordinary hold with a slot.
+            CrewRecording("rec-later", "tree-later", "Bill Kerman", 2000, 3000);
+            logLines.Clear();
+            var later = new KerbalsModule();
+            WalkRows(later, shipRow, rescueRow, Assignment("rec-later", "Bill Kerman", 2000, 3));
+            Assert.True(later.Slots.ContainsKey("Bill Kerman"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rescued kerbal hold"));
+
+            // Without a rescue row (an ordinary crew member) the same hold gets a slot.
+            var plain = new KerbalsModule();
+            WalkRows(plain, shipRow);
+            Assert.True(plain.Slots.ContainsKey("Bill Kerman"));
+        }
+
+        [Theory]
+        [InlineData("t1", new[] { "t1" }, true)]
+        [InlineData("t1", new[] { "t1", "t2" }, false)]
+        [InlineData("t1", new string[0], false)]
+        [InlineData(null, new[] { "t1" }, false)]
+        public void IsRescueFlightHold_OnlyEveryRowFromTheRescueTree(string rescueTree, string[] rowTrees, bool expected)
+        {
+            Assert.Equal(expected, KerbalsModule.IsRescueFlightHold(rescueTree, new HashSet<string>(rowTrees)));
         }
 
         // ---------------- what the pass does with one kerbal ----------------
 
         [Theory]
-        [InlineData(null, ProtoCrewMember.RosterStatus.Available, false, "Missing")]
+        [InlineData(null, ProtoCrewMember.RosterStatus.Available, false, "CreateMissing")]
         [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Assigned, false, "NotUnowned")]
         [InlineData(ProtoCrewMember.KerbalType.Applicant, ProtoCrewMember.RosterStatus.Available, false, "NotUnowned")]
         [InlineData(ProtoCrewMember.KerbalType.Tourist, ProtoCrewMember.RosterStatus.Assigned, false, "NotUnowned")]
@@ -184,12 +305,17 @@ namespace Parsek.Tests
                 ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.RosterStatus.Assigned, null));
         }
 
+        private static List<KerbalsModule.RescueToMake> Rescues(params string[] names)
+        {
+            return names.Select(n => new KerbalsModule.RescueToMake(n, "Engineer")).ToList();
+        }
+
         [Fact]
-        public void Promote_MakesEachReachedUnownedKerbalCrewOnce_AndFreesOnlyOneAboardNoVessel()
+        public void Promote_MakesEachRescuedKerbalCrewOnce_FreesOnlyOneAboardNoVessel_CreatesAMissingOne()
         {
             var types = new Dictionary<string, ProtoCrewMember.KerbalType>
             {
-                { "Aboard Kerman", ProtoCrewMember.KerbalType.Unowned },   // stranded pod still holds him
+                { "Aboard Kerman", ProtoCrewMember.KerbalType.Unowned },   // aboard the end-spawned vessel
                 { "Free Kerman", ProtoCrewMember.KerbalType.Unowned },     // Assigned, on no vessel
                 { "Idle Kerman", ProtoCrewMember.KerbalType.Unowned },     // Available
                 { "Crew Kerman", ProtoCrewMember.KerbalType.Crew },        // stock already rescued him
@@ -205,6 +331,7 @@ namespace Parsek.Tests
             };
             var aboard = new HashSet<string> { "Aboard Kerman" };
             var promoted = new List<string>();
+            var created = new List<string>();
             Func<string, ProtoCrewMember.KerbalType?> readType =
                 n => types.TryGetValue(n, out var t) ? t : (ProtoCrewMember.KerbalType?)null;
             Func<string, ProtoCrewMember.RosterStatus?> readStatus =
@@ -216,51 +343,64 @@ namespace Parsek.Tests
                 if (makeAvailable) statuses[n] = ProtoCrewMember.RosterStatus.Available;
                 return true;
             };
-            var names = new List<string>
+            Func<string, string, bool> create = (n, trait) =>
             {
-                "Aboard Kerman", "Crew Kerman", "Dead Kerman", "Free Kerman", "Idle Kerman", "Missing Kerman"
+                created.Add(n + ":" + trait);
+                types[n] = ProtoCrewMember.KerbalType.Crew;
+                statuses[n] = ProtoCrewMember.RosterStatus.Available;
+                return true;
             };
+            var rescues = Rescues(
+                "Aboard Kerman", "Crew Kerman", "Dead Kerman", "Free Kerman", "Idle Kerman", "Missing Kerman");
 
             int count = KerbalsModule.PromoteReachedCommittedRescues(
-                names, readType, readStatus, aboard.Contains, promote);
+                rescues, readType, readStatus, aboard.Contains, promote, create);
 
-            Assert.Equal(3, count);
+            Assert.Equal(4, count);
             Assert.Equal(new[] { "Aboard Kerman", "Free Kerman+free", "Idle Kerman" }, promoted.ToArray());
+            Assert.Equal(new[] { "Missing Kerman:Engineer" }, created.ToArray());
             Assert.Equal(ProtoCrewMember.RosterStatus.Assigned, statuses["Aboard Kerman"]);
             Assert.Equal(ProtoCrewMember.KerbalType.Unowned, types["Dead Kerman"]);
             Assert.Contains(logLines, l => l.Contains("[KerbalsModule]")
                 && l.Contains("Committed rescue applied: 'Aboard Kerman' Unowned -> Crew")
+                && l.Contains("end of the flight that rescued him")
                 && l.Contains("aboard a vessel: stays Assigned there"));
             Assert.Contains(logLines, l => l.Contains("Committed rescue applied: 'Free Kerman' Unowned -> Crew")
                 && l.Contains("Assigned -> Available"));
+            Assert.Contains(logLines, l => l.Contains("Committed rescue applied: 'Missing Kerman' created as Crew")
+                && l.Contains("trait=Engineer"));
             Assert.Contains(logLines, l => l.Contains("'Dead Kerman' is Unowned and Dead"));
-            Assert.Contains(logLines, l => l.Contains("'Missing Kerman' is not on the roster"));
             Assert.Contains(logLines, l => l.Contains("[INFO]") && l.Contains(
-                "PromoteReachedCommittedRescues: rows=6 promoted=3 freed=1 notUnowned=1 notAlive=1 missing=1 failed=0"));
+                "PromoteReachedCommittedRescues: rows=6 promoted=3 freed=1 created=1 notUnowned=1 notAlive=1 failed=0"));
 
             // The next pass names them again and changes nothing: each rescue is made once.
             logLines.Clear();
             Assert.Equal(0, KerbalsModule.PromoteReachedCommittedRescues(
-                names, readType, readStatus, aboard.Contains, promote));
+                rescues, readType, readStatus, aboard.Contains, promote, create));
             Assert.Equal(3, promoted.Count);
+            Assert.Single(created);
             Assert.DoesNotContain(logLines, l => l.Contains("Committed rescue applied"));
             Assert.Contains(logLines, l => l.Contains("'Aboard Kerman' already type=Crew; nothing to do"));
+            Assert.Contains(logLines, l => l.Contains("'Missing Kerman' already type=Crew; nothing to do"));
         }
 
         [Fact]
-        public void Promote_AFailedWrite_WarnsAndIsCounted()
+        public void Promote_AFailedWriteOrCreate_WarnsAndIsCounted()
         {
             int count = KerbalsModule.PromoteReachedCommittedRescues(
-                new List<string> { "Bill Kerman" },
-                _ => ProtoCrewMember.KerbalType.Unowned,
+                Rescues("Bill Kerman", "Gone Kerman"),
+                n => n == "Bill Kerman" ? ProtoCrewMember.KerbalType.Unowned : (ProtoCrewMember.KerbalType?)null,
                 _ => ProtoCrewMember.RosterStatus.Available,
                 _ => false,
+                (_, __) => false,
                 (_, __) => false);
 
             Assert.Equal(0, count);
             Assert.Contains(logLines, l => l.Contains("[WARN]")
                 && l.Contains("Committed rescue reached but promoting 'Bill Kerman' failed"));
-            Assert.Contains(logLines, l => l.Contains("promoted=0") && l.Contains("failed=1"));
+            Assert.Contains(logLines, l => l.Contains("[WARN]")
+                && l.Contains("'Gone Kerman' is not on the roster and creating him failed"));
+            Assert.Contains(logLines, l => l.Contains("promoted=0") && l.Contains("created=0") && l.Contains("failed=2"));
         }
 
         // ---------------- a rescue no recording owns ----------------

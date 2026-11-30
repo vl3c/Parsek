@@ -215,6 +215,12 @@ namespace Parsek
             if (TryGetRosterCreatedKerbalName(action, out rosterKerbalName))
             {
                 ledgerCreatedKerbals.Add(rosterKerbalName);
+                // The latest roster-creating row decides whether the name is a rescued
+                // kerbal (stock reuses names: a later hire or stand-in is somebody else).
+                if (action.Type == GameActionType.KerbalRescue)
+                    rescueRecordingByKerbal[rosterKerbalName] = action.RecordingId ?? "";
+                else
+                    rescueRecordingByKerbal.Remove(rosterKerbalName);
                 ParsekLog.Verbose(Tag,
                     $"Roster-created kerbal retained by ledger: '{rosterKerbalName}' type={action.Type}");
                 return;
@@ -431,6 +437,7 @@ namespace Parsek
                 // earliest open-ended co-row start kept
                 if (permanent) existing.IsPermanent = true;
                 if (touristRow) existing.IsTouristPassenger = true;
+                if (!string.IsNullOrEmpty(meta.TreeId)) existing.RowTreeIds.Add(meta.TreeId);
                 if (!double.IsNaN(openEndedStartUT)
                     && (double.IsNaN(existing.OpenEndedCoRowStartUT)
                         || openEndedStartUT < existing.OpenEndedCoRowStartUT))
@@ -459,6 +466,8 @@ namespace Parsek
                     IsTouristPassenger = touristRow,
                     LatestRowStartUT = LaterRowStartUT(double.NaN, meta.StartUT)
                 };
+                if (!string.IsNullOrEmpty(meta.TreeId))
+                    reservations[name].RowTreeIds.Add(meta.TreeId);
                 ParsekLog.Verbose(Tag,
                     $"Reservation: '{name}' endUT={( permanent ? "INDEFINITE" : endUT.ToString("F1") )} " +
                     $"({endState}" +
@@ -804,6 +813,7 @@ namespace Parsek
             int respawnPendingReservations = 0;
             int slotsCreated = 0;
             int touristHolds = 0;
+            int rescueHolds = 0;
             foreach (var kvp in reservations)
             {
                 if (kvp.Value.IsPermanent)
@@ -867,6 +877,23 @@ namespace Parsek
                     continue;
                 }
 
+                // A rescued kerbal held by the flight that rescued him (todo
+                // REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER): his fate is sealed on the
+                // committed timeline, so he is unusable until that flight ends, and nobody
+                // stands in for him (a stand-in would be a free hired kerbal, as for a
+                // tourist). A hold a later flight of another mission adds is an ordinary hold.
+                string rescueTreeId;
+                if (TryGetRescueTreeId(kvp.Key, out rescueTreeId)
+                    && IsRescueFlightHold(rescueTreeId, kvp.Value.RowTreeIds))
+                {
+                    rescueHolds++;
+                    ParsekLog.Verbose(Tag,
+                        $"Rescued kerbal hold: '{kvp.Key}' held until " +
+                        $"{FormatClockUT(kvp.Value.ReservedUntilUT)} by the flight that rescued him " +
+                        $"(tree '{rescueTreeId}') - no slot or stand-in");
+                    continue;
+                }
+
                 // Ensure slot exists
                 KerbalSlot slot;
                 if (!slots.TryGetValue(kvp.Key, out slot))
@@ -913,9 +940,47 @@ namespace Parsek
                 + (touristHolds > 0
                     ? " touristHolds=" + touristHolds.ToString(CultureInfo.InvariantCulture)
                     : "")
+                + (rescueHolds > 0
+                    ? " rescueHolds=" + rescueHolds.ToString(CultureInfo.InvariantCulture)
+                    : "")
                 + (provisional ? " provisional=True" : "")
                 + " walkClockUT=" + FormatClockUT(walkClockUT)
                 + " nextReleaseUT=" + FormatClockUT(nextReservationReleaseUT));
+        }
+
+        /// <summary>
+        /// The tree of the recording behind <paramref name="kerbalName"/>'s rescue row, when
+        /// the walk's latest roster-creating row for that name is a
+        /// <see cref="GameActionType.KerbalRescue"/> tagged to a known recording.
+        /// </summary>
+        private bool TryGetRescueTreeId(string kerbalName, out string treeId)
+        {
+            treeId = null;
+            string recordingId;
+            RecordingMeta meta;
+            if (string.IsNullOrEmpty(kerbalName)
+                || !rescueRecordingByKerbal.TryGetValue(kerbalName, out recordingId)
+                || string.IsNullOrEmpty(recordingId)
+                || !recordingMeta.TryGetValue(recordingId, out meta)
+                || string.IsNullOrEmpty(meta.TreeId))
+                return false;
+            treeId = meta.TreeId;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: a hold whose every row comes from the tree that rescued the kerbal
+        /// (<paramref name="rescueTreeId"/>) is the rescue flight's own hold, which demands no
+        /// stand-in. A hold with no known tree, or with a row from another tree, is not.
+        /// </summary>
+        internal static bool IsRescueFlightHold(string rescueTreeId, ICollection<string> rowTreeIds)
+        {
+            if (string.IsNullOrEmpty(rescueTreeId) || rowTreeIds == null || rowTreeIds.Count == 0)
+                return false;
+            foreach (string treeId in rowTreeIds)
+                if (!string.Equals(treeId, rescueTreeId, StringComparison.Ordinal))
+                    return false;
+            return true;
         }
 
         /// <summary>

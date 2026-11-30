@@ -110,6 +110,16 @@ namespace Parsek
             return !string.IsNullOrEmpty(kerbalName) && touristPassengers.Contains(kerbalName);
         }
 
+        /// <summary>
+        /// Per kerbal name whose latest roster-creating row (walk order) is a
+        /// <see cref="GameActionType.KerbalRescue"/>: that row's recording id (empty for an
+        /// ownerless rescue). Rebuilt every walk (cleared in <see cref="Reset"/>); read by
+        /// <see cref="PostWalk"/> so the hold of the flight that rescued him demands no
+        /// stand-in.
+        /// </summary>
+        private readonly Dictionary<string, string> rescueRecordingByKerbal =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
         // ── Derived state (recomputed on every recalculation walk) ──
         private Dictionary<string, KerbalReservation> reservations
             = new Dictionary<string, KerbalReservation>();
@@ -435,6 +445,13 @@ namespace Parsek
             /// </summary>
             public bool IsTouristPassenger;
             /// <summary>
+            /// The tree ids of the recordings whose rows are behind this hold (a recording
+            /// with no tree adds nothing). <see cref="PostWalk"/> reads it to tell the hold of
+            /// the flight that rescued the kerbal (<see cref="IsRescueFlightHold"/>) from a
+            /// later flight's.
+            /// </summary>
+            public HashSet<string> RowTreeIds = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>
             /// The latest recording StartUT among the rows behind this hold, or NaN when
             /// none is known. The #615 rescue guard compares it with the rescue's UT: a
             /// row from a recording that started after the rescue is a flight
@@ -575,6 +592,7 @@ namespace Parsek
             dockClaims.Clear();
             rowKerbalsByRecording.Clear();
             touristPassengers.Clear();
+            rescueRecordingByKerbal.Clear();
         }
 
         /// <summary>
@@ -786,6 +804,7 @@ namespace Parsek
             loopingChainIds.Clear();
             careerEntriesByKerbal.Clear();
             touristPassengers.Clear();
+            rescueRecordingByKerbal.Clear();
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;
             nextReservationReleaseUT = double.PositiveInfinity;

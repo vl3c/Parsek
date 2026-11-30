@@ -439,14 +439,32 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// One kerbal the reached-rescue pass makes crew: the rescued kerbal's name and the
+        /// trait his rescue row recorded (null when unknown), which a kerbal created because
+        /// he is missing from the roster gets.
+        /// </summary>
+        internal struct RescueToMake
+        {
+            public string Name;
+            public string Trait;
+
+            public RescueToMake(string name, string trait)
+            {
+                Name = name;
+                Trait = trait;
+            }
+        }
+
         /// <summary>What the reached-rescue pass does with one named kerbal.</summary>
         internal enum RescuePromotion
         {
             /// <summary>No roster entry of that name (the loaded save predates the rescue
-            /// contract's offer, which is when stock creates the stranded kerbal).</summary>
-            Missing,
-            /// <summary>Not an Unowned kerbal: already crew (stock or an earlier pass made
-            /// him), or some other kerbal now carries the name.</summary>
+            /// contract's offer, which is when stock creates the stranded kerbal): created as
+            /// Crew, Available, as the rescue flight left him (owner ruling 2026-11-30).</summary>
+            CreateMissing,
+            /// <summary>Not an Unowned kerbal: already crew (stock, the end spawn or an earlier
+            /// pass made him), or some other kerbal now carries the name.</summary>
             NotUnowned,
             /// <summary>Unowned but Dead or Missing in this world: left alone, so a promotion
             /// never hands stock a kerbal to respawn.</summary>
@@ -469,7 +487,7 @@ namespace Parsek
             ProtoCrewMember.KerbalType? type, ProtoCrewMember.RosterStatus? status, Func<bool> aboardAnyVessel)
         {
             if (!type.HasValue)
-                return RescuePromotion.Missing;
+                return RescuePromotion.CreateMissing;
             if (type.Value != ProtoCrewMember.KerbalType.Unowned)
                 return RescuePromotion.NotUnowned;
             if (status == ProtoCrewMember.RosterStatus.Dead || status == ProtoCrewMember.RosterStatus.Missing)
@@ -483,33 +501,36 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Makes the rescues the clock reached (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER,
+        /// Makes the rescues whose rescue flight the clock has seen end (todo
+        /// REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER,
         /// <see cref="LedgerOrchestrator.ResolveCommittedRescuesToMake"/>): a load back in time
-        /// put the rescued kerbal back among stock's Unowned contract kerbals, and nothing else
-        /// rescues him when the clock reaches his committed KerbalRescue row. Turns him into
-        /// Crew the way stock's <c>RecoverAsset.OnParameterStateChange</c> does (decompiled:
-        /// <c>type = Crew</c> when AcquireCrew or RecoverKerbal completes), with the crew events
-        /// suppressed: the ledger row is the record. The counterpart of
-        /// <see cref="PromoteReachedCommittedHires(IList{string}, Func{string, ProtoCrewMember.KerbalType?}, Func{string, bool})"/>
-        /// (a rescue carries no cost, so it is read off the clock like a dismissal, not off the
-        /// funds patch). Idempotent by state: every later pass names him again and finds him
-        /// Crew. <paramref name="promote"/> takes the name and whether to make him Available.
-        /// Returns the number promoted.
+        /// put the rescued kerbal back among stock's Unowned contract kerbals (or before his
+        /// offer, off the roster), and nothing else rescues him again. Turns him into Crew the
+        /// way stock's <c>RecoverAsset.OnParameterStateChange</c> does (decompiled:
+        /// <c>type = Crew</c>), with the crew events suppressed: the ledger row is the record.
+        /// Where the flight left him decides his status: aboard its end-spawned vessel he stays
+        /// Assigned there; aboard no vessel (a recovered rescue) he is Available; missing from
+        /// the roster he is created Available with the recorded trait
+        /// (<paramref name="create"/>: name, trait). Idempotent by state: every later pass names
+        /// him again and finds him Crew. <paramref name="promote"/> takes the name and whether
+        /// to make him Available. Returns the number promoted or created.
         /// </summary>
         internal static int PromoteReachedCommittedRescues(
-            IList<string> kerbalNames,
+            IList<RescueToMake> rescues,
             Func<string, ProtoCrewMember.KerbalType?> readType,
             Func<string, ProtoCrewMember.RosterStatus?> readStatus,
             Func<string, bool> isAboardAnyVessel,
-            Func<string, bool, bool> promote)
+            Func<string, bool, bool> promote,
+            Func<string, string, bool> create)
         {
-            if (kerbalNames == null || kerbalNames.Count == 0 || readType == null
+            if (rescues == null || rescues.Count == 0 || readType == null
                 || readStatus == null || promote == null)
                 return 0;
-            int promoted = 0, freed = 0, notUnowned = 0, notAlive = 0, missing = 0, failed = 0;
-            for (int i = 0; i < kerbalNames.Count; i++)
+            int promoted = 0, freed = 0, created = 0, notUnowned = 0, notAlive = 0, failed = 0;
+            for (int i = 0; i < rescues.Count; i++)
             {
-                string name = kerbalNames[i];
+                string name = rescues[i].Name;
+                string trait = rescues[i].Trait;
                 if (string.IsNullOrEmpty(name)) continue;
                 ProtoCrewMember.KerbalType? type = readType(name);
                 ProtoCrewMember.RosterStatus? status = readStatus(name);
@@ -519,12 +540,6 @@ namespace Parsek
                 // rate-limited per kerbal.
                 switch (decision)
                 {
-                    case RescuePromotion.Missing:
-                        missing++;
-                        ParsekLog.VerboseRateLimited(Tag, "rescue-missing|" + name,
-                            $"Committed rescue reached but '{name}' is not on the roster; nothing to promote " +
-                            "(the loaded save predates his contract offer)");
-                        continue;
                     case RescuePromotion.NotUnowned:
                         notUnowned++;
                         ParsekLog.VerboseRateLimited(Tag, "rescue-not-unowned|" + name,
@@ -535,6 +550,22 @@ namespace Parsek
                         ParsekLog.InfoRateLimited(Tag, "rescue-not-alive|" + name + "|" + status,
                             $"Committed rescue reached but '{name}' is Unowned and {status.Value} in this world; " +
                             "left alone (a promotion would hand stock a kerbal to respawn)");
+                        continue;
+                    case RescuePromotion.CreateMissing:
+                        if (create != null && create(name, trait))
+                        {
+                            created++;
+                            ParsekLog.Info(Tag,
+                                $"Committed rescue applied: '{name}' created as Crew (trait={trait ?? "(random)"}, " +
+                                "Available) as the clock reached the end of the flight that rescued him " +
+                                "(the loaded save predates his contract offer; no stock event: the ledger row is the record)");
+                        }
+                        else
+                        {
+                            failed++;
+                            ParsekLog.Warn(Tag,
+                                $"Committed rescue reached but '{name}' is not on the roster and creating him failed");
+                        }
                         continue;
                 }
                 bool makeAvailable = decision == RescuePromotion.PromoteFree;
@@ -548,8 +579,8 @@ namespace Parsek
                             ? "aboard no vessel: Assigned -> Available, as stock's ValidateAssignments does at load"
                             : $"status {(status.HasValue ? status.Value.ToString() : "(unknown)")} kept";
                     ParsekLog.Info(Tag,
-                        $"Committed rescue applied: '{name}' Unowned -> Crew as the clock reached its row " +
-                        $"({where}; no stock rescue event: the ledger row is the record)");
+                        $"Committed rescue applied: '{name}' Unowned -> Crew as the clock reached the end of " +
+                        $"the flight that rescued him ({where}; no stock rescue event: the ledger row is the record)");
                 }
                 else
                 {
@@ -558,20 +589,20 @@ namespace Parsek
                 }
             }
             string summary =
-                $"PromoteReachedCommittedRescues: rows={kerbalNames.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"PromoteReachedCommittedRescues: rows={rescues.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"promoted={promoted.ToString(CultureInfo.InvariantCulture)} " +
                 $"freed={freed.ToString(CultureInfo.InvariantCulture)} " +
+                $"created={created.ToString(CultureInfo.InvariantCulture)} " +
                 $"notUnowned={notUnowned.ToString(CultureInfo.InvariantCulture)} " +
                 $"notAlive={notAlive.ToString(CultureInfo.InvariantCulture)} " +
-                $"missing={missing.ToString(CultureInfo.InvariantCulture)} " +
                 $"failed={failed.ToString(CultureInfo.InvariantCulture)}";
             // A pass that changed nothing (every named kerbal already crew) is the standing
             // state of every later recalc: Verbose, rate-limited.
-            if (promoted > 0 || failed > 0)
+            if (promoted > 0 || created > 0 || failed > 0)
                 ParsekLog.Info(Tag, summary);
             else
                 ParsekLog.VerboseRateLimited(Tag, "rescue-pass-settled", summary);
-            return promoted;
+            return promoted + created;
         }
 
         /// <summary>Live wrapper over the pure rescue core, on the game's roster, with the
@@ -580,7 +611,7 @@ namespace Parsek
         /// names aboard every saved and live vessel; it runs at most once per call and only
         /// when an Assigned Unowned kerbal needs it.</summary>
         internal static int PromoteReachedCommittedRescues(
-            KerbalRoster roster, IList<string> kerbalNames, Func<HashSet<string>> readCrewAboard)
+            KerbalRoster roster, IList<RescueToMake> rescues, Func<HashSet<string>> readCrewAboard)
         {
             if (roster == null)
             {
@@ -596,7 +627,7 @@ namespace Parsek
             using (SuppressionGuard.Crew())
             {
                 return PromoteReachedCommittedRescues(
-                    kerbalNames,
+                    rescues,
                     name =>
                     {
                         ProtoCrewMember pcm = find(name);
@@ -632,6 +663,18 @@ namespace Parsek
                         pcm.type = ProtoCrewMember.KerbalType.Crew;
                         if (makeAvailable)
                             pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                        return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    },
+                    (name, trait) =>
+                    {
+                        // As the spawn path creates a missing crew member
+                        // (VesselSpawner.EnsureCrewExistInRoster), with the recorded trait.
+                        ProtoCrewMember pcm = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
+                        if (pcm == null) return false;
+                        pcm.ChangeName(name);
+                        if (!string.IsNullOrEmpty(trait) && !IsTouristRole(trait))
+                            KerbalRoster.SetExperienceTrait(pcm, trait);
+                        pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
                         return pcm.type == ProtoCrewMember.KerbalType.Crew;
                     });
             }

@@ -23,8 +23,8 @@ Not released yet.
 
 ### Fixed
 
-- **A kerbal you rescued joins your crew again when the clock passes the rescue** after a rewind
-  to before it. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
+- **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
+  before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
