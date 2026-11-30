@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
+  the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
