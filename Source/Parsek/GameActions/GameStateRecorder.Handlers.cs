@@ -1270,7 +1270,10 @@ namespace Parsek
             // Route to the testable helper with a live UT from Planetarium. Production
             // is the only call site that touches Unity statics; tests call
             // RegisterPendingMilestoneEvent directly with a literal UT.
-            RegisterPendingMilestoneEvent(milestoneId, Planetarium.GetUniversalTime());
+            double completionUT = Planetarium.GetUniversalTime();
+            RegisterPendingMilestoneEvent(milestoneId, completionUT);
+            // The crew kinds the node holds at its first completion become its kind rows.
+            EmitFirstCompletionKinds(node, milestoneId, completionUT);
         }
 
         /// <summary>
@@ -1282,12 +1285,28 @@ namespace Parsek
         /// from before the call. Each kind it turned on becomes a
         /// <see cref="GameStateEventType.MilestoneKindAdded"/> event, staged like every flight
         /// event (tagged to the live recording, a ledger row only when its tree commits).
+        /// Only a node that was ALREADY complete before the call counts: stock also runs
+        /// <c>CrewSensitiveComplete</c> on nodes it never completes (every body's Return* node on
+        /// a return to Kerbin, a node whose own check then fails), and on such a node the flags
+        /// are invisible (<c>ProgressNode.Save</c> writes the kind keys only for a complete node).
+        /// A node that was not complete makes no event here (todo
+        /// MILESTONE-KIND-ROWS-FROM-INCOMPLETE-NODES): if it completes,
+        /// <see cref="OnProgressComplete"/> records the kinds it holds at that moment through
+        /// <see cref="EmitFirstCompletionKinds"/>, a flag stock set earlier on the incomplete node
+        /// included (stock never clears one, and its Save writes exactly those kinds).
         /// </summary>
         internal static void OnMilestoneKindsChanged(ProgressNode node, bool mannedBefore, bool unmannedBefore,
-            double ut)
+            bool wasComplete, double ut)
         {
             if (node == null)
                 return;
+            if (!wasComplete)
+            {
+                ParsekLog.VerboseRateLimited("GameStateRecorder", "milestone-kind-not-complete",
+                    "MilestoneKindAdded skipped: stock set a crew kind on a node that was not complete " +
+                    "before the call (its kinds are recorded when the node completes)");
+                return;
+            }
             bool mannedAfter = node.IsCompleteManned;
             bool unmannedAfter = node.IsCompleteUnmanned;
             if ((mannedAfter && !mannedBefore) || (unmannedAfter && !unmannedBefore))
@@ -1298,6 +1317,24 @@ namespace Parsek
                 RegisterMilestoneKindChange(milestoneId, mannedBefore, unmannedBefore,
                     mannedAfter, unmannedAfter, ut);
             }
+        }
+
+        /// <summary>
+        /// Called from <see cref="OnProgressComplete"/>: records the crew kinds a node holds at its
+        /// first completion as its kind rows, at the completion UT. Those are exactly the kinds
+        /// stock's <c>ProgressNode.Save</c> writes for it, a flag <c>CrewSensitiveComplete</c> set
+        /// earlier on the still-incomplete node included. Returns the events emitted. Internal
+        /// static for testability.
+        /// </summary>
+        internal static int EmitFirstCompletionKinds(ProgressNode node, string milestoneId, double ut)
+        {
+            if (node == null || string.IsNullOrEmpty(milestoneId))
+                return 0;
+            bool manned = node.IsCompleteManned;
+            bool unmanned = node.IsCompleteUnmanned;
+            if (!manned && !unmanned)
+                return 0;
+            return RegisterMilestoneKindChange(milestoneId, false, false, manned, unmanned, ut);
         }
 
         /// <summary>

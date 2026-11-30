@@ -25,6 +25,8 @@ Not released yet.
 
 - **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
+- **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
+  point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
   XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
