@@ -396,13 +396,50 @@ namespace Parsek
         private static void SetKspEmittersEnabled(List<KspEmitterRef> kspEmitters, bool enabled)
         {
             if (kspEmitters == null) return;
+            int seeded = 0, unseeded = 0;
             for (int i = 0; i < kspEmitters.Count; i++)
             {
                 var r = kspEmitters[i];
                 if (r.emitter == null || r.emitField == null) continue;
+                if (enabled && GhostEngineFxPower.ShouldSeedEmitterPhase(
+                        (bool)r.emitField.GetValue(r.emitter), enabled))
+                {
+                    if (TrySeedEmitterPhase(r)) seeded++;
+                    else unseeded++;
+                }
                 r.emitField.SetValue(r.emitter, enabled);
             }
+            if (seeded > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", "fx-emitter-phase-seeded",
+                    "Engine FX emitter phase seeded: emitters=" + seeded.ToString(CultureInfo.InvariantCulture), 5.0);
+            if (unseeded > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", "fx-emitter-phase-unavailable",
+                    "Engine FX emitter phase not seeded: emitters=" + unseeded.ToString(CultureInfo.InvariantCulture) +
+                    " (no float '" + GhostEngineFxPower.EmitterPhaseFieldName + "' field); they start in step", 3600.0);
         }
+
+        /// <summary>
+        /// Gives a starting emitter its own accumulator phase (stock's emitters of one part are out
+        /// of step; a ghost's would all start empty on one frame). False when the field is missing
+        /// or the write fails: the emitter then starts as before.
+        /// </summary>
+        private static bool TrySeedEmitterPhase(KspEmitterRef r)
+        {
+            if (r.phaseField == null) return false;
+            try
+            {
+                r.phaseField.SetValue(r.emitter, GhostEngineFxPower.EmitterStartPhase(ReadUnityRandomValue()));
+                return true;
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
+        }
+
+        // Unity ECall, kept out of the callers a headless test reaches.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ReadUnityRandomValue() => UnityEngine.Random.value;
 
         #endregion
 

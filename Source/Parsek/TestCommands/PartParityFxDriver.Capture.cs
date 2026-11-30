@@ -782,6 +782,11 @@ namespace Parsek.TestCommands
                         yield return new WaitForEndOfFrame();
                         if (PartParitySweepRunner.CaseVesselLost(wc)) { LoseVessel(wc); yield break; }
                         PartParitySweepRunner.Guard(ctx, wc, "fx-sample", () => SampleFrame(ctx, wc, i));
+                        // The idle frames between rounds (IdleFramesAfterRound): no shot, so a
+                        // view's rounds do not all land on one frame parity.
+                        if ((i + 1) % PartParityFxRules.Views.Length == 0)
+                            for (int idle = PartParityFxRules.IdleFramesAfterRound(i / PartParityFxRules.Views.Length); idle > 0; idle--)
+                                yield return new WaitForEndOfFrame();
                     }
                     PartParitySweepRunner.Guard(ctx, wc, "fx-measure", () => Measure(wc));
                     if (wc.Flags.Contains("exception-fx-sample") || wc.Flags.Contains("exception-fx-measure")

@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
+  keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;

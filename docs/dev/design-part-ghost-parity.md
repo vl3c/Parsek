@@ -2596,6 +2596,14 @@ throttle, as ordinary play does. The independent-throttle cases and their ids do
   renders per sample frame for 3 sides (12 for an rcs case, with `ghost-all`). Per side, view and
   layer the case counts, per pixel, the samples in which it was covered (alpha byte 128 or more;
   for `flame`, the max channel at `FlameValueMin` or more) and sums their colour.
+  One frame is left unsampled after every second round (`PartParityFxRules.IdleFramesAfterRound`,
+  2026-11-30, todo GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE), so the shots of a view fall on both frame
+  parities. A stock `KSPParticleEmitter` under one particle a frame emits on a fixed frame cycle
+  (two particles every second frame at the capture's 0.03 s frame cap); a view shot every fourth
+  frame photographed one phase of it only, and a nozzle one frame out of step read as a flame 35 px
+  further out. The rounds start on frames 0, 4, 9, 13, 18, 22, ...: the frame parities are
+  even over all rounds, over the even rounds and over the odd ones, so both sides of a real-vs-real
+  control see both. The sample count, the views and every measure are unchanged.
   Each sample also reads every side's live particles (`ParticleSystem.GetParticles`): count,
   speed, direction, size and the 95th percentile distance along and across the exhaust axis in
   part space. Odd and even samples are also kept apart (split halves, E.4).
@@ -2817,6 +2825,18 @@ same kind that is real:
   0.02 per nozzle diameter of the route's longest real side-view length (an end-on centroid moving
   with a tilt of about 2.3 deg over half the plume). PP-9 Shrimp read 0.146 at 2.4 diameters (line
   0.148); the shift control reads 0.93 at 2.9 (line 0.158).
+- Sparse emitter phase (`fx_sparse_emitter_route`, `fx_hold_sparse_emitter_phase`, flag
+  `sparse-emitter-phase`; 2026-11-30, todo GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE, owner: "we should
+  also not really fail if the differences are so small"). An emitter under one particle a frame
+  emits on a frame cycle, and which frame each nozzle's newest particle belongs to is chance on both
+  sides: the flame starts up to one frame of particle travel further out and the colour mix follows
+  the particles' age. On a plume route where `fx.particles` holds at most 100 particles a sample on
+  the real side and on the route's ghost, within 10 % of each other, a flame entry whose standing
+  fails are all origin or colour, each no further out than 1.5 fail lines, reads warn, and the case
+  carries the flag. The sidecar records no emission rate, so the particle count stands for it (the
+  RAPIER in air mode at 30 % holds about 66, at full thrust about 214). Any other failing measure in
+  the entry, a larger offset, a ghost that emits a different amount, a case with no count and a dense
+  flame keep every fail: a dense flame emits every frame and has no phase to differ by.
 - Orbit smoke (`fx_orbit_smoke_placement`, `fx_split_half_core_unsettled`). In an orbit case where
   both sides draw smoke in some view of a route, a smoke presence finding is held at warn, and so is
   any finding of a smoke view where one side shows less than the smoke minimum: in vacuum the trail's
