@@ -19,6 +19,8 @@ Not released yet.
 
 ### Fixed
 
+- **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
+  rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
 - **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
   not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
 - **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
