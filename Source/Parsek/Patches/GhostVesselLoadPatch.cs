@@ -28,7 +28,7 @@ namespace Parsek.Patches
         /// (<c>ParsekFlight.IsGhostOnWatchableBody</c>: the ship's body, or any body while a far
         /// watch can run); <paramref name="inRange"/> is the range and safety half
         /// (<c>ParsekFlight.IsGhostWatchableAtRange</c>: today's near watch, or a far start the
-        /// ship's safety allows). A ghost at another body or past 300 km is a plain Watch.
+        /// ship's safety allows). A ghost at another body or past 200 km is a plain Watch.
         /// </summary>
         internal static GhostMapWatchAction ResolveWatchAction(
             int recordingIndex,

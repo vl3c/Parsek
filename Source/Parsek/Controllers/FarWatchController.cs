@@ -396,10 +396,10 @@ namespace Parsek
         // ------------------------------------------------------------------ takeover and W
 
         /// <summary>
-        /// Takeover from the near watch at 290 km (8.4): starts the far watch on the watched ghost
+        /// Takeover from the near watch at 190 km (8.4): starts the far watch on the watched ghost
         /// when the far start is allowed. Every refusal paces the next attempt to one per real
         /// second (<see cref="FarWatchTakeoverGate"/>) and is remembered for this watch, so the
-        /// 300 km snap-back names its reason once.
+        /// 200 km snap-back names its reason once.
         /// </summary>
         internal void CheckTakeover(int recordingIndex, string recordingId, double distanceToShip)
         {
@@ -1382,7 +1382,7 @@ namespace Parsek
             Vector3d vSrf = vObt - rfrm;
             UpdateGhostWarpState(body, world, r, vObt, vSrf, ut);
 
-            // Hand back for distance (8.4): the ghost came within 250 km of the ship on its body.
+            // Hand back for distance (8.4): the ghost came within 150 km of the ship on its body.
             // A ghost at another body never hands back for distance (its near watch needs the body).
             if (ship != null && pendingWatchEntryIndex < 0)
             {

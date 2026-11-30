@@ -13,7 +13,7 @@ id = "FW-9-far-watch-hand-back-reload"
 #
 # HOST AND GEOMETRY: FW-8's (WL-1's setup prefix on `refly-a-recorded`): the Jumping Flea
 # (pid 2905720181) PRELAUNCH on the pad, the Kerbal X ascent ghost watched from 5 s after
-# the loop relaunch, the near watch taken over at 290 km (about relaunchUt+212, computed
+# the loop relaunch, the near watch taken over at 190 km (about relaunchUt+165; 290 km at about +212 before V's 2026-11-30 200 km near range; computed
 # from the recordings' points). The ship is landed and not splashed, so the teardown waits
 # for a terrain hit under it and the settle check runs.
 #
@@ -34,7 +34,7 @@ id = "FW-9-far-watch-hand-back-reload"
 # ship that floats; the no-terrain-wait rule for it is the xUnit cell
 # `FarWatchReloadTests.TeardownWaitsForTerrain_OnlyForALandedShipNotInWater`); a direct far
 # start's live-camera save (source=LiveCamera, xUnit only: the seam's direct start needs a
-# ghost already past 300 km, which this host gives only after the near watch has taken it).
+# ghost already past 200 km, which this host gives only after the near watch has taken it).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-8's prefix; kept a separate lane because FW-8's load-back replaces the
@@ -50,7 +50,7 @@ id = "FW-9-far-watch-hand-back-reload"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch hand-back on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km, the stop hands back to the Jumping Flea on the pad (terrain wait, no drone left, the ship's camera restored), the ship settles within 2 m and 0.5 m/s of its spot, and a save and load after the hand-back see no watch and no drone. Flown green 2026-11-28 (tag flown)."
+description = "Far watch hand-back on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 190 km, the stop hands back to the Jumping Flea on the pad (terrain wait, no drone left, the ship's camera restored), the ship settles within 2 m and 0.5 m/s of its spot, and a save and load after the hand-back see no watch and no drone. Flown green 2026-11-28 (tag flown)."
 instanceProfile = "stock-minimal"
 tags = ["FW-9", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "flown"]
 
@@ -71,8 +71,8 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+180}", maxRate = "10" }, expect = "OK", budget = 300 },
-  # 1x across the 290 km crossing: the takeover happens inside this leg.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing (about relaunchUt+165, V 2026-11-30: 200 km near range): the takeover happens inside this leg.
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The hand-back: answers once the watch is back to Idle.

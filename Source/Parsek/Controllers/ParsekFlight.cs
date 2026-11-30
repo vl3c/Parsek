@@ -2830,7 +2830,7 @@ namespace Parsek
         internal bool IsGhostWithinVisualRange(int index) => watchMode.IsGhostWithinVisualRange(index);
 
         /// <summary>
-        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 300 km watch
+        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 200 km watch
         /// range, or past it where a far watch can start. While a far watch runs it is the W
         /// decision alone (the active vessel is the drone, so today's range reads the wrong
         /// vessel). <paramref name="farRefusal"/> is the hover reason when the far watch refuses.
@@ -2954,7 +2954,7 @@ namespace Parsek
             return ((Vector3d)ghost.position - ship.GetWorldPos3D()).magnitude;
         }
 
-        /// <summary>Watch entry with the 300 km entry guard skipped (the drone is moved to the ghost).</summary>
+        /// <summary>Watch entry with the 200 km entry guard skipped (the drone is moved to the ghost).</summary>
         internal void EnterWatchModeForFarWatch(int index) => watchMode.EnterWatchModeForFarWatch(index);
 
         /// <summary>

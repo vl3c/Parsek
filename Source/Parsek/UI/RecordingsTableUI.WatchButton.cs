@@ -212,7 +212,7 @@ namespace Parsek
             // Past the near-watch range the far watch decides (design-far-watch.md 12.2): its
             // refusal is the ship-safety reason.
             if (!inRange)
-                return string.IsNullOrEmpty(rangeRefusal) ? "Ghost is beyond the fixed 300 km watch range" : rangeRefusal;
+                return string.IsNullOrEmpty(rangeRefusal) ? "Ghost is beyond the fixed 200 km watch range" : rangeRefusal;
             return "Follow ghost in watch mode";
         }
 
