@@ -164,6 +164,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -415,6 +416,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -557,6 +559,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -770,6 +773,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -943,6 +947,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -1123,6 +1128,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -1296,6 +1302,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -1469,6 +1476,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -1649,6 +1657,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -1823,6 +1832,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -1996,6 +2006,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -2169,6 +2180,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -2350,6 +2362,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
@@ -2531,6 +2544,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -2705,6 +2719,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -2890,6 +2905,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -3064,6 +3080,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -3238,6 +3255,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
@@ -3424,6 +3442,7 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
     recordingId=bg-frame-rec
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0

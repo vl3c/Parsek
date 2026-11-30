@@ -61,6 +61,9 @@ namespace Parsek
                 case PartEventType.RCSActivated:
                 case PartEventType.RCSThrottle:
                     return evt.value <= 0f;
+                // Which nozzles fire: the power events carry the activity.
+                case PartEventType.RCSNozzles:
+                    return true;
                 default:
                     return false;
             }

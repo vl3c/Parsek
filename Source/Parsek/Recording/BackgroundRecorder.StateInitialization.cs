@@ -907,6 +907,7 @@ namespace Parsek
                 lastThrottle = state.lastThrottle,
                 activeRcsKeys = state.activeRcsKeys,
                 lastRcsThrottle = state.lastRcsThrottle,
+                rcsNozzleStates = state.rcsNozzleStates,
             };
         }
 

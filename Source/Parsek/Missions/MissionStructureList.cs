@@ -1316,10 +1316,12 @@ namespace Parsek
         }
 
         // True when a later segment of the same vessel exists in the tree: the leg's sequence
-        // successor, or a higher ChainIndex of its ChainId.
+        // successor, a higher ChainIndex of its ChainId, or the recording a Fly / Switch-To
+        // continued it into (the vessel kept flying; the gap between is an on-rails coast).
         private static bool ContinuesInChain(BuildContext ctx, MissionLeg leg)
         {
             if (!string.IsNullOrEmpty(leg.SequenceNextId)) return true;
+            if (HasSwitchContinuationChild(ctx, leg)) return true;
             Recording rec = ctx.Rec(leg.RecordingId);
             if (rec == null || string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex < 0
                 || ctx.Tree.Recordings == null)
@@ -1329,6 +1331,22 @@ namespace Parsek
                     && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal)
                     && other.ChainIndex > rec.ChainIndex)
                     return true;
+            return false;
+        }
+
+        private static bool HasSwitchContinuationChild(BuildContext ctx, MissionLeg leg)
+        {
+            if (ctx.Tree.BranchPoints == null) return false;
+            foreach (BranchPoint bp in ctx.Tree.BranchPoints)
+            {
+                if (bp == null || bp.Type != BranchPointType.VesselSwitchContinuation
+                    || bp.ParentRecordingIds == null || bp.ChildRecordingIds == null
+                    || !bp.ParentRecordingIds.Contains(leg.RecordingId))
+                    continue;
+                foreach (string childId in bp.ChildRecordingIds)
+                    if (childId != null && ctx.Structure.LegsById.ContainsKey(childId))
+                        return true;
+            }
             return false;
         }
 

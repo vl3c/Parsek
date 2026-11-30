@@ -1554,11 +1554,12 @@ namespace Parsek
                     prefab.partInfo?.partConfig, partNode, modelNode.transform, persistentId, partName);
             }
 
-            // FXModuleLookAtConstraint: stock re-aims gimbal and door pistons every frame; the
-            // ghost aims them once here, after every build-time pose, and again after each
-            // gimbal / deployable pose write.
+            // FXModuleLookAtConstraint / ReStock ModuleRestockConstraints: the live part re-aims
+            // gimbal, door, claw and wheel linkages every frame; the ghost applies them once here,
+            // after every build-time pose, and again after each gimbal / deployable / robotic
+            // pose write.
             BuildLookAtConstraints(prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
-                partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo,
+                partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo, roboticInfos,
                 persistentId, partName);
 
             // Wheel damage swap: resolved LAST, against the fully populated cloneMap, so every

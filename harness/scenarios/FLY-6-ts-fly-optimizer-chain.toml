@@ -1,0 +1,102 @@
+schema = 1
+id = "FLY-6-ts-fly-optimizer-chain"
+# =====================================================================================
+# WHAT THIS LANE PROVES (todo SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS). A Tracking Station
+# Fly onto a committed vessel whose flight was recorded as several chain pieces must
+# continue that flight: the switch segment attaches under the vessel's LAST chain piece
+# with a VesselSwitchContinuation branch point, so the Missions tab, the Mission Log and
+# the Mission Profile read one flight. Before the fix the resolver walked branch points
+# only, every chain piece with no outgoing branch point read as its own end of the
+# vessel, the parent was "ambiguous" and the segment started standalone (a second row of
+# the same vessel, a "Launch" in orbit in the Log). Seen in the owner's Steam career on
+# 2026-11-29 (`ambiguous-parent-start-standalone ... candidateCount=2`).
+#
+# HOST. `duna-ike-recorded`: one committed tree "DD1 Duna Direct Probe" (pid 2200110044,
+# recordedVesselGuid bf2fbd01..., equal to the live vessel's guid) recorded as one chain
+# (79bde0...) of three pieces: 311d98e3 (index 0, no outgoing branch point), cb6acf4e
+# (index 1, its decouple branch point holds only debris) and 9e2f5bfa (index 2, the end,
+# Orbiting). The live vessel is ORBITING, which the Fly consume needs (FLY-2 is the
+# on-surface defer). The old resolver read pieces 0 and 2 as two ends: this host
+# reproduces the defect. The press is FLY-1's (`SimulateStockSwitchClick site=ts`, the
+# stock Fly control), so the committed-tree clone branch runs as for a click.
+#
+# GATES. The resolver's own Info line names the one leaf (piece 2), the creation line
+# names it as the segment's parent, and the ambiguous Warn is forbidden. The adopt variant
+# (the 1 Hz committed-tree restore continued first, FLY-1's header) logs no `created`
+# line, so the parent is pinned through the resolver line, which both variants log.
+#
+# FAST-LANE CHECKLIST: (1) FLY-1 is the shape; its host has a single recording, so it
+# cannot exercise a chain, and no existing lane flies a Fly onto a chained flight. (2) no
+# idle waits: the verb waits for the FLIGHT load and the consume. (3)-(5) no dwell, burn
+# or coast. (6) `retry = once` (the TS -> FLIGHT load is the only variable). (7) the
+# recording window is a range until the first flight measures it. (8) tier nightly, as
+# FLY-1. (9) flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "nightly"
+description = "FLY-6: on duna-ike-recorded, load the Tracking Station and press its Fly button on the committed, orbiting DD1 Duna Direct Probe, whose flight is three chain pieces; the consume's resolver must pick the last piece as the one end of the vessel and attach the switch segment under it, not start it standalone."
+instanceProfile = "stock-minimal"
+tags = ["FLY-6", "switch-segment", "stock-click", "tracking-station-fly", "D1", "D5"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/duna-ike-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# As FLY-1: verbose for the verb's phase trace, no auto-record so only the consume
+# starts a recording, StopRecording before the quit (REC-003).
+steps = [
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },       expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" },  expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2200110044" },               expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                                     expect = "OK" },
+  { cmd = "StopRecording",                                                                      expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                       expect = "OK" },
+]
+
+[dimensionsCovered]
+# D1 switch-segment: the consume's clone route for the target pid. D5
+# chain-continuation-switch: the segment's parent is the last piece of a chained flight
+# (the resolver's unique-leaf line names it).
+D1  = ["switch-segment"]
+D5  = ["chain-continuation-switch"]
+D14 = ["sandbox", "scene-ts", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The four committed recordings (three chain pieces and one debris) plus the
+# continuation segment (measured 5 on `2026-11-30_1611_FLY-6-ts-fly-optimizer-chain`).
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "switchclick fly pressed site=ts targetPid=2200110044 targetName=DD1 Duna Direct Probe control=trackingstation-fly",
+  "\\[SwitchIntentPatch\\] TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2200110044 sourceScene=TrackingStation",
+  "\\[SwitchSegmentResolver\\] unique-terminal-leaf treeId=\\S+ focusedPid=2200110044 leafRecId=9e2f5bfa\\S*",
+  "\\[SwitchSegment\\] route=committed-spawned-clone .*focusedPid=2200110044",
+  "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2200110044 reason=consumed-into-segment",
+  "switchclick complete site=ts targetPid=2200110044 .*switched=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick refused",
+  "switchclick failed",
+  "ambiguous-parent-start-standalone",
+  "committed-spawned-clone-restore-failed-start-standalone",
+  "committed-clone-creation-refused-start-standalone",
+  "\\[SwitchSegment\\] created .*parentRecId=<standalone>",
+  "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2200110044 reason=stale",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

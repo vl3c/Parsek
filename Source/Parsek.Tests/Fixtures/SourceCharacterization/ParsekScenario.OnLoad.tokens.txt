@@ -703,6 +703,8 @@ S:"Scenario"
 S:$"  {kvp.Key} -> replacement: {kvp.Value}"
 A:ctx.Phase
 S:"optimization"
+C:SwitchSegmentBuilder.RelinkOrphanSegments
+S:"cold-load"
 C:CommittedListOptimizer.RunOptimizationPass
 A:ctx.Phase
 S:"crew-auto-unreserve"

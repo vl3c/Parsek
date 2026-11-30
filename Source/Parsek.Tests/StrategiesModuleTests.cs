@@ -680,6 +680,34 @@ namespace Parsek.Tests
             Assert.Equal(0f, actions[3].TransformedScienceReward);
         }
 
+        [Fact]
+        public void RepeatedWalks_LogActivateAndDeactivateAtVerboseOnly()
+        {
+            // Every load, commit and warp clock crossing re-walks the ledger, so the walk's
+            // per-row strategy lines must stay off the Info surface (a 2026-11-30 play log
+            // printed the same Activate line 63 times in four minutes).
+            modules.Register(module, RecalculationModuleSet.ModuleTier.Strategy);
+            var actions = new List<GameAction>
+            {
+                MakeActivate("FundraisingCampaignCfg", 300.0,
+                    StrategyResource.Reputation, StrategyResource.Funds,
+                    commitment: 0.05f, setupCost: 0f),
+                MakeDeactivate("FundraisingCampaignCfg", 700.0)
+            };
+
+            for (int i = 0; i < 3; i++)
+                RecalculationEngine.Recalculate(modules, actions);
+
+            Assert.DoesNotContain(logLines, l =>
+                l.Contains("[INFO][Strategies]") && l.Contains("ctivate: strategyId="));
+            Assert.Equal(3, logLines.FindAll(l =>
+                l.Contains("[VERBOSE][Strategies]") &&
+                l.Contains("Activate: strategyId='FundraisingCampaignCfg'")).Count);
+            Assert.Equal(3, logLines.FindAll(l =>
+                l.Contains("[VERBOSE][Strategies]") &&
+                l.Contains("Deactivate: strategyId='FundraisingCampaignCfg'")).Count);
+        }
+
         // ================================================================
         // Edge cases
         // ================================================================

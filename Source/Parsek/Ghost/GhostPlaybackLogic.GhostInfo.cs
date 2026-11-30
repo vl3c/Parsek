@@ -488,7 +488,10 @@ namespace Parsek
             {
                 info.steeringAngleDegrees = 0f;
                 if (info.servoTransform != null)
+                {
                     info.servoTransform.localRotation = info.stowedRot;
+                    ApplyLookAtConstraints(info.transformConstraints);
+                }
                 info.active = false;
                 info.lastUpdateUT = double.NaN;
                 return;
