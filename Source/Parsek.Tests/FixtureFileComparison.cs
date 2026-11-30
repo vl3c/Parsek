@@ -67,10 +67,11 @@ namespace Parsek.Tests
                     payload = output.ToArray();
                 }
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is InvalidDataException || ex is IOException)
             {
-                // InvalidDataException on .NET Framework; mono's native zlib wrapper
-                // throws a plain IOException ("Corrupted data") instead.
+                // InvalidDataException (a SystemException, not an IOException) on .NET
+                // Framework; mono's native zlib wrapper throws a plain IOException
+                // ("Corrupted data") instead.
                 return null;
             }
             if (payload.Length != payloadLength)
