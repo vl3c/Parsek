@@ -259,6 +259,34 @@ namespace Parsek.Tests
             Assert.Equal(2, result.Count);
         }
 
+        // Two PREDICTED same-orbit segments (the finalizer's coast and descent, split at atmosphere
+        // entry) keep their boundary: it is the line between the orbit-owned coast and the leg-owned
+        // descent (todo FAR-WATCH-PREDICTED-COAST-MAP-LINE).
+        [Fact]
+        public void CoalesceSameOrbitFragments_TwoPredictedFragments_NeverMerge()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 100, 400, 100, predicted: true),
+                Seg("Kerbin", 400, 451, 400, predicted: true),
+            };
+            Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(segs[0], segs[1]));
+            var result = TrajectoryMath.CoalesceSameOrbitFragments(segs);
+            Assert.Same(segs, result);
+            Assert.Equal(2, result.Count);
+        }
+
+        [Fact]
+        public void CanCoalesceOrbitFragments_OnlyTwoRecordedFragmentsOfOneOrbit()
+        {
+            var recorded = Seg("Kerbin", 100, 400, 100, predicted: false);
+            var recordedNext = Seg("Kerbin", 411, 451, 411, predicted: false);
+            var predicted = Seg("Kerbin", 411, 451, 411, predicted: true);
+            Assert.True(TrajectoryMath.CanCoalesceOrbitFragments(recorded, recordedNext));
+            Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(recorded, predicted));
+            Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(predicted, recorded));
+        }
+
         [Fact]
         public void ReplaceHeliocentricLeg_CoalescesFragmentedParkingBeforeTransfer()
         {

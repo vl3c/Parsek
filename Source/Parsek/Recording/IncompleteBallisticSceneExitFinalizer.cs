@@ -259,7 +259,11 @@ namespace Parsek
                 if (!TryBuildExtrapolationBodies(recording.RecordingId, commitUT, out var bodies))
                     return false;
 
-                var snapshot = PatchedConicSnapshot.SnapshotPatchedConicChain(vessel, commitUT);
+                var snapshot = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                    vessel,
+                    commitUT,
+                    PatchedConicSnapshot.PatchedConicSolverCaptureLimit,
+                    TryReadCareerPatchedConicsUnlocked);
 
                 ConfigNode snapshotNode = FlightRecorder.TryBackupSnapshot(vessel);
 
@@ -1287,6 +1291,34 @@ namespace Parsek
                 && !liveVesselConfirmedAlive
                 && snapshotFailureReason == PatchedConicSnapshotFailureReason.NullSolver
                 && extrapolationFailureReason != ExtrapolationFailureReason.SubSurfaceStart;
+        }
+
+        /// <summary>
+        /// Whether the career has unlocked patched conics, read as stock's private
+        /// <c>Vessel.patchedConicsUnlocked()</c> does (decompiled KSP 1.12.5; it gates
+        /// <c>Vessel.AttachPatchedConicsSolver</c>, so below it no vessel has a solver): no
+        /// upgradeable-facilities scenario (sandbox) means unlocked, else the orbit display mode
+        /// of the Tracking Station level must be <c>PatchedConics</c>. Null when the game state
+        /// cannot be read. Kept out of line so callers JIT headless.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool? TryReadCareerPatchedConicsUnlocked()
+        {
+            try
+            {
+                if (ScenarioUpgradeableFacilities.Instance == null)
+                    return true;
+                if (GameVariables.Instance == null)
+                    return null;
+                float level = ScenarioUpgradeableFacilities.GetFacilityLevel(
+                    SpaceCenterFacility.TrackingStation);
+                return GameVariables.Instance.GetOrbitDisplayMode(level)
+                    == GameVariables.OrbitDisplayMode.PatchedConics;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>
