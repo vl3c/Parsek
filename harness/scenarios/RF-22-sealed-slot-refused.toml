@@ -1,0 +1,144 @@
+schema = 1
+id = "RF-22-sealed-slot-refused"
+tier = "operator"
+# =====================================================================================
+# THE INTERACTION SEAL, PROVEN AT THE SEAM (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER,
+# owner rulings 2026-11-30, rewind design section 1.8 "As built", precondition 8 of 6.8).
+#
+# THE DEFECT THIS LANE GUARDS. On bdock-recorded the WL-5S watch-lane prototype
+# (`2026-11-26_2140_WL-5S-station-view-bdock`, operator-local, closed PR #2840) drove
+# `InvokeRewind rp=rp_72ebafb5... slot=0`. That is the station Kerbal X (pid 3620499050),
+# rp0's closed focus slot, which the LATER committed docking tree 8c677bba... docks to at
+# UT 8949.27. The seam was accepted because `RewindInvoker.CanInvoke` had no claim check.
+# The Re-Fly handed the player the station, and 0.7 s later the chain feed despawned it
+# (the station is claimed `via MERGE`). With the fix, a later mission's use seals the
+# slot (`SlotInteractionSeal`, read by `CanInvoke` after the value gate), and every entry
+# point refuses it. The seam is the entry point the defect went through.
+#
+# THE LANE. Load bdock-recorded, then:
+#   1. `InvokeRewind` the sealed slot 0, which must answer REJECTED with the seal's player
+#      wording behind the seam's `refly-gate` prefix. The gate's own Verbose line names
+#      `reason=claimedByCommittedFlight`, the claiming tree and the station pid; it is
+#      Verbose, so `verboseLogging` is pinned on.
+#   2. `InvokeRewind` rp0's OTHER slot, slot 1 (RH-1's open slot), which must still answer
+#      OK. That proves the seal touches only the half the later mission used (design 1.8
+#      rule 2).
+#   3. The tail is RH-1's measured one: merge, read the state, quit.
+# The REJECTED step costs one synchronous seam round trip. The OK step is RH-1's flight
+# unchanged.
+#
+# WHY NOT FOLDED INTO RH-1 OR CI-2 (checklist item 1). Both fly exactly this tail on this
+# fixture, and step 1 is one extra synchronous step before their InvokeRewind. The fold
+# is the right end state: once this lane is green, move steps 1's tokens into RH-1
+# and retire this spec. It stays separate until then so a first-flight surprise (see
+# below) cannot red two live-proven lanes.
+#
+# FIRST-FLIGHT UNKNOWNS, named:
+#   (1) The claim kind. The dock branch point (UT 8949.27) and the merged recording
+#       f049901e (station pid, starts at the dock) tie on UT, so the token pins
+#       `kind=\S+`, not `Dock`.
+#   (2) That precondition 7 (the value gate) passes on slot 0. This is a sandbox fixture
+#       with no ledger rows on the station's retire set. A `recordingAction:` refusal
+#       here would mean the value gate shadows the seal.
+#   (3) That the REJECTED step leaves nothing behind for slot 1. The gate is read-only
+#       and writes no marker.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   (1) Reuse: see above; fold into RH-1 after the first green flight.
+#   (2) No idle waits: there is no wait at all.
+#   (3) No dwells.
+#   (4) No burns.
+#   (5) No coast.
+#   (6) Fail fast: both InvokeRewind verdicts are decided synchronously at the gate.
+#       Retry `once`, for the boot only, as RH-1 / CI-2.
+#   (7) Count window: exact, at RH-1 run 2's and CI-2's measured 22 for this same tail
+#       (the fixture's 21 plus the merged re-fly provisional).
+#   (8) Tier: operator until measured; RH-1's flight is about 4 min.
+#   (9) Run flight_efficiency.py after the first green flight.
+# NEVER-FLOWN PINS: no RunTests batch, so no `total=` tally to pin and no
+# INTERIM_PIN_IDS entry. The rp id and the station / tree ids are fixture literals
+# (bdock-recorded is frozen), pinned exactly as CI-2 pins them.
+# =====================================================================================
+description = "Interaction seal at the seam (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER): on bdock-recorded, InvokeRewind of rp0 slot 0 (the station a later committed mission docks to) answers REJECTED 'refly-gate A later mission used this vessel - its flight is sealed', the gate logging reason=claimedByCommittedFlight; rp0 slot 1, the other half, still invokes OK and merges."
+instanceProfile = "stock-minimal"
+tags = ["RF-22", "refly", "refly-gate", "interaction-seal", "rewind", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+# bdock-recorded (RH-1 / CI-2's host). rp0 = rp_72ebafb509b943b6a353fa86eb3a4225 at UT
+# 382.73. Slot 0 = the station Kerbal X (pid 3620499050, focus slot, closed). Slot 1 = the
+# open slot every committed lane on this fixture invokes. The committed docking tree
+# 8c677bba0ec04e558c6ebec4ad8c3c9f docks to pid 3620499050 at UT 8949.27.
+saveTemplate = "fixtures/saves/bdock-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The gate's refusal line is VerboseRateLimited; pin verbose on.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },     expect = "OK" },
+  # RH-1's finding: the boot promotes the committed tip into a live recorder, and the
+  # dispatch guard would refuse `recording-active` before the gate under test.
+  { cmd = "StopRecording",                                                     expect = "OK" },
+  # THE SUBJECT: the sealed half.
+  { cmd = "InvokeRewind", args = { rp = "rp_72ebafb509b943b6a353fa86eb3a4225", slot = "0" }, expect = "REJECTED", budget = 60 },
+  # The other half still re-flies.
+  { cmd = "InvokeRewind", args = { rp = "rp_72ebafb509b943b6a353fa86eb3a4225", slot = "1" }, expect = "OK", budget = 300 },
+  # RH-1's tail.
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                    expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                      expect = "OK" },
+]
+
+[dimensionsCovered]
+# CLAIM-IS-NOT-GATE: `refly-gate` is backed by the required REJECTED tokens below (the
+# gate's refusal with its reason, and the seam's refly-gate message). No D18 value is
+# claimed: the chain walker is not this lane's subject, and CI-2 owns
+# `committed-interaction-claiming`.
+D9  = ["refly-gate"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RH-1 run 2 and CI-2 measured 22 for this tail on this fixture.
+count = { min = 22, max = 22 }
+
+[expectations.logContracts]
+# Ordered as the lane runs: the slot-0 refusal (the gate's reason, then the seam's
+# message), then the slot-1 invoke and its merge.
+required = [
+  "invokerewind start rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=0",
+  "\\[Rewind\\] CanInvoke: refused rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=0 tree=8c677bba0ec04e558c6ebec4ad8c3c9f route=<none> kind=\\S+ .*pid=3620499050 reason=claimedByCommittedFlight",
+  "invokerewind refused: refly-gate A later mission used this vessel - its flight is sealed",
+  "(?s)invokerewind refused: refly-gate A later mission used this vessel.*?invokerewind start rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=1",
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=1",
+  "Invocation complete",
+  "answermergedialog choice=merge result=committed",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The sealed half must never start.
+  "StartInvoke: sess=\\S+ rp=rp_72ebafb509b943b6a353fa86eb3a4225 slot=0",
+  # The value gate shadowing the seal (unknown 2), or another refusal on slot 0.
+  "invokerewind refused: refly-gate recordingAction:",
+  "invokerewind refused: (?:unknown-rp|unknown-slot)",
+  # The backstop firing means a Re-Fly reached a claimed vessel after all.
+  "kept live: refly-vessel",
+  "GhostVessel refused: pid=",
+]
+
+[runtime]
+# Budget arithmetic (M-A5 S8): max(step_budget, 600) + 60 per DEFERRED verb (LoadGame,
+# the OK InvokeRewind) and max(step_budget, dispatch + 60) for the rest:
+#   LoadGame 660   SetSetting x2 240   StopRecording 120   InvokeRewind (REJECTED,
+#   synchronous) 120   InvokeRewind 660   AnswerMergeDialog 180   RecordingState 120
+#   FlushAndQuit 120   -> sum 2220. 2400 clears it by 180.
+budgetSeconds = 2400
+
+[retry]
+policy = "once"

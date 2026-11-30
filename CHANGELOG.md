@@ -25,6 +25,8 @@ Not released yet.
 
 - **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
   keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
+- **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
+  taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
   the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
