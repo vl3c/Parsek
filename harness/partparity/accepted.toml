@@ -589,16 +589,6 @@ reason = "the deployed claw ends 3.7 mm short of the real pose; outline colour l
 todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
 
 [[accepted]]
-case = "grapplingdevice--white--deployed--2680775e"
-profile = "modded-compat"
-view = "*"
-measure = "*"
-noisy = true
-kind = "defect"
-reason = "the deployed claw ends a few mm off the real pose; outline lines and a 500 to 600 px shape sliver run to run"
-todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
-
-[[accepted]]
 case = "highgainantenna5.v2--default--deployed--7003b5f3"
 profile = "stock-minimal"
 view = "*"

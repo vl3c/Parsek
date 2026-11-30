@@ -451,6 +451,10 @@ namespace Parsek
         private Dictionary<string, int> committedIndexById;
         private Dictionary<string, bool> rewindSaveExistsByRecordingId;
         private readonly Dictionary<string, bool> lastCanWatchByRecId = new Dictionary<string, bool>();
+        private readonly Dictionary<string, int> lastWatchTargetByRecId = new Dictionary<string, int>();
+        // Row recording id -> committed indices of the vessel's flight line, own piece first.
+        // Raw committed indices like committedIndexById, so it is dropped with it.
+        private Dictionary<string, List<int>> watchLineById;
 
         internal readonly struct TimelineWatchButtonDescriptor
         {
@@ -634,6 +638,7 @@ namespace Parsek
             timelineDirty = true;
             recordingById = null;
             committedIndexById = null;
+            watchLineById = null;
             rewindSaveExistsByRecordingId = null;
             warpResolveDirty = true;
             careerSlotSnapshotDirty = true;
@@ -798,6 +803,8 @@ namespace Parsek
                 // vessel (when it does). Same physical-visibility consumer
                 // rationale as RecordingsTableUI.cs.
                 committedIndexById = BuildRecordingIndexLookup(RecordingStore.CommittedRecordings);
+                watchLineById = null;
+                PruneStaleWatchTargets(lastWatchTargetByRecId, committedIndexById);
                 rewindSaveExistsByRecordingId = new Dictionary<string, bool>(recordings.Count);
                 RecordingsTableUI.PruneStaleWatchEntries(lastCanWatchByRecId, null, recordings);
                 for (int i = 0; i < recordings.Count; i++)
@@ -2068,52 +2075,7 @@ namespace Parsek
                     // Watch button - flight only. Shown disabled for entries that
                     // are not currently watchable so the action layout stays stable.
                     if (ShouldShowWatchButton(parentUI.InFlightMode && flight != null, rec))
-                    {
-                        bool hasGhost = recIndex >= 0 && flight.HasActiveGhost(recIndex);
-                        bool sameBody = recIndex >= 0 && flight.IsGhostOnWatchableBody(recIndex);
-                        string farRefusal = null;
-                        bool inRange = recIndex >= 0 && flight.IsGhostWatchableAtRange(recIndex, out farRefusal);
-                        bool bodyReadingCurrent = recIndex < 0 || flight.IsGhostBodyReadingCurrent(recIndex);
-                        bool isWatching = recIndex >= 0 && flight.WatchedRecordingIndex == recIndex;
-                        TimelineWatchButtonDescriptor watchButton = BuildWatchButtonDescriptor(
-                            isWatching, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent, farRefusal);
-
-                        if (RecordingsTableUI.UpdateWatchButtonTransitionCache(
-                            lastCanWatchByRecId, rec.RecordingId, watchButton.CanWatch))
-                        {
-                            string reason = RecordingsTableUI.GetWatchButtonReason(
-                                watchButton.CanWatch, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent);
-                            string eligibility = recIndex >= 0
-                                ? flight.DescribeWatchEligibilityForLogs(recIndex)
-                                : "watchEval(rec=<missing-index>)";
-                            ParsekLog.Info("UI",
-                                $"Timeline watch button \"{rec.VesselName}\" id={rec.RecordingId} {reason} " +
-                                $"(hasGhost={hasGhost} sameBody={sameBody} bodyReadingCurrent={bodyReadingCurrent} " +
-                                $"inRange={inRange} debris={rec.IsDebris}) " +
-                                $"{eligibility} {flight.DescribeWatchFocusForLogs()}");
-                        }
-
-                        GUI.enabled = watchButton.Enabled;
-                        bool watchClicked = GUILayout.Button(
-                            new GUIContent(watchButton.Label, watchButton.Tooltip),
-                            GUILayout.Width(GetRowActionButtonWidth(TimelineRowActionButtonKind.Watch)));
-                        DisabledHoverEcho.CarryLastControl(watchButton.Enabled, watchButton.Tooltip);
-                        if (watchClicked)
-                        {
-                            string beforeFocus = flight.DescribeWatchFocusForLogs();
-                            string beforeEligibility = flight.DescribeWatchEligibilityForLogs(recIndex);
-                            ApplyWatchButtonAction(
-                                watchButton.Action,
-                                recIndex,
-                                () => flight.ExitWatchMode(),
-                                index => flight.EnterWatchMode(index));
-                            ParsekLog.Info("UI",
-                                $"Timeline W button clicked: {(isWatching ? "exit" : "enter")} watch on " +
-                                $"\"{rec.VesselName}\" id={rec.RecordingId} before={beforeEligibility} " +
-                                $"beforeFocus={beforeFocus} afterFocus={flight.DescribeWatchFocusForLogs()}");
-                        }
-                        GUI.enabled = true;
-                    }
+                        DrawWatchButton(rec, recIndex, flight);
 
                     bool showFastForward = ShouldShowFastForwardButton(rec, isFuture);
                     bool showRewind = ShouldShowRewindButton(rec, isFuture);
@@ -2603,6 +2565,354 @@ namespace Parsek
                 exitWatchMode?.Invoke();
             else
                 enterWatchMode?.Invoke(recIndex);
+        }
+
+        /// <summary>
+        /// The Timeline W button's pick over the row vessel's flight line
+        /// (<see cref="BuildWatchLineIndices"/>): the optimizer cuts one flight into
+        /// pieces (ascent, injection, transfer, ...), the launch row names only the
+        /// first, and its ghost moves on to the later pieces. The button watches the
+        /// flight, not the piece.
+        /// </summary>
+        internal readonly struct TimelineWatchLinePick
+        {
+            internal TimelineWatchLinePick(
+                int targetIndex, int displayIndex, bool displayHasGhost, bool displaySameBody,
+                bool displayInRange, bool isWatchingLine, string farRefusal, int targetPiece, int lineCount)
+            {
+                TargetIndex = targetIndex;
+                DisplayIndex = displayIndex;
+                DisplayHasGhost = displayHasGhost;
+                DisplaySameBody = displaySameBody;
+                DisplayInRange = displayInRange;
+                IsWatchingLine = isWatchingLine;
+                FarRefusal = farRefusal;
+                TargetPiece = targetPiece;
+                LineCount = lineCount;
+            }
+
+            /// <summary>The committed index a press enters, or -1 when no piece is watchable.</summary>
+            internal int TargetIndex { get; }
+            /// <summary>The piece whose state the button shows: the target, else the first
+            /// piece with a live ghost, else the row's own piece; -1 for an empty line.</summary>
+            internal int DisplayIndex { get; }
+            internal bool DisplayHasGhost { get; }
+            internal bool DisplaySameBody { get; }
+            internal bool DisplayInRange { get; }
+            /// <summary>The watched recording is a piece of this line (the button reads W*).</summary>
+            internal bool IsWatchingLine { get; }
+            /// <summary>The first range-refused piece's reason, the greyed button's hover.</summary>
+            internal string FarRefusal { get; }
+            /// <summary>The target's 1-based position in the line, 0 when there is none.</summary>
+            internal int TargetPiece { get; }
+            internal int LineCount { get; }
+        }
+
+        /// <summary>
+        /// Picks the Timeline row's Watch target over the vessel's flight line, own piece
+        /// first: the first piece with a live ghost at a watchable body that is watchable at
+        /// its range (the near watch or a far start), the same conjunction and order of
+        /// probes as <see cref="MissionsWindowUI.PickMissionWatchTarget"/>. Pure for unit
+        /// testing.
+        /// </summary>
+        internal static TimelineWatchLinePick PickTimelineWatchTarget(
+            IReadOnlyList<int> lineIndices, int watchedIdx,
+            Func<int, bool> hasGhost, Func<int, bool> onWatchableBody,
+            MissionsWindowUI.MissionMemberWatchableAtRange atRange)
+        {
+            int count = lineIndices != null ? lineIndices.Count : 0;
+            bool isWatchingLine = false;
+            string farRefusal = null;
+            int target = -1;
+            int targetPiece = 0;
+            int firstGhost = -1;
+            bool firstGhostSameBody = false;
+            for (int p = 0; p < count; p++)
+            {
+                int i = lineIndices[p];
+                if (i < 0)
+                    continue;
+                if (i == watchedIdx)
+                    isWatchingLine = true;
+                if (target >= 0 || !hasGhost(i))
+                    continue;
+                bool sameBody = onWatchableBody(i);
+                if (firstGhost < 0)
+                {
+                    firstGhost = i;
+                    firstGhostSameBody = sameBody;
+                }
+                if (!sameBody)
+                    continue;
+                string pieceRefusal;
+                if (atRange(i, out pieceRefusal))
+                {
+                    target = i;
+                    targetPiece = p + 1;
+                }
+                else if (farRefusal == null && !string.IsNullOrEmpty(pieceRefusal))
+                {
+                    farRefusal = pieceRefusal;
+                }
+            }
+
+            if (target >= 0)
+                return new TimelineWatchLinePick(target, target, true, true, true,
+                    isWatchingLine, farRefusal, targetPiece, count);
+            if (firstGhost >= 0)
+                return new TimelineWatchLinePick(-1, firstGhost, true, firstGhostSameBody, false,
+                    isWatchingLine, farRefusal, 0, count);
+            int own = count > 0 ? lineIndices[0] : -1;
+            return new TimelineWatchLinePick(-1, own, false, false, false,
+                isWatchingLine, farRefusal, 0, count);
+        }
+
+        /// <summary>
+        /// Orders a flight line's committed indices: the row's own piece first, then the
+        /// other pieces by start UT (index as the tie break). Drops negative and repeated
+        /// indices. Pure for unit testing.
+        /// </summary>
+        internal static List<int> OrderWatchLine(int ownIndex, IEnumerable<int> pieceIndices,
+            Func<int, double> startUt)
+        {
+            var rest = new List<int>();
+            if (pieceIndices != null)
+            {
+                foreach (int i in pieceIndices)
+                {
+                    if (i < 0 || i == ownIndex || rest.Contains(i))
+                        continue;
+                    rest.Add(i);
+                }
+            }
+            rest.Sort((a, b) =>
+            {
+                int byUt = startUt(a).CompareTo(startUt(b));
+                return byUt != 0 ? byUt : a.CompareTo(b);
+            });
+            var line = new List<int>(rest.Count + 1);
+            if (ownIndex >= 0)
+                line.Add(ownIndex);
+            line.AddRange(rest);
+            return line;
+        }
+
+        /// <summary>
+        /// The recording ids of <paramref name="rec"/>'s own vessel flight, the row's own id
+        /// first: the slot-vessel walk (<see cref="EffectiveState.WalkSlotVessel"/>), which
+        /// covers the vessel's optimizer chain pieces, its switch continuations and its
+        /// continuation past its own EVA / same-vessel Board, and never another vessel of
+        /// the tree (debris, a decoupled probe, a kerbal).
+        /// </summary>
+        internal static List<string> CollectWatchLineRecordingIds(Recording rec, RecordingTree treeContext)
+        {
+            var ids = new List<string>();
+            if (rec == null)
+                return ids;
+            if (!string.IsNullOrEmpty(rec.RecordingId))
+                ids.Add(rec.RecordingId);
+            SlotVesselWalk walk = EffectiveState.WalkSlotVessel(
+                rec, treeContext, followOwnEvaBoard: true, collectDetail: true);
+            if (walk == null)
+                return ids;
+            IReadOnlyList<string> walked = walk.VesselRecordingIds;
+            for (int i = 0; i < walked.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(walked[i]) && !ids.Contains(walked[i]))
+                    ids.Add(walked[i]);
+            }
+            return ids;
+        }
+
+        /// <summary>
+        /// The committed indices of <paramref name="rec"/>'s flight line, own piece first
+        /// (<see cref="CollectWatchLineRecordingIds"/> through the committed-index lookup,
+        /// ordered by <see cref="OrderWatchLine"/>). Pieces missing from the committed list
+        /// are dropped.
+        /// </summary>
+        internal static List<int> BuildWatchLineIndices(Recording rec, int ownIndex,
+            IReadOnlyDictionary<string, int> committedIndexLookup, IReadOnlyList<Recording> committed,
+            RecordingTree treeContext = null)
+        {
+            List<string> ids = CollectWatchLineRecordingIds(rec, treeContext);
+            var pieces = new List<int>(ids.Count);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                int index = FindCommittedRecordingIndexById(committedIndexLookup, ids[i]);
+                if (index >= 0)
+                    pieces.Add(index);
+            }
+            return OrderWatchLine(ownIndex, pieces, idx =>
+                committed != null && idx < committed.Count && committed[idx] != null
+                    ? committed[idx].StartUT
+                    : double.MaxValue);
+        }
+
+        /// <summary>The Timeline W button as the row draws it: the line pick, the
+        /// descriptor built from the displayed piece, and that piece's body reading.</summary>
+        internal readonly struct TimelineWatchButtonState
+        {
+            internal TimelineWatchButtonState(TimelineWatchLinePick pick,
+                TimelineWatchButtonDescriptor descriptor, bool bodyReadingCurrent)
+            {
+                Pick = pick;
+                Descriptor = descriptor;
+                BodyReadingCurrent = bodyReadingCurrent;
+            }
+
+            internal TimelineWatchLinePick Pick { get; }
+            internal TimelineWatchButtonDescriptor Descriptor { get; }
+            internal bool BodyReadingCurrent { get; }
+        }
+
+        /// <summary>
+        /// Reads the Timeline row's W button over its flight line from the live ghost
+        /// probes. Shared by the row draw and the seam's <c>FarWatch op=start via=timeline</c>.
+        /// </summary>
+        internal static TimelineWatchButtonState ResolveWatchButtonState(
+            ParsekFlight flight, Recording rec, IReadOnlyList<int> lineIndices)
+        {
+            TimelineWatchLinePick pick = PickTimelineWatchTarget(
+                lineIndices, flight.WatchedRecordingIndex,
+                flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange);
+            bool bodyReadingCurrent = pick.DisplayIndex < 0
+                || flight.IsGhostBodyReadingCurrent(pick.DisplayIndex);
+            TimelineWatchButtonDescriptor descriptor = BuildWatchButtonDescriptor(
+                pick.IsWatchingLine, pick.DisplayHasGhost, pick.DisplaySameBody, pick.DisplayInRange,
+                rec != null && rec.IsDebris, bodyReadingCurrent, pick.FarRefusal);
+            return new TimelineWatchButtonState(pick, descriptor, bodyReadingCurrent);
+        }
+
+        /// <summary>The line pick's part of the transition log line, naming the piece it
+        /// resolved to.</summary>
+        internal static string DescribeWatchLinePick(TimelineWatchLinePick pick, IReadOnlyList<int> lineIndices,
+            IReadOnlyList<Recording> committed)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("watchLine=[");
+            int count = lineIndices != null ? lineIndices.Count : 0;
+            for (int p = 0; p < count; p++)
+            {
+                if (p > 0) sb.Append(',');
+                sb.Append('#').Append(lineIndices[p].ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            sb.Append("] resolved=");
+            if (pick.TargetIndex < 0)
+            {
+                sb.Append("<none>");
+            }
+            else
+            {
+                Recording target = committed != null && pick.TargetIndex < committed.Count
+                    ? committed[pick.TargetIndex] : null;
+                sb.Append('#').Append(pick.TargetIndex.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(" id=").Append(target?.RecordingId ?? "<missing>")
+                    .Append(" piece=").Append(pick.TargetPiece.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append('/').Append(pick.LineCount.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(" role=").Append(string.IsNullOrEmpty(target?.SegmentRole) ? "<none>" : target.SegmentRole);
+            }
+            sb.Append(" watchingLine=").Append(pick.IsWatchingLine ? "True" : "False");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Records the row's resolved watch target; true when it changed (or is new), so the
+        /// transition line also names a target that moved to the next piece while the button
+        /// stayed enabled.
+        /// </summary>
+        internal static bool UpdateWatchTargetTransitionCache(
+            Dictionary<string, int> lastWatchTargetByRecId, string watchKey, int targetIndex)
+        {
+            if (lastWatchTargetByRecId == null || string.IsNullOrEmpty(watchKey))
+                return false;
+            int previous;
+            if (lastWatchTargetByRecId.TryGetValue(watchKey, out previous) && previous == targetIndex)
+                return false;
+            lastWatchTargetByRecId[watchKey] = targetIndex;
+            return true;
+        }
+
+        /// <summary>Drops resolved-target entries whose row recording left the committed list.</summary>
+        internal static void PruneStaleWatchTargets(
+            Dictionary<string, int> lastWatchTargetByRecId, IReadOnlyDictionary<string, int> committedIndexLookup)
+        {
+            if (lastWatchTargetByRecId == null || lastWatchTargetByRecId.Count == 0)
+                return;
+            var stale = new List<string>();
+            foreach (var kv in lastWatchTargetByRecId)
+            {
+                if (committedIndexLookup == null || !committedIndexLookup.ContainsKey(kv.Key))
+                    stale.Add(kv.Key);
+            }
+            for (int i = 0; i < stale.Count; i++)
+                lastWatchTargetByRecId.Remove(stale[i]);
+        }
+
+        private List<int> GetWatchLine(Recording rec, int recIndex)
+        {
+            if (watchLineById == null)
+                watchLineById = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            List<int> line;
+            if (rec.RecordingId != null && watchLineById.TryGetValue(rec.RecordingId, out line))
+                return line;
+            // [ERS-exempt] the line's pieces are raw committed indices, the ghost engine's key
+            // (same rationale as committedIndexById).
+            line = BuildWatchLineIndices(rec, recIndex, committedIndexById, RecordingStore.CommittedRecordings);
+            if (rec.RecordingId != null)
+                watchLineById[rec.RecordingId] = line;
+            return line;
+        }
+
+        private void DrawWatchButton(Recording rec, int recIndex, ParsekFlight flight)
+        {
+            List<int> line = GetWatchLine(rec, recIndex);
+            TimelineWatchButtonState state = ResolveWatchButtonState(flight, rec, line);
+            TimelineWatchLinePick pick = state.Pick;
+            TimelineWatchButtonDescriptor watchButton = state.Descriptor;
+
+            bool canWatchChanged = RecordingsTableUI.UpdateWatchButtonTransitionCache(
+                lastCanWatchByRecId, rec.RecordingId, watchButton.CanWatch);
+            bool targetChanged = UpdateWatchTargetTransitionCache(
+                lastWatchTargetByRecId, rec.RecordingId, pick.TargetIndex);
+            if (canWatchChanged || targetChanged)
+            {
+                string reason = RecordingsTableUI.GetWatchButtonReason(
+                    watchButton.CanWatch, pick.DisplayHasGhost, pick.DisplaySameBody, pick.DisplayInRange,
+                    rec.IsDebris, state.BodyReadingCurrent);
+                string eligibility = pick.DisplayIndex >= 0
+                    ? flight.DescribeWatchEligibilityForLogs(pick.DisplayIndex)
+                    : "watchEval(rec=<missing-index>)";
+                ParsekLog.Info("UI",
+                    $"Timeline watch button \"{rec.VesselName}\" id={rec.RecordingId} {reason} " +
+                    $"(hasGhost={pick.DisplayHasGhost} sameBody={pick.DisplaySameBody} " +
+                    $"bodyReadingCurrent={state.BodyReadingCurrent} " +
+                    $"inRange={pick.DisplayInRange} debris={rec.IsDebris}) " +
+                    $"row=#{recIndex} {DescribeWatchLinePick(pick, line, RecordingStore.CommittedRecordings)} " +
+                    $"{eligibility} {flight.DescribeWatchFocusForLogs()}");
+            }
+
+            GUI.enabled = watchButton.Enabled;
+            bool watchClicked = GUILayout.Button(
+                new GUIContent(watchButton.Label, watchButton.Tooltip),
+                GUILayout.Width(GetRowActionButtonWidth(TimelineRowActionButtonKind.Watch)));
+            DisabledHoverEcho.CarryLastControl(watchButton.Enabled, watchButton.Tooltip);
+            if (watchClicked)
+            {
+                string beforeFocus = flight.DescribeWatchFocusForLogs();
+                string beforeEligibility = flight.DescribeWatchEligibilityForLogs(
+                    pick.TargetIndex >= 0 ? pick.TargetIndex : recIndex);
+                ApplyWatchButtonAction(
+                    watchButton.Action,
+                    pick.TargetIndex,
+                    () => flight.ExitWatchMode(),
+                    index => flight.EnterWatchMode(index));
+                ParsekLog.Info("UI",
+                    $"Timeline W button clicked: {(pick.IsWatchingLine ? "exit" : "enter")} watch on " +
+                    $"\"{rec.VesselName}\" id={rec.RecordingId} target=#{pick.TargetIndex} " +
+                    $"piece={pick.TargetPiece}/{pick.LineCount} before={beforeEligibility} " +
+                    $"beforeFocus={beforeFocus} afterFocus={flight.DescribeWatchFocusForLogs()}");
+            }
+            GUI.enabled = true;
         }
 
         internal static Dictionary<string, int> BuildRecordingIndexLookup(IReadOnlyList<Recording> recordings)

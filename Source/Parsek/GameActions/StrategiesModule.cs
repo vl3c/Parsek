@@ -128,7 +128,10 @@ namespace Parsek
             activeStrategies[id] = state;
             everActivated.Add(id);
 
-            ParsekLog.Info(Tag,
+            // Runs once per recalculation walk (every load, commit and clock crossing), so it
+            // is a walk diagnostic; the activation event itself is logged once at capture by
+            // GameStateRecorder and LedgerOrchestrator.
+            ParsekLog.Verbose(Tag,
                 $"Activate: strategyId='{id}' source={action.SourceResource} " +
                 $"target={action.TargetResource} commitment={action.Commitment.ToString("F2", IC)} " +
                 $"setupCost={action.SetupCost.ToString("F1", IC)} " +
@@ -148,7 +151,8 @@ namespace Parsek
 
             activeStrategies.Remove(id);
 
-            ParsekLog.Info(Tag,
+            // Per-walk diagnostic, like the Activate line above.
+            ParsekLog.Verbose(Tag,
                 $"Deactivate: strategyId='{id}' ut={action.UT.ToString("F1", IC)} " +
                 $"activeCount={activeStrategies.Count}/{maxSlots}");
         }

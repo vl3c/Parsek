@@ -63,6 +63,20 @@ namespace Parsek
         private Dictionary<int, List<GhostPlaybackState>> kscOverlapGhosts =
             new Dictionary<int, List<GhostPlaybackState>>();
 
+        /// <summary>Live KSC ghost states, primary plus overlap (read-only; the automation
+        /// MemoryProbe verb logs it).</summary>
+        internal int GhostStateCountForProbe
+        {
+            get
+            {
+                int n = kscGhosts?.Count ?? 0;
+                if (kscOverlapGhosts != null)
+                    foreach (var list in kscOverlapGhosts.Values)
+                        n += list?.Count ?? 0;
+                return n;
+            }
+        }
+
         // Reusable scratch buffer for ReapOrphanedKscGhosts so the per-frame
         // reconciliation does not allocate in the steady (nothing-to-reap) state.
         private readonly List<int> orphanGhostScratch = new List<int>();
@@ -179,7 +193,16 @@ namespace Parsek
             toolbarControl = gameObject.AddComponent<ToolbarControl>();
             toolbarControl.AddToAllToolbars(
                 () => { showUI = true; ParsekLog.Verbose("KSC", "Toolbar button ON"); },
-                () => { showUI = false; ParsekLog.Verbose("KSC", "Toolbar button OFF"); },
+                () =>
+                {
+                    bool wasShown = showUI;
+                    showUI = false;
+                    ParsekLog.Verbose("KSC", "Toolbar button OFF");
+                    // Like the main window's Close: every Parsek window closes with it.
+                    // Skipped when the main window was already closed: CloseMainWindow's
+                    // SetFalse fires this callback too.
+                    if (wasShown) ui?.CloseAllSubWindows("toolbar");
+                },
                 ApplicationLauncher.AppScenes.SPACECENTER,
                 ParsekFlight.MODID, "parsekKSCButton",
                 "Parsek/Textures/parsek_64",
@@ -192,6 +215,7 @@ namespace Parsek
                 showUI = false;
                 if (toolbarControl != null) toolbarControl.SetFalse();
             };
+            ui.MainWindowId = GetInstanceID;
 
             // Build body lookup cache
             bodyCache = new Dictionary<string, CelestialBody>();

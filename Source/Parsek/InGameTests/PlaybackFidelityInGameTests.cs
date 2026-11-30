@@ -459,14 +459,23 @@ namespace Parsek.InGameTests
                 float span = (deployedPos - stowedPos).magnitude;
 
                 InGameAssert.IsTrue(span > 0f, "fixture is vacuous: stowed and deployed poses coincide");
-                InGameAssert.IsGreaterThan(toStowed, span * 0.1f,
-                    "S2: half a motion in the panel must have LEFT the stowed pose. " +
-                    "'" + usedPart + "' is still " + toStowed + "m from stowed over a " + span +
-                    "m span — the transition is not being advanced by UpdateActiveDeployables.");
-                InGameAssert.IsGreaterThan(toDeployed, span * 0.1f,
-                    "S2: half a motion in the panel must NOT have arrived yet. " +
-                    "'" + usedPart + "' is already " + toDeployed + "m from deployed over a " + span +
-                    "m span — this is the snap S2 exists to remove.");
+                // Half a motion in, the transform sits on its clip's own mid pose (the sampled clip
+                // shape: an eased or held clip is not half way along the straight line).
+                GhostPlaybackLogic.EvaluateDeployablePose(moving, 0.5f, out Vector3 expectedMid, out _, out _);
+                float offShape = (midPos - expectedMid).magnitude;
+                InGameAssert.IsTrue(offShape <= span * 0.02f + 1e-4f,
+                    "S2: half a motion in, '" + usedPart + "' is " + offShape + "m off its clip's mid pose " +
+                    "over a " + span + "m span (shaped=" + GhostPlaybackLogic.HasDeployCurve(moving) + ")");
+                if ((expectedMid - stowedPos).magnitude > span * 0.2f)
+                    InGameAssert.IsGreaterThan(toStowed, span * 0.1f,
+                        "S2: half a motion in the panel must have LEFT the stowed pose. " +
+                        "'" + usedPart + "' is still " + toStowed + "m from stowed over a " + span +
+                        "m span; the transition is not being advanced by UpdateActiveDeployables.");
+                if ((expectedMid - deployedPos).magnitude > span * 0.2f)
+                    InGameAssert.IsGreaterThan(toDeployed, span * 0.1f,
+                        "S2: half a motion in the panel must NOT have arrived yet. " +
+                        "'" + usedPart + "' is already " + toDeployed + "m from deployed over a " + span +
+                        "m span; this is the snap S2 exists to remove.");
                 InGameAssert.IsTrue(deployable.transitionActive,
                     "S2: a half-finished transition must still be marked active so the next frame " +
                     "advances it");

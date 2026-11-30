@@ -471,6 +471,7 @@ namespace Parsek
             if (info == null) return;
 
             info.currentValue = info.spawnValue;
+            info.hasSegment = false;
             if (info.visualMode == RoboticVisualMode.RotorRpm)
             {
                 info.active = false;
@@ -488,7 +489,10 @@ namespace Parsek
             {
                 info.steeringAngleDegrees = 0f;
                 if (info.servoTransform != null)
+                {
                     info.servoTransform.localRotation = info.stowedRot;
+                    ApplyLookAtConstraints(info.transformConstraints);
+                }
                 info.active = false;
                 info.lastUpdateUT = double.NaN;
                 return;

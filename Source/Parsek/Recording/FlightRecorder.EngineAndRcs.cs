@@ -18,6 +18,76 @@ namespace Parsek
         internal double sinceUT;
     }
 
+    /// <summary>
+    /// One RCS module's lit-nozzle window (todo RCS-PER-NOZZLE-RECORDING): which of its nozzles
+    /// fired within the last <see cref="FlightRecorder.RcsNozzleDropQuietFrames"/> polled frames,
+    /// and what the recording last holds for it. <see cref="frame"/> counts this module's own
+    /// polls, so the window needs no clock. Lives while the module debounces or records; the
+    /// debounce drops it with the module's frame count.
+    /// </summary>
+    internal sealed class RcsNozzleMaskState
+    {
+        internal const int NeverFired = int.MinValue;
+
+        internal readonly int nozzleCount;
+        internal readonly int[] lastFiredFrame;
+        internal int frame;
+        internal int litMask;
+        /// <summary>The mask the recording holds for the current firing span; 0 = none yet.</summary>
+        internal int lastWrittenMask;
+        internal int lastWriteFrame;
+
+        internal RcsNozzleMaskState(int nozzleCount)
+        {
+            this.nozzleCount = nozzleCount;
+            lastFiredFrame = new int[nozzleCount];
+            for (int i = 0; i < nozzleCount; i++) lastFiredFrame[i] = NeverFired;
+        }
+
+        /// <summary>
+        /// Advances one polled frame: the nozzles in <paramref name="frameMask"/> fired now, and
+        /// a nozzle quiet for <paramref name="dropQuietFrames"/> frames leaves the lit mask.
+        /// </summary>
+        internal void Observe(int frameMask, int dropQuietFrames)
+        {
+            frame++;
+            int lit = 0;
+            for (int i = 0; i < nozzleCount; i++)
+            {
+                if ((frameMask & (1 << i)) != 0) lastFiredFrame[i] = frame;
+                if (lastFiredFrame[i] != NeverFired && frame - lastFiredFrame[i] < dropQuietFrames)
+                    lit |= 1 << i;
+            }
+            litMask = lit;
+        }
+
+        /// <summary>
+        /// Marks <paramref name="mask"/> as fired this frame and as the mask the recording holds
+        /// (a seed event wrote it).
+        /// </summary>
+        internal void SeedWritten(int mask)
+        {
+            for (int i = 0; i < nozzleCount; i++)
+                if ((mask & (1 << i)) != 0) lastFiredFrame[i] = frame;
+            litMask |= mask;
+            lastWrittenMask = mask;
+            lastWriteFrame = frame;
+        }
+
+        internal RcsNozzleMaskState Clone()
+        {
+            var clone = new RcsNozzleMaskState(nozzleCount)
+            {
+                frame = frame,
+                litMask = litMask,
+                lastWrittenMask = lastWrittenMask,
+                lastWriteFrame = lastWriteFrame,
+            };
+            Array.Copy(lastFiredFrame, clone.lastFiredFrame, nozzleCount);
+            return clone;
+        }
+    }
+
     // Engine and RCS module caching, key encoding, power, debounce, state polling and terminal
     // events.
     public partial class FlightRecorder
@@ -657,20 +727,27 @@ namespace Parsek
         /// cancels it. While a recording key is quiet its <paramref name="frameCountMap"/> entry
         /// holds the NEGATED quiet-frame count; otherwise it is the consecutive firing count.
         /// </para>
+        /// <para>
+        /// With <paramref name="nozzleStates"/> the module also records which nozzles fire
+        /// (<see cref="ApplyRcsNozzleMask"/>); null records the power alone, as before.
+        /// </para>
         /// </summary>
         internal static void ProcessRcsDebounce(
             ulong key, uint pid, int moduleIndex, string partName,
             bool active, float[] thrustForces, float thrusterPower, double ut,
             Dictionary<ulong, int> frameCountMap,
             HashSet<ulong> activeSet, Dictionary<ulong, float> throttleMap,
-            List<PartEvent> events)
+            List<PartEvent> events,
+            Dictionary<ulong, RcsNozzleMaskState> nozzleStates = null)
         {
             float power = ComputeRcsPower(thrustForces, thrusterPower);
             bool firing = IsRcsFiring(active, power);
             int count;
             frameCountMap.TryGetValue(key, out count);
+            bool wasRecording = activeSet.Contains(key);
+            int eventsBefore = events.Count;
 
-            if (activeSet.Contains(key))
+            if (wasRecording)
             {
                 if (firing)
                 {
@@ -708,10 +785,8 @@ namespace Parsek
                         frameCountMap[key] = -quiet;
                     }
                 }
-                return;
             }
-
-            if (firing)
+            else if (firing)
             {
                 count = count > 0 ? count + 1 : 1;
                 frameCountMap[key] = count;
@@ -733,6 +808,136 @@ namespace Parsek
                 frameCountMap.Remove(key);
                 throttleMap.Remove(key);
             }
+
+            if (nozzleStates != null)
+                ApplyRcsNozzleMask(
+                    key, pid, moduleIndex, partName, firing ? thrustForces : null,
+                    wasRecording, activeSet.Contains(key), ut, nozzleStates, events, eventsBefore);
+        }
+
+        /// <summary>
+        /// The lit-nozzle mask of one polled frame: bit i set when <c>thrustForces[i]</c> is
+        /// positive (stock zeroes every force each step and writes a nonzero one only for a
+        /// nozzle past its deadzone). 0 for a module whose mask is not recorded
+        /// (<see cref="IsRcsNozzleMaskRecordable"/>).
+        /// </summary>
+        internal static int ComputeRcsFrameNozzleMask(float[] thrustForces)
+        {
+            if (thrustForces == null || !IsRcsNozzleMaskRecordable(thrustForces.Length)) return 0;
+            int mask = 0;
+            for (int i = 0; i < thrustForces.Length; i++)
+                if (thrustForces[i] > 0f) mask |= 1 << i;
+            return mask;
+        }
+
+        /// <summary>
+        /// True for a module whose nozzles the recorder tells apart: 2 to
+        /// <see cref="RcsNozzleMaskMaxNozzles"/> of them (one nozzle's mask is always 1; more
+        /// than 24 do not fit a float's exact integers).
+        /// </summary>
+        internal static bool IsRcsNozzleMaskRecordable(int nozzleCount)
+            => nozzleCount >= 2 && nozzleCount <= RcsNozzleMaskMaxNozzles;
+
+        /// <summary>
+        /// Whether a recording module writes <see cref="PartEventType.RCSNozzles"/> this frame:
+        /// never a zero mask; always the first mask of a firing span (<paramref name="started"/>,
+        /// or nothing written yet); a nozzle joining the lit set at once; a mask that only drops
+        /// nozzles at most once per <see cref="RcsNozzleDropCoalesceFrames"/> frames.
+        /// </summary>
+        internal static bool ShouldWriteRcsNozzleMask(
+            int litMask, int lastWrittenMask, int framesSinceLastWrite, bool started)
+        {
+            if (litMask == 0) return false;
+            if (started || lastWrittenMask == 0) return true;
+            if (litMask == lastWrittenMask) return false;
+            if ((litMask & ~lastWrittenMask) != 0) return true;
+            return framesSinceLastWrite >= RcsNozzleDropCoalesceFrames;
+        }
+
+        internal static int CountRcsNozzleBits(int mask)
+        {
+            int n = 0;
+            for (uint m = (uint)mask; m != 0; m &= m - 1) n++;
+            return n;
+        }
+
+        internal static string FormatRcsNozzleMask(int mask)
+            => "0x" + mask.ToString("X", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// The nozzle half of <see cref="ProcessRcsDebounce"/>, run after the power half decided
+        /// this frame. The window tracks from the first firing frame of the start debounce, so
+        /// the first mask is the OR of the debounce frames; it is written at the RCSActivated's UT
+        /// and inserted before it (<paramref name="eventsBefore"/> is where the power half's events
+        /// start), so the activation already draws the right nozzles. The window ends with the
+        /// firing span or the failed debounce. <paramref name="firingForces"/> is null on a frame
+        /// that does not fire.
+        /// </summary>
+        internal static void ApplyRcsNozzleMask(
+            ulong key, uint pid, int moduleIndex, string partName,
+            float[] firingForces, bool wasRecording, bool nowRecording, double ut,
+            Dictionary<ulong, RcsNozzleMaskState> nozzleStates,
+            List<PartEvent> events, int eventsBefore)
+        {
+            nozzleStates.TryGetValue(key, out RcsNozzleMaskState state);
+            if (!nowRecording && firingForces == null)
+            {
+                // Stopped, a failed start debounce, or an idle module.
+                if (state != null) nozzleStates.Remove(key);
+                return;
+            }
+
+            int nozzleCount = firingForces != null ? firingForces.Length : state?.nozzleCount ?? 0;
+            if (!IsRcsNozzleMaskRecordable(nozzleCount))
+            {
+                if (state != null) nozzleStates.Remove(key);
+                return;
+            }
+            if (state == null || state.nozzleCount != nozzleCount)
+            {
+                state = new RcsNozzleMaskState(nozzleCount);
+                nozzleStates[key] = state;
+            }
+
+            state.Observe(ComputeRcsFrameNozzleMask(firingForces), RcsNozzleDropQuietFrames);
+            if (!nowRecording) return;
+
+            bool started = !wasRecording;
+            if (!ShouldWriteRcsNozzleMask(
+                    state.litMask, state.lastWrittenMask, state.frame - state.lastWriteFrame, started))
+                return;
+
+            var evt = new PartEvent
+            {
+                ut = ut,
+                partPersistentId = pid,
+                eventType = PartEventType.RCSNozzles,
+                partName = partName,
+                value = state.litMask,
+                moduleIndex = moduleIndex
+            };
+            int at = started ? IndexOfRcsActivation(events, eventsBefore, pid, moduleIndex) : -1;
+            if (at >= 0) events.Insert(at, evt);
+            else events.Add(evt);
+
+            int previous = state.lastWrittenMask;
+            state.lastWrittenMask = state.litMask;
+            state.lastWriteFrame = state.frame;
+            ParsekLog.VerboseRateLimited("Recorder",
+                "rcs-nozzles-" + key.ToString(CultureInfo.InvariantCulture),
+                $"RCS nozzles: pid={pid} midx={moduleIndex} mask={FormatRcsNozzleMask(state.litMask)} " +
+                $"lit={CountRcsNozzleBits(state.litMask)}/{nozzleCount} " +
+                $"previous={FormatRcsNozzleMask(previous)} start={started} " +
+                $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)}", 5.0);
+        }
+
+        private static int IndexOfRcsActivation(List<PartEvent> events, int from, uint pid, int moduleIndex)
+        {
+            for (int i = from; i < events.Count; i++)
+                if (events[i].eventType == PartEventType.RCSActivated
+                    && events[i].partPersistentId == pid && events[i].moduleIndex == moduleIndex)
+                    return i;
+            return -1;
         }
 
         private void CheckRcsState(Vessel v)
@@ -763,7 +968,8 @@ namespace Parsek
                 ProcessRcsDebounce(
                     key, pid, moduleIndex, partName,
                     active, rcs.thrustForces, rcs.thrusterPower, ut,
-                    rcsActiveFrameCount, activeRcsKeys, lastRcsThrottle, reusableEventBuffer);
+                    rcsActiveFrameCount, activeRcsKeys, lastRcsThrottle, reusableEventBuffer,
+                    rcsNozzleStates);
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
                     PartEvents.Add(reusableEventBuffer[e]);

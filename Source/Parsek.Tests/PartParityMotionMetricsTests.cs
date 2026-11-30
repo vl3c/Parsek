@@ -151,6 +151,34 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ProgressOnScout_OutAndBack_ReadsTheRenderNearItsOwnOffset()
+        {
+            // A transform that swings out and back (an airlock's inner scale, a claw's folding
+            // cap): its end pose equals its start pose. A render at the end must read 1, not the
+            // equally near start (0), so the search starts from the render's own offset.
+            var scoutS = new List<double> { 0.0, 1.0, 2.0, 3.0, 4.0 };
+            var scout = new List<PartParityMotionTrack> { Track("a", 0.0, 0.5, 1.0, 0.5, 0.0) };
+            PartParityMotionSideProgress side = PartParityMotionRules.SideProgress(scout, 5);
+            var end = new List<PartParityMotionPose> { Pose(0.0) };
+            Assert.Equal(0.0, PartParityMotionMetrics.ProgressOnScout(scout, side, end), 9);
+            Assert.Equal(1.0, PartParityMotionMetrics.ProgressOnScout(scout, side, end, scoutS, 4.0), 9);
+            Assert.Equal(0.0, PartParityMotionMetrics.ProgressOnScout(scout, side, end, scoutS, 0.0), 9);
+            // On the way back, between the 3 s and 4 s points.
+            double back = PartParityMotionMetrics.ProgressOnScout(scout, side,
+                new List<PartParityMotionPose> { Pose(0.25) }, scoutS, 3.5);
+            Assert.InRange(back, side.Progress[3], side.Progress[4]);
+        }
+
+        [Fact]
+        public void LocalMinimumFrom_WalksDownhillOnly()
+        {
+            var d = new List<double> { 0.0, 1.0, 2.0, 1.0, 0.0 };
+            Assert.Equal(4, PartParityMotionMetrics.LocalMinimumFrom(d, 3));
+            Assert.Equal(0, PartParityMotionMetrics.LocalMinimumFrom(d, 1));
+            Assert.Equal(2, PartParityMotionMetrics.LocalMinimumFrom(new List<double> { 1.0, 1.0, 1.0 }, 2));
+        }
+
+        [Fact]
         public void BuildSeries_ReadsTheSameTimeGhostOffTheScoutByInterpolation()
         {
             // The real frames at 0.0, 0.5, 1.0 s; the scout on its own grid that skips 0.5 s:

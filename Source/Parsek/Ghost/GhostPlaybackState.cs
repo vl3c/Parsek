@@ -78,6 +78,10 @@ namespace Parsek
         internal int lastDecoupleBurstFrame = -1;
         public HashSet<uint> logicalPartIds;
         public Dictionary<uint, ParachuteGhostInfo> parachuteInfos;
+        // The first UT of the trajectory the part events walk, where the recorder writes its
+        // start seeds: a chute event at or before it shows the stage's end, a later one grows
+        // (GhostPlaybackLogic.CanopyGrowth.cs). Set by ApplyPartEvents; NaN: every event grows.
+        internal double parachuteGrowthFloorUT = double.NaN;
         public Dictionary<uint, JettisonGhostInfo> jettisonInfos;
         public Dictionary<ulong, EngineGhostInfo> engineInfos; // key = EncodeEngineKey(pid, moduleIndex)
         public Dictionary<ulong, RcsGhostInfo> rcsInfos;   // separate from engineInfos — keys can overlap for same part
@@ -104,6 +108,14 @@ namespace Parsek
         internal int endMarkedDeployScheduleCount = -1;
         internal object endMarkedHorizonSource;
         internal double endMarkedHorizonSeconds;
+        // For each robotic event of the trajectory this state replays, the index of the next
+        // robotic event of the same module (-1 for none and for every other event), built once
+        // per PartEvents list and count (GhostPlaybackLogic.EnsureRoboticNextEventIndex); and
+        // whether any servo currently holds an interpolation segment.
+        internal int[] roboticNextEventIndex;
+        internal object roboticNextEventIndexSource;
+        internal int roboticNextEventIndexCount = -1;
+        internal bool roboticSegmentsArmed;
         // S3: gimbals / control surfaces / sun-tracking pivots discovered at build time. Null when
         // the craft carries none, which is the common case and costs one null check per frame.
         internal SynthesizedMotionGhostInfos synthesizedMotionInfos;

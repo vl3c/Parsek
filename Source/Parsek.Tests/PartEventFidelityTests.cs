@@ -49,17 +49,18 @@ namespace Parsek.Tests
             Assert.Equal(34, (int)PartEventType.ThermalAnimationMedium);
             Assert.Equal(35, (int)PartEventType.ParachuteRepacked);
 
-            // The wheel damage pair appended at 45-46 (WheelDamageRecordingTests pins them) and
-            // the experiment run at 47, so 47 is now the highest member and the next wave
-            // appends at 48.
+            // The wheel damage pair appended at 45-46 (WheelDamageRecordingTests pins them), the
+            // experiment run at 47 and the RCS nozzle mask at 48, so 48 is now the highest member
+            // and the next wave appends at 49.
             Assert.Equal(47, (int)PartEventType.ScienceExperimentRun);
+            Assert.Equal(48, (int)PartEventType.RCSNozzles);
             int[] all = Enum.GetValues(typeof(PartEventType)).Cast<int>().ToArray();
-            Assert.Equal(47, all.Max());
+            Assert.Equal(48, all.Max());
 
-            // Contiguous 0..47 with no gaps and no duplicates - the property that makes
+            // Contiguous 0..48 with no gaps and no duplicates - the property that makes
             // "append at max+1" a safe rule for the next wave.
-            Assert.Equal(48, all.Distinct().Count());
-            for (int i = 0; i <= 47; i++)
+            Assert.Equal(49, all.Distinct().Count());
+            for (int i = 0; i <= 48; i++)
                 Assert.True(Enum.IsDefined(typeof(PartEventType), i), $"PartEventType {i} must be defined");
         }
 

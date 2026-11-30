@@ -428,6 +428,48 @@ namespace Parsek.Tests
             Assert.Equal(GhostVisualBuilder.NozzleGlowSampleCount - 1f, hot.r);
         }
 
+        // ---- air temperature (todo GHOST-JET-AIR-TEMPERATURE) ---------------------------------
+
+        /// <summary>
+        /// Stock <c>CelestialBody.GetFullTemperature(altitude, offset)</c>: the standard atmosphere
+        /// plus the sun multiplier at the altitude times the sun and latitude offset. An unreadable
+        /// multiplier or offset adds nothing.
+        /// </summary>
+        [Theory]
+        [InlineData(288.0, 1.0, 20.0, 308.0)]
+        [InlineData(288.0, 0.5, 20.0, 298.0)]
+        [InlineData(288.0, 1.0, -12.0, 276.0)]
+        [InlineData(288.0, 0.0, 20.0, 288.0)]
+        [InlineData(288.0, double.NaN, 20.0, 288.0)]
+        [InlineData(288.0, 1.0, double.NaN, 288.0)]
+        [InlineData(288.0, 1.0, double.PositiveInfinity, 288.0)]
+        public void FullAirTemperature_IsStocksSunOffsetSum(
+            double standard, double sunMult, double offset, double expected)
+        {
+            Assert.Equal(expected, GhostPlaybackLogic.ResolveFullAirTemperature(standard, sunMult, offset), 9);
+        }
+
+        /// <summary>
+        /// The engine air and the smoke fade read stock FlightIntegrator's full temperature, never
+        /// the standard atmosphere's: PP-5 `2026-11-30_1022` put the ghost's density at 1.007 while
+        /// four jets' real thrust (Juno, Wheesley, Whiplash, RAPIER) all implied 0.925.
+        /// </summary>
+        [Fact]
+        public void Wiring_EngineAirAndSmokeFadeReadTheFullTemperature()
+        {
+            string engine = GhostSource("GhostPlaybackLogic.EngineFxPower.cs");
+            string smoke = GhostSource("GhostPlaybackLogic.SmokeTrailFade.cs");
+            string reentry = GhostSource("GhostPlaybackEngine.ReentryFx.cs");
+            Assert.DoesNotContain("body.GetTemperature(altitude)", engine);
+            Assert.Contains("ReadFullAirTemperature(body, ghost, altitude, \"GhostVisual\",", engine);
+            Assert.Contains("TryReadEngineAir(bodyName, altitude, state.ghost, out air)", engine);
+            Assert.Contains("double temperature = ReadFullAirTemperature(body, ghost, altitude, \"GhostVisual\", out double _);", smoke);
+            Assert.Contains("TryComputeBodyAirDensity(bodyName, altitude, state.ghost, out density)", smoke);
+            // One offset read for the three readers (the reentry FX moved onto the shared helper).
+            Assert.Contains("GhostPlaybackLogic.ReadAtmosphereTemperatureOffset(", reentry);
+            Assert.DoesNotContain("private static double ReadAtmosphereTemperatureOffset", reentry);
+        }
+
         // ---- wiring -------------------------------------------------------------------------
 
         private static string GhostSource(string name)

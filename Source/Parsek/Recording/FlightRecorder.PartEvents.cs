@@ -1090,7 +1090,7 @@ namespace Parsek
                 activeEngineKeys, lastThrottle, allEngineKeys,
                 activeRcsKeys, lastRcsThrottle, rcsActiveFrameCount,
                 activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
-                departedEngineThrottles, departedRcsThrottles);
+                departedEngineThrottles, departedRcsThrottles, rcsNozzleStates);
 
             // onVesselWasModified fires in bursts (staging, docking, part death, crew moves), and
             // most of them do not change the module counts at all. Report a real change at Info so
@@ -1922,6 +1922,7 @@ namespace Parsek
             activeRcsKeys = new HashSet<ulong>();
             lastRcsThrottle = new Dictionary<ulong, float>();
             rcsActiveFrameCount.Clear();
+            rcsNozzleStates.Clear();
             loggedRcsModuleKeys.Clear();
             cachedRoboticModules = CacheRoboticModules(v);
             activeRoboticKeys = new HashSet<ulong>();
@@ -2315,6 +2316,7 @@ namespace Parsek
                 lastThrottle = lastThrottle,
                 activeRcsKeys = activeRcsKeys,
                 lastRcsThrottle = lastRcsThrottle,
+                rcsNozzleStates = rcsNozzleStates,
             };
         }
 
