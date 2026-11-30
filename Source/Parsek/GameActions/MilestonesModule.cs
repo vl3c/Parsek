@@ -29,6 +29,15 @@ namespace Parsek
         private readonly Dictionary<string, MilestoneTopUp.Paid> oneShotPaid =
             new Dictionary<string, MilestoneTopUp.Paid>();
         private readonly RecordThresholdBook recordBook = new RecordThresholdBook();
+        /// <summary>The ledger row that credited each one-shot id in this walk (the row whose
+        /// UT and stock node details the progress patch writes back, todo
+        /// REPLAY-MILESTONE-DETAILS-LOST). Pre-ledger seeded ids have no row.</summary>
+        private readonly Dictionary<string, GameAction> creditingRows =
+            new Dictionary<string, GameAction>();
+        /// <summary>Per world-record id, the UT of the latest row that credited a new threshold
+        /// in this walk: the date the record band the patch rebuilds was last raised.</summary>
+        private readonly Dictionary<string, double> lastRecordCreditUT =
+            new Dictionary<string, double>();
         private PreLedgerProgressSeed progressSeed = PreLedgerProgressSeed.NotCaptured;
 
         /// <summary>
@@ -76,6 +85,8 @@ namespace Parsek
             creditedMilestones.Clear();
             oneShotWitness.Clear();
             oneShotPaid.Clear();
+            creditingRows.Clear();
+            lastRecordCreditUT.Clear();
             effectiveMilestoneCounts.Clear();
             recordBook.Reset(progressSeed.Captured ? progressSeed.RecordPaidCounts : null);
 
@@ -136,6 +147,7 @@ namespace Parsek
                 creditedMilestones.Add(milestoneId);
                 oneShotWitness[milestoneId] = IdentityWitness.Of(action, "milestone '" + milestoneId + "'");
                 oneShotPaid[milestoneId] = MilestoneTopUp.Paid.Of(action);
+                creditingRows[milestoneId] = action;
                 effectiveMilestoneCounts[milestoneId] =
                     (effectiveMilestoneCounts.TryGetValue(milestoneId, out int seededCount)
                         ? seededCount : 0) + 1;
@@ -260,6 +272,11 @@ namespace Parsek
             }
 
             action.Effective = true;
+            if (credit.NewCount > 0
+                && (!lastRecordCreditUT.TryGetValue(milestoneId, out double lastUT) || action.UT > lastUT))
+            {
+                lastRecordCreditUT[milestoneId] = action.UT;
+            }
             if (!credit.AllNew)
             {
                 action.RecordPartlyCredited = true;
@@ -428,6 +445,26 @@ namespace Parsek
         internal bool IsMilestoneCredited(string milestoneId)
         {
             return creditedMilestones.Contains(milestoneId);
+        }
+
+        /// <summary>
+        /// The ledger row that credited the once-ever milestone in the current walk, or null
+        /// (not credited, credited by the pre-ledger seed alone, or a world-record id).
+        /// </summary>
+        internal GameAction GetCreditingRow(string milestoneId)
+        {
+            if (milestoneId == null) return null;
+            return creditingRows.TryGetValue(milestoneId, out GameAction row) ? row : null;
+        }
+
+        /// <summary>
+        /// The UT of the latest row that credited a new threshold of the world-record node in
+        /// the current walk. False when no row did (seed-only band, or no band at all).
+        /// </summary>
+        internal bool TryGetLastRecordCreditUT(string milestoneId, out double ut)
+        {
+            ut = double.NaN;
+            return milestoneId != null && lastRecordCreditUT.TryGetValue(milestoneId, out ut);
         }
 
         /// <summary>

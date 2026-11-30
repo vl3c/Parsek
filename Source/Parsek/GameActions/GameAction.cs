@@ -980,6 +980,30 @@ namespace Parsek
         /// <summary>ConfigNode key for <see cref="MilestoneRecordBand"/>; absent reads null.</summary>
         internal const string MilestoneRecordBandKey = "milestoneRecordBand";
 
+        /// <summary>
+        /// Once-ever milestone rows only: how stock had the node complete when Parsek last saw
+        /// it complete at this row's UT (<see cref="MilestoneNodeDetails"/>): "manned",
+        /// "unmanned", "both" or "neither" (stock's <c>IsCompleteManned</c> /
+        /// <c>IsCompleteUnmanned</c>). Null when never read (every row written before the
+        /// field, and a row whose node was not seen complete at its UT). Its presence marks
+        /// the row's detail fields as read. Additive: written only when present.
+        /// </summary>
+        internal string MilestoneCompletedAs;
+
+        /// <summary>The node's first vessel name (stock <c>VesselRef</c>), null when the node has none or it was never read.</summary>
+        internal string MilestoneVesselName;
+
+        /// <summary>The node's first vessel flag URL (stock <c>VesselRef</c>), null when the node has none or it was never read.</summary>
+        internal string MilestoneVesselFlag;
+
+        /// <summary>The node's crew names joined the way stock saves them ("a, b"), null when the node has no crew reference or it was never read.</summary>
+        internal string MilestoneCrew;
+
+        internal const string MilestoneCompletedAsKey = "milestoneCompletedAs";
+        internal const string MilestoneVesselNameKey = "milestoneVesselName";
+        internal const string MilestoneVesselFlagKey = "milestoneVesselFlag";
+        internal const string MilestoneCrewKey = "milestoneCrew";
+
         // ---- Contract fields ----
 
         /// <summary>KSP's unique contract instance ID.</summary>
@@ -1800,6 +1824,13 @@ namespace Parsek
             string band = RecordThresholdBand.Format(MilestoneRecordBand);
             if (band != null)
                 n.AddValue(MilestoneRecordBandKey, band);
+            if (MilestoneCompletedAs != null)
+            {
+                n.AddValue(MilestoneCompletedAsKey, MilestoneCompletedAs);
+                if (MilestoneVesselName != null) n.AddValue(MilestoneVesselNameKey, MilestoneVesselName);
+                if (MilestoneVesselFlag != null) n.AddValue(MilestoneVesselFlagKey, MilestoneVesselFlag);
+                if (MilestoneCrew != null) n.AddValue(MilestoneCrewKey, MilestoneCrew);
+            }
         }
 
         private static void DeserializeMilestone(ConfigNode n, GameAction a)
@@ -1809,6 +1840,15 @@ namespace Parsek
             TryParseFloat(n, "milestoneRepAwarded", out a.MilestoneRepAwarded);
             // Backward compat: pre-fix saves have no milestoneSciAwarded key; default to 0.
             TryParseFloat(n, "milestoneSciAwarded", out a.MilestoneScienceAwarded);
+
+            // Stock node details (todo REPLAY-MILESTONE-DETAILS-LOST); absent on older rows.
+            a.MilestoneCompletedAs = n.GetValue(MilestoneCompletedAsKey);
+            if (a.MilestoneCompletedAs != null)
+            {
+                a.MilestoneVesselName = n.GetValue(MilestoneVesselNameKey);
+                a.MilestoneVesselFlag = n.GetValue(MilestoneVesselFlagKey);
+                a.MilestoneCrew = n.GetValue(MilestoneCrewKey);
+            }
 
             // An absent band key is a row that does not name its thresholds (every row an
             // older build wrote): the walk derives its positions from the count below.

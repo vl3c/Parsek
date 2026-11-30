@@ -24,6 +24,7 @@ import textwrap
 import tomllib
 import unittest
 
+import careercmp
 import ghostlife
 import hlib
 import partparity
@@ -1270,7 +1271,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 65 / 4 after EvaMove, an ADDITION by one: the active EVA kerbal driven by jetpack
         # or on foot with the player's own movement input (EVA-17).
         # 66 / 4 after FarWatch, an ADDITION by one: the far watch's camera drone (FW-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 66)
+        # 68 / 4 after the Tracking Station route, an ADDITION by two: the in-session
+        # building click (GoToTrackingStation) and the Leave button (LeaveTrackingStation).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 68)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11064,6 +11067,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
     # each classified by hand. A NEW one reds
     # `test_every_untagged_candidate_is_classified` until someone decides.
     REVIEWED_UNTAGGED = {
+        # THE REWIND / FAST-FORWARD CAREER CYCLES, 2026-11-30 (V's go, rewind-ff-state-checks).
+        "RFF-1-c1-one-cycle.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `parsek-c1` (V's career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). One career-start rewind and fast-forward compared save to save (careerCompare) plus the Tracking Station ghost count before and after. LIVE-PROVEN 2026-11-30",
+        "RFF-2-c1-three-cycles.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host and cycle, three times in a row, each save compared with the one reference. LIVE-PROVEN 2026-11-30",
+        "RFF-3-c1-rewind-to-launch.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, with a Rewind-to-Launch (the P1 Mun relay launch) instead of the career-start reset. FLOWN 2026-11-30 RED by finding REPLAY-MANNED-UPGRADE-LOST; owed: the re-flight on that fix",
+        "RFF-6-c1-stock-warp-forward.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, forward with plain stock time warp. LIVE-PROVEN 2026-11-30",
+        "RFF-7-c1-save-load-mid-forward.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, with a save and Load-menu reload half-way. LIVE-PROVEN 2026-11-30",
         # THE SCRIPTED CAMPAIGN FIXTURE BUILDERS, 2026-10-25.
         "CS-0-new-science-game.toml": "tier=operator as a FIXTURE BUILDER, NOT debt: it creates a genuine stock New Game (Science, Normal) through the NewGame seam verb on the stock-tree instance, and its produced save is harvested once as `cs-science-new`, the host of CS-1. Its value is the harvested fixture, not a regression floor. FLOWN PASS `2026-10-25_1743` and harvested; owed: nothing but the ordinary promotion call",
         "CS-1-science-first-hop.toml": "tier=operator by MECHANISM, NOT debt: scripted campaign stage 1 on the harvested `cs-science-new` new game, LIVE-PROVEN 2026-10-26 on the three-Goo cut (`2026-10-25_2243`, 4/4 aboard, science 0 -> 21.5); it stays operator because its instance profile, stock-tree, is not in the nightly instance set",
@@ -14924,6 +14933,105 @@ class SweepStepVocabularyTests(unittest.TestCase):
         self.assertNotEqual([], hlib._check_param_type("recoverCreditPool", 1, decl))
         # A string param with NO `values` keeps its type-only check.
         self.assertEqual([], hlib._check_param_type("x", "anything", {"type": "string"}))
+
+
+class CareerCompareVerifierWiringTests(unittest.TestCase):
+    """The careerCompare row's hlib-side wiring: spec validation routes through
+    ``hlib.validate_spec``, the gating flag classifies its own PARSEK-FAIL subkind,
+    and arming stays a deliberate, per-scenario act.
+
+    NAMING: not ``*ARMED_ALLOWLIST``, for the reason GhostLifecycleVerifierWiringTests
+    gives (a first-match regex in the missions suite scrapes that name)."""
+
+    # THE ARMED ROSTER. Pre-registered 2026-11-30 for the rewind / fast-forward
+    # career lanes, whose specs land after the row on the same branch; an
+    # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
+    # exists must arm, and a spec arming outside the roster reds.
+    CAREERCMP_ARMED_SPECS = {
+        "RFF-1-c1-one-cycle",
+        "RFF-2-c1-three-cycles",
+        "RFF-3-c1-rewind-to-launch",
+        "RFF-6-c1-stock-warp-forward",
+        "RFF-7-c1-save-load-mid-forward",
+    }
+
+    def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
+        armed, existing = [], set()
+        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
+                spec = tomllib.load(fh)
+            sid = name[:-len(".toml")]
+            existing.add(sid)
+            if careercmp.gating_armed(spec.get("expectations") or {}):
+                armed.append(sid)
+        self.assertEqual(sorted(self.CAREERCMP_ARMED_SPECS & existing), armed,
+                         "the set of specs arming careerCompare gating changed; add the "
+                         "spec to CAREERCMP_ARMED_SPECS in the same commit that arms it")
+
+    def test_gating_mismatch_classifies_career_compare_parsek_fail(self):
+        d, v = _clean_pass_facts()
+        v["career_compare_mismatch"] = True
+        verdict = hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once")
+        self.assertEqual(("PARSEK-FAIL", "career-compare"),
+                         (verdict.verdict, verdict.subkind))
+        self.assertIn("career-compare", hlib.PARSEK_FAIL_SUBKINDS)
+        self.assertFalse(hlib.should_retry(verdict, 1, "once"))
+
+    def test_absent_or_false_flag_is_a_pass(self):
+        d, v = _clean_pass_facts()
+        self.assertEqual("PASS", hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").verdict)
+        v["career_compare_mismatch"] = False
+        self.assertEqual("PASS", hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").verdict)
+
+    def test_precedence_after_part_parity_and_before_ledger(self):
+        d, v = _clean_pass_facts()
+        v["part_parity_mismatch"] = True
+        v["career_compare_mismatch"] = True
+        self.assertEqual("part-parity",
+                         hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").subkind)
+        d, v = _clean_pass_facts()
+        v["career_compare_mismatch"] = True
+        v["ledger_drift"] = True
+        self.assertEqual("career-compare",
+                         hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").subkind)
+
+    def test_an_expected_fail_may_name_the_subkind(self):
+        d, v = _clean_pass_facts()
+        v["career_compare_mismatch"] = True
+        verdict = hlib.classify_verdict(d, v, {"bugId": "SOME-BUG", "signature_matched": True},
+                                        1, "once")
+        self.assertEqual("EXPECTED-FAIL", verdict.verdict)
+
+    def _spec_with(self, block, save_names=("rwff1-ref", "rwff1-cycle1")):
+        spec = copy.deepcopy(load_spec("B1-pad-hop.toml"))
+        spec["expectations"][careercmp.CAREER_COMPARE_BLOCK] = block
+        for i, name in enumerate(save_names):
+            spec["driver"]["steps"].insert(
+                1 + i, {"cmd": "SaveGame", "args": {"name": name}, "expect": "OK"})
+        return spec
+
+    def test_a_well_formed_block_validates_without_warnings(self):
+        block = {"gating": True,
+                 "pairs": [{"reference": "rwff1-ref", "candidate": "rwff1-cycle1"}],
+                 "known": [{"facet": "kerbals.careerLog",
+                            "todo": "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET"}],
+                 "minCompared": {"milestones": 10, "vessels": 1},
+                 "tolerances": {"pools.funds": 1.0}}
+        res = hlib.validate_spec(self._spec_with(block), load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual([], [w for w in res.warnings if "careerCompare" in w], res.warnings)
+
+    def test_a_malformed_block_rejects_pre_launch(self):
+        res = hlib.validate_spec(self._spec_with({"pairs": []}), load_registry())
+        self.assertFalse(res.ok)
+        self.assertTrue(any("careerCompare" in e for e in res.errors), res.errors)
+
+    def test_an_unsaved_pair_file_warns(self):
+        block = {"pairs": [{"reference": "rwff1-ref", "candidate": "rwff1-cycle1"}]}
+        res = hlib.validate_spec(self._spec_with(block, save_names=("rwff1-ref",)),
+                                 load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertTrue(any("rwff1-cycle1" in w for w in res.warnings), res.warnings)
 
 
 class GhostLifecycleVerifierWiringTests(unittest.TestCase):
@@ -19312,6 +19420,54 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         self.assertIn("silently ignored", errs[0])
 
 
+class TrackingStationRouteSourceSyncTests(unittest.TestCase):
+    """The Tracking Station route (`GoToTrackingStation` / `LeaveTrackingStation`). Reads
+    OUTSIDE harness/: the two verbs and the REJECTED / ERROR reason arrays (IN ORDER) of the
+    comment-stripped TestCommands/TestCommandTrackingStationRoute.cs, and the dispatcher
+    rows, and checks both verbs sit on every harness axis."""
+
+    def _source(self, name):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# Tracking Station route tables moved; this mirror is vacuous: %s"
+                        % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_verbs_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommandTrackingStationRoute.cs")
+        self.assertIn('internal const string GoVerb = "%s";' % hlib.TSROUTE_GO_VERB, text)
+        self.assertIn('internal const string LeaveVerb = "%s";' % hlib.TSROUTE_LEAVE_VERB, text)
+        self.assertEqual(list(hlib.TSROUTE_REFUSAL_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.TSROUTE_POST_ACT_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        verbs = self._source("TestCommandVerbs.cs")
+        dispatcher = self._source("TestCommandDispatcher.cs")
+        for verb in (hlib.TSROUTE_GO_VERB, hlib.TSROUTE_LEAVE_VERB):
+            self.assertIn('"%s"' % verb, verbs)
+            self.assertIn('["%s"] = VerbSceneRequirement.RequiresGameLoaded,' % verb, dispatcher)
+
+    def test_the_verbs_are_registered_on_every_axis(self):
+        for verb in (hlib.TSROUTE_GO_VERB, hlib.TSROUTE_LEAVE_VERB):
+            with self.subTest(verb=verb):
+                self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+                self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+                self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+                self.assertEqual(120.0, hlib.dispatch_deferral_budget(verb))
+                self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+                self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING,
+                                 hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+                self.assertFalse(hlib.post_mission_step_gates(verb))
+        for reason in hlib.TSROUTE_REFUSAL_REASONS:
+            self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(reason))
+        # A post-press ERROR names no refusal (the EDITORROUTE_POST_ACT_REASONS rule), and a
+        # wait that ran out is timing, never a deterministic seam error.
+        for reason in hlib.TSROUTE_POST_ACT_REASONS:
+            self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS)
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+
 class FarWatchSourceSyncTests(unittest.TestCase):
     """`FarWatch`. Reads OUTSIDE harness/: the verb, arg keys and the op / mode value sets of
     the comment-stripped TestCommands/TestCommandFarWatch.cs, and its dispatcher rows, so the
@@ -23521,6 +23677,15 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # and Logistics tables, and nothing about horizontal scrolling touches a
         # recording invariant.
         "GUI-29-census-wide-windows-1280.toml",
+        # RFF-1 / RFF-2, 2026-11-30. The same kind of host for the same reason: V's own
+        # career (`parsek-c1`, staged from a copy) carries months of recordings whose
+        # invariant findings these lanes neither cause nor observe; their subject is the
+        # careerCompare row and the Tracking Station ghost count.
+        "RFF-1-c1-one-cycle.toml",
+        "RFF-2-c1-three-cycles.toml",
+        "RFF-3-c1-rewind-to-launch.toml",
+        "RFF-6-c1-stock-warp-forward.toml",
+        "RFF-7-c1-save-load-mid-forward.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):

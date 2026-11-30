@@ -1,0 +1,185 @@
+schema = 1
+id = "RFF-1-c1-one-cycle"
+# =====================================================================================
+# RFF-1: ONE REWIND / FAST-FORWARD CYCLE ON V'S CAREER, COMPARED SAVE TO SAVE
+# (rewind-ff-state-checks case 1, V's go 2026-11-30).
+#
+# V's manual check, automated: load his career "Parsek C1" at save 3 (UT 151136, Y1 D7
+# 5:58; 12 finished contracts, 11 techs, 3 vessels), rewind to the start of the game with
+# the Timeline's Warp to time, fast-forward back to the same date, and compare the save
+# against one made at that date BEFORE the cycle. A cycle must change nothing: money,
+# science, reputation, techs, facilities, settled contracts, planet / moon milestones,
+# kerbals, real ships and where they are.
+#
+# THE TWO BUGS THIS CYCLE FOUND ON 2026-11-29 (`logs/2026-11-29_2324_steam-c1-bugs`), both
+# fixed on main and proven here:
+#   - #2900: the replay dropped the ProgressTracking body nodes (`Kerbin`, `Mun` and every
+#     Orbit / Flyby / Landing milestone under them). Proof: the careerCompare row's
+#     `milestones` facet, read from the two saved files, with a floor on how many
+#     milestone paths it compared (so a comparer that read nothing cannot pass).
+#   - #2903: after the cycle the Tracking Station drew 18 extra ghosts of flight legs that
+#     had ended long before (`created=21 ... terminalOrbit=21`). Proof: the Tracking
+#     Station is entered the way V entered it (an in-session click from the Space Center,
+#     not a save load) before and after the cycle; the ghost count after the cycle must
+#     equal the count before it, and the past-end ownership rule #2903 added must be what
+#     kept the extra legs out (`chainContinued=` / `spawnSuperseded=` non-zero).
+#
+# HOST: an OPERATOR-LOCAL fixture staged from the COPY of V's save folder (the Steam save
+# is never written):
+#
+#   python harness/tools/stage_local_fixture.py \
+#       --from "C:/Users/vlad3/Documents/Code/logs/saves-copy/parsek-c1-2026-11-29" \
+#       --as parsek-c1
+#
+# The copy keeps every named save (`3.sfs` is the one this lane loads) and
+# `Parsek/Saves/parsek_career_start.sfs` (UT 0.06), the snapshot the career-start rewind
+# loads. It flies on c1-career, which mirrors V's install (CommunityTechTree, ReStock
+# and ReStock+, no ProbesBeforeCrew), so the compare reads Parsek, not the install.
+#
+# PLAN (UTs are the plan; Kerbin calendar, day 7 starts at 129600):
+#   boot     LoadGame "3" at the Space Center (UT 151136.6).
+#   ts-ref   Tracking Station and back: the reference ghost count.
+#   ref      WarpToUT 151140 (Y1 D7 5:59), SaveGame rff1-ref.
+#   press 1  Warp to time Y1 D1 0:00: the career-start reset.
+#   press 2  Warp to time Y1 D7 5:59 = 151140: one forward jump across every committed row.
+#   cycle1   Tracking Station and back (the cycle's ghost count), then SaveGame rff1-cycle1.
+#            The save comes AFTER the visit on purpose: the Space Center defers an orbital
+#            vessel's end spawn to the next flight / Tracking Station scene
+#            (`orbital vessel deferred to flight scene`), so a save made at the Space Center
+#            right after the jump holds those ships as pending spawns, not as vessels. V
+#            visited the Tracking Station before saving too.
+#
+# KNOWN DIVERGENCE: kerbals' career-log flight counters (todo
+# REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, low) - listed under `known`, reported, not gating.
+#
+# ANALYZER: report-only. The offline recording analyzer reads the operator's whole
+# months-old recording set, whose findings this lane neither causes nor observes (the
+# GUI-1 precedent on the same kind of host).
+#
+# STATUS: AUTHORED 2026-11-30, NEVER FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "One rewind / fast-forward cycle on V's career Parsek C1: load save 3, save a reference at Y1 D7 5:59, Warp to time back to the start of the game and forward to the same date, save again and compare the two saves (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after the cycle equals the count before it."
+instanceProfile = "c1-career"
+tags = ["RFF-1", "career", "rewind", "career-start", "fast-forward", "timeline", "warp-to-time",
+        "milestones", "tracking-station", "ghost-map", "save-compare", "operator-local-fixture",
+        "ui-action", "timeline-ops"]
+
+[fixture]
+saveTemplate = "fixtures/local-saves/parsek-c1"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: 300 LoadGame + 4 x 120 Tracking Station trips + 120 WarpToUT + 2 x 120
+# SaveGame + 300 reset settle + 600 forward jump across the whole career = 2040; runtime
+# 2600 adds the inert steps, the UiAction steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "3", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff1-booted" },                              expect = "OK" },
+  # ---- the reference Tracking Station visit (an in-session click, V's path) ----
+  { cmd = "MissionMark",    args = { label = "rff1-before-ts-ref" },                       expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff1-in-ts-ref" },                           expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  # ---- the reference save at the cycle's target date ----
+  { cmd = "WarpToUT",       args = { ut = "151140", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff1-ref" },                                  expect = "OK", budget = 120 },
+  # ---- press 1: Warp to time, Y1 D1 0:00 (the career-start reset) ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff1-before-reset" },                        expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "warp" }, expect = "OK" },
+  # The reset's Space Center load holds this step at the safe point until it settles.
+  { cmd = "MissionMark",    args = { label = "rff1-reset" },                               expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  # ---- press 2: Warp to time, forward to Y1 D7 5:59 across every committed row ----
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff1-before-forward" },                      expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rff1-forward" },                             expect = "OK", budget = 600 },
+  # ---- the cycle's Tracking Station visit ----
+  { cmd = "MissionMark",    args = { label = "rff1-before-ts-cycle1" },                    expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rff1-in-ts-cycle1" },                        expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "rff1-cycle1" },                               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["funds", "contracts", "recalc-engine", "ksp-state-patcher"]
+D9  = ["fast-forward"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "rff1-ref", candidate = "rff1-cycle1" } ]
+known = [
+  { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" },
+  { facet = "milestones", key = "RecordsDepth", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
+  # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
+  { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+]
+# Floors measured off save 3 (V's own file): it carries the Kerbin and Mun body nodes with
+# their children, 11 techs, 3 vessels. A lower count means the comparer read nothing.
+minCompared = { milestones = 10, "milestones.details" = 3, techs = 5, vessels = 3, kerbals = 4 }
+
+[expectations.logContracts]
+required = [
+  # ---- the reset: the career-start snapshot reloads ----
+  "uiaction warp pressed window=timeline date=Y1 D1 0:00 targetUT=0\\.0 plan=rewind rewindKind=career-start inFlight=false",
+  "User confirmed warp: plan=RewindThenForward targetUT=0\\.0 rewindKind=CareerStart",
+  "\\[Rewind\\] Warp-to-game-start initiated to UT 0 \\(snapshot: parsek_career_start\\)",
+  "Warp-to-game-start: loading save 'parsek_career_start' into SpaceCenter",
+  "MISSIONMARK label=rff1-reset ut=[0-9]{1,2}\\.",
+
+  # ---- the forward jump to Y1 D7 5:59 ----
+  "uiaction warp pressed window=timeline date=Y1 D7 5:59 targetUT=151140\\.0 plan=forward ",
+  "User confirmed warp: plan=ForwardOnly targetUT=151140\\.0 ",
+  "MISSIONMARK label=rff1-before-forward ut=[\\s\\S]*Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff1-forward ut=1511",
+
+  # ---- #2903: the Tracking Station ghost count after the cycle equals the count before ----
+  # The LAST settled lifecycle summary of each visit (the create pass can briefly draw an
+  # ended leg whose real vessel spawns in the same tick, then retire it); the reference
+  # count is captured and matched by back-reference.
+  "MISSIONMARK label=rff1-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff1-in-ts-ref [\\s\\S]*MISSIONMARK label=rff1-before-ts-cycle1 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff1-in-ts-cycle1 ",
+  # The past-end ownership rule (#2903) is what kept the ended legs out after the cycle.
+  "MISSIONMARK label=rff1-before-ts-cycle1 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=[0-9]+ from [^\\n]*(?:chainContinued=[1-9]|spawnSuperseded=[1-9])",
+  # Both visits are the in-session load V's click made, not a save-file load.
+  "MISSIONMARK label=rff1-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
+  "MISSIONMARK label=rff1-before-ts-cycle1 ut=(?:(?!MISSIONMARK)[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=TRACKSTATION",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[LedgerTrace\\] phase=Anomaly ",
+  "ABORTING rewind ledger patch",
+  "InitiateRewindToCareerStart refused",
+  "Career-start reset aborted",
+  "Career-start reset refused",
+  "Pending warp dropped: ",
+  "Pending warp aborted: ",
+  "uiaction rejected reason=warp-",
+]
+
+[runtime]
+budgetSeconds = 2600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
