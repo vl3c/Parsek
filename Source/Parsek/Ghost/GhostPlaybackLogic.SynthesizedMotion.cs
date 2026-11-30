@@ -465,8 +465,18 @@ namespace Parsek
             }
 
             if (driven > 0)
-                ParsekLog.VerboseRateLimited("GhostVisual", "converter-loop-drive",
+                ParsekLog.VerboseRateLimited("GhostVisual", ConverterLoopDriveRateKey(state.vesselName),
                     $"Converter loops driven: {driven} (vessel='{state.vesselName ?? "unknown"}')", 5.0);
+        }
+
+        /// <summary>
+        /// The rate-limit key of the "Converter loops driven" line: one per vessel name, so one
+        /// ghost's always-running loop (a deployed scanner) cannot spend the slot another
+        /// ghost's drill or ISRU line needs. Pure.
+        /// </summary>
+        internal static string ConverterLoopDriveRateKey(string vesselName)
+        {
+            return "converter-loop-drive-" + (vesselName ?? "unknown");
         }
 
         /// <summary>
