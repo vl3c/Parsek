@@ -206,7 +206,7 @@ namespace Parsek.Tests
             RecordingTree a = MissionA();
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
             Assert.Equal("tree_b", claim.TreeId);
             Assert.Equal("bp_dock", claim.BranchPointId);
             Assert.Equal("Dock", claim.Kind);
@@ -221,18 +221,220 @@ namespace Parsek.Tests
             RecordingTree a = MissionA();
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_stage"), "tree_a", Trees(a, MissionBDocks()), null, out claim));
+                RpUT, Slot(a, "a_stage"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
         }
 
-        [Fact]
-        public void Pure_TheSlotsOwnTree_NeverSealsIt()
+        private const uint TugPid = 3702669777u;
+        private const string TugGuid = "aaaaaaaa000000000000000000000003";
+        private const uint SpawnPid = 4100000001u;
+        private const string SpawnGuid = "dddddddd000000000000000000000001";
+        private const double SiblingDockUT = 5100.0;
+
+        /// <summary>Mission A separates a station (slot 0) and a tug (slot 1) at the rewind
+        /// point and commits with both real. Later the tug is flown from the Tracking Station
+        /// (tree A resumes with the same id: a switch continuation) and docks to the station,
+        /// a finished leaf, so the dock has ONE parent, the tug, and the station's tip no
+        /// child branch point.</summary>
+        private static RecordingTree MissionAWithTugDockingLater(bool dockTargetsStation = true)
         {
-            // The dock lives in the slot's own tree (its own later dock, its own EVA / Board).
+            RecordingTree tree = MissionA();
+            Recording tug = tree.Recordings["a_stage"];
+            tug.VesselPersistentId = TugPid;
+            tug.RecordedVesselGuid = TugGuid;
+            tug.TerminalStateValue = TerminalState.Orbiting;
+            tug.ExplicitEndUT = 400;
+            tug.ChildBranchPointId = "bp_switch";
+            var tug2 = Rec("a_tug2", "tree_a", TugPid, TugGuid, 5000, SiblingDockUT, TerminalState.Docked,
+                parentBp: "bp_switch");
+            tug2.ChildBranchPointId = "bp_tugdock";
+            var merged = Rec("a_merged", "tree_a", TugPid, TugGuid, SiblingDockUT, 5300, TerminalState.Orbiting,
+                parentBp: "bp_tugdock");
+            tree.AddOrReplaceRecording(tug2);
+            tree.AddOrReplaceRecording(merged);
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_switch",
+                UT = 5000,
+                Type = BranchPointType.VesselSwitchContinuation,
+                ParentRecordingIds = new List<string> { "a_stage" },
+                ChildRecordingIds = new List<string> { "a_tug2" },
+            });
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_tugdock",
+                UT = SiblingDockUT,
+                Type = BranchPointType.Dock,
+                ParentRecordingIds = new List<string> { "a_tug2" },
+                ChildRecordingIds = new List<string> { "a_merged" },
+                TargetVesselPersistentId = dockTargetsStation ? StationPid : 0u,
+            });
+            return tree;
+        }
+
+        // catches: the whole-tree skip. A sibling vessel of the slot's own mission that docks
+        // to the slot vessel later (a one-parent dock: the station was a finished leaf) is a
+        // claim the chain walker makes, so the station's slot must be sealed by it.
+        [Fact]
+        public void Pure_OwnTree_ASiblingsOneParentDock_Seals_TheSiblingStaysOpen()
+        {
+            RecordingTree a = MissionAWithTugDockingLater();
+            SlotInteractionSeal.SealingClaim claim;
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+            Assert.Equal("tree_a", claim.TreeId);
+            Assert.Equal("bp_tugdock", claim.BranchPointId);
+            Assert.Equal("a_tug2", claim.ClaimantRecordingId);
+            Assert.Equal(SiblingDockUT, claim.UT);
+
+            // The tug's own dock is its own branch: its slot stays open.
+            Assert.False(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_stage"), "tree_a", Trees(a), null, null, null, out claim));
+        }
+
+        // catches: a closure that crosses the rewind point's own branch point. The station's
+        // slot origin is the parent that flew on through the separation, so it parents the
+        // separation; the tug that split off there is not the station's own, and its later
+        // one-parent dock to the station seals the station's slot.
+        [Fact]
+        public void Pure_OwnTree_ParentContinuesSlot_TheSplitOffSiblingsDockSeals()
+        {
+            RecordingTree a = MissionAWithTugDockingLater();
+            a.Recordings.Remove("a_station");
+            a.BranchPoints[0].ChildRecordingIds.Remove("a_station");
+            Recording root = a.Recordings["a_root"];
+            root.ExplicitEndUT = 387;
+            root.TerminalStateValue = TerminalState.Orbiting;
+            SlotInteractionSeal.SealingClaim claim;
+            // The separation at the rewind UT is never crossed.
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_root"), "tree_a", Trees(a), null, null, null, out claim));
+            Assert.Equal("bp_tugdock", claim.BranchPointId);
+            // Nor is the rewind point's own branch point when it was stamped a little later.
+            a.BranchPoints[0].UT = RpUT + 0.02;
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_root"), "tree_a", Trees(a), null, null, "bp_sep", out claim));
+            Assert.Equal("bp_tugdock", claim.BranchPointId);
+        }
+
+        // catches: the same skip on the recording form. A recording of the station's pid that
+        // the station's own closure never reaches (the combined vessel kept the station's pid)
+        // flies it after the rewind point.
+        [Fact]
+        public void Pure_OwnTree_ARecordingOfTheVesselOutsideItsClosure_Seals()
+        {
+            RecordingTree a = MissionAWithTugDockingLater(dockTargetsStation: false);
+            a.Recordings["a_merged"].VesselPersistentId = StationPid;
+            a.Recordings["a_merged"].RecordedVesselGuid = StationGuid;
+            SlotInteractionSeal.SealingClaim claim;
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+            Assert.Equal(ReFlyInvokeHold.EvidenceFlies, claim.Kind);
+            Assert.Equal("a_merged", claim.ClaimantRecordingId);
+        }
+
+        // The slot vessel's own branches inside its tree never seal it (section 1.6): its own
+        // EVA and the Board back, its later segments of the same pid, and a dock it was
+        // recorded into (a two-parent dock the downstream-branch rules decide).
+        [Fact]
+        public void Pure_OwnTree_TheSlotVesselsOwnBranches_DoNotSeal()
+        {
             RecordingTree a = MissionA();
-            RecordingTree b = MissionBDocks();
+            a.Recordings["a_station"].ChildBranchPointId = "bp_eva";
+            a.AddOrReplaceRecording(Rec("a_station2", "tree_a", StationPid, StationGuid, 387, 600, null,
+                parentBp: "bp_eva"));
+            a.AddOrReplaceRecording(Rec("a_kerbal", "tree_a", 5555u, null, 387, 590, null, parentBp: "bp_eva"));
+            a.AddOrReplaceRecording(Rec("a_station3", "tree_a", StationPid, StationGuid, 590, 700, null,
+                parentBp: "bp_board"));
+            a.AddOrReplaceRecording(Rec("a_station4", "tree_a", StationPid, StationGuid, 700, 900,
+                TerminalState.Orbiting, parentBp: "bp_twodock"));
+            a.Recordings["a_station2"].ChildBranchPointId = "bp_board";
+            a.Recordings["a_station3"].ChildBranchPointId = "bp_twodock";
+            a.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_eva", UT = 387, Type = BranchPointType.EVA,
+                ParentRecordingIds = new List<string> { "a_station" },
+                ChildRecordingIds = new List<string> { "a_station2", "a_kerbal" },
+            });
+            a.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_board", UT = 590, Type = BranchPointType.Board,
+                ParentRecordingIds = new List<string> { "a_kerbal", "a_station2" },
+                ChildRecordingIds = new List<string> { "a_station3" },
+                TargetVesselPersistentId = StationPid,
+            });
+            a.BranchPoints.Add(new BranchPoint
+            {
+                // The other vessel listed first: its claimant is not the station's, but the
+                // station is a parent, so this is the station's own dock.
+                Id = "bp_twodock", UT = 700, Type = BranchPointType.Dock,
+                ParentRecordingIds = new List<string> { "a_stage", "a_station3" },
+                ChildRecordingIds = new List<string> { "a_station4" },
+                TargetVesselPersistentId = StationPid,
+            });
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_b", Trees(b), null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+        }
+
+        // The own closure follows a Re-Fly fork through its supersede row: the fork's own
+        // later segment is the vessel itself.
+        [Fact]
+        public void Pure_OwnTree_TheClosureFollowsTheReFlyFork()
+        {
+            RecordingTree a = MissionA();
+            var fork = Rec("a_station_fork", "tree_a", StationPid, StationGuid, RpUT, 500, null);
+            fork.ChildBranchPointId = "bp_forkswitch";
+            a.AddOrReplaceRecording(fork);
+            a.AddOrReplaceRecording(Rec("a_station_fork2", "tree_a", StationPid, StationGuid, 500, 800,
+                TerminalState.Orbiting, parentBp: "bp_forkswitch"));
+            a.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_forkswitch", UT = 500, Type = BranchPointType.VesselSwitchContinuation,
+                ParentRecordingIds = new List<string> { "a_station_fork" },
+                ChildRecordingIds = new List<string> { "a_station_fork2" },
+            });
+            var rows = new List<RecordingSupersedeRelation>
+            {
+                new RecordingSupersedeRelation
+                {
+                    RelationId = "rsr_fork", OldRecordingId = "a_station",
+                    NewRecordingId = "a_station_fork", UT = RpUT,
+                },
+            };
+            SlotInteractionSeal.SealingClaim claim;
+            Assert.False(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, rows, null, out claim));
+            // Without the row the fork reads as an unrelated recording of the station.
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+        }
+
+        // catches: a pid-only identity match. A revert-merge spawns the station at its tip
+        // with a regenerated pid; a later mission docking to that spawned copy, flying it or a
+        // route delivering to it names the spawn pid, never the recorded one.
+        [Fact]
+        public void Pure_ADockToTheSpawnedTipCopy_Seals()
+        {
+            RecordingTree a = MissionA();
+            SlotInteractionSeal.SealingClaim claim;
+            RecordingTree bToSpawn = MissionBDocks(stampedGuid: SpawnGuid);
+            bToSpawn.BranchPoints[0].TargetVesselPersistentId = SpawnPid;
+            Assert.False(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, bToSpawn), null, null, null, out claim));
+
+            a.Recordings["a_station"].SpawnedVesselPersistentId = SpawnPid;
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, bToSpawn), null, null, null, out claim));
+            Assert.Equal("bp_dock", claim.BranchPointId);
+            Assert.Equal(SpawnPid, claim.Pid);
+
+            var flown = Rec("b_spawn_member", "tree_b", SpawnPid, SpawnGuid, 8500, 8600, TerminalState.Orbiting);
+            Assert.True(SlotInteractionSeal.TryFindSealingClaim(
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", flown)), null, null, null, out claim));
+            Assert.Equal("b_spawn_member", claim.ClaimantRecordingId);
+
+            Assert.True(SlotInteractionSeal.TryFindDeliveringRoute(
+                Slot(a, "a_station"), new[] { DeliveringRoute(SpawnPid, SpawnGuid) }, out claim));
         }
 
         [Fact]
@@ -241,7 +443,7 @@ namespace Parsek.Tests
             RecordingTree a = MissionA();
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks(dockUT: 350.0)), null,
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks(dockUT: 350.0)), null, null, null,
                 out claim));
         }
 
@@ -252,13 +454,13 @@ namespace Parsek.Tests
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
                 RpUT, Slot(a, "a_station"), "tree_a",
-                Trees(a, MissionBDocks(stampedGuid: "cccccccc000000000000000000000009")), null, out claim));
+                Trees(a, MissionBDocks(stampedGuid: "cccccccc000000000000000000000009")), null, null, null, out claim));
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
                 RpUT, Slot(a, "a_station"), "tree_a",
-                Trees(a, MissionBDocks(stampedGuid: StationGuid)), null, out claim));
+                Trees(a, MissionBDocks(stampedGuid: StationGuid)), null, null, null, out claim));
             // No guid on either side: a pid match seals (every doubt seals).
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
         }
 
         [Fact]
@@ -269,7 +471,7 @@ namespace Parsek.Tests
             RecordingTree a = MissionA();
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
             Assert.Equal("bp_dock", claim.BranchPointId);
         }
 
@@ -282,7 +484,7 @@ namespace Parsek.Tests
             var ship = Rec("b_ship", "tree_b", ShipPid, ShipGuid, 8000, 9200, TerminalState.Orbiting);
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", ship)), null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", ship)), null, null, null, out claim));
         }
 
         [Fact]
@@ -295,7 +497,7 @@ namespace Parsek.Tests
                 TerminalState.Orbiting);
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", adopted)), null,
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", adopted)), null, null, null,
                 out claim));
             Assert.Equal(ReFlyInvokeHold.EvidenceFlies, claim.Kind);
             Assert.Equal("b_station_member", claim.ClaimantRecordingId);
@@ -321,12 +523,12 @@ namespace Parsek.Tests
             undockOnly.BranchPoints.Clear();
             undockOnly.BranchPoints.Add(b.BranchPoints[1]);
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, undockOnly), null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, undockOnly), null, null, null, out claim));
             Assert.Equal("Undock", claim.Kind);
             Assert.Equal("b_station_after", claim.ClaimantRecordingId);
 
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, b), null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, b), null, null, null, out claim));
             Assert.Equal("bp_dock", claim.BranchPointId);
         }
 
@@ -375,6 +577,53 @@ namespace Parsek.Tests
             // The other half stays re-flyable.
             Assert.True(UnfinishedFlightClassifier.TryQualify(a.Recordings["a_stage"], stageSlot, rp, out reason), reason);
             Assert.True(RewindInvoker.CanInvoke(rp, stageSlot, out reason), reason);
+        }
+
+        // catches: the whole-tree skip at the live gate. Mission A's own tug docks to the
+        // station later (tree A resumed): the station's slot is refused, by the seal.
+        [Fact]
+        public void Live_OwnTreeSiblingDock_RefusesTheStationSlot()
+        {
+            Commit(MissionAWithTugDockingLater());
+            RewindPoint rp = InstallScenario(RpA());
+            string reason;
+            Assert.False(RewindInvoker.CanInvoke(rp, rp.ChildSlots[0], out reason));
+            Assert.Equal(SlotInteractionSeal.PlayerReason, reason);
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("CanInvoke: refused rp=rp_a slot=0 tree=tree_a route=<none> kind=Dock bp=bp_tugdock")
+                && l.Contains("reason=" + SlotInteractionSeal.ReasonCode));
+        }
+
+        // catches: the pid-only match at the live gate. The station was spawned at its tip
+        // with a fresh pid, and mission B docks to that spawned copy.
+        [Fact]
+        public void Live_ADockToTheSpawnedStation_RefusesTheStationSlot()
+        {
+            RecordingTree a = MissionA();
+            a.Recordings["a_station"].SpawnedVesselPersistentId = SpawnPid;
+            Commit(a);
+            RecordingTree b = MissionBDocks(stampedGuid: SpawnGuid);
+            b.BranchPoints[0].TargetVesselPersistentId = SpawnPid;
+            Commit(b);
+            RewindPoint rp = InstallScenario(RpA());
+            string reason;
+            Assert.False(RewindInvoker.CanInvoke(rp, rp.ChildSlots[0], out reason));
+            Assert.Equal(SlotInteractionSeal.PlayerReason, reason);
+            Assert.True(RewindInvoker.CanInvoke(rp, rp.ChildSlots[1], out reason), reason);
+        }
+
+        // The seal line is built only when the verdict changes: a second read of the same
+        // sealed slot adds no line.
+        [Fact]
+        public void Live_TheSealLine_IsWrittenOncePerChange()
+        {
+            Commit(MissionA());
+            Commit(MissionBDocks());
+            RewindPoint rp = InstallScenario(RpA());
+            SlotInteractionSeal.SealingClaim claim;
+            Assert.True(SlotInteractionSeal.IsSlotSealed(rp, rp.ChildSlots[0], null, null, out claim));
+            Assert.True(SlotInteractionSeal.IsSlotSealed(rp, rp.ChildSlots[0], null, null, out claim));
+            Assert.Single(logLines, l => l.Contains("Interaction seal: rp=rp_a slot=0 sealed by tree=tree_b"));
         }
 
         // An open (non-focus, CommittedProvisional) station slot is an Unfinished Flight row

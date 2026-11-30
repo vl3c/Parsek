@@ -19,9 +19,9 @@ namespace Parsek
     /// claim counts even when a later Re-Fly superseded the claiming recording. A route seal
     /// lasts while the route exists (deleting the route re-opens the slot, the route-source
     /// rule's shape). The claim rule is the ghost chain walker's: a claiming branch point or a
-    /// recording of ANOTHER committed tree whose pid is the slot vessel's and whose launch guid
-    /// does not conclusively differ from it, after the rewind point's UT, so a Re-Fly never
-    /// hands the player a vessel the chain feed holds for a later mission.
+    /// recording of a committed tree, outside the slot's own re-fly closure, that names the
+    /// slot vessel (its launch, or a Parsek spawn of it) after the rewind point's UT, so a
+    /// Re-Fly never hands the player a vessel the chain feed holds for a later mission.
     /// </para>
     /// </summary>
     internal static class SlotInteractionSeal
@@ -63,9 +63,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the earliest use of the slot vessel by a committed tree other than
-        /// <paramref name="slotTreeId"/> after <paramref name="rewindUT"/>, in either form the
-        /// Re-Fly invoke hold (<see cref="ReFlyInvokeHold"/>) and the ghost chain walker read:
+        /// Pure: the earliest use of the slot vessel by a committed tree after
+        /// <paramref name="rewindUT"/>, in either form the Re-Fly invoke hold
+        /// (<see cref="ReFlyInvokeHold"/>) and the ghost chain walker read:
         /// <list type="bullet">
         ///   <item><description>a claiming branch point (Dock, Board, Undock, EVA, JointBreak;
         ///   <see cref="GhostingTriggerClassifier.IsClaimingBranchPoint"/>) whose target pid is
@@ -77,12 +77,29 @@ namespace Parsek
         ///   later mission's foreign inventory or construction adoption, which records the
         ///   adopted vessel as its own member.</description></item>
         /// </list>
-        /// Identity is a pid match unless the launch guids conclusively differ (every doubt
-        /// seals; a fixture-era dock branch point carries no partner guid). Debris never
-        /// matches. A claim stays a claim when a Re-Fly later superseded its recording (the
-        /// seal is permanent). A rendezvous without contact leaves neither. A background
-        /// recording the walker claims through its events is a recording of the vessel, so
-        /// the second form covers it.
+        /// Identity is the slot vessel's launch or its Parsek spawn
+        /// (<see cref="MatchSlotVessel"/>): a pid match unless the launch guids conclusively
+        /// differ (every doubt seals; a fixture-era dock branch point carries no partner guid),
+        /// or the pid a Parsek spawn of the slot vessel was given. Debris never matches. A claim
+        /// stays a claim when a Re-Fly later superseded its recording (the seal is permanent).
+        /// A rendezvous without contact leaves neither. A background recording the walker
+        /// claims through its events is a recording of the vessel, so the second form covers
+        /// it.
+        /// <para>
+        /// The slot's own tree (<paramref name="slotTreeId"/>) counts too, except inside the
+        /// slot's own re-fly closure (design section 1.8, <see cref="BuildOwnClosure"/>): a
+        /// branch point one of whose parents or whose claimant is in the closure is the slot
+        /// vessel's own branch (its own EVA and Board, its own dock or undock, which the
+        /// classifier's downstream-branch rules decide), and a recording in the closure, or one
+        /// that starts before the rewind UT, is the vessel itself. A sibling vessel of the same
+        /// mission that later docks to the slot vessel (a one-parent dock: the slot vessel was a
+        /// finished leaf, not recorded beside it) seals it, as another mission's would.
+        /// </para>
+        /// <para>
+        /// <paramref name="supersedes"/> are the rows the own closure follows to a Re-Fly fork
+        /// (null reads none); <paramref name="rewindBranchPointId"/> is the rewind point's own
+        /// branch point, which the closure never crosses.
+        /// </para>
         /// </summary>
         internal static bool TryFindSealingClaim(
             double rewindUT,
@@ -90,6 +107,8 @@ namespace Parsek
             string slotTreeId,
             IReadOnlyList<RecordingTree> committedTrees,
             IReadOnlyList<GameAction> ledgerActions,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            string rewindBranchPointId,
             out SealingClaim claim)
         {
             claim = null;
@@ -102,9 +121,10 @@ namespace Parsek
             {
                 RecordingTree tree = committedTrees[t];
                 if (tree == null || tree.Id == null) continue;
-                if (!string.IsNullOrEmpty(slotTreeId)
-                    && string.Equals(tree.Id, slotTreeId, StringComparison.Ordinal))
-                    continue;
+                bool ownTree = !string.IsNullOrEmpty(slotTreeId)
+                    && string.Equals(tree.Id, slotTreeId, StringComparison.Ordinal);
+                // Built on the first own-tree candidate only, so a frame with none pays nothing.
+                HashSet<string> ownClosure = null;
 
                 for (int b = 0; tree.BranchPoints != null && b < tree.BranchPoints.Count; b++)
                 {
@@ -122,6 +142,14 @@ namespace Parsek
                     Recording matched = MatchSlotVessel(
                         slotVesselRecordings, bp.TargetVesselPersistentId, claimGuid);
                     if (matched == null) continue;
+
+                    if (ownTree)
+                    {
+                        if (ownClosure == null)
+                            ownClosure = BuildOwnClosure(
+                                tree, slotVesselRecordings, supersedes, rewindUT, rewindBranchPointId);
+                        if (IsOwnBranchPoint(bp, claimant, ownClosure)) continue;
+                    }
 
                     claim = new SealingClaim
                     {
@@ -145,6 +173,15 @@ namespace Parsek
                     Recording matched = MatchSlotVessel(
                         slotVesselRecordings, rec.VesselPersistentId, rec.RecordedVesselGuid);
                     if (matched == null) continue;
+                    if (ownTree)
+                    {
+                        // The vessel's own history before the separation, and its own closure.
+                        if (!(rec.StartUT > rewindUT)) continue;
+                        if (ownClosure == null)
+                            ownClosure = BuildOwnClosure(
+                                tree, slotVesselRecordings, supersedes, rewindUT, rewindBranchPointId);
+                        if (ownClosure.Contains(rec.RecordingId)) continue;
+                    }
                     double useUT;
                     string evidence;
                     if (!ReFlyInvokeHold.TryFirstFutureUse(rec, ledgerActions, rewindUT, out useUT, out evidence))
@@ -167,16 +204,112 @@ namespace Parsek
             return claim != null;
         }
 
+        /// <summary>
+        /// The slot's re-fly closure inside its own tree (design section 1.8): the slot
+        /// recordings, their chain segments, every child of a branch point one of them is a
+        /// parent of (the vessel's own EVA crew, switch continuations, its own dock and undock
+        /// children, a staging's halves; read by parent id because a later staging overwrites
+        /// <c>ChildBranchPointId</c>), and the Re-Fly fork a supersede row replaces one with,
+        /// walked to a fixed point. Wider than the merge closure on purpose: everything
+        /// downstream of the slot vessel is its own, so only a recording or a branch point the
+        /// slot vessel never reached can seal it from inside its tree. The rewind point's own
+        /// branch point, and any at or before its UT, are never crossed: a slot whose origin is
+        /// the parent that flew on through the separation is a parent of that branch point,
+        /// and crossing it would make the other halves the slot's own.
+        /// </summary>
+        internal static HashSet<string> BuildOwnClosure(
+            RecordingTree tree,
+            IReadOnlyList<Recording> slotVesselRecordings,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            double rewindUT,
+            string rewindBranchPointId)
+        {
+            var closure = new HashSet<string>(StringComparer.Ordinal);
+            var queue = new Queue<string>();
+            for (int i = 0; slotVesselRecordings != null && i < slotVesselRecordings.Count; i++)
+                Enqueue(slotVesselRecordings[i]?.RecordingId, closure, queue);
+            if (tree == null)
+                return closure;
+
+            while (queue.Count > 0)
+            {
+                string id = queue.Dequeue();
+                Recording rec = null;
+                if (tree.Recordings != null)
+                    tree.Recordings.TryGetValue(id, out rec);
+
+                if (rec != null && !string.IsNullOrEmpty(rec.ChainId) && tree.Recordings != null)
+                    foreach (Recording peer in tree.Recordings.Values)
+                        if (peer != null && string.Equals(peer.ChainId, rec.ChainId, StringComparison.Ordinal))
+                            Enqueue(peer.RecordingId, closure, queue);
+
+                for (int b = 0; tree.BranchPoints != null && b < tree.BranchPoints.Count; b++)
+                {
+                    BranchPoint bp = tree.BranchPoints[b];
+                    if (bp == null || bp.ChildRecordingIds == null) continue;
+                    if (!(bp.UT > rewindUT)
+                        || (!string.IsNullOrEmpty(rewindBranchPointId)
+                            && string.Equals(bp.Id, rewindBranchPointId, StringComparison.Ordinal)))
+                        continue;
+                    bool parent = (bp.ParentRecordingIds != null && bp.ParentRecordingIds.Contains(id))
+                        || (rec != null && !string.IsNullOrEmpty(rec.ChildBranchPointId)
+                            && string.Equals(bp.Id, rec.ChildBranchPointId, StringComparison.Ordinal));
+                    if (!parent) continue;
+                    for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                        Enqueue(bp.ChildRecordingIds[c], closure, queue);
+                }
+
+                for (int s = 0; supersedes != null && s < supersedes.Count; s++)
+                {
+                    RecordingSupersedeRelation row = supersedes[s];
+                    if (row != null && string.Equals(row.OldRecordingId, id, StringComparison.Ordinal))
+                        Enqueue(row.NewRecordingId, closure, queue);
+                }
+            }
+            return closure;
+        }
+
+        private static void Enqueue(string id, HashSet<string> closure, Queue<string> queue)
+        {
+            if (!string.IsNullOrEmpty(id) && closure.Add(id))
+                queue.Enqueue(id);
+        }
+
+        /// <summary>
+        /// A branch point of the slot's own tree that the slot vessel's own closure takes part
+        /// in: its claimant, or any of its parents (a merge the slot vessel was recorded into).
+        /// </summary>
+        private static bool IsOwnBranchPoint(BranchPoint bp, string claimant, HashSet<string> ownClosure)
+        {
+            if (claimant != null && ownClosure.Contains(claimant)) return true;
+            if (bp.ParentRecordingIds != null)
+                for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                    if (bp.ParentRecordingIds[p] != null && ownClosure.Contains(bp.ParentRecordingIds[p]))
+                        return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The slot recording <paramref name="pid"/> names: the slot vessel's own launch (pid
+        /// equal, launch guids not conclusively different, link rows followed) or a Parsek
+        /// spawn of it (<see cref="VesselLaunchIdentity.CandidateMatchesRecording"/> with
+        /// <c>matchSpawn</c>: a tip spawn regenerates the pid and stores the fresh one as
+        /// <see cref="Recording.SpawnedVesselPersistentId"/>, so a later mission docking to
+        /// the spawned station names that pid). Null when none matches.
+        /// </summary>
         private static Recording MatchSlotVessel(
             IReadOnlyList<Recording> slotVesselRecordings, uint pid, string claimGuid)
         {
             for (int i = 0; i < slotVesselRecordings.Count; i++)
             {
                 Recording rec = slotVesselRecordings[i];
-                if (rec == null || rec.IsDebris || rec.VesselPersistentId != pid) continue;
-                if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, claimGuid))
-                    continue;
-                return rec;
+                if (rec == null || rec.IsDebris) continue;
+                if (VesselLaunchIdentity.CandidateMatchesRecording(
+                        rec, pid, claimGuid, matchSource: true, matchSpawn: true))
+                    return rec;
+                if (rec.VesselPersistentId == pid
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, claimGuid))
+                    return rec;
             }
             return null;
         }
@@ -234,11 +367,12 @@ namespace Parsek
         /// The live seal of one slot. The slot vessel is the slot's origin recording, its
         /// current effective tip and <paramref name="subject"/> (the recording a classifier
         /// asks about), looked up in <paramref name="treeContext"/> first (a tree being
-        /// committed), then in the committed store; the slot's own tree is that tree, so its
-        /// own recordings (the vessel's later segments, its own EVA and Board, a Re-Fly fork)
-        /// never seal it. A later mission's use is read first (deleting a route would not
-        /// re-open that slot), then the committed and dormant routes. Logs the verdict once
-        /// per change.
+        /// committed, which also stands in for the committed copy of its id), then in the
+        /// committed store. The slot's own tree is that tree; inside it only the slot's own
+        /// re-fly closure is exempt (see <see cref="TryFindSealingClaim"/>).
+        /// A later mission's use is read first (deleting a route would not re-open that slot),
+        /// then the committed and dormant routes. Logs the verdict once per change, building
+        /// the line only then (the Unfinished Flights group reads this every frame).
         /// </summary>
         internal static bool IsSlotSealed(
             RewindPoint rp, ChildSlot slot, Recording subject, RecordingTree treeContext,
@@ -267,36 +401,81 @@ namespace Parsek
 
             bool sealedNow = TryFindSealingClaim(
                 rp.UT, slotRecordings, slotTreeId,
-                RecordingStore.CommittedTrees,
+                TreesWithContext(RecordingStore.CommittedTrees, treeContext),
                 EffectiveState.ComputeELS(),
+                supersedes,
+                rp.BranchPointId,
                 out claim)
                 || TryFindDeliveringRoute(slotRecordings, Logistics.RouteStore.CommittedRoutes, out claim)
                 || TryFindDeliveringRoute(slotRecordings, Logistics.RouteStore.DormantRoutes, out claim);
 
             var ic = CultureInfo.InvariantCulture;
             string slotKey = (rp.RewindPointId ?? "<no-id>") + "|" + slot.SlotIndex.ToString(ic);
-            ParsekLog.VerboseOnChange(Tag,
-                identity: "interaction-seal|" + slotKey,
-                stateKey: sealedNow
+            ParsekLog.VerboseOnChangeComposed(Tag,
+                ParsekLog.ComposeKey(Tag, "interaction-seal|" + slotKey),
+                sealedNow
                     ? "sealed|" + claim.Kind + "|" + (claim.TreeId ?? claim.RouteId) + "|"
                         + (claim.BranchPointId ?? claim.ClaimantRecordingId)
                     : "open",
-                message: sealedNow && claim.IsRoute
-                    ? string.Format(ic,
-                        "Interaction seal: rp={0} slot={1} sealed by route={2} delivering to pid={3} slotRec={4}",
-                        rp.RewindPointId ?? "<no-id>", slot.SlotIndex, claim.RouteId ?? "<no-id>",
-                        claim.Pid, claim.SlotRecordingId)
-                    : sealedNow
-                    ? string.Format(ic,
-                        "Interaction seal: rp={0} slot={1} sealed by tree={2} kind={3} bp={4} ut={5} " +
-                        "claimant={6} pid={7} slotRec={8} (a later mission used this vessel)",
-                        rp.RewindPointId ?? "<no-id>", slot.SlotIndex, claim.TreeId, claim.Kind,
-                        claim.BranchPointId ?? "<none>", claim.UT.ToString("F1", ic),
-                        claim.ClaimantRecordingId ?? "<none>", claim.Pid, claim.SlotRecordingId)
-                    : string.Format(ic,
-                        "Interaction seal: rp={0} slot={1} open (no later mission uses its vessel)",
-                        rp.RewindPointId ?? "<no-id>", slot.SlotIndex));
+                new SealLogState { RpId = rp.RewindPointId, SlotIndex = slot.SlotIndex, Claim = sealedNow ? claim : null },
+                st => FormatSealLine(st));
             return sealedNow;
+        }
+
+        // Plain data, like SealingClaim, so it stays off the dependency knot.
+        private struct SealLogState
+        {
+            public string RpId;
+            public int SlotIndex;
+            public SealingClaim Claim;
+        }
+
+        private static string FormatSealLine(SealLogState st)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            string rpId = st.RpId ?? "<no-id>";
+            SealingClaim claim = st.Claim;
+            if (claim != null && claim.IsRoute)
+                return string.Format(ic,
+                    "Interaction seal: rp={0} slot={1} sealed by route={2} delivering to pid={3} slotRec={4}",
+                    rpId, st.SlotIndex, claim.RouteId ?? "<no-id>", claim.Pid, claim.SlotRecordingId);
+            if (claim != null)
+                return string.Format(ic,
+                    "Interaction seal: rp={0} slot={1} sealed by tree={2} kind={3} bp={4} ut={5} " +
+                    "claimant={6} pid={7} slotRec={8} (a later mission used this vessel)",
+                    rpId, st.SlotIndex, claim.TreeId, claim.Kind,
+                    claim.BranchPointId ?? "<none>", claim.UT.ToString("F1", ic),
+                    claim.ClaimantRecordingId ?? "<none>", claim.Pid, claim.SlotRecordingId);
+            return string.Format(ic,
+                "Interaction seal: rp={0} slot={1} open (no later mission uses its vessel)",
+                rpId, st.SlotIndex);
+        }
+
+        /// <summary>
+        /// The committed trees with <paramref name="treeContext"/> (a tree being committed) in
+        /// place of the committed copy of its id, or appended when it has none. The committed
+        /// list itself when there is no context, so the per-frame read allocates nothing here.
+        /// </summary>
+        private static IReadOnlyList<RecordingTree> TreesWithContext(
+            List<RecordingTree> committed, RecordingTree treeContext)
+        {
+            if (treeContext == null || string.IsNullOrEmpty(treeContext.Id))
+                return committed;
+            var trees = new List<RecordingTree>((committed?.Count ?? 0) + 1);
+            bool replaced = false;
+            for (int i = 0; committed != null && i < committed.Count; i++)
+            {
+                RecordingTree t = committed[i];
+                if (t != null && string.Equals(t.Id, treeContext.Id, StringComparison.Ordinal))
+                {
+                    if (!replaced) trees.Add(treeContext);
+                    replaced = true;
+                    continue;
+                }
+                trees.Add(t);
+            }
+            if (!replaced) trees.Add(treeContext);
+            return trees;
         }
 
         private static void AddSlotRecording(List<Recording> list, Recording rec)

@@ -154,11 +154,11 @@ Ruled while fixing todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER (re-flying a st
 
 **As built: the Re-Fly slot seal (PR #2929, rules 1-3 and 6 for vessels).**
 
-- **One derived predicate, `SlotInteractionSeal`.** A slot is sealed by either of these, in a committed tree other than the slot's own, after the Rewind Point's UT:
+- **One derived predicate, `SlotInteractionSeal`.** A slot is sealed by either of these, in any committed tree, after the Rewind Point's UT, unless it lies inside the slot's own re-fly closure (below):
   - a claiming branch point whose target is the slot vessel. This is the ghost chain walker's `GhostingTriggerClassifier.IsClaimingBranchPoint`: dock, klaw grab (a `Dock`), foreign board, undock, with the parent of a merge and the child of a split as claimant;
   - a recording of the slot vessel, which is `ReFlyInvokeHold.TryFirstFutureUse` evidence `flies` / `recovery`. This covers a foreign inventory or construction adoption, which records the vessel in the adopting tree, and background-event claims (C7).
 
-  Identity is the pid unless the launch guids conclusively differ.
+  Identity is the slot vessel's launch (the pid, unless the launch guids conclusively differ) or a Parsek spawn of it: a tip spawn regenerates the pid and stores it as `SpawnedVesselPersistentId`, so a later mission that docks to the spawned copy names that pid (`VesselLaunchIdentity.CandidateMatchesRecording` with `matchSpawn`). The same identity serves route stops.
 - **Supply routes (rule 6, Q2).** A committed or dormant supply route also seals the slot when one of its stops delivers resources or stored parts to the vessel. A pickup-only stop does not.
 - **What does not seal.** A rendezvous with no contact (no claiming branch point, no recording of the vessel) leaves no trace and does not seal.
 - **Permanent (C2).** The seal is derived on every read from the committed trees and routes. A claim stays a claim when a Re-Fly later superseded the claiming recording, and a committed tree is never removed, so the seal never lifts. A route seal lasts while the route exists.
@@ -171,7 +171,7 @@ Ruled while fixing todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER (re-flying a st
   - `RewindInvoker.CanInvoke` reads it as precondition 8 (section 6.8). The Fly buttons, a stale confirm click, Retry and the test seam all go through that gate, which logs `CanInvoke: refused ... reason=<code>`.
 - **Gate order.** The seal is checked after the value gate (precondition 7), so a slot the value gate already sealed keeps naming its `recordingAction:` row.
 - **The gate refuses only a sealed slot.** It does not demand an open tip, so a closed focus slot nothing used stays re-flyable through the seam (lane S1.5).
-- **The slot's own tree is skipped whole.** The design text above says only the slot's own re-fly closure is ignored; skipping the whole tree is wider. Inside the own tree, the walk's `downstreamBp` and the section 1.6 rules already decide.
+- **The slot's own re-fly closure is exempt, not its whole tree.** Inside the slot's own tree, the closure (`SlotInteractionSeal.BuildOwnClosure`) is the slot recordings, their chain segments, every child of a branch point one of them is a parent of (its own EVA crew, switch continuations, its own docks and undocks, a staging's halves; never the Rewind Point's own branch point or one at or before its UT, so a slot whose origin flew on through the separation does not take in the other halves), and the Re-Fly fork a supersede row replaces one with, to a fixed point. A claiming branch point whose claimant or any parent is in the closure is the vessel's own branch (the classifier's `downstreamBp` and the section 1.6 rules decide it), and a recording in the closure, or one starting before the Rewind Point's UT, is the vessel itself. Anything else in the own tree seals: a sibling of the same mission, flown later from the Tracking Station, that docks to the slot vessel while it is a finished leaf makes a one-parent dock the slot vessel's tip never links to, and the chain walker claims the vessel through it, so the slot is sealed. A tree being committed stands in for the committed copy of its id.
 - **Backstop.** A Re-Fly that still reaches a claimed vessel keeps it live. The chain ghoster never ghosts the live Re-Fly session's vessel and logs a Warn when it has to (flight-recorder design 12.5). No other vessel is exempt: a Tracking Station or KSC-marker Fly waits for FLY-GATE-CLAIMED-VESSEL.
 
 ## 2. Design Philosophy
