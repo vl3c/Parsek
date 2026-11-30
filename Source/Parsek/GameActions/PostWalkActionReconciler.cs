@@ -1118,6 +1118,30 @@ namespace Parsek
             public List<GameAction> LabCredits;
         }
 
+        /// <summary>
+        /// True when the leg is a reputation leg whose expected delta
+        /// <see cref="GameStateRecorder"/> would not capture: the recorder ignores a
+        /// <c>ReputationChanged</c> under its threshold (reason-aware through
+        /// <see cref="GameStateRecorder.IsReputationDeltaBelowThreshold(float, TransactionReasons)"/>,
+        /// the very predicate the recorder applies), so the post-walk side has no event to
+        /// pair it with. A reason key that names no <see cref="TransactionReasons"/> member
+        /// falls back to the plain threshold. Pure.
+        /// </summary>
+        internal static bool IsUnobservableReputationLeg(
+            GameStateEventType eventType, string reasonKey, double expected)
+        {
+            if (eventType != GameStateEventType.ReputationChanged)
+                return false;
+            float delta = (float)expected;
+            if (!string.IsNullOrEmpty(reasonKey)
+                && Enum.IsDefined(typeof(TransactionReasons), reasonKey))
+            {
+                var reason = (TransactionReasons)Enum.Parse(typeof(TransactionReasons), reasonKey);
+                return GameStateRecorder.IsReputationDeltaBelowThreshold(delta, reason);
+            }
+            return GameStateRecorder.IsReputationDeltaBelowThreshold(delta);
+        }
+
         private static PostWalkCompareResult CompareLeg(
             GameAction action,
             string legTag,
@@ -1223,6 +1247,17 @@ namespace Parsek
 
             if (observedCount == 0)
             {
+                // GameStateRecorder drops a reputation change under its capture threshold, so
+                // a smaller expected delta can never have an observed event to pair with.
+                if (IsUnobservableReputationLeg(leg.EventType, leg.ReasonKey, aggregate.Expected))
+                {
+                    ParsekLog.VerboseRateLimited(Tag, warnKeyPrefix + ":below-capture-threshold",
+                        $"Post-walk {legTag} leg skipped: {action.Type} {aggregate.ContributorLabel} " +
+                        $"expected={expectedLabel} keyed '{leg.ReasonKey}' is below the " +
+                        "ReputationChanged capture threshold, so no event is recorded for it");
+                    return PostWalkCompareResult.Skipped;
+                }
+
                 string message =
                     $"Earnings reconciliation (post-walk, {legTag}): {action.Type} " +
                     $"{aggregate.ContributorLabel} expected={expectedLabel} but no matching {leg.EventType} event " +
