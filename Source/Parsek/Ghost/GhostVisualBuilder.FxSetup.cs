@@ -694,7 +694,8 @@ namespace Parsek
                             kspEmitterSink?.Add(new KspEmitterRef
                             {
                                 emitter = behaviours[i],
-                                emitField = emitField
+                                emitField = emitField,
+                                phaseField = GhostEngineFxPower.ResolveEmitterPhaseField(behaviours[i].GetType())
                             });
                         }
                         break;

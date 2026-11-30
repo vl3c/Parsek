@@ -26,6 +26,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
+  keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
 - **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"
   names; nothing was there. (WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH)
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
