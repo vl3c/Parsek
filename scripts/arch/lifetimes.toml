@@ -688,6 +688,11 @@ registered = "scene: the enabled emitters of the scene's ghosts; OnEnable adds, 
 totalShift = "process: running sum of origin shifts, read only as a difference of two of its values; it never needs a reset"
 
 [[type]]
+name = "Parsek.Patches.AlarmAppSwitchToMarkPatch"
+default = "process"
+reason = "the Alarm Clock app's Switch To mark: a decision cache keyed on the selected alarm's vessel pid and RecordingStore.StateVersion, re-decided at least once a second (AlarmAppSwitchTo.NeedsReevaluation), so a load or a commit never reads a stale entry for longer than that second"
+
+[[type]]
 name = "Parsek.Patches.PhysicsFramePatch"
 reason = "the physics-frame Harmony patch"
 [type.fields]

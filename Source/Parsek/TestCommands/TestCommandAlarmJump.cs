@@ -109,6 +109,7 @@ namespace Parsek.TestCommands
             "leave-to-stock",
             "refuse-ghost",
             "refuse-refly",
+            "refuse-claimed",
             "inert",
         };
 

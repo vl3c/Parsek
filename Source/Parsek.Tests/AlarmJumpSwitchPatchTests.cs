@@ -63,9 +63,9 @@ namespace Parsek.Tests
             GhostMapPresence.RegisterGhostMapVesselPidForTesting(555u);
 
             Assert.Equal(AlarmJumpSwitchPatch.JumpDecision.RefuseGhost,
-                AlarmJumpSwitchPatch.DecideLive(555u, log: true));
+                AlarmJumpSwitchPatch.DecideLive(555u, false, null, false, true, out _));
             Assert.Equal(AlarmJumpSwitchPatch.JumpDecision.LeaveToStock,
-                AlarmJumpSwitchPatch.DecideLive(556u, log: true));
+                AlarmJumpSwitchPatch.DecideLive(556u, false, null, false, true, out _));
         }
 
         [Fact]
@@ -74,13 +74,13 @@ namespace Parsek.Tests
             InstallSession();
 
             Assert.Equal(AlarmJumpSwitchPatch.JumpDecision.RefuseReFly,
-                AlarmJumpSwitchPatch.DecideLive(200u, log: true));
+                AlarmJumpSwitchPatch.DecideLive(200u, false, null, false, true, out _));
             Assert.Contains(logLines, l =>
                 l.Contains("[ReFlySession]")
                 && l.Contains("Switch refused sess=sess-1 path=alarmJump target=200 reason=notSessionVessel"));
 
             Assert.Equal(AlarmJumpSwitchPatch.JumpDecision.LeaveToStock,
-                AlarmJumpSwitchPatch.DecideLive(100u, log: true));
+                AlarmJumpSwitchPatch.DecideLive(100u, false, null, false, true, out _));
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace Parsek.Tests
             InstallSession();
 
             Assert.Equal(AlarmJumpSwitchPatch.JumpDecision.RefuseReFly,
-                AlarmJumpSwitchPatch.DecideLive(200u, log: false));
+                AlarmJumpSwitchPatch.DecideLive(200u, false, null, false, false, out _));
             Assert.DoesNotContain(logLines, l => l.Contains("Switch refused"));
         }
 
