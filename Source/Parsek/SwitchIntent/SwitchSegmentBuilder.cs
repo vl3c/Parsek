@@ -122,7 +122,7 @@ namespace Parsek
     /// background recorder state and Unity globals, so the same code
     /// path covers tests, headless fixtures, and live FLIGHT.
     /// </summary>
-    internal static class SwitchSegmentBuilder
+    internal static partial class SwitchSegmentBuilder
     {
         /// <summary>
         /// Pure decision for GS3-NUDGE-DROPS-UNFINISHED-FLIGHT: when a stock

@@ -5,7 +5,7 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>
-    /// Cold-load heal for switch segments a Fly / Switch-To started standalone inside a tree
+    /// SwitchSegmentBuilder.Relink: cold-load heal for switch segments a Fly / Switch-To started standalone inside a tree
     /// that already held the vessel's flight (todo SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS):
     /// the parent resolver read every optimizer chain piece of the vessel as its own end and
     /// refused to pick one, so the segment was committed with no parent branch point. The
@@ -21,15 +21,15 @@ namespace Parsek
     /// later than the segment starts, and does not conclusively belong to another launch
     /// (launch guid). Anything else is left exactly as it is.</para>
     /// </summary>
-    internal static class SwitchSegmentRelink
+    internal static partial class SwitchSegmentBuilder
     {
-        internal const string Tag = "SwitchSegmentRelink";
+        internal const string RelinkTag = "SwitchSegmentRelink";
 
         // A switch segment starts at the switch UT; its parent's last sample is at or a
         // little before it. A parent ending after the segment starts is not its past.
-        internal const double ParentEndToleranceSeconds = 1.0;
+        internal const double RelinkParentEndToleranceSeconds = 1.0;
 
-        internal struct Tally
+        internal struct RelinkTally
         {
             public int Trees;
             public int Candidates;
@@ -42,9 +42,9 @@ namespace Parsek
 
         /// <summary>Heals every qualifying segment of every tree. Returns the tally; logs one
         /// Info line per relink and one Verbose summary.</summary>
-        internal static Tally RelinkOrphanSegments(IList<RecordingTree> trees, string context)
+        internal static RelinkTally RelinkOrphanSegments(IList<RecordingTree> trees, string context)
         {
-            var tally = new Tally();
+            var tally = new RelinkTally();
             if (trees == null) return tally;
             for (int t = 0; t < trees.Count; t++)
             {
@@ -56,14 +56,20 @@ namespace Parsek
                     if (IsOrphanSwitchSegment(tree, rec))
                         orphans.Add(rec);
                 orphans.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
-                foreach (Recording orphan in orphans)
+                for (int i = 0; i < orphans.Count; i++)
                 {
                     tally.Candidates++;
-                    TryRelink(tree, orphan, context, ref tally);
+                    // Earlier orphans are placed first, so a second Fly of the same vessel
+                    // attaches to the first one; the later ones are not yet part of the
+                    // vessel's past and would read as extra ends.
+                    HashSet<string> excluded = CollectRelinkForwardClosure(tree, orphans[i]);
+                    for (int j = i + 1; j < orphans.Count; j++)
+                        excluded.UnionWith(CollectRelinkForwardClosure(tree, orphans[j]));
+                    TryRelink(tree, orphans[i], excluded, context, ref tally);
                 }
             }
             if (tally.Candidates > 0)
-                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                ParsekLog.Verbose(RelinkTag, string.Format(CultureInfo.InvariantCulture,
                     "summary context={0} trees={1} candidates={2} relinked={3} noUniqueParent={4} " +
                     "parentAfterStart={5} parentHasBranch={6} otherLaunch={7}",
                     context ?? "<none>", tally.Trees, tally.Candidates, tally.Relinked,
@@ -87,30 +93,30 @@ namespace Parsek
             return true;
         }
 
-        private static void TryRelink(RecordingTree tree, Recording orphan, string context, ref Tally tally)
+        private static void TryRelink(RecordingTree tree, Recording orphan, HashSet<string> excluded,
+            string context, ref RelinkTally tally)
         {
-            HashSet<string> excluded = CollectForwardClosure(tree, orphan);
-            SwitchContinuationParentResolution res = SwitchSegmentBuilder.ResolveSwitchContinuationParent(
+            SwitchContinuationParentResolution res = ResolveSwitchContinuationParent(
                 tree, orphan.VesselPersistentId, null, excluded);
             if (res.Status != SwitchContinuationParentStatus.UniqueTerminalLeafFound
                 || !tree.Recordings.TryGetValue(res.TerminalLeafRecordingId ?? "", out Recording parent)
                 || parent == null)
             {
                 tally.SkippedNoUniqueParent++;
-                LogSkip(tree, orphan, "no-unique-parent", res.AmbiguityReason
+                LogRelinkSkip(tree, orphan, "no-unique-parent", res.AmbiguityReason
                     ?? ("candidates=" + res.CandidateRecordingIds.Count.ToString(CultureInfo.InvariantCulture)));
                 return;
             }
             if (!string.IsNullOrEmpty(parent.ChildBranchPointId))
             {
                 tally.SkippedParentHasBranch++;
-                LogSkip(tree, orphan, "parent-has-branch", "parent=" + parent.RecordingId);
+                LogRelinkSkip(tree, orphan, "parent-has-branch", "parent=" + parent.RecordingId);
                 return;
             }
-            if (parent.EndUT > orphan.StartUT + ParentEndToleranceSeconds)
+            if (parent.EndUT > orphan.StartUT + RelinkParentEndToleranceSeconds)
             {
                 tally.SkippedParentAfterStart++;
-                LogSkip(tree, orphan, "parent-ends-after-start", string.Format(CultureInfo.InvariantCulture,
+                LogRelinkSkip(tree, orphan, "parent-ends-after-start", string.Format(CultureInfo.InvariantCulture,
                     "parent={0} parentEnd={1:F2} start={2:F2}", parent.RecordingId, parent.EndUT, orphan.StartUT));
                 return;
             }
@@ -119,7 +125,7 @@ namespace Parsek
                 && !string.Equals(parent.RecordedVesselGuid, orphan.RecordedVesselGuid, StringComparison.OrdinalIgnoreCase))
             {
                 tally.SkippedOtherLaunch++;
-                LogSkip(tree, orphan, "other-launch", "parent=" + parent.RecordingId);
+                LogRelinkSkip(tree, orphan, "other-launch", "parent=" + parent.RecordingId);
                 return;
             }
 
@@ -137,7 +143,7 @@ namespace Parsek
             parent.ChildBranchPointId = bp.Id;
             orphan.ParentBranchPointId = bp.Id;
             tally.Relinked++;
-            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.Info(RelinkTag, string.Format(CultureInfo.InvariantCulture,
                 "relinked context={0} treeId={1} segment={2} parent={3} bp={4} ut={5:F2} vessel='{6}'",
                 context ?? "<none>", tree.Id ?? "<null>", orphan.RecordingId, parent.RecordingId,
                 bp.Id, orphan.StartUT, orphan.VesselName ?? ""));
@@ -145,7 +151,7 @@ namespace Parsek
 
         // The segment, its later chain pieces and every recording reached through their
         // outgoing branch points: none of them can be the segment's own past.
-        internal static HashSet<string> CollectForwardClosure(RecordingTree tree, Recording start)
+        internal static HashSet<string> CollectRelinkForwardClosure(RecordingTree tree, Recording start)
         {
             var closure = new HashSet<string>(StringComparer.Ordinal);
             var stack = new Stack<Recording>();
@@ -177,9 +183,9 @@ namespace Parsek
             return closure;
         }
 
-        private static void LogSkip(RecordingTree tree, Recording orphan, string reason, string detail)
+        private static void LogRelinkSkip(RecordingTree tree, Recording orphan, string reason, string detail)
         {
-            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.Verbose(RelinkTag, string.Format(CultureInfo.InvariantCulture,
                 "skipped reason={0} treeId={1} segment={2} {3}",
                 reason, tree.Id ?? "<null>", orphan.RecordingId, detail ?? ""));
         }

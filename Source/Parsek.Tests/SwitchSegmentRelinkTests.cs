@@ -81,7 +81,7 @@ namespace Parsek.Tests
         {
             RecordingTree tree = P1Tree(out Recording transfer, out Recording segment);
 
-            var tally = SwitchSegmentRelink.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
+            var tally = SwitchSegmentBuilder.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
 
             Assert.Equal(1, tally.Relinked);
             BranchPoint bp = tree.BranchPoints.Single(b => b.Type == BranchPointType.VesselSwitchContinuation);
@@ -101,16 +101,35 @@ namespace Parsek.Tests
             Assert.Equal("segment", end.RecordingId);
         }
 
+        // catches: a save where the player used Fly twice on the vessel under the old build
+        // staying split (each orphan's end reading as an extra end of the other's parent).
+        [Fact]
+        public void Relink_TwoOrphansOfOneVessel_ChainInStartOrder()
+        {
+            RecordingTree tree = P1Tree(out Recording transfer, out Recording first);
+            var second = Rec("segment-2", 42u, 40000, 40030);
+            second.SwitchSegmentSessionId = "session-2";
+            tree.Recordings[second.RecordingId] = second;
+
+            var tally = SwitchSegmentBuilder.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
+
+            Assert.Equal(2, tally.Relinked);
+            BranchPoint bp1 = tree.BranchPoints.Single(b => b.Id == first.ParentBranchPointId);
+            BranchPoint bp2 = tree.BranchPoints.Single(b => b.Id == second.ParentBranchPointId);
+            Assert.Equal("transfer", bp1.ParentRecordingIds.Single());
+            Assert.Equal("segment", bp2.ParentRecordingIds.Single());
+        }
+
         // catches: a second load adding a second branch point (the heal must be idempotent).
         [Fact]
         public void Relink_SecondPass_ChangesNothing()
         {
             RecordingTree tree = P1Tree(out _, out _);
             var trees = new List<RecordingTree> { tree };
-            SwitchSegmentRelink.RelinkOrphanSegments(trees, "test");
+            SwitchSegmentBuilder.RelinkOrphanSegments(trees, "test");
             int bps = tree.BranchPoints.Count;
 
-            var tally = SwitchSegmentRelink.RelinkOrphanSegments(trees, "test");
+            var tally = SwitchSegmentBuilder.RelinkOrphanSegments(trees, "test");
 
             Assert.Equal(0, tally.Candidates);
             Assert.Equal(bps, tree.BranchPoints.Count);
@@ -124,7 +143,7 @@ namespace Parsek.Tests
             RecordingTree tree = P1Tree(out _, out Recording segment);
             segment.RecordedVesselGuid = "g-other-launch";
 
-            var tally = SwitchSegmentRelink.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
+            var tally = SwitchSegmentBuilder.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
 
             Assert.Equal(0, tally.Relinked);
             Assert.Equal(1, tally.SkippedOtherLaunch);
@@ -139,7 +158,7 @@ namespace Parsek.Tests
             RecordingTree tree = P1Tree(out Recording transfer, out Recording segment);
             transfer.ExplicitEndUT = segment.StartUT + 60;
 
-            var tally = SwitchSegmentRelink.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
+            var tally = SwitchSegmentBuilder.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
 
             Assert.Equal(0, tally.Relinked);
             Assert.Equal(1, tally.SkippedParentAfterStart);
@@ -154,7 +173,7 @@ namespace Parsek.Tests
             var stray = Rec("stray", 42u, 500, 600);
             tree.Recordings[stray.RecordingId] = stray;
 
-            var tally = SwitchSegmentRelink.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
+            var tally = SwitchSegmentBuilder.RelinkOrphanSegments(new List<RecordingTree> { tree }, "test");
 
             Assert.Equal(0, tally.Relinked);
             Assert.Equal(1, tally.SkippedNoUniqueParent);
@@ -168,15 +187,15 @@ namespace Parsek.Tests
         public void IsOrphanSwitchSegment_OnlyStandaloneStampedChainHeads()
         {
             RecordingTree tree = P1Tree(out _, out Recording segment);
-            Assert.True(SwitchSegmentRelink.IsOrphanSwitchSegment(tree, segment));
-            Assert.False(SwitchSegmentRelink.IsOrphanSwitchSegment(tree, tree.Recordings["ascent"]));
-            Assert.False(SwitchSegmentRelink.IsOrphanSwitchSegment(tree, tree.Recordings["injection"]));
+            Assert.True(SwitchSegmentBuilder.IsOrphanSwitchSegment(tree, segment));
+            Assert.False(SwitchSegmentBuilder.IsOrphanSwitchSegment(tree, tree.Recordings["ascent"]));
+            Assert.False(SwitchSegmentBuilder.IsOrphanSwitchSegment(tree, tree.Recordings["injection"]));
 
             var root = Rec("root-seg", 42u, 0, 10);
             root.SwitchSegmentSessionId = "s";
             var rootTree = new RecordingTree { Id = "t2", RootRecordingId = "root-seg" };
             rootTree.Recordings[root.RecordingId] = root;
-            Assert.False(SwitchSegmentRelink.IsOrphanSwitchSegment(rootTree, root));
+            Assert.False(SwitchSegmentBuilder.IsOrphanSwitchSegment(rootTree, root));
 
             var head = Rec("seg-head", 42u, 100, 200, "sc", 0);
             head.SwitchSegmentSessionId = "s";
@@ -184,11 +203,11 @@ namespace Parsek.Tests
             tail.SwitchSegmentSessionId = "s";
             tree.Recordings[head.RecordingId] = head;
             tree.Recordings[tail.RecordingId] = tail;
-            Assert.True(SwitchSegmentRelink.IsOrphanSwitchSegment(tree, head));
-            Assert.False(SwitchSegmentRelink.IsOrphanSwitchSegment(tree, tail));
+            Assert.True(SwitchSegmentBuilder.IsOrphanSwitchSegment(tree, head));
+            Assert.False(SwitchSegmentBuilder.IsOrphanSwitchSegment(tree, tail));
 
             segment.IsDebris = true;
-            Assert.False(SwitchSegmentRelink.IsOrphanSwitchSegment(tree, segment));
+            Assert.False(SwitchSegmentBuilder.IsOrphanSwitchSegment(tree, segment));
         }
     }
 }
