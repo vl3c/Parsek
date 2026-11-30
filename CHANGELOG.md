@@ -131,6 +131,8 @@ Not released yet.
   (REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD)
 - **Dev: early careers no longer log a warning on every flight** about the missing orbit
   predictor before the Tracking Station upgrade. (SOLVER-UNAVAILABLE-WARN-EARLY-CAREER)
+- **Dev: relaunching after a revert to the VAB no longer logs a false funds warning** for the
+  rollout. (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT)
 
 ### Added
 
