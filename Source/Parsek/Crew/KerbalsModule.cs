@@ -422,6 +422,14 @@ namespace Parsek
             /// </summary>
             public double DeathRespawnUT = double.NaN;
             /// <summary>
+            /// Derived by <see cref="PostWalk"/>: the end of the flight that rescued this
+            /// kerbal (<see cref="IsStrandedByRescueFlight"/>), or NaN when he is not a
+            /// committed rescue or the end is unknown. The stranded -> ordinary flip there
+            /// (a later flight's hold gets its slot and stand-in) is a transition the clock
+            /// must trigger, so <see cref="ComputeNextReleaseUT"/> counts it.
+            /// </summary>
+            public double RescueFlightEndUT = double.NaN;
+            /// <summary>
             /// The earliest start UT among this kerbal's OPEN-ENDED non-death rows (an
             /// un-closed Aboard / Unknown row), or NaN
             /// when none. <see cref="ResolveOpenEndedRespawnDeaths"/> compares it with

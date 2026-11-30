@@ -886,6 +886,8 @@ namespace Parsek
                 if (TryGetRescueTreeId(kvp.Key, out rescueTreeId))
                 {
                     double rescueEndUT = ResolveRescueFlightEndUT(kvp.Key, rescueTreeId, kvp.Value);
+                    if (IsFiniteUT(rescueEndUT))
+                        kvp.Value.RescueFlightEndUT = rescueEndUT;
                     if (IsStrandedByRescueFlight(walkClockUT, rescueEndUT, rescueTreeId,
                             kvp.Value.RowTreeEndUT.Keys))
                     {
@@ -1051,7 +1053,9 @@ namespace Parsek
         /// walk passes its in-force view), or +inf when none will lapse by time alone. A
         /// recorded death's respawn instant strictly after a known clock counts as well,
         /// also when a later flight extends the hold past it (the Lost -> held-with-stand-in
-        /// flip is a transition the clock must trigger). Pure.
+        /// flip is a transition the clock must trigger), and so does the end of the flight
+        /// that rescued the kerbal when a later flight extends the hold past it (the
+        /// stranded -> held-with-stand-in flip). Pure.
         /// </summary>
         internal static double ComputeNextReleaseUT(
             IEnumerable<KerbalReservation> reservationSet, double nowUT)
@@ -1076,6 +1080,13 @@ namespace Parsek
                     && !double.IsNaN(nowUT) && nowUT < respawn
                     && respawn < next)
                     next = respawn;
+                // The rescue flight's end is the same kind of transition, under the same
+                // known-clock rule (the stranded rescued kerbal starts taking a stand-in).
+                double rescueEnd = reservation.RescueFlightEndUT;
+                if (!double.IsNaN(rescueEnd) && !double.IsInfinity(rescueEnd)
+                    && !double.IsNaN(nowUT) && nowUT < rescueEnd
+                    && rescueEnd < next)
+                    next = rescueEnd;
             }
             return next;
         }
