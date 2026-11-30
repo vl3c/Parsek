@@ -2712,6 +2712,9 @@ Fix:
   pure `SelectRescueCarrierTag`; a live tag always wins), logged `... directToLedger=False
   owner=boarded-background-member`; before, that rescue went to the ledger as an ownerless row, so
   it promoted him at the boarding and claimed no pod.
+  A plain discard of that recording (the merge dialog's Discard, a scoped or no-op switch-segment
+  discard) reloads no quicksave and leaves him crew aboard, so `KerbalRescued` is one of the
+  irreversible live events `PreserveIrreversibleLiveGameplayOnDiscard` re-homes as an untagged row.
 
 Lines: `Committed rescue of '<name>' ... waits for the flight that rescued him to end at ut=`,
 `Committed rescue applied: '<name>' Unowned -> Crew as the clock reached the end of the flight that
