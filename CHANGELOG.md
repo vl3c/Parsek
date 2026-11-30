@@ -21,6 +21,8 @@ Not released yet.
 
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
   on while the ghost flies a later part of it. (TIMELINE-WATCH-OPTIMIZER-PIECES)
+- **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
+  not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
 - **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
   easing, pausing and folding the full way round, not in one straight line.
 - **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
