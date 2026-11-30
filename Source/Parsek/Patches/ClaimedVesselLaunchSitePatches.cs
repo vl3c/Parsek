@@ -197,11 +197,50 @@ namespace Parsek.Patches
         }
 
         /// <summary>
-        /// Greys the open Space Center launch-site dialog's "go to" button (the one whose
-        /// callback is <see cref="ResumeMethodName"/>) through stock's interactable condition.
-        /// Returns how many buttons it greyed.
+        /// Pure: the index, among the Space Center launch-site dialog's buttons, of its "go to"
+        /// button, or -1. Stock <c>shipSelected</c> (decompiled 1.12.5) always builds three
+        /// buttons in this order: "go to" (<c>#autoLOC_350811</c>, "Go to &lt;vessel&gt; on
+        /// &lt;site&gt;"), proceed (<c>GetProceedOption</c>'s text) and Cancel. The "go to"
+        /// button is the one that is neither the proceed label nor the last (Cancel) button,
+        /// found by position and the proceed label because its own label is localized. Without
+        /// the proceed label, or with other than exactly one such button, nothing matches.
         /// </summary>
-        internal static int GreyFacilityResumeButton()
+        internal static int ResumeOptionIndex(IList<string> labels, string proceedText)
+        {
+            if (labels == null || labels.Count < 3 || string.IsNullOrEmpty(proceedText)) return -1;
+            int proceed = -1;
+            for (int i = 0; i < labels.Count; i++)
+                if (string.Equals(labels[i], proceedText, StringComparison.Ordinal)) { proceed = i; break; }
+            if (proceed < 0) return -1;
+            int found = -1;
+            for (int i = 0; i < labels.Count - 1; i++)
+            {
+                if (i == proceed) continue;
+                if (found >= 0) return -1;
+                found = i;
+            }
+            return found;
+        }
+
+        /// <summary>Diagnostic text naming a dialog callback's method and declaring type.</summary>
+        internal static string DescribeCallback(Delegate callback)
+        {
+            if (callback == null) return "null";
+            System.Reflection.MethodInfo method = callback.Method;
+            if (method == null) return "no-method";
+            Type declaring = method.DeclaringType;
+            return method.Name + "@" + (declaring != null ? declaring.FullName : "null");
+        }
+
+        /// <summary>
+        /// Greys the open Space Center launch-site dialog's "go to" button through stock's
+        /// interactable condition: the button <see cref="ResumeOptionIndex"/> finds from
+        /// <paramref name="proceedText"/>, or one whose callback reports
+        /// <see cref="ResumeMethodName"/> (a flight showed the delegate does not report it with
+        /// the <c>ResumeFlightOnSite</c> prefix installed, so the position is the primary
+        /// signal). Returns how many buttons it greyed.
+        /// </summary>
+        internal static int GreyFacilityResumeButton(string proceedText)
         {
             List<PopupDialog> popups = Traverse.Create(typeof(PopupDialog))
                 .Field("instantiatedPopUps").GetValue<List<PopupDialog>>();
@@ -214,14 +253,32 @@ namespace Parsek.Patches
                 if (popup.dialogToDisplay.name != FacilityDialogName) continue;
                 DialogGUIBase[] options = popup.dialogToDisplay.Options;
                 if (options == null) continue;
+                var buttons = new List<DialogGUIButton>();
+                var labels = new List<string>();
                 for (int j = 0; j < options.Length; j++)
                 {
                     var button = options[j] as DialogGUIButton;
-                    if (button == null || !IsResumeCallback(button.onOptionSelected)) continue;
-                    // The dialog is modal and the hold cannot lift while it is open.
-                    button.OptionInteractableCondition = () => false;
-                    greyed++;
+                    if (button == null) continue;
+                    buttons.Add(button);
+                    labels.Add(button.OptionText);
                 }
+                int byPosition = ResumeOptionIndex(labels, proceedText);
+                var callbacks = new StringBuilder();
+                int dialogGreyed = 0;
+                for (int j = 0; j < buttons.Count; j++)
+                {
+                    bool byCallback = IsResumeCallback(buttons[j].onOptionSelected);
+                    if (callbacks.Length > 0) callbacks.Append('|');
+                    callbacks.Append(j).Append(':').Append(DescribeCallback(buttons[j].onOptionSelected));
+                    if (j != byPosition && !byCallback) continue;
+                    // The dialog is modal and the hold cannot lift while it is open.
+                    buttons[j].OptionInteractableCondition = () => false;
+                    dialogGreyed++;
+                }
+                greyed += dialogGreyed;
+                ParsekLog.Verbose(ClaimedVesselDisposalGate.Tag,
+                    "Launch-site go-to callback probe: " + "byPosition=" + byPosition
+                    + " greyed=" + dialogGreyed + " callbacks=[" + callbacks + "]");
             }
             return greyed;
         }
@@ -235,7 +292,7 @@ namespace Parsek.Patches
             if (!TryGetHeld(test, out List<ClaimedVesselDisposalGate.HeldVessel> held)) return;
             ClaimedVesselDisposalGate.HeldVessel? target = HeldResumeTarget(held, ResolveResumeTargetPid(test));
             if (!target.HasValue) return;
-            int greyed = GreyFacilityResumeButton();
+            int greyed = GreyFacilityResumeButton(RememberedProceedText(test));
             if (greyed > 0)
                 ClaimedVesselDisposalGate.LogBlocked(site + " go-to Fly (greyed)",
                     target.Value.Pid, target.Value.Name, target.Value.Claiming);

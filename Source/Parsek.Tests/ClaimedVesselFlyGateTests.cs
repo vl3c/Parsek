@@ -233,6 +233,47 @@ namespace Parsek.Tests
             Assert.False(ClaimedVesselLaunchSite.IsResumeCallback(null));
         }
 
+        // The Space Center launch-site dialog's labels as LS-2's flight (2026-11-30_2137) read
+        // them: stock shipSelected builds go-to, proceed, Cancel in that order.
+        private const string StockProceed = "Clear the Launchpad and proceed (Recover Logi Cargo Rig)";
+        private static readonly string[] StockFacilityLabels =
+        {
+            "Go to Logi Cargo Rig on Launchpad",
+            StockProceed,
+            "Cancel",
+        };
+
+        [Fact]
+        public void ResumeOptionIndex_FindsStocksGoToButton_ByPositionAndProceedLabel()
+        {
+            Assert.Equal(0, ClaimedVesselLaunchSite.ResumeOptionIndex(StockFacilityLabels, StockProceed));
+            // Localized labels: only the position and the proceed label are read.
+            Assert.Equal(0, ClaimedVesselLaunchSite.ResumeOptionIndex(
+                new[] { "Gehe zu Rig", "Weiter (Rig bergen)", "Abbrechen" }, "Weiter (Rig bergen)"));
+        }
+
+        [Fact]
+        public void ResumeOptionIndex_MatchesNothing_WithoutAnUnambiguousGoToButton()
+        {
+            // Proceed label unknown or absent: no guess.
+            Assert.Equal(-1, ClaimedVesselLaunchSite.ResumeOptionIndex(StockFacilityLabels, null));
+            Assert.Equal(-1, ClaimedVesselLaunchSite.ResumeOptionIndex(StockFacilityLabels, "Recover and launch"));
+            // No go-to button (proceed + Cancel only), or two candidates.
+            Assert.Equal(-1, ClaimedVesselLaunchSite.ResumeOptionIndex(new[] { StockProceed, "Cancel" }, StockProceed));
+            Assert.Equal(-1, ClaimedVesselLaunchSite.ResumeOptionIndex(
+                new[] { "Go to A", "Go to B", StockProceed, "Cancel" }, StockProceed));
+            Assert.Equal(-1, ClaimedVesselLaunchSite.ResumeOptionIndex(null, StockProceed));
+        }
+
+        [Fact]
+        public void DescribeCallback_NamesMethodAndDeclaringType()
+        {
+            string text = ClaimedVesselLaunchSite.DescribeCallback((Callback)ResumeFlightOnSite);
+            Assert.StartsWith("ResumeFlightOnSite@", text);
+            Assert.Contains(nameof(ClaimedVesselFlyGateTests), text);
+            Assert.Equal("null", ClaimedVesselLaunchSite.DescribeCallback(null));
+        }
+
         // ---- the Alarm Clock app's Switch To ----
 
         [Fact]
