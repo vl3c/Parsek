@@ -49,6 +49,14 @@ namespace Parsek
         public List<RecordingRewindRetirement> RecordingRewindRetirements = new List<RecordingRewindRetirement>();
         public List<LedgerTombstone> LedgerTombstones = new List<LedgerTombstone>();
 
+        /// <summary>
+        /// The contexts of the rewind points whose one-frame-deferred quicksave coroutine runs
+        /// on this instance (<see cref="RewindPointAuthor.RegisterPendingWrite"/>). Not
+        /// persisted: it dies with this instance, as the coroutines do. Null until the first
+        /// rewind point of this instance.
+        /// </summary>
+        internal List<RewindPointAuthorContext> PendingRewindPointWrites;
+
         /// <summary>Singleton; non-null only during an active re-fly session.</summary>
         public ReFlySessionMarker ActiveReFlySessionMarker;
 
@@ -2635,6 +2643,17 @@ namespace Parsek
             // drop the in-memory anchor ε map on scenario teardown so a
             // subsequent scenario load starts with a clean slate.
             Parsek.Rendering.RenderSessionState.Clear("scenario-destroyed");
+            // A rewind point whose deferred quicksave never ran dies with this instance's
+            // coroutine; say so (the next load's missing-quicksave sweep concludes its slots).
+            try
+            {
+                RewindPointAuthor.ReportUnwrittenPendingWritesAtDestroy(this);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("RewindSave",
+                    $"Pending rewind-point write report threw in OnDestroy: {ex.GetType().Name}: {ex.Message}");
+            }
             // Phase 2 (Rewind-to-Staging): drop the Instance back-reference so
             // EffectiveState does not read stale scenario state after destruction.
             // Before that, hand this instance's staged lists to the next OnLoad of the session:

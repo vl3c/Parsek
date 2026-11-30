@@ -1805,7 +1805,18 @@ namespace Parsek
             // window, or a decouple captured this frame, branches into the tree before the
             // transient reset clears a parked split recorder and the tree is finalized.
             if (activeTree != null && !restoringActiveTree)
+            {
                 SplitBrancher.FlushPendingSplits("OnSceneChangeRequested:" + scene);
+
+                // A rewind point authored in the last frame (by the flush above, or by the flush
+                // inside the scene-exit save's OnSave) still has its quicksave deferred to the
+                // next frame, which never comes: stock destroys the scenario that runs the
+                // coroutine right after this handler (newest listener first). Write it now,
+                // while the flight is loaded and the tree is still the active one the quicksave
+                // must hold (so before the finalize below). Todo
+                // RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT.
+                SplitBrancher.CompletePendingRewindPointWrites("OnSceneChangeRequested:" + scene);
+            }
 
             ClearSceneChangeTransientState();
 
