@@ -575,6 +575,10 @@ namespace Parsek
                 // two bodies or two biomes unlocked at the same UT into one row.
                 case GameActionType.ResourceScanUnlocked:
                     return (a.ScanBodyName ?? "") + "|" + (a.ScanBiomeName ?? "");
+                // MilestoneKindAchieved: per (milestone, kind). The first completion's kind and
+                // a crewed repeat on another node can share a UT.
+                case GameActionType.MilestoneKindAchieved:
+                    return (a.MilestoneId ?? "") + "|" + (a.MilestoneKind ?? "");
                 default: return "";
             }
         }

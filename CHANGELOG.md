@@ -32,6 +32,8 @@ Not released yet.
   it no longer offers a Mun flyby again. (REPLAY-DROPS-BODY-MILESTONE-NODES)
 - **After a rewind and fast-forward, replayed milestones keep their dates, crew, vessel and manned
   status** instead of showing date 0. (REPLAY-MILESTONE-DETAILS-LOST)
+- **After a rewind and a jump forward, milestones you did both crewed and uncrewed stay both,** so
+  stock no longer offers the other kind again. (REPLAY-MANNED-UPGRADE-LOST)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **Opening the map while watching a ghost centres the map on that ghost** again.

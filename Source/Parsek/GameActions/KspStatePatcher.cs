@@ -111,7 +111,7 @@ namespace Parsek
                     stockReferenceNowUT = previousNow;
                 }
                 PatchFacilities(facilities);
-                PatchMilestones(milestones, authoritativeRepeatableRecordState);
+                PatchMilestones(milestones, authoritativeRepeatableRecordState, walkUtCutoff);
                 // One clock rule for both committed-row filters: NaN for a cutoff walk (its
                 // state is already the state at the cutoff) and while OnLoad runs (the live
                 // clock is still the pre-load one there).
@@ -299,6 +299,7 @@ namespace Parsek
         /// </summary>
         internal static void ResetForSaveLoad()
         {
+            LegacyKindReadArmed = false;
             ResetDrawdownGuardSessionLatches();
             // A contract patch deferred for the previous save must not run against this one.
             ResetDeferredContractPatch();
