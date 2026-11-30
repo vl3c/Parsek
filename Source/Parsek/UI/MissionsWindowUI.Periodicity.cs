@@ -397,12 +397,21 @@ namespace Parsek
             if (unit.LaunchHoldEngaged)
             {
                 long win = (long)System.Math.Round((next - anchor) / interval);
-                double delta = GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds(
-                    anchor, unit.SpanStartUT, unit.SpanEndUT, interval, win,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
-                    unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                    unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                // Window 0 borrows from before the anchor, floored at the recorded span's end
+                // (ComputeFirstInstanceLaunchAdvanceSeconds), the same advance the clock launches instance 0 with.
+                double delta = win == 0
+                    ? GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds(
+                        anchor, unit.SpanStartUT, unit.SpanEndUT, interval,
+                        unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
+                        unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
+                        out _, unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods)
+                    : GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds(
+                        anchor, unit.SpanStartUT, unit.SpanEndUT, interval, win,
+                        unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
+                        unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
+                        unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
                 next = next - delta;
                 if (next < nowUT - 1e-6)
                 {

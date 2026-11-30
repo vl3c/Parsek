@@ -150,11 +150,10 @@ namespace Parsek
             // below). WITHOUT these, a launch-alignment-engaged re-aim member would resolve a different loopUT
             // than the engine renders: the borrow-at-launch / repay-at-SOI-exit model launches delta_N earlier
             // and inserts a delta_N coast hold at the SOI exit, so the resolved in-SOI loopUT and the SOI-exit
-            // dwell differ from the plain clock by up to T_sid (~6 h of recorded trajectory). From window 1 on the
-            // early launch borrows the previous cycle's idle tail, so the clock resolves an in-span UT there. Window 0
-            // has no previous cycle: before PhaseAnchorUT the unit is not live and the clock does not resolve, so
-            // instance 0 first appears at the anchor already delta_0 into its flight (todo
-            // WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH).
+            // dwell differ from the plain clock by up to T_sid (~6 h of recorded trajectory). There is NO
+            // pre-launch absence under borrow-repay: later instances borrow the previous cycle's idle tail, and
+            // instance 0 borrows the time before the anchor (floored at the span end), where the unit is already
+            // live (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT), so the watch clock resolves an in-span UT.
             if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
                     currentUT,
                     unit.PhaseAnchorUT,

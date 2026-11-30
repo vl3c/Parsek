@@ -800,10 +800,34 @@ namespace Parsek
         /// </summary>
         internal static bool IsLoopUnitBeforeFirstInstance(double currentUT, LoopUnit unit)
         {
-            return unit.SpanEndUT > unit.SpanStartUT
-                && !double.IsNaN(unit.PhaseAnchorUT)
-                && !double.IsNaN(currentUT)
-                && currentUT < unit.PhaseAnchorUT;
+            if (!(unit.SpanEndUT > unit.SpanStartUT)
+                || double.IsNaN(unit.PhaseAnchorUT)
+                || double.IsNaN(currentUT)
+                || currentUT >= unit.PhaseAnchorUT)
+                return false;
+            return currentUT < ComputeFirstLoopInstanceStartUT(unit);
+        }
+
+        /// <summary>
+        /// The UT the unit's first loop instance (instance 0) leaves the pad: <see cref="LoopUnit.PhaseAnchorUT"/>,
+        /// or, for a launch-hold unit (docs/dev/design-reaim-launch-hold-seam.md), the anchor minus
+        /// <see cref="ComputeFirstInstanceLaunchAdvanceSeconds"/>, so the unit goes live when instance 0 actually
+        /// launches. A unit that is not launch-hold engaged, or carries a relaunch schedule, returns the anchor
+        /// unchanged. Pure.
+        /// </summary>
+        internal static double ComputeFirstLoopInstanceStartUT(in LoopUnit unit)
+        {
+            if (!unit.LaunchHoldEngaged || unit.RelaunchSchedule != null)
+                return unit.PhaseAnchorUT;
+            double advance = ComputeFirstInstanceLaunchAdvanceSeconds(
+                unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT,
+                Math.Max(unit.CadenceSeconds, LoopTiming.MinCycleDuration),
+                unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
+                unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
+                out bool launchesBeforeAnchor, unit.ArrivalHoldAtUT,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                unit.ArrivalJointMaxWholeHoldPeriods);
+            return launchesBeforeAnchor ? unit.PhaseAnchorUT - advance : unit.PhaseAnchorUT;
         }
 
         /// <summary>
@@ -1194,6 +1218,49 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The launch advance of the FIRST loop instance (window 0) of a launch-hold unit. Every later instance
+        /// borrows its advance from the previous cycle's idle tail; instance 0 has no previous cycle, so it
+        /// borrows from the time before <paramref name="phaseAnchorUT"/>, where only the real first run exists.
+        /// That borrow is floored at the recorded span's end (<paramref name="spanEndUT"/>), so the first copy
+        /// never launches while the real first run is still flying (operator ruling 2026-09-24): with
+        /// <c>A0 = ComputeBoundaryOverlapAdvanceSeconds(win 0)</c> and <c>room = phaseAnchorUT - spanEndUT</c>
+        /// the result is <c>min(A0, room)</c> and <paramref name="launchesBeforeAnchor"/> is true. When the floor
+        /// bites (<c>room &lt; A0</c>) instance 0 still launches from the pad, at the span end, with the shorter
+        /// advance; the SOI-exit repay shrinks with it, so everything from the SOI exit on stays on the baseline
+        /// schedule, and only that loop keeps a residual launch-&gt;escape seam of the part cut off (the same trade
+        /// as the cap on later loops). An anchor at or before the span end (<c>room &lt;= 0</c>, which the builder's
+        /// first-play floor rules out) has no room at all: the result is <c>A0</c> unchanged and
+        /// <paramref name="launchesBeforeAnchor"/> is false, so nothing launches before the anchor (the clock's
+        /// treatment before this rule). The span clock (cycle 0 and the pre-anchor stretch),
+        /// <see cref="ComputeFirstLoopInstanceStartUT"/> and <see cref="MissionsWindowUI.ComputeNextRelaunchUT"/>
+        /// all read it, so they agree. Callers gate on the launch hold being engaged. Pure; no Unity.
+        /// </summary>
+        internal static double ComputeFirstInstanceLaunchAdvanceSeconds(
+            double phaseAnchorUT, double spanStartUT, double spanEndUT, double cadence,
+            double launchBodyRotationPeriod, IReadOnlyList<LoopCut> loiterCuts,
+            double arrivalHoldSeconds, double arrivalAlignPeriod,
+            out bool launchesBeforeAnchor,
+            double arrivalHoldAtUT = double.NaN,
+            double arrivalJointSecondaryPeriod = double.NaN,
+            double arrivalJointSecondaryTolerance = double.NaN,
+            int arrivalJointMaxWholeHoldPeriods = 0)
+        {
+            launchesBeforeAnchor = false;
+            double advance = ComputeBoundaryOverlapAdvanceSeconds(
+                phaseAnchorUT, spanStartUT, spanEndUT, cadence, 0,
+                launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalAlignPeriod,
+                arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
+                arrivalJointMaxWholeHoldPeriods);
+            if (!(advance > 0.0))
+                return 0.0;
+            double room = phaseAnchorUT - spanEndUT;
+            if (!(room > 0.0))
+                return advance;
+            launchesBeforeAnchor = true;
+            return advance < room ? advance : room;
+        }
+
+        /// <summary>
         /// Effective-span phase -&gt; compressed-span phase under an arrival HOLD of
         /// <paramref name="holdSeconds"/> inserted at compressed-span phase position
         /// <paramref name="holdPhasePos"/> (the heliocentric-&gt;capture boundary, in compressed-span phase
@@ -1419,18 +1486,32 @@ namespace Parsek
                 return ComputeScheduledSpanLoopFrame(
                     currentUT, phaseAnchorUT, spanStartUT, span, schedule, loiterCuts, arrivalHoldSeconds);
 
-            if (currentUT < phaseAnchorUT)
-                return new SpanLoopFrame(false, loopUT, cycleIndex, isInInterCycleTail, false, secondaryLoopUT, secondaryCycleIndex);
-
             // Edge 14: clamp the cadence here. The span clock has no ResolveLoopInterval clamp.
             double cycleDuration = Math.Max(cadenceSeconds, LoopTiming.MinCycleDuration);
+
+            // The first instance's launch advance (launch hold only): instance 0 launches firstLaunchAdvance BEFORE
+            // the anchor (floored at the span end), so the clock resolves from that launch on. Before it, and before
+            // the anchor on every unit without a launch hold, no instance exists.
+            bool firstLaunchesBeforeAnchor = false;
+            double firstLaunchAdvance = launchHoldEngaged
+                ? ComputeFirstInstanceLaunchAdvanceSeconds(
+                    phaseAnchorUT, spanStartUT, spanEndUT, cycleDuration,
+                    launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalHoldAlignPeriod,
+                    out firstLaunchesBeforeAnchor, arrivalHoldAtUT, arrivalJointSecondaryPeriod,
+                    arrivalJointSecondaryTolerance, arrivalJointMaxWholeHoldPeriods)
+                : 0.0;
+            if (currentUT < phaseAnchorUT
+                && !(firstLaunchesBeforeAnchor && currentUT >= phaseAnchorUT - firstLaunchAdvance))
+                return new SpanLoopFrame(false, loopUT, cycleIndex, isInInterCycleTail, false, secondaryLoopUT, secondaryCycleIndex);
 
             // Phase is measured from the anchor (the UT the loop was enabled at), NOT the absolute
             // span start: at enable-time elapsed == 0 -> phase 0 -> loopUT == spanStartUT, so every
             // enable (and re-enable) restarts the looped mission from the recording's start. When
-            // phaseAnchorUT == spanStartUT this reduces to the old absolute-phase behavior.
+            // phaseAnchorUT == spanStartUT this reduces to the old absolute-phase behavior. Before the anchor
+            // (instance 0's early launch, launch hold only) the phase is negative and the cycle is 0, so region A
+            // below gives phaseFromLaunch = elapsed + firstLaunchAdvance, 0 at the launch.
             double elapsed = currentUT - phaseAnchorUT;
-            cycleIndex = (long)(elapsed / cycleDuration);
+            cycleIndex = elapsed < 0.0 ? 0L : (long)(elapsed / cycleDuration);
             double phaseInCycle = elapsed - (cycleIndex * cycleDuration);
 
             // Per-loop LAUNCH ALIGNMENT (docs/dev/design-reaim-launch-hold-seam.md, borrow-at-launch /
@@ -1465,6 +1546,14 @@ namespace Parsek
                 launchBodyRotationPeriod, loiterCuts, arrivalHoldSeconds, arrivalHoldAlignPeriod,
                 arrivalHoldAtUT, arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
                 arrivalJointMaxWholeHoldPeriods, out rawLaunchAdvance, out cappedLaunchAdvance);
+            // Instance 0 borrows from before the anchor, not from a previous cycle: its advance is the floored
+            // first-instance advance, the same value its pre-anchor launch used, so the anchor is continuous.
+            bool firstInstanceFloored = false;
+            if (launchHoldEngaged && cycleIndex == 0)
+            {
+                firstInstanceFloored = firstLaunchAdvance < launchAdvance - 1e-9;
+                launchAdvance = firstLaunchAdvance;
+            }
             // Whether the boundary overlap ENGAGES for the region-A instance N (the cap bit -> full raw delta used).
             // On an already-aligned loop launchAdvance == cappedLaunchAdvance and this is false (no secondary).
             bool boundaryOverlapEngagedA = launchAdvance > cappedLaunchAdvance + 1e-9;
@@ -1575,7 +1664,8 @@ namespace Parsek
                     compressedSpan, slack, arrivalHoldSeconds, arrivalHoldAlignPeriod, earlyNextFlip,
                     rawLaunchAdvance, cappedLaunchAdvance, effectiveLaunchAdvance, boundaryOverlapEngagedA,
                     rawAdvNext, cappedAdvNext, advNext, boundaryOverlapEngagedNext,
-                    hasSecondary, secondaryLoopUT, secondaryCycleIndex);
+                    hasSecondary, secondaryLoopUT, secondaryCycleIndex,
+                    firstInstanceFloored: firstInstanceFloored && cycleIndex == 0);
 
             double holdPhasePos = hold > 0.0 ? CompressSpanUT(arrivalHoldAtUT, loiterCuts) - spanStartUT : double.NaN;
             double effectiveSpan = compressedSpan + effectiveLaunchAdvance + hold;
@@ -1772,7 +1862,8 @@ namespace Parsek
             bool boundaryOverlapEngagedNext,
             bool hasSecondary,
             double secondaryLoopUT,
-            long secondaryCycleIndex)
+            long secondaryCycleIndex,
+            bool firstInstanceFloored = false)
         {
             double tSid = Math.Abs(launchBodyRotationPeriod);
             if (!double.IsNaN(tSid) && !double.IsInfinity(tSid) && tSid > 0.0)
@@ -1829,7 +1920,15 @@ namespace Parsek
                     $"secondaryActive={hasSecondary} secondaryLoopUT={(hasSecondary ? secondaryLoopUT.ToString("R", lic) : "(none)")} " +
                     $"capped={renderedCapped} " +
                     $"rawDeltaN={rawDeltaN.ToString("R", lic)}s residualDeg={residualDeg.ToString("R", lic)}");
-                if (renderedCapped)
+                if (renderedCapped && firstInstanceFloored && !earlyNextFlip)
+                    ParsekLog.InfoRateLimited(
+                        "Reaim",
+                        $"first-launch-floored.{phaseAnchorUT.ToString("R", lic)}.{spanStartUT.ToString("R", lic)}",
+                        $"first loop launch advance floored at the recorded span end (the real first run ends after " +
+                        $"anchor - rawDelta); cycleIndex={cycleIndex.ToString(lic)} " +
+                        $"deltaN={effectiveLaunchAdvance.ToString("R", lic)}s " +
+                        $"rawDeltaN={rawDeltaN.ToString("R", lic)}s residualDeg={residualDeg.ToString("R", lic)}");
+                else if (renderedCapped)
                     ParsekLog.WarnRateLimited(
                         "Reaim",
                         $"launch-advance-capped.{phaseAnchorUT.ToString("R", lic)}.{spanStartUT.ToString("R", lic)}",

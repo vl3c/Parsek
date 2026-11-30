@@ -11659,6 +11659,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "proof of REFLY-ANCHOR-EPSILON-1300KM across a moon crossing (GS-2's in-orbit "
             "split, b23's Kerbin -> Mun machine, a Re-Fly of the probe slot and a merge, "
             "gated on the per-body boundary-instant residual line). No human call owed",
+        "LH-1-reaim-first-launch-on-pad.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-11-30, NEVER FLOWN "
+            "(todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH): WL-1's liftoff drive on "
+            "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
+            "+ 5 s and EnterWatchMode on the tree OK. Owes a flight and the tier call by "
+            "measured p50, not a human call",
         "RH-1-live-rp-handle-rewind.toml":
             "operator by the reading-run discipline (V1/V2/V24W precedent); AUTHORED "
             "2026-09-08, NEVER FLOWN, reading pending. Owes a flight, not a human call",
