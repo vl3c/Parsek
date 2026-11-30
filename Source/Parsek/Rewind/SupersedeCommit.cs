@@ -2260,6 +2260,10 @@ namespace Parsek
                 // IsSupersedeTombstoneEligible, and the rewind quicksave predates the scan,
                 // so a strict block would protect nothing.
                 case GameActionType.ResourceScanUnlocked:
+                // MilestoneKindAchieved: a record of a crew kind stock already set; the merge
+                // retires it through IsSupersedeTombstoneEligible, so a strict block would
+                // protect nothing.
+                case GameActionType.MilestoneKindAchieved:
                 // ScienceLabEarning: the lab's subject-less science credit. The merge
                 // retires it through IsSupersedeTombstoneEligible exactly like the
                 // StrategyScienceCredit above, so a strict block would only refuse a merge
