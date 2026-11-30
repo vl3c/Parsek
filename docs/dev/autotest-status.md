@@ -1,6 +1,6 @@
 # Automated Testing System - Status
 
-Also 2026-11-30 (**FLY-6 AUTHORED AND LIVE-PROVEN: A TRACKING STATION FLY ONTO A FLIGHT RECORDED AS SEVERAL CHAIN PIECES CONTINUES IT UNDER THE LAST PIECE (747 -> 748 scenarios, 575 -> 576 live-proven, 1 not yet green)**, branch `fix-switch-continuation-continuous`, todo SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS). `2026-11-30_1611_FLY-6-ts-fly-optimizer-chain` PASS attempt 1 (92 s, copy lease on V's PC, Debug automation DLL sha256 prefix 1949df6b built from that branch): the resolver names piece 2 of the DD1 chain as the one end (`unique-terminal-leaf ... leafRecId=9e2f5bfa...`) and the segment is created under it, not standalone. Recordings 5, pinned exact.
+Also 2026-11-30 (**FLY-6 AUTHORED AND LIVE-PROVEN: A TRACKING STATION FLY ONTO A FLIGHT RECORDED AS SEVERAL CHAIN PIECES CONTINUES IT UNDER THE LAST PIECE (747 -> 748 scenarios, 576 -> 577 live-proven)**, branch `fix-switch-continuation-continuous`, todo SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS). `2026-11-30_1611_FLY-6-ts-fly-optimizer-chain` PASS attempt 1 (92 s, copy lease on V's PC, Debug automation DLL sha256 prefix 1949df6b built from that branch): the resolver names piece 2 of the DD1 chain as the one end (`unique-terminal-leaf ... leafRecId=9e2f5bfa...`) and the segment is created under it, not standalone. Recordings 5, pinned exact.
 
 Also 2026-11-30 (**RFF-8 FLOWN, RED BY FINDING GAMESTATE-STORE-GROWS-PER-REWIND-CYCLE (`2026-11-30_1451`: game-state events 65 -> 106 after warm-up; memory, objects and files on disk flat); counts after the merge of main: 747 scenarios, 575 live-proven, 1 not yet green**). Authoring note below.
 
@@ -2389,7 +2389,7 @@ git).
 `docs/dev/research/harness-dwell-and-shared-flight-audit-2026-10-14.md` section B): each flew a prefix of its host's flight, so its gates and claims moved to the host and its row moved to the uncounted "Absorbed into a host flight" table below the live-proven one.
 The "Parsek surface verified" column is the reason the case exists.
 
-### Live-proven (576)
+### Live-proven (577)
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 |---|---|---|---|
