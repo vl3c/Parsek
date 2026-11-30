@@ -18,9 +18,26 @@ concurrency:
   # commit with a cancelled (never verified) check and a cancelled README badge.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Three jobs share the required `tests` check. The C# half (job id `tests`,
+# shown as "tests (C#)") builds Parsek and runs xUnit and the compiled-IL
+# graph; the harness half (`harness`) runs the stdlib-only Python suites and
+# the architecture map; the gate (`gate`, shown as "tests") passes only when
+# both halves passed, and it is the check branch protection requires. The two
+# halves run in parallel, so a run takes as long as the slower half instead of
+# the sum of both.
+#
+# Where the C# half runs: the repository variable CI_LOCAL_RUNNER. When it is
+# `on`, the job runs on Vlad's PC (a self-hosted Linux runner in WSL with the
+# label `parsek-pc`); unset or anything else, it runs on GitHub's
+# ubuntu-latest like the harness half always does. A pull request from a fork
+# never reaches the PC: it is routed to ubuntu-latest and then refused at the
+# ksp-refs check, because forks get no secrets. When the PC is off, set the
+# variable to `off` (Settings -> Secrets and variables -> Actions ->
+# Variables), cancel the queued run and re-run it.
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    name: tests (C#)
+    runs-on: ${{ (vars.CI_LOCAL_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted", "parsek-pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       # Fork PRs get no repo secrets, so the private DLL checkout below cannot
@@ -38,18 +55,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          # FULL HISTORY, and one committed test cell depends on it.
-          # `SbrDwellCompatibilityTests` proves the recover mission's optional
-          # `preRecoverDwellSeconds` left `L3-career-science-recover`'s pinned
-          # timeline untouched by REPLAYING both machines - the committed one and
-          # the one `git show 96ac15dfb:harness/missions/lib/mlib.py` produces -
-          # over one scripted flight. `actions/checkout` defaults to depth 1, so
-          # that sha would not resolve and the class would SELF-SKIP on every CI
-          # run: the claim would read green while proving nothing. This repo
-          # refuses that shape elsewhere (the pwsh grep-audit gates fall back to a
-          # managed scan rather than skip), so it is refused here too. The cost is
-          # one full clone of a small repo. Only THIS checkout is deepened; the
-          # ksp-refs one below wants its tip only.
+          # Full history: the compiled-IL step's architecture cells (the metrics
+          # row's text scan among them) read the same history the DLL-free map
+          # reads in the harness half. The reason that first forced depth 0,
+          # `SbrDwellCompatibilityTests` replaying a pinned old sha, lives in
+          # the harness half's checkout now; see the comment there.
           fetch-depth: 0
 
       # Private KSP/Unity/mod reference DLLs (see the ksp-refs README).
@@ -66,38 +76,15 @@ jobs:
       # The runner's nuget cache is always cold, so without this the
       # xunit.runner.console prefetch in cloud-test.sh plus the test-project
       # restore hit nuget.org on every run.
+      # Hosted runners only: a self-hosted runner keeps ~/.nuget between runs,
+      # and two runners on one PC would extract the archive over each other.
       - name: Cache NuGet packages
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('Source/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
-
-      # The three harness Python suites (stdlib-only, no venv needed). These were
-      # NEVER run in CI before 2026-08-26 - Actions ran only cloud-test.sh, so a
-      # drift in the four cells that read OUTSIDE harness/ (the BATCH tally, the
-      # doc sync, the pointCount writer, the career-earned-pad splice) could sit
-      # on main indefinitely (todo: HARNESS-PYTHON-SUITES-NEVER-RUN-IN-CI, and it
-      # happened: the science-pad ULP drift). Runs BEFORE the mono install so a
-      # pure-Python red fails fast without waiting on apt. Gate on exit codes,
-      # never on test counts. Two cells self-skip with stated platform reasons
-      # (one Windows-only by construction, one defeated by root); Actions runners
-      # are non-root, so only the Windows-only cell skips here.
-      - name: Harness Python suites
-        run: |
-          cd harness
-          python3 -m unittest discover -s lib -q
-          python3 -m unittest discover -s missions/lib -q
-          python3 -m unittest discover -s provision -q
-
-      # The architecture map's own suite. Its real-tree cells are the placement
-      # contract (every production file matched by a rule in
-      # scripts/arch/modules.toml) and the knot / first-cut canaries; before
-      # 2026-11-01 nothing ran them, and 50 unplaced files plus six stale
-      # canaries sat on main unseen. Uses the full-history checkout above for
-      # the co-change cells. Gate on the exit code.
-      - name: Architecture map tests
-        run: python3 -m unittest discover -s scripts/arch -q
 
       # Ubuntu's apt-built .NET SDK ships no net472 testhost, so the suite
       # runs under mono + the xunit console runner via scripts/cloud-test.sh
@@ -222,6 +209,71 @@ jobs:
           path: ${{ runner.temp }}/metrics-row/row.json
           if-no-files-found: error
           retention-days: 14
+
+  # The harness half: stdlib-only Python, no KSP reference DLLs, no secrets.
+  # Always on GitHub's hosted runner, in parallel with the C# half.
+  harness:
+    name: tests (harness)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # FULL HISTORY, and one committed test cell depends on it.
+      # `SbrDwellCompatibilityTests` proves the recover mission's optional
+      # `preRecoverDwellSeconds` left `L3-career-science-recover`'s pinned
+      # timeline untouched by REPLAYING both machines - the committed one and
+      # the one `git show 96ac15dfb:harness/missions/lib/mlib.py` produces -
+      # over one scripted flight. `actions/checkout` defaults to depth 1, so
+      # that sha would not resolve and the class would SELF-SKIP on every CI
+      # run: the claim would read green while proving nothing. The
+      # architecture map's co-change cells read the same history.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The three harness Python suites (stdlib-only, no venv needed). These were
+      # NEVER run in CI before 2026-08-26 - Actions ran only cloud-test.sh, so a
+      # drift in the four cells that read OUTSIDE harness/ (the BATCH tally, the
+      # doc sync, the pointCount writer, the career-earned-pad splice) could sit
+      # on main indefinitely (todo: HARNESS-PYTHON-SUITES-NEVER-RUN-IN-CI, and it
+      # happened: the science-pad ULP drift). Its own job, parallel to the C#
+      # half, so a pure-Python red needs no mono or build. Gate on exit codes,
+      # never on test counts. Two cells self-skip with stated platform reasons
+      # (one Windows-only by construction, one defeated by root); Actions runners
+      # are non-root, so only the Windows-only cell skips here.
+      - name: Harness Python suites
+        run: |
+          cd harness
+          python3 -m unittest discover -s lib -q
+          python3 -m unittest discover -s missions/lib -q
+          python3 -m unittest discover -s provision -q
+
+      # The architecture map's own suite. Its real-tree cells are the placement
+      # contract (every production file matched by a rule in
+      # scripts/arch/modules.toml) and the knot / first-cut canaries; before
+      # 2026-11-01 nothing ran them, and 50 unplaced files plus six stale
+      # canaries sat on main unseen. Uses the full-history checkout above for
+      # the co-change cells. Gate on the exit code.
+      - name: Architecture map tests
+        run: python3 -m unittest discover -s scripts/arch -q
+
+  # The required check. `if: always()` is load-bearing: a job skipped because
+  # a needed job failed reports "skipped", and GitHub counts a skipped
+  # required check as passed, so the gate must run and fail instead.
+  gate:
+    name: tests
+    needs: [tests, harness]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed
+        env:
+          CSHARP_RESULT: ${{ needs.tests.result }}
+          HARNESS_RESULT: ${{ needs.harness.result }}
+        run: |
+          echo "tests (C#): $CSHARP_RESULT; tests (harness): $HARNESS_RESULT"
+          [ "$CSHARP_RESULT" = "success" ] && [ "$HARNESS_RESULT" = "success" ]
 
   # Appends main's row to metrics.jsonl on the `metrics` branch
   # (scripts/arch/metrics_append.py; it creates the branch as an orphan when
