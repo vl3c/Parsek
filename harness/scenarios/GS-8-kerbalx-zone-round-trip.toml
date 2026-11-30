@@ -320,7 +320,9 @@ count = { min = 10, max = 10 }
 #       ghost is on screen past its last track section (producer
 #       GhostPlaybackEngine.LogParentAnchoredPredictedTailDrawn, written after the frame's
 #       activation, only at a UT no section covers).
-#   exactly six "Stock FXMonger.Explode for ghost #<i> "Kerbal X Debris" at" lines after the
+#   exactly six "End explosion for ghost #<i> "Kerbal X Debris": parts=" lines after the
+#       rewind (re-pinned 2026-11-30: the P9 Y7 per-part blasts, b836da1e8, replaced the one
+#       "Stock FXMonger.Explode for ghost" line with this one; the claim is unchanged) -
 #       rewind: each booster explodes at its predicted impact. Line-bracketed like GS-9's
 #       census, so it is linear; five or seven red.
 #   forbidden: a booster's ghost ending on the endpoint coverage miss, the pre-fix ending.
@@ -352,7 +354,7 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X Probe reason=ghost-created[\\s\\S]*?phase=MeshSpawned rec=([0-9a-f]+) [^\\r\\n]*vessel=Kerbal X Probe reason=ghost-created(?![\\s\\S]*phase=MeshDestroyed rec=\\1 (?![^\\r\\n]*reason=engine teardown))(?![\\s\\S]*phase=MeshDestroyed rec=\\1 [\\s\\S]*flushandquit: Application\\.Quit)(?=[\\s\\S]*flushandquit: Application\\.Quit)",
              "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Debris",
              "\\[Anchor\\] parent-anchored predicted tail: recording=#[0-9]+ vessel=\"Kerbal X Probe\" recordingId=[0-9a-f]+ active=T ",
-             "Rewind-to-Launch initiated to UT[^\\n]*\\n(?:(?:(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at[^\\n]*\\n){6}(?:(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\n)*(?![^\\n]*(?:Stock FXMonger\\.Explode for ghost #[0-9]+ \"Kerbal X Debris\" at|Rewind-to-Launch initiated))[^\\n]*\\Z"]
+             "Rewind-to-Launch initiated to UT[^\\n]*\\n(?:(?:(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\n)*[^\\n]*End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=[^\\n]*\\n){6}(?:(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\n)*(?![^\\n]*(?:End explosion for ghost #[0-9]+ \"Kerbal X Debris\": parts=|Rewind-to-Launch initiated))[^\\n]*\\Z"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]",
              "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Debris reason=parent-anchored debris outside relative coverage at endpoint",
              "phase=AfterUpdate [^\\r\\n]*reason=large-delta [^\\r\\n]* dM=[0-9]{3,}\\.[0-9]+ expectedDM=[0-9]\\.[0-9]+ "]

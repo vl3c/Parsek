@@ -12,10 +12,10 @@ id = "FW-20-far-watch-ingame-category"
 # HOST AND GEOMETRY: FW-8 / FW-9's prefix on `refly-a-recorded` without the near watch: the
 # Jumping Flea (pid 2905720181) PRELAUNCH on the pad, the Kerbal X ascent ghost of loop
 # tree 47cea2fe7d9e4e9eb6a729a7e280cc41 relaunched, then warped to relaunchUt+280. From the
-# recording's points the ascent ghost is 290 km from the pad at about relaunchUt+211 and
+# recording's points the ascent ghost is 200 km from the pad at about relaunchUt+169 (290 km at about +211) and
 # about 1200 km at +1000, exoatmospheric (above 120 km) from about +210, and its span ends
 # near +1045; the batch runs from about +280 to well under +900, so a follow watch keeps a
-# ghost past the 250 km hand-back distance for the whole batch.
+# ghost past the 150 km hand-back distance for the whole batch.
 #
 # WHAT THE BATCH PROVES (10 declarations, FLIGHT, all batch-allowed):
 #   hold watches (any live ghost): DroneTakesFocusAndGivesItBack, DroneHoldStaysOn,
@@ -41,7 +41,7 @@ id = "FW-20-far-watch-ingame-category"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "The FarWatch in-game category on WL-1's host refly-a-recorded with the Kerbal X ascent ghost past 300 km: drone focus and hand-back, the hold, no presence, the save strip, the camera net and retire, warp and navball while following, and the contract fences. LIVE-PROVEN 2026-11-28 (2026-11-28_1742)."
+description = "The FarWatch in-game category on WL-1's host refly-a-recorded with the Kerbal X ascent ghost past 200 km: drone focus and hand-back, the hold, no presence, the save strip, the camera net and retire, warp and navball while following, and the contract fences. LIVE-PROVEN 2026-11-28 (2026-11-28_1742)."
 instanceProfile = "stock-minimal"
 tags = ["FW-20", "far-watch", "ingame-batch", "loop-playback", "kerbin", "flown"]
 

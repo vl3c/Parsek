@@ -370,25 +370,25 @@ namespace Parsek.Tests
     public class FarWatchDecisionsTests
     {
         [Fact]
-        public void Takeover_At290Km_AnyBodyWhileIdle()
+        public void Takeover_At190Km_AnyBodyWhileIdle()
         {
-            Assert.True(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 290000.0));
-            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 289999.0));
+            Assert.True(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 190000.0));
+            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 189999.0));
             Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Following, 400000.0));
             Assert.False(FarWatchDecisions.ShouldTakeOver(false, FarWatchState.Idle, 400000.0));
             Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, double.NaN));
         }
 
         [Fact]
-        public void HandBack_Under250Km_NeverForAnotherBody()
+        public void HandBack_Under150Km_NeverForAnotherBody()
         {
-            Assert.True(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 249999.0));
-            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 250000.0));
+            Assert.True(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 149999.0));
+            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 150000.0));
             Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, false, 1000.0));
             Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Spawning, true, 1000.0));
             // The 40 km slack between takeover and hand-back: no flip-flop inside it.
-            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 270000.0));
-            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 270000.0));
+            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 170000.0));
+            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 170000.0));
         }
 
         [Fact]
@@ -516,11 +516,11 @@ namespace Parsek.Tests
                 FarWatchDecisions.ForcedReturnMessage(FarWatchReturnCause.ManeuverNode, "Ship"));
             Assert.Equal("Back to your ship: an alarm for it is coming up",
                 FarWatchDecisions.ForcedReturnMessage(FarWatchReturnCause.Alarm, null));
-            Assert.Equal("Watch ended at 300 km: Not in atmosphere",
+            Assert.Equal("Watch ended at 200 km: Not in atmosphere",
                 FarWatchDecisions.SnapBackMessage("Not in atmosphere"));
             // No reason (a refusal with no player-facing sentence): the event alone, never the
             // ship-orbit sentence.
-            Assert.Equal("Watch ended at 300 km", FarWatchDecisions.SnapBackMessage(null));
+            Assert.Equal("Watch ended at 200 km", FarWatchDecisions.SnapBackMessage(null));
         }
 
         [Fact]

@@ -235,7 +235,7 @@ namespace Parsek
             if (parentUI.InFlightMode)
             {
                 GUILayout.Label(new GUIContent("Watch",
-                    "Follow a ghost with the camera. Only available in flight, for ghosts on the same body and within 300 km."),
+                    "Follow a ghost with the camera. Only available in flight, for ghosts on the same body and within 200 km."),
                     colHdr, GUILayout.Width(ColW_Watch), GUILayout.Height(ColHeaderHeight));
                 if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrWatch");
             }

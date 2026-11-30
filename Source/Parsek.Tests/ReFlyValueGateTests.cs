@@ -308,7 +308,7 @@ namespace Parsek.Tests
                 "KerbalExperience", "StrategyScienceDebit", "StrategyScienceCredit",
                 "KerbalRecovered", "VesselRecovered", "VesselTerminated", "RouteHeld", "ResourceScanUnlocked",
                 "ScienceLabEarning", "StockPoolAdjustment", "ContractParameterComplete",
-                "KerbalDismissal",
+                "KerbalDismissal", "MilestoneKindAchieved",
             };
             foreach (string s in sealingTypes) t[s] = false;
             t["KerbalAssignment/Aboard"] = true;

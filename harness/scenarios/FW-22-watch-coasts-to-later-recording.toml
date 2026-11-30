@@ -34,12 +34,12 @@ id = "FW-22-watch-coasts-to-later-recording"
 #   reloads that save, so A's end happens once per act.
 #
 # ACT 1, NEAR WATCH. Reloaded with the probe focused: A's ghost plays 16 m from the probe,
-# inside the 300 km watch entry cutoff, so EnterWatchMode on T1 watches A. A 50x leg to UT
+# inside the 200 km watch entry cutoff, so EnterWatchMode on T1 watches A. A 50x leg to UT
 # 1215 crosses A's end (470) and B's start (1200).
 # ACT 2, FAR WATCH. Reloaded with the first pad `Kerbal X Debris` focused (pid 1365670035,
 # LANDED; `DECLUTTER_KSC = false` keeps it, SPW-4's first flight). Read from the save's orbit
 # nodes, A's ghost is about 45 deg east of KSC at UT 421 and moving away, so 500 to about
-# 1100 km from the pad over the act, past the 300 km near cutoff and the 250 km far
+# 1100 km from the pad over the act, past the 200 km near cutoff and the 150 km far
 # hand-back: a direct far start by id (`FarWatch op=start rec=`, FW-15's road), the same leg,
 # then `op=stop` before B's end (1230), where B's end spawn would end the far watch by a
 # switch (FW-16's road).

@@ -15,7 +15,7 @@ id = "FW-13-far-watch-w-cycle"
 # looped (one cycle per Kerbin day: the faithful launch period quantizes the cadence, so
 # there is no overlap), the near watch on the ascent ghost from relaunchUt+5, the member
 # hop from the core stage 32ca5546 to the pod tip 8da7c2c2 at mission UT 191.04
-# (relaunchUt+158), and the far watch taken over from the near watch at 290 km (MEASURED
+# (relaunchUt+158), and the far watch taken over from the near watch at 190 km since V's 2026-11-30 200 km near range (290 km before; MEASURED
 # 2026-11-28 by FW-8 / FW-9: UT 21793.15, relaunchUt+212). The probe
 # rec_d4b696b61b544c1e8013073c611c8477 separated from the pod at mission UT 190.4 and
 # flies beside it (window [190.4, 1060.7]); it is the one other non-debris ghost near the
@@ -24,7 +24,7 @@ id = "FW-13-far-watch-w-cycle"
 #
 # WHAT IT PROVES (13 #16): `FarWatch op=cycle` runs the W key's own body
 # (`WatchModeController.CycleToNextWatchable`, the key's eligibility: not debris, a live
-# ghost, the active vessel's body, within 300 km of the active vessel, which is the drone)
+# ghost, the active vessel's body, within 200 km of the active vessel, which is the drone)
 # during a far watch:
 #   1. `WatchCycle: advancing from #a "Kerbal X With Probe" to #b`, then the far watch
 #      re-keys on its next tick: `follow re-keyed to the watched recording from=#a
@@ -57,7 +57,7 @@ id = "FW-13-far-watch-w-cycle"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch W cycle on FW-9's host refly-a-recorded: after the 290 km takeover of the Kerbal X pod tip, the W key's body cycles to the separated probe beside it and the drone re-keys onto it, a second W wraps back to the pod, the drone stays within 10 km of the ghost it follows, and the stop hands back. LIVE-PROVEN 2026-11-28 (2026-11-28_1859)."
+description = "Far watch W cycle on FW-9's host refly-a-recorded: after the 190 km takeover of the Kerbal X pod tip, the W key's body cycles to the separated probe beside it and the drone re-keys onto it, a second W wraps back to the pod, the drone stays within 10 km of the ghost it follows, and the stop hands back. LIVE-PROVEN 2026-11-28 (2026-11-28_1859)."
 instanceProfile = "stock-minimal"
 tags = ["FW-13", "far-watch", "loop-playback", "watch-mode", "kerbin", "flown"]
 
@@ -78,9 +78,10 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+180}", maxRate = "10" }, expect = "OK", budget = 300 },
-  # 1x across the 290 km crossing: the takeover happens inside this leg (measured
-  # 2026-11-28 by FW-8 / FW-9 at UT 21793.15, about relaunchUt+212).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing: the takeover happens inside this leg (computed from
+  # the recordings' points at mission UT 197.7, about relaunchUt+165; the 190 km takeover
+  # before V's 2026-11-30 200 km near range was measured at relaunchUt+212).
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # W: to the probe beside the pod.

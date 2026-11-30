@@ -69,6 +69,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 "MilestoneId", "MilestoneFundsAwarded", "MilestoneRepAwarded", "MilestoneScienceAwarded",
                 "MilestoneRecordThresholds", "MilestoneRecordBand",
                 "MilestoneCompletedAs", "MilestoneVesselName", "MilestoneVesselFlag", "MilestoneCrew",
+                "MilestoneMannedUT", "MilestoneUnmannedUT",
             },
             [GameActionType.ContractAccept] = new[]
             {
@@ -93,6 +94,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.KerbalRecovered] = Kerbal,
             [GameActionType.VesselRecovered] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
             [GameActionType.VesselTerminated] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
+            [GameActionType.MilestoneKindAchieved] = new[] { "MilestoneId", "MilestoneKind" },
             [GameActionType.ResourceScanUnlocked] = new[] { "ScanBodyName", "ScanBiomeName" },
             [GameActionType.ScienceLabEarning] = new[] { "ScienceAwarded", "Method", "ScanBodyName" },
             [GameActionType.StockPoolAdjustment] = new[] { "AdjustmentPool", "AdjustmentAmount", "AdjustmentCarriedFrom" },

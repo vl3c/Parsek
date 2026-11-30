@@ -63,7 +63,7 @@ namespace Parsek
         ReturnPoint,
         /// <summary>A re-check found the ship no longer safe on rails (8.4).</summary>
         ShipUnsafe,
-        /// <summary>The watched ghost came within 250 km of the ship (8.4 hysteresis).</summary>
+        /// <summary>The watched ghost came within 150 km of the ship (8.4 hysteresis).</summary>
         GhostNearShip,
         /// <summary>W / Watch on a ghost near the ship: hand back, then near watch (8.4).</summary>
         WatchNearGhost,
