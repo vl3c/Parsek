@@ -280,6 +280,37 @@ namespace Parsek.Tests
                 true, true, false, true, false, null, out _));
         }
 
+        // ---- pure: a restore at a later Fly does not resume the old recording across the gap ----
+
+        [Theory]
+        // endUT, liveUT, expected
+        [InlineData(469.87, 469.91, false)]     // the in-flight commit's own resume
+        [InlineData(469.87, 479.80, false)]     // inside the tolerance
+        [InlineData(469.87, 479.90, true)]
+        [InlineData(469.87, 1190.2, true)]      // FW-24's Tracking Station Fly after the gap
+        [InlineData(double.NaN, 1190.2, false)]
+        [InlineData(469.87, double.NaN, false)]
+        [InlineData(469.87, double.PositiveInfinity, false)]
+        public void IsResumeAcrossRecordingGap_TruthTable(double endUT, double liveUT, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlight.IsResumeAcrossRecordingGap(endUT, liveUT, out double gap));
+            if (expected)
+                Assert.Equal(liveUT - endUT, gap, 6);
+        }
+
+        [Theory]
+        // priorEndUT, bufferedStartUT, expected
+        [InlineData(469.87, 1190.2, true)]      // a restore resumed the parent at the switch
+        [InlineData(469.87, 470.0, false)]      // the recorder sampled the parent since its end
+        [InlineData(1190.0, 1190.2, false)]     // flushed into the parent, contiguous
+        [InlineData(469.87, double.NaN, false)] // nothing buffered
+        [InlineData(double.NaN, 1190.2, false)]
+        public void ShouldDropPriorRecorderAcrossGap_TruthTable(double priorEndUT, double bufferedStartUT, bool expected)
+        {
+            Assert.Equal(expected,
+                ParsekFlightSwitchContinuation.ShouldDropPriorRecorderAcrossGap(priorEndUT, bufferedStartUT));
+        }
+
         // ---- fixtures ----
 
         private static void BuildSwitchTree(out Recording first, out Recording later,

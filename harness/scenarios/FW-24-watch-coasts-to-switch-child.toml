@@ -24,10 +24,14 @@ id = "FW-24-watch-coasts-to-switch-child"
 #            A's spawn pid with Kerbal X's pid; its in-place resume is stopped and dropped.
 #   470-1190 the gap: nothing records (50x).
 #   1190     SaveGame `fw24-gap`, reload it in the Tracking Station and press its Fly button
-#            on Kerbal X through the stock control (FLY-1's verb). The consume takes the
-#            committed-tree clone route and opens a switch segment B under A, the vessel's
-#            one end (`route=committed-spawned-clone ... parentRecId=A segmentRecId=B`): B is
-#            A's VesselSwitchContinuation child in tree T, the Steam shape.
+#            on Kerbal X through the stock control (FLY-1's verb). At the FLIGHT load the
+#            committed-tree restore takes T back for Kerbal X; A ended 720 s before the clock,
+#            so the restore continues in a new switch segment B under A instead of resuming A
+#            across the gap (`... ended 720.3s before the clock ...; continuing in a new
+#            segment`, `[SwitchSegment] created ... parentRecId=A segmentRecId=B`, `Resumed
+#            spawn continues in a new segment: rec=A segment=B`); the Fly's intent then clears
+#            as `duplicate-intent-same-target` (read on `2026-11-30_2157`). B is A's
+#            VesselSwitchContinuation child in tree T after a gap, the Steam shape.
 #   1190-1220 B recorded at 1x and committed; B's commit marks A's terminal spawn superseded
 #            by B (`reason=spawned-pid-match`).
 #   Rewind-to-Launch on T, SaveGame `fw24-rewound` (FW-22's road); both acts reload it.
@@ -45,6 +49,20 @@ id = "FW-24-watch-coasts-to-switch-child"
 # hand-over; in act 2 the far start, the re-key from A to B and the SeamStop hand-back.
 # Everywhere: no `No continuation coast` for a watched Kerbal X, no CommNet `terminal spawn
 # not owned by a continuation` for A, no release or fallback line, no Kerbal X spawn.
+#
+# FIRST FLIGHT `2026-11-30_2137` PARSEK-FAIL (a real defect, fixed with this lane, todo
+# COMMITTED-RESTORE-RESUMES-ACROSS-GAP): the restore resumed A IN PLACE at the Fly, so A's next
+# sample was at 1190.2 and playback interpolated A straight across the 720 s gap (the near watch
+# drifted 190 km from the probe and escalated to a far watch, `reason=GhostNearShip` at 1099.7);
+# A's end moved to 1190.6, B started there, no coast. The defence-in-depth hold placement read
+# `Watched hold ghost placed: ... mode=end-orbit body=Kerbin alt=102361m` at that end.
+#
+# SECOND FLIGHT `2026-11-30_2157` (the restore fix in): the coast and the hand-over green in
+# both acts (`Coasting ghost on its end orbit ... alt=102752m` to `106157m`, the far follow
+# re-keyed from A to B), red only on this spec: the route line it keyed B's id on is not logged
+# when the restore makes the segment (now the `[SwitchSegment] created` line), and A is
+# point-only, so its map vessel is a state-vector one that logs no `Map presence retained
+# through the continuation gap` (FW-22's note; that gate is dropped).
 #
 # PRE-REGISTERED READINGS the first flight confirms:
 #   - the TS Fly lands at about UT 1190 and the consume's route line names A as the parent;
@@ -163,22 +181,22 @@ required = [
   # ---- the shape ----
   "MISSIONMARK label=fw24-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-count-1-end ",
   "switchclick fly pressed site=ts targetPid=3620499050 ",
-  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?route=committed-spawned-clone [^\\r\\n]*parentRecId=\\1 segmentRecId=[0-9a-f-]+ ",
-  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?route=committed-spawned-clone [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?terminal spawn for recording '\\1' vessel='Kerbal X' superseded by continuation '\\2' vesselPid=3620499050 reason=spawned-pid-match",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=[0-9a-f-]+ ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?terminal spawn for recording '\\1' vessel='Kerbal X' superseded by continuation '\\2' vesselPid=3620499050 reason=spawned-pid-match",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?TryRestoreCommittedTreeForSpawnedActiveVessel: rec=\\1 pid=3620499050 ended [0-9]{3}\\.[0-9]s before the clock [^\\r\\n]*continuing in a new segment, not across the gap.*?Resumed spawn continues in a new segment: rec=\\1 segment=[0-9a-f-]+ ",
   "MISSIONMARK label=fw24-b-count-2-",
   "MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-([0-9a-f]{32})-[\\s\\S]*invokerewindtolaunch complete rec=\\1 tree=\\2 adjustedUT=",
   # ---- act 1: near watch ----
   "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
   "MISSIONMARK label=fw24-near-reloaded-count-2-",
   "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-.*?MISSIONMARK label=fw24-near-start .*?IsContinuationOwnershipLeaf: recording \\1 vessel=3620499050 is its vessel's leaf for the continuation: switch-continuation branch point .*?MISSIONMARK label=fw24-near-done ",
-  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?route=committed-spawned-clone [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-near-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Coasting ghost on its end orbit: #[0-9]+ id=\\1 ut=[0-9.]+ body=Kerbin alt=[0-9]{5,6}m .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-near-done ",
-  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?route=committed-spawned-clone [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-near-start .*?Map presence retained through the continuation gap: rec=\\1 [^\\r\\n]*takeover=\\2.*?MISSIONMARK label=fw24-near-done ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-near-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Coasting ghost on its end orbit: #[0-9]+ id=\\1 ut=[0-9.]+ body=Kerbin alt=[0-9]{5,6}m .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-near-done ",
   # ---- act 2: far watch ----
   "loadgame focus pid=1365670035 idx=[0-9]+ name='Kerbal X Debris' ",
   "farwatch start index=[0-9]+ mode=follow via=seam tree=",
   "farwatch start complete ",
-  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?route=committed-spawned-clone [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-far-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Coasting ghost on its end orbit: #[0-9]+ id=\\1 ut=[0-9.]+ body=Kerbin alt=[0-9]{5,6}m .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-far-done ",
-  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?route=committed-spawned-clone [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-far-start .*?\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-far-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Coasting ghost on its end orbit: #[0-9]+ id=\\1 ut=[0-9.]+ body=Kerbin alt=[0-9]{5,6}m .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-far-done ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-far-start .*?\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
   "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
   "farwatch status state=Idle ",
@@ -216,6 +234,8 @@ forbidden = [
   "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver)[\\s\\S])*?(?:Exiting watch mode for recording|FarWatch transition from=Following to=HandoverBack)",
   # A's end spawn is superseded, and B's end (1220) is never reached in the acts.
   "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
+  # The restore never resumes A across the gap, nor flushes a recorder into it there.
+  "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f]{32} ",
   "drone follow target jumped",
   "follow watch lost its watch-mode target",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
