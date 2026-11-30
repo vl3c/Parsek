@@ -125,6 +125,8 @@ Not released yet.
   ladders opened only once the recorded part had finished. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
   going back to its part. (SCIENCE-DATA-MOVES)
+- **Dev: a ghost map vessel that fails to tear down logs why** (the error type and where), not a
+  blank message. (GHOST-DIE-WARN-HIDES-EXCEPTION-TYPE)
 
 ### Added
 

@@ -1551,7 +1551,7 @@ namespace Parsek
                             ParsekLog.Warn(Tag,
                                 string.Format(ic,
                                     "Between-run ghost vessel removal: Die() threw for untracked pid={0}: {1}",
-                                    toKill[i].persistentId, ex.Message));
+                                    toKill[i].persistentId, ParsekLog.DescribeException(ex)));
                         }
                     }
                 }
