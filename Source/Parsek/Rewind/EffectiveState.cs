@@ -923,6 +923,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <see cref="ComputeTimelineInactiveRecordingIds"/> over the loaded scenario's
+        /// supersede and rewind-retirement rows (none when no scenario is loaded).
+        /// </summary>
+        internal static Dictionary<string, TimelineInactiveReason> ComputeLiveTimelineInactiveRecordingIds(
+            IReadOnlyList<Recording> recordings)
+        {
+            var scenario = ParsekScenario.Instance;
+            bool hasScenario = !object.ReferenceEquals(null, scenario);
+            return ComputeTimelineInactiveRecordingIds(
+                recordings,
+                hasScenario ? scenario.RecordingSupersedes : null,
+                hasScenario ? scenario.RecordingRewindRetirements : null);
+        }
+
+        /// <summary>
         /// Cascade overload: true when <paramref name="rec"/> is directly
         /// retired OR is a parent-anchored descendant of a retired recording.
         /// Use at every visibility site that has access to the recordings
