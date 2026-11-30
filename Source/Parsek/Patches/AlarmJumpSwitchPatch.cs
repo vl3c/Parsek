@@ -24,6 +24,10 @@ namespace Parsek.Patches
     /// (<see cref="MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch"/>: the pre-switch
     /// Merge / Discard dialog and the intent arm), because stock switches with the same
     /// <c>SetActiveVessel</c>;
+    /// outside FLIGHT a vessel a committed future flight holds is not flown
+    /// (<see cref="ClaimedVesselDisposalGate"/>, the Fly gate of the Tracking Station and the
+    /// KSC marker, owner ruling 2026-11-30; in FLIGHT the flight load already ghosted it, so
+    /// stock shows no Jump for it);
     /// outside FLIGHT the ghosts are stripped from the live list before stock's
     /// <c>IndexOf</c> + save (the saved file never holds them, so a ghost ahead of the target
     /// would land the player in the wrong vessel) and the scene's Fly intent is armed, as the
@@ -47,13 +51,18 @@ namespace Parsek.Patches
             LeaveToStock,
             RefuseGhost,
             RefuseReFly,
+            /// <summary>Outside FLIGHT, the vessel is held by a committed future flight
+            /// (todo FLY-GATE-CLAIMED-VESSEL): the Jump is the same save-and-index Fly as the
+            /// Tracking Station's, which is greyed for it.</summary>
+            RefuseClaimed,
         }
 
         /// <summary>Pure: what a Jump to the alarm's vessel may do.</summary>
-        internal static JumpDecision Decide(bool targetIsGhost, bool reFlyRefused)
+        internal static JumpDecision Decide(bool targetIsGhost, bool reFlyRefused, bool claimedHeld = false)
         {
             if (targetIsGhost) return JumpDecision.RefuseGhost;
             if (reFlyRefused) return JumpDecision.RefuseReFly;
+            if (claimedHeld) return JumpDecision.RefuseClaimed;
             return JumpDecision.LeaveToStock;
         }
 
@@ -95,13 +104,35 @@ namespace Parsek.Patches
             }
         }
 
-        /// <summary>The live decision for <paramref name="targetPid"/>.</summary>
-        internal static JumpDecision DecideLive(uint targetPid, bool log)
+        /// <summary>
+        /// The live decision for <paramref name="targetPid"/>. Outside FLIGHT
+        /// (<paramref name="inFlight"/> false) a <paramref name="target"/> a committed future
+        /// flight holds is refused by the Fly gate's own predicate
+        /// (<see cref="ClaimedVesselDisposalGate.IsHeldLive"/>); <paramref name="claiming"/> is
+        /// its chain.
+        /// </summary>
+        internal static JumpDecision DecideLive(uint targetPid, Vessel target, bool inFlight, bool log,
+            out GhostChain claiming)
         {
+            bool live = target != null;
+            return DecideLive(targetPid, live, live ? ClaimedVesselDisposalGate.LiveGuidOf(target) : null,
+                inFlight, log, out claiming);
+        }
+
+        /// <summary>
+        /// <see cref="DecideLive(uint, Vessel, bool, bool, out GhostChain)"/> over the target's
+        /// launch guid; <paramref name="targetIsLive"/> false skips the claimed-vessel check.
+        /// </summary>
+        internal static JumpDecision DecideLive(uint targetPid, bool targetIsLive, string targetGuid,
+            bool inFlight, bool log, out GhostChain claiming)
+        {
+            claiming = null;
             bool ghost = GhostMapPresence.IsGhostOrDroneVessel(targetPid);
             bool refused = !ghost
                 && ReFlySwitchGate.IsRefused(targetPid, ReFlySwitchGate.PathAlarmJump, log);
-            return Decide(ghost, refused);
+            bool held = !ghost && !refused && !inFlight && targetIsLive
+                && ClaimedVesselDisposalGate.IsHeldLive(targetPid, targetGuid, "Alarm Jump", out claiming);
+            return Decide(ghost, refused, held);
         }
 
         static bool Prefix(AlarmClockMessageDialog __instance, out Guid __state)
@@ -117,7 +148,7 @@ namespace Parsek.Patches
             uint pid = target.persistentId;
             bool inFlight = HighLogic.LoadedSceneIsFlight;
             // In FLIGHT the shared Switch-To gates run the Re-Fly refusal (and log it) below.
-            JumpDecision decision = DecideLive(pid, log: !inFlight);
+            JumpDecision decision = DecideLive(pid, target, inFlight, !inFlight, out GhostChain claiming);
             if (decision == JumpDecision.RefuseGhost)
             {
                 ParsekLog.Info(Tag,
@@ -127,6 +158,12 @@ namespace Parsek.Patches
             }
             if (!inFlight && decision == JumpDecision.RefuseReFly)
                 return false;
+            if (decision == JumpDecision.RefuseClaimed)
+            {
+                ClaimedVesselDisposalGate.LogBlocked("Alarm Jump (" + HighLogic.LoadedScene + ")",
+                    pid, target.vesselName, claiming);
+                return false;
+            }
 
             if (inFlight)
             {
@@ -197,7 +234,8 @@ namespace Parsek.Patches
             AlarmTypeBase alarm = AlarmJumpSwitchPatch.ReadAlarm(__result);
             if (alarm == null || alarm.vesselId == 0u) return;
 
-            var decision = AlarmJumpSwitchPatch.DecideLive(alarm.vesselId, log: false);
+            var decision = AlarmJumpSwitchPatch.DecideLive(alarm.vesselId, alarm.Vessel,
+                HighLogic.LoadedSceneIsFlight, false, out _);
             if (decision == AlarmJumpSwitchPatch.JumpDecision.LeaveToStock) return;
 
             try

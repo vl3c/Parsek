@@ -30,6 +30,15 @@ namespace Parsek.Patches
     /// Center dialog keeps its proceed label and greys that button through stock's own
     /// <c>DialogGUIBase.OptionInteractableCondition</c>; its click-blocks are the
     /// <c>ClearSite</c> and <c>launchChecks</c> prefixes, which read the same predicate.</para>
+    ///
+    /// <para>The Space Center dialogs also offer "go to" the obstructing vessel
+    /// (<c>LaunchSiteFacility.ResumeFlightOnSite</c>: save, then
+    /// <c>FlightDriver.StartAndFocusVessel("persistent", obstructingVesselIndex)</c>), the
+    /// launch-site picker's (<c>shipSelected</c>) and the one the pad or runway building raises
+    /// when clicked while obstructed (<c>OnClicked</c>). That is the same save-and-index Fly as
+    /// the Tracking Station's, so for a held vessel it is greyed the same way and refused by
+    /// the <c>ResumeFlightOnSite</c> prefix (todo FLY-GATE-CLAIMED-VESSEL, owner ruling
+    /// 2026-11-30).</para>
     /// </summary>
     internal static class ClaimedVesselLaunchSite
     {
@@ -135,6 +144,103 @@ namespace Parsek.Patches
                     "Launch-site obstructions read failed: " + ex.GetType().Name + ": " + ex.Message);
             }
             return ClaimedVesselDisposalGate.FindHeldLive(obstructing, site);
+        }
+
+        /// <summary>The stock method behind the Space Center dialogs' "go to" button.</summary>
+        internal const string ResumeMethodName = "ResumeFlightOnSite";
+
+        /// <summary>Pure: is <paramref name="callback"/> the "go to" button's own callback?</summary>
+        internal static bool IsResumeCallback(Delegate callback)
+        {
+            return callback != null && callback.Method != null
+                && string.Equals(callback.Method.Name, ResumeMethodName, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: the held vessel the "go to" button would fly, or null. With the target's pid
+        /// unknown (<paramref name="targetPid"/> null: the index could not be resolved) any
+        /// held vessel at the site counts, so a failed read never lets a held vessel fly.
+        /// </summary>
+        internal static ClaimedVesselDisposalGate.HeldVessel? HeldResumeTarget(
+            IList<ClaimedVesselDisposalGate.HeldVessel> held, uint? targetPid)
+        {
+            if (held == null || held.Count == 0) return null;
+            if (!targetPid.HasValue) return held[0];
+            for (int i = 0; i < held.Count; i++)
+                if (held[i].Pid == targetPid.Value) return held[i];
+            return null;
+        }
+
+        /// <summary>
+        /// Live: the pid of the vessel stock's "go to" flies, the test's
+        /// <c>obstructingVesselIndex</c> into the flight state it scanned (its own game, else
+        /// the current one); null when it cannot be read.
+        /// </summary>
+        internal static uint? ResolveResumeTargetPid(LaunchSiteClear test)
+        {
+            if (test == null) return null;
+            try
+            {
+                Game game = Traverse.Create(test).Field("st").GetValue<Game>() ?? HighLogic.CurrentGame;
+                List<ProtoVessel> vessels = game?.flightState?.protoVessels;
+                int idx = test.GetObstructingVesselIndex();
+                if (vessels == null || idx < 0 || idx >= vessels.Count || vessels[idx] == null) return null;
+                return vessels[idx].persistentId;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(ClaimedVesselDisposalGate.Tag, "site-resume-target-read-failed",
+                    "Launch-site go-to target read failed: " + ex.GetType().Name + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Greys the open Space Center launch-site dialog's "go to" button (the one whose
+        /// callback is <see cref="ResumeMethodName"/>) through stock's interactable condition.
+        /// Returns how many buttons it greyed.
+        /// </summary>
+        internal static int GreyFacilityResumeButton()
+        {
+            List<PopupDialog> popups = Traverse.Create(typeof(PopupDialog))
+                .Field("instantiatedPopUps").GetValue<List<PopupDialog>>();
+            if (popups == null) return 0;
+            int greyed = 0;
+            for (int i = 0; i < popups.Count; i++)
+            {
+                PopupDialog popup = popups[i];
+                if (popup == null || popup.dialogToDisplay == null) continue;
+                if (popup.dialogToDisplay.name != FacilityDialogName) continue;
+                DialogGUIBase[] options = popup.dialogToDisplay.Options;
+                if (options == null) continue;
+                for (int j = 0; j < options.Length; j++)
+                {
+                    var button = options[j] as DialogGUIButton;
+                    if (button == null || !IsResumeCallback(button.onOptionSelected)) continue;
+                    // The dialog is modal and the hold cannot lift while it is open.
+                    button.OptionInteractableCondition = () => false;
+                    greyed++;
+                }
+            }
+            return greyed;
+        }
+
+        /// <summary>
+        /// After a Space Center dialog opened: greys its "go to" button when the vessel it
+        /// flies is held. <paramref name="site"/> names the dialog for the log.
+        /// </summary>
+        internal static void GreyResumeIfHeld(LaunchSiteClear test, string site)
+        {
+            if (!TryGetHeld(test, out List<ClaimedVesselDisposalGate.HeldVessel> held)) return;
+            ClaimedVesselDisposalGate.HeldVessel? target = HeldResumeTarget(held, ResolveResumeTargetPid(test));
+            if (!target.HasValue) return;
+            int greyed = GreyFacilityResumeButton();
+            if (greyed > 0)
+                ClaimedVesselDisposalGate.LogBlocked(site + " go-to Fly (greyed)",
+                    target.Value.Pid, target.Value.Name, target.Value.Claiming);
+            else
+                ParsekLog.Warn(ClaimedVesselDisposalGate.Tag,
+                    site + " dialog: go-to button not found to grey; the ResumeFlightOnSite block still refuses it");
         }
 
         /// <summary>One Info line per held vessel (bounded by the vessels at one site).</summary>
@@ -256,6 +362,7 @@ namespace Parsek.Patches
                     ParsekLog.Warn(ClaimedVesselDisposalGate.Tag,
                         "Space Center launch-site dialog: proceed button not found to grey; the ClearSite"
                         + " and launchChecks blocks still refuse it");
+                ClaimedVesselLaunchSite.GreyResumeIfHeld(test, "Space Center launch-site");
             }
             catch (Exception ex)
             {
@@ -317,6 +424,60 @@ namespace Parsek.Patches
             if (held.Count == 0) return true;
             ClaimedVesselLaunchSite.LogHeld("Space Center launch over a claimed vessel (cancelled)", held);
             AwaitingRef(__instance) = false;
+            AccessTools.Method(typeof(LaunchSiteFacility), "Cancel")?.Invoke(__instance, null);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The pad / runway building clicked while obstructed: stock raises the launch-site
+    /// dialog with "go to" and Cancel only; grey "go to" for a held vessel.
+    /// </summary>
+    [HarmonyPatch(typeof(LaunchSiteFacility), "OnClicked")]
+    internal static class ClaimedVesselLaunchSiteClickedDialogPatch
+    {
+        private static readonly AccessTools.FieldRef<LaunchSiteFacility, LaunchSiteClear> TestRef =
+            AccessTools.FieldRefAccess<LaunchSiteFacility, LaunchSiteClear>("launchSiteClearTest");
+
+        static void Postfix(LaunchSiteFacility __instance)
+        {
+            if (ParsekGameModeGate.CheckInert("ClaimedVesselLaunchSiteClickedDialogPatch.Postfix")) return;
+            if (__instance == null) return;
+            try
+            {
+                ClaimedVesselLaunchSite.GreyResumeIfHeld(TestRef(__instance), "Space Center launch-site building");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(ClaimedVesselDisposalGate.Tag, "facility-clicked-grey-failed",
+                    "Space Center launch-site go-to grey failed: " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The "go to" click-block (todo FLY-GATE-CLAIMED-VESSEL): stock's
+    /// <c>ResumeFlightOnSite</c> saves and flies the obstructing vessel; refused, and the
+    /// facility cancelled as stock's own first step does, while that vessel is held.
+    /// </summary>
+    [HarmonyPatch(typeof(LaunchSiteFacility), ClaimedVesselLaunchSite.ResumeMethodName)]
+    internal static class ClaimedVesselLaunchSiteResumePatch
+    {
+        private static readonly AccessTools.FieldRef<LaunchSiteFacility, LaunchSiteClear> TestRef =
+            AccessTools.FieldRefAccess<LaunchSiteFacility, LaunchSiteClear>("launchSiteClearTest");
+
+        static bool Prefix(LaunchSiteFacility __instance)
+        {
+            if (ParsekGameModeGate.CheckInert("ClaimedVesselLaunchSiteResumePatch.Prefix")) return true;
+            if (__instance == null) return true;
+            LaunchSiteClear test = TestRef(__instance);
+            List<ClaimedVesselDisposalGate.HeldVessel> held =
+                ClaimedVesselLaunchSite.FindHeldAt(test, ClaimedVesselLaunchSite.ResumeMethodName);
+            ClaimedVesselDisposalGate.HeldVessel? target = ClaimedVesselLaunchSite.HeldResumeTarget(
+                held, ClaimedVesselLaunchSite.ResolveResumeTargetPid(test));
+            if (!target.HasValue) return true;
+            ClaimedVesselDisposalGate.LogBlocked("Space Center launch-site go-to Fly",
+                target.Value.Pid, target.Value.Name, target.Value.Claiming);
             AccessTools.Method(typeof(LaunchSiteFacility), "Cancel")?.Invoke(__instance, null);
             return false;
         }

@@ -4996,7 +4996,8 @@ ALARMJUMP_ERROR_REASONS: Tuple[str, ...] = (
     "alarmjump-add-failed", "alarmjump-trigger-failed", "alarmjump-no-dialog",
     "alarmjump-jump-threw",
 )
-ALARMJUMP_DECISIONS: Tuple[str, ...] = ("leave-to-stock", "refuse-ghost", "refuse-refly", "inert")
+ALARMJUMP_DECISIONS: Tuple[str, ...] = ("leave-to-stock", "refuse-ghost", "refuse-refly",
+                                       "refuse-claimed", "inert")
 
 
 def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
