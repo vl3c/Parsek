@@ -11660,11 +11660,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "split, b23's Kerbin -> Mun machine, a Re-Fly of the probe slot and a merge, "
             "gated on the per-body boundary-instant residual line). No human call owed",
         "LH-1-reaim-first-launch-on-pad.toml":
-            "operator by the reading-run discipline; AUTHORED 2026-11-30, NEVER FLOWN "
-            "(todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH): WL-1's liftoff drive on "
+            "operator by the reading-run discipline; AUTHORED 2026-11-30, LIVE-PROVEN "
+            "2026-11-30 (2026-11-30_2243, after a first flight red on a spec typo; "
+            "todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH): WL-1's liftoff drive on "
             "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
-            "+ 5 s and EnterWatchMode on the tree OK. Owes a flight and the tier call by "
-            "measured p50, not a human call",
+            "+ 5 s and EnterWatchMode on the tree OK. Owes the tier call by measured "
+            "p50, not a human call",
         "RF-22-sealed-slot-refused.toml":
             "operator by the reading-run discipline; AUTHORED 2026-11-30, NEVER FLOWN "
             "(todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER): the interaction seal at the "

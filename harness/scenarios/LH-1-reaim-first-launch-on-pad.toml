@@ -52,7 +52,7 @@ id = "LH-1-reaim-first-launch-on-pad"
 tier = "operator"
 description = "AUTHORED 2026-11-30, NEVER FLOWN (todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH). duna-park-recorded's launch-held Kerbin -> Duna loop: StartLoopPlayback names the first copy's early launch 8,172 s before the loop anchor; at relaunchUt + 5 s the loop unit is live, the span clock plays cycle 0 from the pad and EnterWatchMode on the tree answers OK (before the fix: no-watchable-ghost, nothing existed before the anchor)."
 instanceProfile = "stock-minimal"
-tags = ["loop-playback", "reaim", "launch-hold", "screenshots", "pending-flight"]
+tags = ["loop-playback", "reaim", "launch-hold", "screenshots"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-park-recorded"
