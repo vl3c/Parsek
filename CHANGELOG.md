@@ -25,6 +25,8 @@ Not released yet.
 
 - **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
+- **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
+  (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
@@ -44,6 +46,11 @@ Not released yet.
 - **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
 - **A replayed parachute opens over the seconds the real one took** instead of snapping open at
   each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **A far-watched ghost that ends in orbit stays in orbit** instead of the camera, the ghost and its
+  map icon falling into the planet after the end. (FAR-WATCH-PAST-END-DRONE-FALLS)
+- **A ghost coasting until a later recording takes over keeps its map orbit line** through the gap.
+- **The far watch keeps your camera angle and zoom** instead of switching modes by altitude or
+  zooming out when it moves to the next recording in map view. (FAR-WATCH-CAMERA-VIEW-LOST)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
   and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
