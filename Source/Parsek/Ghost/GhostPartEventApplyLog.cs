@@ -116,7 +116,8 @@ namespace Parsek
         /// PER-FRAME (rate-limited, keyed rec+family+surface): the three families the
         /// recorder samples continuously rather than on a state change -
         /// <see cref="PartEventType.EngineThrottle"/>,
-        /// <see cref="PartEventType.RCSThrottle"/> and
+        /// <see cref="PartEventType.RCSThrottle"/>,
+        /// <see cref="PartEventType.RCSNozzles"/> (a write per change of the fired nozzles) and
         /// <see cref="PartEventType.RoboticPositionSample"/>. Their line count is
         /// unbounded in the flight length.
         ///
@@ -132,6 +133,7 @@ namespace Parsek
             {
                 case PartEventType.EngineThrottle:
                 case PartEventType.RCSThrottle:
+                case PartEventType.RCSNozzles:
                 case PartEventType.RoboticPositionSample:
                     return true;
                 default:

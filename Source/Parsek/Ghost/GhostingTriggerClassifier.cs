@@ -63,6 +63,7 @@ namespace Parsek
                 case PartEventType.RCSActivated:
                 case PartEventType.RCSStopped:
                 case PartEventType.RCSThrottle:
+                case PartEventType.RCSNozzles:
                 case PartEventType.Docked:
                 case PartEventType.Undocked:
                 case PartEventType.InventoryPartPlaced:

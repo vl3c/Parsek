@@ -414,7 +414,8 @@ namespace Parsek
             Dictionary<ulong, float> lastRoboticPosition,
             Dictionary<ulong, double> lastRoboticSampleUT,
             Dictionary<ulong, float> departedEngineThrottles,
-            Dictionary<ulong, float> departedRcsThrottles)
+            Dictionary<ulong, float> departedRcsThrottles,
+            Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = null)
         {
             var result = new DepartedKeyPruneResult();
             if (survivingPartPids == null
@@ -471,6 +472,8 @@ namespace Parsek
                 lastRcsThrottle.Remove(key);
             foreach (ulong key in DepartedKeysIn(rcsActiveFrameCount != null ? rcsActiveFrameCount.Keys : null))
                 rcsActiveFrameCount.Remove(key);
+            foreach (ulong key in DepartedKeysIn(rcsNozzleStates != null ? rcsNozzleStates.Keys : null))
+                rcsNozzleStates.Remove(key);
 
             // --- robotics: no inheritance path, so no carry-over ---
             foreach (ulong key in DepartedKeysIn(activeRoboticKeys))

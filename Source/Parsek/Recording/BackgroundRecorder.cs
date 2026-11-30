@@ -1047,6 +1047,7 @@ namespace Parsek
             loadedState.lastRcsThrottle.Clear();
             loadedState.lastRoboticPosition.Clear();
             loadedState.rcsActiveFrameCount.Clear();
+            loadedState.rcsNozzleStates.Clear();
         }
 
         /// <summary>

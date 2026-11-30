@@ -231,6 +231,10 @@ namespace Parsek
                 info.emissionCurve = emissionCurve;
                 info.speedCurve = speedCurve;
                 CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
+                // The recorded nozzle mask is usable only when every FX transform of every definition
+                // is a stock nozzle's emitter (no mixing of mapped and unmapped puffs in a block).
+                bool maskUsable = true;
+                int mappedDefinitions = 0;
 
                 for (int f = 0; f < fxDefinitions.Count; f++)
                 {
@@ -243,6 +247,22 @@ namespace Parsek
                     var fxTransforms = FindTransformsRecursive(prefab.transform, transformName);
                     // The unfiltered walk keeps each transform's thruster index (RcsParticleThruster).
                     List<Transform> allFxTransforms = fxTransforms;
+                    if (fxTransforms.Count > 0)
+                    {
+                        mappedDefinitions++;
+                        Transform[] modelFxTransforms = prefab.FindModelTransforms(transformName);
+                        for (int t = 0; t < fxTransforms.Count; t++)
+                        {
+                            int modelIndex = modelFxTransforms != null
+                                ? System.Array.IndexOf(modelFxTransforms, fxTransforms[t])
+                                : -1;
+                            if (!GhostEngineFxPower.IsRcsFxNozzleMapped(t, modelIndex, info.recordedNozzles))
+                            {
+                                maskUsable = false;
+                                break;
+                            }
+                        }
+                    }
                     // #242c: exclude transforms under disabled variant GameObjects
                     if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0)
                     {
@@ -299,8 +319,15 @@ namespace Parsek
                                         srcFxTransform == allFxTransforms[0], fxDefinitions[f].localScale)
                                     : fxDefinitions[f].localScale;
 
+                                int nozzleIndex = allFxTransforms.IndexOf(srcFxTransform);
+                                int emittersBefore = info.kspEmitters.Count;
                                 StripKspFxControllers(fxInstance, info.kspEmitters);
+                                for (int e = emittersBefore; e < info.kspEmitters.Count; e++)
+                                    info.kspEmitterNozzles.Add(nozzleIndex);
+                                int rulesBefore = info.fxRules.Count;
                                 AddRcsFxRule(info, fxInstance, fxDefinitions[f].curves);
+                                for (int r2 = rulesBefore; r2 < info.fxRules.Count; r2++)
+                                    info.fxRuleNozzles.Add(nozzleIndex);
 
                                 // Configure ALL particle systems in the FX hierarchy (not just the first).
                                 // KSP RCS FX models have multiple child systems (plume + glow/smoke).
@@ -335,6 +362,8 @@ namespace Parsek
                                         transformName = transformName,
                                         thrusterIndex = allFxTransforms.IndexOf(srcFxTransform),
                                     });
+                                    if (nozzleIndex >= 0 && nozzleIndex < RcsNozzleMask.MaxNozzles)
+                                        info.mappedNozzleMask |= 1 << nozzleIndex;
                                 }
                                 if (allPs.Length > 0)
                                 {
@@ -360,6 +389,16 @@ namespace Parsek
 
                 if (info.particleSystems.Count > 0)
                 {
+                    info.maskUsable = maskUsable && mappedDefinitions > 0
+                        && info.kspEmitterNozzles.Count == info.kspEmitters.Count
+                        && info.fxRuleNozzles.Count == info.fxRules.Count;
+                    ParsekLog.VerboseRateLimited("GhostVisual", $"rcs-nozzle-map-{partName}-{moduleIndex}",
+                        $"RCS '{partName}' midx={moduleIndex}: nozzle mask " +
+                        (info.maskUsable ? "usable" : "ignored") +
+                        $" thrusterTransform='{rcs.thrusterTransformName}' nozzles={info.recordedNozzles} " +
+                        $"mapped={FlightRecorder.FormatRcsNozzleMask(info.mappedNozzleMask)} " +
+                        $"systems={info.particleSystems.Count} emitters={info.kspEmitters.Count} rules={info.fxRules.Count}",
+                        60.0);
                     result.Add(info);
                 }
             }
