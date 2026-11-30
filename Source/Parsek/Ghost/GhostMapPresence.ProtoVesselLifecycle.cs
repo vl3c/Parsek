@@ -196,15 +196,10 @@ namespace Parsek
 
         internal static int ForgetGhostPidLogKeys(ICollection<uint> ghostPids, string reason)
         {
-            int removed = ParsekLog.ForgetKeysNamingNumbers(ghostPids);
-            if (removed > 0)
-            {
-                ParsekLog.VerboseRateLimited(Tag, "ghost-pid-log-keys-forgotten",
-                    string.Format(ic,
-                        "Forgot {0} log key(s) naming {1} removed ghost map vessel pid(s) (reason={2})",
-                        removed, ghostPids.Count, reason ?? "(none)"));
-            }
-            return removed;
+            // Silent on purpose: this is bookkeeping of the log tables themselves, it runs on
+            // every ghost removal, and the removal line beside it already names the pid. The
+            // table sizes are observable through the MemoryProbe seam verb.
+            return ParsekLog.ForgetKeysNamingNumbers(ghostPids);
         }
 
         /// <summary>

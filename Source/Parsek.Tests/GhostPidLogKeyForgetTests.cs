@@ -71,14 +71,12 @@ namespace Parsek.Tests
 
                 // The tracking-station handoff removes each ghost through its own path.
                 foreach (uint pid in pids)
-                    GhostMapPresence.ForgetGhostPidLogKeys(pid, "tracking-station-spawn-handoff");
+                    Assert.Equal(4, GhostMapPresence.ForgetGhostPidLogKeys(pid, "tracking-station-spawn-handoff"));
             }
 
-            // Only the forget summary's own stable key is added.
-            Assert.Equal(rateBase + 1, ParsekLog.RateLimitKeyCount);
+            // The forget is silent and adds no key of its own: both tables are back to base.
+            Assert.Equal(rateBase, ParsekLog.RateLimitKeyCount);
             Assert.Equal(onChangeBase, ParsekLog.OnChangeKeyCount);
-            Assert.Contains(logLines, l => l.Contains("[GhostMap]")
-                && l.Contains("Forgot 4 log key(s) naming 1 removed ghost map vessel pid(s)"));
         }
 
         [Fact]
@@ -89,7 +87,7 @@ namespace Parsek.Tests
             LogLikeOneGhostFrame(1002u);
             int removed = GhostMapPresence.ForgetGhostPidLogKeys(new List<uint> { 1001u, 1002u }, "scene-teardown");
             Assert.Equal(8, removed);
-            Assert.Equal(3, ParsekLog.RateLimitKeyCount); // 42's two + the summary key
+            Assert.Equal(2, ParsekLog.RateLimitKeyCount); // 42's two; the forget adds none
             Assert.Equal(2, ParsekLog.OnChangeKeyCount);
         }
 
