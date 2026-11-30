@@ -129,7 +129,7 @@ required = [
   # there: a seeded RCSStopped at exactly the cutoff (both printed F2) ...
   "MISSIONMARK label=ql17-f9 [\\s\\S]*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=([0-9.]+) [\\s\\S]*Seed event: RCSStopped pid=[0-9]+ midx=[0-9]+ part='[^']*' openedUT=[0-9.]+ ut=\\1 \\(open burst closed at resume\\)",
   # ... and the summary: at least one closed, nothing still firing, the stop UT the cutoff.
-  "MISSIONMARK label=ql17-f9 [\\s\\S]*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=([0-9.]+) [\\s\\S]*Open burst reconcile: closed=[1-9][0-9]* stillFiring=0 jetpackParts=0 rcsModules=[1-9][0-9]* stopUT=\\1(?![0-9])",
+  "MISSIONMARK label=ql17-f9 [\\s\\S]*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=([0-9.]+) [\\s\\S]*Open burst reconcile: closed=2 stillFiring=0 jetpackParts=0 rcsModules=2 stopUT=\\1(?![0-9])",
   "MISSIONMARK label=ql17-resumed ",
   "committree committed=true",
   "MISSIONMARK label=ql17-done-1 ",
