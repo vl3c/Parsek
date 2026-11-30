@@ -189,7 +189,7 @@ namespace Parsek.Tests
             Assert.True(start >= 0, "OnProgressComplete not found");
             int end = src.IndexOf("/// <summary>", start, StringComparison.Ordinal);
             string body = src.Substring(start, end - start);
-            Assert.Contains("ConsumeHeldCompletionKind(node);", body);
+            Assert.Contains("EmitFirstCompletionKinds(node, milestoneId, completionUT);", body);
         }
 
         [Fact]
@@ -250,24 +250,20 @@ namespace Parsek.Tests
             GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: true, unmannedBefore: false,
                 wasComplete: true, ut: 2.0);
             Assert.Empty(KindEvents());
-            // A node that was not complete before the call is held, not emitted: stock runs
-            // CrewSensitiveComplete on nodes it never completes (lane SE-1 read 48 such rows),
-            // and a node that does complete emits its first kind from OnProgressComplete.
+            // A node that was not complete before the call makes no event: stock runs
+            // CrewSensitiveComplete on nodes it never completes (lane SE-1 read 48 such rows).
             GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: false, unmannedBefore: false,
                 wasComplete: false, ut: 3.0);
             Assert.Empty(KindEvents());
-            Assert.Contains(logLines, l => l.Contains("MilestoneKindAdded held: stock set a crew kind on a node that was not complete"));
-            // Another node completes: the held kind is dropped, nothing emitted.
-            Assert.Equal(0, GameStateRecorder.ConsumeHeldCompletionKind(new ProgressNode("Other", false)));
-            Assert.Empty(KindEvents());
-            Assert.Equal(0, GameStateRecorder.ConsumeHeldCompletionKind(node));
-            // The same achievement completes the held node: its first kind becomes a row at the held UT.
-            GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: false, unmannedBefore: false,
-                wasComplete: false, ut: 2.5);
-            Assert.Equal(1, GameStateRecorder.ConsumeHeldCompletionKind(node));
+            Assert.Contains(logLines, l => l.Contains("MilestoneKindAdded skipped: stock set a crew kind on a node that was not complete"));
+            // Its first completion records the kinds the node holds then, a flag stock set earlier
+            // on the still-incomplete node included (no flag change in the completing call).
+            Assert.Equal(1, GameStateRecorder.EmitFirstCompletionKinds(node, "FirstLaunch", 2.5));
             var first = Assert.Single(KindEvents());
             Assert.Equal(2.5, first.ut);
-            Assert.Equal(0, GameStateRecorder.ConsumeHeldCompletionKind(node));
+            Assert.Equal("kind=" + MilestoneNodeDetails.Manned, first.detail);
+            // A node that holds no kind (a record node) records nothing.
+            Assert.Equal(0, GameStateRecorder.EmitFirstCompletionKinds(new ProgressNode("RecordsSpeed", false), "RecordsSpeed", 2.6));
             GameStateStore.ResetForTesting();
             GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: false, unmannedBefore: false,
                 wasComplete: true, ut: 3.0);
