@@ -40,6 +40,17 @@ id = "FW-23-far-watch-predicted-tail-rendered"
 # `Skipped ghost map for #8 ... terminal=Destroyed`, no map vessel; a Parsek marker or the
 # trajectory polyline may draw it) is read and gated on the second flight.
 #
+# FIRST FLIGHT `2026-11-30_1802` PASS (224 s, branch build 1f456d430, deployed sha256 prefix
+# 21149764aa987e06): `follow on the predicted tail ... segUT=1078.1-2186.6 playbackUT=1079.25`,
+# its summary `samples=2751 notRendered=0 maxGhostDevM=510.1 spanUT=1079.3-2186.6`, then
+# `segUT=2186.6-2348.5` and the end. Map reading: no map vessel (Destroyed), the Parsek marker
+# drew the ghost on the coast (`Marker DRAWN: rec=8 ... source=traj|mesh polylinePhase=False
+# meshActive=True`) and rode the descent polyline (`Polyline draw-set CHANGED ... recs=[8da7...]`,
+# `ridesPolyline=True`); those two are gated now. NOT PROVEN: a line along the predicted COAST
+# (the polyline's legs are the recorded ascent [191-1075] and the descent [2186.6-2348.5]; the
+# forward-arc pass logged `arcsDrawn=0` over the coast), filed as todo
+# FAR-WATCH-PREDICTED-COAST-MAP-LINE.
+#
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: FW-15's host, flight and hand-back tokens; only the start UT and the map view
 #     legs differ. 2 waits: explicit-UT WarpToUT only. 3 dwells: none beyond FW-15's.
@@ -50,7 +61,7 @@ id = "FW-23-far-watch-predicted-tail-rendered"
 tier = "operator"
 description = "Far watch through the scene-exit finalizer's predicted tail, on FW-15's host refly-a-recorded-replay-scope: a direct far start on the Kerbal X pod tip at UT 1020, before its last recorded point (1078.45), followed through its two predicted segments (the coast to 2186.6 and the atmospheric descent to the impact at 2348.55) with map view on over the predicted span. Gates the follow on each predicted segment with every sample there drawn (notRendered=0) and the drone within 10 km of the ghost, the end explosion, the past-end body-fixed hold above the sea and the watch exit's hand-back."
 instanceProfile = "stock-minimal"
-tags = ["FW-23", "far-watch", "watch-mode", "predicted-tail", "scene-exit-finalizer", "warp", "kerbin", "pending-flight"]
+tags = ["FW-23", "far-watch", "watch-mode", "predicted-tail", "scene-exit-finalizer", "warp", "kerbin", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded-replay-scope"
@@ -113,6 +124,10 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=WatchExit ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "(?s)MISSIONMARK label=fw23-map .*?Watch camera map entry: rec=#[0-9]+ farWatch=True .*?Watch camera map exit: rec=#[0-9]+ farWatch=True .*?MISSIONMARK label=fw23-map-done ",
+  # Map view over the predicted span (read on `2026-11-30_1802`): the Parsek marker draws the
+  # ghost with its mesh active on the coast and rides the descent polyline, which is drawn.
+  "(?s)MISSIONMARK label=fw23-map .*?Marker DRAWN: rec=[0-9]+ vessel=Kerbal X With Probe source=\\S+ polylinePhase=False meshActive=True .*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
+  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Polyline draw-set CHANGED: scene=FLIGHT drawn=[1-9][^\\r\\n]*8da7c2c2a6d84505b4bc121fdb9f528f.*?Marker DRAWN: rec=[0-9]+ vessel=Kerbal X With Probe source=traj polylinePhase=True meshActive=True [^\\r\\n]*ridesPolyline=True .*?MISSIONMARK label=fw23-map-done ",
   "farwatch status state=Idle ",
 ]
 forbidden = [
