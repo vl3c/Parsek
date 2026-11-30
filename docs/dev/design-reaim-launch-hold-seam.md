@@ -114,7 +114,7 @@ Instance 0 has no previous cycle to borrow `delta_0` from: before the anchor onl
 - Every scene goes live at that launch: `IsLoopUnitBeforeFirstInstance` compares against `ComputeFirstLoopInstanceStartUT`, which `LoopUnitSet.LiveAt` (flight engine, KSC, Tracking Station, map presence, watch) reads.
 - `MissionsWindowUI.ComputeNextRelaunchUT` names `phaseAnchorUT - firstAdvance` for window 0, so the Missions "Warp to" lands on the pad 15 s before liftoff. On `duna-park-recorded` that is the flown `relaunchUt=5336958314.5075293` (`delta_0 = 8172.437 s`), which before this rule named a time where nothing rendered.
 - **When the floor bites** (`room < A0`): the copy still lifts off from the pad, at the span end, with the shorter advance `room`. Both rules hold: no pad absence, and the copy never flies beside the real first run. The cost is that loop alone: its launch->escape seam keeps a residual of `A0 - room` seconds of launch-body rotation, the same trade the cap makes on later loops. It logs one Info line per mission (`first loop launch advance floored at the recorded span end`), not the capped-seam WARN.
-- An anchor at or before the span end (`room <= 0`), which the builder's first-play floor rules out, has no room: nothing launches before the anchor and cycle 0 keeps `A0`.
+- An anchor at or before the span end (`room <= 0`) has no room. It is rare but reachable: the window planner floors the departure, not the anchor, at the span end, so a window opening less than the compressed launch-to-departure time after the span end puts the anchor before it. Then nothing launches before the anchor and cycle 0 keeps `A0`.
 
 A loop without the launch hold is unchanged: its first copy starts at the anchor.
 

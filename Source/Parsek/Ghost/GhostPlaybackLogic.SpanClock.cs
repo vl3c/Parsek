@@ -1228,8 +1228,8 @@ namespace Parsek
         /// bites (<c>room &lt; A0</c>) instance 0 still launches from the pad, at the span end, with the shorter
         /// advance; the SOI-exit repay shrinks with it, so everything from the SOI exit on stays on the baseline
         /// schedule, and only that loop keeps a residual launch-&gt;escape seam of the part cut off (the same trade
-        /// as the cap on later loops). An anchor at or before the span end (<c>room &lt;= 0</c>, which the builder's
-        /// first-play floor rules out) has no room at all: the result is <c>A0</c> unchanged and
+        /// as the cap on later loops). An anchor at or before the span end (<c>room &lt;= 0</c>, rare: the window planner
+        /// floors the departure, not the anchor, at the span end) has no room at all: the result is <c>A0</c> unchanged and
         /// <paramref name="launchesBeforeAnchor"/> is false, so nothing launches before the anchor (the clock's
         /// treatment before this rule). The span clock (cycle 0 and the pre-anchor stretch),
         /// <see cref="ComputeFirstLoopInstanceStartUT"/> and <see cref="MissionsWindowUI.ComputeNextRelaunchUT"/>

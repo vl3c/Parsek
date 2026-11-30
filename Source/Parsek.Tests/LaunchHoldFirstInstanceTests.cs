@@ -206,7 +206,7 @@ namespace Parsek.Tests
         [Fact]
         public void AnchorInsideTheSpan_NoEarlyLaunch()
         {
-            // An anchor at or before the span end (the builder's first-play floor rules it out) leaves no room:
+            // An anchor at or before the span end (rare: the planner floors the departure, not the anchor) leaves no room:
             // nothing launches before the anchor and cycle 0 keeps its advance.
             var unit = Unit(0.0, 1000.0, 300.0, 2000.0, 700.0, 600.0);
             double first = GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds(
