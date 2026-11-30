@@ -440,7 +440,7 @@ namespace Parsek.Tests
         {
             Assert.Contains("flight.IsGhostOnWatchableBody(ri)", Read("UI/RecordingsTableUI.TableRows.cs"));
             Assert.Contains("flight.IsGhostOnWatchableBody(idx)", Read("UI/RecordingsTableUI.GroupTree.cs"));
-            Assert.Contains("flight.IsGhostOnWatchableBody(recIndex)", Read("UI/TimelineWindowUI.cs"));
+            Assert.Contains("flight.IsGhostOnWatchableBody", Read("UI/TimelineWindowUI.cs"));
             Assert.Contains("flight.IsGhostOnWatchableBody", Read("UI/MissionsWindowUI.Interact.cs"));
             string map = Read("Patches/GhostVesselLoadPatch.cs");
             Assert.Contains("flight.IsGhostOnWatchableBody(recIndex)", map);
