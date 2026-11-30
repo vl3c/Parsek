@@ -5,33 +5,6 @@ namespace Parsek
 {
     internal static partial class GhostVisualBuilder
     {
-        /// <summary>
-        /// The CONSTRAINLOOKFX (targetName, rotatorsName) pairs of every FXModuleLookAtConstraint
-        /// in a part config, in declaration order. Stock <c>OnLoad</c> (KSP 1.12.5, decompiled)
-        /// reads only those two keys; a pair missing either is dropped (stock's SetupObjects finds
-        /// no target or no mover for it).
-        /// </summary>
-        internal static List<KeyValuePair<string, string>> ParseLookAtConstraintNames(ConfigNode partConfig)
-        {
-            var pairs = new List<KeyValuePair<string, string>>();
-            ConfigNode[] modules = partConfig?.GetNodes("MODULE");
-            if (modules == null) return pairs;
-            for (int m = 0; m < modules.Length; m++)
-            {
-                if (modules[m]?.GetValue("name") != "FXModuleLookAtConstraint") continue;
-                ConfigNode[] constraints = modules[m].GetNodes("CONSTRAINLOOKFX");
-                if (constraints == null) continue;
-                for (int c = 0; c < constraints.Length; c++)
-                {
-                    string target = constraints[c]?.GetValue("targetName");
-                    string rotators = constraints[c]?.GetValue("rotatorsName");
-                    if (string.IsNullOrEmpty(target) || string.IsNullOrEmpty(rotators)) continue;
-                    pairs.Add(new KeyValuePair<string, string>(target, rotators));
-                }
-            }
-            return pairs;
-        }
-
         internal const string ReStockConstraintsModuleName = "ModuleRestockConstraints";
 
         /// <summary>One transform constraint as a part config declares it.</summary>
@@ -47,8 +20,9 @@ namespace Parsek
 
         /// <summary>
         /// Every transform constraint of a part config, in module and node order (the order the
-        /// live part's modules run them in LateUpdate). Stock FXModuleLookAtConstraint
-        /// CONSTRAINLOOKFX nodes as <see cref="ParseLookAtConstraintNames"/> reads them. ReStock
+        /// live part's modules run them in LateUpdate). Stock FXModuleLookAtConstraint (KSP 1.12.5,
+        /// decompiled <c>OnLoad</c>) reads only each CONSTRAINLOOKFX's targetName / rotatorsName; a
+        /// pair missing either is dropped (stock's SetupObjects finds no target or mover). ReStock
         /// ModuleRestockConstraints (Restock.dll, decompiled <c>OnLoad</c>): every child node by
         /// name, CONSTRAINLOOKFX / LOOKATCONSTRAINT a look-at (rotatorsName, targetName),
         /// COPYROTATIONCONSTRAINT (rotatorsName, targetName, isLocal), COPYPOSITIONCONSTRAINT

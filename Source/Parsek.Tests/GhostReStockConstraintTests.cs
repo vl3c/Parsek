@@ -112,15 +112,16 @@ namespace Parsek.Tests
             stock.AddValue("name", "FXModuleLookAtConstraint");
             AddConstraint(stock, "CONSTRAINLOOKFX", "rotatorsName", "pistonA", "pistonTargetA");
             AddConstraint(stock, "CONSTRAINLOOKFX", "rotatorsName", null, "pistonTargetB");
+            // Stock's module reads only CONSTRAINLOOKFX; a ReStock node name inside it is ignored.
+            AddConstraint(stock, "LOOKATCONSTRAINT", "rotatorsName", "x", "y");
 
             List<GhostVisualBuilder.TransformConstraintSpec> stockOnly =
                 GhostVisualBuilder.ParseTransformConstraints(part);
-            List<KeyValuePair<string, string>> pairs = GhostVisualBuilder.ParseLookAtConstraintNames(part);
-            Assert.Equal(pairs.Count, stockOnly.Count);
+            Assert.Single(stockOnly);
             Assert.Equal(GhostTransformConstraintKind.LookAtPartUp, stockOnly[0].kind);
             Assert.True(stockOnly[0].allMovers);
-            Assert.Equal(pairs[0].Value, stockOnly[0].moverName);
-            Assert.Equal(pairs[0].Key, stockOnly[0].targetName);
+            Assert.Equal("pistonA", stockOnly[0].moverName);
+            Assert.Equal("pistonTargetA", stockOnly[0].targetName);
 
             ConfigNode reStock = part.AddNode("MODULE");
             reStock.AddValue("name", "ModuleRestockConstraints");
