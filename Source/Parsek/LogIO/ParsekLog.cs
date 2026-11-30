@@ -42,6 +42,14 @@ namespace Parsek
         private static Dictionary<string, OnChangeState> onChangeStateByIdentity =>
             t_onChangeStateByIdentity ?? (t_onChangeStateByIdentity = new Dictionary<string, OnChangeState>());
 
+        /// <summary>Keys the calling thread's rate limiter holds (read-only; the automation
+        /// MemoryProbe verb logs it, because a key composed from a changing value is never
+        /// dropped).</summary>
+        internal static int RateLimitKeyCount => t_rateLimitStateByKey?.Count ?? 0;
+
+        /// <summary>Identities the calling thread's on-change logger holds (read-only).</summary>
+        internal static int OnChangeKeyCount => t_onChangeStateByIdentity?.Count ?? 0;
+
         // internal so satellite log helpers that share the one rate-limit
         // dictionary (see TryClaimRateLimitSlot) can use the same default.
         internal const double DefaultRateLimitSeconds = 5.0;

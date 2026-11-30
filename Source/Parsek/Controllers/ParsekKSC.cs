@@ -63,6 +63,20 @@ namespace Parsek
         private Dictionary<int, List<GhostPlaybackState>> kscOverlapGhosts =
             new Dictionary<int, List<GhostPlaybackState>>();
 
+        /// <summary>Live KSC ghost states, primary plus overlap (read-only; the automation
+        /// MemoryProbe verb logs it).</summary>
+        internal int GhostStateCountForProbe
+        {
+            get
+            {
+                int n = kscGhosts?.Count ?? 0;
+                if (kscOverlapGhosts != null)
+                    foreach (var list in kscOverlapGhosts.Values)
+                        n += list?.Count ?? 0;
+                return n;
+            }
+        }
+
         // Reusable scratch buffer for ReapOrphanedKscGhosts so the per-frame
         // reconciliation does not allocate in the steady (nothing-to-reap) state.
         private readonly List<int> orphanGhostScratch = new List<int>();

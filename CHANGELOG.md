@@ -20,6 +20,8 @@ Not released yet.
 
 - **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
   rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
+- **A replayed parachute opens over the seconds the real one took** instead of snapping open at
+  each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
   and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
