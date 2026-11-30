@@ -27,11 +27,12 @@ id = "RSQ-5-rescue-pod-held-until-pickup"
 #   boot       LoadGame persistent at the Space Center; warp to 185800.
 #   accept     accept-contract e8ba5ea6: stock spawns Rayvan's pod in low Kerbin orbit.
 #   free seat  a Jumping Flea (F) onto the pad unrecorded; Jebediah steps out onto the pad and
-#              stays there (unrecorded), the Flea's pod is empty; CycleVessel back to F.
+#              stays there (unrecorded), the Flea's pod is empty; a stock Switch-To click back to F
+#              (CycleVessel moves nothing unless Parsek takes the press, see SURV-2).
 #   place      PlaceBeside crew="Rayvan Kerman" distance=30: F in orbit 30 m ahead of the pod
 #              (stock's Rendezvous cheat); the settle wait.
 #   F          StartRecording on F: the rewind save holds F beside the crewed pod.
-#   pickup     CycleVessel to the pod (F backgrounds; the pod is outside the tree and stays
+#   pickup     Switch-To the pod (F backgrounds; the pod is outside the tree and stays
 #              unrecorded), Rayvan out unrecorded, PlaceBeside targetPid=F distance=4 (Rayvan 4 m
 #              from F, inside EvaBoard's 10 m), EvaBoard onto F: the KerbalRescue row.
 #   commit     1x to pr.ut+60, stop, CommitTree, stop (RC-6).
@@ -95,9 +96,9 @@ craft = []
 kind = "seam"
 
 # Budget arithmetic: 2 x 300 LoadGame + 4 x 120 warps + 180 (the 1x warp) + 60 KscAction + 120
-# GoToEditor + 180 LaunchFromEditor + 2 x 120 EvaExit + 2 x 60 CycleVessel + 2 x 60 PlaceBeside
+# GoToEditor + 180 LaunchFromEditor + 2 x 120 EvaExit + 2 x 120 SimulateStockSwitchClick + 2 x 60 PlaceBeside
 # + 2 x 120 settle warps + 180 StartRecording + 120 EvaBoard + 120 CommitTree + 300 rewind + 2 x
-# 120 SaveGame = 3540; runtime 4200 adds the inert steps and FlushAndQuit.
+# 120 SaveGame = 3660; runtime 4200 adds the inert steps and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
@@ -112,7 +113,7 @@ steps = [
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                     label = "f",             expect = "OK", budget = 180 },
   { cmd = "EvaExit",        args = { kerbal = "Jebediah Kerman", release = "true", settleSeconds = "10" }, expect = "OK", budget = 120 },
-  { cmd = "CycleVessel",    args = { direction = "next" },                                 expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${f.pid}" },                     expect = "OK", budget = 120 },
   # ---- the Flea beside the pod in orbit ----
   { cmd = "PlaceBeside",    args = { crew = "Rayvan Kerman", distance = "30" }, label = "pb", expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "${pb.settleUT}", maxRate = "1" },               expect = "OK", budget = 120 },
@@ -120,7 +121,7 @@ steps = [
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "MissionMark",    args = { label = "rsq5-recording" },                           expect = "OK" },
   # ---- the pickup: Rayvan out of his pod, put beside F, boards it ----
-  { cmd = "CycleVessel",    args = { direction = "next" },                                 expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${pb.targetPid}" },              expect = "OK", budget = 120 },
   { cmd = "EvaExit",        args = { kerbal = "Rayvan Kerman", release = "true", settleSeconds = "10" }, expect = "OK", budget = 120 },
   { cmd = "PlaceBeside",    args = { targetPid = "${f.pid}", distance = "4" }, label = "pr", expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "${pr.settleUT}", maxRate = "1" },               expect = "OK", budget = 120 },
