@@ -161,6 +161,17 @@ namespace Parsek
         /// tuning action Basic does not show. Owns no input lock; the Logistics window
         /// itself stays open.
         /// </summary>
+        /// <summary>The link picker's IMGUI window id key.</summary>
+        internal const string LinkPickerWindowIdKey = "ParsekLogiLinkPicker";
+
+        /// <summary>Closes the link picker as its Cancel button does (the Esc key).</summary>
+        internal void CloseLinkPicker(string via)
+        {
+            if (!linkPickerOpen) return;
+            linkPickerOpen = false;
+            ParsekLog.Verbose("UI", $"Logistics: link picker closed via {via} source={ShortId(linkPickerSourceRouteId)}");
+        }
+
         public void CloseLinkPickerForModeChange()
         {
             if (!linkPickerOpen) return;

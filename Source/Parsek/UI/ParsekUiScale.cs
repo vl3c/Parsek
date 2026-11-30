@@ -184,6 +184,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Every recently drawn Parsek window under a physical GUI point at
+        /// <paramref name="currentFrame"/>, appended to <paramref name="into"/>.
+        /// </summary>
+        internal static void CollectDrawnWindowIdsAt(Vector2 physicalPoint, int currentFrame,
+            List<int> into)
+        {
+            foreach (var kv in drawnWindowRects)
+            {
+                if (IsPointOverRecentlyDrawnWindow(
+                        kv.Value.PhysicalRect, kv.Value.Frame, currentFrame, physicalPoint))
+                    into.Add(kv.Key);
+            }
+        }
+
+        /// <summary>
         /// The id of a recently drawn Parsek window under a physical GUI point at
         /// <paramref name="currentFrame"/>, or -1 when none covers it.
         /// </summary>
@@ -404,11 +419,32 @@ namespace Parsek
                 UpdateScaledLock(id, title, drawn);
             }
             Rect placed = PullOnScreenAfterScaleChange(id, title, drawn, scale);
+            int frame = ReadFrameCountCore();
             // Repaint only: a Layout pass returns the rect it was handed (zero height for a
             // content-sized window).
             if (Event.current != null && Event.current.type == EventType.Repaint)
-                NoteDrawnWindowRect(id, placed, scale, ReadFrameCountCore());
+                NoteDrawnWindowRect(id, placed, scale, frame);
+            // The Esc key's window order (ParsekWindowFocus): a window that appears, or that
+            // a press lands on, moves to the front.
+            ParsekWindowFocus.NoteDrawn(id, frame);
+            if (Event.current != null && Event.current.type == EventType.MouseDown)
+                NoteMouseDownOverWindows(frame);
             return placed;
+        }
+
+        // A press over the Parsek windows, read from the raw mouse (physical pixels, y up)
+        // so it compares with the physical rects of the drawn-rect table whatever matrix
+        // the calling host set.
+        private static void NoteMouseDownOverWindows(int frame)
+        {
+            Vector3 im = Input.mousePosition;
+            var point = new Vector2(im.x, Screen.height - im.y);
+            var ids = new List<int>();
+            CollectDrawnWindowIdsAt(point, frame, ids);
+            int? raised = ParsekWindowFocus.NoteMouseDown(point, frame, ids);
+            if (raised.HasValue)
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Window raised by press: id={0} under={1}", raised.Value, ids.Count));
         }
 
         private static Rect PullOnScreenAfterScaleChange(int id, string title, Rect drawn,

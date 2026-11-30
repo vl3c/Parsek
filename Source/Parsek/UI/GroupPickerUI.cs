@@ -89,6 +89,9 @@ namespace Parsek
         internal const float GroupPopupDefaultW = 320f;
         internal const float GroupPopupDefaultH = 360f;
 
+        /// <summary>The IMGUI window id key (the id is its hash, the house pattern).</summary>
+        internal const string WindowIdKey = "ParsekGroupPopup";
+
         public bool IsOpen => groupPopupOpen;
 
         internal GroupPickerUI(ParsekUI parentUI)
@@ -251,7 +254,7 @@ namespace Parsek
             try
             {
                 groupPopupRect = ParsekUiScale.Window(
-                    "ParsekGroupPopup".GetHashCode(),
+                    WindowIdKey.GetHashCode(),
                     groupPopupRect,
                     (id) => DrawGroupPopupContents(treeModel, isGroupPopup),
                     popupTitle,

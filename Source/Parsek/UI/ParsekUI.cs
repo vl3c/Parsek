@@ -127,6 +127,77 @@ namespace Parsek
         // un-press the toolbar button.
         internal Action CloseMainWindow { get; set; }
 
+        /// <summary>
+        /// Host-supplied: the IMGUI id the host draws the main window with (its own instance
+        /// id, so not a const). Null until the host wires it; the Esc table then has no main
+        /// window row.
+        /// </summary>
+        internal Func<int> MainWindowId { get; set; }
+
+        /// <summary>
+        /// Every Parsek window the Esc key can close in this scene: the main window (when the
+        /// host wired its id), then the sub-windows and pickers. Closing the main window
+        /// closes them all (<see cref="CloseAllWindows"/>).
+        /// </summary>
+        internal List<EscClosableWindow> BuildEscClosableWindows(Func<bool> isMainShown)
+        {
+            var result = new List<EscClosableWindow>();
+            Func<int> mainId = MainWindowId;
+            if (mainId != null)
+                result.Add(new EscClosableWindow("main", mainId,
+                    isMainShown ?? (() => true), () => CloseAllWindows("escape"), isMain: true));
+            IList<EscClosableWindow> subs = windows.EscClosableSubWindows;
+            for (int i = 0; i < subs.Count; i++)
+                result.Add(subs[i]);
+            return result;
+        }
+
+        /// <summary>
+        /// Closes every open sub-window and picker, each the way its Close button does.
+        /// Called when the main window closes (its Close button, the toolbar button, Esc),
+        /// so reopening the main window shows it alone. Returns how many were open.
+        /// </summary>
+        internal int CloseAllSubWindows(string via)
+        {
+            IList<EscClosableWindow> subs = windows.EscClosableSubWindows;
+            int closed = 0;
+            var names = new List<string>();
+            // Pickers first (they sit after their window in the table), so a picker never
+            // outlives the window it belongs to.
+            for (int i = subs.Count - 1; i >= 0; i--)
+            {
+                EscClosableWindow w = subs[i];
+                bool open;
+                try { open = w.IsOpen(); }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("UI", $"Close-all: open read threw for window={w.Name}: {ex.GetType().Name}: {ex.Message}");
+                    continue;
+                }
+                if (!open) continue;
+                try
+                {
+                    w.Close();
+                    closed++;
+                    names.Add(w.Name);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("UI", $"Close-all: close threw for window={w.Name}: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            ParsekLog.Info("UI", $"Main window closed with every Parsek window: via={via ?? "unknown"} " +
+                $"closed={closed} windows={(names.Count > 0 ? string.Join(",", names.ToArray()) : "none")}");
+            return closed;
+        }
+
+        /// <summary>Closes the main window and, with it, every Parsek window.</summary>
+        internal void CloseAllWindows(string via)
+        {
+            CloseAllSubWindows(via);
+            CloseMainWindow?.Invoke();
+        }
+
         // Built through ParsekWindowSet.BuildUI, whose callback builds the windows at the
         // point where this constructor used to build them itself.
         internal ParsekUI(ParsekFlight flight, Func<ParsekUI, IParsekUIWindows> buildWindows)
@@ -837,7 +908,7 @@ namespace Parsek
             if (GUI.Button(closeRect, closeButtonContent, closeStyle))
             {
                 ParsekLog.Verbose("UI", "Main window closed via button");
-                CloseMainWindow?.Invoke();
+                CloseAllWindows("button");
             }
 
             GUILayout.EndVertical();

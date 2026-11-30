@@ -179,7 +179,13 @@ namespace Parsek
             toolbarControl = gameObject.AddComponent<ToolbarControl>();
             toolbarControl.AddToAllToolbars(
                 () => { showUI = true; ParsekLog.Verbose("KSC", "Toolbar button ON"); },
-                () => { showUI = false; ParsekLog.Verbose("KSC", "Toolbar button OFF"); },
+                () =>
+                {
+                    showUI = false;
+                    ParsekLog.Verbose("KSC", "Toolbar button OFF");
+                    // Like the main window's Close: every Parsek window closes with it.
+                    ui?.CloseAllSubWindows("toolbar");
+                },
                 ApplicationLauncher.AppScenes.SPACECENTER,
                 ParsekFlight.MODID, "parsekKSCButton",
                 "Parsek/Textures/parsek_64",
@@ -192,6 +198,7 @@ namespace Parsek
                 showUI = false;
                 if (toolbarControl != null) toolbarControl.SetFalse();
             };
+            ui.MainWindowId = GetInstanceID;
 
             // Build body lookup cache
             bodyCache = new Dictionary<string, CelestialBody>();
