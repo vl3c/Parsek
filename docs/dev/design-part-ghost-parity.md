@@ -6305,7 +6305,11 @@ Ghost side, after the real motion: once the window has ended,
    the scout's at that exact UT within 1e-4, and a matched render's must be the progress it targeted
    within the scout's own change across the interval it was interpolated in (else the instrument flag
    `scout-render-disagree`), so a snap or a step the defects of H.6 predict is never read as an
-   instrument fault. Primes go only forward in UT, and each re-walk lands on the same pose because
+   instrument fault. A render's progress is read per transform at the scout pose nearest its own,
+   found by walking downhill from the scout point nearest the render's offset
+   (`PartParityMotionMetrics.ProgressOnScout`): a transform that comes back to a pose it held
+   earlier (out and back, a spinning bit) is equally near two scout points, and a global search
+   took the earlier one (2026-11-30, the claw's folding caps). Primes go only forward in UT, and each re-walk lands on the same pose because
    the pose is a pure function of the event UTs (D.5); for a part with a sun
    tracker, uncaptured sub-primes keep every step under `MaxSynthSampleSeconds` (1 s,
    `GhostPlaybackLogic.SynthesizedMotion.cs:19`).
