@@ -17,20 +17,20 @@ id = "FW-2-far-follow-hand-back"
 # 1276.42]). loopUT = UT - 21549.425. At UT 21984 (loopUT 434.575) the coast member is
 # 1,069.7 km from the pod (MEASURED by W1); at UT 22764 (loopUT 1214.575) the descent
 # member is 0.46 km from it (MEASURED by W1). The ghost only APPROACHES the pod on this
-# fixture, so the outbound 290 km takeover is not reachable here (see "NOT COVERED").
+# fixture, so the outbound 190 km takeover is not reachable here (see "NOT COVERED").
 #
 # WHAT IT PROVES:
-#   1. `FarWatch op=start index=1 mode=follow` on a ghost past 300 km starts the far watch
+#   1. `FarWatch op=start index=1 mode=follow` on a ghost past 200 km starts the far watch
 #      DIRECTLY (12.2): the ship-safety verdict line, Following, and watch mode entered
 #      after the first follow write.
 #   2. `WarpToUT` is allowed during a far watch (H7, step 3) and every rate it asks for is
 #      granted (owner ruling 2026-11-29; the return point is the one limit, none here): the
 #      `[FarWatchWarp]` limit lines name the ghost as the source with `rule=any-rate`. No
 #      warp-limit patch exception.
-#   3. The hand-back at 250 km: `ghost came near the ship`, Idle with reason GhostNearShip,
+#   3. The hand-back at 150 km: `ghost came near the ship`, Idle with reason GhostNearShip,
 #      and today's near watch resuming on the followed recording.
 #
-# NOT COVERED (owed elsewhere): the 290 km takeover from a near watch (needs a ghost that
+# NOT COVERED (owed elsewhere): the 190 km takeover from a near watch (needs a ghost that
 # leaves the ship, for example an ascent ghost with the ship on the pad); the ship's own
 # recording across the watch (W1's prefix discards the tree; FW-1 proves the background
 # segment); the ledger oracle (sandbox, nothing earned).
@@ -47,12 +47,12 @@ id = "FW-2-far-follow-hand-back"
 #   9 flight_efficiency.py owed after the first green flight; since the owner ruling of
 #     2026-11-29 the WarpToUT runs at the rate it asks for over the descent ghost too (the
 #     earlier ghost's-limit 1x stretch is gone; re-fly owed).
-#     It is short: from the coast member's end (UT 22403.1) to the 250 km crossing at
-#     about UT 22510.8 (computed from the recording's points), about 108 s; past the
+#     It is short: from the coast member's end (UT 22403.1) to the 150 km crossing at
+#     about UT 22561.9 (computed from the recording's points), about 159 s; past the
 #     hand-back the landed pod sets the warp limit again.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 3 on W1's host kerbin-splashdown-recorded: FarWatch start mode=follow on the coast member 1,069.7 km from the landed pod starts the far watch directly, WarpToUT runs during the watch at every rate it asks for (owner ruling 2026-11-29), and when the descent ghost comes within 250 km the watch hands back and today's near watch resumes. Flown green 2026-11-28 (tag flown)."
+description = "Far watch step 3 on W1's host kerbin-splashdown-recorded: FarWatch start mode=follow on the coast member 1,069.7 km from the landed pod starts the far watch directly, WarpToUT runs during the watch at every rate it asks for (owner ruling 2026-11-29), and when the descent ghost comes within 150 km the watch hands back and today's near watch resumes. Flown green 2026-11-28 (tag flown)."
 instanceProfile = "stock-minimal"
 tags = ["FW-2", "far-watch", "loop-playback", "warp", "watch-mode", "kerbin", "flown"]
 
@@ -78,7 +78,7 @@ steps = [
   { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # W1's probe B epoch: the descent member 0.46 km from the pod. The hand-back happens on
-  # the way, under 250 km; the warp itself is the player's warp at the rate it asks for.
+  # the way, under 150 km; the warp itself is the player's warp at the rate it asks for.
   # Two legs so each stays inside the 540 s deferred-WarpToUT cap (S8): the coast
   # member's end (loopUT 853.72 = UT 22403.1), then the descent to the probe B epoch.
   { cmd = "WarpToUT", args = { ut = "22400" },                               expect = "OK", budget = 540 },
@@ -104,6 +104,11 @@ required = [
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
   "farwatch start complete ",
+  # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): the direct start reads the rate before its 1x
+  # drop and puts it back at Following (1x here, nothing-to-carry); its camera never looked at the
+  # ghost, so the world view is carried and no ghost-relative check runs.
+  "\\[FarWatchWarp\\] far watch warp carry: from=[0-9]+ (rails|physics) to=[0-9]+ (rails|physics) at=takeover reason=",
+  "\\[CameraFollow\\] far watch camera carry: at=takeover [^\\r\\n]* viewFrom=ship heldToFirstWrite=False",
   # Owner ruling 2026-11-29: the asked rate is granted at any ghost (rule=any-rate), and
   # what stock would have allowed there is report-only (stockAtSource=).
   "\\[FarWatchWarp\\] warp limit source=ghost rule=any-rate requested=",
@@ -113,8 +118,16 @@ required = [
   "\\[FarWatch\\] ghost came near the ship distToShipKm=[0-9.]+ rec=#[0-9]+; handing back to the near watch",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=GhostNearShip ",
   "\\[FarWatch\\] near watch resumes after the hand-back id=[0-9a-f]{32} rec=#[0-9]+",
+  # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): the far watch's rate goes back onto the ship once
+  # it has settled (the seam's WarpToUT re-asserts its own rate, so any reason passes), and the
+  # far watch's view relative to the ghost and its watch camera mode go onto the resumed near
+  # watch, measured 3 frames later.
+  "\\[FarWatchWarp\\] far watch warp carry: from=[0-9]+ (rails|physics) to=[0-9]+ (rails|physics) at=hand-back reason=",
+  "\\[CameraFollow\\] Watch camera mode carried from the far watch: \\S+ -> \\S+ userOverride=",
+  "\\[CameraFollow\\] far watch camera carry: at=hand-back [^\\r\\n]* applied=True",
+  "\\[CameraFollow\\] far watch camera carry check: at=hand-back frames=[0-9]+ [^\\r\\n]* deltaDeg=[0-9]+\\.[0-9]{2}",
   # D: the coast -> descent member hop during the watch moves the follow to the descent
-  # member (the hop at UT 22403.1 is before the 250 km crossing at about UT 22510.8).
+  # member (the hop at UT 22403.1 is before the 150 km crossing at about UT 22561.9).
   "\\[FarWatch\\] follow re-keyed to the watched recording from=#1 id=[0-9a-f]{32} to=#2 id=[0-9a-f]{32}",
   # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
   # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
@@ -132,6 +145,12 @@ forbidden = [
   "timejump refused reason=backward-jump",
   "maxGhostDevM=[0-9]{5,}",
   "ghostDevM=[0-9]{5,}",
+  # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): the carried ghost-relative view never turns
+  # by 20 deg or more in the frames after its write, and neither carry throws.
+  "\\[CameraFollow\\] far watch camera carry check: at=\\S+ frames=[0-9]+ horizonPitchDeg=\\S+ horizonHdgDeg=\\S+ distM=\\S+ deltaDeg=([2-9][0-9]|[1-9][0-9]{2})\\.",
+  "far watch warp carry SetRate threw",
+  "camera carry frame blend write threw",
+  "stock FlightCamera.FoRlerp not found",
 ]
 
 [runtime]

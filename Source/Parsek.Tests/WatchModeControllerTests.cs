@@ -45,13 +45,13 @@ namespace Parsek.Tests
         [Fact]
         public void WatchRangeHysteresis_AllowsNearCutoffEntryAndExitsAfterBand()
         {
-            Assert.True(WatchModeController.IsWithinWatchEntryRange(299_700.0));
-            Assert.False(WatchModeController.IsWithinWatchEntryRange(300_000.0));
+            Assert.True(WatchModeController.IsWithinWatchEntryRange(199_700.0));
+            Assert.False(WatchModeController.IsWithinWatchEntryRange(200_000.0));
 
-            Assert.True(WatchModeController.IsWithinWatchExitRange(299_700.0));
-            Assert.True(WatchModeController.IsWithinWatchExitRange(304_999.0));
-            Assert.False(WatchModeController.ShouldExitWatchForDistance(304_999.0));
-            Assert.True(WatchModeController.ShouldExitWatchForDistance(305_000.0));
+            Assert.True(WatchModeController.IsWithinWatchExitRange(199_700.0));
+            Assert.True(WatchModeController.IsWithinWatchExitRange(204_999.0));
+            Assert.False(WatchModeController.ShouldExitWatchForDistance(204_999.0));
+            Assert.True(WatchModeController.ShouldExitWatchForDistance(205_000.0));
         }
 
         [Fact]

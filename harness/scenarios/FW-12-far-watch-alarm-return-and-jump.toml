@@ -11,8 +11,8 @@ id = "FW-12-far-watch-alarm-return-and-jump"
 #
 # HOST AND GEOMETRY: FW-2's `kerbin-splashdown-recorded`, verbatim (FW-10's header): the B4
 # pod (pid 2708531065) LANDED, the coast member (index 1, live over UT [21761.6, 22403.1])
-# 1,069.7 km from it at UT 21984, never within 250 km of it while the coast member plays
-# (the 250 km crossing is on the descent member at about UT 22510.8, computed by FW-2).
+# 1,069.7 km from it at UT 21984, never within 150 km of it while the coast member plays
+# (the 150 km crossing is on the descent member at about UT 22561.9, computed by FW-2).
 #
 # TIMELINE (game time):
 #   21984      TimeJump; WarpToUT 1x to 21994 (the pod unpacks first).
