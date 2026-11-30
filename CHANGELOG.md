@@ -15,11 +15,17 @@ Not released yet.
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
 - **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
+- **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
 
 ### Fixed
 
 - **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
   rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
+- **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
+  not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
+- **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
+  easing, pausing and folding the full way round, not in one straight line.
+- **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
 - **A replayed parachute opens over the seconds the real one took** instead of snapping open at
   each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
@@ -40,6 +46,8 @@ Not released yet.
   stock no longer offers the other kind again. (REPLAY-MANNED-UPGRADE-LOST)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
+- **Saves no longer grow a little with every rewind.** Stock's contract-offer kerbals are no longer
+  logged as career events. (GAMESTATE-STORE-GROWS-PER-REWIND-CYCLE)
 - **Opening the map while watching a ghost centres the map on that ghost** again.
   (WATCH-MAP-FOCUS-GHOST-LOOKUP)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no

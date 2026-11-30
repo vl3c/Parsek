@@ -360,6 +360,55 @@ namespace Parsek.Tests
                 && l.Contains("candidateCount=2"));
         }
 
+        // Fails if: a flight the optimizer cut into chain pieces (ascent with a
+        // debris decouple, injection, transfer: the P1 shape from the 2026-11-29
+        // Steam career) reads as several terminal leaves. Only the last piece
+        // ends the vessel, so a Tracking Station Fly onto it must attach there
+        // instead of starting a standalone segment (a second Missions row and a
+        // "Launch" in Mun orbit in the Mission Log).
+        [Fact]
+        public void ResolveSwitchContinuationParent_OptimizerChainPieces_ResolveToLastPiece()
+        {
+            var tree = MakeTree("tree-Chain");
+            var ascent = MakeRecording("ascent", tree.Id, 42u, "P1", 10.0);
+            var injection = MakeRecording("injection", tree.Id, 42u, "P1", 100.0);
+            var transfer = MakeRecording("transfer", tree.Id, 42u, "P1", 200.0);
+            var debris = MakeRecording("debris", tree.Id, 99u, "P1 Debris", 90.0);
+            debris.IsDebris = true;
+            foreach (var (rec, idx) in new[] { (ascent, 0), (injection, 1), (transfer, 2) })
+            {
+                rec.ChainId = "chain-P1";
+                rec.ChainIndex = idx;
+            }
+            var decouple = new BranchPoint
+            {
+                Id = "bp-decouple",
+                Type = BranchPointType.JointBreak,
+                UT = 90.0,
+                ParentRecordingIds = new List<string> { ascent.RecordingId },
+                ChildRecordingIds = new List<string> { debris.RecordingId },
+            };
+            ascent.ChildBranchPointId = decouple.Id;
+            debris.ParentBranchPointId = decouple.Id;
+            tree.AddOrReplaceRecording(ascent);
+            tree.AddOrReplaceRecording(injection);
+            tree.AddOrReplaceRecording(transfer);
+            tree.AddOrReplaceRecording(debris);
+            tree.BranchPoints.Add(decouple);
+
+            SwitchContinuationParentResolution res =
+                SwitchSegmentBuilder.ResolveSwitchContinuationParent(tree, 42u);
+
+            Assert.Equal(SwitchContinuationParentStatus.UniqueTerminalLeafFound, res.Status);
+            Assert.Equal(transfer.RecordingId, res.TerminalLeafRecordingId);
+            Assert.Single(res.CandidateRecordingIds);
+            Assert.Contains(logLines, l =>
+                l.Contains("[SwitchSegmentResolver]")
+                && l.Contains("chain-continues")
+                && l.Contains("recordingId=injection")
+                && l.Contains("next=transfer"));
+        }
+
         // Fails if: a tree with no PID-matching recordings does not return
         // NoMatchUseStandalone. Plan §"Goal 5" unrelated-vessel branch.
         [Fact]

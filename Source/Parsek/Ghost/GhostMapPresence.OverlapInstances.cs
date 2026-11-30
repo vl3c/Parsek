@@ -765,6 +765,7 @@ namespace Parsek
             {
                 boundaryOverlapSecondaryPids.Remove(ghostPid); // M1: no-op for genuine self-overlap instances
                 ghostMapVesselPids.Remove(ghostPid);
+                ForgetGhostPidLogKeys(ghostPid, reason);
                 ghostsWithSuppressedIcon.Remove(ghostPid);
                 ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
                 ghostOrbitBounds.Remove(ghostPid);
