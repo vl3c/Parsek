@@ -27,6 +27,8 @@ Not released yet.
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
 - **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
   empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
+- **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
+  XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
   (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
@@ -140,6 +142,18 @@ Not released yet.
   ladders opened only once the recorded part had finished. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
   going back to its part. (SCIENCE-DATA-MOVES)
+- **Dev: a ghost map vessel that fails to tear down logs why** (the error type and where), not a
+  blank message. (GHOST-DIE-WARN-HIDES-EXCEPTION-TYPE)
+- **Dev: a reputation reward under 1 point no longer logs a false reconcile warning.**
+  (REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD)
+- **Dev: early careers no longer log a warning on every flight** about the missing orbit
+  predictor before the Tracking Station upgrade. (SOLVER-UNAVAILABLE-WARN-EARLY-CAREER)
+- **Dev: relaunching after a revert to the VAB no longer logs a false funds warning** for the
+  rollout. (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT)
+- **Dev: the log notes running drill and ISRU animations for every ghost,** not just the first
+  one. (CONVERTER-LOOP-DRIVE-LOG-SHARED-KEY-2026-11-24)
+- **Dev: a crashed stage that is already marked destroyed no longer logs a warning** when its
+  recording closes. (ABANDONED-STAGE-ALREADY-FINALIZED-WARN)
 
 ### Added
 
