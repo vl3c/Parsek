@@ -39,6 +39,8 @@ namespace Parsek
         KeepNoBody,
         /// <summary>The end orbit's state at this UT failed the drone's state check.</summary>
         KeepInvalidState,
+        /// <summary>The end orbit reaches the ground or the air: the drone holds body-fixed.</summary>
+        KeepUnsafeOrbit,
     }
 
     /// <summary>The far watch's answer when a mission's next copy is not drawn after the end hold (item 31).</summary>
@@ -270,7 +272,8 @@ namespace Parsek
         /// body-fixed hold never takes an orbit.
         /// </summary>
         internal static FarWatchEndOrbitPlacement DecideEndOrbitPlacement(FarWatchEndSpawnHold hold,
-            bool orbitChosen, bool bodyFound, bool stateValid)
+            bool orbitChosen, bool bodyFound, bool stateValid, bool groundScanEndOrbit = false,
+            bool periapsisInsideAtmosphere = false)
         {
             if (hold != FarWatchEndSpawnHold.Inertial)
                 return FarWatchEndOrbitPlacement.NotOrbital;
@@ -278,7 +281,13 @@ namespace Parsek
                 return FarWatchEndOrbitPlacement.KeepNoOrbit;
             if (!bodyFound)
                 return FarWatchEndOrbitPlacement.KeepNoBody;
-            return stateValid ? FarWatchEndOrbitPlacement.Place : FarWatchEndOrbitPlacement.KeepInvalidState;
+            if (!stateValid)
+                return FarWatchEndOrbitPlacement.KeepInvalidState;
+            // An orbit that reaches the ground (a ground-scan end) or the air: a packed drone on
+            // it would leave the ghost's spot through the ground or the atmosphere.
+            if (groundScanEndOrbit || periapsisInsideAtmosphere)
+                return FarWatchEndOrbitPlacement.KeepUnsafeOrbit;
+            return FarWatchEndOrbitPlacement.Place;
         }
 
         /// <summary>The one line naming where the drone was put when an orbiting hold started.</summary>
@@ -291,6 +300,11 @@ namespace Parsek
                     "drone placed on the end orbit context={0} rec=#{1} id={2} source={3} body={4} altM={5:F0} peAltM={6:F0} apAltM={7:F0} jumpM={8:F1}",
                     context, index, recordingId ?? "(null)", orbitSource ?? "(none)", bodyName ?? "(none)",
                     altitudeM, periapsisAltM, apoapsisAltM, jumpM);
+            if (placement == FarWatchEndOrbitPlacement.KeepUnsafeOrbit)
+                return string.Format(CultureInfo.InvariantCulture,
+                    "drone holds body-fixed, the end orbit is unsafe context={0} rec=#{1} id={2} source={3} body={4} peAltM={5:F0} apAltM={6:F0}",
+                    context, index, recordingId ?? "(null)", orbitSource ?? "(none)", bodyName ?? "(none)",
+                    periapsisAltM, apoapsisAltM);
             return string.Format(CultureInfo.InvariantCulture,
                 "drone keeps its last follow orbit context={0} rec=#{1} id={2} placement={3} source={4} body={5}",
                 context, index, recordingId ?? "(null)", placement, orbitSource ?? "(none)", bodyName ?? "(none)");

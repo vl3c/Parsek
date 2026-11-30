@@ -3314,8 +3314,8 @@ namespace Parsek
 
         /// <summary>
         /// Draws each ghost the policy holds past its end with an orbiting ending on that end
-        /// orbit (the continuation coast's orbit rule,
-        /// <see cref="ParsekPlaybackPolicy.TryChooseContinuationCoastSegment"/>, the orbit the
+        /// orbit (the end spawn's seed,
+        /// <see cref="ParsekPlaybackPolicy.TryResolveContinuationEndOrbit"/>, the orbit the
         /// far-watch drone is put on), and lets go of it once the policy no longer holds it. A
         /// chain tip whose spawn is blocked is placed by its own hold.
         /// </summary>
@@ -3345,11 +3345,10 @@ namespace Parsek
                     HeldOrbitGhost h;
                     if (!heldOrbitGhosts.TryGetValue(id, out h) || !ReferenceEquals(h.Ghost, state.ghost))
                     {
-                        bool endsOnSegment = RecordingEndpointResolver.TryGetOrbitEndpointUT(rec, out _);
                         OrbitSegment segment;
                         bool encode;
                         string source;
-                        if (!ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, endsOnSegment,
+                        if (!ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
                                 out segment, out encode, out source))
                         {
                             ParsekLog.VerboseRateLimited("Policy", "held-orbit-ghost-none-" + id,
@@ -3376,7 +3375,7 @@ namespace Parsek
                     heldOrbitGhostSeen.Add(id);
                     h.Index = index;
                     bool placed = host.Positioner.TryPositionContinuationCoast(state.ghost, ref h.Segment,
-                        h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, id);
+                        h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, id, state);
                     h.EncodeEndAttitude = false;
                     if (!placed && !h.FailureLogged)
                     {

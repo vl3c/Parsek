@@ -144,6 +144,10 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "1180", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw16-warp-done" }, expect = "OK" },
+  # The switch to the spawned probe starts a recording of it (flight 2026-11-30_1656: the
+  # reload refused `recording-active`): stop and drop it, so no merge dialog opens either.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   # ---- the 1x act (the lane's original shape) ----
   { cmd = "LoadGame", args = { save = "${runSave}", name = "fw16-start" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },

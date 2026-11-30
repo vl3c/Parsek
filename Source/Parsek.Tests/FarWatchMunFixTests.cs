@@ -86,6 +86,50 @@ namespace Parsek.Tests
                 (FarWatchEndSpawnHold)hold, chosen, body, valid));
         }
 
+        // catches: the drone put on an end orbit that reaches the ground (a ground-scan end)
+        // or the air, where a packed drone leaves the ghost's spot.
+        [Theory]
+        [InlineData(false, false, (int)FarWatchEndOrbitPlacement.Place)]
+        [InlineData(true, false, (int)FarWatchEndOrbitPlacement.KeepUnsafeOrbit)]
+        [InlineData(false, true, (int)FarWatchEndOrbitPlacement.KeepUnsafeOrbit)]
+        [InlineData(true, true, (int)FarWatchEndOrbitPlacement.KeepUnsafeOrbit)]
+        public void EndOrbitPlacement_RefusesAnOrbitThroughGroundOrAir(bool groundScan, bool peInAir, int want)
+        {
+            Assert.Equal((FarWatchEndOrbitPlacement)want, FarWatchGapDecisions.DecideEndOrbitPlacement(
+                FarWatchEndSpawnHold.Inertial, true, true, true, groundScan, peInAir));
+            Assert.Equal(FarWatchEndOrbitPlacement.NotOrbital, FarWatchGapDecisions.DecideEndOrbitPlacement(
+                FarWatchEndSpawnHold.BodyFixed, true, true, true, groundScan, peInAir));
+        }
+
+        // catches: the coast, the held ghost, the drone or the map park following the last
+        // orbit segment when the end spawn's seed exists (a last segment before a burn flown
+        // in points would put them on the pre-burn orbit).
+        [Theory]
+        [InlineData(true, true, (int)ContinuationEndOrbitSource.SpawnSeed)]
+        [InlineData(true, false, (int)ContinuationEndOrbitSource.SpawnSeed)]
+        [InlineData(false, true, (int)ContinuationEndOrbitSource.CoastChoice)]
+        [InlineData(false, false, (int)ContinuationEndOrbitSource.None)]
+        public void EndOrbitSource_TheSpawnSeedWins(bool seed, bool coast, int want)
+        {
+            Assert.Equal((ContinuationEndOrbitSource)want,
+                ParsekPlaybackPolicy.ChooseContinuationEndOrbitSource(seed, coast));
+        }
+
+        [Fact]
+        public void SourceGate_EveryEndOrbitReaderUsesTheSpawnSeed()
+        {
+            string coast = Read("Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs");
+            Assert.Contains("TryResolveContinuationEndOrbit(rec, rec.EndUT,", Body(coast, "internal bool TryStartContinuationCoast("));
+            Assert.Contains("VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(", Body(coast, "private static bool TryBuildSpawnSeedSegmentCore("));
+            Assert.Contains("coast.State);", Body(coast, "private void PositionContinuationCoast("));
+            string host = Read("Controllers/ParsekFlightPlaybackHost.cs");
+            Assert.Contains("ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(", Body(host, "private void UpdateHeldOrbitGhosts("));
+            string map = Read("Ghost/GhostMapPresence.FlightMapLifecycle.cs");
+            Assert.Contains("ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(", Body(map, "internal static void ResolveFlightMapNoSegmentArm("));
+            string pos = Read("Controllers/ParsekFlightGhostPositioner.Orbit.cs");
+            Assert.Contains("SetOrbitTailInterpolated(state, segment, ut, cacheKey);", Body(pos, "internal bool TryPositionContinuationCoast("));
+        }
+
         [Fact]
         public void EndOrbitAndSummaryLines_AreInvariant()
         {
@@ -101,6 +145,9 @@ namespace Parsek.Tests
                 Assert.Equal("drone keeps its last follow orbit context=end-spawn rec=#3 id=id3 placement=KeepNoOrbit source=no-terminal-orbit body=(none)", kept);
                 string summary = FarWatchGapDecisions.FormatPastEndHoldSummaryLine("released", 43, "id43",
                     FarWatchEndSpawnHold.Inertial, 880, 14990.4, 102000.6, "Mun");
+                Assert.Equal("drone holds body-fixed, the end orbit is unsafe context=past-end rec=#5 id=id5 source=spawn-seed:stored-segment body=Kerbin peAltM=40000 apAltM=90000",
+                    FarWatchGapDecisions.FormatEndOrbitPlacementLine(FarWatchEndOrbitPlacement.KeepUnsafeOrbit, "past-end", 5,
+                        "id5", "spawn-seed:stored-segment", "Kerbin", double.NaN, 40000.0, 90000.0, double.NaN));
                 Assert.Equal("past-end hold ended reason=released rec=#43 id=id43 hold=Inertial ticks=880 droneMinAltM=14990 droneAltM=102001 body=Mun", summary);
             }
             finally
@@ -138,7 +185,8 @@ namespace Parsek.Tests
             Assert.Contains("PlaceDroneOnEndOrbit(\"end-spawn\"", endSpawn);
             Assert.Contains("LogPastEndHoldSummary(\"end-spawn\");", endSpawn);
             string place = Body(src, "private void PlaceDroneOnEndOrbit(");
-            Assert.Contains("ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(", place);
+            Assert.Contains("ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(", place);
+            Assert.Contains("rec.GroundScanEndOrbit, peInAtmosphere)", place);
             Assert.Contains("FarWatchGapDecisions.DecideEndOrbitPlacement(", place);
             Assert.Contains("CameraDrone.WriteState(drone, body, pos, vel)", place);
             string release = Body(src, "private void ReleasePastEndHold(");

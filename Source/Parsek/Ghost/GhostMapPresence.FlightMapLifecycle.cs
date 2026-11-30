@@ -712,6 +712,21 @@ namespace Parsek
             bool continuationHold = ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
                 rec, hasFutureSegmentEarly, loopEpochShiftSeconds != 0.0, effUT,
                 RecordingStore.CommittedRecordings, out double takeoverUT, out string carrierId);
+            bool needsPark = continuationHold && GhostMapPresence.NeedsTerminalOrbitPark(idx);
+            if (needsPark || (continuationHold && GhostMapPresence.IsParkedOnTerminalOrbit(idx)))
+            {
+                // A segment-driven map vessel whose recording left its orbit segments (its last
+                // points may still follow) stays until the later recording takes the vessel over,
+                // parked on the end spawn's orbit so its line draws the whole way; a parked one
+                // is never moved back onto the terminal fallback (that would restore bounds).
+                flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;
+                if (needsPark && ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, effUT,
+                        out OrbitSegment endOrbit, out _, out string endOrbitSource))
+                    GhostMapPresence.ParkRetainedGhostOnTerminalOrbit(idx, rec, endOrbit, endOrbitSource,
+                        takeoverUT, carrierId, effUT);
+                LogFlightContinuationMapRetention(rec, idx, effUT, takeoverUT, carrierId);
+                return;
+            }
             if (ParsekPlaybackPolicy.TryResolveTerminalFallbackMapOrbitUpdate(
                 rec,
                 idx,
@@ -733,9 +748,6 @@ namespace Parsek
                     if (orbitUpdates == null) orbitUpdates = new List<KeyValuePair<int, (string, double, double)>>();
                     orbitUpdates.Add(new KeyValuePair<int, (string, double, double)>(idx, fallbackKey));
                 }
-                if (continuationHold && effUT >= rec.EndUT)
-                    GhostMapPresence.ParkRetainedGhostOnTerminalOrbit(idx, rec, fallbackSegment, fallbackChanged,
-                        takeoverUT, carrierId, effUT);
                 return;
             }
             flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;

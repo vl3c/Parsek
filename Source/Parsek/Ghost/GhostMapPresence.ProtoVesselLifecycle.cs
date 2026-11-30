@@ -1002,15 +1002,38 @@ namespace Parsek
         /// Update orbit for a recording-index ghost when the ghost traverses orbit segments.
         /// </summary>
         /// <summary>
-        /// A map vessel held past its recording's end through a continuation gap is parked on its
-        /// terminal orbit: the terminal orbit is applied (when the fallback did not just apply
-        /// it, e.g. the last segment has the same elements) and the recorded segment bounds are
-        /// dropped, so the orbit line draws the parked ellipse (the line patch's terminal branch)
+        /// A map vessel held through a continuation gap (from the moment its recording leaves its
+        /// orbit segments) is parked on the end spawn's orbit: that orbit is applied and the
+        /// recorded segment bounds are dropped, so the orbit line draws the parked ellipse (the line patch's terminal branch)
         /// instead of hiding it past the last segment's end (todo
         /// FAR-WATCH-CONTINUATION-GAP-NO-MAP-LINE). Once per vessel: a parked vessel has no bounds.
         /// </summary>
+        /// <summary>A map vessel for the recording that still carries recorded segment bounds (not yet parked).</summary>
+        internal static bool NeedsTerminalOrbitPark(int recordingIndex)
+        {
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel) || vessel == null)
+                return false;
+            uint pid = vessel.persistentId;
+            return ghostOrbitBounds.ContainsKey(pid) || ghostBodyFrameOrbitBounds.ContainsKey(pid);
+        }
+
+        /// <summary>
+        /// A segment-created map vessel for the recording with no bounds left: parked by
+        /// <see cref="ParkRetainedGhostOnTerminalOrbit"/> (a state-vector one never had bounds).
+        /// </summary>
+        internal static bool IsParkedOnTerminalOrbit(int recordingIndex)
+        {
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel) || vessel == null)
+                return false;
+            uint pid = vessel.persistentId;
+            if (ghostOrbitBounds.ContainsKey(pid) || ghostBodyFrameOrbitBounds.ContainsKey(pid))
+                return false;
+            return lastKnownByRecordingIndex.TryGetValue(recordingIndex, out LastKnownGhostFrame last)
+                && string.Equals(last.Source, "Segment", StringComparison.Ordinal);
+        }
+
         internal static void ParkRetainedGhostOnTerminalOrbit(int recordingIndex, Recording rec,
-            OrbitSegment terminalSegment, bool justApplied, double takeoverUT, string carrierId, double effUT)
+            OrbitSegment terminalSegment, string orbitSource, double takeoverUT, string carrierId, double effUT)
         {
             if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel) || vessel == null)
                 return;
@@ -1018,9 +1041,8 @@ namespace Parsek
             bool hadBounds = ghostOrbitBounds.ContainsKey(pid) || ghostBodyFrameOrbitBounds.ContainsKey(pid);
             if (!hadBounds)
                 return;
-            if (!justApplied)
-                ApplyOrbitToVessel(vessel, terminalSegment,
-                    string.Format(ic, "recording #{0} continuation park", recordingIndex), 0.0);
+            ApplyOrbitToVessel(vessel, terminalSegment,
+                string.Format(ic, "recording #{0} continuation park", recordingIndex), 0.0);
             ghostOrbitBounds.Remove(pid);
             ghostBodyFrameOrbitBounds.Remove(pid);
             ghostOrbitLoopShiftedPids.Remove(pid);
@@ -1028,10 +1050,10 @@ namespace Parsek
             ghostIconDrivePropagation.Remove(pid);
             ParsekLog.Info(Tag, string.Format(ic,
                 "Map vessel parked on its terminal orbit through the continuation gap: rec={0} idx={1} pid={2} " +
-                "body={3} sma={4:F0} ecc={5:F4} effUT={6:F2} endUT={7:F2} takeoverUT={8:F2} takeover={9} reapplied={10}",
+                "body={3} sma={4:F0} ecc={5:F4} effUT={6:F2} endUT={7:F2} takeoverUT={8:F2} takeover={9} orbit={10}",
                 rec != null ? rec.RecordingId : "(null)", recordingIndex, pid, terminalSegment.bodyName ?? "(none)",
                 terminalSegment.semiMajorAxis, terminalSegment.eccentricity, effUT,
-                rec != null ? rec.EndUT : double.NaN, takeoverUT, carrierId ?? "(null)", !justApplied));
+                rec != null ? rec.EndUT : double.NaN, takeoverUT, carrierId ?? "(null)", orbitSource ?? "(none)"));
         }
 
         internal static void UpdateGhostOrbitForRecording(

@@ -410,10 +410,11 @@ namespace Parsek
 
         /// <summary>
         /// An orbiting hold starts (past the followed recording's end, or for its end spawn): the
-        /// drone is written onto the recording's end orbit, chosen by the continuation coast's
-        /// own rule (<see cref="ParsekPlaybackPolicy.TryChooseContinuationCoastSegment"/>: the
-        /// last orbit segment when the endpoint is drawn from it, else the terminal orbit), the
-        /// orbit the coasting or held ghost is drawn on. Without it the drone kept the orbit of
+        /// drone is written onto the recording's end orbit, the end spawn's own seed
+        /// (<see cref="ParsekPlaybackPolicy.TryResolveContinuationEndOrbit"/>), the orbit the
+        /// coasting or held ghost is drawn on. An end orbit that dips into the atmosphere, or a
+        /// ground-scan end (its low point among the peaks), is not taken: the drone holds its
+        /// spot body-fixed instead (pure <see cref="FarWatchGapDecisions.DecideEndOrbitPlacement"/>). Without it the drone kept the orbit of
         /// its last follow write, which a still target turns into a fall (todo
         /// FAR-WATCH-PAST-END-DRONE-FALLS). Once per recording ending.
         /// </summary>
@@ -424,12 +425,11 @@ namespace Parsek
                 return;
             if (hold == FarWatchEndSpawnHold.Inertial && endOrbitPlacedRecordingId == rec.RecordingId)
                 return;
-            bool endsOnSegment = RecordingEndpointResolver.TryGetOrbitEndpointUT(rec, out _);
             OrbitSegment segment = default(OrbitSegment);
             bool encode;
             string source = "body-fixed";
             bool chosen = hold == FarWatchEndSpawnHold.Inertial
-                && ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, endsOnSegment,
+                && ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, evalUT,
                     out segment, out encode, out source);
             CelestialBody body = chosen ? FlightGlobals.GetBodyByName(segment.bodyName) : null;
             bool valid = false;
@@ -456,16 +456,23 @@ namespace Parsek
                     valid = false;
                 }
             }
+            bool peInAtmosphere = orbit != null && body != null && body.atmosphere
+                && orbit.PeA < body.atmosphereDepth;
             FarWatchEndOrbitPlacement placement = FarWatchGapDecisions.DecideEndOrbitPlacement(
-                hold, chosen, body != null, valid);
+                hold, chosen, body != null, valid, rec.GroundScanEndOrbit, peInAtmosphere);
             if (placement == FarWatchEndOrbitPlacement.NotOrbital)
                 return;
             endOrbitPlacedRecordingId = rec.RecordingId;
             if (placement != FarWatchEndOrbitPlacement.Place)
             {
                 ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatEndOrbitPlacementLine(placement, context, index,
-                    rec.RecordingId, source, chosen ? segment.bodyName : null, double.NaN, double.NaN, double.NaN,
-                    double.NaN));
+                    rec.RecordingId, source, chosen ? segment.bodyName : null, double.NaN,
+                    orbit != null ? orbit.PeA : double.NaN, orbit != null ? orbit.ApA : double.NaN, double.NaN));
+                if (placement == FarWatchEndOrbitPlacement.KeepUnsafeOrbit && drone.mainBody != null)
+                {
+                    SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+                    WriteHoldPoint();
+                }
                 return;
             }
             double jump = (drone.GetWorldPos3D() - pos).magnitude;
