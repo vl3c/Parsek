@@ -240,7 +240,8 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Four profiles: `stock-minimal`, `modded-compat`, `stock-tree` and `modded-restock`.
+  Five profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock` and
+  `c1-career`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -428,6 +429,21 @@ it with `provision.py --profile modded-restock`; a spec selects it with
 `instanceProfile = "modded-restock"`. It is a secondary instance under the same
 byte-identical `Parsek.dll` admission rule. The D17 registry dimension stays
 `modded-compat`'s.
+
+`c1-career.toml` (2026-11-30) is `modded-compat` with `ProbesBeforeCrew` removed from
+`devSourcedMods` and its own `instanceDir` (`automation/c1-career`); every other key is
+identical, which `test_provlib.C1CareerProfileTests` asserts key for key. It mirrors the
+owner's own play install (CommunityTechTree, ReStock, ReStockPlus, B9PartSwitch,
+Kopernicus, Waterfall and the four pinned optional mods, no ProbesBeforeCrew) as far as
+the dev install and the pins allow, for the lanes that replay his career from the
+operator-local fixture `parsek-c1` (RFF-1 / RFF-2, operator tier, in no cadence tier).
+On stock-minimal that career read install differences as Parsek ones: ships built from
+ReStock+ parts failed to load, and ProbesBeforeCrew moved parts between tech nodes so
+bought parts read as not researched. The profile header lists the owner's mods it still
+lacks. Provision it with `provision.py --profile c1-career` (or claim a lease with
+`ksp_lease.py claim --profile c1-career` and provision under it with `--lease`); a
+spec selects it with `instanceProfile = "c1-career"`. It is a secondary instance under
+the same byte-identical `Parsek.dll` admission rule outside a lease.
 
 **Pinned optional mods.** An `[[optionalMods]]` entry carrying `pin = "<pins.toml
 table>"` is never looked up in the dev GameData. Its pins table is `kind =
@@ -714,7 +730,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   when the owner is away.
 - **kRPC ports.** The SETTINGS phase stamps the golden kRPC settings with the
   slot's ports: profile base (stock-minimal 50000, stock-tree 50020,
-  modded-compat 50040, modded-restock 50060) + `2*(K-1)` for RPC and the next
+  modded-compat 50040, modded-restock 50060, c1-career 50080) + `2*(K-1)` for RPC and the next
   port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to

@@ -195,8 +195,10 @@ FULL_RUN_TIER_ORDER: Tuple[str, ...] = ("daily", "nightly", "weekly", "perpr",
 FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # Profile order inside a tier, and the provisioning order: the reference instance
 # first, because the others admit against ITS Parsek.dll.
+# c1-career is last: its only lanes (RFF-*) are operator tier on the operator-local
+# parsek-c1 fixture, so a full run flies them only on the machine that staged it.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
-                                           "modded-restock")
+                                           "modded-restock", "c1-career")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

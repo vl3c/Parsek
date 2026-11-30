@@ -20,6 +20,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## REPLAY-RECORD-UNPAID-REACH-LOST: after a rewind and fast-forward, a world record reached only in its unpaid first band is gone from the save [FILED 2026-11-30 from lane RFF-1 on V's career (`2026-11-30_1050_RFF-1-c1-one-cycle`); OPEN; display only, no money; low]
+
+V's save 3 carries `RecordsDepth { reached = 1059.0 record = 0.987 }` (a dive under 1 m that paid nothing). After one career-start rewind and a Warp to time back to the same date, the node is missing from SCENARIO ProgressTracking. No ledger row records a reach that paid nothing, so the replay has nothing to restore it from (the replay restores the paid record bands, dates included, since REPLAY-MILESTONE-DETAILS-LOST). Effect: stock forgets that depth record; the next dive re-reaches it, again for no reward. The same gap moves a paid record's date: stock re-stamps a record node's date on every unpaid in-band improvement, the replay can only restore the last paid band's UT (`RecordsAltitude completed` 750.63 before, 657.79 after, `2026-11-30_1135_RFF-1-c1-one-cycle` on c1-career). Lanes RFF-1 / RFF-2 list both as keyed known divergences (`milestones` key `RecordsDepth`, `milestones.ut` key `Records`), so the rest of the milestone facets still gate.
+
+Fix (not started): record the unpaid first-band reach (a zero-value milestone row, or the reach UT alone) so the replay can restore `reached` and `record`; decide whether that is worth a ledger row.
+
+
 ## ~~REPLAY-MILESTONE-DETAILS-LOST~~: after a rewind and fast-forward, every milestone the replay restored showed date 0, no crew, no vessel, and lost "manned only" [FILED 2026-11-30 from lane RFF-1 on V's career "Parsek C1" (`2026-11-30_1050_RFF-1-c1-one-cycle`, `rff1-ref.sfs` vs `rff1-cycle1.sfs`; the same losses in V's own `3.sfs` vs `3 - after rewind.sfs` from an older build); FIXED 2026-11-30, branch `replay-milestone-details` (1.0.4); xUnit `ReplayMilestoneDetailsTests`; display and stock contract generation, no money; low-medium]
 
 What: load save 3, rewind to the start of the game (Timeline Warp to time), fast-forward to the same date, save. In SCENARIO ProgressTracking every replayed node read `completed = 0` / `reached = 0` (was `FirstLaunch completed = 307.26`, `Kerbin/Orbit completed = 2414.86`, `Mun reached = 20840.46`), its `crew { crews = Jebediah Kerman }` came back empty and `vessel { name = R1 flag = ... }` empty, `completedManned = <UT>` (`Kerbin/Landing`, `Mun/ReturnFromFlyBy`, `Mun/ReturnFromOrbit`) came back as a plain `completed` (stock then loads it as manned AND unmanned, and its contract generation reads that), and `RecordsDepth` (reached only, `record = 0.98`) was gone.

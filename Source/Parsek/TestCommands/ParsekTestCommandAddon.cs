@@ -1096,6 +1096,14 @@ namespace Parsek.TestCommands
                 TryCompleteTrackingStationRecover(now);
                 return;
             }
+            // The Tracking Station route, in the .TrackingStationRoute.cs partial: the stock
+            // control pressed once usable, answered once the destination scene settled.
+            if (completionVerb == TestCommandTrackingStationRoute.GoVerb
+                || completionVerb == TestCommandTrackingStationRoute.LeaveVerb)
+            {
+                TryCompleteTrackingStationRoute(now);
+                return;
+            }
             // SimulateStockSwitchClick site=ts / site=ksc, in the .SimulateSwitchClickFly.cs
             // partial: a stock Fly pressed in its own scene, answered once the FLIGHT load
             // settled and the armed intent was spent. site=map never reaches here (single-phase).
@@ -1832,6 +1840,10 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.EvaMove(ParsedCommand cmd) => EvaMoveImpl(cmd);
         // FarWatch: body + two-phase completion in ParsekTestCommandAddon.FarWatch.cs.
         void ITestCommandExecutor.FarWatch(ParsedCommand cmd) => FarWatchImpl(cmd);
+        // The Tracking Station route: bodies + two-phase completion in
+        // ParsekTestCommandAddon.TrackingStationRoute.cs.
+        void ITestCommandExecutor.GoToTrackingStation(ParsedCommand cmd) => GoToTrackingStationImpl(cmd);
+        void ITestCommandExecutor.LeaveTrackingStation(ParsedCommand cmd) => LeaveTrackingStationImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -1915,6 +1927,8 @@ namespace Parsek.TestCommands
                 case "PickUpFlag": exec.PickUpFlag(cmd); break;
                 case "EvaMove": exec.EvaMove(cmd); break;
                 case "FarWatch": exec.FarWatch(cmd); break;
+                case "GoToTrackingStation": exec.GoToTrackingStation(cmd); break;
+                case "LeaveTrackingStation": exec.LeaveTrackingStation(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;
