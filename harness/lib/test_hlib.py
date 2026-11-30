@@ -11068,8 +11068,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
     # `test_every_untagged_candidate_is_classified` until someone decides.
     REVIEWED_UNTAGGED = {
         # THE REWIND / FAST-FORWARD CAREER CYCLES, 2026-11-30 (V's go, rewind-ff-state-checks).
-        "RFF-1-c1-one-cycle.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `parsek-c1` (V's career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). One career-start rewind and fast-forward compared save to save (careerCompare) plus the Tracking Station ghost count before and after. AUTHORED 2026-11-30, NEVER FLOWN; owed: its first flight",
-        "RFF-2-c1-three-cycles.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host and cycle, three times in a row, each save compared with the one reference. AUTHORED 2026-11-30, NEVER FLOWN; owed: its first flight",
+        "RFF-1-c1-one-cycle.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `parsek-c1` (V's career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). One career-start rewind and fast-forward compared save to save (careerCompare) plus the Tracking Station ghost count before and after. LIVE-PROVEN 2026-11-30",
+        "RFF-2-c1-three-cycles.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host and cycle, three times in a row, each save compared with the one reference. LIVE-PROVEN 2026-11-30",
+        "RFF-3-c1-rewind-to-launch.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, with a Rewind-to-Launch (the P1 Mun relay launch) instead of the career-start reset. FLOWN 2026-11-30 RED by finding REPLAY-MANNED-UPGRADE-LOST; owed: the re-flight on that fix",
+        "RFF-6-c1-stock-warp-forward.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, forward with plain stock time warp. LIVE-PROVEN 2026-11-30",
+        "RFF-7-c1-save-load-mid-forward.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, with a save and Load-menu reload half-way. LIVE-PROVEN 2026-11-30",
         # THE SCRIPTED CAMPAIGN FIXTURE BUILDERS, 2026-10-25.
         "CS-0-new-science-game.toml": "tier=operator as a FIXTURE BUILDER, NOT debt: it creates a genuine stock New Game (Science, Normal) through the NewGame seam verb on the stock-tree instance, and its produced save is harvested once as `cs-science-new`, the host of CS-1. Its value is the harvested fixture, not a regression floor. FLOWN PASS `2026-10-25_1743` and harvested; owed: nothing but the ordinary promotion call",
         "CS-1-science-first-hop.toml": "tier=operator by MECHANISM, NOT debt: scripted campaign stage 1 on the harvested `cs-science-new` new game, LIVE-PROVEN 2026-10-26 on the three-Goo cut (`2026-10-25_2243`, 4/4 aboard, science 0 -> 21.5); it stays operator because its instance profile, stock-tree, is not in the nightly instance set",
@@ -14946,6 +14949,9 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     CAREERCMP_ARMED_SPECS = {
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
+        "RFF-3-c1-rewind-to-launch",
+        "RFF-6-c1-stock-warp-forward",
+        "RFF-7-c1-save-load-mid-forward",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
@@ -23676,6 +23682,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # careerCompare row and the Tracking Station ghost count.
         "RFF-1-c1-one-cycle.toml",
         "RFF-2-c1-three-cycles.toml",
+        "RFF-3-c1-rewind-to-launch.toml",
+        "RFF-6-c1-stock-warp-forward.toml",
+        "RFF-7-c1-save-load-mid-forward.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):
