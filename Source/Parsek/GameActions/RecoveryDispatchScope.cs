@@ -188,7 +188,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure: true for the events a progress node's completion raises: the
-        /// <c>MilestoneAchieved</c> itself and a funds / reputation / science change keyed
+        /// <c>MilestoneAchieved</c> itself, the node's crew kind (<c>MilestoneKindAdded</c>) and
+        /// a funds / reputation / science change keyed
         /// <see cref="ProgressionReasonKey"/>. The recovery's own payout (<c>VesselRecovery</c>),
         /// crew and XP events are not progress events and keep their existing routing.
         /// </summary>
@@ -197,6 +198,10 @@ namespace Parsek
             switch (type)
             {
                 case GameStateEventType.MilestoneAchieved:
+                // A crew kind stock sets on a node in the same recovery (the recovered science's
+                // CrewSensitiveComplete(ProtoVessel), REPLAY-MANNED-UPGRADE-LOST) belongs to the
+                // same recording as the milestone.
+                case GameStateEventType.MilestoneKindAdded:
                     return true;
                 case GameStateEventType.FundsChanged:
                 case GameStateEventType.ReputationChanged:

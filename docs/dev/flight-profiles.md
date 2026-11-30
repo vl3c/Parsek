@@ -20,8 +20,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 165 |
 | seam-only lanes | 581 |
-| LIVE-PROVEN date in status row | 628 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 629 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -117,7 +117,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RCS | 1 | - | 1 | - | - | - | 1 |
 | REV | 1 | - | - | 1 | - | - | 1 |
 | RF | 32 | - | 2 | 30 | - | 15 | 30 |
-| RFF | 5 | - | - | 5 | - | - | 4 |
+| RFF | 5 | - | - | 5 | - | - | 5 |
 | RFK | 2 | - | - | 2 | - | - | 2 |
 | RFN | 2 | - | - | 2 | - | - | 2 |
 | RFP | 1 | - | 1 | - | - | - | 1 |
@@ -378,7 +378,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 483 | 134 | 414 | RF 29, V 26, RW 25, B 24, QL 22, GUI 19, LAB 18, EVA 17 +106 |
+| Kerbin | 483 | 134 | 415 | RF 29, V 26, RW 25, B 24, QL 22, GUI 19, LAB 18, EVA 17 +106 |
 | Mun | 78 | 15 | 68 | RW 22, V 8, B 5, CS 5, FW 4, RSQ 4, TP 4, SOI 3, CT 2 +18 |
 | Minmus | 13 | 5 | 9 | V 6, B 5, AP 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1265,11 +1265,11 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-10-far-watch-window-buttons-autosave | operator | kerbin-splashdown-recorded | seam | Kerbin | reload, warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
 | FW-11-far-watch-node-return-ship-recording | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-28 |
 | FW-12-far-watch-alarm-return-and-jump | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump, vessel-switch | - | LIVE-PROVEN 2026-11-28 |
-| FW-13-far-watch-w-cycle | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
-| FW-14-far-watch-loop-mission-end | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-13-far-watch-w-cycle | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-30 |
+| FW-14-far-watch-loop-mission-end | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-30 |
 | FW-15-far-watch-ghost-ends-no-loop | operator | refly-a-recorded-replay-scope | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-16-far-watch-end-spawn-switch | operator | refly-a-recorded-end-spawn | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
-| FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
+| FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-30 |
 | FW-20-far-watch-ingame-category | operator | refly-a-recorded | seam | Kerbin | warp | FarWatch | LIVE-PROVEN 2026-11-28 |
 | FW-21-marker-menu-watch | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-22-watch-coasts-to-later-recording | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-11-30 |
@@ -1278,8 +1278,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
 | FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-29 |
 | FW-7-far-watch-mun-career-contracts | operator | cs-career-mun2 | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-28 |
-| FW-8-far-watch-follow-save-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-9-far-watch-hand-back-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-8-far-watch-follow-save-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-30 |
+| FW-9-far-watch-hand-back-reload | operator | refly-a-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-30 |
 
 ### FXC (1)
 
@@ -1326,7 +1326,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | GS-3-switch-nudge-deployed | operator | gs2-orbital-stack | gs2_orbital_probe_deploy | Kerbin | scene-change, vessel-switch | - | RE-CUT AND RE-FLOWN 2026-10-24 (branch cl... |
 | GS-6-part-event-applier-sweep | nightly | gs1-two-stage-pad | kx_rewind_watch | Kerbin | - | - | LIVE-PROVEN 2026-09-02 |
 | GS-7-kerbalx-crash-watch-hold | operator | gs1-two-stage-pad | kx_rewind_watch | Kerbin | - | - | LIVE-PROVEN 2026-09-08 |
-| GS-8-kerbalx-zone-round-trip | nightly | gs1-two-stage-pad | kx_rewind_watch | Kerbin | - | - | JUMP GATE ADDED 2026-11-23, RE-FLOWN GREE... |
+| GS-8-kerbalx-zone-round-trip | nightly | gs1-two-stage-pad | kx_rewind_watch | Kerbin | - | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
 | GS-9-kerbalx-repeat-rewind | nightly | gs1-two-stage-pad | kx_rewind_watch | Kerbin | - | - | LIVE-PROVEN 2026-09-11 |
 
 ### GUI (28)
@@ -1853,7 +1853,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | RFF-1-c1-one-cycle | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
 | RFF-2-c1-three-cycles | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
-| RFF-3-c1-rewind-to-launch | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | FLOWN 2026-11-30 |
+| RFF-3-c1-rewind-to-launch | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
 | RFF-6-c1-stock-warp-forward | operator | parsek-c1 | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
 | RFF-7-c1-save-load-mid-forward | operator | parsek-c1 | seam | Kerbin | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-11-30 |
 
@@ -2282,7 +2282,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V5-ts-loop-arrival | operator | duna-direct-recorded | seam | Duna | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
 | V6M-mun-player-loop | operator | mun-orbit-recorded | seam | Mun | time-jump | - | RE-FLOWN GREEN 2026-11-22 ON THE FAITHFUL... |
 | V6T-mun-ts-arrival | operator | mun-orbit-recorded | seam | Mun | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
-| V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN GREEN 2026-11-22 ON THE FAITHFUL... |
+| V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
 | V7T-minmus-ts-arrival | operator | minmus-orbit-recorded | seam | Minmus | reload, save, time-jump, scene-change | - | 2026-09-27: FLOWN GREEN (2026-09-27_1230,... |
 | V7W-minmus-physics-warp | nightly | minmus-orbit-recorded | seam | Minmus | warp, physics-warp, time-jump | - | LIVE-PROVEN 2026-09-26 |
 | V8-eve-player-loop | operator | eve-orbit-recorded | seam | Eve | time-jump | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
@@ -2319,7 +2319,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| W1-watch-distance-cutoff | operator | kerbin-splashdown-recorded | seam | Kerbin | time-jump | - | GREEN AGAIN 2026-10-15: 2026-10-15_2148 a... |
+| W1-watch-distance-cutoff | operator | kerbin-splashdown-recorded | seam | Kerbin | time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
 
 ### WDK (1)
 

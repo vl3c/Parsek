@@ -1217,6 +1217,94 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The completion kinds stock's <c>CrewSensitiveComplete</c> just set on a node
+        /// (todo REPLAY-MANNED-UPGRADE-LOST): every crew-sensitive node calls it on each
+        /// achievement (decompiled KSP 1.12.5), and on a node already complete it is the only
+        /// trace of a crewed (or uncrewed) repeat, which fires no <c>OnProgressComplete</c>.
+        /// Called by <see cref="Patches.MilestoneKindCapturePatch"/>'s postfix with the flags
+        /// from before the call. Each kind it turned on becomes a
+        /// <see cref="GameStateEventType.MilestoneKindAdded"/> event, staged like every flight
+        /// event (tagged to the live recording, a ledger row only when its tree commits).
+        /// </summary>
+        internal static void OnMilestoneKindsChanged(ProgressNode node, bool mannedBefore, bool unmannedBefore,
+            double ut)
+        {
+            if (node == null)
+                return;
+            bool mannedAfter = node.IsCompleteManned;
+            bool unmannedAfter = node.IsCompleteUnmanned;
+            if ((mannedAfter && !mannedBefore) || (unmannedAfter && !unmannedBefore))
+            {
+                string milestoneId = QualifyMilestoneId(node);
+                if (FarWatchAwardScope.ShouldRefuseAward(node, "MilestoneKind", milestoneId))
+                    return;
+                RegisterMilestoneKindChange(milestoneId, mannedBefore, unmannedBefore,
+                    mannedAfter, unmannedAfter, ut);
+            }
+        }
+
+        /// <summary>
+        /// Pure: the <see cref="GameStateEventType.MilestoneKindAdded"/> event of one kind.
+        /// </summary>
+        internal static GameStateEvent BuildMilestoneKindEvent(double ut, string milestoneId, string kind)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.MilestoneKindAdded,
+                key = milestoneId ?? "",
+                detail = "kind=" + (kind ?? "")
+            };
+        }
+
+        /// <summary>
+        /// Emits one <see cref="GameStateEventType.MilestoneKindAdded"/> event per kind turned
+        /// on, tagged to the live recording, and forwards an ownerless one straight to the
+        /// ledger (a KSC achievement). Refused during action replay (the patcher writes the
+        /// flags itself and never through stock) and for an unnamed node. Returns how many
+        /// events it emitted. Internal static for testability.
+        /// </summary>
+        internal static int RegisterMilestoneKindChange(string milestoneId,
+            bool mannedBefore, bool unmannedBefore, bool mannedAfter, bool unmannedAfter, double ut)
+        {
+            if (IsReplayingActions)
+            {
+                ParsekLog.Verbose("GameStateRecorder",
+                    $"MilestoneKindAdded '{milestoneId ?? ""}' suppressed during action replay");
+                return 0;
+            }
+            if (string.IsNullOrEmpty(milestoneId))
+            {
+                ParsekLog.Verbose("GameStateRecorder", "MilestoneKindAdded: empty node Id - skipped");
+                return 0;
+            }
+            int emitted = 0;
+            if (mannedAfter && !mannedBefore)
+                emitted += EmitMilestoneKind(milestoneId, MilestoneNodeDetails.Manned, ut);
+            if (unmannedAfter && !unmannedBefore)
+                emitted += EmitMilestoneKind(milestoneId, MilestoneNodeDetails.Unmanned, ut);
+            return emitted;
+        }
+
+        private static int EmitMilestoneKind(string milestoneId, string kind, double ut)
+        {
+            var evt = BuildMilestoneKindEvent(ut, milestoneId, kind);
+            // Inside a vessel recovery with no live recorder the open recovery scope tags it to
+            // the recovered recording, like the MilestoneAchieved beside it: a committed owner
+            // is written at once under that tag (a supersede of it retires the row), a pending
+            // owner's commit books it.
+            Emit(ref evt, "MilestoneKindAdded", out RecoveryEventOwner recoveryOwner);
+            ParsekLog.Info("GameStateRecorder",
+                $"Game state: MilestoneKindAdded '{milestoneId}' kind={kind} " +
+                $"ut={ut.ToString("R", CultureInfo.InvariantCulture)} recordingId='{evt.recordingId ?? ""}'");
+            if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
+                LedgerOrchestrator.OnKscSpending(evt);
+            else
+                WriteRecoveryOwnedMilestoneIfAny(evt, recoveryOwner);
+            return 1;
+        }
+
+        /// <summary>
         /// #443: emit-and-register half of <see cref="OnProgressComplete"/>, extracted as
         /// an internal static so the cached pending-map entry vs. stored-slot identity
         /// match is directly testable without going through the live

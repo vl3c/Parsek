@@ -6,7 +6,7 @@ namespace Parsek
     /// <summary>What a W / Watch request does (design-far-watch.md 8.4, 12.2).</summary>
     internal enum FarWatchWatchRequest
     {
-        /// <summary>Today's near watch (ghost within 300 km of the ship, no far watch running).</summary>
+        /// <summary>Today's near watch (ghost within 200 km of the ship, no far watch running).</summary>
         NearWatch,
         /// <summary>A far ghost, or a ghost at another body, with the ship safe: the far watch starts directly.</summary>
         FarWatchDirect,
@@ -77,14 +77,14 @@ namespace Parsek
     /// </summary>
     internal static class FarWatchDecisions
     {
-        internal const double TakeoverDistanceMeters = 290_000.0;
-        internal const double HandbackDistanceMeters = 250_000.0;
-        internal const double NearWatchRangeMeters = 300_000.0;
+        internal const double TakeoverDistanceMeters = 190_000.0;
+        internal const double HandbackDistanceMeters = 150_000.0;
+        internal const double NearWatchRangeMeters = 200_000.0;
 
         /// <summary>
-        /// Takeover from the near watch (8.4): the watched ghost has reached 290 km from the ship
-        /// while no far watch runs. The switch completes before 300 km. Since step 4 the body
-        /// does not matter: a near-watched ghost that crosses into another SOI before 290 km is
+        /// Takeover from the near watch (8.4): the watched ghost has reached 190 km from the ship
+        /// while no far watch runs. The switch completes before 200 km. Since step 4 the body
+        /// does not matter: a near-watched ghost that crosses into another SOI before 190 km is
         /// taken over as soon as its distance qualifies.
         /// </summary>
         internal static bool ShouldTakeOver(bool watchingGhost, FarWatchState state, double distanceToShip)
@@ -94,7 +94,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A near watch is today's entry (8.4): the ghost on the ship's body within 300 km. A
+        /// A near watch is today's entry (8.4): the ghost on the ship's body within 200 km. A
         /// ghost at another body is never near, whatever its distance (today's near watch keeps
         /// its same-body guard), so it always needs the far watch.
         /// </summary>
@@ -114,7 +114,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Hand back for distance (8.4): the watched ghost is within 250 km of the ship on the
+        /// Hand back for distance (8.4): the watched ghost is within 150 km of the ship on the
         /// ship's body. A ghost at another body never triggers it (its distance to the ship is
         /// across an SOI boundary, and the near watch it would hand to needs the same body).
         /// </summary>
@@ -125,7 +125,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Today's 305 km near-watch exit does not apply while a far watch runs: the drone is the
+        /// Today's 205 km near-watch exit does not apply while a far watch runs: the drone is the
         /// active vessel (or about to be), so the distance it reads is not the ship's.
         /// </summary>
         internal static bool SuppressNearWatchCutoff(FarWatchState state)
@@ -550,7 +550,7 @@ namespace Parsek
         /// <summary>The snap-back screen message when the far watch was refused (ruled: stock's reason).</summary>
         internal static string SnapBackMessage(string reasonText)
         {
-            return string.IsNullOrEmpty(reasonText) ? "Watch ended at 300 km" : "Watch ended at 300 km: " + reasonText;
+            return string.IsNullOrEmpty(reasonText) ? "Watch ended at 200 km" : "Watch ended at 200 km: " + reasonText;
         }
 
         private static bool IsFinite(double x)
@@ -560,10 +560,10 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The takeover attempts of one near watch (8.4): at 290 km and beyond the takeover is tried
+    /// The takeover attempts of one near watch (8.4): at 190 km and beyond the takeover is tried
     /// at most once per real second while it keeps being refused, whatever refused it (an entry
     /// refusal never reaches the safety check, so the verdict's time cannot pace it), and the
-    /// 300 km snap-back message names the last refusal's own reason.
+    /// 200 km snap-back message names the last refusal's own reason.
     /// </summary>
     internal sealed class FarWatchTakeoverGate
     {

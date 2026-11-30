@@ -100,6 +100,8 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                 // ResourceScanUnlocked flips stock scan state; no pool moves.
                 case GameActionType.ResourceScanUnlocked:
+                // MilestoneKindAchieved records a progress node's crew kind; no pool moves.
+                case GameActionType.MilestoneKindAchieved:
                 case GameActionType.FacilityDestruction:
                 case GameActionType.StrategyDeactivate:
                 case GameActionType.FundsInitial:

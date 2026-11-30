@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -38,6 +39,10 @@ namespace Parsek
         /// in this walk: the date the record band the patch rebuilds was last raised.</summary>
         private readonly Dictionary<string, double> lastRecordCreditUT =
             new Dictionary<string, double>();
+        /// <summary>Per milestone id, the earliest UT of a walked
+        /// <see cref="GameActionType.MilestoneKindAchieved"/> row of each kind (NaN: none).</summary>
+        private readonly Dictionary<string, MilestoneNodeDetails.NodeKinds> walkKinds =
+            new Dictionary<string, MilestoneNodeDetails.NodeKinds>(StringComparer.Ordinal);
         private PreLedgerProgressSeed progressSeed = PreLedgerProgressSeed.NotCaptured;
 
         /// <summary>
@@ -87,6 +92,7 @@ namespace Parsek
             oneShotPaid.Clear();
             creditingRows.Clear();
             lastRecordCreditUT.Clear();
+            walkKinds.Clear();
             effectiveMilestoneCounts.Clear();
             recordBook.Reset(progressSeed.Captured ? progressSeed.RecordPaidCounts : null);
 
@@ -131,6 +137,11 @@ namespace Parsek
         /// </summary>
         public void ProcessAction(GameAction action)
         {
+            if (action.Type == GameActionType.MilestoneKindAchieved)
+            {
+                ProcessKindRow(action);
+                return;
+            }
             if (action.Type != GameActionType.MilestoneAchievement)
                 return;
 
@@ -455,6 +466,32 @@ namespace Parsek
         {
             if (milestoneId == null) return null;
             return creditingRows.TryGetValue(milestoneId, out GameAction row) ? row : null;
+        }
+
+        /// <summary>
+        /// A <see cref="GameActionType.MilestoneKindAchieved"/> row: the walk keeps each
+        /// kind's earliest UT (todo REPLAY-MANNED-UPGRADE-LOST). It earns nothing.
+        /// </summary>
+        private void ProcessKindRow(GameAction action)
+        {
+            string id = action.MilestoneId;
+            if (string.IsNullOrEmpty(id))
+                return;
+            MilestoneNodeDetails.NodeKinds kinds;
+            if (!walkKinds.TryGetValue(id, out kinds))
+                kinds = MilestoneNodeDetails.NodeKinds.None;
+            walkKinds[id] = MilestoneNodeDetails.AddKind(kinds, action.MilestoneKind, action.UT);
+        }
+
+        /// <summary>
+        /// The completion kinds the walked <see cref="GameActionType.MilestoneKindAchieved"/>
+        /// rows give the milestone (each kind's earliest UT; NaN when no row of it).
+        /// </summary>
+        internal MilestoneNodeDetails.NodeKinds GetWalkKinds(string milestoneId)
+        {
+            if (milestoneId != null && walkKinds.TryGetValue(milestoneId, out MilestoneNodeDetails.NodeKinds kinds))
+                return kinds;
+            return MilestoneNodeDetails.NodeKinds.None;
         }
 
         /// <summary>
