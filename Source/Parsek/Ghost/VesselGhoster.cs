@@ -85,6 +85,18 @@ namespace Parsek
 
             string vesselName = vessel.vesselName ?? "(unnamed)";
 
+            // Backstop for every hold path: the ship the player flies is never despawned
+            // (the flight scene would be left with no vessel under the camera).
+            Vessel playerShip = FarWatchPlayerVessel.Resolve();
+            if (playerShip != null && ReferenceEquals(playerShip, vessel))
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "GhostVessel refused: pid={0} name={1} is the player's ship - left live",
+                        vesselPid, vesselName));
+                return false;
+            }
+
             // Capture snapshot before despawn
             ConfigNode snapshot = FlightRecorder.TryBackupSnapshot(vessel);
             if (snapshot == null)
@@ -1713,6 +1725,77 @@ namespace Parsek
         internal static bool ShouldAttemptGhosting(uint vesselPid, bool vesselExists)
         {
             return vesselPid != 0 && vesselExists;
+        }
+
+        internal const string ExemptPlayerShip = "player-ship";
+        internal const string ExemptReFlyVessel = "refly-vessel";
+
+        /// <summary>
+        /// Pure: why a chain-claimed vessel must stay live, or null when it may be ghosted.
+        /// The ship the player is flying (<paramref name="playerShipPid"/>) and the vessel of a
+        /// live Re-Fly session (<paramref name="reFlyVesselPid"/>) are never despawned: ghosting
+        /// them leaves the flight scene with no vessel under the camera. A zero pid matches nothing.
+        /// </summary>
+        internal static string ResolveChainGhostExemption(
+            uint claimPid, uint playerShipPid, uint reFlyVesselPid)
+        {
+            if (claimPid == 0)
+                return null;
+            if (playerShipPid != 0 && claimPid == playerShipPid)
+                return ExemptPlayerShip;
+            if (reFlyVesselPid != 0 && claimPid == reFlyVesselPid)
+                return ExemptReFlyVessel;
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="claimPids"/> (the vessels a chain holds back) without the ones
+        /// <see cref="ResolveChainGhostExemption"/> keeps live. Logs one Info line per kept
+        /// vessel (bounded by the chain's claims; the chain feed runs once per flight load or
+        /// commit) and adds the count to <paramref name="exemptCount"/>. The chain itself stays
+        /// active: only the despawn is withheld.
+        /// </summary>
+        internal static List<uint> RemoveChainGhostExemptions(
+            List<uint> claimPids, uint chainKey, GhostChain chain,
+            uint playerShipPid, uint reFlyVesselPid, ref int exemptCount)
+        {
+            var kept = new List<uint>();
+            if (claimPids == null)
+                return kept;
+            for (int i = 0; i < claimPids.Count; i++)
+            {
+                uint pid = claimPids[i];
+                string reason = ResolveChainGhostExemption(pid, playerShipPid, reFlyVesselPid);
+                if (reason == null)
+                {
+                    kept.Add(pid);
+                    continue;
+                }
+                exemptCount++;
+                ParsekLog.Info(Tag,
+                    string.Format(ic,
+                        "Chain vessel pid={0} kept live: {1} (chain={2} firstClaimUT={3} spawnUT={4}) " +
+                        "- the vessel the player flies is never ghosted",
+                        pid, reason, chainKey,
+                        FirstClaimUTFor(chain, pid).ToString("F1", ic),
+                        chain != null ? chain.SpawnUT.ToString("F1", ic) : "NaN"));
+            }
+            return kept;
+        }
+
+        private static double FirstClaimUTFor(GhostChain chain, uint pid)
+        {
+            if (chain == null)
+                return double.NaN;
+            if (chain.ClaimedVessels != null)
+            {
+                for (int i = 0; i < chain.ClaimedVessels.Count; i++)
+                    if (chain.ClaimedVessels[i].Pid == pid)
+                        return chain.ClaimedVessels[i].FirstClaimUT;
+            }
+            if (chain.Links != null && chain.Links.Count > 0)
+                return chain.Links[0].ut;
+            return double.NaN;
         }
 
         /// <summary>

@@ -90,7 +90,8 @@ namespace Parsek
             // Only store and ghost chains whose spawn UT is in the future.
             // Past-UT chains are already resolved — storing them would cause
             // spurious spawn suppression and duplicate chain-tip spawn attempts.
-            int ghostedCount = FilterAndGhostChains(chains, currentUT, out var activeChains);
+            int exemptCount;
+            int ghostedCount = FilterAndGhostChains(chains, currentUT, out var activeChains, out exemptCount);
 
             host.activeGhostChains = activeChains;
 
@@ -100,8 +101,36 @@ namespace Parsek
 
             ParsekLog.Info("Ghoster",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted",
-                    chains.Count, ghostedCount));
+                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted, {2} kept live (player's vessel)",
+                    chains.Count, ghostedCount, exemptCount));
+        }
+
+        /// <summary>
+        /// The vessel a live Re-Fly session flies: the session recording's pid, read from the
+        /// live tree first (the provisional the recorder writes), else the committed list.
+        /// Zero when no session is live or the recording is not found.
+        /// </summary>
+        private uint ResolveReFlyVesselPid()
+        {
+            ReFlySessionMarker marker = SessionSuppressionState.ActiveMarker;
+            string recId = marker != null ? marker.ActiveReFlyRecordingId : null;
+            if (string.IsNullOrEmpty(recId))
+                return 0u;
+            Recording rec;
+            if (host.activeTree != null && host.activeTree.Recordings != null
+                && host.activeTree.Recordings.TryGetValue(recId, out rec)
+                && rec != null && rec.VesselPersistentId != 0u)
+                return rec.VesselPersistentId;
+            var committed = RecordingStore.CommittedRecordings;
+            if (committed == null)
+                return 0u;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording c = committed[i];
+                if (c != null && string.Equals(c.RecordingId, recId, StringComparison.Ordinal))
+                    return c.VesselPersistentId;
+            }
+            return 0u;
         }
 
         internal static string LiveVesselGuidOrNull(uint pid)
@@ -116,10 +145,18 @@ namespace Parsek
         /// Returns the number of vessels successfully ghosted.
         /// </summary>
         private int FilterAndGhostChains(Dictionary<uint, GhostChain> chains, double currentUT,
-            out Dictionary<uint, GhostChain> activeChains)
+            out Dictionary<uint, GhostChain> activeChains, out int exemptCount)
         {
             activeChains = new Dictionary<uint, GhostChain>();
             int ghostedCount = 0;
+            exemptCount = 0;
+            // The vessel the player flies (the parked ship during a far watch) and a live
+            // Re-Fly session's vessel are never despawned, however far ahead a committed
+            // claim on them lies (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER). Their chain
+            // stays active; only the despawn is withheld.
+            Vessel playerShip = FarWatchPlayerVessel.Resolve();
+            uint playerShipPid = playerShip != null ? playerShip.persistentId : 0u;
+            uint reFlyVesselPid = ResolveReFlyVesselPid();
             foreach (var kvp in chains)
             {
                 uint pid = kvp.Key;
@@ -157,7 +194,9 @@ namespace Parsek
                 // and only those that exist in the scene. Tree recordings may reference vessels
                 // that were never spawned (e.g., synthetic test data or vessels in a different
                 // SOI/scene).
-                List<uint> claimPids = ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull);
+                List<uint> claimPids = VesselGhoster.RemoveChainGhostExemptions(
+                    ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull),
+                    pid, chain, playerShipPid, reFlyVesselPid, ref exemptCount);
                 for (int c = 0; c < claimPids.Count; c++)
                 {
                     uint claimPid = claimPids[c];
