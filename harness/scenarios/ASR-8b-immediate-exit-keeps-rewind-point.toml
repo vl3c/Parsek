@@ -1,0 +1,167 @@
+schema = 1
+id = "ASR-8b-immediate-exit-keeps-rewind-point"
+# =====================================================================================
+# ASR-8b: A SEPARATION FOLLOWED AT ONCE BY LEAVING THE FLIGHT KEEPS ITS RE-FLY REWIND POINT.
+# AUTHORED 2026-11-30 (branch `claude/85awjp-rp-scene-exit`, todo
+# RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT), NEVER FLOWN.
+# =====================================================================================
+#
+# WHAT IT PROVES. ASR-8's flight 1 (`2026-11-22_1150`) left for the Space Center about
+# 0.15 s after the decouple: the split was still in the crash-coalescer window, the exit's
+# save flushed it, `RewindPointAuthor.Begin` ran and deferred its quicksave one frame, and
+# the scene change destroyed the scenario before that frame, so the point was lost (no
+# `[RewindSave] Wrote`; the next load's sweep logs `Cleaned missing rewind-point quicksave:`).
+# The fix writes every rewind point still waiting for its deferred frame from
+# `ParsekFlight.OnSceneChangeRequested`, before stock destroys the scenario
+# (`RewindPointAuthor.CompletePendingWritesBeforeSceneExit`). This lane is ASR-8 with its
+# 5 s `WarpToUT 32` dwell removed, so ExitToSpaceCenter follows the decouple at once and
+# the exit takes that path.
+#
+# HOST AND FLIGHT: ASR-8's (`gs1-armed-chute-drop`, the GS1 Auto-Chute Booster at rest
+# 62 km above the pad; arm all seven chutes, decouple the probe-cored booster, leave).
+# Every ASR-8 gate on the endings, the crew and the crash promotion is kept: they read the
+# same Q10b verdict on a flight that differs only in the missing dwell.
+#
+# GATES ADDED (C#-dependent, the fix):
+#   - `Writing rp=... now: the scene is leaving before its deferred frame
+#     (OnSceneChangeRequested:SPACECENTER)`: the pending write ran from the scene-exit
+#     handler, not from its deferred frame (Rewind/RewindPointAuthor.cs).
+#   - `[RewindSave] Wrote rp=... path=`: the quicksave landed.
+#   - forbidden: `Cleaned missing rewind-point quicksave:` (the Space Center load's sweep
+#     found no file), `Deferred write never ran:` (the destroy report of a point still
+#     pending), `Aborted before the deferred frame` (the rollback branch) and
+#     `In-session load read a save this session did not just write` (the side save moved
+#     the save stamp; `ParsekScenario.RunSideSaveKeepingSaveStamp`).
+# If the decouple-to-exit gap ever grows past one frame the ordinary deferred write lands
+# first and the `Writing rp=... now` line is missing: the lane reds on that token.
+#
+# FAST-LANE CHECKLIST. 1 ASR-8's host, no new fixture. 2 No wait at all (the point of the
+# lane). 3 No dwell. 4-5 n/a. 6 Fail fast: a press refusal is the step's own reply.
+# 7 count {2,3} as ASR-8. 8 daily (seam-only, ~80 s). 9 flight_efficiency.py on the first
+# green flight.
+# =====================================================================================
+tier = "daily"
+description = "ASR-8 with no dwell between the decouple and ExitToSpaceCenter (todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT): the split's rewind point, authored a frame before the scene change, has its quicksave written from the scene-exit handler before stock destroys the scenario, so the Re-Fly point survives the exit. ASR-8's Q10b endings (both halves Destroyed on a drag-free fall, Valentina dead, the booster's slot open as a crash) are kept."
+instanceProfile = "stock-minimal"
+tags = ["ASR", "ASR-8b", "Q10b", "rewind-point", "re-fly", "predicted-tail", "parachute",
+        "armed-chute", "staging", "controlled-child", "scene-exit", "crewed", "crew-loss",
+        "kerbin", "sandbox", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs1-armed-chute-drop"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  # Arm every chute while the air is far too thin to open one: the pod's Mk16, then the
+  # booster's six Mk2-R.
+  { cmd = "PartAction",        args = { button = "chute", part = "parachuteSingle" },   expect = "OK" },
+  { cmd = "PartAction",        args = { button = "chute", part = "parachuteRadial", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "decouple", part = "Decoupler.1", partPid = "1500054019" }, expect = "OK" },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  # No dwell: the exit follows the decouple at once, inside the split's deferred frame.
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "persistent" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  # OBSERVED armed: every chute reads ACTIVE right after its press (the pod's Mk16, then
+  # the booster's six Mk2-R in vessel part order).
+  "partaction applied button=chute pid=[0-9]+ part='parachuteSingle' partId=[0-9]+ event=Deploy [^\\r\\n]*state='chute:state=ACTIVE' count=1 ",
+  "partaction applied button=chute pid=[0-9]+ part='parachuteRadial' partId=[0-9]+ event=Deploy [^\\r\\n]*state='[0-9]+:chute:state=ACTIVE(?: \\| [0-9]+:chute:state=ACTIVE){5}' count=6 ",
+  "partaction applied button=decouple pid=[0-9]+ part='Decoupler\\.1' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "Controllable split children: \\[[0-9]+,[0-9]+\\]",
+  "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
+  # C#-DEPENDENT (the fix): the pending quicksave is written from the scene-exit handler,
+  # before stock destroys the scenario, and lands (Rewind/RewindPointAuthor.cs).
+  "\\[RewindSave\\] Writing rp=\\S+ now: the scene is leaving before its deferred frame \\(OnSceneChangeRequested:SPACECENTER\\)",
+  "\\[RewindSave\\] Wrote rp=\\S+ path=",
+  # The commit (ASR-2's tokens).
+  "exittospacecenter start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
+  # C#-DEPENDENT (Q10b + Q6c): the crewed pod falls drag-free and its crew die.
+  "PopulateCrewEndStates: recording='GS1 Auto-Chute Booster' \\(id=\\S+\\) crew=1 aboard=[0-9]+ dead=1 ",
+  # C#-DEPENDENT: the booster's slot stays open as a crash (ASR-2's promotion line).
+  "CommitTree promoted rec=\\S+ vessel='GS1 Auto-Chute Booster Probe' slot=1 rp=\\S+ reason=crashed to CommittedProvisional",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # No canopy opened while either half was watched (both recorders' poll lines).
+  "Part event: Parachute(?:SemiDeployed|Deployed) ",
+  # C#-DEPENDENT: no chute verdict of any kind for either half (an armed chute is not read
+  # as a canopy, Q10b).
+  "\\[Extrapolator\\] Chute descent predicted: ",
+  "\\[Extrapolator\\] Chute descent declined: ",
+  "\\[Extrapolator\\] Chute descent at scene exit: ",
+  "reason=predictedTouchdown",
+  # C#-DEPENDENT (todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT): ASR-8 flight 1's loss
+  # (the Space Center load's sweep finds no quicksave), the destroy report of a write that
+  # never ran, the rollback branch, and a side save that moved the save stamp.
+  "Cleaned missing rewind-point quicksave:",
+  "Deferred write never ran:",
+  "Aborted before the deferred frame",
+  "In-session load read a save this session did not just write",
+]
+
+# REPORT-ONLY (gating absent). C#-dependent; arm after the first reading run.
+[expectations.recordings.endings.vessels."GS1 Auto-Chute Booster"]
+ended             = { min = 1, max = 1 }
+terminalStates    = ["Destroyed"]
+quietEnd          = false
+predictedSegments = { min = 1 }
+tailSeconds       = { min = 60 }
+endAltitudeMeters = { min = -500, max = 5000 }
+
+[expectations.recordings.endings.vessels."GS1 Auto-Chute Booster Probe"]
+ended             = { min = 1, max = 1 }
+terminalStates    = ["Destroyed"]
+quietEnd          = false
+predictedSegments = { min = 1 }
+tailSeconds       = { min = 60 }
+endAltitudeMeters = { min = -500, max = 5000 }
+
+# REPORT-ONLY: the crash keeps the booster's slot open (Q14's shape for a crash), so the
+# RewindPoint the split authored is not reaped and, with the fix, survives the immediate
+# exit; no supersede, so no tombstone.
+[expectations.rewind]
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Destroyed = { min = 2 }, Landed = { max = 0 }, Splashed = { max = 0 }, SubOrbital = { max = 0 } }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 660 + SetSetting x3 360 + StartRecording 120 + PartAction x3 360
+#   + RecordingState 120 + ExitToSpaceCenter 240 + SaveGame 120 + FlushAndQuit 120 = 2100.
+#   ASR-8 flight 1 (this shape) walled 95 s.
+budgetSeconds = 2300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

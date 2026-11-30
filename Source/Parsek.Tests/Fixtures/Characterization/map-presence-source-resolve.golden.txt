@@ -71,6 +71,7 @@ log [Parsek][VERBOSE][GhostMap] source-resolve: rec=seg-checkpoint idx=3 vessel=
 source=EndpointTail skipReason=(null) cachedIndex=-1
 segment=Kerbin 100 600 sma=4547677 ecc=0.822 inc=0.1 lan=76 argPe=340 mEp=1 epoch=453.66 predicted=False
 point=(null) 0 lat=0 lon=0 alt=0 speed=0
+log [Parsek][VERBOSE][EndpointDecision] ShouldUseOrbitEndpoint: persisted OrbitSegment endpoint ignored for rec_f1363fc127ab47a28812ce4be6515453: authored points continue past the last orbit segment segmentEndUT=150.000 lastPointUT=600.000 gap=450.000s
 log [Parsek][VERBOSE][GhostMap] char-endpoint-tail-override: rec=rec_f1363fc127ab47a28812ce4be6515453 currentUT=135.7 source=EndpointTail reason=(none) endpointTailOverride=stale-visible-segment visibleSegmentBody=Kerbin visibleSegmentUT=120.0-150.0 endpointTailSeed=accept tailDecline=(none) tailUT=453.66 tailSma=4547677.0 tailEcc=0.822000 latestSegmentEndUT=150.00 drift=-317.96s tailFrame=absolute historicalRotation=True historicalLon=-31.0000 tailVelFrame=inertial tailYaw=0.000deg tailResidual=0.000 tailInc=0.1000 sourceKind=EndpointTail rec=rec_f1363fc127ab47a28812ce4be6515453 body=Kerbin sourceUT=100.0-600.0 epoch=453.7 sma=4547677 ecc=0.822000 world=(unresolved)
 log [Parsek][VERBOSE][GhostMap] source-resolve: rec=rec_f1363fc127ab47a28812ce4be6515453 idx=3 vessel="Kerbal X Probe" source=EndpointTail branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=100.0-600.0 sma=4547677 ecc=0.8220 inc=0.1000 mna=1.0000 epoch=453.7 ut=135.7 scene=LOADING reason=char-endpoint-tail-override
 == soi-gap-checkpoint-accepted
@@ -155,6 +156,7 @@ source=EndpointTail skipReason=(null) cachedIndex=-1
 segment=Kerbin 100 600 sma=4547677 ecc=0.822 inc=0.1 lan=76 argPe=340 mEp=1 epoch=453.66 predicted=False
 point=(null) 0 lat=0 lon=0 alt=0 speed=0
 log [Parsek][VERBOSE][GhostMap] HasOrbitData(IPlaybackTrajectory): body=Kerbin sma=4547677 result=True
+log [Parsek][VERBOSE][EndpointDecision] ShouldUseOrbitEndpoint: persisted OrbitSegment endpoint ignored for rec_f1363fc127ab47a28812ce4be6515453: authored points continue past the last orbit segment segmentEndUT=150.000 lastPointUT=600.000 gap=450.000s
 log [Parsek][VERBOSE][GhostMap] char-terminal-endpoint-tail: rec=rec_f1363fc127ab47a28812ce4be6515453 currentUT=700.0 source=EndpointTail reason=(none) endpointTailSeed=accept tailDecline=(none) tailUT=453.66 tailSma=4547677.0 tailEcc=0.822000 latestSegmentEndUT=150.00 drift=246.34s tailFrame=absolute historicalRotation=True historicalLon=-31.0000 tailVelFrame=inertial tailYaw=0.000deg tailResidual=0.000 tailInc=0.1000 sourceKind=EndpointTail rec=rec_f1363fc127ab47a28812ce4be6515453 body=Kerbin sourceUT=100.0-600.0 epoch=453.7 sma=4547677 ecc=0.822000 world=(unresolved)
 log [Parsek][VERBOSE][GhostMap] source-resolve: rec=rec_f1363fc127ab47a28812ce4be6515453 idx=3 vessel="Kerbal X Probe" source=EndpointTail branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=100.0-600.0 sma=4547677 ecc=0.8220 inc=0.1000 mna=1.0000 epoch=453.7 ut=700.0 scene=LOADING reason=char-terminal-endpoint-tail
 == terminal-endpoint-tail-loop-synthesis
@@ -162,6 +164,7 @@ source=EndpointTail skipReason=(null) cachedIndex=-1
 segment=Kerbin 100 600 sma=4547677 ecc=0.822 inc=0.1 lan=76 argPe=340 mEp=1 epoch=453.66 predicted=False
 point=(null) 0 lat=0 lon=0 alt=0 speed=0
 log [Parsek][VERBOSE][GhostMap] HasOrbitData(IPlaybackTrajectory): body=Kerbin sma=4547677 result=True
+log [Parsek][VERBOSE][EndpointDecision] ShouldUseOrbitEndpoint: persisted OrbitSegment endpoint ignored for rec_f1363fc127ab47a28812ce4be6515453: authored points continue past the last orbit segment segmentEndUT=150.000 lastPointUT=600.000 gap=450.000s
 log [Parsek][VERBOSE][GhostMap] char-terminal-endpoint-tail-loop-synthesis: rec=rec_f1363fc127ab47a28812ce4be6515453 currentUT=700.0 source=EndpointTail reason=(none) endpointTailSeed=accept tailDecline=(none) tailUT=453.66 tailSma=4547677.0 tailEcc=0.822000 latestSegmentEndUT=150.00 drift=246.34s tailFrame=absolute historicalRotation=True historicalLon=-31.0000 tailVelFrame=inertial tailYaw=0.000deg tailResidual=0.000 tailInc=0.1000 sourceKind=EndpointTail rec=rec_f1363fc127ab47a28812ce4be6515453 body=Kerbin sourceUT=100.0-600.0 epoch=453.7 sma=4547677 ecc=0.822000 world=(unresolved)
 log [Parsek][VERBOSE][GhostMap] source-resolve: rec=rec_f1363fc127ab47a28812ce4be6515453 idx=3 vessel="Kerbal X Probe" source=EndpointTail branch=(n/a) body=Kerbin segmentBody=Kerbin segmentUT=100.0-600.0 sma=4547677 ecc=0.8220 inc=0.1000 mna=1.0000 epoch=453.7 ut=700.0 scene=LOADING reason=char-terminal-endpoint-tail-loop-synthesis
 == unseedable-endpoint-conflict

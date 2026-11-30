@@ -942,7 +942,58 @@ namespace Parsek
                     finalizeVesselFound = false;
                 }
             }
+            // An ended recording whose vessel goes on in a later recording of the same launch
+            // (a switch or Fly continuation segment, or a recording that superseded its terminal
+            // spawn): the live vessel now is that recording's state, so stamping it here would
+            // give this recording the later recording's end (terminal orbit, snapshot). Left as
+            // it stands (todo TERMINAL-ORBIT-RESTAMPED-BY-LATER-RECORDING).
+            if (isLeaf && finalizeVesselFound
+                && ShouldKeepEndedRecordingFromLiveVessel(rec, treeContext, out string carrierId))
+            {
+                ParsekLog.Info("Flight",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "FinalizeIndividualRecording: live vessel pid={0} of ended '{1}' " +
+                        "(terminal={2} endUT={3:F2}) continues in '{4}' - not re-stamped from the " +
+                        "live vessel",
+                        rec.VesselPersistentId,
+                        rec.RecordingId,
+                        rec.TerminalStateValue,
+                        rec.EndUT,
+                        carrierId));
+                isLeaf = false;
+                finalizeVessel = null;
+                finalizeVesselFound = false;
+            }
             return isLeaf;
+        }
+
+        /// <summary>
+        /// True when a recording that already has its ending must not be finalized from the live
+        /// vessel because a later recording carries that vessel on: a same-launch continuation
+        /// in the tree (<see cref="HasSameVesselContinuationInTree"/>), or the recording named
+        /// as the superseder of its terminal spawn. The tree's active recording and a recording
+        /// with no ending yet are never kept (the second still needs its situation stamp).
+        /// Pure over the tree.
+        /// </summary>
+        internal static bool ShouldKeepEndedRecordingFromLiveVessel(
+            Recording rec,
+            RecordingTree tree,
+            out string carrierId)
+        {
+            carrierId = null;
+            if (rec == null || !rec.TerminalStateValue.HasValue || IsTreeActiveRecording(rec, tree))
+                return false;
+            if (HasSameVesselContinuationInTree(rec, tree, out string continuationId))
+            {
+                carrierId = continuationId;
+                return true;
+            }
+            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
+            {
+                carrierId = rec.TerminalSpawnSupersededByRecordingId;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

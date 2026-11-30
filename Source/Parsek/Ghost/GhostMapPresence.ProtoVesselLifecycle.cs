@@ -236,7 +236,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag,
                     string.Format(ic,
                         "RemoveGhostVessel: Die() threw for chain pid={0}: {1}",
-                        chainPid, ex.Message));
+                        chainPid, ParsekLog.DescribeException(ex)));
             }
             finally
             {
@@ -367,7 +367,7 @@ namespace Parsek
                         ParsekLog.Warn(Tag,
                             string.Format(ic,
                                 "RemoveAllGhostVessels: Die() threw for '{0}': {1}",
-                                vessel.vesselName, ex.Message));
+                                vessel.vesselName, ParsekLog.DescribeException(ex)));
                     }
                 }
             }
@@ -798,7 +798,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag,
                     string.Format(ic,
                         "RemoveGhostVesselForRecording: Die() threw for index={0}: {1}",
-                        recordingIndex, ex.Message));
+                        recordingIndex, ParsekLog.DescribeException(ex)));
             }
             finally
             {
@@ -1026,6 +1026,53 @@ namespace Parsek
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// The flight map reseed's skip-unchanged test for a non-loop ghost: the orbit
+        /// (body, sma, ecc) it last applied is the covering segment's, AND the segment's time
+        /// bounds are the ones stored for its ghost vessel. Two segments with the same elements
+        /// but different bounds (a rails span the recorder closed twice, todo
+        /// ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN) must re-apply, or the arc clip, the icon drive and
+        /// the retire log keep the first segment's end. A ghost with no stored bounds keeps
+        /// the element-only test.
+        /// </summary>
+        internal static bool IsFlightOrbitReseedUnchanged(
+            int recordingIndex, OrbitSegment segment, string appliedBody, double appliedSma, double appliedEcc)
+        {
+            if (segment.bodyName != appliedBody
+                || segment.semiMajorAxis != appliedSma
+                || segment.eccentricity != appliedEcc)
+                return false;
+            // The same vessel UpdateGhostOrbitForRecording writes the bounds of.
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel)
+                || ReferenceEquals(vessel, null))
+                return true;
+            uint pid = vessel.persistentId;
+            bool hasBounds = ghostOrbitBounds.TryGetValue(pid, out var bounds);
+            if (OrbitSegmentBoundsMatchStored(segment, hasBounds, bounds.startUT, bounds.endUT))
+                return true;
+            ParsekLog.VerboseRateLimited("GhostMap", "reseed-bounds-" + recordingIndex.ToString(ic),
+                string.Format(ic,
+                    "Flight map reseed: rec #{0} pid={1} same orbit, new bounds {2:F1}-{3:F1} " +
+                    "(stored {4:F1}-{5:F1}) - re-applying the segment",
+                    recordingIndex, pid, segment.startUT, segment.endUT, bounds.startUT, bounds.endUT),
+                5.0);
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: the segment's time bounds equal the stored ones (within 1e-6 s). No stored
+        /// bounds counts as a match.
+        /// </summary>
+        internal static bool OrbitSegmentBoundsMatchStored(
+            OrbitSegment segment, bool hasStoredBounds, double storedStartUT, double storedEndUT)
+        {
+            if (!hasStoredBounds)
+                return true;
+            const double tol = 1e-6;
+            return Math.Abs(segment.startUT - storedStartUT) <= tol
+                && Math.Abs(segment.endUT - storedEndUT) <= tol;
         }
 
         /// <summary>
@@ -2021,7 +2068,7 @@ namespace Parsek
                 ParsekLog.Error(Tag,
                     string.Format(ic,
                         "BuildAndLoadGhostProtoVessel failed for {0}: {1}",
-                        logContext, ex.Message));
+                        logContext, ParsekLog.DescribeException(ex)));
                 return null;
             }
         }

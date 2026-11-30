@@ -389,6 +389,12 @@ namespace Parsek
         /// matter are preserved; the <c>isPredicted</c> guard keeps a predicted ballistic-tail segment
         /// from folding into a non-predicted coast. Element equivalence is the load-bearing test, NOT the
         /// gap duration - same-orbit fragments coalesce no matter how large the sampling gap.</para>
+        /// <para>Two PREDICTED segments never merge (<see cref="CanCoalesceOrbitFragments"/>). The
+        /// scene-exit finalizer writes each predicted segment at an event, never at a recording-mode
+        /// transition, so there is no fragmentation to undo; and its same-conic split at atmosphere
+        /// entry (the coast, then the descent to impact) is the boundary orbit ownership reads. Merged,
+        /// the pair is one conic whose span reaches the ground, so the coast lost its orbit ownership
+        /// and no surface drew it (todo FAR-WATCH-PREDICTED-COAST-MAP-LINE).</para>
         /// <para>RETURN CONTRACT: the result is READ-ONLY - callers MUST NOT mutate it. It MAY be the input
         /// list returned BY REFERENCE (count &lt; 2, or the no-adjacent-pair-merges hot-path fast exit), and
         /// that input can itself alias recorded <c>Recording.OrbitSegments</c>; a fresh list is allocated
@@ -413,8 +419,7 @@ namespace Parsek
             bool anyMerge = false;
             for (int i = 1; i < segs.Count; i++)
             {
-                if (segs[i - 1].isPredicted == segs[i].isPredicted
-                    && AreOrbitSegmentsEquivalentForMapDisplay(segs[i - 1], segs[i]))
+                if (CanCoalesceOrbitFragments(segs[i - 1], segs[i]))
                 {
                     anyMerge = true;
                     break;
@@ -428,8 +433,7 @@ namespace Parsek
             for (int i = 1; i < segs.Count; i++)
             {
                 OrbitSegment next = segs[i];
-                if (current.isPredicted == next.isPredicted
-                    && AreOrbitSegmentsEquivalentForMapDisplay(current, next))
+                if (CanCoalesceOrbitFragments(current, next))
                 {
                     // Same orbit, contiguous fragment: extend the running segment over the gap + the new
                     // data. Keep the first fragment's elements/epoch (anchors the merged arc).
@@ -444,6 +448,20 @@ namespace Parsek
             }
             merged.Add(current);
             return merged;
+        }
+
+        /// <summary>
+        /// Pure: may <see cref="CoalesceSameOrbitFragments"/> fold <paramref name="next"/> into
+        /// <paramref name="current"/>? Only two RECORDED fragments of the same orbit merge: a recorded /
+        /// predicted pair keeps its boundary (a predicted tail never folds into a recorded coast), and so
+        /// does a predicted / predicted pair, because the finalizer's split at atmosphere entry is the
+        /// boundary between the orbit-owned coast and the leg-owned descent.
+        /// </summary>
+        internal static bool CanCoalesceOrbitFragments(OrbitSegment current, OrbitSegment next)
+        {
+            return !current.isPredicted
+                && !next.isPredicted
+                && AreOrbitSegmentsEquivalentForMapDisplay(current, next);
         }
 
         /// <summary>

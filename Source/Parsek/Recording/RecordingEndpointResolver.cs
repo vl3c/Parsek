@@ -7,6 +7,83 @@ namespace Parsek
     {
         private const double EndpointEpsilon = 1e-6;
 
+        /// <summary>
+        /// Index of the orbit segment that ends last: the largest endUT, the later index on a
+        /// tie. The flat list is sorted by startUT, so a rails span the recorder closed twice
+        /// (two segments with one startUT, todo ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN) can put the
+        /// shorter copy at [Count-1]. -1 for a null or empty list. Pure.
+        /// </summary>
+        internal static int LastEndingOrbitSegmentIndex(IList<OrbitSegment> segments)
+        {
+            if (segments == null || segments.Count == 0)
+                return -1;
+            int best = segments.Count - 1;
+            for (int i = segments.Count - 2; i >= 0; i--)
+            {
+                if (segments[i].endUT > segments[best].endUT)
+                    best = i;
+            }
+            return best;
+        }
+
+        /// <summary>The segment <see cref="LastEndingOrbitSegmentIndex"/> names. Pure.</summary>
+        internal static bool TryGetLastEndingOrbitSegment(
+            IList<OrbitSegment> segments, out OrbitSegment segment)
+        {
+            int index = LastEndingOrbitSegmentIndex(segments);
+            segment = index >= 0 ? segments[index] : default(OrbitSegment);
+            return index >= 0;
+        }
+
+        internal const string EndpointSeedSourceSegment = "endpoint-segment";
+        internal const string EndpointSeedSourceTerminalOrbit = "endpoint-terminal-orbit";
+
+        /// <summary>
+        /// The endpoint seed source the map's endpoint-tail check reads. A terminal-orbit seed of
+        /// a recording whose points continue past its last orbit segment is the family the
+        /// stale endpoint segment was before todo FLIGHT-END-SEGMENT-BEFORE-POINTS (the tail
+        /// may describe the end better than an older orbit), so it reads as
+        /// <see cref="EndpointSeedSourceSegment"/>; every other source passes through. Pure.
+        /// </summary>
+        internal static string EndpointTailFamilySource(string endpointSeedSource, bool pointsPastLastSegment)
+        {
+            return pointsPastLastSegment
+                && string.Equals(endpointSeedSource, EndpointSeedSourceTerminalOrbit, StringComparison.Ordinal)
+                ? EndpointSeedSourceSegment
+                : endpointSeedSource;
+        }
+
+        /// <summary>
+        /// True when authored trajectory points continue past the end of the last orbit segment
+        /// (todo FLIGHT-END-SEGMENT-BEFORE-POINTS): the recording does not end on that segment,
+        /// so its endpoint is the later points (a capture burn flown after the last coast, or a
+        /// coast sampled after the last time warp), never the segment end. A point at the
+        /// segment end (within epsilon) still ends on the segment. Pure.
+        /// </summary>
+        internal static bool PointsContinuePastLastOrbitSegment(IPlaybackTrajectory traj)
+        {
+            if (traj?.Points == null || traj.Points.Count == 0)
+                return false;
+            if (!TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment lastSegment))
+                return false;
+            return lastSegment.endUT < traj.Points[traj.Points.Count - 1].ut - EndpointEpsilon;
+        }
+
+        /// <summary>
+        /// <see cref="PointsContinuePastLastOrbitSegment"/> for a last segment on
+        /// <paramref name="bodyName"/>: the shape the terminal-orbit-aligned decision named an
+        /// orbit endpoint before todo FLIGHT-END-SEGMENT-BEFORE-POINTS (it required the last
+        /// segment on the terminal orbit's body). A last segment on another body (a transfer
+        /// coast before the points in the next SOI) never was. Pure.
+        /// </summary>
+        internal static bool PointsContinuePastLastOrbitSegmentOnBody(IPlaybackTrajectory traj, string bodyName)
+        {
+            if (string.IsNullOrEmpty(bodyName) || !PointsContinuePastLastOrbitSegment(traj))
+                return false;
+            TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment lastSegment);
+            return string.Equals(lastSegment.bodyName, bodyName, StringComparison.Ordinal);
+        }
+
         internal struct EndpointOrbitSeedDiagnostics
         {
             public string Source;
@@ -62,7 +139,7 @@ namespace Parsek
                 && traj.OrbitSegments != null
                 && traj.OrbitSegments.Count > 0)
             {
-                OrbitSegment lastSegment = traj.OrbitSegments[traj.OrbitSegments.Count - 1];
+                TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment lastSegment);
                 if (!string.IsNullOrEmpty(lastSegment.bodyName))
                 {
                     bodyName = lastSegment.bodyName;
@@ -185,7 +262,25 @@ namespace Parsek
                 return false;
 
             if (TryGetPersistedEndpointDecision(traj, out RecordingEndpointPhase phase, out _))
-                return phase == RecordingEndpointPhase.OrbitSegment;
+            {
+                if (phase != RecordingEndpointPhase.OrbitSegment)
+                    return false;
+                // A decision persisted before todo FLIGHT-END-SEGMENT-BEFORE-POINTS may name the
+                // last orbit segment although authored points continue past it; the points end
+                // the recording, so the persisted orbit endpoint is not honoured.
+                if (PointsContinuePastLastOrbitSegment(traj))
+                {
+                    ParsekLog.VerboseRateLimited("EndpointDecision",
+                        "persisted-orbit-endpoint-before-points-" + (traj.RecordingId ?? "(null)"),
+                        () => "ShouldUseOrbitEndpoint: persisted OrbitSegment endpoint ignored for "
+                            + (traj.RecordingId ?? "(null)")
+                            + ": authored points continue past the last orbit segment "
+                            + FormatSegmentVersusPoint(traj),
+                        30.0);
+                    return false;
+                }
+                return true;
+            }
 
             if (TryGetTerminalOrbitAlignedOrbitDecision(traj, out _))
                 return true;
@@ -202,7 +297,8 @@ namespace Parsek
             if (!ShouldUseOrbitEndpoint(traj))
                 return false;
 
-            ut = traj.OrbitSegments[traj.OrbitSegments.Count - 1].endUT;
+            TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment lastSegment);
+            ut = lastSegment.endUT;
             return true;
         }
 
@@ -433,7 +529,7 @@ namespace Parsek
             if (!TryGetOrbitEndpointUT(traj, out double endpointUT))
                 return false;
 
-            OrbitSegment segment = traj.OrbitSegments[traj.OrbitSegments.Count - 1];
+            TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment segment);
             string persistedBody = null;
             if (TryGetPersistedEndpointDecision(traj, out RecordingEndpointPhase phase, out persistedBody)
                 && phase == RecordingEndpointPhase.OrbitSegment
@@ -556,7 +652,8 @@ namespace Parsek
 
             if (ShouldUseOrbitEndpointByHeuristic(rec))
             {
-                string orbitBody = rec.OrbitSegments[rec.OrbitSegments.Count - 1].bodyName;
+                TryGetLastEndingOrbitSegment(rec.OrbitSegments, out OrbitSegment lastOrbitSegment);
+                string orbitBody = lastOrbitSegment.bodyName;
                 if (!string.IsNullOrEmpty(orbitBody))
                 {
                     phase = RecordingEndpointPhase.OrbitSegment;
@@ -689,8 +786,8 @@ namespace Parsek
                 return true;
 
             double pointEndUT = traj.Points[traj.Points.Count - 1].ut;
-            double orbitEndUT = traj.OrbitSegments[traj.OrbitSegments.Count - 1].endUT;
-            return orbitEndUT > pointEndUT + EndpointEpsilon;
+            TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment lastSegment);
+            return lastSegment.endUT > pointEndUT + EndpointEpsilon;
         }
 
         private static bool TryGetTerminalOrbitAlignedOrbitDecision(
@@ -715,7 +812,7 @@ namespace Parsek
                 }
             }
 
-            OrbitSegment lastSegment = traj.OrbitSegments[traj.OrbitSegments.Count - 1];
+            TryGetLastEndingOrbitSegment(traj.OrbitSegments, out OrbitSegment lastSegment);
             if (string.IsNullOrEmpty(lastSegment.bodyName)
                 || !string.Equals(lastSegment.bodyName, traj.TerminalOrbitBody, StringComparison.Ordinal))
             {
@@ -735,10 +832,40 @@ namespace Parsek
                         $"segmentEndUT={lastSegment.endUT:F3} pointUT={lastPoint.ut:F3}");
                     return false;
                 }
+
+                // Same body, but the recording goes on past the last segment (a capture burn or
+                // a coast sampled after the last time warp): the recording ends on its points,
+                // whose end the terminal orbit describes, not on the earlier segment
+                // (todo FLIGHT-END-SEGMENT-BEFORE-POINTS).
+                if (lastSegment.endUT < lastPoint.ut - EndpointEpsilon)
+                {
+                    // Rate-limited per recording: the map and the endpoint readers ask this every
+                    // frame, several times per resolve, for a recording that stays in this shape.
+                    ParsekLog.VerboseRateLimited("EndpointDecision",
+                        "aligned-reject-points-past-" + (traj.RecordingId ?? "(null)"),
+                        () => "TryGetTerminalOrbitAlignedOrbitDecision: rejected terminal-orbit match "
+                            + "(points continue past the last orbit segment) "
+                            + "terminalBody=" + traj.TerminalOrbitBody + " "
+                            + FormatSegmentVersusPoint(traj),
+                        30.0);
+                    return false;
+                }
             }
 
             bodyName = traj.TerminalOrbitBody;
             return true;
+        }
+
+        private static string FormatSegmentVersusPoint(IPlaybackTrajectory traj)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            TryGetLastEndingOrbitSegment(traj?.OrbitSegments, out OrbitSegment lastSegment);
+            double pointUT = traj?.Points != null && traj.Points.Count > 0
+                ? traj.Points[traj.Points.Count - 1].ut
+                : double.NaN;
+            return string.Format(ic,
+                "segmentEndUT={0:F3} lastPointUT={1:F3} gap={2:F3}s",
+                lastSegment.endUT, pointUT, pointUT - lastSegment.endUT);
         }
 
         private static bool HasRecordedTerminalOrbit(IPlaybackTrajectory traj)

@@ -560,7 +560,47 @@ namespace Parsek
                 return false;
             if (double.IsNaN(seg.endUT) || double.IsInfinity(seg.endUT))
                 return false;
-            return epoch >= seg.endUT - TerminalOrbitNumericTolerance;
+            if (epoch < seg.endUT - TerminalOrbitNumericTolerance)
+                return false;
+            // A capture dated well after the recording's own end is not its end: a later
+            // recording of the same vessel stamped it (todo
+            // TERMINAL-ORBIT-RESTAMPED-BY-LATER-RECORDING; saves written before that fix).
+            // The recording's own last segment is its evidence, so the cache is healed.
+            if (IsTerminalOrbitEpochAfterOwnEnd(epoch, rec.EndUT))
+            {
+                ParsekLog.Info("Flight",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "CachedTerminalOrbitIsNewerThanSegment: cached terminal orbit for '{0}' is dated " +
+                        "after the recording's own end (cachedEpoch={1:F2} endUT={2:F2} " +
+                        "tolerance={3:F0}s) - not this recording's end, the last segment wins",
+                        rec.RecordingId ?? "(null)",
+                        epoch,
+                        rec.EndUT,
+                        TerminalOrbitEpochAfterEndToleranceSeconds));
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// How far past a recording's own end a live terminal-orbit capture may be dated and
+        /// still be that recording's end. A capture is taken at the commit, after the last
+        /// sample (an unpacked vessel's sampler waits up to its max interval for motion), so a
+        /// few seconds is normal; a later recording's re-stamp is minutes or more.
+        /// </summary>
+        internal const double TerminalOrbitEpochAfterEndToleranceSeconds = 60.0;
+
+        /// <summary>
+        /// Pure: a cached terminal orbit epoch later than <paramref name="endUT"/> by more than
+        /// <see cref="TerminalOrbitEpochAfterEndToleranceSeconds"/>. NaN / infinite inputs never
+        /// qualify.
+        /// </summary>
+        internal static bool IsTerminalOrbitEpochAfterOwnEnd(double epoch, double endUT)
+        {
+            if (double.IsNaN(epoch) || double.IsInfinity(epoch)
+                || double.IsNaN(endUT) || double.IsInfinity(endUT))
+                return false;
+            return epoch > endUT + TerminalOrbitEpochAfterEndToleranceSeconds;
         }
 
         private static void CopyTerminalOrbitFromSegment(Recording rec, OrbitSegment seg)
@@ -668,7 +708,7 @@ namespace Parsek
             if (rec?.OrbitSegments == null || rec.OrbitSegments.Count == 0)
                 return false;
 
-            OrbitSegment conflictingSeg = rec.OrbitSegments[rec.OrbitSegments.Count - 1];
+            RecordingEndpointResolver.TryGetLastEndingOrbitSegment(rec.OrbitSegments, out OrbitSegment conflictingSeg);
             if (!TryGetSameUtPointAnchoredTerminalOrbitBody(
                 rec,
                 conflictingSeg,
@@ -727,7 +767,7 @@ namespace Parsek
             if (rec?.OrbitSegments == null || rec.OrbitSegments.Count == 0)
                 return false;
 
-            OrbitSegment seg = rec.OrbitSegments[rec.OrbitSegments.Count - 1];
+            RecordingEndpointResolver.TryGetLastEndingOrbitSegment(rec.OrbitSegments, out OrbitSegment seg);
             if (string.IsNullOrEmpty(seg.bodyName))
                 return false;
 
@@ -742,8 +782,17 @@ namespace Parsek
             bool hasExplicitEndpointBody = RecordingEndpointResolver.TryGetExplicitEndpointBodyName(
                 rec,
                 out string explicitEndpointBody);
+            // The cache on the explicit endpoint body stays authoritative. The one exception is
+            // a recording that ends on points flown on past a last segment on that same body
+            // (todo FLIGHT-END-SEGMENT-BEFORE-POINTS, the shape the terminal-orbit-aligned
+            // decision used to call an orbit endpoint): there the cache is judged as before,
+            // kept when it matches or is newer, healed from the segment when it is stale.
+            bool judgeExplicitCacheAgainstSegment = hasExplicitEndpointBody
+                && string.Equals(seg.bodyName, explicitEndpointBody, StringComparison.Ordinal)
+                && RecordingEndpointResolver.PointsContinuePastLastOrbitSegmentOnBody(rec, explicitEndpointBody);
             if (hasExplicitEndpointBody
-                && string.Equals(rec.TerminalOrbitBody, explicitEndpointBody, StringComparison.Ordinal))
+                && string.Equals(rec.TerminalOrbitBody, explicitEndpointBody, StringComparison.Ordinal)
+                && !judgeExplicitCacheAgainstSegment)
             {
                 ParsekLog.Info("Flight",
                     string.Format(CultureInfo.InvariantCulture,
@@ -792,7 +841,8 @@ namespace Parsek
             if (hasExplicitEndpointBody)
             {
                 return string.Equals(seg.bodyName, explicitEndpointBody, StringComparison.Ordinal)
-                    && !string.Equals(rec.TerminalOrbitBody, explicitEndpointBody, StringComparison.Ordinal);
+                    && (judgeExplicitCacheAgainstSegment
+                        || !string.Equals(rec.TerminalOrbitBody, explicitEndpointBody, StringComparison.Ordinal));
             }
 
             if (!hasEndpointBody)
@@ -805,7 +855,7 @@ namespace Parsek
         {
             if (!ShouldPopulateTerminalOrbitFromLastSegment(rec)) return;
 
-            var seg = rec.OrbitSegments[rec.OrbitSegments.Count - 1];
+            RecordingEndpointResolver.TryGetLastEndingOrbitSegment(rec.OrbitSegments, out OrbitSegment seg);
             string previousBody = rec.TerminalOrbitBody;
             double previousSemiMajorAxis = rec.TerminalOrbitSemiMajorAxis;
             bool healingStaleCachedTuple = !string.IsNullOrEmpty(previousBody)

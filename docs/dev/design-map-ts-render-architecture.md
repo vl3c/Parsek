@@ -1098,6 +1098,25 @@ The two neighbouring helpers keep the guard for different reasons and must not b
 `TryExpandStoredSingleSegmentWindow` must identify one AUTHORED fragment from a
 stored window. Pinned by `TrajectoryMathMapDisplayWindowTests`.
 
+**The coast and the descent stay two segments in every consumer** (todo
+FAR-WATCH-PREDICTED-COAST-MAP-LINE, measured on FW-23 `2026-11-30_1802`). Player
+rule: on the map, a ghost's predicted coast shows as an orbit line from its last
+recorded point to atmosphere entry, and its fall from there to the ground as a
+traced line, whether or not the ghost has a map vessel. The finalizer's coast and
+descent are ONE conic split at atmosphere entry, so they are element-equivalent and
+both `isPredicted`. The forward pass, the Director's `ChainAssembler` and the re-aim
+assembler read the segment list through `CoalesceSameOrbitFragments`, which merged
+that pair into one conic whose span reaches the ground: excluded from orbit
+ownership, so the forward pass selected no arc, and a Destroyed ghost (no map
+vessel, so no stock line either) showed its icon over a coast with no line under it
+for the whole flight, while the polyline builder, which reads the raw list, gave the
+same coast to the orbit line. `TrajectoryMath.CanCoalesceOrbitFragments` therefore
+merges only two RECORDED fragments: the finalizer writes each predicted segment at an
+event, never at a recording-mode transition, so it has no fragmentation to undo, and
+its atmosphere-entry split is the boundary the ownership rule reads. Pinned by
+`GhostTrajectoryPolylineBuildTests.PredictedTail_*` cells that go through the coalesce
+(the earlier cells read `rec.OrbitSegments` directly, which is how the gap hid).
+
 **A CHAIN resolves map presence from its EFFECTIVE TIP, never from the HEAD alone.**
 An ordinary optimizer environment split cuts one flight into HEAD + TIP, and the
 appended tail lands on the TIP. Map-presence source resolution reads the
