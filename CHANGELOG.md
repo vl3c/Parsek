@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **A kerbal you rescued joins your crew again when the clock passes the rescue** after a rewind
+  to before it. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor

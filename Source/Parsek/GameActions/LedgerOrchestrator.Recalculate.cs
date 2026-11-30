@@ -893,6 +893,10 @@ namespace Parsek
                     HighLogic.CurrentGame?.CrewRoster, hiresToMake);
             }
 
+            // A rescue the clock reached (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER): a load
+            // back in time left the rescued kerbal Unowned; make him crew, once.
+            ApplyReachedCommittedRescues(actions, kerbalsModule);
+
             // A dismissal the clock reached (design section 9.12.1): a load back in time put
             // the kerbal back on the crew list; make him an applicant again, once. After the
             // hires, so a hire and a later dismissal both reached in one pass end with him
@@ -943,11 +947,43 @@ namespace Parsek
 
         private static bool HasDismissalRow(IReadOnlyList<GameAction> actions)
         {
+            return HasRowOfType(actions, GameActionType.KerbalDismissal);
+        }
+
+        private static bool HasRowOfType(IReadOnlyList<GameAction> actions, GameActionType type)
+        {
             if (actions == null) return false;
             for (int i = 0; i < actions.Count; i++)
-                if (actions[i] != null && actions[i].Type == GameActionType.KerbalDismissal)
+                if (actions[i] != null && actions[i].Type == type)
                     return true;
             return false;
+        }
+
+        /// <summary>
+        /// The live half of the reached-rescue pass: plans against the kerbal walk's clock
+        /// (raised to the held-through UT), the dismissal pass's clock, and makes each named
+        /// Unowned kerbal crew.
+        /// </summary>
+        private static void ApplyReachedCommittedRescues(
+            IReadOnlyList<GameAction> actions, KerbalsModule kerbals)
+        {
+            if (!HasRowOfType(actions, GameActionType.KerbalRescue))
+                return;
+            double clockUT = kerbals != null ? kerbals.WalkClockUT : double.NaN;
+            string skipReason;
+            List<string> names = PlanReachedCommittedRescues(
+                actions, IsCommittedRowRecording, clockUT, LedgerHeldWindow.HeldThroughUT,
+                RecordingStore.RewindUTAdjustmentPending, out skipReason);
+            if (names == null)
+            {
+                ParsekLog.VerboseOnChange(Tag, "rescue-pass-skip", skipReason,
+                    "Committed rescues not applied this pass: reason=" + skipReason +
+                    " walkClockUT=" + clockUT.ToString("R", CultureInfo.InvariantCulture));
+                return;
+            }
+            if (names.Count > 0)
+                KerbalsModule.PromoteReachedCommittedRescues(
+                    HighLogic.CurrentGame?.CrewRoster, names, KspStatePatcher.ReadCrewAboardAnyVessel);
         }
 
         /// <summary>A row counts as committed when it has no recording (a Space Center row) or
@@ -973,19 +1009,51 @@ namespace Parsek
             IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording,
             double clockUT, double heldThroughUT, bool rewindUtAdjustmentPending, out string skipReason)
         {
+            double nowUT;
+            if (!TryResolveRosterPassNow(clockUT, heldThroughUT, rewindUtAdjustmentPending,
+                    out nowUT, out skipReason))
+                return null;
+            return ResolveCommittedDismissalsToMake(actions, isCommittedRecording, nowUT);
+        }
+
+        /// <summary>
+        /// Pure: the reached-rescue pass's plan, under the dismissal pass's skips and clock
+        /// (<see cref="PlanReachedCommittedDismissals"/>), or null when it must not run.
+        /// </summary>
+        internal static List<string> PlanReachedCommittedRescues(
+            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording,
+            double clockUT, double heldThroughUT, bool rewindUtAdjustmentPending, out string skipReason)
+        {
+            double nowUT;
+            if (!TryResolveRosterPassNow(clockUT, heldThroughUT, rewindUtAdjustmentPending,
+                    out nowUT, out skipReason))
+                return null;
+            return ResolveCommittedRescuesToMake(actions, isCommittedRecording, nowUT);
+        }
+
+        /// <summary>
+        /// Pure: the ledger's now for a roster pass (<paramref name="clockUT"/> raised to
+        /// <paramref name="heldThroughUT"/>), or false with the skip reason while a rewind's
+        /// UT adjustment is pending or the clock is not a usable UT.
+        /// </summary>
+        private static bool TryResolveRosterPassNow(
+            double clockUT, double heldThroughUT, bool rewindUtAdjustmentPending,
+            out double nowUT, out string skipReason)
+        {
+            nowUT = double.NaN;
             if (rewindUtAdjustmentPending)
             {
                 skipReason = DismissalSkipRewindPending;
-                return null;
+                return false;
             }
             if (double.IsNaN(clockUT) || double.IsInfinity(clockUT) || !IsCurrentUtReadyForCutoff(clockUT))
             {
                 skipReason = DismissalSkipClockNotReady;
-                return null;
+                return false;
             }
             skipReason = null;
-            return ResolveCommittedDismissalsToMake(
-                actions, isCommittedRecording, LedgerHeldWindow.ApplyHeldFloor(clockUT, heldThroughUT));
+            nowUT = LedgerHeldWindow.ApplyHeldFloor(clockUT, heldThroughUT);
+            return true;
         }
 
         /// <summary>
@@ -1002,30 +1070,71 @@ namespace Parsek
         internal static List<string> ResolveCommittedDismissalsToMake(
             IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording, double nowUT)
         {
+            return NamesWhoseLatestRowIs(
+                CollectLatestReachedRosterRows(actions, isCommittedRecording, nowUT),
+                GameActionType.KerbalDismissal);
+        }
+
+        /// <summary>
+        /// Pure: the kerbals the reached-rescue pass makes crew at <paramref name="nowUT"/>
+        /// (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER). Per kerbal name, the latest
+        /// committed roster row at or before now (walk order; the rows
+        /// <see cref="ResolveCommittedDismissalsToMake"/> reads) decides: a
+        /// <see cref="GameActionType.KerbalRescue"/> names him. A later dismissal hides it: a
+        /// dismissed applicant can expire off the roster and stock can give his name to a new
+        /// Unowned contract kerbal, who must never be made crew; so a rescue and a later
+        /// dismissal both reached by one jump leave him as the load left him. A later hire or
+        /// stand-in of the name hides it too. Committed as in
+        /// <see cref="ResolveCommittedDismissalsToMake"/>. Ordered by kerbal name, without
+        /// repeats.
+        /// </summary>
+        internal static List<string> ResolveCommittedRescuesToMake(
+            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording, double nowUT)
+        {
+            return NamesWhoseLatestRowIs(
+                CollectLatestReachedRosterRows(actions, isCommittedRecording, nowUT),
+                GameActionType.KerbalRescue);
+        }
+
+        /// <summary>
+        /// Pure: per kerbal name, the latest committed row at or before
+        /// <paramref name="nowUT"/> (walk order) among the roster-creating rows and the
+        /// dismissals. A row tagged to a recording outside the committed set
+        /// (<paramref name="isCommittedRecording"/>; null treats every tagged row as not
+        /// committed) is not counted.
+        /// </summary>
+        private static Dictionary<string, GameAction> CollectLatestReachedRosterRows(
+            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording, double nowUT)
+        {
             var latest = new Dictionary<string, GameAction>(StringComparer.Ordinal);
-            if (actions != null)
+            if (actions == null)
+                return latest;
+            for (int i = 0; i < actions.Count; i++)
             {
-                for (int i = 0; i < actions.Count; i++)
-                {
-                    GameAction a = actions[i];
-                    if (a == null || string.IsNullOrEmpty(a.KerbalName)) continue;
-                    string joined;
-                    if (a.Type != GameActionType.KerbalDismissal
-                        && !KerbalsModule.TryGetRosterCreatedKerbalName(a, out joined))
-                        continue;
-                    if (a.UT > nowUT) continue;
-                    if (!string.IsNullOrEmpty(a.RecordingId)
-                        && (isCommittedRecording == null || !isCommittedRecording(a.RecordingId)))
-                        continue;
-                    GameAction held;
-                    if (!latest.TryGetValue(a.KerbalName, out held)
-                        || RecalculationEngine.CompareWalkOrder(a, held) > 0)
-                        latest[a.KerbalName] = a;
-                }
+                GameAction a = actions[i];
+                if (a == null || string.IsNullOrEmpty(a.KerbalName)) continue;
+                string joined;
+                if (a.Type != GameActionType.KerbalDismissal
+                    && !KerbalsModule.TryGetRosterCreatedKerbalName(a, out joined))
+                    continue;
+                if (a.UT > nowUT) continue;
+                if (!string.IsNullOrEmpty(a.RecordingId)
+                    && (isCommittedRecording == null || !isCommittedRecording(a.RecordingId)))
+                    continue;
+                GameAction held;
+                if (!latest.TryGetValue(a.KerbalName, out held)
+                    || RecalculationEngine.CompareWalkOrder(a, held) > 0)
+                    latest[a.KerbalName] = a;
             }
+            return latest;
+        }
+
+        private static List<string> NamesWhoseLatestRowIs(
+            Dictionary<string, GameAction> latest, GameActionType type)
+        {
             var names = new List<string>();
             foreach (var kv in latest)
-                if (kv.Value.Type == GameActionType.KerbalDismissal)
+                if (kv.Value.Type == type)
                     names.Add(kv.Key);
             names.Sort(StringComparer.Ordinal);
             return names;

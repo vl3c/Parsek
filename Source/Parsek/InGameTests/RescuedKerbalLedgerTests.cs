@@ -15,14 +15,15 @@ namespace Parsek.InGameTests
     /// drives the stock flip on a fresh Unowned kerbal instead.
     ///
     /// <para>SAFETY: SPACECENTER batches restore <c>persistent.sfs</c> on disk only, so the cell
-    /// undoes every in-memory change: the captured event is removed from the store and the kerbal
+    /// undoes every in-memory change: the captured event is removed from the store, the ledger
+    /// row the ownerless flip wrote is removed from the ledger, and the kerbal
     /// from the roster (under the crew suppression, so the removal books nothing). The walk runs on
     /// a throwaway <see cref="KerbalsModule"/>, never the player's ledger.</para>
     /// </summary>
     public class RescuedKerbalLedgerTests
     {
         [InGameTest(Category = "Ledger", Scene = GameScenes.SPACECENTER,
-            Description = "A stock rescue's roster flip (Unowned -> Crew through ProtoCrewMember.type) is captured as one KerbalRescued event with the kerbal's trait, converts into a KerbalRescue ledger row for the committing recording, and the kerbals walk keeps the rescued kerbal as a ledger-created roster entry; the cell removes the kerbal and the event afterwards.")]
+            Description = "A stock rescue's roster flip (Unowned -> Crew through ProtoCrewMember.type) is captured as one KerbalRescued event with the kerbal's trait, written untagged straight to the ledger when no recording owns it, converts into a KerbalRescue ledger row for the committing recording, and the kerbals walk keeps the rescued kerbal as a ledger-created roster entry; the cell removes the kerbal, the event and the row afterwards.")]
         public void RescuedKerbalFlipBooksAKerbalRescueRow()
         {
             if (HighLogic.CurrentGame == null || HighLogic.CurrentGame.CrewRoster == null)
@@ -67,6 +68,16 @@ namespace Parsek.InGameTests
                 if (!string.IsNullOrEmpty(trait))
                     InGameAssert.IsTrue(captured.detail.Contains("trait=" + trait),
                         $"The KerbalRescued event should carry the trait '{trait}'; detail='{captured.detail}'");
+
+                // No recording owns a Space Center flip, so it reaches the ledger at once as one
+                // untagged KerbalRescue row (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER).
+                List<GameAction> forwarded = Ledger.Actions
+                    .Where(a => a != null && a.Type == GameActionType.KerbalRescue && a.KerbalName == name)
+                    .ToList();
+                InGameAssert.AreEqual(1, forwarded.Count,
+                    $"The ownerless flip should write exactly one KerbalRescue row for '{name}' straight to the ledger");
+                InGameAssert.IsTrue(string.IsNullOrEmpty(forwarded[0].RecordingId),
+                    $"The forwarded KerbalRescue row should be untagged; recordingId='{forwarded[0].RecordingId}'");
 
                 // A second flip back and forth is not a second rescue: only Unowned -> Crew counts.
                 using (SuppressionGuard.Crew())
@@ -116,6 +127,10 @@ namespace Parsek.InGameTests
                         .ToList();
                     foreach (var e in booked)
                         GameStateStore.RemoveEvent(e);
+                    // The row the ownerless flip wrote straight to the ledger goes too.
+                    Ledger.RemoveWhere(
+                        a => a.Type == GameActionType.KerbalRescue && a.KerbalName == name,
+                        "rescued-kerbal-cell-cleanup");
                 }
                 if (pcm != null)
                 {

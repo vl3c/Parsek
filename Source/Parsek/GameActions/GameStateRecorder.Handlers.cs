@@ -1209,17 +1209,36 @@ namespace Parsek
 
             string name = pcm?.name ?? "";
             string trait = pcm?.experienceTrait?.TypeName ?? "Pilot";
+            RecordKerbalRescued(name, trait, Planetarium.GetUniversalTime());
+        }
 
+        /// <summary>
+        /// The capture half of <see cref="OnKerbalTypeChange"/> for one rescue, with the clock
+        /// passed in so a test drives it without KSP: emits the KerbalRescued event (tagged to
+        /// the live recording when one owns it) and writes a rescue no recording owns (no live
+        /// recorder, no tag) to the ledger at once, like a hire or a dismissal: the commit
+        /// converter books only events tagged to the committing recording, so an untagged one
+        /// would never become a KerbalRescue row (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER).
+        /// Returns true when the event was written to the ledger directly.
+        /// </summary>
+        internal static bool RecordKerbalRescued(string name, string trait, double ut)
+        {
             var evt = new GameStateEvent
             {
-                ut = Planetarium.GetUniversalTime(),
+                ut = ut,
                 eventType = GameStateEventType.KerbalRescued,
-                key = name,
-                detail = $"trait={trait}"
+                key = name ?? "",
+                detail = $"trait={trait ?? ""}"
             };
             Emit(ref evt, "KerbalRescued");
 
-            ParsekLog.Info("GameStateRecorder", $"Game state: KerbalRescued '{name}' (trait={trait})");
+            bool forward = ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder());
+            ParsekLog.Info("GameStateRecorder",
+                $"Game state: KerbalRescued '{evt.key}' (trait={trait}) recordingId='{evt.recordingId ?? ""}' " +
+                $"directToLedger={forward}");
+            if (forward)
+                LedgerOrchestrator.OnKscSpending(evt);
+            return forward;
         }
 
         #endregion

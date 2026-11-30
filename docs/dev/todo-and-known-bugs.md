@@ -2436,7 +2436,7 @@ Flown 2026-11-23 (runner runs `b4-first` / `b4-refly1` / `b4-refly2`): IR-6T `_2
 `_2125` (5 / 0) green on the first flight, both batches pinned whole. CPR-1 `_2138` red on the count alone (4 rows,
 each hop split at its landing; pinned 4), `_2218` PASS. SSC-1 see SEAL-SPLIT-CHAIN-LANE-OWED.
 
-## REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER: after a rewind past a committed rescue, the rescued kerbal never becomes crew when the clock reaches the rescue [FILED 2026-11-23 by code reading (test-gap list batch 4, branch `b4-career`); no red test, no flight; medium (a kerbal the committed timeline rescued stays Unowned, stranded or unlisted, for good)]
+## ~~REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER~~: after a rewind past a committed rescue, the rescued kerbal never becomes crew when the clock reaches the rescue [FILED 2026-11-23 by code reading (test-gap list batch 4, branch `b4-career`); FIXED 2026-11-30, branch `claude/85awjp-rescue-roster` (1.0.4); xUnit `RescuedKerbalRosterTests`; in-game `RescuedKerbalFlipBooksAKerbalRescueRow` (H48) extended, not yet flown; OPEN owner question: the stranded copy (below); medium (a kerbal the committed timeline rescued stays Unowned, stranded or unlisted, for good)]
 
 What the design says: "Rescued kerbals exist from the recovery UT of the recording that rescued
 them" (parsek-game-actions-and-resources-recorder-design.md, the kerbals section).
@@ -2456,11 +2456,38 @@ Second gap seen on the way, also unproven: KerbalRescued is never forwarded to t
 recorder claims the event (filed untagged, e.g. a recovery from the Tracking Station) reaches no
 ledger row at all.
 
-Fix (not narrow, owner questions first): promote a reached KerbalRescue row's kerbal to Crew the
-way reached hires are promoted, and decide what happens to the stranded copy (the Unowned kerbal
-aboard the regenerated stranded vessel, todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS): remove
-him from that vessel, or keep the vessel and treat it as the committed flight's ghost target. A
-lane would be the full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5.
+Correction to the above (decompiled `RecoverAsset.OnParameterStateChange`): stock flips the type
+when AcquireCrew completes, i.e. when the kerbal is taken aboard the player's vessel, mid-flight,
+and again (a no-op) when RecoverKerbal completes at recovery; so the KerbalRescue row is dated at
+the boarding, usually tagged to the live rescue recording.
+
+Fix: a reached-rescue pass beside the reached hires and dismissals
+(`LedgerOrchestrator.ApplyReachedCommittedRescues`, after the hires and before the dismissals in
+every applied patch pass, on the dismissal pass's clock and skips). Per kerbal name, the latest
+committed roster row at or before now (`ResolveCommittedRescuesToMake`, the rows the dismissal pass
+reads; a later dismissal, hire or stand-in of the name hides it, since stock can give an expired
+applicant's name to a new Unowned contract kerbal) names him, and
+`KerbalsModule.PromoteReachedCommittedRescues` turns an Unowned kerbal of that name into Crew under
+the crew suppression; an Assigned one aboard no saved or live vessel also becomes Available (what
+stock's `KerbalRoster.ValidateAssignments` does at every load). Missing from the roster, already
+not Unowned, or Dead / Missing in the loaded world: left alone (rate-limited lines). Idempotent by
+state. Second gap fixed too: `GameStateRecorder.RecordKerbalRescued` forwards an ownerless
+KerbalRescued (no live recorder, no tag) to the ledger through `OnKscSpending`, the CrewHired /
+CrewDismissed pattern. Lines: `Committed rescue applied: '<name>' Unowned -> Crew as the clock
+reached its row (...)`, `PromoteReachedCommittedRescues: rows= promoted= freed= notUnowned=
+notAlive= missing= failed=`, `Game state: KerbalRescued '<name>' ... directToLedger=<bool>`.
+
+The promotion creates no second kerbal: it only changes the type of the one roster entry, and the
+end-of-recording spawn already drops a kerbal another live vessel holds from its snapshot
+(`VesselSpawner.RemoveDuplicateCrewFromSnapshotCore`). Not handled (owner question, open): what
+happens to the stranded copy. After a rewind past an accept that predates the load, the save holds
+the stranded vessel with him aboard; at the rescue row he becomes Crew there and stays aboard,
+while the ghost of the committed rescue flight carries him away (visual only). When the accept is
+after the load, the rebuild never regenerates the vessel (`CommittedResolution`), so he is on no
+vessel and the pass frees him to the Astronaut Complex. When the offer is after the load he does
+not exist and nothing creates him (a spawn of the committed rescue flight's end would create him as
+Crew through `EnsureCrewExistInRoster`; a recovered rescue spawns nothing). A lane would be the
+full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5.
 
 ## TEST-GAPS-BATCH3-FLIGHTS-2026-11-21: the batch 3 re-flights, every owed lane green, 14 report-only save blocks armed [FILED 2026-11-21, branch `test-gaps-batch3`; one seam fix (C#, automation-only `PartAction`); OPEN: nothing; the operator / nightly promotion calls of the new lanes are the ordinary ones]
 
