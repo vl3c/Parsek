@@ -17,6 +17,10 @@ Not released yet.
 
 ### Fixed
 
+- **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
+  a second.
+- **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
+  does.
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight

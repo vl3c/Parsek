@@ -6650,6 +6650,12 @@ as lag again.
    rotors and wheels (`:353`, `:371`, `:411`); the recorder samples a moving servo at most every
    0.25 s on a deadband change (`Recording/FlightRecorder.cs:606`, `BackgroundRecorder.cs:209`). So a
    sweep replays as a staircase up to one sample behind: `motion-stepped`, `angleMaxDevDeg`.
+   Fixed on playback 2026-11-30 (todo GHOST-DEPLOY-MOTION-TIMING-2026-11-26 item 4): the ghost
+   blends between consecutive recorded samples of one module at the playback UT
+   (`Ghost/GhostPlaybackLogic.RoboticInterpolation.cs`), holding after a Stopped. Found with it
+   (item 6 there): a telescoping piston (`piston.03` / `piston.04`) moved only its top rod; the
+   ghost now spreads the `slaveTransformNames` sleeves between the moving and base transforms as
+   stock's `ModuleRoboticServoPiston.LateUpdate` does.
 
 To measure, not claimed: an airbrake or control surface has no Animation, so its ghost runs the
 3 s default clip (`GhostVisualBuilder.AnimationSampling.cs:732-740`,

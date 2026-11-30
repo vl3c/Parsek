@@ -776,6 +776,89 @@ namespace Parsek
             return visualMode == RoboticVisualMode.Rotational ? poseAngleOffsetDegrees : 0f;
         }
 
+        /// <summary>
+        /// Pure: the sleeve names of a <c>ModuleRoboticServoPiston.slaveTransformNames</c> value
+        /// ("Sleave0, Sleave1" on the telescoping pistons), split on commas and trimmed, empty
+        /// entries dropped. Empty for a single-stage piston.
+        /// </summary>
+        internal static List<string> ParsePistonSlaveNames(string raw)
+        {
+            var names = new List<string>();
+            if (string.IsNullOrEmpty(raw)) return names;
+            string[] parts = raw.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string name = parts[i].Trim();
+                if (name.Length > 0) names.Add(name);
+            }
+            return names;
+        }
+
+        /// <summary>
+        /// Binds a telescoping piston's sleeves to its ghost info the way stock's
+        /// <c>ModuleRoboticServoPiston.OnStart</c> finds them: each a direct child of the moving
+        /// transform's parent, all or none (stock drops every sleeve when one is missing). The
+        /// base transform's local position, the far end of the spread, is read from the prefab.
+        /// </summary>
+        private static void TryBindPistonSlaves(
+            Part prefab, PartModule module, string partName, uint persistentId,
+            Transform sourceServo, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, RoboticGhostInfo info)
+        {
+            if (!TryGetModuleStringField(module, "slaveTransformNames", out string rawSlaves))
+                return;
+            List<string> names = ParsePistonSlaveNames(rawSlaves);
+            if (names.Count == 0)
+                return;
+
+            string reason = null;
+            Transform sourceParent = sourceServo != null ? sourceServo.parent : null;
+            Transform sourceBase = null;
+            if (sourceParent == null)
+                reason = "servo transform has no parent";
+            else if (!TryGetModuleStringField(module, "baseTransformName", out string baseName)
+                || (sourceBase = prefab.FindModelTransform(baseName)) == null)
+                reason = "base transform unresolved";
+
+            Transform[] slaves = null;
+            if (reason == null)
+            {
+                slaves = new Transform[names.Count];
+                for (int i = 0; i < names.Count && reason == null; i++)
+                {
+                    Transform sourceSlave = sourceParent.Find(names[i]);
+                    if (sourceSlave == null)
+                    {
+                        reason = "no sleeve named '" + names[i] + "'";
+                        break;
+                    }
+                    if (!cloneMap.TryGetValue(sourceSlave, out Transform ghostSlave) || ghostSlave == null)
+                    {
+                        ghostSlave = IsDescendantOf(sourceSlave, modelRoot)
+                            ? MirrorTransformChain(sourceSlave, modelRoot, modelNode, cloneMap)
+                            : null;
+                    }
+                    if (ghostSlave == null)
+                        reason = "sleeve '" + names[i] + "' not on the ghost";
+                    slaves[i] = ghostSlave;
+                }
+            }
+
+            if (reason != null)
+            {
+                ParsekLog.Verbose("GhostVisual",
+                    $"Piston sleeves not bound for '{partName}' pid={persistentId}: {reason}; " +
+                    "the sleeves keep their prefab pose");
+                return;
+            }
+
+            info.pistonSlaves = slaves;
+            info.pistonBaseLocalPos = sourceBase.localPosition;
+            ParsekLog.Verbose("GhostVisual",
+                $"Piston sleeves bound for '{partName}' pid={persistentId}: count={slaves.Length} " +
+                $"names={string.Join(",", names.ToArray())}");
+        }
+
         private static List<RoboticGhostInfo> TryBuildRoboticInfos(
             Part prefab,
             uint persistentId,
@@ -862,6 +945,11 @@ namespace Parsek
                         ? ResolveWheelRadius(prefab, module, partName)
                         : 0f
                 };
+
+                if (visualMode == RoboticVisualMode.Linear
+                    && string.Equals(moduleName, "ModuleRoboticServoPiston", System.StringComparison.Ordinal))
+                    TryBindPistonSlaves(prefab, module, partName, persistentId, sourceServo, modelRoot,
+                        modelNode, cloneMap, info);
 
                 if (ServoFollowerPlanner.IsBreakingGroundServoModuleName(moduleName))
                 {

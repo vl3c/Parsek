@@ -256,6 +256,8 @@ namespace Parsek
             if (info.visualMode == RoboticVisualMode.Linear)
             {
                 info.servoTransform.localPosition = info.stowedPos + (axis * value);
+                if (info.pistonSlaves != null)
+                    ApplyPistonSlaves(info);
             }
             else if (info.visualMode == RoboticVisualMode.Rotational)
             {
@@ -285,6 +287,9 @@ namespace Parsek
                 return GhostPartEventOutcome.IgnoredRecordedSignal;
 
             info.currentValue = evt.value;
+            // The walk re-arms the segment to this module's next event right after this call
+            // (ArmRoboticInterpolation); any other caller poses and holds.
+            info.hasSegment = false;
 
             if (info.visualMode == RoboticVisualMode.RotorRpm)
             {
@@ -331,7 +336,16 @@ namespace Parsek
             foreach (var kv in state.roboticInfos)
             {
                 RoboticGhostInfo info = kv.Value;
-                if (info == null || info.servoTransform == null)
+                if (info == null)
+                    continue;
+
+                // A hinge / rotation servo / piston between two recorded samples: the pose is a
+                // pure function of the playback UT, so it runs before the frame-delta guards
+                // (a scrub or a re-walk at an earlier UT poses too).
+                if (info.hasSegment)
+                    TryApplyRoboticSegmentPose(info, currentUT);
+
+                if (info.servoTransform == null)
                     continue;
 
                 if (double.IsNaN(info.lastUpdateUT) || double.IsInfinity(info.lastUpdateUT))
