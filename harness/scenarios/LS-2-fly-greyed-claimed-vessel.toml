@@ -1,0 +1,190 @@
+# LS-2: Fly is greyed for a vessel a committed future flight holds (todo
+# FLY-GATE-CLAIMED-VESSEL, owner ruling 2026-11-30: "Can you fly a sealed ship from the
+# Tracking Station before its moment? -> No, grey out Fly"). The stock Fly controls that load
+# a held vessel read GC-2's own predicate (`ClaimedVesselDisposalGate.IsHeldLive`), so Fly and
+# Recover always agree: Patches/ClaimedVesselDisposalPatches.cs (the KSC marker's and the
+# Tracking Station's Fly buttons greyed, `RefuseFly` click-blocks),
+# Patches/ClaimedVesselLaunchSitePatches.cs (the Space Center launch-site dialog's go-to
+# button greyed, `ResumeFlightOnSite` blocked), Patches/AlarmJumpSwitchPatch.cs (decision
+# `RefuseClaimed`, the Jump hidden and refused outside flight).
+#
+# WHAT IT PROVES, every press through stock's own controls, on LS-1's host and claim:
+#   (a) KSC MARKER FLY. `SimulateStockSwitchClick site=ksc` finds the Rig's stock vessel
+#       marker and reads its Fly button before pressing: greyed by the `KSCVesselMarker.Create`
+#       postfix (`Blocked KSC marker Fly (greyed)`), so the verb answers REJECTED
+#       `fly-button-locked control=ksc-marker-fly` and nothing is pressed. Reverted fix: the
+#       button is live, the verb presses it, stock saves and loads FLIGHT on the Rig (the
+#       `switchclick fly pressed` line and the KscMarkerFly intent) -> the step expects
+#       REJECTED and the forbidden lines red it.
+#   (b) ALARM JUMP at the Space Center. `AlarmJump pid=<Rig> jump=always`: the seam's alarm on
+#       the Rig decides `refuse-claimed`, the dialog's Jump is hidden (`Jump button hidden:
+#       decision=RefuseClaimed`), and the press through `OnJump` anyway is refused by the
+#       prefix (`Blocked Alarm Jump (SPACECENTER)`), with no scene load. Reverted fix:
+#       `decision=leave-to-stock`, the Jump shown, `sceneLoadRequested=true`.
+#   (c) SPACE CENTER LAUNCH-SITE DIALOG. `LaunchSiteProbe facility=VAB craft="Jumping Flea"
+#       answer=abort` (LS-1's step b, pressing abort): the three-button LaunchSiteWarning
+#       reads `interactable=0,0,1` - the go-to (resume) button greyed by this fix
+#       (`Blocked Space Center launch-site go-to Fly (greyed)`), the proceed greyed by GC-9,
+#       cancel live - and abort leaves the Rig on the pad. Reverted fix: `interactable=1,0,1`
+#       (LS-1's live reading, `2026-10-25_1256`). THE GREYED GO-TO IS NOT PRESSED: the probe's
+#       answer vocabulary is abort / proceed only, and an `answer=resume` token would need a
+#       new role in the dialog classifier, its hlib mirror and a new outcome (the press loads
+#       FLIGHT when it is not refused), so it is left out; the `ResumeFlightOnSite` click-block
+#       is unit-tested only (ClaimedVesselFlyGateTests).
+#   NOT DRIVEN: the Alarm Clock app's Switch To (`AlarmClockUIFrame.OnSwitchTo`, greyed and
+#       refused on the alarm Jump's own decision outside flight): no seam verb drives the app,
+#       so it is unit-tested only.
+#   (d) TRACKING STATION FLY. `GoToTrackingStation` (the building click, no reload), then
+#       `SimulateStockSwitchClick site=ts`: the verb selects the Rig through `SetVessel`, the
+#       postfix greys Fly (`Blocked Tracking Station Fly (greyed)`) and the verb answers
+#       REJECTED `fly-button-locked control=trackingstation-fly`. Reverted fix: the verb
+#       presses Fly and stock loads FLIGHT on the Rig (TS Fly intent armed).
+#   The Rig is never flown, recovered or launched over; the produced save still holds it.
+#
+# HOST: LS-1's (`pad-runway-pair` + the injected preset `launch-site-claim`, see LS-1's header):
+# the live `Logi Cargo Rig` pid 2200110038 PRELAUNCH on the LaunchPad, held by the committed
+# tree whose parentless background recording carries its pid and launch guid (chain tip
+# lsc-rig-rec, spawn UT ~3626). Reached by a COLD `LoadGame scene=spacecenter`, and FLIGHT is
+# never entered, so nothing ghosts the Rig and every Fly reaches the live vessel.
+#
+# NEVER FLOWN (authored 2026-11-30, branch `claude/85awjp-fly-gate`). Guesses a first red
+# should be read against:
+#   - Stock spawns a KSC marker for the PRELAUNCH Rig (`LandedOrSplashed` on the home world;
+#     the verb's gate line reads `kscMarker=true decision=proceed`) and stock never sets the
+#     marker's FlyButton interactable after `Create` (decompiled 1.12.5: only RecoverButton,
+#     inside Create), so the postfix's grey holds until the verb samples it.
+#   - Selecting the Rig in the Tracking Station runs `SetVessel`, whose postfix greys Fly in
+#     the same call; `unlockUI` (also patched) is the only other stock writer of Fly's state.
+#   - The alarm dialog outside flight: the seam deletes its alarm before the press (FLY-5's
+#     shape); the refused prefix leaves the dialog for the seam to close (`alarmRemoved=true`).
+#   - The resume button is the first of the three (decompiled `shipSelected`: resume, proceed,
+#     cancel); `GreyResumeIfHeld` finds it by its `ResumeFlightOnSite` callback.
+#   - The KSC ghost of the claimed recording standing at the pad changes nothing stock reads.
+#
+# FAST-LANE CHECKLIST: (1) NOT folded into LS-1, which is live-proven: an added act would
+# un-green it until re-flown; LS-1's step b is this lane's step (c) with a different answer,
+# so fold the two after this lane's first green flight (owed). No other lane flies a
+# claimed-vessel Fly. (2) no idle waits: each verb polls its own control. (3)-(5) no dwell,
+# burn or coast. (6) every verb refuses before a press and a shape miss is an ERROR at once;
+# retry `once` only for a UI-timing INVALID. (7) counts pinned exactly from the fixture (two
+# injected recordings, the lane records nothing). (8)-(9) tier nightly until a measured p50,
+# then `flight_efficiency.py`.
+
+schema = 1
+id = "LS-2-fly-greyed-claimed-vessel"
+tier = "nightly"
+description = "FLY-GATE-CLAIMED-VESSEL: over pad-runway-pair plus the launch-site-claim preset (a committed future flight holds the live Logi Cargo Rig on the LaunchPad), press the Rig's Fly through stock's own controls - the KSC vessel marker, an alarm's Jump at the Space Center, the Space Center launch-site dialog and the Tracking Station - and require every one greyed or hidden with the hold named and refused, the go-to button greyed (interactable=0,0,1), and the Rig never flown, recovered or launched over."
+instanceProfile = "stock-minimal"
+tags = ["LS-2", "GC-2", "fly-gate", "claimed-vessel", "ghost-chain", "stock-ui", "stock-click",
+        "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "launch-site-claim"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # (a) The KSC vessel marker's Fly, greyed: REJECTED before any press.
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "2200110038" }, expect = "REJECTED", budget = 300 },
+  # (b) An alarm's Jump on the Rig at the Space Center: hidden, pressed anyway, refused.
+  { cmd = "AlarmJump", args = { pid = "2200110038", jump = "always" }, expect = "OK", budget = 120 },
+  # (c) The Space Center launch-site dialog: go-to and proceed greyed, abort pressed.
+  { cmd = "LaunchSiteProbe", args = { facility = "VAB", craft = "Jumping Flea", answer = "abort" }, expect = "OK", budget = 120 },
+  # (d) The Tracking Station's Fly, greyed once the Rig is selected: REJECTED before any press.
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2200110038" }, expect = "REJECTED", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# D14 values only, each already covered elsewhere: no coverage increment.
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+# The two injected recordings; the lane records nothing.
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+# REPORT-ONLY until a reading run (no `gating`): the injected tree unchanged, nothing spawned,
+# the Rig and the rover both still in the produced save.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 2, max = 2 }
+terminalStates = { Landed = { min = 1, max = 1 }, Destroyed = { min = 1, max = 1 } }
+spawnedVessels = { min = 0, max = 0 }
+vesselNames    = { "Logi Cargo Rig" = { min = 1, max = 1 }, "rover fuel 0" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required  = [
+  # The claim: the walker builds the Rig's live chain (the gate's own walk).
+  "\\[ChainWalker\\] Chain built: vessel=2200110038 links=1 tip=lsc-rig-rec spawnUT=3626\\.3 terminated=False",
+  # (a) KSC marker Fly: the verb's own gate passes, the marker's Fly is greyed with the hold,
+  # and the verb refuses on the greyed button.
+  "switchclick fly gate site=ksc targetPid=2200110038 targetName=Logi Cargo Rig situation=\\S+ scenarioReady=true .*homeWorld=true kscMarker=true decision=proceed",
+  "\\[ClaimedVessel\\] Blocked KSC marker Fly \\(greyed\\) of claimed vessel 'Logi Cargo Rig' pid=2200110038 chainTip=lsc-rig-rec spawnUT=3626\\.2[0-9]* - a committed future flight holds this vessel until its chain tip spawns",
+  "switchclick refused reason=fly-button-locked site=ksc targetPid=2200110038 control=ksc-marker-fly",
+  # (b) Alarm Jump at the Space Center: refuse-claimed, hidden, pressed anyway, refused.
+  "alarmjump start targetPid=2200110038 vessel='Logi Cargo Rig' targetIsGhost=false .*decision=refuse-claimed jump=always",
+  "\\[AlarmJump\\] Jump button hidden: decision=RefuseClaimed alarmVesselPid=2200110038 buttonFound=True",
+  "alarmjump press OnJump alarmId=[0-9]+ targetPid=2200110038 jumpShown=false",
+  "\\[ClaimedVessel\\] Blocked Alarm Jump \\(SPACECENTER\\) of claimed vessel 'Logi Cargo Rig' pid=2200110038 chainTip=lsc-rig-rec ",
+  "alarmjump result targetPid=2200110038 targetIsGhost=false .*jumpShown=false decision=refuse-claimed jump=always pressed=true .*switched=false sceneLoadRequested=false alarmRemoved=true",
+  # (c) The Space Center launch-site dialog: go-to (resume) and proceed greyed, cancel live,
+  # the hold named; abort pressed, the Rig still on the pad.
+  "\\[ClaimedVessel\\] Blocked Space Center launch-site Recover \\(greyed\\) of claimed vessel 'Logi Cargo Rig' pid=2200110038 chainTip=lsc-rig-rec ",
+  "\\[ClaimedVessel\\] Blocked Space Center launch-site go-to Fly \\(greyed\\) of claimed vessel 'Logi Cargo Rig' pid=2200110038 chainTip=lsc-rig-rec ",
+  "launchsiteprobe dialog path=spacecenter name=LaunchSiteWarning buttons=3 labels=\\[[^\\]\\r\\n]*\\] interactable=0,0,1 proceedOffered=1 proceedInteractable=0 title=[^\\r\\n]* description=[^\\r\\n]*'Logi Cargo Rig': Used by a later flight until [^\\r\\n]*, blocked by timeline until then\\.",
+  "launchsiteprobe complete path=spacecenter site=LaunchPad dialog=LaunchSiteWarning buttons=3 proceedOffered=1 proceedInteractable=0 pressed=abort outcome=stayed obstructingBefore=1 obstructingAfter=1 firstAfter=Logi_Cargo_Rig ",
+  # (d) Tracking Station Fly: the gate passes, the selection greys Fly with the hold, and the
+  # verb refuses on the greyed button.
+  "switchclick fly gate site=ts targetPid=2200110038 targetName=Logi Cargo Rig situation=\\S+ scenarioReady=true canFlyVessel=true owned=true .*decision=proceed",
+  "\\[ClaimedVessel\\] Blocked Tracking Station Fly \\(greyed\\) of claimed vessel 'Logi Cargo Rig' pid=2200110038 chainTip=lsc-rig-rec ",
+  "switchclick refused reason=fly-button-locked site=ts targetPid=2200110038 control=trackingstation-fly",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Any press of a stock Fly control, or the FLIGHT load it starts.
+  "switchclick fly pressed",
+  "switchclick fly observed FLIGHT load request",
+  "switchclick failed",
+  "switchclick complete",
+  "TS Fly intent armed",
+  "KSC marker Fly intent armed",
+  "Alarm Jump intent armed",
+  "alarmjump result [^\\r\\n]*sceneLoadRequested=true",
+  "alarmjump rejected",
+  "alarmjump failed",
+  # A refusal on the wrong gate (the verb's own gate, not the greyed button).
+  "switchclick refused reason=(?!fly-button-locked)",
+  # The Space Center dialog: nothing launched or recovered, the probe never errs.
+  "launchsiteprobe rejected",
+  "launchsiteprobe error",
+  "launchsiteprobe launched without a launch-site dialog",
+  "outcome=launched",
+  "Vessel recovered recorded: vessel='Logi Cargo Rig'",
+  "Vessel recovery row skipped: vessel='Logi Cargo Rig'",
+  # An over-blocking fix: the unclaimed rover held.
+  "of claimed vessel 'rover fuel 0'",
+  # The greys or the hold read failing open.
+  "go-to button not found to grey",
+  "proceed button not found to grey",
+  "Space Center launch-site proceed grey failed",
+  "KSC marker (FlyButton|RecoverButton) read failed",
+  "Tracking Station selectedVessel read failed",
+  "Claimed-vessel check threw",
+  "Claimed-vessel launch-site check threw",
+  "Launch-site obstructions read failed",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"

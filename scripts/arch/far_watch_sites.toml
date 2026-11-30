@@ -173,8 +173,8 @@ members = [
 
 [sites.IsGhostMapVessel]
 "Parsek.ChainTipStaleVessel::FindLiveVessel(uint32,Vessel&,ProtoVessel&)" = { count = 2, codes = ["DRONE-NA"], audit = "C Recording/ChainTipStaleVessel.cs:1036; C Recording/ChainTipStaleVessel.cs:1051" }
-"Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:153" }
-"Parsek.ClaimedVesselDisposalGate::IsHeldLive(Vessel,string,Parsek.GhostChain&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:79" }
+"Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:169" }
+"Parsek.ClaimedVesselDisposalGate::IsHeldLive(uint32,string,string,Parsek.GhostChain&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:96" }
 "Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
 "Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:761" }
 "Parsek.FarWatchController::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "far-watch-gaps 2026-11-28, item 17: the end spawn's target by pid, never a ghost map ProtoVessel (as DeferredActivateVessel); a spawned recording's pid is never the drone's" }
@@ -211,7 +211,7 @@ members = [
 "Parsek.Patches.GhostOrbitLinePatch::Postfix(OrbitRendererBase)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitLinePatch.cs:881" }
 "Parsek.Patches.GhostTrackingBuildVesselsListPatch::CreateBuildVesselsListExceptionContext()" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:437" }
 "Parsek.Patches.GhostTrackingDeletePatch::Prefix(KSP.UI.Screens.SpaceTracking)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:757" }
-"Parsek.Patches.GhostTrackingFlyPatch::Prefix(KSP.UI.Screens.SpaceTracking,Vessel)" = { count = 2, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:625, 635" }
+"Parsek.Patches.GhostTrackingFlyPatch::Prefix(KSP.UI.Screens.SpaceTracking,Vessel)" = { count = 2, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:625, 647" }
 "Parsek.Patches.GhostTrackingRecoverPatch::Prefix(KSP.UI.Screens.SpaceTracking)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:888" }
 "Parsek.Patches.GhostTrackingSetVesselPatch::Postfix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:847" }
 "Parsek.Patches.GhostTrackingSetVesselPatch::Prefix(KSP.UI.Screens.SpaceTracking,Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:800" }
@@ -220,7 +220,7 @@ members = [
 "Parsek.Patches.GhostVesselLoadPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:422" }
 "Parsek.Patches.GhostVesselLoadedInertPatch::ShouldMakeInert(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:465; kept on the ghost set (step 2 review): the Postfix sends the drone (pid and guid) to CameraDrone.MakeInert before this ghost-only hardening is asked" }
 "Parsek.Patches.GhostVesselSwitchPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostVesselLoadPatch.cs:519" }
-"Parsek.Patches.KscVesselMarkerFlyPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/KscVesselMarkerFlyPatch.cs:48" }
+"Parsek.Patches.KscVesselMarkerFlyPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/KscVesselMarkerFlyPatch.cs:55" }
 "Parsek.Patches.PartMassivePartCheckSeederPatch::PrefixMassivePartCheck(Part)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/PartMassivePartCheckSeederPatch.cs:130" }
 "Parsek.Patches.SwitchIntentTrackingStationFlyPatch::Prefix(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/GhostTrackingStationPatch.cs:696" }
 "Parsek.PostLoadStripper::Strip(Parsek.RewindPoint,int32,Parsek.IVesselEnumeration,bool)" = { count = 1, codes = ["DRONE-NA"], audit = "C Rewind/PostLoadStripper.cs:111" }

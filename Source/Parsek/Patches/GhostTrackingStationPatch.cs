@@ -632,6 +632,18 @@ namespace Parsek.Patches
                 return false;
             }
 
+            // FLY-GATE-CLAIMED-VESSEL (owner ruling 2026-11-30): a real vessel a committed
+            // future flight holds is not flown before its chain tip spawns (its Fly button is
+            // greyed by ClaimedVesselDisposalPatches; this is the click-block, which also
+            // covers the map-icon double click). Refused like the Re-Fly block above. A ghost
+            // map vessel is never held (IsHeldLive answers false), so the ghost block below
+            // still owns it.
+            if (ClaimedVesselDisposalPatches.RefuseFly(v, "Tracking Station Fly", log: true))
+            {
+                Traverse.Create(__instance).Method("OnDialogDismiss").GetValue();
+                return false;
+            }
+
             if (v == null || !GhostMapPresence.IsGhostMapVessel(v.persistentId))
                 return true;
 
@@ -700,6 +712,11 @@ namespace Parsek.Patches
             // Re-Fly session (and logs it); the scene transition will not happen, so do not
             // strip ghosts or arm an intent. Sibling Prefixes still run after a false.
             if (ReFlySwitchGate.IsRefused(v.persistentId, ReFlySwitchGate.PathTrackingStationFly, log: false))
+                return;
+
+            // Claimed-vessel Fly mirror: GhostTrackingFlyPatch refuses a held vessel (and logs
+            // it); no scene transition follows, so do not strip ghosts or arm an intent.
+            if (ClaimedVesselDisposalPatches.RefuseFly(v, "Tracking Station Fly", log: false))
                 return;
 
             // BUG #1 root-cause fix: stock SpaceTracking.FlyVessel identifies the
