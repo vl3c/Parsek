@@ -6192,7 +6192,13 @@ Counted by M1 over the committed part lists `Source/Parsek.Tests/Fixtures/PartPa
 <profile>.txt` (the state lists' parts with a case or an exclusion here): 91 orbit cases and 10 chute
 cases on stock-minimal, 101 and 10 on modded-compat, plus the reading-only light cases (15 + 26 /
 18 + 37). Every P6 exclusion of a motion family carries over with its P6 reason (`ground-deploy`,
-`no-pose`, `fairing-bay`, `bay-deploy-not-animated`, `no-animation`, `auto-deploy`).
+`no-pose`, `fairing-bay`, `bay-deploy-not-animated`, `no-animation`, `auto-deploy`). A standalone
+`ModuleAnimateGeneric` whose clip moves no transform between its two ends (ReStock's surface
+scanner switches its screen colour only) is `no-pose` too: the live builder samples the clip on
+the prefab's model (`GhostVisualBuilder.ClipMovesTransforms`, the rest-state sample the ghost
+builder reads) into `PartParityStateModule.ClipMovesNoTransform`, which the pure enumeration reads
+(todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS; the committed part lists carry no such field, so
+their counts are unchanged). Its colour is judged by the still deployed state.
 
 Not in P7, each a manifest exclusion with its reason (never silently dropped). An exclusion names
 a MOTION, not a part: `synthesized-from-trajectory` and `loop-phase` also stand beside a case of the
@@ -6311,10 +6317,31 @@ Ghost side, after the real motion: once the window has ended,
    the scout's at that exact UT within 1e-4, and a matched render's must be the progress it targeted
    within the scout's own change across the interval it was interpolated in (else the instrument flag
    `scout-render-disagree`), so a snap or a step the defects of H.6 predict is never read as an
-   instrument fault. Primes go only forward in UT, and each re-walk lands on the same pose because
+   instrument fault. A render's progress is read per transform at the scout pose nearest its own,
+   found by walking downhill from the scout point nearest the render's offset
+   (`PartParityMotionMetrics.ProgressOnScout`): a transform that comes back to a pose it held
+   earlier (out and back, a spinning bit) is equally near two scout points, and a global search
+   took the earlier one (2026-11-30, the claw's folding caps). Primes go only forward in UT, and each re-walk lands on the same pose because
    the pose is a pure function of the event UTs (D.5); for a part with a sun
    tracker, uncaptured sub-primes keep every step under `MaxSynthSampleSeconds` (1 s,
    `GhostPlaybackLogic.SynthesizedMotion.cs:19`).
+
+   Skinned pieces in the motion rows (triage M10, 2026-11-30). Unity skins a
+   `SkinnedMeshRenderer` once a frame, before that frame's cameras render, and every pose of
+   step 3 is photographed inside ONE Unity frame (the live wave cannot yield there: the other
+   cases' real frames are still being taken), so a skinned piece (a dish's petals, an airlock's
+   bellows, the inflatable heat shield, a drill's arm, ReStock's claw and chute canopies) showed
+   its last skinning, the bind pose of a ghost built that frame, in every ghost tile, although
+   its transforms (and so every timing measure) moved. `PartParitySkinBake` gives each skinned
+   renderer of the shown ghost side a proxy `MeshRenderer` whose mesh is skinned on the CPU at
+   each prime from the bones' current transforms (`PartParitySkinMath`: linear blend skinning,
+   `bone.localToWorld * bindpose` per bone, in world space, the same sum Unity computes); the shot
+   shows the proxy in its renderer's place, with its materials, property block, layer and
+   render-off flag. A renderer whose mesh is not readable keeps itself and the case carries
+   `motion-skin-unbaked` (none on either install so far). The real side needs nothing: each real
+   frame is taken at end of frame, after that frame's own skinning. Live proof: throwaway lane
+   on modded-compat `2026-11-30_1348` (DLL line `motion render skinned pieces baked=N`), the
+   dishes, airlocks, heat shield, drills, claw and antennas now photographed through their motion.
 
 Views: `side-a` and `side-b` (4.3) at 256 px by default (`views=` widens them, `tile=` sets the
 size; the motion defaults apply only when the step names neither); a motion row of 17 frames is a
@@ -6645,6 +6672,12 @@ as lag again.
    (`GhostPlaybackLogic.HeatDeployablesLights.cs:249-254`). Stock's keyframe curves (ease in and
    out), a staged clip (one panel segment after another) and a transform that turns more than 180
    degrees (Slerp takes the short way) are lost: `curveShapeDev`, `staggerDev`, `travelRatio`.
+   Fixed on playback 2026-11-30 (branch `pp-fix-clips`): the build samples each clip densely and
+   keeps the fewest keys that reproduce it within 0.5 mm / 0.25 deg / 0.002 scale, no key step
+   turning more than 90 deg (`GhostPlaybackLogic.DeployCurve.cs`,
+   `GhostVisualBuilder.DeployCurveSampling.cs`); playback blends the two keys around the fraction.
+   The ends write the old two poses unchanged, and a transform the clip moves only in between its
+   ends (its two ends at its rest pose) is driven too.
 3. Chutes snap open. The semi and full canopy poses are written at once
    (`Ghost/GhostPlaybackLogic.PartEvents.cs:916-919`, `:1702-1705`), while stock plays its clips
    over seconds: the five stock-minimal chutes carry `semiDeploymentSpeed = 0.5` and
