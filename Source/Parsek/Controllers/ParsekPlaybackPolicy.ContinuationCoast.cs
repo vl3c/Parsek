@@ -40,6 +40,14 @@ namespace Parsek
         CoastChoice,
     }
 
+    /// <summary>How a watched ghost held past its end is placed this frame.</summary>
+    internal enum WatchedHoldPlacement
+    {
+        None,
+        EndOrbit,
+        BodyFixed,
+    }
+
     internal enum ContinuationCoastStep
     {
         Hold,
@@ -287,6 +295,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: how the watched ghost kept past its end by a hold (the watch's end hold, or a
+        /// policy hold of the watched slot) is placed this frame. Nothing re-placed such a
+        /// ghost, so it stayed at its last Unity world position and drifted with every
+        /// floating-origin shift while the camera vessel (the far watch's drone) moved on: the
+        /// Mun watch's frozen ghost sank below the surface (todo FAR-WATCH-HOLD-GHOST-DRIFT).
+        /// None when no hold keeps it, the clock is inside the recording, a coast draws it,
+        /// its visuals are unloaded, or something else already placed it this frame (playback,
+        /// the held end orbit, the blocked chain tip); then an orbiting end rides its end orbit
+        /// and any other end keeps its end pose fixed to its body. <paramref name="reason"/>
+        /// names the outcome.
+        /// </summary>
+        internal static WatchedHoldPlacement DecideWatchedHoldPlacement(bool held, bool pastEnd,
+            bool coasting, bool hasLoadedVisuals, bool placedThisFrame, TerminalState? terminal,
+            out string reason)
+        {
+            if (!held) { reason = "not-held"; return WatchedHoldPlacement.None; }
+            if (!pastEnd) { reason = "inside-recording"; return WatchedHoldPlacement.None; }
+            if (coasting) { reason = "coasting"; return WatchedHoldPlacement.None; }
+            if (!hasLoadedVisuals) { reason = "no-loaded-visuals"; return WatchedHoldPlacement.None; }
+            if (placedThisFrame) { reason = "placed-this-frame"; return WatchedHoldPlacement.None; }
+            if (terminal.HasValue && terminal.Value == TerminalState.Orbiting)
+            {
+                reason = "end-orbit";
+                return WatchedHoldPlacement.EndOrbit;
+            }
+            reason = "body-fixed";
+            return WatchedHoldPlacement.BodyFixed;
+        }
+
+        /// <summary>
         /// Pure: one frame of a coast. The ghost or its slot is gone: release. The clock is back
         /// inside the recording (a jump back): release and let playback draw it. The later
         /// recording's ghost is drawn: hand over. Before the takeover UT: hold. Past the later
@@ -353,7 +391,7 @@ namespace Parsek
                 false,
                 superseded,
                 GhostPlaybackLogic.HasSpawnableTerminal(rec),
-                string.IsNullOrEmpty(rec.ChildBranchPointId) || GhostPlaybackLogic.IsEffectiveLeafForVessel(rec),
+                GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec),
                 rec.IsDebris,
                 rec.ChainBranch > 0,
                 rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.VesselDestroyed);
@@ -624,6 +662,12 @@ namespace Parsek
                     coast.EncodeEndAttitude, currentUT, coast.OrbitCacheKey, coast.RecordingId, coast.State);
             }
             coast.EncodeEndAttitude = false;
+            if (placed && coast.State != null)
+                ParsekLog.VerboseRateLimited("Policy", "continuation-coast-alt-" + coast.RecordingId,
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Coasting ghost on its end orbit: #{0} id={1} ut={2:F1} body={3} alt={4:F0}m until={5:F1}",
+                        index, coast.RecordingId, currentUT, coast.State.lastInterpolatedBodyName ?? "(none)",
+                        coast.State.lastInterpolatedAltitude, coast.TakeoverUT), 5.0);
             if (!placed && !coast.PositionFailureLogged)
             {
                 coast.PositionFailureLogged = true;

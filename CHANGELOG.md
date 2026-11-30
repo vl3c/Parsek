@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **A watched ghost keeps coasting on its orbit until a flight you took over later starts,** and
+  a held ghost no longer drifts into the ground. (WATCH-COAST-SWITCH-CHILD)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
