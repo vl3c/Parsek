@@ -3,7 +3,8 @@ id = "FW-24-watch-coasts-to-switch-child"
 # =====================================================================================
 # FW-24: A GHOST THAT ENDS IN ORBIT COASTS UNTIL ITS VESSEL-SWITCH CONTINUATION CHILD
 # STARTS: NEAR WATCH AND FAR WATCH. AUTHORED 2026-11-30 (branch `watch-coast-switch-child`,
-# todo WATCH-COAST-SWITCH-CHILD).
+# todo WATCH-COAST-SWITCH-CHILD). LIVE-PROVEN 2026-11-30 on its third flight, `2026-11-30_2209`
+# PASS attempt 1 (322 s); the first two are read below.
 #
 # WHY. V's Steam Mun watch (2026-11-30, mission "P1 #2"): recording #43 ends in Mun orbit and
 # a later recording #45 of the same vessel, flown after a Tracking Station Fly, is a
@@ -82,7 +83,7 @@ tier = "operator"
 description = "On eva2-lko-crewed Kerbal X is recorded (A, 424-470) and committed; after a gap a Tracking Station Fly onto it opens a switch-continuation segment B (1190-1220) under A in the same tree, whose commit supersedes A's end spawn. After Rewind-to-Launch a near watch and a far watch of A must coast A's ghost on its end orbit through the gap, above the surface, and hand the watch to B at its start, with no end hold."
 instanceProfile = "stock-minimal"
 tags = ["FW-24", "far-watch", "watch-mode", "continuation", "switch-segment",
-        "tracking-station-fly", "terminal-spawn-superseded", "rewind-to-launch", "kerbin", "sandbox"]
+        "tracking-station-fly", "terminal-spawn-superseded", "rewind-to-launch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
