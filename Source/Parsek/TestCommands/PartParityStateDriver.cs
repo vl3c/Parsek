@@ -238,6 +238,8 @@ namespace Parsek.TestCommands
                     module.Config = configs[c];
                     break;
                 }
+                if (m is ModuleAnimateGeneric mag && !string.IsNullOrEmpty(mag.animationName))
+                    module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, mag.animationName) == false;
                 sp.Modules.Add(module);
             }
             if (prefab.attachNodes != null)
