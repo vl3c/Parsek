@@ -78,6 +78,8 @@ namespace Parsek
                 case PartEventType.WheelBroken: return "Wheel broken";
                 case PartEventType.WheelRepaired: return "Wheel repaired";
                 case PartEventType.ScienceExperimentRun: return "Experiment";
+                // Which RCS nozzles fire: a continuous signal like the RCS power events.
+                case PartEventType.RCSNozzles: return null;
                 default: return null;
             }
         }

@@ -2047,6 +2047,13 @@ Owner rulings, 2026-11-22:
   DIFFERENCE for now: reported, never failed. Per-nozzle RCS recording is a separate improvement
   (todo RCS-PER-NOZZLE-RECORDING). The RCS input is chosen so the judged comparison is not decided
   by that gap (E.2), and the difference is shown apart (E.7).
+  Update 2026-11-30 (owner go, todo RCS-PER-NOZZLE-RECORDING): recordings made from 1.0.4 on carry
+  which nozzles fired (part event `RCSNozzles`, a lit-nozzle mask per module of 2 to 24 nozzles),
+  and a ghost draws only those nozzles, each at the recorded mean spread over them, when every FX
+  transform is a stock nozzle's emitter (FX transform i under the model plays nozzle i, whatever
+  it is called: RCSBlock.v2's `RCSjet` puffs over its `RCSthruster` nozzles). Older recordings, and a module whose FX do not map, keep
+  the all-nozzle look. The rig's reported-only RCS measures can become judged; that switch is left
+  to the part parity work.
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
   camera, AFTER the P8 core (E.9 piece R1).
 - R6 (Waterfall-free profile). Yes to a modded profile without Waterfall and its config packs,
@@ -2361,7 +2368,8 @@ F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refa
   filter: stock's `ModuleRCS.thrusterTransforms` walk (`Part.FindHeirarchyTransforms` from the
   part's `model` child), so it is stock's nozzle index when the EFFECTS transform name equals
   the module's `thrusterTransformName` and every match sits under `model`. F3 is to check both
-  per case (a mismatch is a setup fault, not a hide). Nothing in the build or playback reads it.
+  per case (a mismatch is a setup fault, not a hide). Since RCS-PER-NOZZLE-RECORDING playback
+  reads it through `TryGetParticleThruster` to draw only a recorded mask's nozzles.
   Proof: `TryBuildRcsFX` and the `RcsGhostInfo` constructor are their old bodies with
   instructions inserted only (P3's check).
 - The recorder source pin, `PartParityFxRecorderPinTests`: at every call site of
@@ -3460,6 +3468,12 @@ What the sweeps of 2026-11-24 read as real ghost differences, and what the next 
   own, so `transformDiffers` on `FanCone` / `FanBlades` and the top view stay (PARTPARITY-SPIN-PHASE).
 - The Caravel's bell (GHOST-NOZZLE-GLOW-EVENT-RAMP) is hot at once, as stock's. The Kickback's 466 px
   was the recorded throttle's 5 % step (ENGINE-THROTTLE-EVENT-STEP).
+- Air density (GHOST-JET-AIR-TEMPERATURE, 2026-11-30). Every ghost reader of the air density (the
+  engines' thrust share, the smoke trail fade, the reentry FX) takes stock FlightIntegrator's
+  temperature, `GetFullTemperature(altitude, offset)` with the sun and latitude offset
+  `GetAtmoThermalStats` gives at the ghost's own position (`GhostPlaybackLogic.ReadFullAirTemperature`),
+  never the standard atmosphere's `GetTemperature`; on the air sweep's held place that is 299 K, a
+  25 K offset, density 0.925 against the standard 1.007.
 
 ## Appendix F. P5: baselines, the accepted list and the regression gate (2026-11-23)
 
@@ -6698,12 +6712,20 @@ as lag again.
    ghost now spreads the `slaveTransformNames` sleeves between the moving and base transforms as
    stock's `ModuleRoboticServoPiston.LateUpdate` does.
 
-To measure, not claimed: an airbrake or control surface has no Animation, so its ghost runs the
-3 s default clip (`GhostVisualBuilder.AnimationSampling.cs:732-740`,
-`GhostPlaybackLogic.HeatDeployablesLights.cs:150`) where stock moves at `actuatorSpeed` (the
-`airbrake1` config: 20 deg/s), so the duration is right only for a 60 degree deploy; a part with
-two clip-driven families shares one clip length, last written wins
-(`GhostVisualBuilder.AnimationSampling.cs:459`).
+Measured and FIXED (todo GHOST-SURFACE-DEPLOY-MOTION): an airbrake or control surface has no
+Animation, so its ghost ran the 3 s default clip. Stock moves every flight surface at 25 deg/s
+whatever its config says (`actuatorSpeed` is reset each FixedUpdate to `originalActuatorSpeed`,
+captured in OnAwake before the config is applied; PP-14 `2026-11-27_2359` measured 25 deg/s on
+parts configured 20 to 40), so the ghost now runs |deploy angle| / 25 deg/s
+(`GhostPlaybackLogic.SurfaceDeflection.cs`). A displaceVelocity blade adds its deploy angle straight
+onto the deflection (no rate limit), so its ghost snaps, and the planner predicts the shortest
+window for it (`PartParityMotionRules.SurfacePredictedSeconds`). A module naming no
+`transformName` uses stock's `obj_ctrlSrf`. Stock's deployed pose is
+`AngleAxis(d, right) * neutral` (fixed surface, airbrake) or `neutral * AngleAxis(-d, right)`
+(blade) with a sign from the centre of mass and the invert flags, so the recorder stores the signed
+`d` in the DeployableExtended event's value (`Recording/SurfaceDeployDeflection.cs`; 0 in older
+recordings keeps the built pose). Still open: a part with two clip-driven families shares one clip
+length, last written wins (`GhostVisualBuilder.AnimationSampling.cs:459`).
 
 ### H.7 Work breakdown
 

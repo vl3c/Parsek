@@ -250,7 +250,17 @@ namespace Parsek
         // records RCSStopped only after this many consecutive quiet frames, so the gaps between
         // SAS pulses do not write a stop / start pair each.
         internal const int RcsStopQuietFrameThreshold = 25; // ~0.5s at 50Hz
+        // RCS nozzle mask (todo RCS-PER-NOZZLE-RECORDING): a module of 2 to this many nozzles
+        // records which of them fire; bit i of the mask is nozzle i.
+        internal const int RcsNozzleMaskMaxNozzles = RcsNozzleMask.MaxNozzles;
+        // A lit nozzle leaves the mask after this many frames without firing, so SAS dither
+        // that alternates sides keeps both lit instead of writing a mask per pulse.
+        internal const int RcsNozzleDropQuietFrames = 12; // ~0.24s at 50Hz
+        // A mask change that only drops nozzles is written at most once per this many frames.
+        internal const int RcsNozzleDropCoalesceFrames = 8;
         private Dictionary<ulong, int> rcsActiveFrameCount = new Dictionary<ulong, int>();
+        // The lit-nozzle window per RCS module key (FlightRecorder.ProcessRcsDebounce).
+        private Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
         // Robotics state tracking (Breaking Ground; sparse sampling to limit event volume)
         private List<(Part part, PartModule module, int moduleIndex, string moduleName)> cachedRoboticModules;
         private HashSet<ulong> activeRoboticKeys;
@@ -1820,6 +1830,7 @@ namespace Parsek
             lastRcsThrottle.Clear();
             lastRoboticPosition.Clear();
             rcsActiveFrameCount.Clear();
+            rcsNozzleStates.Clear();
             // S4 joins the same convention as the three families above: the terminal emit does NOT
             // mutate its sets, so BOTH halves of the thrust debounce state are cleared here. The
             // thrusting SET must be emptied for the same reason activeEngineKeys is — it is what

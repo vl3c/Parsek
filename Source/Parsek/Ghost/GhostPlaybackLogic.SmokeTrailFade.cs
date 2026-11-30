@@ -209,7 +209,7 @@ namespace Parsek
                 density = 0.0;
                 return false;
             }
-            if (!TryComputeBodyAirDensity(bodyName, altitude, out density))
+            if (!TryComputeBodyAirDensity(bodyName, altitude, state.ghost, out density))
             {
                 ParsekLog.VerboseRateLimited("GhostVisual", $"smoke-fade-nobody-{bodyName}",
                     $"Smoke trail fade: body '{bodyName}' not resolved; smoke left as is", 30.0);
@@ -224,7 +224,8 @@ namespace Parsek
         // CelestialBody / FlightGlobals reads, kept out of the callers above so a headless test of
         // the pure helpers never JITs them (mono runs FlightGlobals' initializer at JIT time).
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TryComputeBodyAirDensity(string bodyName, double altitude, out double density)
+        private static bool TryComputeBodyAirDensity(string bodyName, double altitude, GameObject ghost,
+            out double density)
         {
             density = 0.0;
             // Plain loop: no predicate closure on a per-frame path.
@@ -236,12 +237,79 @@ namespace Parsek
             if (body == null) return false;
             if (!IsInsideAtmosphere(body.atmosphere, body.atmosphereDepth, altitude)) return true;
             double pressure = body.GetPressure(altitude);
-            double temperature = body.GetTemperature(altitude);
+            double temperature = ReadFullAirTemperature(body, ghost, altitude, "GhostVisual", out double _);
             if (double.IsNaN(pressure) || pressure <= 0.0 || double.IsNaN(temperature) || temperature <= 0.0)
                 return true;
             density = body.GetDensity(pressure, temperature);
             if (double.IsNaN(density) || density < 0.0) density = 0.0;
             return true;
+        }
+
+        /// <summary>
+        /// Stock <c>CelestialBody.GetFullTemperature(altitude, offset)</c> (KSP 1.12.5, decompiled):
+        /// the standard atmosphere's temperature plus the sun multiplier curve at the altitude times
+        /// the sun and latitude offset. A non-finite multiplier or offset adds nothing, so an
+        /// unreadable offset falls back to the standard atmosphere.
+        /// </summary>
+        internal static double ResolveFullAirTemperature(
+            double standardTemperature, double sunMultiplier, double temperatureOffset)
+        {
+            if (double.IsNaN(sunMultiplier) || double.IsInfinity(sunMultiplier)
+                || double.IsNaN(temperatureOffset) || double.IsInfinity(temperatureOffset))
+                return standardTemperature;
+            return standardTemperature + sunMultiplier * temperatureOffset;
+        }
+
+        /// <summary>
+        /// The air temperature stock's FlightIntegrator gives a vessel at the ghost's place
+        /// (<c>CalculateConstantsAtmosphere</c>: <c>GetFullTemperature(altitude,
+        /// atmosphereTemperatureOffset)</c>), which every vessel density stock reads is made from
+        /// (jet flow, smoke fade, aero FX). Not inlined: live game reads.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static double ReadFullAirTemperature(CelestialBody body, GameObject ghost, double altitude,
+            string logTag, out double temperatureOffset)
+        {
+            temperatureOffset = ReadAtmosphereTemperatureOffset(body, ghost, altitude, logTag);
+            double sunMultiplier = body.atmosphereTemperatureSunMultCurve != null
+                ? body.atmosphereTemperatureSunMultCurve.Evaluate((float)altitude) : 0.0;
+            return ResolveFullAirTemperature(body.GetTemperature(altitude), sunMultiplier, temperatureOffset);
+        }
+
+        /// <summary>
+        /// Stock's sun and latitude temperature offset at a ghost, as
+        /// <c>FlightIntegrator.CalculateSunBodyFlux</c> takes it for the active vessel: the
+        /// normalized scaled-space vector to the sun, the up axis at the position and
+        /// <c>CelestialBody.GetAtmoThermalStats</c> (body flux not needed). 0 when there is no
+        /// ghost or sun, or the body is the sun. Not inlined: every read here is a live game call.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static double ReadAtmosphereTemperatureOffset(CelestialBody body, GameObject ghost,
+            double altitude, string logTag)
+        {
+            try
+            {
+                if (ghost == null || body == null) return 0.0;
+                Vector3d worldPosition = ghost.transform.position;
+                CelestialBody sun = Planetarium.fetch != null ? Planetarium.fetch.Sun : null;
+                if (sun == null || ReferenceEquals(sun, body) || sun.scaledBody == null) return 0.0;
+                Vector3d scaledPosition = ScaledSpace.LocalToScaledSpace(worldPosition);
+                Vector3d toSun = (Vector3d)sun.scaledBody.transform.position - scaledPosition;
+                double distance = toSun.magnitude;
+                if (distance == 0.0) distance = 1.0;
+                Vector3d sunVector = toSun / distance;
+                Vector3d up = FlightGlobals.getUpAxis(body, worldPosition);
+                double sunDot = Vector3d.Dot(sunVector, up);
+                body.GetAtmoThermalStats(false, sun, sunVector, sunDot, up, altitude,
+                    out double offset, out double _, out double _);
+                return double.IsNaN(offset) || double.IsInfinity(offset) ? 0.0 : offset;
+            }
+            catch (Exception e)
+            {
+                ParsekLog.WarnRateLimited(logTag, "temp-offset-failed",
+                    $"Ghost air temperature offset unavailable, standard atmosphere used: {e.GetType().Name}: {e.Message}", 30.0);
+                return 0.0;
+            }
         }
 
         #endregion

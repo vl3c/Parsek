@@ -300,8 +300,8 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// <c>via=recordings|timeline</c>: the row's W button, read with the inputs the row draws
-        /// it from (<c>RecordingsTableUI.IsWatchButtonEnabled</c> /
-        /// <c>TimelineWindowUI.BuildWatchButtonDescriptor</c>) and pressed through its click body
+        /// it from (<c>RecordingsTableUI.IsWatchButtonEnabled</c>; the Timeline's in
+        /// <see cref="StartFarWatchViaTimelineButton"/>) and pressed through its click body
         /// (<c>ParsekFlight.EnterWatchMode</c>), design-far-watch.md 12.2. The window need not be
         /// open: the seam presses the button's logic, not its pixels.
         /// </summary>
@@ -309,31 +309,50 @@ namespace Parsek.TestCommands
         {
             // [ERS-exempt] - committed-LIST index, the row buttons' own key.
             Recording rec = RecordingStore.CommittedRecordings[index];
+            if (window == "timeline")
+            {
+                StartFarWatchViaTimelineButton(flight, fw, index, rec);
+                return;
+            }
             bool hasGhost = flight.HasActiveGhost(index);
             bool sameBody = flight.IsGhostOnWatchableBody(index);
             string farRefusal;
             bool inRange = flight.IsGhostWatchableAtRange(index, out farRefusal);
             bool bodyReadingCurrent = flight.IsGhostBodyReadingCurrent(index);
             bool isWatching = flight.WatchedRecordingIndex == index;
-            bool enabled;
-            string label;
-            if (window == "timeline")
-            {
-                TimelineWindowUI.TimelineWatchButtonDescriptor d = TimelineWindowUI.BuildWatchButtonDescriptor(
-                    isWatching, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent, farRefusal);
-                enabled = d.Enabled;
-                label = d.Label;
-            }
-            else
-            {
-                bool canWatch = RecordingsTableUI.IsWatchButtonEnabled(hasGhost, sameBody, inRange, rec.IsDebris);
-                enabled = RecordingsTableUI.ShouldEnableWatchButton(canWatch, isWatching);
-                label = RecordingsTableUI.RecordingWatchLabel(isWatching);
-            }
+            bool canWatch = RecordingsTableUI.IsWatchButtonEnabled(hasGhost, sameBody, inRange, rec.IsDebris);
+            bool enabled = RecordingsTableUI.ShouldEnableWatchButton(canWatch, isWatching);
+            string label = RecordingsTableUI.RecordingWatchLabel(isWatching);
             string reason = enabled ? null : RecordingsTableUI.GetWatchButtonReason(
                 false, hasGhost, sameBody, inRange, rec.IsDebris, bodyReadingCurrent);
             LogAndPressButtonEntry(flight, fw, index, window, label, enabled, isWatching,
                 reason ?? farRefusal, () => flight.EnterWatchMode(index));
+        }
+
+        /// <summary>
+        /// <c>via=timeline</c>: the Timeline row's W button for the row recording at
+        /// <paramref name="index"/>, read over the vessel's flight line the way the row reads it
+        /// (<c>TimelineWindowUI.ResolveWatchButtonState</c>) and pressed on the piece it resolved
+        /// to, so a launch row whose ghost moved on to a later optimizer piece starts the watch
+        /// on that piece.
+        /// </summary>
+        private void StartFarWatchViaTimelineButton(ParsekFlight flight, FarWatchController fw, int index, Recording rec)
+        {
+            // [ERS-exempt] - committed-LIST indices, the row button's own key.
+            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            List<int> line = TimelineWindowUI.BuildWatchLineIndices(
+                rec, index, TimelineWindowUI.BuildRecordingIndexLookup(committed), committed);
+            TimelineWindowUI.TimelineWatchButtonState state = TimelineWindowUI.ResolveWatchButtonState(flight, rec, line);
+            TimelineWindowUI.TimelineWatchLinePick pick = state.Pick;
+            ParsekLog.Info(Tag, $"farwatch timeline row index={index.ToString(CultureInfo.InvariantCulture)} "
+                + TimelineWindowUI.DescribeWatchLinePick(pick, line, committed));
+            bool enabled = state.Descriptor.Enabled;
+            string reason = enabled ? null : RecordingsTableUI.GetWatchButtonReason(
+                false, pick.DisplayHasGhost, pick.DisplaySameBody, pick.DisplayInRange, rec.IsDebris,
+                state.BodyReadingCurrent);
+            int target = pick.TargetIndex;
+            LogAndPressButtonEntry(flight, fw, target >= 0 ? target : index, "timeline", state.Descriptor.Label,
+                enabled, pick.IsWatchingLine, reason ?? pick.FarRefusal, () => flight.EnterWatchMode(target));
         }
 
         /// <summary>

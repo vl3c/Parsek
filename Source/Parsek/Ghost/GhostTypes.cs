@@ -412,6 +412,32 @@ namespace Parsek
         public double transitionDurationSeconds = double.NaN;
         /// <summary>The recorded event UT an end-marked transition ends at; NaN otherwise.</summary>
         public double transitionEventUT = double.NaN;
+
+        /// <summary>
+        /// How stock turns this part's control-surface transform (ModuleControlSurface /
+        /// ModuleAeroSurface); None for every other family. A deploy event carrying a recorded
+        /// signed deflection re-poses the deployed end through it
+        /// (GhostPlaybackLogic.ApplyRecordedSurfaceDeflection).
+        /// </summary>
+        public SurfaceDeflectionComposition surfaceComposition;
+        /// <summary>The deflection (degrees, unsigned) the current clip length was sized for.</summary>
+        public float surfaceClipAngleDeg;
+        /// <summary>
+        /// True for a stock surface that reaches its deploy pose in one physics frame (a
+        /// displaceVelocity prop / rotor blade, whose deploy angle is added straight onto the
+        /// deflection): every deploy event of the part snaps.
+        /// </summary>
+        public bool snapsOnEvent;
+    }
+
+    /// <summary>How stock composes a control surface's deflection onto its neutral rotation.</summary>
+    internal enum SurfaceDeflectionComposition
+    {
+        None = 0,
+        /// <summary>A fixed surface or an airbrake: <c>AngleAxis(d, right) * neutral</c>.</summary>
+        Fixed = 1,
+        /// <summary>A displaceVelocity blade: <c>neutral * AngleAxis(-d, right)</c>.</summary>
+        Blade = 2,
     }
 
 
@@ -830,11 +856,29 @@ namespace Parsek
         /// <summary>Those of them the recorded part variant leaves active: the ones that can fire.</summary>
         public int activeNozzles = 1;
         /// <summary>
-        /// Read-only record, index-parallel to <see cref="particleSystems"/> as built: the FX
-        /// transform each system was built under. Nothing in the build or playback reads it
-        /// (the part parity FX sweep hides the systems of the nozzles stock did not fire).
-        /// Teardown clears <see cref="particleSystems"/> but not this list, so read it only
-        /// through <see cref="TryGetParticleThruster"/>.
+        /// The lit-nozzle mask the recording last gave this module (<see cref="PartEventType.RCSNozzles"/>);
+        /// -1 = unknown: every nozzle draws at the mean, as before the mask was recorded. Back to
+        /// -1 whenever the module's power goes to 0.
+        /// </summary>
+        public int nozzleMask = -1;
+        /// <summary>
+        /// Whether this module's FX map one to one onto the recorded nozzles: every FX transform
+        /// is the module's <c>thrusterTransformName</c> and the walk finds as many as stock's
+        /// thruster list holds. False: the module ignores the mask (every nozzle at the mean).
+        /// </summary>
+        public bool maskUsable;
+        /// <summary>The nozzle indices that carry FX on this ghost, as a bit mask.</summary>
+        public int mappedNozzleMask;
+        /// <summary>The nozzle index of each <see cref="kspEmitters"/> entry, index-parallel; -1 unknown.</summary>
+        public List<int> kspEmitterNozzles = new List<int>();
+        /// <summary>The nozzle index of each <see cref="fxRules"/> entry, index-parallel; -1 unknown.</summary>
+        public List<int> fxRuleNozzles = new List<int>();
+        /// <summary>
+        /// Index-parallel to <see cref="particleSystems"/> as built: the FX transform each system
+        /// was built under. Playback reads it to draw only the recorded lit nozzles
+        /// (<see cref="nozzleMask"/>); the part parity FX sweep hides the systems of the nozzles
+        /// stock did not fire. Teardown clears <see cref="particleSystems"/> but not this list, so
+        /// read it only through <see cref="TryGetParticleThruster"/>.
         /// </summary>
         public List<RcsParticleThruster> particleThrusters = new List<RcsParticleThruster>();
 

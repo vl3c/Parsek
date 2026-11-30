@@ -9,65 +9,74 @@ namespace Parsek
     // Synthesized part motion: aero and control surfaces, robot arm scanners, gimbals, sun tracking, robotics and wheels, plus the module field readers they use.
     internal static partial class GhostVisualBuilder
     {
-        private static bool TryGetAeroSurfaceDeployInfo(
-            Part prefab, out string transformName, out float deployAngleDegrees)
+        /// <summary>What the ghost needs to pose a stock control surface, read from its module config.</summary>
+        internal struct SurfaceDeployConfig
         {
-            transformName = null;
-            deployAngleDegrees = 0f;
-            if (prefab == null) return false;
+            public string transformName;
+            /// <summary>The deploy angle the surface moves to (degrees, as configured; its sign is stock's).</summary>
+            public float deployAngleDeg;
+            /// <summary>A displaceVelocity blade, whose deploy lands in one physics frame.</summary>
+            public bool displaceVelocity;
+        }
 
-            ConfigNode partConfig = prefab.partInfo?.partConfig;
-            if (partConfig == null) return false;
+        /// <summary>Stock ModuleControlSurface field defaults (decompiled KSP 1.12.5).</summary>
+        internal const string StockCtrlSurfaceTransformName = "obj_ctrlSrf";
+        internal const float StockCtrlSurfaceRangeDeg = 15f;
 
-            ConfigNode aeroModule = FindModuleNode(partConfig, "ModuleAeroSurface");
-            if (aeroModule == null) return false;
-
-            transformName = aeroModule.GetValue("transformName");
-            if (string.IsNullOrEmpty(transformName)) return false;
-
-            string angleRaw = aeroModule.GetValue("ctrlSurfaceRange");
-            if (string.IsNullOrEmpty(angleRaw) ||
-                !float.TryParse(angleRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out deployAngleDegrees))
+        /// <summary>
+        /// Pure: the surface config from a ModuleControlSurface / ModuleAeroSurface node's raw
+        /// values, with stock's defaults where a key is absent: <c>transformName</c>
+        /// "obj_ctrlSrf" (the R8 winglet and the delta deluxe winglet name none),
+        /// <c>ctrlSurfaceRange</c> 15, and the deploy angle (<c>deployAngle</c>, an airbrake's
+        /// <c>aeroDeployAngle</c>) defaulting to the range as stock's OnStart does.
+        /// </summary>
+        internal static SurfaceDeployConfig ResolveSurfaceDeployConfig(
+            string transformNameRaw, string rangeRaw, string deployAngleRaw, string displaceVelocityRaw)
+        {
+            var c = new SurfaceDeployConfig
             {
-                deployAngleDegrees = 0f;
-            }
+                transformName = string.IsNullOrEmpty(transformNameRaw) ? StockCtrlSurfaceTransformName : transformNameRaw.Trim(),
+            };
+            float range;
+            if (!TryParseFiniteFloat(rangeRaw, out range))
+                range = StockCtrlSurfaceRangeDeg;
+            float angle;
+            if (!TryParseFiniteFloat(deployAngleRaw, out angle))
+                angle = range;
+            c.deployAngleDeg = angle;
+            bool displace;
+            c.displaceVelocity = !string.IsNullOrEmpty(displaceVelocityRaw)
+                && bool.TryParse(displaceVelocityRaw.Trim(), out displace) && displace;
+            return c;
+        }
 
-            // Reasonable fallback for modules with missing/invalid range config.
-            if (Mathf.Abs(deployAngleDegrees) < 0.01f)
-                deployAngleDegrees = 35f;
+        private static bool TryParseFiniteFloat(string raw, out float value)
+        {
+            value = 0f;
+            if (string.IsNullOrEmpty(raw)) return false;
+            if (!float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return false;
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
 
+        private static bool TryGetSurfaceDeployConfig(Part prefab, string moduleName, string deployAngleKey,
+            out SurfaceDeployConfig config)
+        {
+            config = default(SurfaceDeployConfig);
+            ConfigNode partConfig = prefab?.partInfo?.partConfig;
+            if (partConfig == null) return false;
+            ConfigNode module = FindModuleNode(partConfig, moduleName);
+            if (module == null) return false;
+            config = ResolveSurfaceDeployConfig(
+                module.GetValue("transformName"), module.GetValue("ctrlSurfaceRange"),
+                module.GetValue(deployAngleKey), module.GetValue("displaceVelocity"));
             return true;
         }
 
-        private static bool TryGetControlSurfaceDeployInfo(
-            Part prefab, out string transformName, out float deployAngleDegrees)
-        {
-            transformName = null;
-            deployAngleDegrees = 0f;
-            if (prefab == null) return false;
+        private static bool TryGetAeroSurfaceDeployInfo(Part prefab, out SurfaceDeployConfig config)
+            => TryGetSurfaceDeployConfig(prefab, "ModuleAeroSurface", "aeroDeployAngle", out config);
 
-            ConfigNode partConfig = prefab.partInfo?.partConfig;
-            if (partConfig == null) return false;
-
-            ConfigNode controlModule = FindModuleNode(partConfig, "ModuleControlSurface");
-            if (controlModule == null) return false;
-
-            transformName = controlModule.GetValue("transformName");
-            if (string.IsNullOrEmpty(transformName)) return false;
-
-            string angleRaw = controlModule.GetValue("ctrlSurfaceRange");
-            if (string.IsNullOrEmpty(angleRaw) ||
-                !float.TryParse(angleRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out deployAngleDegrees))
-            {
-                deployAngleDegrees = 0f;
-            }
-
-            // Reasonable fallback for modules with missing/invalid range config.
-            if (Mathf.Abs(deployAngleDegrees) < 0.01f)
-                deployAngleDegrees = 20f;
-
-            return true;
-        }
+        private static bool TryGetControlSurfaceDeployInfo(Part prefab, out SurfaceDeployConfig config)
+            => TryGetSurfaceDeployConfig(prefab, "ModuleControlSurface", "deployAngle", out config);
 
         private static bool TryGetRobotArmScannerDeployAnimations(
             Part prefab, out List<string> animationNames)

@@ -15,6 +15,8 @@ Not released yet.
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
 - **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
+- **A ghost's RCS block puffs only from the nozzles that fired,** such as one side for a
+  translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
 - **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
 
 ### Fixed
@@ -23,8 +25,14 @@ Not released yet.
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
   does.
+- **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
+  the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
+- **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
+  blades pitch at once, and the AV-R8 and delta winglets move. (GHOST-SURFACE-DEPLOY-MOTION)
 - **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
   rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
+- **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
+  on while the ghost flies a later part of it. (TIMELINE-WATCH-OPTIMIZER-PIECES)
 - **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
   not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
 - **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**

@@ -243,7 +243,11 @@ namespace Parsek
             if (state.rcsInfos != null)
             {
                 foreach (var info in state.rcsInfos.Values)
-                    if (info != null) info.currentPower = 0f;
+                {
+                    if (info == null) continue;
+                    info.currentPower = 0f;
+                    info.nozzleMask = -1;
+                }
             }
             if (state.audioInfos != null)
             {

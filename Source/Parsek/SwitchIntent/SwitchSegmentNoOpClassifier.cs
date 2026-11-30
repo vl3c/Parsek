@@ -570,6 +570,9 @@ namespace Parsek
                 case PartEventType.EngineShutdown:
                 case PartEventType.RCSStopped:
                     return false;
+                // Which nozzles of an RCS module fire: the power events carry the activity.
+                case PartEventType.RCSNozzles:
+                    return false;
                 case PartEventType.RoboticMotionStopped:
                 case PartEventType.ConverterDeactivated:
                     passive.StopTransitions++;
