@@ -41,6 +41,13 @@ namespace Parsek.Patches
             if (ReFlySwitchGate.IsRefused(v.persistentId, ReFlySwitchGate.PathKscMarkerFly))
                 return false;
 
+            // FLY-GATE-CLAIMED-VESSEL (owner ruling 2026-11-30): a vessel a committed future
+            // flight holds is not flown before its chain tip spawns. The marker's Fly button
+            // is greyed by ClaimedVesselDisposalPatches.KscMarkerCreatePostfix; this is the
+            // click-block behind it, reading the same predicate.
+            if (ClaimedVesselDisposalPatches.RefuseFly(v, "KSC marker Fly", log: true))
+                return false;
+
             // KSC marker Fly is never used for Parsek ghosts (ghost vessels are not
             // physics-loaded at KSC), but guard defensively in case a future ghost
             // surfaces here — if it does, we must NOT arm because the click won't
