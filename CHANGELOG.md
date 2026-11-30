@@ -42,6 +42,8 @@ Not released yet.
   stock no longer offers the other kind again. (REPLAY-MANNED-UPGRADE-LOST)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
+- **Saves no longer grow a little with every rewind.** Stock's contract-offer kerbals are no longer
+  logged as career events. (GAMESTATE-STORE-GROWS-PER-REWIND-CYCLE)
 - **Opening the map while watching a ghost centres the map on that ghost** again.
   (WATCH-MAP-FOCUS-GHOST-LOOKUP)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no
