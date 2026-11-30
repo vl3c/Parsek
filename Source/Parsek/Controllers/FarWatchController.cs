@@ -664,6 +664,11 @@ namespace Parsek
             followJumps = 0;
             ghostDevJumpSkips = 0;
             pastEndHeldRecordingId = null;
+            ResetPredictedTailFollow();
+            pastEndHoldIndex = -1;
+            pastEndHoldTicks = 0;
+            pastEndMinAltM = double.NaN;
+            endOrbitPlacedRecordingId = null;
             ghostDevJumpWindowMax = 0.0;
             postJumpSamplePending = false;
             lastFollowJumpKind = null;
@@ -1193,6 +1198,11 @@ namespace Parsek
             bool rendered;
             bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
             bool watchingFollowed = host.IsWatchingGhost && host.WatchedRecordingIndex == ghostIndex;
+            // On the predicted tail every frame counts: a ghost not drawn there (mesh hidden or
+            // its visuals unloaded) is counted, not skipped.
+            if (droneFollowWritten && watchingFollowed && pendingWatchEntryIndex < 0
+                && pastEndHeldRecordingId == null && !(resolved && rendered))
+                NotePredictedTailSample(false, 0.0);
             if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
                     pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,
                     pastEndHeldRecordingId != null))
@@ -1224,6 +1234,7 @@ namespace Parsek
             ghostDevSamples++;
             if (dev > ghostDevMax)
                 ghostDevMax = dev;
+            NotePredictedTailSample(true, dev);
             if (TimeWarp.CurrentRate > WarpThresholds.GhostHide)
             {
                 highWarpDevSamples++;
@@ -1693,6 +1704,11 @@ namespace Parsek
             if (followGhost)
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatHighWarpDeviationLine(
                     highWarpDevMax, highWarpDevSamples, WarpThresholds.GhostHide, ghostRecordingId));
+            LogPastEndHoldSummary("watch-end");
+            pastEndHeldRecordingId = null;
+            if (OnPredictedTail)
+                LogPredictedTailSummary("watch-end");
+            ResetPredictedTailFollow();
             followGhost = false;
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)

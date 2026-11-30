@@ -258,6 +258,35 @@ namespace Parsek
         internal static string ComposeKey(string subsystem, string key) => $"{subsystem}|{key}";
 
         /// <summary>
+        /// An exception for a Warn / Error line: its type name, its message
+        /// (<c>(no message)</c> when empty, as a Unity <c>MissingReferenceException</c> can be)
+        /// and the first frame of its stack trace, so a catch site never logs a bare, possibly
+        /// empty, message. Pure.
+        /// </summary>
+        internal static string DescribeException(Exception ex)
+        {
+            if (ex == null)
+                return "(null exception)";
+            string message = string.IsNullOrEmpty(ex.Message) ? "(no message)" : ex.Message;
+            return ex.GetType().Name + ": " + message + " at " + FirstStackFrame(ex.StackTrace);
+        }
+
+        /// <summary>The first frame of a stack trace, trimmed, or "(no stack)". Pure.</summary>
+        internal static string FirstStackFrame(string stackTrace)
+        {
+            if (string.IsNullOrEmpty(stackTrace))
+                return "(no stack)";
+            string[] lines = stackTrace.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length > 0)
+                    return line;
+            }
+            return "(no stack)";
+        }
+
+        /// <summary>
         /// <see cref="VerboseRateLimited(string,string,Func{string},double)"/> with the key
         /// already composed by <see cref="ComposeKey"/>: the same throttling and output,
         /// without building the key string on every call.
