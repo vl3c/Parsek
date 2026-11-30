@@ -2756,12 +2756,21 @@ Fix:
   or an equal pid when the guids do not conclusively differ, so a relaunch of the same craft does not
   count) and only drops the hold; the derelict leaves out only the kerbals a committed rescue picked up
   at or before the release (`CollectRescuedByUT`), so a second pickup's kerbal stays aboard.
+- Carried across clearing loads (review follow-up): a plain rewind, a Re-Fly start and a Discard Re-fly
+  clear the holds and (two of them) recompute over the landed world, which lacks the pod when it was
+  written while an earlier rewind held it (a later launch's rewind save, a rewind point staged after the
+  rewind). `LoadRewindVesselHolds` now carries memory's and the loaded node's rescue holds whose pickup
+  is after the landed clock and whose pod the landed world lacks (`RewindVesselHold.CarryRescueHolds`;
+  the plain rewind filters by its rewind UT instead, `ResolveRescueCarryLandingUT`), and
+  `ApplyRewindVesselHolds` merges them after its recompute (`MergeCarriedRescueHolds`, one hold per pid,
+  the recompute's first). LoadReconcilePolicy keeps the three cells Clear and names the carry.
 
 Lines: `rescueClaims= rescueRowsSkipped=` on the hold summary, `Rescue pod released as its empty derelict:
 '<name>' pid= spawnedPid= pickupUT= nowUT= crewLeftOut= recording=`, `Rescue pod release failed`,
 `Rescue pod release skipped: '<name>' pid= guid= is already in the loaded world`, `Rescue pod release
 pass: due= released= alreadyInWorld= failed= nowUT=`, `rescueHoldsFromMemory= rescueHoldsFromSave=` on the
-in-session load line, `Rewind vessel hold dropped: pid= remaining=
+in-session load line, `rescueHoldsCarried=` on the hold summary, `Load (<kind>): rewind vessel holds cleared;
+rescue pickup holds carried= (memory=, owed after landingUT=)`, `Rewind vessel hold dropped: pid= remaining=
 reason=`, `refusing early completion of recovery contract`.
 
 Not covered (open gaps): a pod with two kerbals picked up by two different later missions is

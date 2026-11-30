@@ -1085,6 +1085,15 @@ namespace Parsek
             + "revert to a launch made before the release gets the hold back for a world that lacks the pod, "
             + "a save written after it brings none";
 
+        // The landed world of these three loads can lack a rescue pod an earlier rewind held
+        // (a launch or a rewind point written while it was held), so no recompute finds it again.
+        private const string RewindVesselHoldsRescueCarry =
+            "Except the rescue pickup holds (RewindVesselHold.CarryRescueHolds): memory's and the loaded "
+            + "node's whose pickup is after the landed clock and whose pod the landed world lacks are carried "
+            + "across the clear (and merged after the plain rewind's or Discard Re-fly's recompute, "
+            + "MergeCarriedRescueHolds), because a world written while the pod was held cannot give it back; "
+            + "an over-kept hold is harmless, the release skips a pod the world already has";
+
         // Rewind design 10.13: the holds describe the world of the save that holds them (the
         // held vessels are absent from it), so a cold load takes the save's; a plain rewind
         // computes its own from the rewind save's world; a Re-Fly takes its own invoke holds;
@@ -1100,15 +1109,17 @@ namespace Parsek
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Clear,
                         "cleared in the prologue; HandleRewindOnLoad -> ApplyRewindVesselHolds then holds what the "
-                        + "committed future uses in the rewind save's world");
+                        + "committed future uses in the rewind save's world. " + RewindVesselHoldsRescueCarry);
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Clear,
                         "the Re-Fly invoke holds the vessels its rewind point's world brings back "
-                        + "(RewindInvoker.HoldResurrectedVesselsWithCommittedFuture, saved on its marker)");
+                        + "(RewindInvoker.HoldResurrectedVesselsWithCommittedFuture, saved on its marker). "
+                        + RewindVesselHoldsRescueCarry);
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Clear,
                         "cleared in the prologue; the in-session branch's ApplyDiscardReFlyVesselHolds then holds "
-                        + "what the committed future uses in the rewind point's world the discard lands in");
+                        + "what the committed future uses in the rewind point's world the discard lands in. "
+                        + RewindVesselHoldsRescueCarry);
                 // Consumed in the prologue, before the revert detector: one cell for all three.
                 case LoadKind.StockRevert:
                 case LoadKind.QuickloadFlight:

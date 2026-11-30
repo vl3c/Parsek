@@ -235,5 +235,73 @@ namespace Parsek
                         result.Add(saved[i]);
             return result;
         }
+
+        /// <summary>
+        /// Pure: the rescue pickup holds a load that drops or recomputes the holds (a plain
+        /// rewind, a Re-Fly start, a Discard Re-fly) carries over: memory's and the loaded
+        /// node's (memory first, one per pid) whose pickup comes after <paramref name="landingUT"/>
+        /// (every one when it is unusable) and whose pod <paramref name="world"/> (when given)
+        /// lacks. The landed world may lack the pod because an earlier
+        /// rewind held it (a rewind point or launch written while it was held), so a recompute
+        /// over that world cannot find it again; an over-kept hold is harmless, since the
+        /// release skips a pod the world already has (<see cref="IsHeldVesselInWorld"/>).
+        /// </summary>
+        internal static List<Hold> CarryRescueHolds(
+            IReadOnlyList<Hold> memory, IList<Hold> saved, double landingUT,
+            IReadOnlyList<(uint pid, string guid)> world = null)
+        {
+            var result = new List<Hold>();
+            var pids = new HashSet<uint>();
+            if (memory != null)
+                for (int i = 0; i < memory.Count; i++)
+                    if (IsCarriedRescueHold(memory[i], landingUT, world) && pids.Add(memory[i].Entry.Pid))
+                        result.Add(memory[i]);
+            if (saved != null)
+                for (int i = 0; i < saved.Count; i++)
+                    if (IsCarriedRescueHold(saved[i], landingUT, world) && pids.Add(saved[i].Entry.Pid))
+                        result.Add(saved[i]);
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="computed"/> (the holds a recompute found in the landed world)
+        /// plus every <paramref name="carried"/> rescue hold whose pickup comes after
+        /// <paramref name="landingUT"/>, whose pod <paramref name="world"/> lacks and whose pid
+        /// the recompute did not hold.
+        /// </summary>
+        internal static List<Hold> MergeCarriedRescueHolds(
+            IReadOnlyList<Hold> computed, IReadOnlyList<Hold> carried, double landingUT,
+            IReadOnlyList<(uint pid, string guid)> world, out int added)
+        {
+            added = 0;
+            var result = new List<Hold>();
+            var pids = new HashSet<uint>();
+            if (computed != null)
+                for (int i = 0; i < computed.Count; i++)
+                    if (computed[i]?.Entry != null)
+                    {
+                        result.Add(computed[i]);
+                        pids.Add(computed[i].Entry.Pid);
+                    }
+            if (carried != null)
+                for (int i = 0; i < carried.Count; i++)
+                    if (IsCarriedRescueHold(carried[i], landingUT, world) && pids.Add(carried[i].Entry.Pid))
+                    {
+                        result.Add(carried[i]);
+                        added++;
+                    }
+            return result;
+        }
+
+        // A carried hold needs its pickup still ahead of the landed clock and its pod absent
+        // from the landed world (a pod the world has is left to the recompute, or stays live).
+        private static bool IsCarriedRescueHold(
+            Hold hold, double landingUT, IReadOnlyList<(uint pid, string guid)> world)
+        {
+            if (!IsRescueHold(hold) || hold.Entry.Pid == 0u) return false;
+            if (world != null && IsHeldVesselInWorld(hold.Entry, world)) return false;
+            if (double.IsNaN(landingUT) || double.IsInfinity(landingUT)) return true;
+            return hold.Entry.FirstClaimUT > landingUT;
+        }
     }
 }

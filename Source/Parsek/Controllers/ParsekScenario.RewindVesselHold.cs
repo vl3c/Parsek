@@ -24,8 +24,31 @@ namespace Parsek
                     RewindVesselHold.Replace(RewindVesselHold.LoadFrom(node), "load " + earlyLoadKind);
                     return;
                 case LoadReconcileAction.Clear:
-                    RewindVesselHold.Clear("load " + earlyLoadKind);
+                {
+                    // A rescue pickup hold survives the clear: the landed world may lack the
+                    // pod because an earlier rewind held it, so the recompute after this
+                    // (plain rewind, Discard Re-fly) or the Re-Fly start (which recomputes
+                    // nothing here) would lose it for good. A plain rewind filters by its
+                    // rewind UT in ApplyRewindVesselHolds; the other two by the landed clock.
+                    double landingUT = ResolveRescueCarryLandingUT(
+                        earlyLoadKind, KerbalsModule.ReadLoadedSaveUT());
+                    int rescueInMemory = CountRescueHolds(RewindVesselHold.Holds);
+                    List<ProtoVessel> landedVessels = HighLogic.CurrentGame?.flightState?.protoVessels;
+                    List<RewindVesselHold.Hold> carried = RewindVesselHold.CarryRescueHolds(
+                        RewindVesselHold.Holds, RewindVesselHold.LoadFrom(node), landingUT,
+                        landedVessels != null ? CollectSurvivingVesselIdentities(landedVessels) : null);
+                    if (carried.Count > 0)
+                        RewindVesselHold.Replace(carried, "load " + earlyLoadKind + " rescue-holds-carried");
+                    else
+                        RewindVesselHold.Clear("load " + earlyLoadKind);
+                    if (rescueInMemory > 0 || carried.Count > 0)
+                        ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                            "Load ({0}): rewind vessel holds cleared; rescue pickup holds carried={1} " +
+                            "(memory={2}, owed after landingUT={3})",
+                            earlyLoadKind, carried.Count, rescueInMemory,
+                            double.IsNaN(landingUT) ? "(rewind UT)" : landingUT.ToString("F1", CultureInfo.InvariantCulture)));
                     return;
+                }
                 default:
                     // A rescue pickup hold follows the loaded save even here (its release is
                     // in place, so only the save knows whether the pod is still owed).
@@ -41,6 +64,16 @@ namespace Parsek
                         earlyLoadKind, decision.Action, RewindVesselHold.Holds.Count, rescueBefore, rescueAfter));
                     return;
             }
+        }
+
+        /// <summary>
+        /// Pure: the clock a carried rescue pickup hold must still be ahead of at a clearing
+        /// load: the landed save's for a Re-Fly start and a Discard Re-fly; none (NaN) for a
+        /// plain rewind, whose <see cref="ApplyRewindVesselHolds"/> filters by its rewind UT.
+        /// </summary>
+        internal static double ResolveRescueCarryLandingUT(EarlyLoadKind kind, double loadedSaveUT)
+        {
+            return kind == EarlyLoadKind.PlainRewind ? double.NaN : loadedSaveUT;
         }
 
         private static int CountRescueHolds(IReadOnlyList<RewindVesselHold.Hold> holds)
@@ -71,6 +104,10 @@ namespace Parsek
                 return 0;
             }
             List<ProtoVessel> protoVessels = flightState.protoVessels;
+            // The rescue pickup holds the load carried over (LoadRewindVesselHolds): kept
+            // beside what this pass finds when the landed world lacks their pod.
+            List<RewindVesselHold.Hold> carriedRescueHolds =
+                new List<RewindVesselHold.Hold>(RewindVesselHold.Holds);
             var survivors = CollectSurvivingVesselIdentities(protoVessels);
             var guidByPid = new Dictionary<uint, string>();
             for (int i = 0; i < survivors.Count; i++)
@@ -166,16 +203,20 @@ namespace Parsek
                 ParsekLog.Info(RewindVesselHold.Tag, RewindVesselHold.FormatHeldLine(hold));
             }
 
-            RewindVesselHold.Replace(held, source);
+            int rescueCarried;
+            List<RewindVesselHold.Hold> withCarried = RewindVesselHold.MergeCarriedRescueHolds(
+                held, carriedRescueHolds, rewindUT, CollectSurvivingVesselIdentities(protoVessels),
+                out rescueCarried);
+            RewindVesselHold.Replace(withCarried, source);
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
                 "Rewind vessel hold: survivors={0} held={1} chainHolds={2} futureHolds={3} notInWorld={4} " +
                 "matchedWithoutFuture={5} changeClaims={6} claimsSkipped={7} spawnClaimsReleased={8} " +
                 "chainsNotReplayed={9} fliesNotReplayed={10} rescueClaims={11} rescueRowsSkipped={12} " +
-                "cutoffUT={13:F1} source={14}",
+                "rescueHoldsCarried={13} cutoffUT={14:F1} source={15}",
                 survivors.Count, held.Count, chainEntries.Count, futureEntries.Count, notInWorld,
                 matchedWithoutFuture, changeClaims.Count, claimsSkipped, claimsReleased,
                 chainsNotReplayed, fliesNotReplayed, rescueClaims.Count, rescueRowsSkipped,
-                rewindUT, source));
+                rescueCarried, rewindUT, source));
             return held.Count;
         }
 
