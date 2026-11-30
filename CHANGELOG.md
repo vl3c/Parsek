@@ -20,11 +20,14 @@ Not released yet.
 - **A ghost's RCS block puffs only from the nozzles that fired,** such as one side for a
   translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
 - **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
+- **The Missions window opens twice as tall,** kept on screen; a window you resized keeps its size.
 
 ### Fixed
 
 - **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
+- **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
+  taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
   the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
