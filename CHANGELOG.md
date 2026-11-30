@@ -26,6 +26,8 @@ Not released yet.
 
 ### Fixed
 
+- **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"
+  names; nothing was there. (WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH)
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
