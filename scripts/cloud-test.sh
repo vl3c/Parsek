@@ -8,6 +8,8 @@
 #   scripts/cloud-test.sh -class Parsek.Tests.RewindLoggingTests
 #   scripts/cloud-test.sh -method "*.InjectAllRecordings"
 # Extra args are passed straight to xunit.console.exe.
+# CLOUD_TEST_BUILD_ONLY=1 stops after the build (CI's compiled-IL job needs the
+# DLLs, not the xUnit run, which another job does).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,6 +35,11 @@ OUT="$REPO_ROOT/Source/Parsek.Tests/bin/Debug/net472"
 # at runtime too. Copy the full reference set into the test output.
 cp -n "$KSPDIR/KSP_x64_Data/Managed/"*.dll "$OUT/" 2>/dev/null || true
 find "$KSPDIR/GameData" -name "*.dll" -exec cp -n {} "$OUT/" \; 2>/dev/null || true
+
+if [ "${CLOUD_TEST_BUILD_ONLY:-}" = "1" ]; then
+  echo "== CLOUD_TEST_BUILD_ONLY=1: built, not running xUnit"
+  exit 0
+fi
 
 # `|| true`: when the package dir doesn't exist yet, find exits non-zero and
 # set -e -o pipefail would abort here, skipping the fetch fallback below.
