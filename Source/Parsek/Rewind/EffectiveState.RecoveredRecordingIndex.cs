@@ -74,6 +74,22 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Live wrapper of <see cref="RecoveredRecordingEvidence.TryGetEarliestRecoveryRowUT"/>
+        /// over <see cref="EffectiveState.ComputeELS"/>: when the player recovered this
+        /// recording's vessel, or NaN when the effective ledger holds no recovery row for it (a
+        /// tombstoned row no longer counts). Read only for the rare recording the predicted-crash
+        /// pass finds removed by the player, so a scan of the ledger is fine.
+        /// </summary>
+        internal static double EarliestRecoveryRowUTLive(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) return double.NaN;
+            return RecoveredRecordingEvidence.TryGetEarliestRecoveryRowUT(
+                rec.RecordingId, ComputeELS(), out double ut)
+                ? ut
+                : double.NaN;
+        }
+
         // Caller holds indexLock. Rebuilds both id sets in one pass when the ELS list changed.
         private static void EnsureEvidenceIndex(IReadOnlyList<GameAction> els)
         {

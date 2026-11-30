@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly ends, not crashed
+  with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor

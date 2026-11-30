@@ -501,6 +501,80 @@ namespace Parsek
             return applied;
         }
 
+        /// <summary>
+        /// Owner ruling Q13b, applied late (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY):
+        /// the predicted-crash pass found these committed predicted crashes gone from the world
+        /// with a recovery or termination row tagged to them
+        /// (<see cref="PredictedCrashReconcileOutcome.RemovedByPlayer"/>). A recovery the live
+        /// handler could not convert (a Re-Fly session was running) is converted now, through
+        /// the same clone and same-id replace as
+        /// <see cref="ApplyRecoveryOfCommittedPredictions"/>, at the UT of the earliest recovery
+        /// row (<paramref name="recoveryRowUT"/>, NaN when the recording carries only a
+        /// termination row, which is left as committed). The rows are written per recording id
+        /// only for the recovered vessel's own launch (launch guid, never a bare pid), so a row
+        /// names its launch; the recovered crew are not known here (the start seats decide).
+        /// Nothing is converted while a Re-Fly session runs. A converted recording ends
+        /// Recovered and is no longer a predicted crash, so a later pass or a reload never
+        /// converts it again. <paramref name="notConverted"/> lists the recordings with a
+        /// recovery row that stayed as committed (the caller skips them for the scene).
+        /// </summary>
+        internal static int ApplyDeferredRecoveryOfCommittedPredictions(
+            IReadOnlyList<Recording> removedByPlayer,
+            Func<Recording, double> recoveryRowUT,
+            Func<Recording, bool> ownedElsewhere,
+            string context,
+            out List<string> notConverted)
+        {
+            notConverted = new List<string>();
+            if (removedByPlayer == null || removedByPlayer.Count == 0 || recoveryRowUT == null)
+                return 0;
+            ParsekScenario scenario = Instance;
+            if (!ReferenceEquals(scenario, null) && scenario.ActiveReFlySessionMarker != null)
+            {
+                ParsekLog.Verbose(PredictedEndingRecovery.LogTag,
+                    $"Deferred recovery of committed predicted crashes skipped: context={context ?? "(none)"} " +
+                    $"candidates={removedByPlayer.Count.ToString(CultureInfo.InvariantCulture)} - " +
+                    "a Re-Fly session is active");
+                return 0;
+            }
+
+            int applied = 0, terminatedOnly = 0;
+            for (int i = 0; i < removedByPlayer.Count; i++)
+            {
+                Recording rec = removedByPlayer[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                    continue;
+                double ut = recoveryRowUT(rec);
+                if (double.IsNaN(ut) || double.IsInfinity(ut))
+                {
+                    terminatedOnly++;
+                    continue;
+                }
+                int converted = ApplyRecoveryOfCommittedPredictions(
+                    new List<Recording> { rec }, rec.RecordedVesselGuid, ut, ownedElsewhere, context);
+                if (converted > 0)
+                {
+                    applied += converted;
+                    ParsekLog.Info(PredictedEndingRecovery.LogTag,
+                        $"Deferred recovery applied: context={context ?? "(none)"} rec={rec.RecordingId} " +
+                        $"vessel='{rec.VesselName ?? ""}' recoveryUT={ut.ToString("F3", CultureInfo.InvariantCulture)} - " +
+                        "the recovery row outlived the session that skipped it; the predicted crash now ends Recovered");
+                }
+                else
+                {
+                    notConverted.Add(rec.RecordingId);
+                }
+            }
+
+            ParsekLog.Verbose(PredictedEndingRecovery.LogTag,
+                $"Deferred recovery pass: context={context ?? "(none)"} " +
+                $"candidates={removedByPlayer.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"applied={applied.ToString(CultureInfo.InvariantCulture)} " +
+                $"terminatedOnly={terminatedOnly.ToString(CultureInfo.InvariantCulture)} " +
+                $"leftAsCommitted={notConverted.Count.ToString(CultureInfo.InvariantCulture)}");
+            return applied;
+        }
+
         private void OnVesselTerminated(ProtoVessel pv)
         {
             if (pv == null) return;

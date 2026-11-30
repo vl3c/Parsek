@@ -122,6 +122,34 @@ namespace Parsek
                 || IsVesselRecoveredRow(action, recordingId, afterUT);
         }
 
+        /// <summary>
+        /// The UT of the earliest recovery row (<see cref="IsRecoveryRow"/>) in
+        /// <paramref name="ledger"/> tagged to <paramref name="recordingId"/>: when the player
+        /// recovered that recording's vessel. False when no such row exists (a termination row
+        /// is not a recovery). Rows with a non-finite UT are ignored.
+        /// </summary>
+        internal static bool TryGetEarliestRecoveryRowUT(
+            string recordingId,
+            IReadOnlyList<GameAction> ledger,
+            out double recoveryUT)
+        {
+            recoveryUT = double.NaN;
+            if (string.IsNullOrEmpty(recordingId) || ledger == null) return false;
+            bool found = false;
+            for (int i = 0; i < ledger.Count; i++)
+            {
+                GameAction action = ledger[i];
+                if (!IsRecoveryRow(action, recordingId, double.NegativeInfinity)) continue;
+                if (double.IsNaN(action.UT) || double.IsInfinity(action.UT)) continue;
+                if (!found || action.UT < recoveryUT)
+                {
+                    recoveryUT = action.UT;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
         /// <summary>True when any row of <paramref name="ledger"/> is a recovery row for the recording.</summary>
         internal static bool HasRecoveryRow(
             string recordingId,
