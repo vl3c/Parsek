@@ -211,6 +211,31 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Arm_ListReorderedInPlace_RefusesAnotherServosEvent()
+        {
+            // Two servos on one part: module 0 at 1.0 / 1.25, module 1 at 1.1 / 1.3.
+            var events = new List<PartEvent>
+            {
+                Evt(PartEventType.RoboticMotionStarted, 1.0, 10f, midx: 0),
+                Evt(PartEventType.RoboticMotionStarted, 1.1, 500f, midx: 1),
+                Evt(PartEventType.RoboticPositionSample, 1.25, 20f, midx: 0),
+                Evt(PartEventType.RoboticPositionSample, 1.3, 600f, midx: 1),
+            };
+            RoboticGhostInfo a = Servo(RoboticVisualMode.Rotational, midx: 0);
+            RoboticGhostInfo b = Servo(RoboticVisualMode.Rotational, midx: 1);
+            GhostPlaybackState state = StateWith(a, b);
+            Assert.True(GhostPlaybackLogic.ArmRoboticInterpolation(state, events, 0));
+            Assert.Equal(20f, a.segEndValue);
+
+            // Same list, same count, reordered in place: the cached index for slot 0 still
+            // points at slot 2, which now holds module 1's sample.
+            PartEvent tmp = events[2]; events[2] = events[3]; events[3] = tmp;
+            a.hasSegment = false;
+            Assert.False(GhostPlaybackLogic.ArmRoboticInterpolation(state, events, 0));
+            Assert.False(a.hasSegment);
+        }
+
+        [Fact]
         public void Arm_SkipsRotorsWheelSuspensionAndUnknownModules()
         {
             var events = new List<PartEvent>

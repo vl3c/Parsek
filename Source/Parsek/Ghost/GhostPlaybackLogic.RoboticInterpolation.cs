@@ -163,6 +163,10 @@ namespace Parsek
             int j = next[eventIndex];
             if (j < 0 || j >= events.Count) return false;
             PartEvent to = events[j];
+            // The index is keyed on the list reference and count only: a list reordered in
+            // place would point at another servo's event, so confirm the target is this one.
+            if (to.partPersistentId != evt.partPersistentId || to.moduleIndex != evt.moduleIndex)
+                return false;
             if (!TryPlanRoboticSegment(evt.eventType, evt.ut, evt.value, to.eventType, to.ut, to.value,
                     info.visualMode == RoboticVisualMode.Rotational, out double endUT, out float endValue))
                 return false;
