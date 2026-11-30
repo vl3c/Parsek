@@ -2139,8 +2139,8 @@ namespace Parsek
 
         /// <summary>
         /// Closes the jetpack and RCS bursts the resumed recording left open and the live vessel
-        /// is not firing (<see cref="PartStateSeeder.EmitOpenBurstStops"/>): at the quickload cut
-        /// when this start trimmed the recording, else at the recording's own end. Runs after
+        /// is not firing (<see cref="PartStateSeeder.EmitOpenBurstStops"/>): at the quickload
+        /// resume UT when this start ran the resume prep, else at the recording's own end. Runs after
         /// <see cref="SeedExistingPartStates"/>, so a module still firing keeps its burst.
         /// </summary>
         private void EmitOpenBurstStopsForPromotion(Recording activeRec, string activeRecId)

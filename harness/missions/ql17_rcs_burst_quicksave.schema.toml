@@ -1,0 +1,47 @@
+# Declared param schema for mission ql17_rcs_burst_quicksave (the QL-17 lane: RCS
+# on, hold a translation, quicksave through the seam mid-burst, release).
+#
+# Consumed exactly like every sibling schema: run.py parses it into the
+# { mission -> schema } registry and hlib's pure _validate_mission_params reads the
+# `params` table and nothing else. min/max are consulted only on numeric types.
+# Every default lives in `mlib.rcsq_params_from_dict`.
+
+# Game seconds before RCS goes on, so the recorder has samples first.
+[params.startSettleSeconds]
+required = false
+type = "number"
+min = 0
+max = 60
+
+# Game seconds the translation is held before the save. Must outlast the
+# recorder's RCS debounce so RCSActivated is written before the quicksave.
+[params.burstSeconds]
+required = false
+type = "number"
+min = 0.5
+max = 30
+
+# (right, forward, up) translation held through the save, each in [-1, 1].
+[params.translation]
+required = false
+type = "list"
+
+# Seam save name; the scenario's LoadGame after the mission names the same file.
+[params.saveName]
+required = false
+type = "string"
+
+# Game seconds the SaveGame seam command may take to answer before the mission
+# gives up by name (MISSION-FLAKE).
+[params.seamTimeoutSeconds]
+required = false
+type = "number"
+min = 5
+max = 600
+
+# Game seconds after the release before the machine is done.
+[params.releaseSeconds]
+required = false
+type = "number"
+min = 0
+max = 60

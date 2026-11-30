@@ -1,0 +1,153 @@
+schema = 1
+id = "QL-17-quickload-mid-rcs-burst"
+tier = "nightly"
+# QL-17: AN F5 TAKEN MID RCS BURST, THEN F9. The live proof of todo
+# QUICKLOAD-LEAVES-A-BURST-OPEN.
+#
+# THE DEFECT. An F5 while RCS thrusters fire saves the recording with the burst's
+# RCSActivated and no RCSStopped. The abandoned future after the F5 writes the stop, but the
+# F9's quickload resume trims everything past the quicksave UT, the stop with it, and the
+# resumed recorder seeds nothing for a module that is not firing at the load, so the burst
+# stays open and the ghost's plume runs from the save to the recording's end.
+#
+# THE FIX. The resumed recorder's promotion branch closes every jetpack burst and RCS block
+# the recording leaves open and the live vessel is not still firing, at the quickload resume
+# UT (`PartStateSeeder.EmitOpenBurstStops`): `Open burst reconcile: closed=N` and one
+# `Seed event: RCSStopped ... (open burst closed at resume)` line per module.
+#
+# HOST: `ast-klaw-lko` (AST-1's host): `AST Klaw` (active, pid 2710401000; OKTO, four RV-105,
+# RCS off, SAS off) on the LABX orbit at UT 355.83, with an asteroid 60 m ahead and a watcher
+# 300 m behind. Only the probe and its RCS blocks matter; a sideways translation of a few
+# seconds moves it well under a metre per second, clear of both neighbours.
+#
+# THE ROUTE.
+#   record     the Klaw alone, a 1x wait to UT 365 so the recording has samples.
+#   mission    `ql17_rcs_burst_quicksave`: 2 s settle, RCS on, a held sideways translation
+#              (right) for 2 s (the recorder's RCS debounce is 8 frames, so RCSActivated is
+#              written long before the save), the seam SaveGame `quicksave` WHILE the
+#              translation is held (the F5), release, 1 s.
+#   abandoned  a 1x wait to UT 390: the live recorder writes the RCSStopped at the release,
+#              past the quicksave UT, so the trim at the F9 drops it.
+#   F9         StopRecording (the LoadGame verb refuses a live recorder, QL-4 / QL-13), then
+#              `LoadGame quicksave playerLoad=true` (a Cold save-file load whose restore
+#              resumes the saved tree through the quickload resume prep).
+#   after      a 1x wait so the resumed recording runs on, commit, drop the next re-take.
+#
+# THE GATES: RCSActivated before the F5; the abandoned future's RCSStopped after it; the F9's
+# resume prep, then at least one RCS stop seeded at exactly the prep's cutoff UT and the
+# reconcile summary with nothing still firing, its stop UT the same cutoff; one committed
+# recording; no ERROR.
+#
+# FAST-LANE CHECKLIST: (1) reuse considered and not applied: AST-1 / AST-2 fly this host and
+# the probe's RCS but commit and rewind with no F5 / F9, and QL-13 / QL-4c are seam-only
+# lanes on hosts with no RCS a seam verb can fire (a held translation needs the kRPC
+# mission), so adding a mission to either would re-shape a live-proven flight; (2) every wait
+# is an explicit-UT WarpToUT at 1x (the recorder must stay in physics for the part events);
+# (3) the burst, the release and the settles are the 2 / 1 / 2 s that prove the claim; (4)
+# the only burst is RCS at 1x; (5) no b5 coast; (6) the mission's one game-reading gate (the
+# save's seam answer) flakes by name within 60 s; (7) count 1..1 (one vessel, no staging);
+# (8) nightly until measured (expected well under two minutes of game time); (9) flight
+# efficiency owed after the first green flight.
+#
+# STATUS: AUTHORED 2026-11-30 (branch `claude/85awjp-quickload-burst`, PR #2938), never
+# flown. The jetpack half of the defect has no lane: todo QUICKLOAD-BURST-JETPACK-LANE.
+description = "QL-17: an orbiting probe fires RCS under a held translation, is quicksaved mid-burst through the seam, releases and flies on, then the quicksave is loaded as a player F9; the resumed recording closes the burst the quicksave left open with an RCSStopped at the quickload resume UT, so the ghost's plume stops where the save was made."
+instanceProfile = "stock-minimal"
+tags = ["QL-17", "quickload", "rcs", "part-events", "open-burst"]
+
+[fixture]
+saveTemplate = "fixtures/saves/ast-klaw-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "ql17_rcs_burst_quicksave"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "365", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql17-burst" },                         expect = "OK" },
+  { phase = "mission",      expect = "MISSION-OK", budget = 300 },
+  # ---- the abandoned future: the live recorder writes the stop past the quicksave ----
+  { cmd = "WarpToUT",       args = { ut = "390", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql17-f9" },                            expect = "OK" },
+  # The LoadGame verb refuses a live recorder (`reason=recording-active`), as in QL-4 / QL-13.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql17-resumed" },                       expect = "OK" },
+  # ---- fly on, merge, drop the next re-take ----
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql17-done-${c1.count}" },              expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[driver.missionParams]
+startSettleSeconds = 2
+burstSeconds       = 2
+translation        = [1.0, 0.0, 0.0]
+saveName           = "quicksave"
+seamTimeoutSeconds = 60
+releaseSeconds     = 1
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The one probe recording, resumed by the F9 and merged.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # THE F5 HOLDS AN OPEN BURST: the recorder wrote the start before the quicksave ...
+  "MISSIONMARK label=ql17-burst [\\s\\S]*Part event: RCSActivated '[^']*' pid=[0-9]+ midx=[0-9]+ val=[0-9.]+[\\s\\S]*savegame name=quicksave folder=[^\\r\\n]* saved=true",
+  # ... and the abandoned future's stop lands after it, so the F9's trim drops it.
+  "savegame name=quicksave folder=[^\\r\\n]* saved=true[\\s\\S]*Part event: RCSStopped '[^']*' pid=[0-9]+ midx=[0-9]+ [\\s\\S]*MISSIONMARK label=ql17-f9 ",
+  # THE F9: a player load of the quicksave ...
+  "MISSIONMARK label=ql17-f9 [\\s\\S]*loadgame start save=\\S+ name=quicksave scene=FLIGHT requestedScene=Unspecified allowLiveRecorder=\\(none\\) recorderLive=false playerLoad=true",
+  # ... whose resume prep cuts at the quicksave UT, and the resumed recorder closes the burst
+  # there: a seeded RCSStopped at exactly the cutoff (both printed F2) ...
+  "MISSIONMARK label=ql17-f9 [\\s\\S]*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=([0-9.]+) [\\s\\S]*Seed event: RCSStopped pid=[0-9]+ midx=[0-9]+ part='[^']*' openedUT=[0-9.]+ ut=\\1 \\(open burst closed at resume\\)",
+  # ... and the summary: at least one closed, nothing still firing, the stop UT the cutoff.
+  "MISSIONMARK label=ql17-f9 [\\s\\S]*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=([0-9.]+) [\\s\\S]*Open burst reconcile: closed=[1-9][0-9]* stillFiring=0 jetpackParts=0 rcsModules=[1-9][0-9]* stopUT=\\1(?![0-9])",
+  "MISSIONMARK label=ql17-resumed ",
+  "committree committed=true",
+  "MISSIONMARK label=ql17-done-1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warptout refused",
+  "reason=recording-active",
+  "Quickload resume prep skipped",
+]
+
+[runtime]
+# Two LoadGames (300 s each), the mission (up to 300 s wall: about 7 s of 1x on OK), three
+# 1x waits (about 45 game s), a commit and a save (120 each).
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

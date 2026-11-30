@@ -372,8 +372,9 @@ namespace Parsek
             return true;
         }
 
-        // The cut this start's quickload trim made (NaN when none): the stop UT of a burst the
-        // quicksave left open (PartStateSeeder.EmitOpenBurstStops).
+        // The resume UT of this start's quickload resume prep (NaN when no resume prep ran), set
+        // whether or not the trim removed anything: a burst the quicksave left open ended at the
+        // load either way, so it is that burst's stop UT (PartStateSeeder.EmitOpenBurstStops).
         private double quickloadResumeCutUT = double.NaN;
 
         private void PrepareQuickloadResumeStateIfNeeded()

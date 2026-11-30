@@ -129,9 +129,10 @@ namespace Parsek
 
         /// <summary>
         /// The UT an open burst's stop is stamped at when its recording resumes: the quickload
-        /// cut when this start trimmed the recording (the burst ended at the load, which is the
-        /// quicksave's moment), else the recording's own end when that lies before now (a
-        /// committed recording resumed later: no plume across the gap), else now.
+        /// resume UT when this start ran the quickload resume prep, trimmed or not (the burst
+        /// ended at the load, which is the quicksave's moment), else the recording's own end
+        /// when that lies before now (a committed recording resumed later: no plume across the
+        /// gap), else now.
         /// </summary>
         internal static double ResolveOpenBurstStopUT(
             double quickloadCutUT, double recordingEndUT, double currentUT)

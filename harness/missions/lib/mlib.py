@@ -32198,6 +32198,187 @@ def evaluate_bay1_assertions(frames, params: Bay1Params,
 
 
 # ---------------------------------------------------------------------------
+# QL-17 mid-burst quicksave (mission ql17_rcs_burst_quicksave). Pure.
+# ---------------------------------------------------------------------------
+#
+# The smallest flight that leaves an RCS burst open in a quicksave: on a vessel
+# already in flight (the lane records it before the mission), switch RCS on, hold a
+# translation long enough for the recorder's debounce to write RCSActivated, write
+# the quicksave through the command seam WHILE the translation is still held, then
+# release. The scenario's seam steps own the abandoned future and the F9.
+#
+# NOTHING HERE READS AN RCS EVENT. Whether the recorder wrote the start before the
+# save, and whether the resumed recorder closed it at the cut, are Parsek's facts,
+# read off KSP.log by the scenario's logContracts (mission-vs-Parsek orthogonality).
+
+RCSQ_START = "START"
+RCSQ_BURN = "BURN"
+RCSQ_SAVE = "SAVE"
+RCSQ_RELEASE = "RELEASE"
+RCSQ_DONE = "DONE"
+RCSQ_PHASES: Tuple[str, ...] = (RCSQ_START, RCSQ_BURN, RCSQ_SAVE, RCSQ_RELEASE, RCSQ_DONE)
+RCSQ_TAG_SAVE = "rcsq-save"
+
+
+@dataclass(frozen=True)
+class RcsqParams:
+    # Game seconds before RCS goes on, so the recorder has samples first.
+    start_settle_seconds: float = 2.0
+    # Game seconds the translation is held before the save: well past the
+    # recorder's RCS debounce, so RCSActivated is written before the quicksave.
+    burst_seconds: float = 2.0
+    # (right, forward, up) translation held through the save.
+    translation: Tuple[float, float, float] = (1.0, 0.0, 0.0)
+    # The seam save name (the scenario's later LoadGame names the same file).
+    save_name: str = "quicksave"
+    # Game seconds the save may take to answer before the mission gives up by name.
+    seam_timeout: float = 60.0
+    # Game seconds after the release before DONE.
+    release_seconds: float = 1.0
+
+
+def rcsq_params_from_dict(params: Dict) -> RcsqParams:
+    params = params or {}
+    raw = params.get("translation", [1.0, 0.0, 0.0])
+    try:
+        tr = tuple(max(-1.0, min(1.0, float(c))) for c in raw)
+    except (TypeError, ValueError):
+        tr = (1.0, 0.0, 0.0)
+    if len(tr) != 3:
+        tr = (1.0, 0.0, 0.0)
+    return RcsqParams(
+        start_settle_seconds=float(params.get("startSettleSeconds", 2.0)),
+        burst_seconds=float(params.get("burstSeconds", 2.0)),
+        translation=tr,
+        save_name=str(params.get("saveName", "quicksave") or "quicksave"),
+        seam_timeout=float(params.get("seamTimeoutSeconds", 60.0)),
+        release_seconds=float(params.get("releaseSeconds", 1.0)),
+    )
+
+
+@dataclass(frozen=True)
+class RcsqState:
+    params: RcsqParams
+    phase: str = RCSQ_START
+    phase_entry_ut: float = float("nan")
+    phases_reached: Tuple[str, ...] = (RCSQ_START,)
+    burn_ut: Optional[float] = None
+    save_ut: Optional[float] = None
+    save_result: str = ""
+    release_ut: Optional[float] = None
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+
+
+def rcsq_initial_state(params: RcsqParams) -> RcsqState:
+    return RcsqState(params=params)
+
+
+def _rcsq_enter(state: RcsqState, phase: str, ut: float, **changes) -> RcsqState:
+    reached = state.phases_reached
+    if phase not in reached:
+        reached = reached + (phase,)
+    entry = ut if _is_finite(ut) else state.phase_entry_ut
+    return replace(state, phase=phase, phase_entry_ut=entry, phases_reached=reached,
+                   done=(phase == RCSQ_DONE), **changes)
+
+
+def _rcsq_elapsed(state: RcsqState, snapshot: TelemetrySnapshot) -> float:
+    if not _is_finite(snapshot.ut) or not _is_finite(state.phase_entry_ut):
+        return 0.0
+    return snapshot.ut - state.phase_entry_ut
+
+
+def _rcsq_flake(state: RcsqState, reason: str) -> RcsqState:
+    return replace(state, done=True, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s: %s" % (state.phase, reason))
+
+
+def rcsq_decide(state: RcsqState,
+                snapshot: TelemetrySnapshot) -> Tuple[RcsqState, List[Action]]:
+    """Advance the QL-17 machine one frame; return (new_state, actions).
+
+    START -> BURN -> SAVE -> RELEASE -> DONE. Every wait is game time. The save is
+    the one gate that reads the game: its own tagged seam answer (OK advances,
+    ERROR / TIMEOUT or no answer within seam_timeout flakes, translation released).
+    A lost vessel is a deterministic failure: nothing here moves it far."""
+    if state.done:
+        return state, []
+    p = state.params
+    stop = Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)
+
+    if snapshot.vessel_lost:
+        return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                       loss_reason="vessel-lost in phase %s" % state.phase), [stop]
+
+    if state.phase == RCSQ_START:
+        if not _is_finite(state.phase_entry_ut) and _is_finite(snapshot.ut):
+            state = replace(state, phase_entry_ut=snapshot.ut)
+        if _rcsq_elapsed(state, snapshot) < p.start_settle_seconds:
+            return state, []
+        return (_rcsq_enter(state, RCSQ_BURN, snapshot.ut, burn_ut=snapshot.ut),
+                [Action(ACTION_SET_RCS, value=1.0),
+                 Action(ACTION_SET_TRANSLATION, translation=p.translation)])
+
+    if state.phase == RCSQ_BURN:
+        if _rcsq_elapsed(state, snapshot) < p.burst_seconds:
+            return state, []
+        # The translation stays held: the save is taken mid-burst.
+        return (_rcsq_enter(state, RCSQ_SAVE, snapshot.ut, save_ut=snapshot.ut),
+                [Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="SaveGame",
+                        seam_args=(("name", p.save_name),), seam_tag=RCSQ_TAG_SAVE)])
+
+    if state.phase == RCSQ_SAVE:
+        result = _seam_result(snapshot, RCSQ_TAG_SAVE)
+        if result == "OK":
+            return (_rcsq_enter(state, RCSQ_RELEASE, snapshot.ut, save_result=result,
+                                release_ut=snapshot.ut), [stop])
+        if result in ("ERROR", "TIMEOUT"):
+            return _rcsq_flake(replace(state, save_result=result),
+                               "SaveGame %s answered %s" % (p.save_name, result)), [stop]
+        if _rcsq_elapsed(state, snapshot) > p.seam_timeout:
+            return _rcsq_flake(state, "SaveGame %s never answered within %.0f s"
+                               % (p.save_name, p.seam_timeout)), [stop]
+        return state, []
+
+    if state.phase == RCSQ_RELEASE:
+        if _rcsq_elapsed(state, snapshot) < p.release_seconds:
+            return state, []
+        return _rcsq_enter(state, RCSQ_DONE, snapshot.ut), []
+
+    return state, []
+
+
+def evaluate_rcsq_assertions(frames, params: RcsqParams,
+                             state: Optional[RcsqState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read.
+
+    - ``savedMidBurst`` the save answered OK while the translation was held, at
+      least burst_seconds after RCS went on.
+    - ``released``      the translation was released after the save."""
+    del frames
+    st = state
+    burn_ut = st.burn_ut if st is not None else None
+    save_ut = st.save_ut if st is not None else None
+    held = (burn_ut is not None and save_ut is not None
+            and save_ut - burn_ut >= params.burst_seconds)
+    saved = bool(st is not None and st.save_result == "OK" and held)
+    released = bool(st is not None and st.release_ut is not None and st.phase == RCSQ_DONE)
+    return [
+        AssertionOutcome(
+            "savedMidBurst", saved, st.save_result if st is not None else None,
+            {"burnUT": burn_ut, "saveUT": save_ut, "burstSeconds": params.burst_seconds,
+             "saveName": params.save_name}),
+        AssertionOutcome(
+            "released", released, st.release_ut if st is not None else None,
+            {"phasesReached": list(st.phases_reached) if st is not None else []}),
+    ]
+
+
+# ---------------------------------------------------------------------------
 # RECORD-CLIMB-REWIND phase state machine (mission record_climb_rewind). Pure.
 #
 # WHAT IT IS FOR. Lane WR-1 asks whether a stock world-record threshold
