@@ -19,6 +19,8 @@ Not released yet.
 
 ### Fixed
 
+- **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
+  rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
   on while the ghost flies a later part of it. (TIMELINE-WATCH-OPTIMIZER-PIECES)
 - **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
