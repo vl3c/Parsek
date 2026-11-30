@@ -18,6 +18,8 @@ Not released yet.
 
 ### Fixed
 
+- **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
+  on while the ghost flies a later part of it. (TIMELINE-WATCH-OPTIMIZER-PIECES)
 - **A replayed parachute opens over the seconds the real one took** instead of snapping open at
   each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
