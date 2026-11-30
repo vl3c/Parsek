@@ -39,17 +39,24 @@ namespace Parsek
         /// <summary>
         /// The spread tilt stock adds for a symmetry group (rotation about the canopy's own X):
         /// <c>Clamp(spreadAngle * symmetryCount, 0, 45)</c>, a third of it while semi-deployed.
-        /// Stock eases the full-deploy third away over the deploy clip; the ghost poses the
-        /// stage's end, so it takes the stage's steady value. Zero without symmetry or spread.
+        /// Stock eases the full-deploy third away over the deploy clip
+        /// (<c>spread / (3 - 2 * normalizedTime)</c> while it plays); <paramref name="deployedClipTime"/>
+        /// is that clip's normalized time (1: settled). Zero without symmetry or spread.
         /// </summary>
-        internal static float ResolveCanopySpreadDeg(float spreadAngleDeg, int symmetryCount, CanopyPoseStage stage)
+        internal static float ResolveCanopySpreadDeg(float spreadAngleDeg, int symmetryCount, CanopyPoseStage stage,
+            float deployedClipTime = 1f)
         {
             if (symmetryCount <= 0 || !(spreadAngleDeg > 0f) || float.IsInfinity(spreadAngleDeg))
                 return 0f;
             if (stage != CanopyPoseStage.SemiDeployed && stage != CanopyPoseStage.Deployed)
                 return 0f;
             float spread = Mathf.Clamp(spreadAngleDeg * symmetryCount, 0f, MaxCanopySpreadDeg);
-            return stage == CanopyPoseStage.SemiDeployed ? spread / 3f : spread;
+            if (stage == CanopyPoseStage.SemiDeployed)
+                return spread / 3f;
+            if (float.IsNaN(deployedClipTime) || deployedClipTime >= 1f)
+                return spread;
+            float t = deployedClipTime < 0f ? 0f : deployedClipTime;
+            return spread / (3f - 2f * t);
         }
 
         /// <summary>
@@ -181,11 +188,20 @@ namespace Parsek
         internal static void UpdateParachuteCanopyAim(GhostPlaybackState state, double ut)
         {
             if (state?.parachuteInfos == null || state.ghost == null) return;
-            int aimed = 0, airflow = 0, gravity = 0, partUp = 0;
+            int aimed = 0, airflow = 0, gravity = 0, partUp = 0, growing = 0;
             foreach (var kvp in state.parachuteInfos)
             {
                 ParachuteGhostInfo info = kvp.Value;
-                if (info == null || info.canopyAimStage == CanopyPoseStage.Stowed || info.canopyTransform == null)
+                if (info == null || info.canopyTransform == null)
+                    continue;
+                // A stage still opening is posed first (scale, position, bones), so the aim turns
+                // the canopy it just grew.
+                if (info.growthStage != CanopyPoseStage.Stowed)
+                {
+                    AdvanceCanopyGrowth(info, ut);
+                    growing++;
+                }
+                if (info.canopyAimStage == CanopyPoseStage.Stowed)
                     continue;
                 CanopyAimSource source = AimCanopyCore(state, info, ut);
                 aimed++;
@@ -198,6 +214,9 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited("GhostVisual", "canopy-aim",
                     $"Canopy aim: {aimed} open canopy(ies) aimed (airflow={airflow} gravity={gravity} partUp={partUp}) " +
                     $"vessel='{state.vesselName ?? "unknown"}'", 5.0);
+            if (growing > 0 && ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited("GhostVisual", "canopy-growth",
+                    $"Canopy growth: {growing} canopy(ies) opening vessel='{state.vesselName ?? "unknown"}'", 5.0);
         }
 
         /// <summary>
@@ -231,7 +250,8 @@ namespace Parsek
             Vector3 upHint = ResolveCanopyAimUpHint(partForward, partPos,
                 state?.ghost != null ? state.ghost.transform.position : partPos, info.symmetryCount);
             Quaternion target = Quaternion.LookRotation(aim, upHint);
-            float spread = ResolveCanopySpreadDeg(info.spreadAngleDeg, info.symmetryCount, info.canopyAimStage);
+            float clipTime = info.growthStage == CanopyPoseStage.Deployed ? info.growthProgress : 1f;
+            float spread = ResolveCanopySpreadDeg(info.spreadAngleDeg, info.symmetryCount, info.canopyAimStage, clipTime);
             if (spread > 0f)
                 target = target * Quaternion.Euler(spread, 0f, 0f);
 
