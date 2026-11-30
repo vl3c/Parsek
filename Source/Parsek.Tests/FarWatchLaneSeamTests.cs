@@ -147,11 +147,22 @@ namespace Parsek.Tests
             Assert.True(TestCommandFarWatchGate(FarWatchState.Following, true, true, false, true, true, 100000f));
         }
 
+        [Fact]
+        public void DeviationSample_SkippedWhileTheFollowHoldsPastTheRecordingEnd()
+        {
+            // The drone coasts the ghost's last orbit past the end while the near watch's end
+            // hold keeps the ghost at its endpoint: the distance measures the hold, not the follow.
+            Assert.True(FarWatchTransitions.ShouldSampleGhostDeviation(FarWatchState.Following, true, true, false,
+                true, true, followHeldPastEnd: false));
+            Assert.False(FarWatchTransitions.ShouldSampleGhostDeviation(FarWatchState.Following, true, true, false,
+                true, true, followHeldPastEnd: true));
+        }
+
         private static bool TestCommandFarWatchGate(FarWatchState state, bool follow, bool written, bool pending,
             bool watchingFollowed, bool rendered, float rate)
         {
             return FarWatchTransitions.ShouldSampleGhostDeviation(state, follow, written, pending, watchingFollowed,
-                rendered);
+                rendered, false);
         }
 
         [Fact]

@@ -59,6 +59,8 @@ namespace Parsek.Tests
         [InlineData("Recover")]
         [InlineData("TrackingStationRecover")]
         [InlineData("KscMarkerRecover")]
+        [InlineData("GoToTrackingStation")]
+        [InlineData("LeaveTrackingStation")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -240,7 +242,9 @@ namespace Parsek.Tests
             // driven by jetpack or on foot with the player's own movement input.
             // FarWatch is ADDITIVE (65 -> 66; reserved unchanged at 4): the far watch's camera
             // drone start / stop / status (design-far-watch.md 17.4).
-            Assert.Equal(66, TestCommandVerbs.ImplementedVerbNames.Count);
+            // The Tracking Station route is ADDITIVE (66 -> 68; reserved unchanged at 4): the
+            // in-session building click and the Leave button.
+            Assert.Equal(68, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

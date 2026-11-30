@@ -77,8 +77,12 @@ class FakeRuntime(run.Runtime):
                  career_funds=25000.0, career_science=0.0, career_rep=0.0,
                  analyzer_fail_calls=0, produced_parsed=True, inject_noop=False,
                  render_manifest_text=None, ghost_lifecycle_log_text=None,
-                 analyzer_red=False, part_parity_source=None):
+                 analyzer_red=False, part_parity_source=None, produced_save_files=None):
         self.mode = mode
+        # Named saves (file name -> .sfs text) the fake KSP "writes" into the produced
+        # save folder at launch, the way a lane's `SaveGame name=` steps would; read
+        # by the careerCompare row.
+        self.produced_save_files = produced_save_files or {}
         # The synthetic sweep directory the fake KSP copies into its label dir on a
         # PartParitySweep `op=run` (_fake_ksp.PARTPARITY_SOURCE_ENV).
         self.part_parity_source = part_parity_source
@@ -184,6 +188,10 @@ class FakeRuntime(run.Runtime):
         if self.ghost_lifecycle_log_text is not None:
             with open(os.path.join(cwd, "KSP.log"), "a", encoding="utf-8") as fh:
                 fh.write(self.ghost_lifecycle_log_text)
+        for rel, text in self.produced_save_files.items():
+            with open(os.path.join(cwd, "saves", "fresh-career", rel), "w",
+                      encoding="utf-8") as fh:
+                fh.write(text)
         if self.part_parity_source is not None:
             env = dict(env)
             env["FAKE_KSP_PARTPARITY_SRC"] = self.part_parity_source
@@ -939,6 +947,61 @@ class FakeKspSmokeTests(unittest.TestCase):
         self.assertEqual("REPORT", gl["status"])
         self.assertEqual([], gl["mismatches"])
         self.assertEqual(0, gl["observed"][ghostlife.GHOST_LIFECYCLE_BLOCK]["spawned"])
+
+    # ---- careerCompare (row 7f) ------------------------------------------
+
+    CAREER_REF = "".join(line + chr(10) for line in (
+        "GAME", "{", "SCENARIO", "{", "name = Funding", "funds = 1000", "}",
+        "SCENARIO", "{", "name = ProgressTracking", "Progress", "{",
+        "Kerbin", "{", "reached = 10", "}", "}", "}", "}"))
+
+    def _run_career_compare(self, block, files):
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-careercompare"
+        if block is not None:
+            spec["expectations"]["careerCompare"] = copy.deepcopy(block)
+        rt = FakeRuntime("pass", produced_save_files=files)
+        return run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                               prior_boot_crashed=False, logger=self.logger)
+
+    def test_career_compare_no_block_is_skipped(self):
+        result = self._run_career_compare(None, {})
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        cc = result["verifiers"]["careerCompare"]
+        self.assertEqual(("SKIPPED", "no-block-declared"), (cc["status"], cc["reason"]))
+
+    def test_career_compare_armed_clean_pair_passes(self):
+        block = {"gating": True, "pairs": [{"reference": "ref", "candidate": "cand"}],
+                 "minCompared": {"milestones": 1}}
+        result = self._run_career_compare(
+            block, {"ref.sfs": self.CAREER_REF, "cand.sfs": self.CAREER_REF})
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        cc = result["verifiers"]["careerCompare"]
+        self.assertEqual("PASS", cc["status"])
+        self.assertEqual(1, cc["comparedMin"]["milestones"])
+        self.assertEqual("COMPARED", cc["pairs"][0]["status"])
+
+    def test_career_compare_armed_lost_body_node_reds(self):
+        block = {"gating": True, "pairs": [{"reference": "ref", "candidate": "cand"}]}
+        cand = self.CAREER_REF.replace("Kerbin", "Mun")
+        result = self._run_career_compare(
+            block, {"ref.sfs": self.CAREER_REF, "cand.sfs": cand})
+        self.assertEqual(hlib.VERDICT_PARSEK_FAIL, result["verdict"])
+        self.assertEqual("career-compare", result["subkind"])
+        cc = result["verifiers"]["careerCompare"]
+        self.assertTrue(any("milestones Kerbin: ref=present cand=missing" in m
+                            for m in cc["mismatches"]), cc["mismatches"])
+
+    def test_career_compare_missing_file_reds_armed_and_reports_unarmed(self):
+        block = {"gating": True, "pairs": [{"reference": "ref", "candidate": "cand"}]}
+        result = self._run_career_compare(block, {"ref.sfs": self.CAREER_REF})
+        self.assertEqual("career-compare", result["subkind"])
+        self.assertTrue(any("missing save file cand.sfs" in m
+                            for m in result["verifiers"]["careerCompare"]["mismatches"]))
+        block["gating"] = False
+        result = self._run_career_compare(block, {"ref.sfs": self.CAREER_REF})
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        self.assertEqual("REPORT", result["verifiers"]["careerCompare"]["status"])
 
     # catches: FW-16 (2026-11-28_2038), `recordingEndsInBackground` not reaching the
     # validator (REC-003 reds a correct background end), or a spec without it losing REC-003.

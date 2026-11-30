@@ -20,6 +20,8 @@ Not released yet.
 
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
   and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
+- **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
+  ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
   legs.** (TS-GHOSTS-OF-FINISHED-CHAIN-LEGS)
 - **The map no longer draws part of a flight before that flight starts,** such as a stray line
@@ -28,6 +30,8 @@ Not released yet.
   sticking out of the menu.
 - **After a rewind and fast-forward, the game remembers which planets and moons you reached,** so
   it no longer offers a Mun flyby again. (REPLAY-DROPS-BODY-MILESTONE-NODES)
+- **After a rewind and fast-forward, replayed milestones keep their dates, crew, vessel and manned
+  status** instead of showing date 0. (REPLAY-MILESTONE-DETAILS-LOST)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **Opening the map while watching a ghost centres the map on that ghost** again.

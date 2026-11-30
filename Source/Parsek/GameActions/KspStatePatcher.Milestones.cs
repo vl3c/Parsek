@@ -106,17 +106,24 @@ namespace Parsek
             // changed-set for the per-node reached/complete flips below. Add a
             // milestone changed-set (and a presence read-back) when Tier-B is extended
             // to milestones; until then milestone changes are not traced.
+            var detailCounts = new MilestoneNodeDetails.Counts();
             PatchProgressNodeTree(tree, milestones, reachedField, completeField,
                 mannedProp, unmannedProp,
                 "", authoritativeRepeatableRecordState,
                 ref credited, ref unreached, ref skipped,
-                ref seedKept, ref seedRecordBands);
+                ref seedKept, ref seedRecordBands, detailCounts);
 
             ParsekLog.Info(Tag,
                 $"PatchMilestones: credited={credited.ToString(IC)}, " +
                 $"unreached={unreached.ToString(IC)}, " +
                 $"skipped={skipped.ToString(IC)}, " +
                 $"moduleCredited={milestones.GetCreditedCount().ToString(IC)}");
+            if (detailCounts.Any)
+            {
+                ParsekLog.Info(Tag,
+                    "PatchMilestones: stock node details synced with the ledger rows (" +
+                    detailCounts.Describe() + ")");
+            }
 
             if (milestones.PreLedgerSeedOneShotCount > 0 || milestones.PreLedgerSeedRecordCount > 0)
             {
@@ -168,8 +175,11 @@ namespace Parsek
             string pathPrefix,
             bool authoritativeRepeatableRecordState,
             ref int credited, ref int unreached, ref int skipped,
-            ref int seedKept, ref int seedRecordBands)
+            ref int seedKept, ref int seedRecordBands,
+            MilestoneNodeDetails.Counts detailCounts = null)
         {
+            if (detailCounts == null)
+                detailCounts = new MilestoneNodeDetails.Counts();
             for (int i = 0; i < tree.Count; i++)
             {
                 var node = tree[i];
@@ -181,10 +191,22 @@ namespace Parsek
                     : pathPrefix + "/" + nodeId;
 
                 int effectiveCount = milestones.GetEffectiveMilestoneCount(qualifiedId);
+                bool recordWasReached = node.IsReached;
+                bool recordWasComplete = node.IsComplete;
+                double recordBefore = ReadRepeatableRecordValue(node);
                 if (PatchRepeatableRecordNode(
                     node, effectiveCount, qualifiedId, reachedField, completeField,
                     authoritativeRepeatableRecordState, out bool repeatableChanged))
                 {
+                    if (milestones.TryGetLastRecordCreditUT(qualifiedId, out double lastCreditUT))
+                    {
+                        double recordAfter = ReadRepeatableRecordValue(node);
+                        bool bandMoved = recordWasReached != node.IsReached
+                            || recordWasComplete != node.IsComplete
+                            || Math.Abs(recordAfter - recordBefore) > RecordStateEpsilon;
+                        MilestoneNodeDetails.SyncRecordDate(node, lastCreditUT, bandMoved,
+                            qualifiedId, detailCounts);
+                    }
                     if (milestones.GetPreLedgerRecordPaidCount(qualifiedId) > 0)
                         seedRecordBands++;
                     if (repeatableChanged)
@@ -204,6 +226,7 @@ namespace Parsek
                     // Check if this milestone should be achieved.
                     // Try qualified path first, then bare Id for backward compat on top-level nodes.
                     bool shouldBeAchieved = milestones.IsMilestoneCredited(qualifiedId);
+                    string creditedId = qualifiedId;
                     if (!shouldBeAchieved && string.IsNullOrEmpty(pathPrefix))
                     {
                         // Top-level node — bare Id is already the qualified path, no fallback needed
@@ -214,6 +237,7 @@ namespace Parsek
                         if (milestones.IsMilestoneCredited(nodeId))
                         {
                             shouldBeAchieved = true;
+                            creditedId = nodeId;
                             // Bug #594: this diagnostic fires every recalc walk for the
                             // same (nodeId, qualifiedId) pair — once a fallback match
                             // exists for an old recording, every walk re-emits the
@@ -242,6 +266,8 @@ namespace Parsek
 
                         ParsekLog.Verbose(Tag,
                             $"PatchMilestones: set achieved '{qualifiedId}'");
+                        MilestoneNodeDetails.ApplyRow(node, milestones.GetCreditingRow(creditedId),
+                            qualifiedId, detailCounts);
                     }
                     else if (!shouldBeAchieved && isCurrentlyAchieved)
                     {
@@ -258,6 +284,11 @@ namespace Parsek
                     else
                     {
                         skipped++;
+                        if (shouldBeAchieved)
+                        {
+                            MilestoneNodeDetails.SyncCompleteNode(node,
+                                milestones.GetCreditingRow(creditedId), qualifiedId, detailCounts);
+                        }
                     }
                 }
 
@@ -268,10 +299,11 @@ namespace Parsek
                         reachedField, completeField, mannedProp, unmannedProp,
                         qualifiedId, authoritativeRepeatableRecordState,
                         ref credited, ref unreached, ref skipped,
-                        ref seedKept, ref seedRecordBands);
+                        ref seedKept, ref seedRecordBands, detailCounts);
 
                     ParentReachChange parentChange =
-                        SyncParentReachedToSubtree(node, reachedField, allowUnreach: true);
+                        SyncParentReachedToSubtree(node, reachedField, allowUnreach: true,
+                            qualifiedId: qualifiedId, detailCounts: detailCounts);
                     if (parentChange == ParentReachChange.Reach)
                     {
                         ParsekLog.Verbose(Tag,
@@ -336,7 +368,8 @@ namespace Parsek
         /// GameEvents, no reward. Call after the subtree itself was patched.
         /// </summary>
         internal static ParentReachChange SyncParentReachedToSubtree(
-            ProgressNode node, FieldInfo reachedField, bool allowUnreach)
+            ProgressNode node, FieldInfo reachedField, bool allowUnreach,
+            string qualifiedId = null, MilestoneNodeDetails.Counts detailCounts = null)
         {
             if (node == null || reachedField == null
                 || node.Subtree == null || node.Subtree.Count == 0)
@@ -348,6 +381,10 @@ namespace Parsek
                 reachedField.SetValue(node, true);
             else if (change == ParentReachChange.Unreach)
                 reachedField.SetValue(node, false);
+            // Stock's Reach() stamps the date of the first achievement under the body; the
+            // field write above stamps nothing (todo REPLAY-MILESTONE-DETAILS-LOST).
+            MilestoneNodeDetails.SyncParentReachDate(node, change == ParentReachChange.Reach,
+                qualifiedId ?? node.Id, detailCounts);
             return change;
         }
 
@@ -857,6 +894,19 @@ namespace Parsek
             }
 
             return true;
+        }
+
+        /// <summary>The live <c>record</c> value of a repeatable record node, NaN when it has none.</summary>
+        private static double ReadRepeatableRecordValue(ProgressNode node)
+        {
+            if (!IsRepeatableRecordType(node))
+                return double.NaN;
+            FieldInfo recordField = node.GetType().GetField("record",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (recordField == null)
+                return double.NaN;
+            object value = recordField.GetValue(node);
+            return value is double d ? d : double.NaN;
         }
 
         private static double NormalizeRepeatableRecordValue(object value, double maxRecord)

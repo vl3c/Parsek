@@ -377,6 +377,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: per once-ever milestone id, the row the walk credits at or before
+        /// <paramref name="clockUT"/> (the earliest by UT, the first listed on a tie), skipping
+        /// rows tagged to a recording in <paramref name="excludedRecordingIds"/>. Its UT and
+        /// stock details are what a marked node gets (todo REPLAY-MILESTONE-DETAILS-LOST).
+        /// </summary>
+        internal static Dictionary<string, GameAction> CollectCreditingRowsAtOrBefore(
+            IEnumerable<GameAction> actions, double clockUT, ICollection<string> excludedRecordingIds)
+        {
+            var rows = new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            if (actions == null || double.IsNaN(clockUT))
+                return rows;
+            foreach (var a in actions)
+            {
+                if (!IsOnceEverMilestoneRow(a) || a.UT > clockUT)
+                    continue;
+                if (excludedRecordingIds != null && !string.IsNullOrEmpty(a.RecordingId)
+                    && excludedRecordingIds.Contains(a.RecordingId))
+                    continue;
+                GameAction current;
+                if (!rows.TryGetValue(a.MilestoneId, out current) || a.UT < current.UT)
+                    rows[a.MilestoneId] = a;
+            }
+            return rows;
+        }
+
+        /// <summary>
         /// Pure: the UT of the earliest mirrored row (<see cref="IsMirroredRow"/>) strictly
         /// after <paramref name="afterUT"/>, or +infinity when there is none.
         /// </summary>
@@ -431,12 +457,15 @@ namespace Parsek
         /// (body) node with a reached subtree node is set reached the same way
         /// (<see cref="KspStatePatcher.SyncParentReachedToSubtree"/>), because stock saves no
         /// unreached node's subtree (counted in <see cref="ReachCounts.ParentsReached"/>).
-        /// <paramref name="markedIds"/> receives the ids it marked complete.
+        /// <paramref name="markedIds"/> receives the ids it marked complete. A marked node gets
+        /// its crediting row's date and stock details from <paramref name="creditingRows"/>
+        /// (<see cref="MilestoneNodeDetails.ApplyRow"/>) when given.
         /// </summary>
         internal static void MarkCreditedNodes(
             ProgressTree tree, ISet<string> creditedIds,
             FieldInfo reachedField, FieldInfo completeField, string pathPrefix,
-            ref ReachCounts counts, List<string> markedIds)
+            ref ReachCounts counts, List<string> markedIds,
+            IDictionary<string, GameAction> creditingRows = null)
         {
             if (tree == null || creditedIds == null || creditedIds.Count == 0
                 || reachedField == null || completeField == null)
@@ -468,16 +497,20 @@ namespace Parsek
                         completeField.SetValue(node, true);
                         counts.Marked++;
                         markedIds?.Add(qualifiedId);
+                        GameAction row;
+                        if (creditingRows != null && creditingRows.TryGetValue(qualifiedId, out row))
+                            MilestoneNodeDetails.ApplyRow(node, row, qualifiedId, null);
                     }
                 }
 
                 if (node.Subtree != null && node.Subtree.Count > 0)
                 {
                     MarkCreditedNodes(node.Subtree, creditedIds, reachedField, completeField,
-                        qualifiedId, ref counts, markedIds);
+                        qualifiedId, ref counts, markedIds, creditingRows);
 
                     // Add-only: a marked child reaches its parent so stock saves the subtree.
-                    if (KspStatePatcher.SyncParentReachedToSubtree(node, reachedField, allowUnreach: false)
+                    if (KspStatePatcher.SyncParentReachedToSubtree(node, reachedField, allowUnreach: false,
+                            qualifiedId: qualifiedId)
                         == KspStatePatcher.ParentReachChange.Reach)
                     {
                         counts.ParentsReached++;
@@ -562,6 +595,8 @@ namespace Parsek
                 ?? (actions != null ? new List<GameAction>(actions) : new List<GameAction>());
             HashSet<string> credited = CollectCreditedAtOrBefore(rows, clockUT, suppressed,
                 out int excludedOnceEver);
+            Dictionary<string, GameAction> creditingRows = CollectCreditingRowsAtOrBefore(
+                rows, clockUT, suppressed);
             Dictionary<string, int> recordCounts = CollectCommittedRecordCountsAtOrBefore(
                 rows, clockUT, suppressed, ResolveSeedRecordCounts(), out int excludedRecord);
             Dictionary<string, double> subjectScience = CollectCommittedSubjectScienceAtOrBefore(
@@ -598,7 +633,8 @@ namespace Parsek
             using (SuppressionGuard.ResourcesAndReplay())
             {
                 if (credited.Count > 0 || recordCounts.Count > 0)
-                    MirrorProgressNodes(credited, recordCounts, ref counts, markedIds, raisedIds, out treeSkip);
+                    MirrorProgressNodes(credited, creditingRows, recordCounts, ref counts, markedIds, raisedIds,
+                        out treeSkip);
                 if (parameters.Count > 0)
                     parametersCompleted = MirrorContractParameters(parameters, clockUT);
                 if (scanRows.Count > 0)
@@ -648,7 +684,8 @@ namespace Parsek
         }
 
         private static void MirrorProgressNodes(
-            HashSet<string> credited, Dictionary<string, int> recordCounts,
+            HashSet<string> credited, Dictionary<string, GameAction> creditingRows,
+            Dictionary<string, int> recordCounts,
             ref ReachCounts counts, List<string> markedIds, List<string> raisedIds, out string skip)
         {
             ProgressTree tree = ReadProgressTree(out skip);
@@ -669,7 +706,8 @@ namespace Parsek
                 return;
             }
 
-            MarkCreditedNodes(tree, credited, reachedField, completeField, "", ref counts, markedIds);
+            MarkCreditedNodes(tree, credited, reachedField, completeField, "", ref counts, markedIds,
+                creditingRows);
             RaiseCommittedRecordBands(tree, recordCounts, reachedField, completeField, "", ref counts, raisedIds);
         }
 

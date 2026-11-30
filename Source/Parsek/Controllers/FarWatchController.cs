@@ -1194,7 +1194,8 @@ namespace Parsek
             bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
             bool watchingFollowed = host.IsWatchingGhost && host.WatchedRecordingIndex == ghostIndex;
             if (!FarWatchTransitions.ShouldSampleGhostDeviation(state, followGhost, droneFollowWritten,
-                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered))
+                    pendingWatchEntryIndex >= 0, watchingFollowed, resolved && rendered,
+                    pastEndHeldRecordingId != null))
             {
                 ghostDevSkips++;
                 return;

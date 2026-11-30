@@ -1782,7 +1782,7 @@ namespace Parsek
                         ref commNetInput, rec, committed, host.activeGhostChains,
                         spawnResult.needsSpawn && chainSuppressed.suppressed,
                         GhostPlaybackLogic.RealVesselExistsForRecording,
-                        "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch);
+                        "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, timelineInactiveIds);
                 }
                 ghostCommNetInputs[i] = commNetInput;
 
@@ -2066,6 +2066,10 @@ namespace Parsek
             // Spawn-blocked chain tips (phase 6b-4, design 12.9.2): draw each held tip ghost
             // at the tip's propagated position, or release it once the tip spawned.
             UpdateSpawnBlockedChainTipGhosts(currentUT);
+
+            // Ghosts coasting past their end for a later recording of the same vessel: draw
+            // each on its end orbit, or hand it (and the watch) to that recording.
+            host.policy.UpdateContinuationCoasts();
 
             // Create deferred ghost map ProtoVessels when ghosts enter orbital segments.
             // Phase 8d.0: routed through the scene adapter; MapViewScene.DriveMapPresence delegates

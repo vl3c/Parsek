@@ -491,13 +491,17 @@ namespace Parsek
         /// the watched ghost keeps its mesh above the ghost-hide rate
         /// (<see cref="GhostPlaybackLogic.ClassifyWarpHideWatchExemption"/>), so it is placed every
         /// frame and the sample stays fair; before it, samples stopped above 50x.
+        /// Not while the follow holds past the followed recording's end: nothing is authored
+        /// there, the drone coasts the ghost's last orbit while the near watch's end hold keeps
+        /// the ghost frozen at its endpoint, so the distance grows with the hold's game time and
+        /// measures the hold, not a follow error.
         /// </summary>
         internal static bool ShouldSampleGhostDeviation(
             FarWatchState state, bool followGhost, bool droneWritten, bool pendingWatchEntry,
-            bool watchingFollowedRecording, bool ghostRendered)
+            bool watchingFollowedRecording, bool ghostRendered, bool followHeldPastEnd)
         {
             return state == FarWatchState.Following && followGhost && droneWritten && !pendingWatchEntry
-                && watchingFollowedRecording && ghostRendered;
+                && watchingFollowedRecording && ghostRendered && !followHeldPastEnd;
         }
     }
 }

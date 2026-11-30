@@ -338,6 +338,10 @@ namespace Parsek.TestCommands
         void EvaMove(ParsedCommand cmd);
         // ----- FarWatch (the camera drone: start / stop / status) -----
         void FarWatch(ParsedCommand cmd);
+        // ----- The Tracking Station route (the building click at the Space Center, and the
+        // Tracking Station's Leave button): the in-session scene change a player makes -----
+        void GoToTrackingStation(ParsedCommand cmd);
+        void LeaveTrackingStation(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -800,6 +804,12 @@ namespace Parsek.TestCommands
                 ["EvaMove"] = VerbSceneRequirement.RequiresFlight,
                 // FarWatch: FLIGHT only (the drone lives in the flight scene); its own budget.
                 ["FarWatch"] = VerbSceneRequirement.RequiresFlight,
+                // The Tracking Station route: the GoToEditor row. Each verb is valid in ONE
+                // scene (GoToTrackingStation at the Space Center, LeaveTrackingStation in the
+                // Tracking Station) and no scene requirement kind names either, so the wrong
+                // scene is the verb's typed REJECTED; the row only waits out a game still loading.
+                ["GoToTrackingStation"] = VerbSceneRequirement.RequiresGameLoaded,
+                ["LeaveTrackingStation"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -1075,6 +1085,10 @@ namespace Parsek.TestCommands
                 case "Recover":
                 case "TrackingStationRecover":
                 case "KscMarkerRecover":
+                // The Tracking Station route changes scene through stock's own save + load:
+                // never over a LoadGame's scene change or a re-fly merge journal mid-finalize.
+                case "GoToTrackingStation":
+                case "LeaveTrackingStation":
                 // ReFlyRevert's Discard and Retry each load a save and change scene, so it
                 // takes the same pair: never over a LoadGame's own scene change, never over a
                 // re-fly merge journal mid-finalize (the dialog also hides Discard then).
@@ -1416,6 +1430,11 @@ namespace Parsek.TestCommands
         /// summary dismissal. Sized like Recover (120 s).</summary>
         internal const double TrackingStationRecoverSeconds = 120.0;
 
+        /// <summary>GoToTrackingStation / LeaveTrackingStation: stock's persistent save and
+        /// one scene load that re-reads no save off disk, plus a short control wait and the
+        /// Tracking Station settle. Sized like ExitToSpaceCenter (120 s).</summary>
+        internal const double TrackingStationRouteSeconds = 120.0;
+
         /// <summary>KscMarkerRecover: no scene load; the marker wait (180 frames) plus
         /// stock's one-frame recovery and a summary dismissal. The default size (60 s),
         /// named so the table states it.</summary>
@@ -1508,6 +1527,9 @@ namespace Parsek.TestCommands
                     return RecoverSeconds;
                 case "TrackingStationRecover":
                     return TrackingStationRecoverSeconds;
+                case "GoToTrackingStation":
+                case "LeaveTrackingStation":
+                    return TrackingStationRouteSeconds;
                 case "KscMarkerRecover":
                     return KscMarkerRecoverSeconds;
                 case "ReFlyRevert":
