@@ -23,6 +23,8 @@ Not released yet.
 
 ### Fixed
 
+- **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
+  (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
 - **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
   a second.
 - **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
