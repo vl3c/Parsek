@@ -99,6 +99,9 @@ import shutil
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soakcheck  # noqa: E402  (the memprobe line shape and metric keys)
+
 COMMANDS = "parsek-test-commands.txt"
 RESPONSES = "parsek-test-responses.txt"
 JOURNAL = "parsek-test-commands.journal"
@@ -109,6 +112,8 @@ KSP_LOG = "KSP.log"
 # there), standing in for the capture engine. Unset: `op=run` leaves the label empty.
 PARTPARITY_ROOT = "parsek-partparity"
 PARTPARITY_SOURCE_ENV = "FAKE_KSP_PARTPARITY_SRC"
+# Bytes added to the fake MemoryProbe's gcBytes per probe (a smoke leg's leak).
+MEMPROBE_GROWTH_ENV = "PARSEK_FAKE_MEMPROBE_GROWTH"
 
 # R12. The seam's `scene=` argument is fail-closed and lowercase-only; these are the
 # GameScenes tokens each accepted spelling lands on, and absent = the pre-R12 focusable
@@ -223,6 +228,7 @@ def main(argv=None):
     # reason a wrong-scene boot is observable at all.
     landing_scene = DEFAULT_LANDING_SCENE
     run_tests_seen = 0
+    memprobe_count = 0
 
     while time.time() < deadline:
         for line in _read_commands(os.path.join(root, COMMANDS)):
@@ -371,6 +377,32 @@ def main(argv=None):
             # rails ladder - there is no world to simulate - so it lands the clock at
             # the requested target and reports maxRate=1, which is the shape a
             # fully-clamped real warp reports too.
+            # MemoryProbe. Answered explicitly because its subject is the `memprobe` log
+            # line the soak row reads: every metric soakcheck knows, flat, except gcBytes,
+            # which grows by $PARSEK_FAKE_MEMPROBE_GROWTH bytes per probe (default 0), so
+            # a smoke leg can drive both a clean soak and a leak. No GC, no Unity.
+            if cmd == "MemoryProbe":
+                label = fields.get("label")
+                if label is None:
+                    _append(responses_path,
+                            "id=%s cmd=%s verdict=REJECTED seq=%d msg=label-arg-missing\n"
+                            % (cid, cmd, seq))
+                    continue
+                try:
+                    growth = int(os.environ.get(MEMPROBE_GROWTH_ENV, "0") or "0")
+                except ValueError:
+                    growth = 0
+                metrics = {k: 1000 for k in soakcheck.METRIC_KEYS}
+                metrics["gcBytes"] = 400000000 + growth * memprobe_count
+                memprobe_count += 1
+                _append(log_path,
+                        "[LOG] [Parsek][INFO][TestCommands] %s label=%s collect=%s %s "
+                        "elapsed=0.1s\n"
+                        % (soakcheck.LINE_PREFIX, label, fields.get("collect", "true"),
+                           " ".join("%s=%d" % (k, metrics[k]) for k in soakcheck.METRIC_KEYS)))
+                _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d label=%s gcBytes=%d\n"
+                        % (cid, cmd, seq, label, metrics["gcBytes"]))
+                continue
             if cmd == "WarpToUT":
                 raw_ut = fields.get("ut")
                 try:

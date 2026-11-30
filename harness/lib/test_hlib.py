@@ -25,6 +25,7 @@ import tomllib
 import unittest
 
 import careercmp
+import soakcheck
 import ghostlife
 import hlib
 import partparity
@@ -1273,7 +1274,8 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 66 / 4 after FarWatch, an ADDITION by one: the far watch's camera drone (FW-1).
         # 68 / 4 after the Tracking Station route, an ADDITION by two: the in-session
         # building click (GoToTrackingStation) and the Leave button (LeaveTrackingStation).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 68)
+        # 69 / 4 after MemoryProbe, an ADDITION by one: the leak soak's reading (RFF-8).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 69)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11070,9 +11072,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # THE REWIND / FAST-FORWARD CAREER CYCLES, 2026-11-30 (V's go, rewind-ff-state-checks).
         "RFF-1-c1-one-cycle.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `parsek-c1` (V's career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). One career-start rewind and fast-forward compared save to save (careerCompare) plus the Tracking Station ghost count before and after. LIVE-PROVEN 2026-11-30",
         "RFF-2-c1-three-cycles.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host and cycle, three times in a row, each save compared with the one reference. LIVE-PROVEN 2026-11-30",
-        "RFF-3-c1-rewind-to-launch.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, with a Rewind-to-Launch (the P1 Mun relay launch) instead of the career-start reset. FLOWN 2026-11-30 RED by finding REPLAY-MANNED-UPGRADE-LOST; owed: the re-flight on that fix",
+        "RFF-3-c1-rewind-to-launch.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, with a Rewind-to-Launch (the P1 Mun relay launch) instead of the career-start reset. its first flight 2026-11-30 was RED by finding REPLAY-MANNED-UPGRADE-LOST; LIVE-PROVEN 2026-11-30 on that fix",
         "RFF-6-c1-stock-warp-forward.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, forward with plain stock time warp. LIVE-PROVEN 2026-11-30",
         "RFF-7-c1-save-load-mid-forward.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1`, with a save and Load-menu reload half-way. LIVE-PROVEN 2026-11-30",
+        "RFF-8-c1-soak-ten-cycles.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host `parsek-c1` and cycle, ten times in a row, a MemoryProbe after each; the soak row judges memory, object counts, store sizes and the save footprint across cycles. NEVER FLOWN (authored 2026-11-30)",
         # THE SCRIPTED CAMPAIGN FIXTURE BUILDERS, 2026-10-25.
         "CS-0-new-science-game.toml": "tier=operator as a FIXTURE BUILDER, NOT debt: it creates a genuine stock New Game (Science, Normal) through the NewGame seam verb on the stock-tree instance, and its produced save is harvested once as `cs-science-new`, the host of CS-1. Its value is the harvested fixture, not a regression floor. FLOWN PASS `2026-10-25_1743` and harvested; owed: nothing but the ordinary promotion call",
         "CS-1-science-first-hop.toml": "tier=operator by MECHANISM, NOT debt: scripted campaign stage 1 on the harvested `cs-science-new` new game, LIVE-PROVEN 2026-10-26 on the three-Goo cut (`2026-10-25_2243`, 4/4 aboard, science 0 -> 21.5); it stays operator because its instance profile, stock-tree, is not in the nightly instance set",
@@ -14953,6 +14956,7 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "RFF-3-c1-rewind-to-launch",
         "RFF-6-c1-stock-warp-forward",
         "RFF-7-c1-save-load-mid-forward",
+        "RFF-8-c1-soak-ten-cycles",
     }
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
@@ -19468,6 +19472,157 @@ class TrackingStationRouteSourceSyncTests(unittest.TestCase):
             self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
 
 
+class MemoryProbeSourceSyncTests(unittest.TestCase):
+    """`MemoryProbe`. Reads OUTSIDE harness/: the verb, the REJECTED / ERROR reason arrays
+    and the line prefix of the comment-stripped TestCommands/TestCommandMemoryProbe.cs, the
+    metric keys its applier logs (`Metric("<key>", ...)` calls in
+    ParsekTestCommandAddon.MemoryProbe.cs plus the pure half's `FootprintKeys`), and the
+    dispatcher row, so soakcheck.METRIC_KEYS (what a spec may judge) cannot drift from what
+    the probe line carries."""
+
+    def _source(self, name):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# MemoryProbe tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_verb_reasons_and_line_prefix_mirror_the_c_sharp(self):
+        text = self._source("TestCommandMemoryProbe.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.MEMORYPROBE_VERB, text)
+        self.assertIn('internal const string CollectArgKey = "%s";'
+                      % hlib.MEMORYPROBE_COLLECT_KEY, text)
+        self.assertIn('internal const string LinePrefix = "%s";' % soakcheck.LINE_PREFIX, text)
+        self.assertIn('internal const long Unavailable = %dL;' % soakcheck.UNAVAILABLE, text)
+        self.assertEqual(hlib.MEMORYPROBE_VERB, soakcheck.MEMORYPROBE_VERB)
+        self.assertEqual(list(hlib.MEMORYPROBE_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.MEMORYPROBE_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        dispatcher = self._source("TestCommandDispatcher.cs")
+        self.assertIn('["%s"] = VerbSceneRequirement.RequiresGameLoaded,' % hlib.MEMORYPROBE_VERB,
+                      dispatcher)
+
+    def test_the_metric_keys_are_exactly_the_ones_the_probe_logs(self):
+        pure = self._source("TestCommandMemoryProbe.cs")
+        applier = self._source("ParsekTestCommandAddon.MemoryProbe.cs")
+        footprint = StockScreenSourceSyncTests._cs_string_array(pure, "FootprintKeys")
+        logged = re.findall(r'Metric\("([A-Za-z]+)"', applier)
+        self.assertEqual(list(soakcheck.FOOTPRINT_METRICS), footprint)
+        self.assertEqual(list(soakcheck.RUNTIME_METRICS + soakcheck.OBJECT_METRICS
+                              + soakcheck.STORE_METRICS), logged)
+        payload = StockScreenSourceSyncTests._cs_string_array(pure, "PayloadKeys")
+        self.assertTrue(set(payload) <= set(soakcheck.METRIC_KEYS), payload)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.MEMORYPROBE_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_INERT, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertEqual("driver-arg",
+                         hlib.classify_seam_refusal_subkind("memoryprobe-collect-invalid"))
+        self.assertIn("memoryprobe-collect-invalid", hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        for reason in hlib.MEMORYPROBE_ERROR_REASONS:
+            self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS)
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_step_validation(self):
+        ok = hlib.validate_memory_probe_step(3, {"label": "rff8-cycle1"})
+        self.assertEqual([], ok)
+        self.assertEqual([], hlib.validate_memory_probe_step(3, {"label": "b", "collect": "false"}))
+        errs = hlib.validate_memory_probe_step(3, {})
+        self.assertEqual(1, len(errs))
+        self.assertIn("MemoryProbe REQUIRES it", errs[0])
+        errs = hlib.validate_memory_probe_step(3, {"label": "b", "collect": True})
+        self.assertTrue(any("memoryprobe-collect-invalid" in e for e in errs), errs)
+        errs = hlib.validate_memory_probe_step(3, {"label": "b", "bogus": "1"})
+        self.assertTrue(any("silently ignored" in e and "bogus" in e for e in errs), errs)
+        errs = hlib.validate_memory_probe_step(3, {"label": "has space"})
+        self.assertTrue(any("not filename-safe" in e for e in errs), errs)
+
+
+class SoakVerifierWiringTests(unittest.TestCase):
+    """The soak row's hlib-side wiring: spec validation routes through
+    ``hlib.validate_spec``, the gating flag classifies its own PARSEK-FAIL subkind,
+    and arming stays a deliberate, per-scenario act (CareerCompareVerifierWiringTests'
+    shape; not named ``*ARMED_ALLOWLIST`` for the reason that class gives)."""
+
+    SOAK_ARMED_SPECS = {
+        "RFF-8-c1-soak-ten-cycles",
+    }
+
+    def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
+        armed, existing = [], set()
+        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
+                spec = tomllib.load(fh)
+            sid = name[:-len(".toml")]
+            existing.add(sid)
+            if soakcheck.gating_armed(spec.get("expectations") or {}):
+                armed.append(sid)
+        self.assertEqual(sorted(self.SOAK_ARMED_SPECS & existing), armed,
+                         "the set of specs arming soak gating changed; add the spec to "
+                         "SOAK_ARMED_SPECS in the same commit that arms it")
+
+    def test_gating_growth_classifies_soak_growth_parsek_fail(self):
+        d, v = _clean_pass_facts()
+        v["soak_growth"] = True
+        verdict = hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once")
+        self.assertEqual(("PARSEK-FAIL", "soak-growth"), (verdict.verdict, verdict.subkind))
+        self.assertIn("soak-growth", hlib.PARSEK_FAIL_SUBKINDS)
+        self.assertFalse(hlib.should_retry(verdict, 1, "once"))
+
+    def test_absent_or_false_flag_is_a_pass(self):
+        d, v = _clean_pass_facts()
+        self.assertEqual("PASS", hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").verdict)
+        v["soak_growth"] = False
+        self.assertEqual("PASS", hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").verdict)
+
+    def test_precedence_after_career_compare_and_before_ledger(self):
+        d, v = _clean_pass_facts()
+        v["career_compare_mismatch"] = True
+        v["soak_growth"] = True
+        self.assertEqual("career-compare",
+                         hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").subkind)
+        d, v = _clean_pass_facts()
+        v["soak_growth"] = True
+        v["ledger_drift"] = True
+        self.assertEqual("soak-growth",
+                         hlib.classify_verdict(d, v, {"bugId": ""}, 1, "once").subkind)
+
+    def _spec_with(self, block, probes=10):
+        spec = copy.deepcopy(load_spec("B1-pad-hop.toml"))
+        spec["expectations"][soakcheck.SOAK_BLOCK] = block
+        for n in range(1, probes + 1):
+            spec["driver"]["steps"].insert(
+                n, {"cmd": "MemoryProbe", "args": {"label": "soak-c%d" % n}, "expect": "OK"})
+        return spec
+
+    def _block(self):
+        return {"gating": True, "probes": "soak-c", "warmup": 2, "minProbes": 8,
+                "counts": ["recordings"], "growth": {"gcBytes": 8000000}}
+
+    def test_a_well_formed_block_validates_without_warnings(self):
+        res = hlib.validate_spec(self._spec_with(self._block()), load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual([], [w for w in res.warnings if "expectations.soak" in w], res.warnings)
+
+    def test_a_malformed_block_rejects_pre_launch(self):
+        block = self._block()
+        block["counts"] = ["nope"]
+        res = hlib.validate_spec(self._spec_with(block), load_registry())
+        self.assertFalse(res.ok)
+        self.assertTrue(any("expectations.soak" in e for e in res.errors), res.errors)
+
+    def test_too_few_probe_steps_warn(self):
+        res = hlib.validate_spec(self._spec_with(self._block(), probes=3), load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertTrue(any("expectations.soak" in w for w in res.warnings), res.warnings)
+
+
 class FarWatchSourceSyncTests(unittest.TestCase):
     """`FarWatch`. Reads OUTSIDE harness/: the verb, arg keys and the op / mode value sets of
     the comment-stripped TestCommands/TestCommandFarWatch.cs, and its dispatcher rows, so the
@@ -23686,6 +23841,7 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         "RFF-3-c1-rewind-to-launch.toml",
         "RFF-6-c1-stock-warp-forward.toml",
         "RFF-7-c1-save-load-mid-forward.toml",
+        "RFF-8-c1-soak-ten-cycles.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):

@@ -778,6 +778,12 @@ the updates below record how each verb arrived.
 > save load) cannot reach. Full contract below (`#### GoToTrackingStation /
 > LeaveTrackingStation`).
 
+> Update (MemoryProbe, 2026-11-30): one ADDITIVE verb, `MemoryProbe label= [collect=]`,
+> taking the table to **69 implemented / 4 reserved**. One reading of process memory, live
+> Unity object counts, Parsek's store sizes and the save folder's footprint, logged as one
+> `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
+> Full contract below (`#### MemoryProbe`).
+
 > Update (KscMarkerRecover, 2026-10-04): one ADDITIVE verb, `KscMarkerRecover pid=`, taking
 > the table to **48 implemented / 4 reserved**. The third recovery a player makes, from the
 > Space Center without entering the Tracking Station: the vessel's stock KSC marker, opened
@@ -4819,6 +4825,62 @@ post-mission role `recording`, lane-catalog op `scene-change`. hlib mirrors both
 `TrackingStationRouteSourceSyncTests`); every refusal maps to `driver-gate`. Pure half
 `TestCommandTrackingStationRoute`; applier `ParsekTestCommandAddon.TrackingStationRoute.cs`;
 xUnit `TestCommandTrackingStationRouteTests`. No lane flies it yet.
+
+#### MemoryProbe (additive; one memory and footprint reading for a leak soak)
+
+**Why.** "No memory or storage leak however many times we cycle rewind and fast-forward"
+(V, 2026-11-30) needs numbers taken at the same point of every cycle; no log line carried
+them. Precedent: `PartParitySweepRunner.LogMemory`.
+
+**Grammar.** `cmd=MemoryProbe label=<label> [collect=true|false]`. `label` is REQUIRED,
+`CaptureScreenshot`'s filename-safe rule by delegation (`label-arg-missing`,
+`label-arg-invalid`), so it is one token of the line. `collect` is optional, exactly `true`
+(the default) or `false` (`memoryprobe-collect-invalid`). No other arg (the pre-launch
+validator rejects any other key).
+
+**Behavior.** Dispatcher class `RequiresGameLoaded`: any settled scene with a loaded game. With
+`collect=true` the applier runs `GC.Collect`, `GC.WaitForPendingFinalizers`, `GC.Collect`,
+then `Resources.UnloadUnusedAssets()`, and the poll waits for that operation to report done
+and then 5 more frames (`TestCommandMemoryProbe.SettleFrames`) before it collects once more
+and measures, so the reading is the live set, not the garbage of the last scene change. With
+`collect=false` it measures at once (single-phase). Each read is guarded: one that throws is
+logged `memoryprobe read failed key= ...` (Warn) and reads `-1`, so one missing number never
+loses the line. Measured, in line order: `gcBytes` (`GC.GetTotalMemory(false)`),
+`unityAllocated` / `unityReserved` / `monoUsed` / `monoHeap` (`Profiler.Get*Long`),
+`textureMemory` (`Texture.currentTextureMemory`); `gameObjects`
+(`FindObjectsOfType<GameObject>`, active only), `gameObjectsAll` / `meshes` / `materials` /
+`textures` (`Resources.FindObjectsOfTypeAll`, inactive objects and prefabs included),
+`vessels` (`FlightGlobals.Vessels.Count`), `ghostMapVessels`
+(`GhostMapPresence.RegisteredGhostMapVesselCount`), `mapStateEntries`
+(`GhostMapPresence.CountRetainedMapStateEntries`, the per-ghost tables held across frames,
+summed), `ghostStates` (the flight engine's in FLIGHT, the KSC playback's at the Space
+Center, else `-1`); `recordings` / `trees` (the RAW committed lists, `[ERS-exempt]`: a leak is
+what the store holds), `ledgerActions` (raw), `gameStateEvents`, `contractSnapshots`,
+`baselines`, `milestones`, `rewindPoints`, `supersedes`, `retirements`, `tombstones`,
+`logRateKeys` / `logOnChangeKeys` (ParsekLog's rate-limit and on-change tables); then the
+save folder `saves/<HighLogic.SaveFolder>` listed recursively and folded by the pure
+`SummarizeFootprint`: `saveBytes` / `saveFiles`, `saveBytesNet` / `saveFilesNet` (without the
+save-root files other than `persistent.sfs` / `persistent.loadmeta` and without stock's
+`Backup/`), `namedSaveBytes` / `namedSaveFiles`, `persistentBytes`, `parsekBytes` /
+`parsekFiles`, and bytes / files under `Parsek/Recordings`, `Parsek/Saves`,
+`Parsek/GameState`, `Parsek/RewindPoints`. A footprint that cannot be listed reads `-1`
+(`memoryprobe footprint failed ...`, Warn).
+
+**Line and phases.** One Info line on the TestCommands tag, invariant culture, keys in the
+fixed order above: `memprobe label=<l> collect=<true|false> k=v ... elapsed=<s>s`
+(`TestCommandMemoryProbe.FormatLine`), preceded by `memoryprobe armed label= collect=true
+frame=` on a collecting probe. OK payload `label=` plus `gcBytes unityAllocated textureMemory
+gameObjectsAll vessels recordings ledgerActions saveBytes saveBytesNet saveFilesNet`. ERROR
+`memoryprobe-timeout` (the unload did not settle in the default 60 s budget) or
+`memoryprobe-measure-failed reason=threw-<Type>`. TWO-PHASE with collect, single-phase
+without; NOT `DEFERRED_SEAM_VERBS`; NON-mutating (`NonMutatingVerbs`, so FlushAndQuit does not
+save again after it: the collection and the unload free only what nothing references), tail
+role `inert`, post-mission role `recording`; the collect refusal maps to `driver-arg`. hlib
+mirrors the reasons (`MEMORYPROBE_REASONS` / `MEMORYPROBE_ERROR_REASONS`) and
+`soakcheck.METRIC_KEYS` mirrors the keys (`MemoryProbeSourceSyncTests`). Pure half
+`TestCommandMemoryProbe`; applier `ParsekTestCommandAddon.MemoryProbe.cs`; xUnit
+`TestCommandMemoryProbeTests`. The judge over the lines is the harness's `soak` row
+(`harness/README.md` -> "The soak row"); lane `RFF-8-c1-soak-ten-cycles`.
 
 #### ReFlyRevert (additive; the Esc menu's Revert during a Re-Fly)
 

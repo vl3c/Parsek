@@ -121,6 +121,10 @@ namespace Parsek
                 // makes it; the default would PRESERVE the row and the patcher would
                 // re-apply a scan from a flight the merge deleted.
                 case GameActionType.ResourceScanUnlocked:
+                // MilestoneKindAchieved: a crew kind a superseded flight gave a progress
+                // node. The default would PRESERVE it and the replay would mark the node
+                // crewed (or uncrewed) by a flight the merge deleted (REPLAY-MANNED-UPGRADE-LOST).
+                case GameActionType.MilestoneKindAchieved:
                 // ScienceLabEarning: lab science a superseded flight transmitted or
                 // recovered. Like a ScienceEarning, it goes with the flight; the default
                 // would PRESERVE it and keep crediting science the merge deleted.

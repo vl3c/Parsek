@@ -66,11 +66,11 @@ namespace Parsek
             ControlTypes.STAGING | ControlTypes.THROTTLE |
             ControlTypes.VESSEL_SWITCHING | ControlTypes.EVA_INPUT |
             ControlTypes.CAMERAMODES | ControlTypes.PITCH;
-        // Manual watch entry keeps the legacy 300km affordance. Exit adds a
+        // Manual watch entry reaches 200 km (V, 2026-11-30; 300 km before). Exit adds a
         // 5km hysteresis band so a target that transfers/rebuilds near the cutoff
         // does not enter and leave watch on the same frame.
-        internal const float WatchEnterCutoffMeters = 300_000f;
-        internal const float WatchExitCutoffMeters = 305_000f;
+        internal const float WatchEnterCutoffMeters = 200_000f;
+        internal const float WatchExitCutoffMeters = 205_000f;
         // Debounce: require this many consecutive frames over the exit cutoff
         // before actually exiting watch mode. Suppresses single-frame
         // false-positive trips caused by a stale cached distance computed
@@ -1687,13 +1687,13 @@ namespace Parsek
         /// If watching a different recording, switches to the new one (preserves camera state).
         /// </summary>
         // Set only for the duration of EnterWatchModeForFarWatch: the far watch moves the drone
-        // (the active vessel) to the ghost, so the 300 km entry guard, the same-body term and
+        // (the active vessel) to the ghost, so the 200 km entry guard, the same-body term and
         // the loop-phase reset do not apply (the drone already sits at the ghost's current
         // phase).
         private bool farWatchEntryBypass;
 
         /// <summary>
-        /// Watch entry for the far watch (design-far-watch.md 12.2): today's entry with the 300 km
+        /// Watch entry for the far watch (design-far-watch.md 12.2): today's entry with the 200 km
         /// distance guard skipped and no loop-phase reset (the drone was written at the ghost's
         /// current phase, so a reset to the loop start would leave it far from the ghost). The
         /// ghost-state and session-suppression checks still apply. The same-body term does not
@@ -2068,7 +2068,7 @@ namespace Parsek
             // also succeeds for an observer at an ARRIVAL PARK whose ghost's current phase is
             // alongside them - and for that shape the loop start is another body tens of
             // thousands of km away, so the reset would teleport the camera cross-body and the
-            // 305 km exit debounce would auto-exit within frames. ShouldResetLoopPhaseForWatch
+            // 205 km exit debounce would auto-exit within frames. ShouldResetLoopPhaseForWatch
             // skips it when the current phase is itself watchable.
             double currentUT = Planetarium.fetch != null
                 ? Planetarium.GetUniversalTime()
@@ -2515,7 +2515,7 @@ namespace Parsek
             // cursor survives the internal switching ExitWatchMode here.
             watchCycleCursorRecordingId = resolution.NextRecordingId;
             // In a far watch W takes the same decision as the W buttons (12.2): a hand-back when
-            // the next ghost is within 250 km of the ship, a follow switch when it is far, a
+            // the next ghost is within the 200 km near range of the ship, a follow switch when it is far, a
             // refusal outside Following.
             if (host != null && host.IsFarWatchRunningForWatch)
             {
@@ -2617,6 +2617,39 @@ namespace Parsek
             FlightCamera.fetch.SetTargetTransform(newTarget);
             FlightCamera.fetch.camPitch = newPitchDeg * Mathf.Deg2Rad;
             FlightCamera.fetch.camHdg = newHdgDeg * Mathf.Deg2Rad;
+        }
+
+        internal WatchCameraMode CurrentWatchCameraModeForFarWatch => currentCameraMode;
+        internal bool UserModeOverrideForFarWatch => userModeOverride;
+        internal bool SuppressAutoModeForFarWatch => suppressAutoModeAfterChainTransfer;
+
+        /// <summary>
+        /// The far watch's hand-back camera carry (design-far-watch.md 7.7): the near watch that
+        /// resumes on the ghost takes the far watch's watch camera mode and its player override,
+        /// instead of the fresh entry's altitude choice. The camera target follows the mode. The
+        /// far watch's automatic-mode hold after a chain transfer is carried too: the fresh entry
+        /// cleared it, and without it the first frame's altitude choice switched the mode back and
+        /// restored the fresh entry's framing over the carried view (FW-2, 2026-11-29_2349).
+        /// </summary>
+        internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride,
+            bool suppressAutoMode)
+        {
+            var state = FindWatchedGhostState();
+            if (state == null)
+                return;
+            WatchCameraMode before = currentCameraMode;
+            userModeOverride = userOverride;
+            suppressAutoModeAfterChainTransfer = suppressAutoMode;
+            if (mode != currentCameraMode)
+            {
+                currentCameraMode = mode;
+                lastLoggedHorizonVectorKey = null;
+                PrimeWatchTargetOrientation(state);
+                ApplyCameraTarget(state);
+            }
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch camera mode carried from the far watch: {0} -> {1} userOverride={2} autoModeHeld={3}",
+                before, currentCameraMode, userOverride, suppressAutoMode));
         }
 
         /// <summary>
@@ -3697,7 +3730,7 @@ namespace Parsek
         /// <summary>
         /// W during a far watch on a self-overlapping mission (item 30, owner ruling 2026-11-28):
         /// the newest copy of the same mission comes first, at any distance. Once there, the far
-        /// follow hands back to the near watch if that copy is within 250 km of the ship.
+        /// follow hands back to the near watch if that copy is within 150 km of the ship.
         /// </summary>
         private bool TryCycleToNewerMissionCopyInFarWatch()
         {
