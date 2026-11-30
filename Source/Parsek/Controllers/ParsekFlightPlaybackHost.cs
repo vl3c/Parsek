@@ -2073,6 +2073,9 @@ namespace Parsek
             // Ghosts coasting past their end for a later recording of the same vessel: draw
             // each on its end orbit, or hand it (and the watch) to that recording.
             host.policy.UpdateContinuationCoasts();
+            // The watched ghost a hold keeps past its end, when nothing above placed it: on its
+            // end orbit or fixed to its body, so it never rides a floating-origin shift.
+            UpdateWatchedHoldGhost(committed, currentUT);
 
             // Create deferred ghost map ProtoVessels when ghosts enter orbital segments.
             // Phase 8d.0: routed through the scene adapter; MapViewScene.DriveMapPresence delegates
@@ -3417,6 +3420,211 @@ namespace Parsek
                     "Held ghost released from its end orbit: id={0} ut={1:F1}", id, currentUT));
             }
             heldOrbitGhostReleaseScratch.Clear();
+        }
+
+        /// <summary>The watched ghost a hold keeps past its end, placed by <see cref="UpdateWatchedHoldGhost"/>.</summary>
+        private sealed class WatchedHoldGhost
+        {
+            public string RecordingId;
+            public GameObject Ghost;
+            public WatchedHoldPlacement Placement;
+            public OrbitSegment Segment;
+            public bool EncodeEndAttitude;
+            public string Source;
+            public long OrbitCacheKey;
+            public CelestialBody Body;
+            public double Lat, Lon, Alt;
+            public Quaternion SurfaceRelativeRotation;
+            public bool HasPose;
+            public bool FailureLogged;
+        }
+
+        private const long WatchedHoldGhostCacheKeyBase = -(1L << 35);
+        private long watchedHoldGhostSerial;
+        private WatchedHoldGhost watchedHoldGhost;
+
+        private bool HasGhostPosEntryThisFrame(GameObject ghost)
+        {
+            var entries = host.ghostPosEntries;
+            for (int i = 0; i < entries.Count; i++)
+                if (ReferenceEquals(entries[i].ghost, ghost))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Keeps the watched ghost a hold keeps past its end (the watch's end hold, or a policy
+        /// hold of the watched slot) placed every frame relative to its body, with its
+        /// FloatingOrigin reapply entry, when nothing else placed it this frame
+        /// (<see cref="ParsekPlaybackPolicy.DecideWatchedHoldPlacement"/>): an orbiting end on
+        /// its end orbit, any other end at its end pose fixed to the body (captured on a frame
+        /// something else placed it, when its Unity position is current). Runs after the
+        /// continuation coasts, so a coast's placement counts.
+        /// </summary>
+        private void UpdateWatchedHoldGhost(IReadOnlyList<Recording> committed, double currentUT)
+        {
+            WatchModeController watch = host.watchMode;
+            int index = watch != null ? watch.WatchedRecordingIndex : -1;
+            Recording rec = index >= 0 && committed != null && index < committed.Count ? committed[index] : null;
+            GhostPlaybackState state = null;
+            bool hasState = rec != null && host.engine != null
+                && host.engine.TryGetGhostState(index, out state) && state != null && state.ghost != null;
+            bool held = hasState && (watch.IsInWatchEndHold
+                || (host.policy != null && host.policy.heldGhosts.ContainsKey(index)));
+            if (!held)
+            {
+                ReleaseWatchedHoldGhost(currentUT, "no-hold");
+                return;
+            }
+            if (watchedHoldGhost != null
+                && (!ReferenceEquals(watchedHoldGhost.Ghost, state.ghost)
+                    || !string.Equals(watchedHoldGhost.RecordingId, rec.RecordingId, StringComparison.Ordinal)))
+                ReleaseWatchedHoldGhost(currentUT, "ghost-changed");
+
+            bool coasting = host.policy != null && !string.IsNullOrEmpty(rec.RecordingId)
+                && host.policy.continuationCoasts.ContainsKey(rec.RecordingId);
+            bool placedThisFrame = HasGhostPosEntryThisFrame(state.ghost);
+            string reason;
+            WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
+                true, currentUT > rec.EndUT, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
+                placedThisFrame, rec.TerminalStateValue, out reason);
+            if (placement == WatchedHoldPlacement.None)
+            {
+                // A frame something else placed the ghost: its Unity position is current, so
+                // that is the pose a body-fixed hold keeps.
+                if (placedThisFrame && reason == "placed-this-frame")
+                    CaptureWatchedHoldPose(rec, state.ghost, index);
+                return;
+            }
+
+            if (watchedHoldGhost == null)
+            {
+                watchedHoldGhost = new WatchedHoldGhost { RecordingId = rec.RecordingId, Ghost = state.ghost };
+            }
+            WatchedHoldGhost h = watchedHoldGhost;
+            if (placement == WatchedHoldPlacement.EndOrbit && h.Placement != WatchedHoldPlacement.EndOrbit)
+            {
+                OrbitSegment segment;
+                bool encode;
+                string source;
+                if (ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, currentUT,
+                        out segment, out encode, out source))
+                {
+                    watchedHoldGhostSerial++;
+                    h.Segment = segment;
+                    h.EncodeEndAttitude = encode;
+                    h.Source = source;
+                    h.OrbitCacheKey = WatchedHoldGhostCacheKeyBase - watchedHoldGhostSerial;
+                    h.Placement = WatchedHoldPlacement.EndOrbit;
+                    ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                        "Watched hold ghost placed on its end orbit: #{0} \"{1}\" id={2} orbit={3} body={4} ut={5:F1}",
+                        index, rec.VesselName, rec.RecordingId, source, segment.bodyName ?? "(none)", currentUT));
+                }
+                else
+                {
+                    placement = WatchedHoldPlacement.BodyFixed;
+                    reason = "body-fixed (no end orbit: " + source + ")";
+                }
+            }
+            if (placement == WatchedHoldPlacement.EndOrbit)
+            {
+                bool placed = host.Positioner.TryPositionContinuationCoast(state.ghost, ref h.Segment,
+                    h.EncodeEndAttitude, currentUT, h.OrbitCacheKey, rec.RecordingId, state);
+                h.EncodeEndAttitude = false;
+                if (placed)
+                {
+                    LogWatchedHoldGhostAltitude(index, rec.RecordingId, "end-orbit",
+                        state.lastInterpolatedBodyName, state.lastInterpolatedAltitude, currentUT);
+                    return;
+                }
+                if (!h.FailureLogged)
+                {
+                    h.FailureLogged = true;
+                    ParsekLog.Warn("Policy", string.Format(CultureInfo.InvariantCulture,
+                        "Watched hold ghost could not be placed on its end orbit: #{0} id={1} orbit={2} ut={3:F1}; " +
+                        "holding its end pose fixed to the body", index, rec.RecordingId, h.Source, currentUT));
+                }
+            }
+
+            if (!h.HasPose)
+            {
+                CaptureWatchedHoldPose(rec, state.ghost, index);
+                if (!h.HasPose)
+                    return;
+            }
+            if (h.Placement != WatchedHoldPlacement.BodyFixed)
+            {
+                h.Placement = WatchedHoldPlacement.BodyFixed;
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost held at its end pose fixed to the body: #{0} \"{1}\" id={2} body={3} alt={4:F0}m ut={5:F1} ({6})",
+                    index, rec.VesselName, rec.RecordingId, h.Body.name, h.Alt, currentUT, reason));
+            }
+            Vector3d pos = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);
+            if (!ParsekFlight.IsFiniteVector3d(pos))
+                return;
+            state.ghost.transform.position = pos;
+            state.ghost.transform.rotation = h.Body.bodyTransform.rotation * h.SurfaceRelativeRotation;
+            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            {
+                ghost = state.ghost,
+                mode = ParsekFlight.GhostPosMode.SinglePoint,
+                recordingId = rec.RecordingId,
+                recordingIndex = index,
+                hasRecordingIndex = true,
+                bodyBefore = h.Body,
+                latBefore = h.Lat,
+                lonBefore = h.Lon,
+                altBefore = h.Alt,
+                pointUT = currentUT,
+                interpolatedRot = h.SurfaceRelativeRotation,
+            });
+            LogWatchedHoldGhostAltitude(index, rec.RecordingId, "body-fixed", h.Body.name, h.Alt, currentUT);
+        }
+
+        private void CaptureWatchedHoldPose(Recording rec, GameObject ghost, int index)
+        {
+            if (rec == null || ghost == null)
+                return;
+            if (watchedHoldGhost == null || !ReferenceEquals(watchedHoldGhost.Ghost, ghost))
+                watchedHoldGhost = new WatchedHoldGhost { RecordingId = rec.RecordingId, Ghost = ghost };
+            Vector3d pos = ghost.transform.position;
+            CelestialBody body = FlightGlobals.getMainBody(pos);
+            if (body == null || body.bodyTransform == null)
+                return;
+            WatchedHoldGhost h = watchedHoldGhost;
+            bool first = !h.HasPose;
+            h.Body = body;
+            h.Lat = body.GetLatitude(pos);
+            h.Lon = body.GetLongitude(pos);
+            h.Alt = body.GetAltitude(pos);
+            h.SurfaceRelativeRotation = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation;
+            h.HasPose = true;
+            if (first)
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost end pose captured: #{0} id={1} body={2} lat={3:F4} lon={4:F4} alt={5:F0}m",
+                    index, rec.RecordingId, body.name, h.Lat, h.Lon, h.Alt));
+        }
+
+        private static void LogWatchedHoldGhostAltitude(int index, string recordingId, string mode,
+            string bodyName, double altitude, double currentUT)
+        {
+            ParsekLog.VerboseRateLimited("Policy", "watched-hold-ghost-alt-" + recordingId,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost placed: #{0} id={1} mode={2} body={3} alt={4:F0}m ut={5:F1}",
+                    index, recordingId, mode, bodyName ?? "(none)", altitude, currentUT), 5.0);
+        }
+
+        private void ReleaseWatchedHoldGhost(double currentUT, string why)
+        {
+            if (watchedHoldGhost == null)
+                return;
+            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit && host.orbitCache != null)
+                host.orbitCache.Remove(watchedHoldGhost.OrbitCacheKey);
+            if (watchedHoldGhost.Placement != WatchedHoldPlacement.None)
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Watched hold ghost released: id={0} ut={1:F1} reason={2}",
+                    watchedHoldGhost.RecordingId, currentUT, why));
+            watchedHoldGhost = null;
         }
 
         private bool IsChainTipHeldGhost(string recordingId)
