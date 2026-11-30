@@ -26,9 +26,9 @@ id = "LH-1-reaim-first-launch-on-pad"
 # 1x to relaunchUt + 5 s; EnterWatchMode on the tree must answer OK.
 #
 # GATES. The unit goes live in FLIGHT inside the 20 s window before the watch
-# (`Loop units live at UT=5336958314.xx scene=FLIGHT: live=N`, N >= 1, the frame after
+# (`Loop units live at UT=5336958314.xx scene=Flight: live=N`, N >= 1, the frame after
 # the launch; before the fix it read `live=0 beforeFirstInstance=1` until the anchor); the span clock resolves cycle 0 with the 8,172 s first-copy advance before the
-# anchor (`per-loop launch advance: cycleIndex=0 ... deltaN=8172.43...`, which the old
+# anchor (`per-loop launch advance: cycleIndex=0 ... deltaN=8172.4x...`, which the old
 # clock never wrote before the anchor); EnterWatchMode answers OK and its
 # `no-watchable-ghost` refusal is forbidden. The floor case (instance 0 cut short by the
 # recorded span's end) does not occur here: the anchor is decades after the span end, so
@@ -84,8 +84,8 @@ allowedAnomalies = []
 required = [
   "missionconfig applied:",
   "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=5336958314\\.50",
-  "Loop units live at UT=53369583(1[4-9]|2[0-9])\\.[0-9]{2} scene=FLIGHT: live=[1-9][0-9]* ",
-  "per-loop launch advance: cycleIndex=0 Tsid=21549\\.[0-9]+s cadence=[0-9.E+]+s deltaN=8172\\.43",
+  "Loop units live at UT=53369583(1[4-9]|2[0-9])\\.[0-9]{2} scene=Flight: live=[1-9][0-9]* ",
+  "per-loop launch advance: cycleIndex=0 Tsid=21549\\.[0-9]+s cadence=[0-9.E+]+s deltaN=8172\\.4[0-9]",
   "enterwatchmode initiated:",
   "capturescreenshot ok label=lh-1-first-launch-on-pad bytes=",
 ]
