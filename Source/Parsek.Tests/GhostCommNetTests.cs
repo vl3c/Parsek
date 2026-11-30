@@ -1128,6 +1128,42 @@ namespace Parsek.Tests
             Assert.Equal(2, skipped);
         }
 
+        // catches: CommNet holding a relay node along an escape end the watch's gap coast and the
+        // map refuse (todo ESCAPE-END-COMMNET-ONLY); mirror: the same tip ending Orbiting holds.
+        [Fact]
+        public void ApplyContinuationHold_EscapeEnd_NoHold_OrbitingEnd_Holds()
+        {
+            Assert.True(GhostCommNetMath.IsContinuationHoldableEnd(false));
+            Assert.False(GhostCommNetMath.IsContinuationHoldableEnd(true));
+
+            Recording tip = Rec("escTip", 42, GuidA, 100, 200, TerminalState.SubOrbital);
+            tip.TerminalSpawnSupersededByRecordingId = "escNext";
+            tip.TerminalOrbitBody = "Kerbin";
+            tip.TerminalOrbitSemiMajorAxis = -2000000.0;
+            tip.TerminalOrbitEccentricity = 1.4;
+            tip.TerminalOrbitInclination = 1.0;
+            tip.TerminalOrbitEpoch = 200.0;
+            Assert.True(Recording.IsEscapeTrajectoryTerminal(tip));
+            var committed = new List<Recording> { tip, Rec("escNext", 42, GuidA, 800, 900) };
+
+            var input = InWindowInput();
+            GhostCommNetMath.ApplyContinuationHold(ref input, tip, committed, null, false,
+                r => false, "FLIGHT", null, null);
+            Assert.False(input.HasContinuationHold);
+            Assert.Contains(logLines, l => l.Contains("[GhostCommNet]")
+                && l.Contains("Continuation hold: key=escTip") && l.Contains("escape-trajectory end"));
+
+            tip.TerminalStateValue = TerminalState.Orbiting;
+            tip.TerminalOrbitSemiMajorAxis = 800000.0;
+            tip.TerminalOrbitEccentricity = 0.01;
+            Assert.False(Recording.IsEscapeTrajectoryTerminal(tip));
+            input = InWindowInput();
+            GhostCommNetMath.ApplyContinuationHold(ref input, tip, committed, null, false,
+                r => false, "FLIGHT", null, null);
+            Assert.True(input.HasContinuationHold);
+            Assert.Equal(800.0, input.ContinuationHoldUntilUT, 6);
+        }
+
         [Fact]
         public void ApplyContinuationHold_InactiveSuperseder_NoHold_HiddenSuperseder_Holds()
         {

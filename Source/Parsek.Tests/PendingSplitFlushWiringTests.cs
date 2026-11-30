@@ -142,6 +142,39 @@ namespace Parsek.Tests
                 "FinalizeTreeOnSceneChangeCore must flush before the background checkpoint and commit");
         }
 
+        /// <summary>
+        /// Todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT: a rewind point authored in the frame
+        /// of a scene exit gets its quicksave written by the exit handler, after the split
+        /// flush that may author it and before the finalize commits the tree the quicksave
+        /// must hold as active. Removing any link of the chain reds here.
+        /// </summary>
+        [Fact]
+        public void SceneExitWritesPendingRewindPointQuicksavesBetweenTheFlushAndTheFinalize()
+        {
+            string onScene = MethodBody("Controllers/ParsekFlight.cs", "void OnSceneChangeRequested(");
+            int flush = IndexOrFail(onScene, Flush);
+            int write = IndexOrFail(onScene, "SplitBrancher.CompletePendingRewindPointWrites(");
+            int finalize = IndexOrFail(onScene, "MergeFlow.FinalizeTreeOnSceneChange(");
+            Assert.True(flush < write && write < finalize,
+                "OnSceneChangeRequested must write pending rewind-point quicksaves after its split "
+                + "flush and before the tree finalize");
+
+            string wrapper = MethodBody("Controllers/ParsekFlightSplitBrancher.cs",
+                "int CompletePendingRewindPointWrites(");
+            IndexOrFail(wrapper, "RewindPointAuthor.CompletePendingWritesBeforeSceneExit(");
+
+            string begin = MethodBody("Rewind/RewindPointAuthor.cs", "RewindPointAuthorContext context)");
+            Assert.True(IndexOrFail(begin, "RegisterPendingWrite(")
+                    < IndexOrFail(begin, "StartCoroutine(RunDeferred("),
+                "Begin must register the pending write before it starts the deferred coroutine");
+
+            string onDestroy = MethodBody("Controllers/ParsekScenario.cs", "public void OnDestroy(");
+            IndexOrFail(onDestroy, "RewindPointAuthor.ReportUnwrittenPendingWritesAtDestroy(");
+
+            string deferredBody = MethodBody("Rewind/RewindPointAuthor.cs", "void ExecuteDeferredBody(");
+            IndexOrFail(deferredBody, "ParsekScenario.RunSideSaveKeepingSaveStamp(");
+        }
+
         private static bool IsDeclaration(string prepared, int callIdx)
         {
             int lineStart = prepared.LastIndexOf('\n', callIdx) + 1;
