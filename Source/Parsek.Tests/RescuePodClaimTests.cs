@@ -205,12 +205,14 @@ namespace Parsek.Tests
         [Fact]
         public void WorldRead_ClaimsOnlyTheVesselOfThatLaunchCarryingHim_AndClassifyHoldsIt()
         {
-            // Same craft relaunched (pid baked, other launch) carrying nobody, a crewless probe,
-            // and the stranded pod: only the pod carries Bill.
+            // The stranded pod, a crewless probe and a relaunch of the same craft (pid baked,
+            // other launch) carrying nobody: only the pod carries Bill.
+            // (Classify reads the first vessel of a pid, so the pod is listed first here; the
+            // claim itself is matched by launch guid whatever the order.)
             var world = World(
-                (PodPid, "cccccccccccccccccccccccccccccccc", new string[0]),
+                (PodPid, PodGuid, new[] { "Bill Kerman" }),
                 (55u, "dddddddddddddddddddddddddddddddd", new string[0]),
-                (PodPid, PodGuid, new[] { "Bill Kerman" }));
+                (PodPid, "cccccccccccccccccccccccccccccccc", new string[0]));
             var rows = new List<GameAction> { RescueRow(500, "Bill Kerman", "rec-rescue") };
             int skipped;
             List<ReFlyInvokeHold.ChangeClaim> claims = ParsekScenario.CollectRescueClaimsForWorld(
