@@ -470,7 +470,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # A. `--filter InjectSpawnStack`. No
                                         # RP. Consumer:
                                         # TSS-3-two-deliveries-same-spot-ts.
-                                        "spawn-stack")
+                                        "spawn-stack",
+                                        # future-recording-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 600 s after the save's
+                                        # clock: a KSC ascent (one polyline
+                                        # leg) then a Kerbin orbit segment.
+                                        # `--filter InjectFutureRecordingMap`.
+                                        # No RP. Consumer:
+                                        # FRM-1-future-recording-draws-nothing-early.
+                                        "future-recording-map")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
