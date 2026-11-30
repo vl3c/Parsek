@@ -27,6 +27,7 @@ namespace Parsek
         private float handbackCameraPitchRad, handbackCameraHdgRad;
         private WatchCameraMode handbackWatchMode;
         private bool handbackWatchModeOverride;
+        private bool handbackWatchAutoModeHeld;
 
         // The measured check a few frames after a carry.
         private bool cameraCheckPending;
@@ -240,6 +241,7 @@ namespace Parsek
             handbackCameraHdgRad = cam.camHdg;
             handbackWatchMode = host.WatchCameraModeForFarWatch;
             handbackWatchModeOverride = host.WatchCameraUserOverrideForFarWatch;
+            handbackWatchAutoModeHeld = host.WatchCameraAutoModeHeldForFarWatch;
             handbackCameraPending = true;
         }
 
@@ -270,7 +272,8 @@ namespace Parsek
                 ParsekLog.Verbose(CameraTag, "far watch camera carry at=hand-back skipped: the near watch did not resume on the ghost");
                 return;
             }
-            host.ApplyCarriedWatchCameraModeForFarWatch(handbackWatchMode, handbackWatchModeOverride);
+            host.ApplyCarriedWatchCameraModeForFarWatch(handbackWatchMode, handbackWatchModeOverride,
+                handbackWatchAutoModeHeld);
             Transform pivot = cam.GetPivot();
             Vector3 up, north, east;
             FarWatchCameraFrame frame = FarWatchCameraFrame.Unsupported;

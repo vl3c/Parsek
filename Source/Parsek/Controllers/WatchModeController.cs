@@ -2621,19 +2621,25 @@ namespace Parsek
 
         internal WatchCameraMode CurrentWatchCameraModeForFarWatch => currentCameraMode;
         internal bool UserModeOverrideForFarWatch => userModeOverride;
+        internal bool SuppressAutoModeForFarWatch => suppressAutoModeAfterChainTransfer;
 
         /// <summary>
         /// The far watch's hand-back camera carry (design-far-watch.md 7.7): the near watch that
         /// resumes on the ghost takes the far watch's watch camera mode and its player override,
-        /// instead of the fresh entry's altitude choice. The camera target follows the mode.
+        /// instead of the fresh entry's altitude choice. The camera target follows the mode. The
+        /// far watch's automatic-mode hold after a chain transfer is carried too: the fresh entry
+        /// cleared it, and without it the first frame's altitude choice switched the mode back and
+        /// restored the fresh entry's framing over the carried view (FW-2, 2026-11-29_2349).
         /// </summary>
-        internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride)
+        internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride,
+            bool suppressAutoMode)
         {
             var state = FindWatchedGhostState();
             if (state == null)
                 return;
             WatchCameraMode before = currentCameraMode;
             userModeOverride = userOverride;
+            suppressAutoModeAfterChainTransfer = suppressAutoMode;
             if (mode != currentCameraMode)
             {
                 currentCameraMode = mode;
@@ -2642,8 +2648,8 @@ namespace Parsek
                 ApplyCameraTarget(state);
             }
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
-                "Watch camera mode carried from the far watch: {0} -> {1} userOverride={2}",
-                before, currentCameraMode, userOverride));
+                "Watch camera mode carried from the far watch: {0} -> {1} userOverride={2} autoModeHeld={3}",
+                before, currentCameraMode, userOverride, suppressAutoMode));
         }
 
         /// <summary>

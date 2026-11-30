@@ -661,6 +661,43 @@ namespace Parsek.Tests
             }
         }
 
+        // catches (FW-2 PARSEK-FAIL 2026-11-29_2349, deltaDeg=88.29): the hand-back carried the
+        // far watch's Free mode with no override but not its automatic-mode hold after the chain
+        // transfer; the resumed near watch's fresh entry had cleared the hold, so its first frame
+        // auto-switched to HorizonLocked at 52 km and restored the fresh entry's 12/0/50 framing
+        // over the carried view. The hold is read before the watch exits and set with the mode.
+        [Fact]
+        public void TheHandBackCarry_CarriesTheAutoModeHold_WithTheMode()
+        {
+            string carry = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs")));
+            string capture = FarWatchSource.Body(carry, "private void CaptureHandbackCamera()");
+            Assert.Contains("handbackWatchAutoModeHeld = host.WatchCameraAutoModeHeldForFarWatch;", capture);
+            string apply = FarWatchSource.Body(carry, "private void ApplyHandbackCameraToResumedWatch(int idx, Vessel shipNow)");
+            int mode = apply.IndexOf("host.ApplyCarriedWatchCameraModeForFarWatch(handbackWatchMode, handbackWatchModeOverride, "
+                + "handbackWatchAutoModeHeld);", StringComparison.Ordinal);
+            int write = apply.IndexOf("TryWriteCarriedView(", StringComparison.Ordinal);
+            Assert.True(mode >= 0 && write > mode, "the mode and its hold are set before the view is written");
+
+            string wmc = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")));
+            Assert.Contains("internal bool SuppressAutoModeForFarWatch => suppressAutoModeAfterChainTransfer;", wmc);
+            string body = FarWatchSource.Body(wmc, "internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)");
+            Assert.Contains("userModeOverride = userOverride; suppressAutoModeAfterChainTransfer = suppressAutoMode;", body);
+
+            string pf = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs")));
+            Assert.Contains("internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;", pf);
+            Assert.Contains("=> watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);", pf);
+        }
+
+        // The hold the carry sets keeps the per-frame altitude choice off, as it did in the far watch.
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(false, true, false)]
+        [InlineData(true, false, false)]
+        public void TheCarriedHold_KeepsTheAltitudeChoiceOff(bool userOverride, bool held, bool runs)
+        {
+            Assert.Equal(runs, WatchModeController.ShouldRunAutomaticWatchCameraModeSelection(userOverride, held));
+        }
+
         private static int CountOf(string text, string needle)
         {
             int n = 0;
