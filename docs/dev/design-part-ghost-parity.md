@@ -6650,7 +6650,15 @@ as lag again.
    over seconds: the five stock-minimal chutes carry `semiDeploymentSpeed = 0.5` and
    `deploymentSpeed = 0.12` / `0.16667` (the install's ConfigCache; that they are the clip speeds is
    M0 U6), and P6 measured semi done 1.7 to 3.5 s after the press and full 4.9 to 13 s (D.4).
-   `motion-snap`.
+   `motion-snap`. Fixed on playback 2026-11-30 (branch `pp-fix-chutes`): the chute events mark the
+   START of stock's clips (the poller reads the state stock sets before `PlayDeployAnimation`), so
+   each stage now plays from its event UT over the clip length divided by the module's speed
+   (`semiDeploymentSpeed` / `deploymentSpeed`), sampled at 25 points along the clip at build time
+   (canopy root scale and position, and every rigged canopy bone; `GhostPlaybackLogic.CanopyGrowth.cs`).
+   The full clip is sampled after the semi one ends, as stock plays it. A pure function of the
+   event UT; a start seed and a snapshot baseline still show the stage's end at once. The aim keeps
+   the root's rotation, and its full-stage spread now eases from a third to full over the clip as
+   stock's does (`spread / (3 - 2 * normalizedTime)`).
 4. Servos move in 4 Hz steps. A hinge, rotation servo or piston ghost is posed only when an event
    is applied (`Ghost/GhostPlaybackLogic.Robotics.cs:287-300`); the per-frame pass advances only
    rotors and wheels (`:353`, `:371`, `:411`); the recorder samples a moving servo at most every
