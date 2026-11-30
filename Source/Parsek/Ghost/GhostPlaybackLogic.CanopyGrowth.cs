@@ -193,12 +193,15 @@ namespace Parsek
             info.growthStage = stage;
             info.growthStartUT = eventUT;
             info.growthProgress = 0f;
-            ParsekLog.Verbose("GhostVisual",
+            // Rate-limited per part and stage: a prime or scrub re-walks the events and re-arms
+            // the same stage at the same UT.
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                "canopy-growth-armed-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture) + "-" + stage,
                 $"Canopy growth armed: pid={info.partPersistentId.ToString(CultureInfo.InvariantCulture)} stage={stage} " +
                 $"eventUT={eventUT.ToString("0.###", CultureInfo.InvariantCulture)} " +
                 $"duration={curve.durationSeconds.ToString("0.###", CultureInfo.InvariantCulture)}s " +
                 $"bones={(info.canopyBones != null ? info.canopyBones.Count : 0).ToString(CultureInfo.InvariantCulture)} " +
-                $"vessel='{state?.vesselName ?? "unknown"}'");
+                $"vessel='{state?.vesselName ?? "unknown"}'", 5.0);
             return true;
         }
 
