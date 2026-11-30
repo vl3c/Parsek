@@ -323,6 +323,9 @@ namespace Parsek
                 case GameStateEventType.ResourceScanCompleted:
                     return ConvertResourceScanCompleted(evt, recordingId);
 
+                case GameStateEventType.MilestoneKindAdded:
+                    return ConvertMilestoneKindAdded(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -1316,6 +1319,32 @@ namespace Parsek
                 KerbalName = evt.key,
                 KerbalRole = ExtractDetail(evt.detail, "trait"),
                 KerbalCareerEntries = entries
+            };
+        }
+
+        /// <summary>
+        /// MilestoneKindAdded -> MilestoneKindAchieved (todo REPLAY-MANNED-UPGRADE-LOST).
+        /// <c>evt.key</c> is the qualified milestone id, the <c>kind</c> detail field
+        /// "manned" or "unmanned". Returns null for an event naming no milestone or another
+        /// kind. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertMilestoneKindAdded(GameStateEvent evt, string recordingId)
+        {
+            string kind = ExtractDetail(evt.detail, "kind");
+            if (string.IsNullOrEmpty(evt.key)
+                || (kind != MilestoneNodeDetails.Manned && kind != MilestoneNodeDetails.Unmanned))
+            {
+                ParsekLog.Warn(Tag,
+                    $"MilestoneKindAdded event key='{evt.key ?? ""}' kind='{kind ?? ""}' is not a milestone kind - skipping");
+                return null;
+            }
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.MilestoneKindAchieved,
+                RecordingId = recordingId,
+                MilestoneId = evt.key,
+                MilestoneKind = kind
             };
         }
 

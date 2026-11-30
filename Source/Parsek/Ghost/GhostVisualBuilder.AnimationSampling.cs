@@ -122,6 +122,9 @@ namespace Parsek
                         }
 
                         // Sample semi-deployed state: semiDeployedAnimation@time=1 (streamer)
+                        Vector3[][] semiCurvePos = null, deployedCurvePos = null;
+                        Quaternion[][] semiCurveRot = null, deployedCurveRot = null;
+                        Vector3[][] semiCurveScale = null, deployedCurveScale = null;
                         if (!string.IsNullOrEmpty(semiAnim))
                         {
                             AnimationState semiState = anim[semiAnim];
@@ -130,9 +133,16 @@ namespace Parsek
                                 anim.Stop();
                                 semiState.enabled = true;
                                 semiState.speed = 0f;
-                                semiState.normalizedTime = 1f;
+                                semiState.normalizedTime = 0f;
                                 semiState.weight = 1f;
                                 anim.Play(semiAnim);
+                                // The clip along its length first (it ends at time 1, where the
+                                // end-pose reads below expect it), as stock plays it from the event.
+                                result.semiCurve = SampleCanopyStageCurve(anim, semiState,
+                                    GhostPlaybackLogic.CanopyStageSeconds(semiState.length, chute.semiDeploymentSpeed),
+                                    tempClone.transform, cloneCanopy, boneTransforms,
+                                    out semiCurvePos, out semiCurveRot, out semiCurveScale);
+                                semiState.normalizedTime = 1f;
                                 anim.Sample();
 
                                 if (cloneCanopy != null && cloneCanopy.localScale.magnitude > 0.01f)
@@ -159,9 +169,18 @@ namespace Parsek
                             {
                                 deployState.enabled = true;
                                 deployState.speed = 0f;
-                                deployState.normalizedTime = 1f;
+                                deployState.normalizedTime = 0f;
                                 deployState.weight = 1f;
                                 anim.Play(deployedAnimName);
+                                // Played after the semi clip, as stock does: what the full clip
+                                // does not animate keeps the semi clip's end, as on the real part.
+                                float deploySpeed = deployedAnimName == fullAnim
+                                    ? chute.deploymentSpeed : chute.semiDeploymentSpeed;
+                                result.deployedCurve = SampleCanopyStageCurve(anim, deployState,
+                                    GhostPlaybackLogic.CanopyStageSeconds(deployState.length, deploySpeed),
+                                    tempClone.transform, cloneCanopy, boneTransforms,
+                                    out deployedCurvePos, out deployedCurveRot, out deployedCurveScale);
+                                deployState.normalizedTime = 1f;
                                 anim.Sample();
 
                                 if (cloneCanopy != null)
@@ -186,6 +205,9 @@ namespace Parsek
                                 restPos, restRot, restScale,
                                 semiBonesSampled ? semiPos : null, semiRot, semiScale,
                                 deployedBonesSampled ? deployedPos : null, deployedRot, deployedScale);
+                            AttachCanopyBoneCurves(result.bones, bonePaths,
+                                semiBonesSampled && result.semiCurve != null, semiCurvePos, semiCurveRot, semiCurveScale,
+                                deployedBonesSampled && result.deployedCurve != null, deployedCurvePos, deployedCurveRot, deployedCurveScale);
                         }
                     }
                 }
@@ -202,10 +224,97 @@ namespace Parsek
                 result.dPos = Vector3.zero;
                 result.dRot = Quaternion.identity;
                 result.deployedInModelFrame = false;
+                // The clip never shows a canopy: its curve would grow nothing, so the event snaps.
+                result.deployedCurve = null;
             }
+            if (!result.semiDeployedSampled)
+                result.semiCurve = null;
 
             canopyCache[key] = result;
             return result;
+        }
+
+        /// <summary>
+        /// Samples one parachute stage's clip at <see cref="GhostPlaybackLogic.CanopyGrowthSegments"/> + 1
+        /// evenly spaced normalized times (0 to 1): the canopy root's local scale and its pose in
+        /// the sampled model's frame (as the end-pose reads), and every candidate bone's local pose
+        /// (index-parallel to <paramref name="bones"/>, null when there are none). The state is
+        /// left at the last sample. Null when there is no canopy to read.
+        /// </summary>
+        private static CanopyGrowthCurve SampleCanopyStageCurve(
+            Animation anim, AnimationState state, float durationSeconds,
+            Transform modelRoot, Transform cloneCanopy, List<Transform> bones,
+            out Vector3[][] bonePos, out Quaternion[][] boneRot, out Vector3[][] boneScale)
+        {
+            bonePos = null; boneRot = null; boneScale = null;
+            if (anim == null || state == null || cloneCanopy == null)
+                return null;
+            int n = GhostPlaybackLogic.CanopyGrowthSegments + 1;
+            var curve = new CanopyGrowthCurve
+            {
+                durationSeconds = durationSeconds,
+                scale = new Vector3[n],
+                pos = new Vector3[n],
+                rot = new Quaternion[n]
+            };
+            int boneCount = bones != null ? bones.Count : 0;
+            if (boneCount > 0)
+            {
+                bonePos = new Vector3[boneCount][];
+                boneRot = new Quaternion[boneCount][];
+                boneScale = new Vector3[boneCount][];
+                for (int b = 0; b < boneCount; b++)
+                {
+                    bonePos[b] = new Vector3[n];
+                    boneRot[b] = new Quaternion[n];
+                    boneScale[b] = new Vector3[n];
+                }
+            }
+            for (int k = 0; k < n; k++)
+            {
+                state.normalizedTime = (float)k / (n - 1);
+                anim.Sample();
+                curve.scale[k] = cloneCanopy.localScale;
+                curve.pos[k] = modelRoot.InverseTransformPoint(cloneCanopy.position);
+                curve.rot[k] = Quaternion.Inverse(modelRoot.rotation) * cloneCanopy.rotation;
+                for (int b = 0; b < boneCount; b++)
+                {
+                    Transform t = bones[b];
+                    bonePos[b][k] = t.localPosition;
+                    boneRot[b][k] = t.localRotation;
+                    boneScale[b][k] = t.localScale;
+                }
+            }
+            return curve;
+        }
+
+        /// <summary>
+        /// Hands each kept canopy bone its own column of the stage curves (matched by its
+        /// child-index path, the same array instance the selection copied).
+        /// </summary>
+        private static void AttachCanopyBoneCurves(
+            List<CanopyBoneSample> kept, List<int[]> paths,
+            bool semi, Vector3[][] semiPos, Quaternion[][] semiRot, Vector3[][] semiScale,
+            bool deployed, Vector3[][] deployedPos, Quaternion[][] deployedRot, Vector3[][] deployedScale)
+        {
+            if (kept == null || paths == null)
+                return;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                int index = paths.IndexOf(kept[i].childIndexPath);
+                if (index < 0)
+                    continue;
+                if (semi && semiPos != null && index < semiPos.Length)
+                    kept[i].semiCurve = new CanopyBoneCurve
+                    {
+                        pos = semiPos[index], rot = semiRot[index], scale = semiScale[index]
+                    };
+                if (deployed && deployedPos != null && index < deployedPos.Length)
+                    kept[i].deployedCurve = new CanopyBoneCurve
+                    {
+                        pos = deployedPos[index], rot = deployedRot[index], scale = deployedScale[index]
+                    };
+            }
         }
 
         /// <summary>
@@ -516,11 +625,15 @@ namespace Parsek
                     {
                         ParsekLog.Verbose("GhostVisual", $"  {label} '{partKey}': sampled {result.Count} animated transforms from '{animName}' " +
                             $"(stowed=time{(stowedIsTime0 ? "0" : "1")})");
+                        result = AttachDeployPoseTrack(anim, state, allTransforms, tempClone.transform, result,
+                            defaultStates, stowedIsTime0 ? 0f : 1f, scoredDeployedTime, label, partKey);
                     }
                 }
                 else
                 {
-                    // Simple 2-point sampling
+                    // Simple 2-point sampling. The pre-animation pose is kept for the clip-shape
+                    // pass, which adds transforms the clip moves only in between its ends.
+                    var defaultStates = SnapshotTransformStates(allTransforms, tempClone.transform);
                     state.enabled = true;
                     state.speed = 0f;
                     state.normalizedTime = stowedTime;
@@ -543,6 +656,8 @@ namespace Parsek
                     else
                     {
                         ParsekLog.Verbose("GhostVisual", $"  {label} '{partKey}': sampled {result.Count} animated transforms from '{animName}'");
+                        result = AttachDeployPoseTrack(anim, state, allTransforms, tempClone.transform, result,
+                            defaultStates, stowedTime, deployedTime, label, partKey);
                     }
                 }
             }

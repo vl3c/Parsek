@@ -211,7 +211,9 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(info.canopyBones != null && info.canopyBones.Count > 0,
                     "the rigged canopy must carry its animated bones");
 
-                GhostPlaybackLogic.ApplyPartEvents(-1, rec, t0 + 2.0, state);
+                // The canopy grows from its event over stock's clip time; read it once it has opened.
+                GhostPlaybackLogic.ApplyPartEvents(-1, rec,
+                    t0 + 1.0 + GhostPlaybackLogic.ParachuteSettleSeconds(info, 0.0) + 0.5, state);
 
                 Transform ghostCanopy = info.canopyTransform;
                 var onGhost = new Dictionary<string, Transform>();

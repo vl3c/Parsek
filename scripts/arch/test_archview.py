@@ -4333,11 +4333,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # FarWatchController on the cut side of the first cut and CameraDrone on the uncut
         # side of the first two (449 -> 415, 415 -> 392). ScienceHoldingsTracker (see the knot
         # sizes above) is reached only from the flight controller, so the first cut drops it
-        # and lands where it did (450 -> 415).
+        # and lands where it did (450 -> 415). The cold-load switch-segment relink
+        # (ParsekScenario calls SwitchSegmentBuilder, todo SWITCH-SEGMENT-CHAIN-PIECES-
+        # AMBIGUOUS) keeps SwitchSegmentBuilder on the uncut side of the first three cuts,
+        # each one higher (450 -> 416, 416 -> 393, 393 -> 375, 375 -> 358).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         self.assertEqual(first["sizeBefore"], 450)
-        self.assertEqual(first["sizeAfter"], 415)
+        self.assertEqual(first["sizeAfter"], 416)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4345,8 +4348,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 415)
-        self.assertEqual(second["sizeAfter"], 392)
+        self.assertEqual(second["sizeBefore"], 416)
+        self.assertEqual(second["sizeAfter"], 393)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4370,14 +4373,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Far watch step 2: the route stays third (392 -> 374, the two far-watch types on its
         # uncut side) and the recorder cut is fourth (374 -> 357).
         self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 392)
-        self.assertEqual(third["sizeAfter"], 374)
+        self.assertEqual(third["sizeBefore"], 393)
+        self.assertEqual(third["sizeAfter"], 375)
         self.assertEqual(
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "FlightRecorder")
-        self.assertEqual(fourth["sizeBefore"], 374)
-        self.assertEqual(fourth["sizeAfter"], 357)
+        self.assertEqual(fourth["sizeBefore"], 375)
+        self.assertEqual(fourth["sizeAfter"], 358)
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

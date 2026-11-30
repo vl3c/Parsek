@@ -29,6 +29,7 @@ namespace Parsek
         private FarWatchReturnCause postTeardownMessageCause;
         private FarWatchRefusal postTeardownMessageRefusal;
         private string postTeardownShipName;
+        private Vessel postTeardownShip;
 
         /// <summary>The watched ghost's body name from the last follow tick, or null (the overlay's "near" body).</summary>
         internal string WatchedGhostBodyName => followGhost && ghostWarpValid && ghostWarpBody != null ? ghostWarpBody.bodyName : null;
@@ -342,7 +343,14 @@ namespace Parsek
                 ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                     "near watch resumes after the hand-back id={0} rec=#{1}", postTeardownResumeId, idx));
                 if (idx >= 0 && !host.IsWatchingGhost)
+                {
                     host.EnterNearWatch(idx);
+                    ApplyHandbackCameraToResumedWatch(idx, postTeardownShip);
+                }
+            }
+            else
+            {
+                DropCameraCarry("no-near-watch-resume");
             }
             if (postTeardownSwitchTarget != null)
             {
@@ -367,6 +375,7 @@ namespace Parsek
                 }
             }
             postTeardownResumeId = null;
+            postTeardownShip = null;
             postTeardownSwitchTarget = null;
             postTeardownSwitchReplay = null;
             postTeardownMessageCause = FarWatchReturnCause.None;
@@ -389,7 +398,11 @@ namespace Parsek
             postTeardownMessageCause = forcedReturnCause;
             postTeardownMessageRefusal = forcedReturnRefusal;
             postTeardownShipName = shipName;
+            postTeardownShip = ship;
             postTeardownResumeId = resumeNearWatchRecordingId;
+            // The hand-back's camera carry serves only a near watch that resumes on a ghost.
+            if (resumeNearWatchRecordingId == null)
+                handbackCameraPending = false;
             postTeardownSwitchTarget = pendingSwitchTarget;
             postTeardownSwitchReplay = pendingSwitchReplay;
             forcedReturnCause = FarWatchReturnCause.None;

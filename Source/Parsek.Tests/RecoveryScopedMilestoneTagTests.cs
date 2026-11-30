@@ -211,6 +211,120 @@ namespace Parsek.Tests
         }
 
         // ============================================================
+        // A crew kind stock sets inside the recovery (REPLAY-MANNED-UPGRADE-LOST)
+        // ============================================================
+
+        private const string KindMilestone = "Mun/Science";
+
+        private static void RecoverWithKind(double ut)
+        {
+            RecoveryDispatchScope.Open(FleaIdentity(), FleaPid, "test");
+            try
+            {
+                // The recovered science's CrewSensitiveComplete(ProtoVessel) turns the crewed
+                // kind on for a node an uncrewed flight completed earlier.
+                GameStateRecorder.RegisterMilestoneKindChange(KindMilestone,
+                    mannedBefore: false, unmannedBefore: true, mannedAfter: true, unmannedAfter: true, ut: ut);
+            }
+            finally
+            {
+                RecoveryDispatchScope.Close("test");
+            }
+        }
+
+        [Fact]
+        public void RecoveryKind_CommittedOwner_TaggedRowUnderTheRecoveredRecording()
+        {
+            // Recovered from the Tracking Station: no live recorder, the lander's recording is
+            // committed. The kind is the recovered recording's, like the milestone beside it.
+            var committed = MakeFleaTree("kind-ts", 353.8, TerminalState.Recovered);
+            CommitInMemory(committed);
+            string rootId = committed.RootRecordingId;
+
+            RecoverWithKind(353.94);
+
+            GameStateEvent evt = Find(GameStateEventType.MilestoneKindAdded, KindMilestone);
+            Assert.Equal(rootId, evt.recordingId);
+            GameAction row = Ledger.Actions.Single(a => a.Type == GameActionType.MilestoneKindAchieved);
+            Assert.Equal(rootId, row.RecordingId);
+            Assert.Equal("manned", row.MilestoneKind);
+            Assert.Contains(logLines, l => l.Contains("Recovery-scoped milestone '" + KindMilestone + "' written to the ledger")
+                && l.Contains("recordingId=" + rootId));
+        }
+
+        [Fact]
+        public void RecoveryKind_PendingOwner_TaggedThenBookedOnceAtCommit()
+        {
+            var pending = MakeFleaTree("kind-pending", 353.8, TerminalState.Recovered);
+            PendingTreeSlot.StashPendingTree(pending, PendingTreeState.Finalized);
+            string rootId = pending.RootRecordingId;
+
+            RecoverWithKind(353.94);
+
+            Assert.Equal(rootId, Find(GameStateEventType.MilestoneKindAdded, KindMilestone).recordingId);
+            Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.MilestoneKindAchieved);
+
+            bool science = false;
+            LedgerOrchestrator.OnRecordingCommitted(rootId, 100.0, 353.8, null, ref science);
+            GameAction row = Ledger.Actions.Single(a => a.Type == GameActionType.MilestoneKindAchieved);
+            Assert.Equal(rootId, row.RecordingId);
+        }
+
+        [Fact]
+        public void RecoveryKind_SupersedeOfTheRecoveredRecording_RetiresTheRow()
+        {
+            var committed = MakeFleaTree("kind-supersede", 353.8, TerminalState.Recovered);
+            CommitInMemory(committed);
+
+            RecoverWithKind(353.94);
+
+            GameAction row = Ledger.Actions.Single(a => a.Type == GameActionType.MilestoneKindAchieved);
+            // A Re-Fly supersede tombstones the superseded recording's eligible tagged rows;
+            // an untagged row (the leak this tag closes) would survive it.
+            Assert.True(TombstoneEligibility.IsSupersedeTombstoneEligible(row));
+            var untagged = new GameAction
+            {
+                Type = GameActionType.MilestoneKindAchieved, UT = row.UT,
+                MilestoneId = row.MilestoneId, MilestoneKind = row.MilestoneKind,
+            };
+            Assert.False(TombstoneEligibility.IsSupersedeTombstoneEligible(untagged));
+        }
+
+        [Fact]
+        public void RecoveryKind_F9ToTheQuicksave_DropsTheRowAndTheWalkAddsNoKind()
+        {
+            // F5 at the KSC, recover the lander from the Tracking Station, F9: the quickload is
+            // a Cold load whose ledger is the quicksave's own.
+            var committed = MakeFleaTree("kind-f9", 353.8, TerminalState.Recovered);
+            CommitInMemory(committed);
+            ConfigNode quicksaveLedger = Ledger.BuildSaveNode();
+
+            RecoverWithKind(353.94);
+            Assert.Single(Ledger.Actions, a => a.Type == GameActionType.MilestoneKindAchieved);
+
+            Assert.True(Ledger.LoadFromNode(quicksaveLedger));
+
+            Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.MilestoneKindAchieved);
+            var module = new MilestonesModule();
+            module.SetPreLedgerProgressSeed(PreLedgerProgressSeed.CreateCaptured(null, null));
+            module.Reset();
+            foreach (GameAction a in Ledger.Actions)
+                module.ProcessAction(a);
+            Assert.False(module.GetWalkKinds(KindMilestone).Known);
+        }
+
+        [Fact]
+        public void KindOutsideRecoveryScope_AtKsc_StaysAnUntaggedRow()
+        {
+            CommitInMemory(MakeFleaTree("kind-noscope", 353.8, TerminalState.Recovered));
+
+            GameStateRecorder.RegisterMilestoneKindChange(KindMilestone, false, true, true, true, 353.94);
+
+            Assert.True(string.IsNullOrEmpty(Find(GameStateEventType.MilestoneKindAdded, KindMilestone).recordingId));
+            Assert.Null(Ledger.Actions.Single(a => a.Type == GameActionType.MilestoneKindAchieved).RecordingId);
+        }
+
+        // ============================================================
         // Mirror directions that must not change
         // ============================================================
 
@@ -403,6 +517,7 @@ namespace Parsek.Tests
         public void IsProgressEvent_Table()
         {
             Assert.True(RecoveryDispatchScope.IsProgressEvent(GameStateEventType.MilestoneAchieved, "any"));
+            Assert.True(RecoveryDispatchScope.IsProgressEvent(GameStateEventType.MilestoneKindAdded, "Mun/Science"));
             Assert.True(RecoveryDispatchScope.IsProgressEvent(GameStateEventType.FundsChanged, "Progression"));
             Assert.True(RecoveryDispatchScope.IsProgressEvent(GameStateEventType.ReputationChanged, "Progression"));
             Assert.True(RecoveryDispatchScope.IsProgressEvent(GameStateEventType.ScienceChanged, "Progression"));

@@ -153,7 +153,7 @@ namespace Parsek.Tests
                 FarWatchDecisions.StartRefusalHover("active-is-eva", FarWatchRefusal.None, null));
             Assert.Null(g.TakeSnapBackMessage("other"));
             string msg = g.TakeSnapBackMessage("rec");
-            Assert.Equal("Watch ended at 300 km: " + FarWatchDecisions.EvaHoverText, msg);
+            Assert.Equal("Watch ended at 200 km: " + FarWatchDecisions.EvaHoverText, msg);
             Assert.DoesNotContain(FarWatchShipSafety.SafetyHoverText, msg);
             Assert.Null(g.TakeSnapBackMessage("rec"));
             Assert.True(g.ShouldAttempt("rec", 1.01));

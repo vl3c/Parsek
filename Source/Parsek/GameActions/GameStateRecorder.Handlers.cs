@@ -1101,6 +1101,21 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// True for a kerbal of stock's random pool, which is not the player's crew: an
+        /// Unowned kerbal (stock makes one for every tourism and rescue contract OFFER and flips
+        /// it Available -> Assigned, and regenerates the offers whenever time jumps) or an
+        /// Applicant. No consumer reads a CrewStatusChanged event for one: the converter drops
+        /// the type, milestones and the timeline filter it, and a pool kerbal that becomes real
+        /// is recorded by its own transition (KerbalRescued for Unowned -> Crew, CrewHired for a
+        /// hire); an accepted tourist is type Tourist from the accept on. Pure.
+        /// </summary>
+        internal static bool IsStockRandomPoolKerbal(ProtoCrewMember.KerbalType kerbalType)
+        {
+            return kerbalType == ProtoCrewMember.KerbalType.Unowned
+                || kerbalType == ProtoCrewMember.KerbalType.Applicant;
+        }
+
         private void OnKerbalStatusChange(ProtoCrewMember crew,
             ProtoCrewMember.RosterStatus oldStatus, ProtoCrewMember.RosterStatus newStatus)
         {
@@ -1110,24 +1125,46 @@ namespace Parsek
                 return;
             }
 
+            RecordCrewStatusChange(crew.name, crew.type, oldStatus, newStatus, Planetarium.GetUniversalTime);
+        }
+
+        /// <summary>
+        /// The <c>onKerbalStatusChange</c> decision and capture for one kerbal, with the
+        /// clock passed in so a test drives it without KSP. Returns true when an event was
+        /// stored.
+        /// </summary>
+        internal bool RecordCrewStatusChange(string crewName, ProtoCrewMember.KerbalType kerbalType,
+            ProtoCrewMember.RosterStatus oldStatus, ProtoCrewMember.RosterStatus newStatus,
+            Func<double> utNow)
+        {
+            if (IsStockRandomPoolKerbal(kerbalType))
+            {
+                // One shared key: a cycle's batch of offer kerbals folds into one line with a
+                // suppressed count, and no per-kerbal key is ever kept.
+                ParsekLog.VerboseRateLimited("GameStateRecorder", "skip-stock-pool-crew-status",
+                    $"Skipped CrewStatusChanged for stock-pool kerbal '{crewName}' (type={kerbalType}): " +
+                    $"{oldStatus} -> {newStatus}, no consumer reads a contract-offer or applicant kerbal's status", 5.0);
+                return false;
+            }
+
             bool isIdentity = !IsRealStatusChange(oldStatus, newStatus);
-            if (ShouldSuppressCrewStatusChange(crew.name, SuppressCrewEvents, isIdentity))
+            if (ShouldSuppressCrewStatusChange(crewName, SuppressCrewEvents, isIdentity))
             {
                 if (SuppressCrewEvents)
                     ParsekLog.VerboseRateLimited("GameStateRecorder", "suppress-crew-status",
                         "Suppressed CrewStatusChanged event while Parsek mutates crew state", 5.0);
                 else if (isIdentity)
                     ParsekLog.Verbose("GameStateRecorder",
-                        $"Filtered identity crew status transition for '{crew.name}': {oldStatus} -> {newStatus}");
+                        $"Filtered identity crew status transition for '{crewName}': {oldStatus} -> {newStatus}");
                 else
                     ParsekLog.VerboseRateLimited("GameStateRecorder", "suppress-managed-crew",
-                        $"Suppressed CrewStatusChanged for managed kerbal '{crew.name}': {oldStatus} -> {newStatus}", 5.0);
-                return;
+                        $"Suppressed CrewStatusChanged for managed kerbal '{crewName}': {oldStatus} -> {newStatus}", 5.0);
+                return false;
             }
 
-            var name = crew.name ?? "";
+            var name = crewName ?? "";
 
-            double ut = Planetarium.GetUniversalTime();
+            double ut = utNow();
 
             // Debounce: if we have a pending event for this crew within 0.1s game time
             // and this event reverses the previous one, cancel both.
@@ -1139,7 +1176,7 @@ namespace Parsek
                     GameStateStore.RemoveEvent(prev.gameEvent);
                     pendingCrewEvents.Remove(name);
                     ParsekLog.Verbose("GameStateRecorder", $"Debounced crew status bounce for '{name}'");
-                    return;
+                    return false;
                 }
             }
 
@@ -1153,6 +1190,7 @@ namespace Parsek
             Emit(ref evt, "KerbalStatusChange");
             pendingCrewEvents[name] = new PendingCrewEvent { gameEvent = evt, from = oldStatus, to = newStatus };
             ParsekLog.Info("GameStateRecorder", $"Game state: CrewStatusChanged '{name}' {oldStatus} → {newStatus}");
+            return true;
         }
 
         private void OnKerbalTypeChange(ProtoCrewMember pcm, ProtoCrewMember.KerbalType fromType, ProtoCrewMember.KerbalType toType)
@@ -1214,6 +1252,94 @@ namespace Parsek
             // is the only call site that touches Unity statics; tests call
             // RegisterPendingMilestoneEvent directly with a literal UT.
             RegisterPendingMilestoneEvent(milestoneId, Planetarium.GetUniversalTime());
+        }
+
+        /// <summary>
+        /// The completion kinds stock's <c>CrewSensitiveComplete</c> just set on a node
+        /// (todo REPLAY-MANNED-UPGRADE-LOST): every crew-sensitive node calls it on each
+        /// achievement (decompiled KSP 1.12.5), and on a node already complete it is the only
+        /// trace of a crewed (or uncrewed) repeat, which fires no <c>OnProgressComplete</c>.
+        /// Called by <see cref="Patches.MilestoneKindCapturePatch"/>'s postfix with the flags
+        /// from before the call. Each kind it turned on becomes a
+        /// <see cref="GameStateEventType.MilestoneKindAdded"/> event, staged like every flight
+        /// event (tagged to the live recording, a ledger row only when its tree commits).
+        /// </summary>
+        internal static void OnMilestoneKindsChanged(ProgressNode node, bool mannedBefore, bool unmannedBefore,
+            double ut)
+        {
+            if (node == null)
+                return;
+            bool mannedAfter = node.IsCompleteManned;
+            bool unmannedAfter = node.IsCompleteUnmanned;
+            if ((mannedAfter && !mannedBefore) || (unmannedAfter && !unmannedBefore))
+            {
+                string milestoneId = QualifyMilestoneId(node);
+                if (FarWatchAwardScope.ShouldRefuseAward(node, "MilestoneKind", milestoneId))
+                    return;
+                RegisterMilestoneKindChange(milestoneId, mannedBefore, unmannedBefore,
+                    mannedAfter, unmannedAfter, ut);
+            }
+        }
+
+        /// <summary>
+        /// Pure: the <see cref="GameStateEventType.MilestoneKindAdded"/> event of one kind.
+        /// </summary>
+        internal static GameStateEvent BuildMilestoneKindEvent(double ut, string milestoneId, string kind)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.MilestoneKindAdded,
+                key = milestoneId ?? "",
+                detail = "kind=" + (kind ?? "")
+            };
+        }
+
+        /// <summary>
+        /// Emits one <see cref="GameStateEventType.MilestoneKindAdded"/> event per kind turned
+        /// on, tagged to the live recording, and forwards an ownerless one straight to the
+        /// ledger (a KSC achievement). Refused during action replay (the patcher writes the
+        /// flags itself and never through stock) and for an unnamed node. Returns how many
+        /// events it emitted. Internal static for testability.
+        /// </summary>
+        internal static int RegisterMilestoneKindChange(string milestoneId,
+            bool mannedBefore, bool unmannedBefore, bool mannedAfter, bool unmannedAfter, double ut)
+        {
+            if (IsReplayingActions)
+            {
+                ParsekLog.Verbose("GameStateRecorder",
+                    $"MilestoneKindAdded '{milestoneId ?? ""}' suppressed during action replay");
+                return 0;
+            }
+            if (string.IsNullOrEmpty(milestoneId))
+            {
+                ParsekLog.Verbose("GameStateRecorder", "MilestoneKindAdded: empty node Id - skipped");
+                return 0;
+            }
+            int emitted = 0;
+            if (mannedAfter && !mannedBefore)
+                emitted += EmitMilestoneKind(milestoneId, MilestoneNodeDetails.Manned, ut);
+            if (unmannedAfter && !unmannedBefore)
+                emitted += EmitMilestoneKind(milestoneId, MilestoneNodeDetails.Unmanned, ut);
+            return emitted;
+        }
+
+        private static int EmitMilestoneKind(string milestoneId, string kind, double ut)
+        {
+            var evt = BuildMilestoneKindEvent(ut, milestoneId, kind);
+            // Inside a vessel recovery with no live recorder the open recovery scope tags it to
+            // the recovered recording, like the MilestoneAchieved beside it: a committed owner
+            // is written at once under that tag (a supersede of it retires the row), a pending
+            // owner's commit books it.
+            Emit(ref evt, "MilestoneKindAdded", out RecoveryEventOwner recoveryOwner);
+            ParsekLog.Info("GameStateRecorder",
+                $"Game state: MilestoneKindAdded '{milestoneId}' kind={kind} " +
+                $"ut={ut.ToString("R", CultureInfo.InvariantCulture)} recordingId='{evt.recordingId ?? ""}'");
+            if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
+                LedgerOrchestrator.OnKscSpending(evt);
+            else
+                WriteRecoveryOwnedMilestoneIfAny(evt, recoveryOwner);
+            return 1;
         }
 
         /// <summary>

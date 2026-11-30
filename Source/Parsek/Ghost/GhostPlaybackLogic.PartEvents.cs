@@ -46,6 +46,9 @@ namespace Parsek
             // An end-marked deploy event reads its floor (the part's previous event) from the
             // trajectory's schedule while the walk consumes it.
             PrepareEndMarkedDeploySchedule(state, rec);
+            // A chute stage recorded after the trajectory's start grows from its event; a start
+            // seed shows the open canopy at once.
+            state.parachuteGrowthFloorUT = ResolveParachuteGrowthFloorUT(rec);
 
             while (evtIdx < rec.PartEvents.Count && rec.PartEvents[evtIdx].ut <= currentUT)
             {
@@ -210,14 +213,14 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteSemiDeployedEvent(state, evt.partPersistentId));
+                        ApplyParachuteSemiDeployedEvent(state, evt.partPersistentId, evt.ut));
                     break;
                 case PartEventType.ParachuteDeployed:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteDeployedEvent(state, ghost, evt.partPersistentId));
+                        ApplyParachuteDeployedEvent(state, ghost, evt.partPersistentId, evt.ut));
                     break;
                 case PartEventType.EngineIgnited:
                     // Producers never emit a zero-throttle ignition (#165,
@@ -1036,10 +1039,15 @@ namespace Parsek
         /// ApplyPartEvents switch so the M1 snapshot baseline can reach the same code —
         /// a pack whose snapshot says SEMIDEPLOYED must render half-open at spawn, not
         /// stowed. No-ops unless the build sampled a semi-deployed pose for this pack.
-        /// </summary>
+        /// <remarks>
+        /// Stock plays the semi clip from the event at <c>semiDeploymentSpeed</c>, so a recorded
+        /// event (<paramref name="eventUT"/>) arms the growth the per-frame canopy pass plays out;
+        /// a snapshot baseline or a start seed (NaN, or at the trajectory's start) shows the end.
+        /// </remarks>
         private static GhostPartEventOutcome ApplyParachuteSemiDeployedEvent(
             GhostPlaybackState state,
-            uint partPersistentId)
+            uint partPersistentId,
+            double eventUT = double.NaN)
         {
             if (state?.parachuteInfos == null) return GhostPartEventOutcome.NoFamilyState;
 
@@ -1055,10 +1063,10 @@ namespace Parsek
             if (!semiInfo.semiDeployedSampled)
                 return GhostPartEventOutcome.PoseNotSampled;
 
-            semiInfo.canopyTransform.localScale = semiInfo.semiDeployedCanopyScale;
-            semiInfo.canopyTransform.localPosition = semiInfo.semiDeployedCanopyPos;
-            semiInfo.canopyTransform.localRotation = semiInfo.semiDeployedCanopyRot;
-            ApplyCanopyBonePoses(semiInfo, CanopyPoseStage.SemiDeployed);
+            if (TryBeginCanopyGrowth(state, semiInfo, CanopyPoseStage.SemiDeployed, eventUT))
+                AdvanceCanopyGrowth(semiInfo, eventUT);
+            else
+                WriteCanopyStageEndPose(semiInfo, CanopyPoseStage.SemiDeployed);
             BeginCanopyAim(state, semiInfo, CanopyPoseStage.SemiDeployed);
             if (semiInfo.capTransform != null)
                 semiInfo.capTransform.gameObject.SetActive(false);
@@ -1113,6 +1121,7 @@ namespace Parsek
                 {
                     bool touched = false;
                     StopCanopyAim(cutInfo);
+                    StopCanopyGrowth(cutInfo);
                     if (cutInfo.canopyTransform != null)
                     {
                         cutInfo.canopyTransform.localScale = Vector3.zero;
@@ -1164,6 +1173,7 @@ namespace Parsek
                 {
                     bool touched = false;
                     StopCanopyAim(repackInfo);
+                    StopCanopyGrowth(repackInfo);
                     if (repackInfo.canopyTransform != null)
                     {
                         repackInfo.canopyTransform.localScale = repackInfo.stowedCanopyScale;
@@ -1207,6 +1217,7 @@ namespace Parsek
                 if (state.parachuteInfos.TryGetValue(partPersistentId, out destroyedInfo))
                 {
                     StopCanopyAim(destroyedInfo);
+                    StopCanopyGrowth(destroyedInfo);
                     if (destroyedInfo.canopyTransform != null)
                         destroyedInfo.canopyTransform.localScale = Vector3.zero;
                 }
@@ -1879,7 +1890,8 @@ namespace Parsek
         /// non-applied outcome is "neither the real canopy nor the fake one resolved".
         /// </summary>
         private static GhostPartEventOutcome ApplyParachuteDeployedEvent(
-            GhostPlaybackState state, GameObject ghost, uint partPersistentId)
+            GhostPlaybackState state, GameObject ghost, uint partPersistentId,
+            double eventUT = double.NaN)
         {
             bool usedRealCanopy = false;
 
@@ -1888,10 +1900,12 @@ namespace Parsek
                 ParachuteGhostInfo info;
                 if (state.parachuteInfos.TryGetValue(partPersistentId, out info) && info.canopyTransform != null)
                 {
-                    info.canopyTransform.localScale = info.deployedCanopyScale;
-                    info.canopyTransform.localPosition = info.deployedCanopyPos;
-                    info.canopyTransform.localRotation = info.deployedCanopyRot;
-                    ApplyCanopyBonePoses(info, CanopyPoseStage.Deployed);
+                    // Stock plays the full clip from the event at deploymentSpeed (see the semi
+                    // applier); a baseline or a start seed shows the open canopy.
+                    if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.Deployed, eventUT))
+                        AdvanceCanopyGrowth(info, eventUT);
+                    else
+                        WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
                     BeginCanopyAim(state, info, CanopyPoseStage.Deployed);
                     if (info.capTransform != null)
                         info.capTransform.gameObject.SetActive(false);

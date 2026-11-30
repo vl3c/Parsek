@@ -1439,6 +1439,8 @@ namespace Parsek
             PlaybackHost.LogReFlySettleActiveVesselPoseIfArmed("late-update", Time.frameCount);
 
             watchMode.UpdateWatchCamera();
+            // After the watch camera is driven: the far watch's camera carry check (7.7).
+            farWatch?.SampleCameraCarry();
         }
 
         private void OnCameraPreCull(Camera camera)
@@ -2027,6 +2029,14 @@ namespace Parsek
             if (farWatch != null)
                 farWatch.NotifyMissionCopyNotDrawn(rootIndex);
         }
+
+        /// <summary>The watch camera mode (Free / HorizonLocked), for the far watch's camera carry (7.7).</summary>
+        internal WatchCameraMode WatchCameraModeForFarWatch => watchMode.CurrentWatchCameraModeForFarWatch;
+        internal string WatchCameraModeNameForFarWatch => watchMode.IsWatchingGhost ? watchMode.CurrentWatchCameraModeForFarWatch.ToString() : "none";
+        internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
+        internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
+        internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
+            => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
 
         internal bool TryGetWatchSavedCameraForFarWatch(
             out Vessel vessel, out float distance, out float pitchDegrees, out float headingDegrees)
@@ -2820,7 +2830,7 @@ namespace Parsek
         internal bool IsGhostWithinVisualRange(int index) => watchMode.IsGhostWithinVisualRange(index);
 
         /// <summary>
-        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 300 km watch
+        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 200 km watch
         /// range, or past it where a far watch can start. While a far watch runs it is the W
         /// decision alone (the active vessel is the drone, so today's range reads the wrong
         /// vessel). <paramref name="farRefusal"/> is the hover reason when the far watch refuses.
@@ -2944,7 +2954,7 @@ namespace Parsek
             return ((Vector3d)ghost.position - ship.GetWorldPos3D()).magnitude;
         }
 
-        /// <summary>Watch entry with the 300 km entry guard skipped (the drone is moved to the ghost).</summary>
+        /// <summary>Watch entry with the 200 km entry guard skipped (the drone is moved to the ghost).</summary>
         internal void EnterWatchModeForFarWatch(int index) => watchMode.EnterWatchModeForFarWatch(index);
 
         /// <summary>

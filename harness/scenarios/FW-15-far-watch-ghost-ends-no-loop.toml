@@ -36,7 +36,7 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 # (the fixture's missions carry `loopPlayback = False`): the save's own clock (UT 700) inside
 # the Kerbal X tree's first playback. The pod tip
 # 8da7c2c2a6d84505b4bc121fdb9f528f (UT [191.04, 2348.55], Destroyed) is on its coast at UT
-# 700, past 300 km from the Jumping Flea on the pad (computed from its points), so
+# 700, past 200 km from the Jumping Flea on the pad (computed from its points), so
 # `FarWatch op=start rec=8da7c2c2...` is a direct far start on the ship's body. It enters
 # the atmosphere at UT 2186.6 and hits the ground at 2348.55, about 1,400 km from the pad.
 #
@@ -84,7 +84,7 @@ id = "FW-15-far-watch-ghost-ends-no-loop"
 #   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2125`, 184 s).
 # =====================================================================================
 tier = "operator"
-description = "Far watch on a plain (not looped) playback on refly-a-recorded-replay-scope (refly-a-recorded plus the replay-scope latch on the pod tip; the first flight on refly-a-recorded was INVALID ghost-not-resolvable): a direct far start by recording id on the Kerbal X pod tip coasting past 300 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Flight 2026-11-28_2030 red (the follow clamped past the end and the drone jumped 1,638 km; fixed, the drone now holds there). LIVE-PROVEN 2026-11-28 (2026-11-28_2125)."
+description = "Far watch on a plain (not looped) playback on refly-a-recorded-replay-scope (refly-a-recorded plus the replay-scope latch on the pod tip; the first flight on refly-a-recorded was INVALID ghost-not-resolvable): a direct far start by recording id on the Kerbal X pod tip coasting past 200 km from the Jumping Flea, followed to its end 1,400 km away; the watch-end hold expires and the watch exit ends the far watch with reason WatchExit and a clean hand-back. Flight 2026-11-28_2030 red (the follow clamped past the end and the drone jumped 1,638 km; fixed, the drone now holds there). LIVE-PROVEN 2026-11-28 (2026-11-28_2125)."
 instanceProfile = "stock-minimal"
 tags = ["FW-15", "far-watch", "watch-mode", "warp", "kerbin", "flown"]
 
