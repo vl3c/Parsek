@@ -113,7 +113,7 @@ required = [
   # The LAST settled lifecycle summary of each visit (the create pass can briefly draw an
   # ended leg whose real vessel spawns in the same tick, then retire it); the reference
   # count is captured and matched by back-reference.
-  "MISSIONMARK label=rff6-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff6-in-ts-ref [\\s\\S]*MISSIONMARK label=rff6-before-ts-cycle1 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff6-in-ts-cycle1 ",
+  "MISSIONMARK label=rff6-before-ts-ref ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=([0-9]+) (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff6-in-ts-ref [\\s\\S]*MISSIONMARK label=rff6-before-ts-cycle1 ut=(?:(?!MISSIONMARK)[\\s\\S])*lifecycle-summary: scope=tracking-station vesselsTracked=\\1 (?:(?!lifecycle-summary: scope=tracking-station)(?!MISSIONMARK)[\\s\\S])*MISSIONMARK label=rff6-in-ts-cycle1 ",
   # The past-end ownership rule (#2903) is what kept the ended legs out after the cycle.
   "MISSIONMARK label=rff6-before-ts-cycle1 ut=(?:(?!CreateGhostVesselsFromCommittedRecordings: created=)[\\s\\S])*?CreateGhostVesselsFromCommittedRecordings: created=[0-9]+ from [^\\n]*(?:chainContinued=[1-9]|spawnSuperseded=[1-9])",
   # Both visits are the in-session load V's click made, not a save-file load.
