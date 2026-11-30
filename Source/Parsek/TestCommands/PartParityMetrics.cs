@@ -302,6 +302,56 @@ namespace Parsek.TestCommands
             return best;
         }
 
+        /// <summary>
+        /// Size of the largest 4-connected component of <paramref name="mask"/> that is more
+        /// than 2 px thick somewhere: it holds a pixel whose whole 8-neighbourhood is in the mask
+        /// (it survives one 3 x 3 erosion). A thinner component is a line along a model edge,
+        /// where the real side's own two renders disagree (the matte's inverted pixels) and a
+        /// coverage tie flips run to run (todo PARTPARITY-EDGE-LINE-COLOUR): it is left out of
+        /// the colour blob, whatever its length. A component that qualifies counts whole.
+        /// </summary>
+        internal static int LargestThickBlob(bool[] mask, int width, int height)
+        {
+            if (mask == null) throw new ArgumentNullException(nameof(mask));
+            if (mask.Length != width * height) throw new ArgumentException("mask size mismatch");
+            var seen = new bool[mask.Length];
+            var stack = new int[mask.Length];
+            int best = 0;
+            for (int start = 0; start < mask.Length; start++)
+            {
+                if (!mask[start] || seen[start]) continue;
+                int size = 0, top = 0;
+                bool thick = false;
+                stack[top++] = start;
+                seen[start] = true;
+                while (top > 0)
+                {
+                    int p = stack[--top];
+                    size++;
+                    if (!thick && IsErosionSurvivor(mask, width, height, p)) thick = true;
+                    int x = p % width;
+                    if (x > 0) Push(mask, seen, stack, ref top, p - 1);
+                    if (x < width - 1) Push(mask, seen, stack, ref top, p + 1);
+                    if (p >= width) Push(mask, seen, stack, ref top, p - width);
+                    if (p + width < mask.Length) Push(mask, seen, stack, ref top, p + width);
+                }
+                if (thick && size > best) best = size;
+            }
+            return best;
+        }
+
+        /// <summary>Pixel <paramref name="p"/> and all 8 neighbours are set; a neighbour outside
+        /// the image counts as unset.</summary>
+        internal static bool IsErosionSurvivor(bool[] mask, int width, int height, int p)
+        {
+            int x = p % width, y = p / width;
+            if (x <= 0 || y <= 0 || x >= width - 1 || y >= height - 1) return false;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (!mask[p + dy * width + dx]) return false;
+            return true;
+        }
+
         private static void Push(bool[] mask, bool[] seen, int[] stack, ref int top, int q)
         {
             if (!mask[q] || seen[q]) return;
@@ -405,7 +455,7 @@ namespace Parsek.TestCommands
                     m.ColorOverPx++;
                 }
             }
-            m.ColorBlobPx = LargestBlob(over, width, height);
+            m.ColorBlobPx = LargestThickBlob(over, width, height);
             m.ColorP99 = NearestRankPercentile(values, 0.99);
 
             double blockMax = 0.0;

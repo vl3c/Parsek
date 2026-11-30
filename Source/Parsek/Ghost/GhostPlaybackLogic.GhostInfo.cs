@@ -471,6 +471,7 @@ namespace Parsek
             if (info == null) return;
 
             info.currentValue = info.spawnValue;
+            info.hasSegment = false;
             if (info.visualMode == RoboticVisualMode.RotorRpm)
             {
                 info.active = false;

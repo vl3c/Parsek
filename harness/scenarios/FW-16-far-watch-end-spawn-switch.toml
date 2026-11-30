@@ -82,6 +82,21 @@ id = "FW-16-far-watch-end-spawn-switch"
 # recording at both hand-overs. Batch 5 flight `2026-11-28_2128` (DLL 467458f63) PASS,
 # logValidate PASS with recStopSuppressed=true.
 #
+# ACT 2 (2026-11-30, branch `far-watch-mun-fixes`, todo FAR-WATCH-PAST-END-DRONE-FALLS), flown
+# FIRST: the same far watch crosses the end at 10x instead of 1x; the original 1x act then
+# reloads `fw16-start` (saved before either act, the probe not yet spawned). At warp the policy defers the spawn and holds
+# the ghost (`Ghost held during warp-deferred spawn`); the far watch holds past the end. On
+# V's Steam Mun watch (2026-11-30) that hold left the drone on the orbit of a velocity fitted
+# from a still target (the positioner's after-end clamp), the packed drone fell from rest into
+# the Mun with the held ghost riding it, and at the warp end the spawned vessel was out of load
+# range (`not made reason=never-loaded`): the watch handed back to the pad ship. Now the drone
+# goes onto the end orbit when the hold starts (`drone placed on the end orbit context=past-end`),
+# the held ghost rides that orbit (`Held ghost placed on its end orbit`), the hold's summary
+# reads the drone's lowest altitude (`past-end hold ended reason=end-spawn ... droneMinAltM=`, the
+# probe's orbit is about 540 km up, gated at 400-699 km) and the switch to the spawned vessel is
+# made (`ForceSetActiveVessel target=spawned loaded=True ... result=True`). Act 1's 1x end
+# places the drone too (context past-end or end-spawn, whichever tick comes first).
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-15's prefix on a sibling derived host; the end spawn needs its own host.
 #   2 no idle waits: explicit-UT WarpToUT legs.
@@ -110,12 +125,38 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "ExitMapView", expect = "OK" },
+  # The 1x act reloads this save: the probe not yet spawned, no recording running.
+  { cmd = "SaveGame", args = { name = "fw16-start" }, expect = "OK", budget = 120 },
+  # ---- the 10x act (header, ACT 2), first: it records nothing, so the reload below finds
+  # no pending tree (a recording left in the background opens a merge dialog at the reload,
+  # flight 2026-11-30_1648) ----
   # The ship unpacks before the start (FW-10's header says why).
+  { cmd = "WarpToUT", args = { ut = "710", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw16-warp-start" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", rec = "rec_d4b696b61b544c1e8013073c611c8477", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1040" }, expect = "OK", budget = 300 },
+  # Across the end (1060.71) at 10x: the warp-deferred spawn and the held ghost; the warp
+  # ends at 1160, the deferred spawn runs and the far watch switches to it.
+  { cmd = "WarpToUT", args = { ut = "1160", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1180", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw16-warp-done" }, expect = "OK" },
+  # The switch to the spawned probe starts a recording of it (flight 2026-11-30_1656: the
+  # reload refused `recording-active`): stop and drop it, so no merge dialog opens either.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # ---- the 1x act (the lane's original shape) ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fw16-start" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "710", maxRate = "1" }, expect = "OK", budget = 120 },
   # A fresh recording of the Flea, so the switch's ship line reads tracked=background.
   { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "fw16-1x-start" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", rec = "rec_d4b696b61b544c1e8013073c611c8477", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The coast under the ghost's limit, to 20 s before the end (UT 1060.71).
@@ -123,6 +164,7 @@ steps = [
   # Across the end at 1x: the end spawn and the switch.
   { cmd = "WarpToUT", args = { ut = "1080", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw16-act1-done" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -145,12 +187,23 @@ required = [
   "(?s)\\[FarWatch\\] ship recording at the hand-over out recId=(\\S+) tracked=background .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\1 tracked=background ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "farwatch status state=Idle ",
+  # Act 1 (1x): the drone goes onto the end orbit at the hold.
+  "(?s)MISSIONMARK label=fw16-1x-start .*?\\[CameraDrone\\] drone placed on the end orbit context=(?:past-end|end-spawn) rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 source=\\S+ body=Kerbin altM=[4-6][0-9]{5} .*?MISSIONMARK label=fw16-act1-done ",
+  # Act 2 (10x): the drone on the end orbit, the held ghost on it, no fall, and the switch.
+  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[CameraDrone\\] drone placed on the end orbit context=past-end rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 source=\\S+ body=Kerbin altM=[4-6][0-9]{5} .*?MISSIONMARK label=fw16-warp-done ",
+  "(?s)MISSIONMARK label=fw16-warp-start .*?Ghost held during warp-deferred spawn: #[0-9]+ \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477 .*?Held ghost placed on its end orbit: #[0-9]+ \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477 .*?MISSIONMARK label=fw16-warp-done ",
+  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[FarWatch\\] past-end hold ended reason=end-spawn rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 hold=Inertial ticks=[1-9][0-9]* droneMinAltM=[4-6][0-9]{5} .*?MISSIONMARK label=fw16-warp-done ",
+  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[FarWatch\\] end spawn: switching from the drone to the spawned vessel pid=[0-9]+ .*?\\[FarWatch\\] ForceSetActiveVessel target=spawned loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=EndSpawnSwitch .*?MISSIONMARK label=fw16-warp-done ",
 ]
 forbidden = [
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
   "rails=restore-refused",
   "rails warp mode restore threw",
   "end spawn pending: drone hold=BodyFixed",
+  "not made reason=never-loaded",
+  "drone keeps its last follow orbit",
+  "Held ghost could not be placed on its end orbit",
+  "end orbit state failed",
   "end-spawn switch not armed",
   "end-spawn switch dropped",
   "; handing back to the ship",

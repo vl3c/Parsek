@@ -152,19 +152,33 @@ class EndSpawnFixtureTests(unittest.TestCase):
         steps = spec["driver"]["steps"]
         starts = [i for i, s in enumerate(steps)
                   if s["cmd"] == "FarWatch" and s.get("args", {}).get("op") == "start"]
-        self.assertEqual(1, len(starts))
-        self.assertEqual(self.builder.PROBE_ID, steps[starts[0]]["args"]["rec"])
+        # The 10x act runs first, then the 1x act on a reload of `fw16-start`.
+        self.assertEqual(2, len(starts))
         end = float(_value(_recording_block(self.derived, self.builder.PROBE_ID), "explicitEndUT"))
-        # The end is crossed at 1x (the 1x completion path arms the switch and activates the
-        # spawned vessel in the same frame), by a WarpToUT leg that starts before it.
-        warps = [(i, s) for i, s in enumerate(steps) if s["cmd"] == "WarpToUT" and i > starts[0]]
-        crossing = [s for i, s in warps if float(s["args"]["ut"]) > end]
-        self.assertTrue(crossing)
-        self.assertEqual("1", crossing[0]["args"].get("maxRate"))
-        before = [float(s["args"]["ut"]) for i, s in warps if float(s["args"]["ut"]) < end]
-        self.assertTrue(before and max(before) < end)
-        # The ship's recording must exist for `tracked=background` at the switch.
-        self.assertTrue(any(s["cmd"] == "StartRecording" for s in steps[:starts[0]]))
+        bounds = [starts[0], starts[1], len(steps)]
+        for act, rate in ((0, "10"), (1, "1")):
+            first, last = bounds[act], bounds[act + 1]
+            self.assertEqual(self.builder.PROBE_ID, steps[first]["args"]["rec"])
+            # The end is crossed by a WarpToUT leg that starts before it: at 1x the 1x
+            # completion path arms the switch and activates the spawned vessel in the same
+            # frame; at 10x the spawn is deferred and the ghost held until the warp ends.
+            warps = [(i, s) for i, s in enumerate(steps)
+                     if s["cmd"] == "WarpToUT" and first < i < last]
+            crossing = [s for i, s in warps if float(s["args"]["ut"]) > end]
+            self.assertTrue(crossing)
+            self.assertEqual(rate, crossing[0]["args"].get("maxRate"))
+            before = [float(s["args"]["ut"]) for i, s in warps if float(s["args"]["ut"]) < end]
+            self.assertTrue(before and max(before) < end)
+        # The 1x act's ship recording must exist for `tracked=background` at the switch; the
+        # 10x act records nothing, so the reload finds no pending tree (no merge dialog).
+        self.assertTrue(any(s["cmd"] == "StartRecording" for s in steps[starts[0]:starts[1]]))
+        self.assertFalse(any(s["cmd"] == "StartRecording" for s in steps[:starts[0]]))
+        # Act 2 reloads the save taken before act 1's recording and watch.
+        saves = [i for i, s in enumerate(steps) if s["cmd"] == "SaveGame"]
+        self.assertTrue(saves and saves[0] < starts[0])
+        reload = [i for i, s in enumerate(steps) if s["cmd"] == "LoadGame"
+                  and s.get("args", {}).get("name") == steps[saves[0]]["args"]["name"]]
+        self.assertTrue(reload and starts[0] < reload[0] < starts[1])
 
 
 if __name__ == "__main__":

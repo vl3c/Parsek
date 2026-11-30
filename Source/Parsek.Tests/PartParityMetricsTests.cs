@@ -278,6 +278,53 @@ namespace Parsek.Tests
         // ----- colour -----
 
         [Fact]
+        public void LargestThickBlob_LeavesOutLinesUpToTwoPixelsThick_AndCountsAThickOneWhole()
+        {
+            const int w = 40, h = 20;
+            var mask = new bool[w * h];
+            // A one-pixel row 30 long and a two-pixel band 30 long: edge lines, left out.
+            for (int x = 2; x < 32; x++) mask[2 * w + x] = true;
+            for (int x = 2; x < 32; x++) { mask[5 * w + x] = true; mask[6 * w + x] = true; }
+            Assert.Equal(60, PartParityMetrics.LargestBlob(mask, w, h));
+            Assert.Equal(0, PartParityMetrics.LargestThickBlob(mask, w, h));
+            // A 3 x 3 patch is thick: a real difference of 9 px reads 9 (smaller than the lines).
+            for (int y = 10; y < 13; y++) for (int x = 5; x < 8; x++) mask[y * w + x] = true;
+            Assert.Equal(9, PartParityMetrics.LargestThickBlob(mask, w, h));
+            // A thick knot on a long line counts the whole component, line included.
+            for (int y = 1; y < 4; y++) for (int x = 31; x < 34; x++) mask[y * w + x] = true;
+            Assert.Equal(30 + 9 - 1, PartParityMetrics.LargestThickBlob(mask, w, h));
+        }
+
+        [Fact]
+        public void IsErosionSurvivor_NeedsTheWholeNeighbourhood_AndNoneOnTheBorder()
+        {
+            const int w = 5, h = 5;
+            var full = new bool[w * h];
+            for (int i = 0; i < full.Length; i++) full[i] = true;
+            Assert.True(PartParityMetrics.IsErosionSurvivor(full, w, h, 2 * w + 2));
+            Assert.False(PartParityMetrics.IsErosionSurvivor(full, w, h, 0));
+            Assert.False(PartParityMetrics.IsErosionSurvivor(full, w, h, 2 * w + 4));
+            full[1 * w + 1] = false;
+            Assert.False(PartParityMetrics.IsErosionSurvivor(full, w, h, 2 * w + 2));
+        }
+
+        [Fact]
+        public void ColourEdgeLine_OnePixelRowDoesNotReachTheColourBlob_ButAPatchDoes()
+        {
+            // The S6 edge line: one image row along a model edge differs in colour. It is
+            // over T on 298 px and reads no colour blob; the 40 x 40 patch still reads 1600.
+            Func<int, int, bool> square = Rect(100, 100, 300, 300);
+            byte[] real = Img(W, H, square);
+            byte[] line = Img(W, H, square, (x, y) => y == 250 ? new byte[] { 40, 120, 60 } : new byte[] { 200, 120, 60 });
+            var m = Measure(real, line, 90000);
+            Assert.Equal(298, m.ColorOverPx);
+            Assert.Equal(0, m.ColorBlobPx);
+            Func<int, int, bool> patch = Rect(192, 192, 40, 40);
+            byte[] both = Img(W, H, square, (x, y) => y == 210 || patch(x, y) ? new byte[] { 40, 120, 60 } : new byte[] { 200, 120, 60 });
+            Assert.Equal(1600 + 298 - 40, Measure(real, both, 90000).ColorBlobPx);
+        }
+
+        [Fact]
         public void ColourOnlyDifference_IouStaysOneAndTheColourMeasuresFire()
         {
             Func<int, int, bool> square = Rect(100, 100, 300, 300);
