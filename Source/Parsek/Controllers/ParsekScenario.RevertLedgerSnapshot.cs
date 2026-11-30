@@ -117,7 +117,13 @@ namespace Parsek
                     (inclusive ? "at/after" : "after") + " UT " +
                     cutoffUT.ToString("R", CultureInfo.InvariantCulture));
             }
-            return Ledger.PruneOrphanActionsAfterUT(cutoffUT, inclusive, keep);
+            var prunedRows = new List<GameAction>();
+            int pruned = Ledger.PruneOrphanActionsAfterUT(cutoffUT, inclusive, keep, prunedRows);
+            // The reverted rollout's capture goes with its row: a revert to the editor restores
+            // the launch UT, so the next rollout lands in the same reconcile window and would
+            // otherwise be summed with it (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT).
+            GameStateStore.RemoveRolloutEventsOfPrunedRows(prunedRows, "revert-" + revertKind);
+            return pruned;
         }
     }
 }

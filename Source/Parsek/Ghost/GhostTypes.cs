@@ -1032,6 +1032,26 @@ namespace Parsek
         /// rotor; that first spin writes one Verbose line (GhostPlaybackLogic.ConsumeFirstRotorSpin).
         /// </summary>
         public bool rotorSpinLogged;
+        /// <summary>
+        /// Linear / Rotational servos: the recorded motion segment the pose is interpolated over,
+        /// from the last consumed Started / Sample event to the next event of the same module
+        /// (GhostPlaybackLogic.ArmRoboticInterpolation). False holds the last applied value.
+        /// </summary>
+        public bool hasSegment;
+        public double segStartUT;
+        public float segStartValue;
+        public double segEndUT;
+        public float segEndValue;
+        /// <summary>False from each build until the first interpolated pose writes one Verbose line.</summary>
+        public bool interpolationLogged;
+        /// <summary>
+        /// Telescoping pistons only: the sleeves stock's <c>ModuleRoboticServoPiston.LateUpdate</c>
+        /// spreads evenly between the moving and the base transform (<c>slaveTransformNames</c>),
+        /// siblings of <see cref="servoTransform"/>. Null for every other servo.
+        /// </summary>
+        public Transform[] pistonSlaves;
+        /// <summary>The base transform's local position (<c>baseTransformName</c>), the far end of the sleeve spread.</summary>
+        public Vector3 pistonBaseLocalPos;
     }
 
     /// <summary>

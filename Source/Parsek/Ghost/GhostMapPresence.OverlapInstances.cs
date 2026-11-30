@@ -753,7 +753,7 @@ namespace Parsek
                     ParsekLog.Warn(Tag,
                         string.Format(ic,
                             "RemoveOverlapInstance: Die() threw for rec=#{0} cycle={1}: {2}",
-                            recIdx, cycle, ex.Message));
+                            recIdx, cycle, ParsekLog.DescribeException(ex)));
                 }
                 finally
                 {

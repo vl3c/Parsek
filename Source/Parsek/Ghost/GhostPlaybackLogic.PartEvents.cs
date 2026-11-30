@@ -42,6 +42,9 @@ namespace Parsek
             // The walk starts over (spawn, scrub, loop): the nozzle glows replay from the start too.
             if (evtIdx == 0 && rec.PartEvents[0].ut <= currentUT)
                 RestartNozzleGlows(state);
+            // Same: the servos re-arm their interpolation segments from the replayed events.
+            if (evtIdx == 0)
+                ClearRoboticSegments(state);
 
             // An end-marked deploy event reads its floor (the part's previous event) from the
             // trajectory's schedule while the walk consumes it.
@@ -68,6 +71,9 @@ namespace Parsek
                     ref audioPowerTouched,
                     ref placedTargetPartIds);
                 ApplyNozzleGlowEvent(state, evt);
+                if (evt.eventType == PartEventType.RoboticMotionStarted
+                    || evt.eventType == PartEventType.RoboticPositionSample)
+                    ArmRoboticInterpolation(state, rec.PartEvents, evtIdx);
                 evtIdx++;
             }
 
