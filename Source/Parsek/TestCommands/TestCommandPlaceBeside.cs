@@ -93,11 +93,21 @@ namespace Parsek.TestCommands
             {
                 crew = rawCrew.Trim();
             }
-            if (string.IsNullOrEmpty(rawDistance)) return DistanceArgMissingReason;
-            if (!double.TryParse(rawDistance, NumberStyles.Float, CultureInfo.InvariantCulture, out double d)
+            string distanceReason = null;
+            double d = 0.0;
+            if (string.IsNullOrEmpty(rawDistance))
+                distanceReason = DistanceArgMissingReason;
+            else if (!double.TryParse(rawDistance, NumberStyles.Float, CultureInfo.InvariantCulture, out d)
                 || double.IsNaN(d) || double.IsInfinity(d)
                 || d < MinDistanceMeters || d > MaxDistanceMeters)
-                return DistanceArgInvalidReason;
+                distanceReason = DistanceArgInvalidReason;
+            if (distanceReason != null)
+            {
+                // A refusal hands back no half-parsed target.
+                targetPid = 0u;
+                crew = null;
+                return distanceReason;
+            }
             distance = d;
             return null;
         }
