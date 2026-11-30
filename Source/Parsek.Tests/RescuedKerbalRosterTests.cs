@@ -283,6 +283,9 @@ namespace Parsek.Tests
             Assert.Empty(stranded.Slots);
             Assert.Contains(logLines, l => l.Contains("Rescued kerbal hold: 'Bill Kerman'")
                 && l.Contains("endUT=900") && l.Contains("walkClockUT=100") && l.Contains("no slot or stand-in"));
+            // The flip at the rescue flight's end is a transition the clock must trigger
+            // (review nit: the stand-in waited for the next walk at the Space Center).
+            Assert.Equal(900.0, stranded.NextReservationReleaseUT);
 
             // From the rescue flight's end on, ordinary rules: M's hold gets its slot.
             logLines.Clear();
@@ -290,6 +293,21 @@ namespace Parsek.Tests
             WalkRowsAt(rescued, 1000, shipRow, rescueRow, laterRow);
             Assert.True(rescued.Slots.ContainsKey("Bill Kerman"));
             Assert.DoesNotContain(logLines, l => l.Contains("Rescued kerbal hold"));
+        }
+
+        // catches: the stranded -> held-with-stand-in flip at the rescue flight's end not
+        // being driven by the clock (no recalculation until the next walk).
+        [Fact]
+        public void ComputeNextReleaseUT_IncludesTheRescueFlightEndInsideAnExtendedHold()
+        {
+            var mixed = new KerbalsModule.KerbalReservation
+            {
+                KerbalName = "Bill Kerman", ReservedUntilUT = 3000.0, RescueFlightEndUT = 900.0
+            };
+            Assert.Equal(900.0, KerbalsModule.ComputeNextReleaseUT(new[] { mixed }, 100.0));
+            Assert.Equal(3000.0, KerbalsModule.ComputeNextReleaseUT(new[] { mixed }, 900.0));
+            // Unknown clock: the end may already be behind the live clock (the respawn rule).
+            Assert.Equal(3000.0, KerbalsModule.ComputeNextReleaseUT(new[] { mixed }, double.NaN));
         }
 
         [Theory]

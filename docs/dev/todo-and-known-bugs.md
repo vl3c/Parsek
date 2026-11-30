@@ -2680,7 +2680,10 @@ Fix:
   on, ordinary rules. A walk with no readable clock falls back to the tree rule (`IsRescueFlightHold`:
   every row from the rescue tree). Known gap: a cutoff walk whose cutoff lies between the rescue
   flight's start and the boarding does not see the rescue row yet, so it treats him as ordinary crew;
-  the next full walk drops the stand-in.
+  the next full walk drops the stand-in. The rescue flight's end is kept on the reservation
+  (`RescueFlightEndUT`) and `ComputeNextReleaseUT` counts it while the clock is before it, as it does a
+  death's respawn instant, so the stand-in flip of a hold a later mission extends recalculates when the
+  clock crosses that end, not at the next walk.
 - Ownerless rescue: `GameStateRecorder.RecordKerbalRescued` forwards a KerbalRescued with no live
   recorder and no tag straight to the ledger through `OnKscSpending`, the CrewHired / CrewDismissed
   pattern.
@@ -2690,6 +2693,11 @@ Lines: `Committed rescue of '<name>' ... waits for the flight that rescued him t
 rescued him (...)`, `... created as Crew (trait=...)`, `PromoteReachedCommittedRescues: rows= promoted=
 freed= created= notUnowned= notAlive= failed=`, `Rescued kerbal hold: '<name>' ... no slot or stand-in`,
 PostWalk summary `rescueHolds=N`, `Game state: KerbalRescued '<name>' ... directToLedger=<bool>`.
+
+Known gap, left open (review nit 2026-11-30): the walk's rescue rule keys on the kerbal's NAME
+(`rescueRecordingByKerbal`), so a different kerbal who later carries the rescued kerbal's name (stock can
+give an expired applicant's name to a new contract kerbal) would read as the rescued one in the
+no-stand-in rule; the promotion pass already hides the rescue behind a later roster row of the name.
 
 No duplicate kerbal: the promotion changes the type of the one roster entry and the creation runs only
 when no entry of the name exists; the end spawn drops a kerbal another live vessel holds
