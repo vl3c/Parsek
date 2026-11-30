@@ -120,7 +120,12 @@ namespace Parsek.Tests
                 out _,
                 out _,
                 out RecordingEndpointResolver.EndpointOrbitSeedDiagnostics endpointDiagnostics));
-            Assert.Equal("endpoint-segment", endpointDiagnostics.Source);
+            // Points run to 600, past the segment's end at 150: the endpoint seed is the
+            // terminal orbit (todo FLIGHT-END-SEGMENT-BEFORE-POINTS), which the endpoint-tail
+            // check still reads as the stale-segment family.
+            Assert.Equal("endpoint-terminal-orbit", endpointDiagnostics.Source);
+            Assert.Equal("endpoint-segment", RecordingEndpointResolver.EndpointTailFamilySource(
+                endpointDiagnostics.Source, RecordingEndpointResolver.PointsContinuePastLastOrbitSegmentOnBody(rec, "Kerbin")));
             Assert.True(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec) <= 135.7);
 
             int cached = -1;

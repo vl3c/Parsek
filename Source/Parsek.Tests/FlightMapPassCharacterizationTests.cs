@@ -570,6 +570,14 @@ namespace Parsek.Tests
             return Path.Combine(root, "Source", "Parsek.Tests", "Fixtures", "Characterization", GoldenName);
         }
 
+        // The whole actual transcript, so a host that cannot run this test (the Windows .NET
+        // test host refuses its Unity entry) can still re-capture the golden from a CI log.
+        private static string ActualTranscriptForMessage(string actual)
+        {
+            return "\n----- actual transcript begin -----\n" + actual
+                + "\n----- actual transcript end -----";
+        }
+
         private string Capture()
         {
             var sb = new StringBuilder();
@@ -603,10 +611,12 @@ namespace Parsek.Tests
             {
                 if (!string.Equals(e[i], a[i], StringComparison.Ordinal))
                     Assert.True(false, string.Format(Ic,
-                        "line {0} differs\nexpected: {1}\nactual:   {2}", i + 1, e[i], a[i]));
+                        "line {0} differs\nexpected: {1}\nactual:   {2}", i + 1, e[i], a[i])
+                        + ActualTranscriptForMessage(actual));
             }
             Assert.True(false, string.Format(Ic,
-                "line counts differ: expected {0}, actual {1}", e.Length, a.Length));
+                "line counts differ: expected {0}, actual {1}", e.Length, a.Length)
+                + ActualTranscriptForMessage(actual));
         }
 
         [UnityEntryFact]

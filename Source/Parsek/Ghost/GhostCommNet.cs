@@ -872,6 +872,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: may a continuation gap hold keep a relay node at a recording's end? Not along an
+        /// escape (patched-conic) end: the watch's gap coast refuses every end that is not
+        /// Orbiting and the map keeps no orbit for a SubOrbital end, so a node held there would
+        /// relay from a vessel nothing else shows (todo ESCAPE-END-COMMNET-ONLY). Orbiting,
+        /// Docked and surface ends keep the hold.
+        /// </summary>
+        internal static bool IsContinuationHoldableEnd(bool isEscapeTrajectoryTerminal)
+        {
+            return !isEscapeTrajectoryTerminal;
+        }
+
+        /// <summary>
         /// Does a later continuation own this recording's real terminal spawn, so that the
         /// vessel it ended as keeps existing, on rails at its end state, until that
         /// continuation takes it over (design 15.6 scenario 15)? Either the ghost-chain walker
@@ -1206,6 +1218,13 @@ namespace Parsek
                 if (ParsekLog.IsVerboseEnabled)
                     LogContinuationHold(key, rec.VesselName, scene, false, rec.EndUT, 0.0, null,
                         "real vessel exists and carries its own node");
+                return;
+            }
+            if (!IsContinuationHoldableEnd(Recording.IsEscapeTrajectoryTerminal(rec)))
+            {
+                if (ParsekLog.IsVerboseEnabled)
+                    LogContinuationHold(key, rec.VesselName, scene, false, rec.EndUT, 0.0, null,
+                        "escape-trajectory end: the gap coast and the map hold nothing either");
                 return;
             }
             GhostChain chain = chains != null ? GhostChainWalker.FindIntermediateLinkChain(chains, rec) : null;
