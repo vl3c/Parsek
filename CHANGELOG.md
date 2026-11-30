@@ -129,6 +129,8 @@ Not released yet.
   blank message. (GHOST-DIE-WARN-HIDES-EXCEPTION-TYPE)
 - **Dev: a reputation reward under 1 point no longer logs a false reconcile warning.**
   (REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD)
+- **Dev: early careers no longer log a warning on every flight** about the missing orbit
+  predictor before the Tracking Station upgrade. (SOLVER-UNAVAILABLE-WARN-EARLY-CAREER)
 
 ### Added
 
