@@ -310,6 +310,47 @@ namespace Parsek
                 context, index, recordingId ?? "(null)", placement, orbitSource ?? "(none)", bodyName ?? "(none)");
         }
 
+        /// <summary>
+        /// The predicted (scene-exit finalizer) orbit segment holding <paramref name="ut"/>, or -1:
+        /// the follow is on a span no flight recorded, only the extrapolated tail
+        /// (<c>OrbitSegment.isPredicted</c>, from <c>IncompleteBallisticSceneExitFinalizer</c>).
+        /// </summary>
+        internal static int FindPredictedSegmentIndex(IList<OrbitSegment> segments, double ut)
+        {
+            if (segments == null || double.IsNaN(ut))
+                return -1;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                OrbitSegment s = segments[i];
+                if (s.isPredicted && ut >= s.startUT && ut <= s.endUT)
+                    return i;
+            }
+            return -1;
+        }
+
+        /// <summary>The line when the follow enters a predicted segment of the followed recording.</summary>
+        internal static string FormatPredictedTailEnterLine(int index, string recordingId, int segmentIndex,
+            double startUT, double endUT, double playbackUT, string bodyName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "follow on the predicted tail rec=#{0} id={1} segment={2} segUT={3:F1}-{4:F1} playbackUT={5:F2} body={6}",
+                index, recordingId ?? "(null)", segmentIndex, startUT, endUT, playbackUT, bodyName ?? "(none)");
+        }
+
+        /// <summary>
+        /// The summary of a stretch the follow spent on the predicted tail: the drone-to-ghost
+        /// samples taken there, the frames the ghost was not drawn (mesh hidden or unloaded),
+        /// and the largest deviation.
+        /// </summary>
+        internal static string FormatPredictedTailSummaryLine(string reason, int index, string recordingId,
+            int samples, int notRendered, double maxDevM, double firstUT, double lastUT)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "predicted tail follow summary reason={0} rec=#{1} id={2} samples={3} notRendered={4} maxGhostDevM={5:F1} spanUT={6:F1}-{7:F1}",
+                reason ?? "(none)", index, recordingId ?? "(null)", samples, notRendered,
+                maxDevM, firstUT, lastUT);
+        }
+
         /// <summary>The summary line of one past-end hold, with the lowest drone altitude seen in it.</summary>
         internal static string FormatPastEndHoldSummaryLine(string reason, int index, string recordingId,
             FarWatchEndSpawnHold hold, int ticks, double minAltitudeM, double lastAltitudeM, string bodyName)

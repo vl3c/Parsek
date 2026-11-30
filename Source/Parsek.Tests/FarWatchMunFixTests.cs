@@ -201,6 +201,64 @@ namespace Parsek.Tests
             Assert.Contains("host.Positioner.TryPositionContinuationCoast(", update);
         }
 
+        // ---------------------------------------------------------------- predicted tail (FW-23)
+
+        // catches: the follow reading a recorded segment as the predicted tail, or missing a
+        // predicted segment (the far watch's positive line for lane FW-23 would never fire).
+        [Fact]
+        public void PredictedSegment_OnlyAnIsPredictedSegmentHoldingTheUT()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                new OrbitSegment { startUT = 216.7, endUT = 1041.8, isPredicted = false },
+                new OrbitSegment { startUT = 1078.05, endUT = 2186.58, isPredicted = true },
+                new OrbitSegment { startUT = 2186.58, endUT = 2348.55, isPredicted = true },
+            };
+            Assert.Equal(-1, FarWatchGapDecisions.FindPredictedSegmentIndex(segs, 700.0));
+            Assert.Equal(-1, FarWatchGapDecisions.FindPredictedSegmentIndex(segs, 1060.0));
+            Assert.Equal(1, FarWatchGapDecisions.FindPredictedSegmentIndex(segs, 1078.05));
+            Assert.Equal(1, FarWatchGapDecisions.FindPredictedSegmentIndex(segs, 1500.0));
+            Assert.Equal(2, FarWatchGapDecisions.FindPredictedSegmentIndex(segs, 2300.0));
+            Assert.Equal(-1, FarWatchGapDecisions.FindPredictedSegmentIndex(segs, 2348.6));
+            Assert.Equal(-1, FarWatchGapDecisions.FindPredictedSegmentIndex(null, 1500.0));
+            Assert.Equal(-1, FarWatchGapDecisions.FindPredictedSegmentIndex(segs, double.NaN));
+        }
+
+        [Fact]
+        public void PredictedTailLines_AreInvariant()
+        {
+            CultureInfo before = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal("follow on the predicted tail rec=#8 id=pod segment=1 segUT=1078.1-2186.6 playbackUT=1078.20 body=Kerbin",
+                    FarWatchGapDecisions.FormatPredictedTailEnterLine(8, "pod", 1, 1078.05, 2186.58, 1078.2, "Kerbin"));
+                Assert.Equal("predicted tail follow summary reason=segment-change rec=#8 id=pod samples=900 notRendered=0 maxGhostDevM=12.5 spanUT=1078.2-2186.5",
+                    FarWatchGapDecisions.FormatPredictedTailSummaryLine("segment-change", 8, "pod", 900, 0, 12.5, 1078.2, 2186.5));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = before;
+            }
+        }
+
+        // catches: the predicted-tail tracker not wired into the follow resolve, or a frame
+        // with the ghost not drawn skipped instead of counted on the predicted tail.
+        [Fact]
+        public void SourceGate_PredictedTailTrackerIsWired()
+        {
+            string gaps = Read("Controllers/FarWatchController.Gaps.cs");
+            string resolve = Body(gaps, "private bool TryResolveFollowTarget(");
+            int note = resolve.IndexOf("NotePredictedTailFollow(index, rec, playbackUT);", StringComparison.Ordinal);
+            int past = resolve.IndexOf("FarWatchGapDecisions.IsPastRecordingEnd(", StringComparison.Ordinal);
+            Assert.True(note >= 0 && note < past, "the predicted-tail tracker must see the end before the past-end hold");
+            string main = Read("Controllers/FarWatchController.cs");
+            string sample = Body(main, "internal void SampleGhostDeviation()");
+            Assert.Contains("NotePredictedTailSample(false, 0.0);", sample);
+            Assert.Contains("NotePredictedTailSample(true, dev);", sample);
+            Assert.Contains("LogPredictedTailSummary(\"watch-end\");", Body(main, "private void BeginHandoverBack()"));
+        }
+
         // ---------------------------------------------------------------- map through the gap
 
         // catches: the map vessel destroyed at the start of a continuation gap (the Mun watch:

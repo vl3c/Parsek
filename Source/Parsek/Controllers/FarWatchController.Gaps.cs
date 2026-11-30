@@ -340,6 +340,8 @@ namespace Parsek
                     watchedCycle, slotCycle));
                 lastFollowSource = src;
             }
+            if (src == FarWatchFollowSource.Trajectory)
+                NotePredictedTailFollow(index, rec, playbackUT);
             // Past the followed recording's end nothing is authored: the drone holds where it
             // last followed the ghost, as the near watch's camera stays on the ended ghost.
             if (src == FarWatchFollowSource.Trajectory
@@ -381,6 +383,85 @@ namespace Parsek
                 default:
                     return host.Positioner.TryResolvePlaybackWorldPosition(index, rec, null, playbackUT, out world);
             }
+        }
+
+        // The follow on a predicted (finalizer) tail: the segment it is on, and the samples there.
+        private int predictedSegmentIndex = -1;
+        private string predictedRecordingId;
+        private int predictedIndex = -1;
+        private int predictedSamples;
+        private int predictedNotRendered;
+        private double predictedMaxDevM;
+        private double predictedFirstUT = double.NaN;
+        private double predictedLastUT = double.NaN;
+
+        /// <summary>True while the follow target is on a predicted segment (the deviation sample reads it).</summary>
+        private bool OnPredictedTail => predictedSegmentIndex >= 0;
+
+        /// <summary>
+        /// Each trajectory follow tick: logs the follow entering a predicted segment of the
+        /// followed recording and, when it leaves the predicted tail (its end, a segment change,
+        /// another recording), the summary of the drone-to-ghost samples taken on it.
+        /// </summary>
+        private void NotePredictedTailFollow(int index, Recording rec, double playbackUT)
+        {
+            int seg = rec != null ? FarWatchGapDecisions.FindPredictedSegmentIndex(rec.OrbitSegments, playbackUT) : -1;
+            string id = rec != null ? rec.RecordingId : null;
+            if (seg == predictedSegmentIndex && id == predictedRecordingId)
+            {
+                if (seg >= 0)
+                    predictedLastUT = playbackUT;
+                return;
+            }
+            if (predictedSegmentIndex >= 0)
+                LogPredictedTailSummary(seg >= 0 ? "segment-change" : "left-predicted-tail");
+            predictedSegmentIndex = seg;
+            predictedRecordingId = id;
+            predictedIndex = index;
+            if (seg < 0)
+                return;
+            OrbitSegment s = rec.OrbitSegments[seg];
+            predictedSamples = 0;
+            predictedNotRendered = 0;
+            predictedMaxDevM = 0.0;
+            predictedFirstUT = playbackUT;
+            predictedLastUT = playbackUT;
+            ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPredictedTailEnterLine(index, id, seg, s.startUT,
+                s.endUT, playbackUT, s.bodyName));
+        }
+
+        private void LogPredictedTailSummary(string reason)
+        {
+            ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPredictedTailSummaryLine(reason, predictedIndex,
+                predictedRecordingId, predictedSamples, predictedNotRendered, predictedMaxDevM,
+                predictedFirstUT, predictedLastUT));
+        }
+
+        /// <summary>A deviation sample (or a frame the ghost was not drawn) while on the predicted tail.</summary>
+        private void NotePredictedTailSample(bool rendered, double devM)
+        {
+            if (!OnPredictedTail)
+                return;
+            if (!rendered)
+            {
+                predictedNotRendered++;
+                return;
+            }
+            predictedSamples++;
+            if (devM > predictedMaxDevM)
+                predictedMaxDevM = devM;
+        }
+
+        private void ResetPredictedTailFollow()
+        {
+            predictedSegmentIndex = -1;
+            predictedRecordingId = null;
+            predictedIndex = -1;
+            predictedSamples = 0;
+            predictedNotRendered = 0;
+            predictedMaxDevM = 0.0;
+            predictedFirstUT = double.NaN;
+            predictedLastUT = double.NaN;
         }
 
         /// <summary>The recording the drone holds past the end of (null when the follow is not held there).</summary>
