@@ -127,6 +127,8 @@ Not released yet.
   going back to its part. (SCIENCE-DATA-MOVES)
 - **Dev: a ghost map vessel that fails to tear down logs why** (the error type and where), not a
   blank message. (GHOST-DIE-WARN-HIDES-EXCEPTION-TYPE)
+- **Dev: a reputation reward under 1 point no longer logs a false reconcile warning.**
+  (REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD)
 
 ### Added
 
