@@ -126,6 +126,12 @@ namespace Parsek
                 return false;
             }
 
+            // A slot a later mission sealed is never re-flown, whichever entry point asks.
+            // Checked after the value gate so a slot the value gate sealed keeps naming its
+            // earning (LAB-10, RF-L1, RF-9, RF-20, RW-6 pin that reason).
+            if (SlotIsSealed(rp, selected, out reason))
+                return false;
+
             // Deep-parse PartLoader precondition (cached per RP).
             if (!PreconditionCache.IsValid(rp))
             {
@@ -224,6 +230,37 @@ namespace Parsek
                 return false;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Precondition 8 (design sections 1.8 and 6.8, owner ruling 2026-11-30): a later
+        /// committed mission used the selected slot's vessel, or a supply route delivers to it
+        /// (<see cref="SlotInteractionSeal"/>), so the slot is sealed. Read on every entry point (the Fly buttons, a stale confirm,
+        /// Retry, the test seam). No slot (the rewind-point-only overload) skips the check. The
+        /// gate does not also demand an open tip: committed lanes re-fly a closed focus slot
+        /// through the seam (S1.5). Logs the refusal per slot, rate-limited (the Fly buttons
+        /// read this on every draw).
+        /// </summary>
+        private static bool SlotIsSealed(RewindPoint rp, ChildSlot selected, out string reason)
+        {
+            reason = null;
+            if (rp == null || selected == null)
+                return false;
+            SlotInteractionSeal.SealingClaim claim;
+            if (!SlotInteractionSeal.IsSlotSealed(rp, selected, null, null, out claim))
+                return false;
+            var ic = CultureInfo.InvariantCulture;
+            string rpId = rp.RewindPointId ?? "<no-id>";
+            string slot = selected.SlotIndex.ToString(ic);
+            ParsekLog.VerboseRateLimited(InvokeTag,
+                "caninvoke-interaction-seal|" + rpId + "|" + slot,
+                $"CanInvoke: refused rp={rpId} slot={slot} tree={claim.TreeId ?? "<none>"} " +
+                $"route={claim.RouteId ?? "<none>"} kind={claim.Kind} " +
+                $"bp={claim.BranchPointId ?? "<none>"} claimUT={claim.UT.ToString("F1", ic)} " +
+                $"claimant={claim.ClaimantRecordingId ?? "<none>"} pid={claim.Pid.ToString(ic)} " +
+                $"reason={claim.ReasonCode}");
+            reason = claim.PlayerReason;
+            return true;
         }
 
         /// <summary>

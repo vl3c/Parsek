@@ -90,7 +90,8 @@ namespace Parsek
             // Only store and ghost chains whose spawn UT is in the future.
             // Past-UT chains are already resolved — storing them would cause
             // spurious spawn suppression and duplicate chain-tip spawn attempts.
-            int ghostedCount = FilterAndGhostChains(chains, currentUT, out var activeChains);
+            int exemptCount;
+            int ghostedCount = FilterAndGhostChains(chains, currentUT, out var activeChains, out exemptCount);
 
             host.activeGhostChains = activeChains;
 
@@ -100,8 +101,42 @@ namespace Parsek
 
             ParsekLog.Info("Ghoster",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted",
-                    chains.Count, ghostedCount));
+                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted, {2} kept live (Re-Fly vessel)",
+                    chains.Count, ghostedCount, exemptCount));
+        }
+
+        /// <summary>
+        /// The vessel a live Re-Fly session flies: the session recording's pid, read from the
+        /// live tree first (the provisional the recorder writes), else the committed list.
+        /// Zero when no session is live or the recording is not found.
+        /// </summary>
+        internal uint ResolveReFlyVesselPid()
+        {
+            return ReFlyVesselPidFrom(
+                SessionSuppressionState.ActiveMarker, host.activeTree, RecordingStore.CommittedRecordings);
+        }
+
+        /// <summary>Pure half of <see cref="ResolveReFlyVesselPid"/>.</summary>
+        internal static uint ReFlyVesselPidFrom(
+            ReFlySessionMarker marker, RecordingTree activeTree, IReadOnlyList<Recording> committed)
+        {
+            string recId = marker != null ? marker.ActiveReFlyRecordingId : null;
+            if (string.IsNullOrEmpty(recId))
+                return 0u;
+            Recording rec;
+            if (activeTree != null && activeTree.Recordings != null
+                && activeTree.Recordings.TryGetValue(recId, out rec)
+                && rec != null && rec.VesselPersistentId != 0u)
+                return rec.VesselPersistentId;
+            if (committed == null)
+                return 0u;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording c = committed[i];
+                if (c != null && string.Equals(c.RecordingId, recId, StringComparison.Ordinal))
+                    return c.VesselPersistentId;
+            }
+            return 0u;
         }
 
         internal static string LiveVesselGuidOrNull(uint pid)
@@ -115,11 +150,17 @@ namespace Parsek
         /// for orbital tips, and ghosts real vessels in the scene.
         /// Returns the number of vessels successfully ghosted.
         /// </summary>
-        private int FilterAndGhostChains(Dictionary<uint, GhostChain> chains, double currentUT,
-            out Dictionary<uint, GhostChain> activeChains)
+        internal int FilterAndGhostChains(Dictionary<uint, GhostChain> chains, double currentUT,
+            out Dictionary<uint, GhostChain> activeChains, out int exemptCount)
         {
             activeChains = new Dictionary<uint, GhostChain>();
             int ghostedCount = 0;
+            exemptCount = 0;
+            // A live Re-Fly session's vessel is never despawned, however far ahead a committed
+            // claim on it lies (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER). Its chain stays
+            // active; only the despawn is withheld. Any other claimed vessel, the active one
+            // included, is ghosted (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY).
+            uint reFlyVesselPid = ResolveReFlyVesselPid();
             foreach (var kvp in chains)
             {
                 uint pid = kvp.Key;
@@ -157,7 +198,9 @@ namespace Parsek
                 // and only those that exist in the scene. Tree recordings may reference vessels
                 // that were never spawned (e.g., synthetic test data or vessels in a different
                 // SOI/scene).
-                List<uint> claimPids = ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull);
+                List<uint> claimPids = VesselGhoster.RemoveChainGhostExemptions(
+                    ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull),
+                    pid, chain, reFlyVesselPid, ref exemptCount);
                 for (int c = 0; c < claimPids.Count; c++)
                 {
                     uint claimPid = claimPids[c];
@@ -167,14 +210,13 @@ namespace Parsek
                             "Chain vessel pid={0} already ghosted (chain={1})", claimPid, pid));
                         continue;
                     }
-                    Vessel chainVessel = FlightRecorder.FindVesselByPid(claimPid);
-                    if (chainVessel == null)
+                    if (!VesselGhoster.ClaimedVesselInScene(claimPid))
                     {
                         ParsekLog.Verbose("Ghoster", string.Format(CultureInfo.InvariantCulture,
                             "Chain vessel pid={0} not loaded in scene - nothing to ghost (chain={1})",
                             claimPid, pid));
                     }
-                    else if (host.vesselGhoster.GhostVessel(claimPid))
+                    else if (host.vesselGhoster.GhostVessel(claimPid, reFlyVesselPid))
                     {
                         ghostedCount++;
                         // A Re-Fly can keep the tip stamped as this very vessel; it is gone now.
