@@ -625,11 +625,15 @@ namespace Parsek
                     {
                         ParsekLog.Verbose("GhostVisual", $"  {label} '{partKey}': sampled {result.Count} animated transforms from '{animName}' " +
                             $"(stowed=time{(stowedIsTime0 ? "0" : "1")})");
+                        result = AttachDeployPoseTrack(anim, state, allTransforms, tempClone.transform, result,
+                            defaultStates, stowedIsTime0 ? 0f : 1f, scoredDeployedTime, label, partKey);
                     }
                 }
                 else
                 {
-                    // Simple 2-point sampling
+                    // Simple 2-point sampling. The pre-animation pose is kept for the clip-shape
+                    // pass, which adds transforms the clip moves only in between its ends.
+                    var defaultStates = SnapshotTransformStates(allTransforms, tempClone.transform);
                     state.enabled = true;
                     state.speed = 0f;
                     state.normalizedTime = stowedTime;
@@ -652,6 +656,8 @@ namespace Parsek
                     else
                     {
                         ParsekLog.Verbose("GhostVisual", $"  {label} '{partKey}': sampled {result.Count} animated transforms from '{animName}'");
+                        result = AttachDeployPoseTrack(anim, state, allTransforms, tempClone.transform, result,
+                            defaultStates, stowedTime, deployedTime, label, partKey);
                     }
                 }
             }
