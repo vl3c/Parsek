@@ -15,6 +15,7 @@ Not released yet.
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
 - **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
+- **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
 
 ### Fixed
 
