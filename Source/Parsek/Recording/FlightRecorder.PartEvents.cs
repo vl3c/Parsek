@@ -1871,7 +1871,8 @@ namespace Parsek
         /// sentinels are the minimum needed to defeat it. Two more exceptions ride the same
         /// path: running converters (<see cref="ChainPromotionShouldEmitConverterSeeds"/>) and
         /// an EVA kerbal's jetpack and ragdoll where the recording's own events do not already
-        /// say so (<see cref="PartStateSeeder.EmitEvaStateSeedEvents"/>).</param>
+        /// say so (<see cref="PartStateSeeder.EmitEvaStateSeedEvents"/>), and the stop of a jetpack
+        /// or RCS burst the recording left open (<see cref="PartStateSeeder.EmitOpenBurstStops"/>).</param>
         internal void ResetPartEventTrackingState(Vessel v, bool emitSeedEvents = true)
         {
             decoupledPartIds.Clear();
@@ -1993,6 +1994,7 @@ namespace Parsek
                     ParsekLog.Verbose("Recorder",
                         $"ResetPartEventTrackingState: skipping converter seeds (chain promotion, " +
                         $"activeRec='{activeRecId}' already has {converterEventCount} converter event(s))");
+                EmitOpenBurstStopsForPromotion(activeRec, activeRecId);
                 // The kerbal's jetpack and ragdoll are reconciled per part rather than gated on
                 // "no event yet": nothing polls a kerbal between the switch to him and this
                 // promotion, so his recording's last word can be out of date.
@@ -2132,6 +2134,29 @@ namespace Parsek
                 $"promotion (activeRec='{activeRecId ?? "(none)"}' " +
                 $"jetpack={jetpackDeployedParts.Count} ragdoll={ragdollParts.Count} " +
                 $"seedUT={seedUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"currentUT={currentUT.ToString("F2", CultureInfo.InvariantCulture)})");
+        }
+
+        /// <summary>
+        /// Closes the jetpack and RCS bursts the resumed recording left open and the live vessel
+        /// is not firing (<see cref="PartStateSeeder.EmitOpenBurstStops"/>): at the quickload
+        /// resume UT when this start ran the resume prep, else at the recording's own end. Runs after
+        /// <see cref="SeedExistingPartStates"/>, so a module still firing keeps its burst.
+        /// </summary>
+        private void EmitOpenBurstStopsForPromotion(Recording activeRec, string activeRecId)
+        {
+            if (activeRec == null || activeRec.PartEvents == null || activeRec.PartEvents.Count == 0)
+                return;
+            double currentUT = Planetarium.GetUniversalTime();
+            double stopUT = PartStateSeeder.ResolveOpenBurstStopUT(
+                quickloadResumeCutUT, activeRec.EndUT, currentUT);
+            int emitted = PartStateSeeder.EmitOpenBurstStops(
+                activeRec.PartEvents, activeRcsKeys, thrustingJetpackParts, PartEvents, stopUT, "Recorder");
+            ParsekLog.Verbose("Recorder",
+                $"ResetPartEventTrackingState: closed {emitted} open burst(s) for chain promotion " +
+                $"(activeRec='{activeRecId ?? "(none)"}' " +
+                $"quickloadCut={(double.IsNaN(quickloadResumeCutUT) ? "none" : quickloadResumeCutUT.ToString("F2", CultureInfo.InvariantCulture))} " +
+                $"stopUT={stopUT.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"currentUT={currentUT.ToString("F2", CultureInfo.InvariantCulture)})");
         }
 
