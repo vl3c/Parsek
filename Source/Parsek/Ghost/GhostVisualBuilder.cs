@@ -1448,14 +1448,10 @@ namespace Parsek
                 hasAnimateHeat, animateHeatAnimName,
                 hasAnimateThrottle, animateThrottleAnimName,
                 animateRcsAnimName);
-            string aeroSurfaceTransformName;
-            float aeroSurfaceDeployAngle;
-            bool hasAeroSurfaceDeploy = TryGetAeroSurfaceDeployInfo(
-                prefab, out aeroSurfaceTransformName, out aeroSurfaceDeployAngle);
-            string controlSurfaceTransformName;
-            float controlSurfaceDeployAngle;
-            bool hasControlSurfaceDeploy = TryGetControlSurfaceDeployInfo(
-                prefab, out controlSurfaceTransformName, out controlSurfaceDeployAngle);
+            SurfaceDeployConfig aeroSurfaceConfig;
+            bool hasAeroSurfaceDeploy = TryGetAeroSurfaceDeployInfo(prefab, out aeroSurfaceConfig);
+            SurfaceDeployConfig controlSurfaceConfig;
+            bool hasControlSurfaceDeploy = TryGetControlSurfaceDeployInfo(prefab, out controlSurfaceConfig);
             List<string> robotArmScannerAnimCandidates;
             bool hasRobotArmScannerDeploy = TryGetRobotArmScannerDeployAnimations(
                 prefab, out robotArmScannerAnimCandidates);
@@ -1499,8 +1495,8 @@ namespace Parsek
                 hasRetractableLadder, ladderAnimName, ladderAnimRootName,
                 hasAnimationGroupDeploy, animationGroupDeployAnimName,
                 hasStandaloneAnimateGenericDeploy, standaloneAnimateGenericAnimName,
-                hasAeroSurfaceDeploy, aeroSurfaceTransformName, aeroSurfaceDeployAngle,
-                hasControlSurfaceDeploy, controlSurfaceTransformName, controlSurfaceDeployAngle,
+                hasAeroSurfaceDeploy, aeroSurfaceConfig,
+                hasControlSurfaceDeploy, controlSurfaceConfig,
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);
 
             // Detect ModuleAnimateHeat / FXModuleAnimateThrottle / FXModuleAnimateRCS visual states
@@ -1554,11 +1550,12 @@ namespace Parsek
                     prefab.partInfo?.partConfig, partNode, modelNode.transform, persistentId, partName);
             }
 
-            // FXModuleLookAtConstraint: stock re-aims gimbal and door pistons every frame; the
-            // ghost aims them once here, after every build-time pose, and again after each
-            // gimbal / deployable pose write.
+            // FXModuleLookAtConstraint / ReStock ModuleRestockConstraints: the live part re-aims
+            // gimbal, door, claw and wheel linkages every frame; the ghost applies them once here,
+            // after every build-time pose, and again after each gimbal / deployable / robotic
+            // pose write.
             BuildLookAtConstraints(prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
-                partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo,
+                partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo, roboticInfos,
                 persistentId, partName);
 
             // Wheel damage swap: resolved LAST, against the fully populated cloneMap, so every

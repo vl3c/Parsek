@@ -122,7 +122,7 @@ namespace Parsek
     /// background recorder state and Unity globals, so the same code
     /// path covers tests, headless fixtures, and live FLIGHT.
     /// </summary>
-    internal static class SwitchSegmentBuilder
+    internal static partial class SwitchSegmentBuilder
     {
         /// <summary>
         /// Pure decision for GS3-NUDGE-DROPS-UNFINISHED-FLIGHT: when a stock
@@ -220,11 +220,15 @@ namespace Parsek
         /// The resolver returns whatever status the remaining matches produce,
         /// typically <see cref="SwitchContinuationParentStatus.NoMatchUseStandalone"/>
         /// when no other candidate exists.</para>
+        /// <para><paramref name="excludedRecordingIds"/> are never matched or walked
+        /// (the cold-load relink passes the segment it is placing and everything after
+        /// it, so the segment cannot be its own parent).</para>
         /// </summary>
         internal static SwitchContinuationParentResolution ResolveSwitchContinuationParent(
             RecordingTree tree,
             uint focusedVesselPersistentId,
-            string focusedVesselRecordingIdHint = null)
+            string focusedVesselRecordingIdHint = null,
+            ICollection<string> excludedRecordingIds = null)
         {
             var result = new SwitchContinuationParentResolution
             {
@@ -248,6 +252,8 @@ namespace Parsek
             {
                 Recording rec = kvp.Value;
                 if (rec == null) continue;
+                if (excludedRecordingIds != null && excludedRecordingIds.Contains(rec.RecordingId))
+                    continue;
                 if (focusedVesselPersistentId != 0
                     && rec.VesselPersistentId != focusedVesselPersistentId)
                 {
@@ -274,8 +280,11 @@ namespace Parsek
             var leaves = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording m in matches)
             {
-                WalkToTerminalLeaves(tree, m, focusedVesselPersistentId, leaves,
-                    new HashSet<string>(StringComparer.Ordinal));
+                var visited = new HashSet<string>(StringComparer.Ordinal);
+                if (excludedRecordingIds != null)
+                    foreach (string id in excludedRecordingIds)
+                        if (id != null) visited.Add(id);
+                WalkToTerminalLeaves(tree, m, focusedVesselPersistentId, leaves, visited);
             }
 
             foreach (string leafId in leaves)
@@ -349,6 +358,42 @@ namespace Parsek
                 return;
             if (!visited.Add(rec.RecordingId))
                 return;
+
+            // A chain piece the optimizer cut off (env / burn split) is not the vessel's
+            // end: the next piece on its chain is. Pieces are linked by ChainId /
+            // ChainIndex, not by a branch point, so without this step every piece but the
+            // first reads as a separate terminal leaf and a Fly / Switch-To onto a vessel
+            // whose flight was cut always resolves ambiguous.
+            if (RecordingTree.HasNextChainSegment(rec, tree.Recordings))
+            {
+                int nextIdx = RecordingChainQueries.NextChainIndexAfter(rec, tree.Recordings);
+                foreach (Recording next in tree.Recordings.Values)
+                {
+                    if (next == null || next.IsDebris
+                        || !string.Equals(next.ChainId, rec.ChainId, StringComparison.Ordinal)
+                        || next.ChainBranch != rec.ChainBranch
+                        || next.ChainIndex != nextIdx)
+                    {
+                        continue;
+                    }
+                    if (focusedVesselPersistentId != 0
+                        && next.VesselPersistentId != focusedVesselPersistentId)
+                    {
+                        continue;
+                    }
+                    ParsekLog.Verbose("SwitchSegmentResolver",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "chain-continues treeId={0} recordingId={1} next={2} chainIndex={3}->{4}",
+                            tree.Id ?? "<null>",
+                            rec.RecordingId,
+                            next.RecordingId,
+                            rec.ChainIndex,
+                            next.ChainIndex));
+                    WalkToTerminalLeaves(tree, next, focusedVesselPersistentId, leaves, visited);
+                }
+                if (string.IsNullOrEmpty(rec.ChildBranchPointId))
+                    return;
+            }
 
             // Terminal: PID must still match.
             if (string.IsNullOrEmpty(rec.ChildBranchPointId))

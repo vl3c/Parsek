@@ -541,7 +541,8 @@ namespace Parsek.TestCommands
                 bool active = rcs.rcs_active && rcs.rcsEnabled;
                 fx.EventBuffer.Clear();
                 FlightRecorder.ProcessRcsDebounce(key, part.persistentId, moduleIndex, part.partInfo?.name ?? "unknown",
-                    active, rcs.thrustForces, rcs.thrusterPower, ut, fx.RcsFrameCounts, sets.activeRcsKeys, sets.lastRcsThrottle, fx.EventBuffer);
+                    active, rcs.thrustForces, rcs.thrusterPower, ut, fx.RcsFrameCounts, sets.activeRcsKeys, sets.lastRcsThrottle, fx.EventBuffer,
+                    sets.rcsNozzleStates);
                 foreach (PartEvent e in fx.EventBuffer)
                 {
                     run.Sink.Events.Add(e);

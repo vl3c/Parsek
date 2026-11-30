@@ -659,6 +659,13 @@ namespace Parsek.Tests
             if (valueType == typeof(float)) return variantB ? 2.0f : 0.5f;
             if (valueType == typeof(double)) return variantB ? 200.0 : 100.0;
             if (valueType == typeof(HeatLevel)) return variantB ? HeatLevel.Medium : HeatLevel.Hot;
+            if (valueType == typeof(RcsNozzleMaskState))
+            {
+                // A lit-nozzle window whose written mask the diff carries: 0x3, or 0x5.
+                var state = new RcsNozzleMaskState(4);
+                state.SeedWritten(variantB ? 5 : 3);
+                return state;
+            }
             throw new NotSupportedException($"Unhandled PartTrackingSets value type {valueType}");
         }
     }

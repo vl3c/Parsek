@@ -2337,6 +2337,9 @@ namespace Parsek
 
             // Run recording optimization pass (merge redundant segments, split monolithic ones)
             ctx.Phase = "optimization";
+            // Attach switch segments an older build left standalone to the vessel's own
+            // flight before the optimizer reads the trees (topology only).
+            SwitchSegmentBuilder.RelinkOrphanSegments(RecordingStore.CommittedTrees, "cold-load");
             CommittedListOptimizer.RunOptimizationPass();
 
             // Auto-unreserve crew for recordings whose EndUT has already passed

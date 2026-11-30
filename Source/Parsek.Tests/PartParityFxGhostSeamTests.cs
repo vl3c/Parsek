@@ -294,12 +294,13 @@ namespace Parsek.Tests
                 "thrusterIndex = allFxTransforms.IndexOf(srcFxTransform),");
             Assert.Single(Regex.Matches(body, @"info\.particleSystems\.Add\(").Cast<Match>());
             Assert.Single(Regex.Matches(body, @"info\.particleThrusters\.Add\(").Cast<Match>());
-            // Read-only: nothing in the ghost build or playback reads the record.
+            // Playback reads the record (the recorded RCS nozzle mask, RCS-PER-NOZZLE-RECORDING)
+            // only through TryGetParticleThruster, which refuses a list teardown left unparallel.
             foreach (string file in Directory.GetFiles(GhostDir(), "*.cs"))
             {
                 if (Path.GetFileName(file) == "GhostTypes.cs") continue;
                 string src = PartParityStateRulesTests.StripComments(File.ReadAllText(file));
-                Assert.DoesNotMatch(@"particleThrusters\s*\[|TryGetParticleThruster\(", src);
+                Assert.DoesNotMatch(@"particleThrusters\s*\[", src);
             }
         }
     }

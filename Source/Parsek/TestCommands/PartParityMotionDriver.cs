@@ -1057,9 +1057,9 @@ namespace Parsek.TestCommands
             {
                 m.SurfaceStartDeg = SurfaceDeflectionDeg(cs, out string source);
                 double angle = SurfaceDeployAngleDeg(cs);
-                double clip = PartParityMotionRules.SurfaceSeconds(angle, cs.actuatorSpeed);
+                double clip = PartParityMotionRules.SurfacePredictedSeconds(angle, cs.actuatorSpeed, cs.displaceVelocity);
                 ParsekLog.Verbose(Tag, $"case {wc.CaseId}: surface {m.Option.Module} start={PartParityMotionPlan.Fmt(m.SurfaceStartDeg)}deg ({source}) " +
-                    $"deployAngle={PartParityMotionPlan.Fmt(angle)}deg actuatorSpeed={cs.actuatorSpeed.ToString("0.###", Ic)}deg/s " +
+                    $"deployAngle={PartParityMotionPlan.Fmt(angle)}deg actuatorSpeed={cs.actuatorSpeed.ToString("0.###", Ic)}deg/s displaceVelocity={cs.displaceVelocity} " +
                     $"clip={PartParityMotionPlan.Fmt(clip)}s (no Animation: stock turns the surface transform itself)");
             }
         }
@@ -1635,7 +1635,7 @@ namespace Parsek.TestCommands
                 ? PartParityMotionPlan.ServoPredicted(m.Rest, m.Target, m.TraverseVelocity) : double.NaN;
             double surface = double.NaN;
             if (m.Option.Kind == PartParityMotionRules.KindSurface && m.Module is ModuleControlSurface cs)
-                surface = PartParityMotionRules.SurfaceSeconds(SurfaceDeployAngleDeg(cs), cs.actuatorSpeed);
+                surface = PartParityMotionRules.SurfacePredictedSeconds(SurfaceDeployAngleDeg(cs), cs.actuatorSpeed, cs.displaceVelocity);
             double t = PartParityMotionPlan.ChoosePredicted(m.Option.Kind, playing, servo, surface, LongestClipSeconds(part), out string source);
             bool final = source != "longest-clip" && source != "cap";
             if (double.IsNaN(m.PredictedS) || final || m.TargetsS.Count <= 1)
