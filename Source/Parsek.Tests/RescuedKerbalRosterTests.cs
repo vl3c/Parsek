@@ -210,8 +210,13 @@ namespace Parsek.Tests
 
         private static void WalkRows(KerbalsModule module, params GameAction[] rows)
         {
+            WalkRowsAt(module, null, rows);
+        }
+
+        private static void WalkRowsAt(KerbalsModule module, double? clockUT, params GameAction[] rows)
+        {
             var list = new List<GameAction>(rows);
-            module.PrePass(list);
+            module.PrePass(list, clockUT);
             foreach (var a in list) module.ProcessAction(a);
             module.PostWalk();
         }
@@ -233,6 +238,7 @@ namespace Parsek.Tests
         [Fact]
         public void Walk_TheRescueFlightsHoldDemandsNoStandIn_ALaterMissionsHoldDoes()
         {
+            // No readable clock: the hold is the rescue flight's only when every row is its.
             CrewRecording("rec-ship", "tree-rescue", "Bill Kerman", 0, 900);
             var rescueRow = Rescue(100, "Bill Kerman", 2, "rec-ship");
             var shipRow = Assignment("rec-ship", "Bill Kerman", 0, 1);
@@ -258,6 +264,50 @@ namespace Parsek.Tests
             var plain = new KerbalsModule();
             WalkRows(plain, shipRow);
             Assert.True(plain.Slots.ContainsKey("Bill Kerman"));
+        }
+
+        [Fact]
+        public void Walk_BeforeTheRescueFlightEnds_NoStandIn_EvenWhenALaterMissionAlsoHoldsHim()
+        {
+            // Review case: rescued by tree R (ends 900), he flies mission M at 2000. After a
+            // rewind to 100 his hold mixes R and M rows; he is still the stranded kerbal.
+            CrewRecording("rec-ship", "tree-rescue", "Bill Kerman", 0, 900);
+            CrewRecording("rec-later", "tree-later", "Bill Kerman", 2000, 3000);
+            var rescueRow = Rescue(100, "Bill Kerman", 2, "rec-ship");
+            var shipRow = Assignment("rec-ship", "Bill Kerman", 0, 1);
+            var laterRow = Assignment("rec-later", "Bill Kerman", 2000, 3);
+
+            var stranded = new KerbalsModule();
+            WalkRowsAt(stranded, 100, shipRow, rescueRow, laterRow);
+            Assert.True(stranded.Reservations.ContainsKey("Bill Kerman"));
+            Assert.Empty(stranded.Slots);
+            Assert.Contains(logLines, l => l.Contains("Rescued kerbal hold: 'Bill Kerman'")
+                && l.Contains("endUT=900") && l.Contains("walkClockUT=100") && l.Contains("no slot or stand-in"));
+
+            // From the rescue flight's end on, ordinary rules: M's hold gets its slot.
+            logLines.Clear();
+            var rescued = new KerbalsModule();
+            WalkRowsAt(rescued, 1000, shipRow, rescueRow, laterRow);
+            Assert.True(rescued.Slots.ContainsKey("Bill Kerman"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rescued kerbal hold"));
+        }
+
+        [Theory]
+        [InlineData(100.0, 900.0, new[] { "R", "M" }, true)]
+        [InlineData(899.0, 900.0, new[] { "R" }, true)]
+        [InlineData(900.0, 900.0, new[] { "R" }, false)]
+        [InlineData(1000.0, 900.0, new[] { "R", "M" }, false)]
+        [InlineData(double.NaN, 900.0, new[] { "R" }, true)]
+        [InlineData(double.NaN, 900.0, new[] { "R", "M" }, false)]
+        [InlineData(100.0, double.NaN, new[] { "R" }, true)]
+        [InlineData(100.0, double.PositiveInfinity, new[] { "R", "M" }, false)]
+        public void IsStrandedByRescueFlight_IsTimeBased_FallsBackToTheTreeRule(
+            double clockUT, double rescueEndUT, string[] rowTrees, bool expected)
+        {
+            Assert.Equal(expected, KerbalsModule.IsStrandedByRescueFlight(
+                clockUT, rescueEndUT, "R", new HashSet<string>(rowTrees)));
+            Assert.False(KerbalsModule.IsStrandedByRescueFlight(clockUT, rescueEndUT, null,
+                new HashSet<string>(rowTrees)));
         }
 
         [Theory]

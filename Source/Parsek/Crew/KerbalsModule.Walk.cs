@@ -437,7 +437,7 @@ namespace Parsek
                 // earliest open-ended co-row start kept
                 if (permanent) existing.IsPermanent = true;
                 if (touristRow) existing.IsTouristPassenger = true;
-                if (!string.IsNullOrEmpty(meta.TreeId)) existing.RowTreeIds.Add(meta.TreeId);
+                AddRowTreeEnd(existing.RowTreeEndUT, meta);
                 if (!double.IsNaN(openEndedStartUT)
                     && (double.IsNaN(existing.OpenEndedCoRowStartUT)
                         || openEndedStartUT < existing.OpenEndedCoRowStartUT))
@@ -466,8 +466,7 @@ namespace Parsek
                     IsTouristPassenger = touristRow,
                     LatestRowStartUT = LaterRowStartUT(double.NaN, meta.StartUT)
                 };
-                if (!string.IsNullOrEmpty(meta.TreeId))
-                    reservations[name].RowTreeIds.Add(meta.TreeId);
+                AddRowTreeEnd(reservations[name].RowTreeEndUT, meta);
                 ParsekLog.Verbose(Tag,
                     $"Reservation: '{name}' endUT={( permanent ? "INDEFINITE" : endUT.ToString("F1") )} " +
                     $"({endState}" +
@@ -877,21 +876,27 @@ namespace Parsek
                     continue;
                 }
 
-                // A rescued kerbal held by the flight that rescued him (todo
-                // REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER): his fate is sealed on the
-                // committed timeline, so he is unusable until that flight ends, and nobody
-                // stands in for him (a stand-in would be a free hired kerbal, as for a
-                // tourist). A hold a later flight of another mission adds is an ordinary hold.
+                // A rescued kerbal (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, rewind
+                // design section 1.8 rule 7): his fate is sealed on the committed timeline,
+                // so until the flight that rescued him ends he is still the stranded kerbal:
+                // unusable, and nobody stands in for him (a stand-in would be a free hired
+                // kerbal, as for a tourist). From that end on, ordinary rules: a later
+                // flight's hold gets its slot and stand-in.
                 string rescueTreeId;
-                if (TryGetRescueTreeId(kvp.Key, out rescueTreeId)
-                    && IsRescueFlightHold(rescueTreeId, kvp.Value.RowTreeIds))
+                if (TryGetRescueTreeId(kvp.Key, out rescueTreeId))
                 {
-                    rescueHolds++;
-                    ParsekLog.Verbose(Tag,
-                        $"Rescued kerbal hold: '{kvp.Key}' held until " +
-                        $"{FormatClockUT(kvp.Value.ReservedUntilUT)} by the flight that rescued him " +
-                        $"(tree '{rescueTreeId}') - no slot or stand-in");
-                    continue;
+                    double rescueEndUT = ResolveRescueFlightEndUT(kvp.Key, rescueTreeId, kvp.Value);
+                    if (IsStrandedByRescueFlight(walkClockUT, rescueEndUT, rescueTreeId,
+                            kvp.Value.RowTreeEndUT.Keys))
+                    {
+                        rescueHolds++;
+                        ParsekLog.Verbose(Tag,
+                            $"Rescued kerbal hold: '{kvp.Key}' stranded until the flight that rescued " +
+                            $"him ends (tree '{rescueTreeId}' endUT={FormatClockUT(rescueEndUT)} " +
+                            $"walkClockUT={FormatClockUT(walkClockUT)} holdEndUT=" +
+                            $"{FormatClockUT(kvp.Value.ReservedUntilUT)}) - no slot or stand-in");
+                        continue;
+                    }
                 }
 
                 // Ensure slot exists
@@ -966,6 +971,63 @@ namespace Parsek
                 return false;
             treeId = meta.TreeId;
             return true;
+        }
+
+        private static void AddRowTreeEnd(Dictionary<string, double> treeEnds, RecordingMeta meta)
+        {
+            if (treeEnds == null || string.IsNullOrEmpty(meta.TreeId)) return;
+            double end = IsFiniteUT(meta.EndUT) ? meta.EndUT : double.NaN;
+            double known;
+            if (!treeEnds.TryGetValue(meta.TreeId, out known))
+                treeEnds[meta.TreeId] = end;
+            else if (!double.IsNaN(end) && (double.IsNaN(known) || end > known))
+                treeEnds[meta.TreeId] = end;
+        }
+
+        private static bool IsFiniteUT(double ut)
+        {
+            return !double.IsNaN(ut) && !double.IsInfinity(ut);
+        }
+
+        /// <summary>
+        /// The end of the flight that rescued <paramref name="kerbalName"/>: the latest
+        /// EndUT among the rescue row's recording and the recordings of his rows in the
+        /// rescue tree (the same reading as <c>LedgerOrchestrator.ResolveRescueFlightEndUT</c>).
+        /// NaN when none is known.
+        /// </summary>
+        private double ResolveRescueFlightEndUT(string kerbalName, string rescueTreeId,
+            KerbalReservation reservation)
+        {
+            double end = double.NaN;
+            string recordingId;
+            RecordingMeta meta;
+            if (rescueRecordingByKerbal.TryGetValue(kerbalName, out recordingId)
+                && !string.IsNullOrEmpty(recordingId)
+                && recordingMeta.TryGetValue(recordingId, out meta)
+                && IsFiniteUT(meta.EndUT))
+                end = meta.EndUT;
+            double treeEnd;
+            if (reservation != null && reservation.RowTreeEndUT.TryGetValue(rescueTreeId, out treeEnd)
+                && !double.IsNaN(treeEnd) && (double.IsNaN(end) || treeEnd > end))
+                end = treeEnd;
+            return end;
+        }
+
+        /// <summary>
+        /// Pure: whether a rescued kerbal is still the stranded kerbal at
+        /// <paramref name="walkClockUT"/>: before the end of the flight that rescued him
+        /// (<paramref name="rescueFlightEndUT"/>). With no readable clock or no known end the
+        /// time cannot be judged, so the hold counts as the rescue flight's only when every
+        /// row comes from the rescue tree (<see cref="IsRescueFlightHold"/>).
+        /// </summary>
+        internal static bool IsStrandedByRescueFlight(double walkClockUT, double rescueFlightEndUT,
+            string rescueTreeId, ICollection<string> rowTreeIds)
+        {
+            if (string.IsNullOrEmpty(rescueTreeId)) return false;
+            if (double.IsNaN(walkClockUT) || double.IsInfinity(walkClockUT)
+                || !IsFiniteUT(rescueFlightEndUT))
+                return IsRescueFlightHold(rescueTreeId, rowTreeIds);
+            return walkClockUT < rescueFlightEndUT;
         }
 
         /// <summary>

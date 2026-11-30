@@ -446,11 +446,12 @@ namespace Parsek
             public bool IsTouristPassenger;
             /// <summary>
             /// The tree ids of the recordings whose rows are behind this hold (a recording
-            /// with no tree adds nothing). <see cref="PostWalk"/> reads it to tell the hold of
-            /// the flight that rescued the kerbal (<see cref="IsRescueFlightHold"/>) from a
-            /// later flight's.
+            /// with no tree adds nothing), each with the latest EndUT of those recordings.
+            /// <see cref="PostWalk"/> reads it for the end of the flight that rescued the
+            /// kerbal (<see cref="IsStrandedByRescueFlight"/>).
             /// </summary>
-            public HashSet<string> RowTreeIds = new HashSet<string>(StringComparer.Ordinal);
+            public Dictionary<string, double> RowTreeEndUT =
+                new Dictionary<string, double>(StringComparer.Ordinal);
             /// <summary>
             /// The latest recording StartUT among the rows behind this hold, or NaN when
             /// none is known. The #615 rescue guard compares it with the rescue's UT: a

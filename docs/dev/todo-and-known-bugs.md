@@ -2587,9 +2587,14 @@ Fix:
   at every load); missing from the roster -> created as Crew with the recorded trait, Available (Q5);
   already not Unowned, or Dead / Missing in the loaded world -> left alone (rate-limited lines).
   Idempotent by state.
-- No stand-in: `KerbalsModule.PostWalk` gives a hold whose every row comes from the rescue row's tree
-  (`IsRescueFlightHold`) no slot and no stand-in, as for a tourist. A later mission flying him is an
-  ordinary hold.
+- No stand-in, by time (review follow-up): while the walk clock is before the rescue flight's end
+  (`KerbalsModule.IsStrandedByRescueFlight`: that end is the latest EndUT of the rescue row's recording
+  and his rows' recordings in the rescue tree), `KerbalsModule.PostWalk` gives his hold no slot and no
+  stand-in, as for a tourist, even when a later mission's rows are part of the same hold; from that end
+  on, ordinary rules. A walk with no readable clock falls back to the tree rule (`IsRescueFlightHold`:
+  every row from the rescue tree). Known gap: a cutoff walk whose cutoff lies between the rescue
+  flight's start and the boarding does not see the rescue row yet, so it treats him as ordinary crew;
+  the next full walk drops the stand-in.
 - Ownerless rescue: `GameStateRecorder.RecordKerbalRescued` forwards a KerbalRescued with no live
   recorder and no tag straight to the ledger through `OnKscSpending`, the CrewHired / CrewDismissed
   pattern.
