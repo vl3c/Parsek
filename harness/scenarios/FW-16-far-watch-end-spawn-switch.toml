@@ -35,7 +35,7 @@ id = "FW-16-far-watch-end-spawn-switch"
 #
 # GEOMETRY: the Jumping Flea on the pad (pid 2905720181, the active vessel), the probe at
 # about 451 km altitude over Kerbin at UT 710, so `FarWatch op=start rec=rec_d4b...` is a
-# direct far start on the ship's body (past 300 km; it never comes back under 250 km). The
+# direct far start on the ship's body (past 200 km; it never comes back under 150 km). The
 # leg to UT 1040 runs under the ghost's warp limit; the leg across the end (UT 1060.71) is
 # at 1x, so the end takes the policy's 1x completion path: `ArmFarWatchEndSpawnSwitch`,
 # `ExitWatchModeFromPolicy` (the watch exit holds the far watch, `TryHoldForEndSpawn`), the

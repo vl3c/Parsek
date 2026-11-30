@@ -10,6 +10,7 @@ Not released yet.
 
 ### Changed
 
+- **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
@@ -17,6 +18,8 @@ Not released yet.
 
 ### Fixed
 
+- **The far watch keeps your warp rate and camera view** when it takes over from the near watch
+  and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight

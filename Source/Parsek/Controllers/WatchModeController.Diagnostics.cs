@@ -374,7 +374,7 @@ namespace Parsek
         /// <para>The term still REFUSES a genuinely cross-body ghost for TODAY'S NEAR WATCH -
         /// that is the E5 design intent (FloatingOrigin is centred on the active vessel, so a
         /// ghost at another body has no usable camera frame). Distance is a SEPARATE term
-        /// (<see cref="WatchEnterCutoffMeters"/> = 300 km), where the float-grid step is
+        /// (<see cref="WatchEnterCutoffMeters"/> = 200 km), where the float-grid step is
         /// centimetres, so a same-body in-range ghost is exactly what E5 meant to accept.
         /// Since far watch step 4 a cross-body ghost is still watchable, through the camera
         /// drone, which moves the active vessel (and so the floating origin) to the ghost's
@@ -429,7 +429,7 @@ namespace Parsek
         {
             /// <summary>No state or no body reading: today's refusal stands.</summary>
             Unknown,
-            /// <summary>On the observer's body: today's near watch, or a far watch past 300 km.</summary>
+            /// <summary>On the observer's body: today's near watch, or a far watch past 200 km.</summary>
             SameBody,
             /// <summary>At another body: only the far watch can take it (step 4).</summary>
             OtherBodyFarWatch,
@@ -589,9 +589,9 @@ namespace Parsek
         /// mid-flight far away, so restarting it at the pad next to the player is what the
         /// player asked to watch. WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE opened a second shape
         /// the reset is actively wrong for - an observer at an arrival park with the ghost's
-        /// CURRENT phase alongside them (same body, inside the 300 km entry cutoff) and the loop
+        /// CURRENT phase alongside them (same body, inside the 200 km entry cutoff) and the loop
         /// START at another body tens of thousands of km away. Resetting there teleports the
-        /// camera cross-body and the 305 km exit debounce auto-exits within frames: worse than
+        /// camera cross-body and the 205 km exit debounce auto-exits within frames: worse than
         /// refusing, with a loop-phase reset left behind as a side effect. When the current
         /// phase is itself watchable, the current phase IS the thing to watch.</para>
         ///

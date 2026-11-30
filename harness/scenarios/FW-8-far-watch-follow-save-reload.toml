@@ -15,11 +15,11 @@ id = "FW-8-far-watch-follow-save-reload"
 # `refly-a-recorded`: the Jumping Flea (pid 2905720181) PRELAUNCH on the KSC pad is the
 # ship; tree 47cea2fe7d9e4e9eb6a729a7e280cc41 ("Kerbal X With Probe") looped, the near
 # watch entered 5 s after the relaunch. The ascent leaves the pad: its distance from the
-# pad crosses 290 km about 212 s after the relaunch (read from the committed recordings'
+# pad crosses 190 km about 165 s after the relaunch (290 km at about 212 s; read from the committed recordings'
 # points, mission UT ~244.7 with relaunchUt mapping to mission UT 32.94), so the near
 # watch's takeover (design 8.4, `CheckTakeover`) starts the far watch with no seam start:
 # the camera drone is built beside the pad, takes focus and follows the ghost, and PQS and
-# the floating origin rebuild around a drone 290 km out while the ship stays packed on
+# the floating origin rebuild around a drone 190 km out while the ship stays packed on
 # the pad (design 6.3, 7.1).
 #
 # WHAT IT PROVES:
@@ -52,7 +52,7 @@ id = "FW-8-far-watch-follow-save-reload"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch reload on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 290 km by the camera drone, a residual seam save is written while following, the seam LoadGame is refused during the watch, and after the stop the save loads back into FLIGHT on the Jumping Flea at the pad with no camera drone in the loaded game. Flown green 2026-11-28 (tag flown)."
+description = "Far watch reload on WL-1's host refly-a-recorded: the near watch on the Kerbal X ascent ghost is taken over at 190 km by the camera drone, a residual seam save is written while following, the seam LoadGame is refused during the watch, and after the stop the save loads back into FLIGHT on the Jumping Flea at the pad with no camera drone in the loaded game. Flown green 2026-11-28 (tag flown)."
 instanceProfile = "stock-minimal"
 tags = ["FW-8", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin", "flown"]
 
@@ -73,9 +73,9 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  # The ascent to about 160 km from the pad, warped (the ship on the pad allows rails warp).
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+180}", maxRate = "10" }, expect = "OK", budget = 300 },
-  # 1x across the 290 km crossing (about relaunchUt+212): the takeover happens inside this leg.
+  # The ascent to about 140 km from the pad, warped (the ship on the pad allows rails warp).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing (about relaunchUt+165, V 2026-11-30: 200 km near range): the takeover happens inside this leg.
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
