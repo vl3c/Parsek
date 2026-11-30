@@ -248,9 +248,7 @@ namespace Parsek
             if (rp == null || slot == null)
                 return false;
 
-            var scenario = ParsekScenario.Instance;
-            IReadOnlyList<RecordingSupersedeRelation> supersedes =
-                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
 
             var slotRecordings = new List<Recording>(3);
             AddSlotRecording(slotRecordings, subject);
