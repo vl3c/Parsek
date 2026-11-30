@@ -406,8 +406,8 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | rewind-to-launch | 133 | RW 24, EVA 11, MINE 10, SPW 9, L 4, RSQ 4, PADX 3, SEAT 3, SRV 3 +44 |
 | re-fly | 72 | RF 24, QL 6, RB 5, RW 5, S 5, CI 3, VN 3, LAB 2, RFK 2, RFN 2 +14 |
 | revert | 23 | QL 4, RW 4, IR 3, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +2 |
-| reload | 204 | V 30, QL 21, RF 17, LAB 10, EVA 9, SPW 9, MINE 7, RW 6, VN 6, FW 5 +50 |
-| save | 322 | RW 25, QL 22, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
+| reload | 205 | V 30, QL 21, RF 17, LAB 10, EVA 9, SPW 9, MINE 7, FW 6, RW 6, VN 6 +50 |
+| save | 323 | RW 25, QL 22, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
 | warp | 333 | RW 25, V 21, FW 19, LAB 18, MINE 14, EVA 12, QL 12, SPW 11, PP 10 +86 |
 | physics-warp | 21 | QL 5, ASR 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1, STR 1, V 1 |
 | time-jump | 142 | V 44, RVR 14, RF 9, TP 8, FW 7, QL 6, S 6, GUI 5, H 5, IR 4 +24 |
@@ -422,7 +422,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 484 | 120 | 58 | 17 | 168 | 246 | 271 | 19 | 55 | 180 | 24 | - |
+| Kerbin | 484 | 120 | 58 | 17 | 169 | 247 | 271 | 19 | 55 | 180 | 24 | - |
 | Mun | 78 | 33 | 11 | 6 | 21 | 50 | 57 | - | 19 | 48 | - | 1 |
 | Minmus | 13 | - | - | - | 2 | 2 | 5 | 1 | 7 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -479,7 +479,7 @@ Lanes per family (rows) per timeline operation (columns).
 | FLY | 5 | - | - | - | - | - | - | - | - | - | 5 | - |
 | FORGE | 10 | - | 1 | - | - | 10 | - | - | 1 | - | - | - |
 | FRM | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
-| FW | 19 | 1 | - | - | 5 | 4 | 19 | - | 7 | 2 | 1 | - |
+| FW | 19 | 1 | - | - | 6 | 5 | 19 | - | 7 | 2 | 1 | - |
 | FXC | 1 | 1 | - | - | 1 | 1 | 1 | 1 | - | - | - | - |
 | FXR | 1 | - | 1 | 1 | 1 | 1 | 1 | - | - | - | - | - |
 | GC | 2 | - | - | - | 1 | 1 | 1 | - | - | - | 1 | - |
@@ -658,10 +658,10 @@ Lanes per family (rows) per timeline operation (columns).
 | SetSetting | 737 | H 75, V 67, B 41, RF 31, GUI 28, RW 25, QL 23, L 22, S 20, FW 19 +125 |
 | StopRecording | 424 | V 65, RF 25, RW 24, RVR 19, EVA 17, FW 17, LAB 17, H 15, B 14 +83 |
 | WarpToUT | 333 | RW 25, V 21, FW 19, LAB 18, MINE 14, EVA 12, QL 12, SPW 11, PP 10 +86 |
-| SaveGame | 322 | RW 25, QL 22, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
+| SaveGame | 323 | RW 25, QL 22, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
 | DiscardTree | 287 | V 65, RVR 19, FW 17, LAB 17, H 15, B 14, MINE 14, EVA 12, SPW 9 +52 |
 | RecordingState | 283 | RF 27, V 21, QL 16, LAB 14, FW 12, MINE 12, VN 12, CS 11, EVA 11 +65 |
-| MissionMark | 244 | RW 25, LAB 17, EVA 14, MINE 12, SPW 11, CS 10, QL 8, IR 7, L 6 +75 |
+| MissionMark | 245 | RW 25, LAB 17, EVA 14, MINE 12, SPW 11, CS 10, QL 8, IR 7, L 6 +75 |
 | RunTests | 238 | H 71, RW 25, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +49 |
 | StartRecording | 233 | B 23, RW 23, EVA 15, LAB 14, MINE 12, SPW 9, VN 8, S 7, FAR 6 +61 |
 | CommitTree | 212 | RW 24, EVA 15, MINE 11, QL 9, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +58 |
@@ -688,7 +688,7 @@ Lanes per family (rows) per timeline operation (columns).
 | KscMarkerRecover | 29 | RW 16, RSQ 4, CT 2, WTT 2, CI 1, CPR 1, EVA 1, RS 1, STR 1 |
 | DumpGuiTree | 27 | GUI 26, RSC 1 |
 | ReadVesselResources | 24 | MINE 13, IR 5, LAB 3, AST 1, RC 1, RCN 1 |
-| EnterMapView | 22 | TP 7, V 3, FW 2, GUI 2, RF 2, SLM 2, GS 1, H 1, SPW 1, WL 1 |
+| EnterMapView | 23 | TP 7, FW 3, V 3, GUI 2, RF 2, SLM 2, GS 1, H 1, SPW 1, WL 1 |
 | SimulateStockSwitchClick | 20 | S 4, FLY 3, CI 2, EVA 2, MINE 2, ASR 1, FAR 1, GS 1, KB 1, RF 1 +2 |
 | ExitMapView | 19 | FW 9, GUI 2, RF 2, V 2, GS 1, H 1, SPW 1, W 1 |
 | EvaBoard | 18 | EVA 6, RF 3, RW 3, FLG 2, CX 1, LAB 1, SDM 1, WF 1 |
@@ -1271,7 +1271,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-13-far-watch-w-cycle | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-30 |
 | FW-14-far-watch-loop-mission-end | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-30 |
 | FW-15-far-watch-ghost-ends-no-loop | operator | refly-a-recorded-replay-scope | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
-| FW-16-far-watch-end-spawn-switch | operator | refly-a-recorded-end-spawn | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
+| FW-16-far-watch-end-spawn-switch | operator | refly-a-recorded-end-spawn | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-2-far-follow-hand-back | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-11-30 |
 | FW-20-far-watch-ingame-category | operator | refly-a-recorded | seam | Kerbin | warp | FarWatch | LIVE-PROVEN 2026-11-28 |
 | FW-21-marker-menu-watch | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |

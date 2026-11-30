@@ -26,6 +26,21 @@ namespace Parsek
         HoldLast,
     }
 
+    /// <summary>Where an orbiting hold puts the drone (todo FAR-WATCH-PAST-END-DRONE-FALLS).</summary>
+    internal enum FarWatchEndOrbitPlacement
+    {
+        /// <summary>A body-fixed hold: no orbit.</summary>
+        NotOrbital,
+        /// <summary>The drone is written onto the recording's end orbit.</summary>
+        Place,
+        /// <summary>No end orbit resolves: the drone keeps its last follow orbit.</summary>
+        KeepNoOrbit,
+        /// <summary>The end orbit names a body this game does not have.</summary>
+        KeepNoBody,
+        /// <summary>The end orbit's state at this UT failed the drone's state check.</summary>
+        KeepInvalidState,
+    }
+
     /// <summary>The far watch's answer when a mission's next copy is not drawn after the end hold (item 31).</summary>
     internal enum FarWatchMissionCopyStep
     {
@@ -222,6 +237,74 @@ namespace Parsek
         {
             return !double.IsNaN(playbackUT) && !double.IsNaN(endUT) && endUT > startUT
                 && playbackUT > endUT;
+        }
+
+        /// <summary>
+        /// The last UT the follow reads from the trajectory: the recording's end, or its last
+        /// authored sample (the last flat point or the end of the last orbit segment) when that
+        /// is earlier. Between the last sample and a later end the positioner clamps to the last
+        /// point, so the target stands still body-fixed and the follow velocity reads only the
+        /// body's rotation: the Mun watch of 2026-11-30 (#45, last point 60968.70, end 60969.18)
+        /// wrote about 14 m/s to the drone at 102 km and the packed drone fell from rest into the
+        /// Mun (todo FAR-WATCH-PAST-END-DRONE-FALLS). A recording with no sample keeps its end.
+        /// </summary>
+        internal static double ResolveFollowEndUT(double startUT, double endUT,
+            double lastPointUT, double lastSegmentEndUT)
+        {
+            double authored = double.NaN;
+            if (!double.IsNaN(lastPointUT) && !double.IsInfinity(lastPointUT))
+                authored = lastPointUT;
+            if (!double.IsNaN(lastSegmentEndUT) && !double.IsInfinity(lastSegmentEndUT)
+                && (double.IsNaN(authored) || lastSegmentEndUT > authored))
+                authored = lastSegmentEndUT;
+            if (double.IsNaN(authored) || double.IsNaN(endUT) || authored <= startUT)
+                return endUT;
+            return authored < endUT ? authored : endUT;
+        }
+
+        /// <summary>
+        /// Where the drone goes when an inertial (orbiting) hold starts past the followed
+        /// recording's end or for its end spawn: onto the recording's end orbit (the orbit the
+        /// coasting ghost, the held ghost, the CommNet node and the end spawn all use) when one
+        /// resolves to a valid state, else it keeps the orbit its last follow write gave it. A
+        /// body-fixed hold never takes an orbit.
+        /// </summary>
+        internal static FarWatchEndOrbitPlacement DecideEndOrbitPlacement(FarWatchEndSpawnHold hold,
+            bool orbitChosen, bool bodyFound, bool stateValid)
+        {
+            if (hold != FarWatchEndSpawnHold.Inertial)
+                return FarWatchEndOrbitPlacement.NotOrbital;
+            if (!orbitChosen)
+                return FarWatchEndOrbitPlacement.KeepNoOrbit;
+            if (!bodyFound)
+                return FarWatchEndOrbitPlacement.KeepNoBody;
+            return stateValid ? FarWatchEndOrbitPlacement.Place : FarWatchEndOrbitPlacement.KeepInvalidState;
+        }
+
+        /// <summary>The one line naming where the drone was put when an orbiting hold started.</summary>
+        internal static string FormatEndOrbitPlacementLine(FarWatchEndOrbitPlacement placement, string context,
+            int index, string recordingId, string orbitSource, string bodyName, double altitudeM,
+            double periapsisAltM, double apoapsisAltM, double jumpM)
+        {
+            if (placement == FarWatchEndOrbitPlacement.Place)
+                return string.Format(CultureInfo.InvariantCulture,
+                    "drone placed on the end orbit context={0} rec=#{1} id={2} source={3} body={4} altM={5:F0} peAltM={6:F0} apAltM={7:F0} jumpM={8:F1}",
+                    context, index, recordingId ?? "(null)", orbitSource ?? "(none)", bodyName ?? "(none)",
+                    altitudeM, periapsisAltM, apoapsisAltM, jumpM);
+            return string.Format(CultureInfo.InvariantCulture,
+                "drone keeps its last follow orbit context={0} rec=#{1} id={2} placement={3} source={4} body={5}",
+                context, index, recordingId ?? "(null)", placement, orbitSource ?? "(none)", bodyName ?? "(none)");
+        }
+
+        /// <summary>The summary line of one past-end hold, with the lowest drone altitude seen in it.</summary>
+        internal static string FormatPastEndHoldSummaryLine(string reason, int index, string recordingId,
+            FarWatchEndSpawnHold hold, int ticks, double minAltitudeM, double lastAltitudeM, string bodyName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "past-end hold ended reason={0} rec=#{1} id={2} hold={3} ticks={4} droneMinAltM={5:F0} droneAltM={6:F0} body={7}",
+                reason ?? "(none)", index, recordingId ?? "(null)", hold, ticks,
+                double.IsNaN(minAltitudeM) ? double.NaN : minAltitudeM,
+                lastAltitudeM, bodyName ?? "(none)");
         }
 
         /// <summary>

@@ -2033,6 +2033,71 @@ namespace Parsek
                 || TerminalOrbitSpawnSafety.HasActiveHold(rec);
         }
 
+        /// <summary>
+        /// Pure: does an orbiting tip whose end spawn a later recording of the same vessel owns
+        /// keep its flight map vessel through the gap before that recording takes over? The
+        /// terminal-real-spawn retention above refuses a superseded spawn, so the map vessel was
+        /// destroyed when the tip left its orbit segments and nothing drew the vessel until the
+        /// later recording started, while the ghost coasted and the CommNet node held (todo
+        /// FAR-WATCH-CONTINUATION-GAP-NO-MAP-LINE). The takeover is the shared continuation core's
+        /// (<see cref="GhostCommNetMath.ResolveContinuationTakeover(Recording, IReadOnlyList{Recording}, GhostChain, IReadOnlyDictionary{string, TimelineInactiveReason}, out Recording)"/>,
+        /// the one the CommNet hold and the watch's continuation coast read): held only while it
+        /// is a later start (<see cref="ContinuationTakeoverKind.HoldUntil"/>) not yet reached. A
+        /// loop replay, debris, a chain branch, a non-orbiting end or a recording with no orbit
+        /// data never holds.
+        /// </summary>
+        internal static bool DecideContinuationHoldMapRetention(
+            bool hasFutureSegment,
+            bool loopReplay,
+            bool isDebris,
+            int chainBranch,
+            TerminalState? terminal,
+            bool terminalSpawnSuperseded,
+            bool hasOrbitData,
+            ContinuationTakeoverKind takeoverKind,
+            double takeoverUT,
+            double effUT)
+        {
+            if (hasFutureSegment || loopReplay || isDebris || chainBranch > 0)
+                return false;
+            if (!terminal.HasValue || terminal.Value != TerminalState.Orbiting)
+                return false;
+            if (!terminalSpawnSuperseded || !hasOrbitData)
+                return false;
+            return takeoverKind == ContinuationTakeoverKind.HoldUntil
+                && !double.IsNaN(takeoverUT) && !double.IsNaN(effUT) && effUT < takeoverUT;
+        }
+
+        /// <summary>
+        /// Live form of <see cref="DecideContinuationHoldMapRetention"/> over the committed list
+        /// and the loaded timeline-inactive rows. <paramref name="takeoverUT"/> and
+        /// <paramref name="carrierId"/> name the later recording (NaN / null when none).
+        /// </summary>
+        internal static bool ShouldRetainMapPresenceForContinuationHold(
+            Recording rec,
+            bool hasFutureSegment,
+            bool loopReplay,
+            double effUT,
+            IReadOnlyList<Recording> committed,
+            out double takeoverUT,
+            out string carrierId)
+        {
+            takeoverUT = double.NaN;
+            carrierId = null;
+            if (rec == null || hasFutureSegment || loopReplay
+                || string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                || rec.TerminalStateValue != TerminalState.Orbiting)
+                return false;
+            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
+                rec, committed, null, out Recording carrier);
+            takeoverUT = takeover.TakeoverUT;
+            carrierId = carrier != null ? carrier.RecordingId : null;
+            return DecideContinuationHoldMapRetention(hasFutureSegment, loopReplay, rec.IsDebris,
+                rec.ChainBranch, rec.TerminalStateValue, true,
+                VesselSpawner.HasRecordedTerminalOrbit(rec) || rec.HasOrbitSegments,
+                takeover.Kind, takeover.TakeoverUT, effUT);
+        }
+
         internal static bool TryResolveTerminalFallbackMapOrbitUpdate(
             Recording rec,
             int idx,

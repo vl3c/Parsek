@@ -138,6 +138,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: does a ghost the policy holds past its end (a warp-deferred or blocked end spawn,
+        /// #96) ride its end orbit? Only an orbiting end, and not a chain tip the blocked-tip hold
+        /// already places. A held ghost left at its last pose rides the floating origin with an
+        /// orbiting camera vessel (the far watch's drone), away from where the vessel really
+        /// coasts (todo FAR-WATCH-PAST-END-DRONE-FALLS: the Mun watch's held ghost and its map
+        /// marker fell with the drone). Null when it rides it, else the reason it does not.
+        /// </summary>
+        internal static string DecideHeldGhostEndOrbit(TerminalState? terminal, bool chainTipHeld,
+            bool hasLoadedVisuals)
+        {
+            if (!terminal.HasValue || terminal.Value != TerminalState.Orbiting)
+                return "terminal-not-orbiting";
+            if (chainTipHeld)
+                return "chain-tip-hold";
+            if (!hasLoadedVisuals)
+                return "no-loaded-visuals";
+            return null;
+        }
+
+        /// <summary>
         /// Pure: one frame of a coast. The ghost or its slot is gone: release. The clock is back
         /// inside the recording (a jump back): release and let playback draw it. The later
         /// recording's ghost is drawn: hand over. Before the takeover UT: hold. Past the later

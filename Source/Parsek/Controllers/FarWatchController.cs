@@ -664,6 +664,10 @@ namespace Parsek
             followJumps = 0;
             ghostDevJumpSkips = 0;
             pastEndHeldRecordingId = null;
+            pastEndHoldIndex = -1;
+            pastEndHoldTicks = 0;
+            pastEndMinAltM = double.NaN;
+            endOrbitPlacedRecordingId = null;
             ghostDevJumpWindowMax = 0.0;
             postJumpSamplePending = false;
             lastFollowJumpKind = null;
@@ -1693,6 +1697,8 @@ namespace Parsek
             if (followGhost)
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatHighWarpDeviationLine(
                     highWarpDevMax, highWarpDevSamples, WarpThresholds.GhostHide, ghostRecordingId));
+            LogPastEndHoldSummary("watch-end");
+            pastEndHeldRecordingId = null;
             followGhost = false;
             shipLoadedFrames = 0;
             if (host.IsWatchingGhost)

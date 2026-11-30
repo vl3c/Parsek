@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using KSP.UI.Screens.Mapview;
 using UnityEngine;
 
 namespace Parsek
 {
     internal enum WatchCameraMode { Free, HorizonLocked }
+
+    /// <summary>Where a captured watch camera state is read from (live, the last flight view, or none).</summary>
+    internal enum WatchCameraCaptureSource { Live, LastFlightView, None }
     internal enum HorizonForwardSource
     {
         ProjectedVelocity,
@@ -1331,10 +1335,65 @@ namespace Parsek
         /// </summary>
         private bool TryCaptureActiveWatchCameraState(out WatchCameraTransitionState cameraState)
         {
-            return TryCaptureCurrentFlightCameraState(
-                currentCameraMode,
-                userModeOverride,
-                out cameraState);
+            WatchCameraCaptureSource source = ChooseWatchCameraCaptureSource(
+                ReadMapViewEnabledCore(), hasLastFlightViewCameraState);
+            switch (source)
+            {
+                case WatchCameraCaptureSource.Live:
+                    return TryCaptureCurrentFlightCameraState(
+                        currentCameraMode,
+                        userModeOverride,
+                        out cameraState);
+                case WatchCameraCaptureSource.LastFlightView:
+                    cameraState = lastFlightViewCameraState;
+                    cameraState.Mode = currentCameraMode;
+                    cameraState.UserModeOverride = userModeOverride;
+                    ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                        "Watch camera state read from the last flight view (map view on): rec=#{0} distance={1:F1} pitch={2:F1} hdg={3:F1} mode={4}",
+                        watchedRecordingIndex, cameraState.Distance, cameraState.Pitch, cameraState.Heading,
+                        currentCameraMode));
+                    return true;
+                default:
+                    cameraState = default(WatchCameraTransitionState);
+                    ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                        "Watch camera state not captured (map view on, no flight view state yet): rec=#{0}",
+                        watchedRecordingIndex));
+                    return false;
+            }
+        }
+
+        // The last watch camera state read in the flight view, for a capture asked in map view.
+        private bool hasLastFlightViewCameraState;
+        private WatchCameraTransitionState lastFlightViewCameraState;
+        private bool watchMapViewSeen;
+        private bool watchMapViewWasOn;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadMapViewEnabledCore() => MapView.MapIsEnabled;
+
+        /// <summary>
+        /// Once per watch frame: in the flight view the live camera state is kept as the last
+        /// flight-view state, and a map-view toggle logs the camera distance either side.
+        /// </summary>
+        private void TrackWatchMapViewCamera()
+        {
+            bool mapOn = ReadMapViewEnabledCore();
+            FlightCamera cam = FlightCamera.fetch;
+            double live = cam != null ? cam.Distance : double.NaN;
+            if (watchMapViewSeen && mapOn != watchMapViewWasOn)
+            {
+                ParsekLog.Info("CameraFollow", FormatWatchMapViewToggleLine(mapOn, watchedRecordingIndex,
+                    host != null && host.IsFarWatchRunningForWatch, live, hasLastFlightViewCameraState,
+                    lastFlightViewCameraState.Distance, currentCameraMode));
+            }
+            watchMapViewSeen = true;
+            watchMapViewWasOn = mapOn;
+            if (!mapOn && TryCaptureCurrentFlightCameraState(currentCameraMode, userModeOverride,
+                    out WatchCameraTransitionState state))
+            {
+                lastFlightViewCameraState = state;
+                hasLastFlightViewCameraState = true;
+            }
         }
 
         private void RememberWatchCameraState(WatchCameraTransitionState cameraState)
@@ -1457,11 +1516,43 @@ namespace Parsek
                 : WatchCameraMode.Free;
         }
 
+        /// <summary>
+        /// Whether the watch picks its camera mode by altitude this frame. Never while the player
+        /// chose a mode, while a chain transfer holds the mode, or during a far watch: the far
+        /// watch keeps the player's view (owner ruling 2026-11-30; the Mun watch auto-switched to
+        /// HorizonLocked at 50 km and lost the player's angle and zoom, todo
+        /// FAR-WATCH-CAMERA-VIEW-LOST). The near watch keeps its altitude choice.
+        /// </summary>
         internal static bool ShouldRunAutomaticWatchCameraModeSelection(
             bool userModeOverride,
-            bool suppressAutoModeAfterChainTransfer)
+            bool suppressAutoModeAfterChainTransfer,
+            bool farWatchRunning = false)
         {
-            return !userModeOverride && !suppressAutoModeAfterChainTransfer;
+            return !userModeOverride && !suppressAutoModeAfterChainTransfer && !farWatchRunning;
+        }
+
+        /// <summary>
+        /// Where a captured watch camera state comes from. The flight camera is read only in the
+        /// flight view: in map view it is parked (the Mun watch's segment transfer read stock's
+        /// 150 km maximum distance there and applied it to the new ghost), so the last state
+        /// captured in the flight view is used, or nothing when none was.
+        /// </summary>
+        internal static WatchCameraCaptureSource ChooseWatchCameraCaptureSource(bool mapViewOn,
+            bool hasLastFlightViewState)
+        {
+            if (!mapViewOn)
+                return WatchCameraCaptureSource.Live;
+            return hasLastFlightViewState ? WatchCameraCaptureSource.LastFlightView : WatchCameraCaptureSource.None;
+        }
+
+        /// <summary>The one line of a map-view toggle during a watch, with the camera distance either side.</summary>
+        internal static string FormatWatchMapViewToggleLine(bool entered, int recordingIndex, bool farWatch,
+            double liveDistance, bool hasLastFlightView, double lastFlightViewDistance, WatchCameraMode mode)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Watch camera map {0}: rec=#{1} farWatch={2} mode={3} liveDistance={4:F1} lastFlightViewDistance={5}",
+                entered ? "entry" : "exit", recordingIndex, farWatch, mode, liveDistance,
+                hasLastFlightView ? lastFlightViewDistance.ToString("F1", CultureInfo.InvariantCulture) : "none");
         }
 
         internal static (float pitch, float heading) CompensateTransferredWatchAngles(
@@ -2164,6 +2255,7 @@ namespace Parsek
 
         private void ResetWatchState(bool preserveLineageProtection, bool destroyOverlapAnchor)
         {
+            watchMapViewSeen = false;
             if (preserveLineageProtection)
                 PreserveLineageProtectionOnExit();
             else
@@ -2697,6 +2789,8 @@ namespace Parsek
         /// Updates the horizonProxy rotation and auto-detects camera mode each frame.
         /// Called from UpdateWatchCamera after the camera position is driven.
         /// </summary>
+        private string lastFarWatchHeldAutoModeKey;
+
         private void UpdateHorizonProxy(GhostPlaybackState state)
         {
             if (state.horizonProxy == null) return;
@@ -2710,9 +2804,11 @@ namespace Parsek
 
             // Auto-detect mode (unless user overrode, or a chain transfer is
             // deliberately preserving continuity across an atmosphere boundary).
+            bool farWatchRunning = host != null && host.IsFarWatchRunningForWatch;
             if (ShouldRunAutomaticWatchCameraModeSelection(
                     userModeOverride,
-                    suppressAutoModeAfterChainTransfer)
+                    suppressAutoModeAfterChainTransfer,
+                    farWatchRunning)
                 && body != null)
             {
                 bool shouldLock = ShouldAutoHorizonLock(
@@ -2743,6 +2839,21 @@ namespace Parsek
                             currentCameraMode, state.lastInterpolatedAltitude,
                             state.lastInterpolatedBodyName));
                 }
+            }
+            else if (farWatchRunning && !userModeOverride && body != null)
+            {
+                bool shouldLock = ShouldAutoHorizonLock(
+                    body.atmosphere, body.atmosphereDepth, state.lastInterpolatedAltitude);
+                var autoMode = shouldLock ? WatchCameraMode.HorizonLocked : WatchCameraMode.Free;
+                string key = autoMode != currentCameraMode ? currentCameraMode + ">" + autoMode : null;
+                if (key != null && key != lastFarWatchHeldAutoModeKey)
+                {
+                    ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                        "Watch camera auto-mode held during the far watch: mode={0} auto={1} alt={2:F0}m body={3}",
+                        currentCameraMode, autoMode, state.lastInterpolatedAltitude,
+                        state.lastInterpolatedBodyName));
+                }
+                lastFarWatchHeldAutoModeKey = key;
             }
             else if (suppressAutoModeAfterChainTransfer && body != null)
             {
@@ -3077,6 +3188,7 @@ namespace Parsek
             }
 
             UpdateMapFocusRestore();
+            TrackWatchMapViewCamera();
 
             // Watch-end hold timer: after non-looped playback completes, the ghost
             // is held visible for a few seconds so the user sees the terminal state.
