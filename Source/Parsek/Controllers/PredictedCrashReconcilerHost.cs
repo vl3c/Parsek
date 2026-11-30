@@ -156,13 +156,14 @@ namespace Parsek
                 firstObserved.Remove(rec.RecordingId);
             }
 
-            // Q13b late: a recovery the live handler skipped (a Re-Fly session was running) is
-            // converted once the session has ended (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY).
+            // Q13b late: a recovery the live handler skipped (a Re-Fly session was running) and
+            // the session's Merge recorded as a VesselRecovered row is converted here (todo
+            // ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY).
             int recovered = 0;
             if (pass.RemovedByPlayer.Count > 0)
             {
                 recovered = ParsekScenario.ApplyDeferredRecoveryOfCommittedPredictions(
-                    pass.RemovedByPlayer, EffectiveState.EarliestRecoveryRowUTLive, crashOwnedElsewhere,
+                    pass.RemovedByPlayer, EffectiveState.EarliestVesselRecoveredRowUTLive, crashOwnedElsewhere,
                     "PredictedCrashReconcile:" + SceneName, out List<string> notConverted);
                 for (int i = 0; i < notConverted.Count; i++)
                     failedIds.Add(notConverted[i]);

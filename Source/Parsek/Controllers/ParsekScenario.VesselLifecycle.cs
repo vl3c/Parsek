@@ -275,7 +275,8 @@ namespace Parsek
             // row read the Recovered ending. Parsek's own programmatic recoveries are not the
             // player's outcome.
             if (!GameStateRecorder.SuppressCrewEvents)
-                ReconcileRecoveredCommittedPredictions(VesselLaunchIdentity.ReadLaunchGuid(pv), now, recoveredCrew);
+                ReconcileRecoveredCommittedPredictions(
+                    VesselLaunchIdentity.ReadLaunchGuid(pv), now, recoveredCrew, identity.DisplayName, pv.persistentId);
 
             // #444: when recovery happens outside the Flight scene (tracking station or
             // post-flight summary at KSC), KSP's FundsChanged(VesselRecovery) event lies
@@ -400,17 +401,25 @@ namespace Parsek
         /// Owner ruling Q13, the live shell of <see cref="ApplyRecoveryOfCommittedPredictions"/>:
         /// the trees a live session owns (the flight's active tree, the pending tree) are left
         /// to that session's commit, and nothing is touched while a Re-Fly session runs (its
-        /// Merge / Discard decide). Matches by launch guid only.
+        /// Merge / Discard decide): the recovery is noted on the session marker instead, and
+        /// only a Merge turns it into the ledger row the predicted-crash pass converts from
+        /// (<see cref="SupersedeCommit.CommitSkippedRecoveriesOnMerge"/>). Matches by launch
+        /// guid only.
         /// </summary>
         private void ReconcileRecoveredCommittedPredictions(
-            string launchGuid, double now, IEnumerable<string> recoveredCrew)
+            string launchGuid, double now, IEnumerable<string> recoveredCrew,
+            string vesselName, uint vesselPid)
         {
             if (string.IsNullOrEmpty(launchGuid))
                 return;
             if (ActiveReFlySessionMarker != null)
             {
-                ParsekLog.Verbose("Scenario",
-                    $"Committed predicted-ending recovery skipped for guid={launchGuid}: a Re-Fly session is active");
+                bool noted = ActiveReFlySessionMarker.NoteSkippedRecovery(launchGuid, now, vesselName, vesselPid);
+                ParsekLog.Info("Scenario",
+                    $"Committed predicted-ending recovery deferred for guid={launchGuid} " +
+                    $"vessel='{vesselName ?? ""}' ut={now.ToString("F1", CultureInfo.InvariantCulture)}: " +
+                    $"a Re-Fly session is active (sess={ActiveReFlySessionMarker.SessionId ?? "<no-id>"}, " +
+                    $"noted={(noted ? "new" : "kept")}); written to the ledger only if the session merges");
                 return;
             }
             var flight = ParsekFlight.Instance;
@@ -508,11 +517,13 @@ namespace Parsek
         /// (<see cref="PredictedCrashReconcileOutcome.RemovedByPlayer"/>). A recovery the live
         /// handler could not convert (a Re-Fly session was running) is converted now, through
         /// the same clone and same-id replace as
-        /// <see cref="ApplyRecoveryOfCommittedPredictions"/>, at the UT of the earliest recovery
-        /// row (<paramref name="recoveryRowUT"/>, NaN when the recording carries only a
-        /// termination row, which is left as committed). The rows are written per recording id
-        /// only for the recovered vessel's own launch (launch guid, never a bare pid), so a row
-        /// names its launch; the recovered crew are not known here (the start seats decide).
+        /// <see cref="ApplyRecoveryOfCommittedPredictions"/>, at the UT of the earliest
+        /// <see cref="GameActionType.VesselRecovered"/> row (<paramref name="recoveryRowUT"/>,
+        /// NaN when there is none: a termination row, or a payout row a Discarded session left,
+        /// is never read as the recovery). That row is written only outside a Re-Fly session or
+        /// by the session's Merge (<see cref="SupersedeCommit.CommitSkippedRecoveriesOnMerge"/>),
+        /// per recording id and only for the recovered vessel's own launch (launch guid, never a
+        /// bare pid); the recovered crew are not known here (the start seats decide).
         /// Nothing is converted while a Re-Fly session runs. A converted recording ends
         /// Recovered and is no longer a predicted crash, so a later pass or a reload never
         /// converts it again. <paramref name="notConverted"/> lists the recordings with a
@@ -538,7 +549,7 @@ namespace Parsek
                 return 0;
             }
 
-            int applied = 0, terminatedOnly = 0;
+            int applied = 0, noVesselRecoveredRow = 0;
             for (int i = 0; i < removedByPlayer.Count; i++)
             {
                 Recording rec = removedByPlayer[i];
@@ -547,7 +558,7 @@ namespace Parsek
                 double ut = recoveryRowUT(rec);
                 if (double.IsNaN(ut) || double.IsInfinity(ut))
                 {
-                    terminatedOnly++;
+                    noVesselRecoveredRow++;
                     continue;
                 }
                 int converted = ApplyRecoveryOfCommittedPredictions(
@@ -570,7 +581,7 @@ namespace Parsek
                 $"Deferred recovery pass: context={context ?? "(none)"} " +
                 $"candidates={removedByPlayer.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"applied={applied.ToString(CultureInfo.InvariantCulture)} " +
-                $"terminatedOnly={terminatedOnly.ToString(CultureInfo.InvariantCulture)} " +
+                $"noVesselRecoveredRow={noVesselRecoveredRow.ToString(CultureInfo.InvariantCulture)} " +
                 $"leftAsCommitted={notConverted.Count.ToString(CultureInfo.InvariantCulture)}");
             return applied;
         }

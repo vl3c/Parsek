@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Xunit;
 using F = Parsek.Tests.PredictedTouchdownStockFateTests;
 
@@ -10,12 +11,15 @@ namespace Parsek.Tests
     /// live recovery handler leaves committed predicted crashes alone while a Re-Fly session
     /// runs, and nothing replayed that skipped conversion after the session ended, so the
     /// committed predicted crash (crew dead, death penalty booked) stayed although the player
-    /// recovered the stage. The predicted-crash pass now converts a predicted Destroyed that is
-    /// gone from the world with a recovery row tagged to it, through the same clone and same-id
-    /// replace, at the recovery row's UT. Cells: the skipped-then-converted path with the money
-    /// unchanged, idempotence across passes and a save / load, no conversion while the session
-    /// runs, another launch of the same craft (same baked pid and name) left alone, a
-    /// termination-only row left alone, and a row from before the recorded flight refused.
+    /// recovered the stage. The handler now notes the recovery on the session marker; only a
+    /// MERGE writes it as a VesselRecovered row, and the predicted-crash pass converts a
+    /// predicted Destroyed gone from the world from that row (never from a payout row, which a
+    /// Discard leaves behind), through the same clone and same-id replace. Cells: skipped, merged,
+    /// then converted with the money unchanged; skipped then DISCARDED, never converted;
+    /// idempotence across passes, merges and a save / load; no conversion while the session
+    /// runs; another launch of the same craft (same baked pid and name) left alone; a
+    /// termination-only row left alone; a row from before the recorded flight refused; the
+    /// marker's persistence; the merge / discard wiring.
     /// </summary>
     [Collection("Sequential")]
     public class CrashPassDeferredRecoveryTests : IDisposable
@@ -232,7 +236,7 @@ namespace Parsek.Tests
         private static int ApplyDeferred(PredictedCrashReconcilePassResult pass, out List<string> notConverted)
         {
             return ParsekScenario.ApplyDeferredRecoveryOfCommittedPredictions(
-                pass.RemovedByPlayer, EffectiveState.EarliestRecoveryRowUTLive, null, "test", out notConverted);
+                pass.RemovedByPlayer, EffectiveState.EarliestVesselRecoveredRowUTLive, null, "test", out notConverted);
         }
 
         // ================================================================== skipped, then converted
@@ -253,6 +257,7 @@ namespace Parsek.Tests
             // stock's payout is booked against the stage's recording.
             ParsekScenario scenario = InstallScenario(OtherFlightReFly());
             Assert.Equal(0, RecoverLive(StageGuid, RecoveryUT));
+            Assert.True(scenario.ActiveReFlySessionMarker.NoteSkippedRecovery(StageGuid, RecoveryUT, StageName, StagePid));
             Assert.Empty(Rows(GameActionType.VesselRecovered, StageId));
             List<GameAction> funds = RecoveryFundsRows();
             Assert.Single(funds);
@@ -266,7 +271,7 @@ namespace Parsek.Tests
             Assert.Empty(during.RemovedByPlayer);
             Assert.Equal(1, during.Count(PredictedCrashReconcileOutcome.OwnedElsewhere));
             Assert.Equal(0, ParsekScenario.ApplyDeferredRecoveryOfCommittedPredictions(
-                new List<Recording> { stage }, EffectiveState.EarliestRecoveryRowUTLive, null, "test",
+                new List<Recording> { stage }, EffectiveState.EarliestVesselRecoveredRowUTLive, null, "test",
                 out List<string> refusedDuring));
             Assert.Empty(refusedDuring);
             Assert.Same(stage, RecordingStore.FindRecordingById(StageId));
@@ -274,7 +279,14 @@ namespace Parsek.Tests
                 && l.Contains("Deferred recovery of committed predicted crashes skipped")
                 && l.Contains("a Re-Fly session is active"));
 
-            // The session ends; the next crash pass converts.
+            // The payout row alone is never read as the recovery (a Discard leaves it behind).
+            Assert.True(double.IsNaN(EffectiveState.EarliestVesselRecoveredRowUTLive(stage)));
+
+            // The session merges: its skipped recovery becomes a VesselRecovered row on the
+            // stage's recording, then the marker clears; the next crash pass converts.
+            Assert.Equal(1, SupersedeCommit.CommitSkippedRecoveriesOnMerge(scenario.ActiveReFlySessionMarker, "test-merge"));
+            Assert.Single(Rows(GameActionType.VesselRecovered, StageId));
+            Assert.Equal(RecoveryUT, Rows(GameActionType.VesselRecovered, StageId)[0].UT);
             scenario.ActiveReFlySessionMarker = null;
             PredictedCrashReconcilePassResult pass = CrashPass();
             Assert.Single(pass.RemovedByPlayer);
@@ -310,6 +322,128 @@ namespace Parsek.Tests
                 && l.Contains(StageId));
         }
 
+        // ================================================================== discarded session
+
+        // Review repro: a recovery made during a Re-Fly that the player then DISCARDS. The
+        // Discard removes only the attempt's own rows, so the payout row tagged to the stage
+        // survives; the Discard reloads a world where the stage still flies and stock later
+        // deletes it as predicted. catches: the crash pass reading that stale payout row as the
+        // recovery and reviving a crew stock killed.
+        [Fact]
+        public void RecoverySkippedDuringReFly_ThenDiscarded_IsNeverConverted()
+        {
+            AddVesselLossEvent(StageId, 1300.0);
+            Recording stage = PredictedCrashStage(StageId, StageGuid);
+            F.CommitTreeWith(F.Core(), stage);
+            ParsekScenario scenario = InstallScenario(OtherFlightReFly());
+            RecoverLive(StageGuid, RecoveryUT);
+            scenario.ActiveReFlySessionMarker.NoteSkippedRecovery(StageGuid, RecoveryUT, StageName, StagePid);
+            Assert.Equal(0, Ledger.RemoveActionsForRecordings(new HashSet<string> { "rec_other_provisional" }, "discard"));
+            scenario.ActiveReFlySessionMarker = null;
+            Assert.Single(RecoveryFundsRows());
+
+            PredictedCrashReconcilePassResult pass = CrashPass();
+            Assert.Single(pass.RemovedByPlayer);
+            Assert.Equal(0, ApplyDeferred(pass, out List<string> notConverted));
+            Assert.Empty(notConverted);
+            Recording after = RecordingStore.FindRecordingById(StageId);
+            Assert.Same(stage, after);
+            Assert.Equal(TerminalState.Destroyed, after.TerminalStateValue);
+            Assert.True(after.TerminalPredicted);
+            Assert.Equal(KerbalEndState.Dead, Rows(GameActionType.KerbalAssignment, StageId)[0].KerbalEndStateField);
+            Assert.Single(Rows(GameActionType.ReputationPenalty, StageId));
+            Assert.Empty(Rows(GameActionType.VesselRecovered, StageId));
+            Assert.Contains(logLines, l => l.Contains("Deferred recovery pass") && l.Contains("noVesselRecoveredRow=1"));
+        }
+
+        // ================================================================== the marker
+
+        // The skipped recovery rides the marker across a save / load (a reload between the
+        // recovery and the Merge), one entry per launch, the earliest recovery kept; a marker
+        // with none writes no node.
+        [Fact]
+        public void SkippedRecoveries_RoundTripOnTheMarker_OnePerLaunch()
+        {
+            ReFlySessionMarker marker = OtherFlightReFly();
+            var bare = new ConfigNode("PARENT");
+            marker.SaveInto(bare);
+            Assert.Empty(bare.GetNode(ReFlySessionMarker.NodeName).GetNodes(ReFlySkippedRecovery.NodeName));
+
+            Assert.True(marker.NoteSkippedRecovery(StageGuid.ToUpperInvariant(), 1600.0, StageName, StagePid));
+            Assert.False(marker.NoteSkippedRecovery(StageGuid, RecoveryUT, StageName, StagePid));
+            Assert.False(marker.NoteSkippedRecovery(StageGuid, 1700.0, StageName, StagePid));
+            Assert.True(marker.NoteSkippedRecovery(OtherGuid, 1800.0, "Other", 0u));
+            Assert.False(marker.NoteSkippedRecovery(null, 1800.0, "None", 0u));
+            Assert.False(marker.NoteSkippedRecovery(OtherGuid, double.NaN, "Other", 0u));
+            Assert.Equal(2, marker.SkippedRecoveries.Count);
+
+            var parent = new ConfigNode("PARENT");
+            marker.SaveInto(parent);
+            ReFlySessionMarker loaded = ReFlySessionMarker.LoadFrom(parent.GetNode(ReFlySessionMarker.NodeName));
+            Assert.Equal(2, loaded.SkippedRecoveries.Count);
+            Assert.Equal(StageGuid, loaded.SkippedRecoveries[0].LaunchGuid);
+            Assert.Equal(RecoveryUT, loaded.SkippedRecoveries[0].RecoveryUT);
+            Assert.Equal(StageName, loaded.SkippedRecoveries[0].VesselName);
+            Assert.Equal(StagePid, loaded.SkippedRecoveries[0].VesselPersistentId);
+            Assert.Equal(OtherGuid, loaded.SkippedRecoveries[1].LaunchGuid);
+            Assert.Equal(0u, loaded.SkippedRecoveries[1].VesselPersistentId);
+        }
+
+        // The wiring: the live handler notes a skipped recovery on the marker; every path that
+        // ends a session as merged writes the notes before clearing the marker; no discard path
+        // writes them.
+        [Fact]
+        public void MergePathsCommitTheSkippedRecoveries_DiscardPathsNever()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string Read(params string[] rel) => File.ReadAllText(Path.Combine(root, Path.Combine(rel)));
+
+            string lifecycle = Read("Source", "Parsek", "Controllers", "ParsekScenario.VesselLifecycle.cs");
+            int handler = lifecycle.IndexOf("private void ReconcileRecoveredCommittedPredictions(", StringComparison.Ordinal);
+            Assert.True(handler >= 0);
+            int note = lifecycle.IndexOf("ActiveReFlySessionMarker.NoteSkippedRecovery(", handler, StringComparison.Ordinal);
+            int apply = lifecycle.IndexOf("ApplyRecoveryOfCommittedPredictions(", handler, StringComparison.Ordinal);
+            Assert.True(note > handler && note < apply, "the Re-Fly branch notes the recovery before the conversion");
+
+            AssertEachClearFollowsACommit(Read("Source", "Parsek", "Rewind", "SupersedeCommit.cs"), 2);
+            AssertEachClearFollowsACommit(Read("Source", "Parsek", "Rewind", "MergeJournalOrchestrator.cs"), 3);
+
+            string[][] discardFiles =
+            {
+                new[] { "Source", "Parsek", "Rewind", "MergeDialog.ReFlyDiscard.cs" },
+                new[] { "Source", "Parsek", "Rewind", "RevertInterceptor.cs" },
+                new[] { "Source", "Parsek", "Rewind", "LoadTimeSweep.cs" },
+                new[] { "Source", "Parsek", "Recording", "TreeDiscardPurge.cs" },
+                new[] { "Source", "Parsek", "Controllers", "ParsekScenario.InSessionHandoff.cs" },
+                new[] { "Source", "Parsek", "Controllers", "ParsekScenario.RewindLoad.cs" },
+                new[] { "Source", "Parsek", "Controllers", "ParsekScenario.RewindStaging.cs" },
+            };
+            foreach (string[] f in discardFiles)
+                Assert.DoesNotContain("CommitSkippedRecoveriesOnMerge", Read(f));
+        }
+
+        // Every CommitSkippedRecoveriesOnMerge call is followed (within a few lines) by a marker
+        // clear, and the file holds exactly <expected> of them.
+        private static void AssertEachClearFollowsACommit(string text, int expected)
+        {
+            int count = 0;
+            int at = 0;
+            while ((at = text.IndexOf("CommitSkippedRecoveriesOnMerge(", at, StringComparison.Ordinal)) >= 0)
+            {
+                if (text.Substring(Math.Max(0, at - 11), 11).EndsWith("static int ", StringComparison.Ordinal))
+                {
+                    at++;
+                    continue; // the declaration (SupersedeCommit.cs)
+                }
+                count++;
+                int clear = text.IndexOf("ClearActiveReFlySessionMarker(", at, StringComparison.Ordinal);
+                Assert.True(clear > at && clear - at < 400, "a merge clear follows the commit");
+                at = clear;
+            }
+            Assert.Equal(expected, count);
+        }
+
         // ================================================================== idempotent
 
         // catches: a second pass (or the pass after a reload) converting again and filing the
@@ -319,9 +453,16 @@ namespace Parsek.Tests
         {
             Recording stage = PredictedCrashStage(StageId, StageGuid);
             F.CommitTreeWith(F.Core(), stage);
-            InstallScenario(null);
+            ParsekScenario scenario = InstallScenario(OtherFlightReFly());
             RecoverLive(StageGuid, RecoveryUT);
+            ReFlySessionMarker marker = scenario.ActiveReFlySessionMarker;
+            marker.NoteSkippedRecovery(StageGuid, RecoveryUT, StageName, StagePid);
+            Assert.Equal(1, SupersedeCommit.CommitSkippedRecoveriesOnMerge(marker, "test-merge"));
+            // a merge finisher re-running the step writes nothing new
+            Assert.Equal(0, SupersedeCommit.CommitSkippedRecoveriesOnMerge(marker, "test-finisher"));
+            scenario.ActiveReFlySessionMarker = null;
             Assert.Equal(1, ApplyDeferred(CrashPass(), out _));
+            Assert.Equal(0, SupersedeCommit.CommitSkippedRecoveriesOnMerge(marker, "test-late"));
             double earned = FundsEarned();
             int rowCount = Ledger.Actions.Count;
 
@@ -336,7 +477,7 @@ namespace Parsek.Tests
             // even handed the converted recording directly, nothing happens
             Recording after = RecordingStore.FindRecordingById(StageId);
             Assert.Equal(0, ParsekScenario.ApplyDeferredRecoveryOfCommittedPredictions(
-                new List<Recording> { after }, EffectiveState.EarliestRecoveryRowUTLive, null, "test", out _));
+                new List<Recording> { after }, EffectiveState.EarliestVesselRecoveredRowUTLive, null, "test", out _));
             Assert.Equal(rowCount, Ledger.Actions.Count);
             Assert.Equal(earned, FundsEarned(), 3);
             Assert.Single(RecoveryFundsRows());
@@ -364,11 +505,17 @@ namespace Parsek.Tests
             ParsekScenario scenario = InstallScenario(OtherFlightReFly());
             RecoverLive(StageGuid, RecoveryUT);
             Assert.True(EffectiveState.HasRecoveryOrTerminationRowLive(stage));
+            // even with a vessel-recovered row in place (another path wrote it)
+            Ledger.AddAction(new GameAction
+            {
+                UT = RecoveryUT, Type = GameActionType.VesselRecovered, RecordingId = StageId, Sequence = 93,
+            });
+            EffectiveState.ResetCachesForTesting();
 
             // the deferred apply checks the live marker itself, even when a pass offers it
             var offered = new List<Recording> { stage };
             Assert.Equal(0, ParsekScenario.ApplyDeferredRecoveryOfCommittedPredictions(
-                offered, EffectiveState.EarliestRecoveryRowUTLive, null, "test", out List<string> notConverted));
+                offered, EffectiveState.EarliestVesselRecoveredRowUTLive, null, "test", out List<string> notConverted));
             Assert.Empty(notConverted);
             Assert.Same(stage, RecordingStore.FindRecordingById(StageId));
             Assert.Equal(TerminalState.Destroyed, stage.TerminalStateValue);
@@ -386,15 +533,22 @@ namespace Parsek.Tests
             Recording mine = PredictedCrashStage(StageId, StageGuid);
             Recording other = PredictedCrashStage(OtherId, OtherGuid);
             F.CommitTreeWith(F.Core(), mine, other);
-            InstallScenario(null);
+            ParsekScenario scenario = InstallScenario(OtherFlightReFly());
 
-            // the player recovers the OTHER launch: the payout row names the other launch only
+            // the player recovers the OTHER launch during a Re-Fly that then merges: the payout
+            // row and the merge's vessel-recovered row name the other launch only
             RecoverLive(OtherGuid, RecoveryUT);
+            scenario.ActiveReFlySessionMarker.NoteSkippedRecovery(OtherGuid, RecoveryUT, StageName, StagePid);
+            Assert.Equal(1, SupersedeCommit.CommitSkippedRecoveriesOnMerge(scenario.ActiveReFlySessionMarker, "test-merge"));
+            scenario.ActiveReFlySessionMarker = null;
             List<GameAction> funds = RecoveryFundsRows();
             Assert.Single(funds);
             Assert.Equal(OtherId, funds[0].RecordingId);
+            Assert.Single(Rows(GameActionType.VesselRecovered, OtherId));
+            Assert.Empty(Rows(GameActionType.VesselRecovered, StageId));
+            EffectiveState.ResetCachesForTesting();
             Assert.False(EffectiveState.HasRecoveryOrTerminationRowLive(mine));
-            Assert.True(double.IsNaN(EffectiveState.EarliestRecoveryRowUTLive(mine)));
+            Assert.True(double.IsNaN(EffectiveState.EarliestVesselRecoveredRowUTLive(mine)));
 
             PredictedCrashReconcilePassResult pass = CrashPass();
             Assert.Single(pass.RemovedByPlayer);
@@ -410,7 +564,7 @@ namespace Parsek.Tests
 
             // offered directly with no row of its own, this launch stays as committed
             Assert.Equal(0, ParsekScenario.ApplyDeferredRecoveryOfCommittedPredictions(
-                new List<Recording> { mineAfter }, EffectiveState.EarliestRecoveryRowUTLive, null, "test", out _));
+                new List<Recording> { mineAfter }, EffectiveState.EarliestVesselRecoveredRowUTLive, null, "test", out _));
             Assert.Equal(TerminalState.Destroyed, RecordingStore.FindRecordingById(StageId).TerminalStateValue);
         }
 
@@ -433,7 +587,7 @@ namespace Parsek.Tests
             Assert.Equal(0, ApplyDeferred(pass, out List<string> notConverted));
             Assert.Empty(notConverted);
             Assert.Same(stage, RecordingStore.FindRecordingById(StageId));
-            Assert.Contains(logLines, l => l.Contains("Deferred recovery pass") && l.Contains("terminatedOnly=1"));
+            Assert.Contains(logLines, l => l.Contains("Deferred recovery pass") && l.Contains("noVesselRecoveredRow=1"));
         }
 
         // A recovery row dated before the recorded flight's last sample is not this flight's
@@ -458,11 +612,13 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EarliestRecoveryRowUT_ReadsRecoveryRowsOnly()
+        public void EarliestVesselRecoveredRowUT_ReadsVesselRecoveredRowsOnly()
         {
             var ledger = new List<GameAction>
             {
                 new GameAction { UT = 1700.0, Type = GameActionType.VesselRecovered, RecordingId = StageId },
+                new GameAction { UT = 1600.0, Type = GameActionType.VesselRecovered, RecordingId = StageId },
+                new GameAction { UT = 1400.0, Type = GameActionType.KerbalRecovered, RecordingId = StageId, KerbalName = Jeb },
                 new GameAction { UT = 1200.0, Type = GameActionType.VesselTerminated, RecordingId = StageId },
                 new GameAction
                 {
@@ -476,11 +632,13 @@ namespace Parsek.Tests
                 },
                 new GameAction { UT = 1000.0, Type = GameActionType.VesselRecovered, RecordingId = OtherId },
             };
-            Assert.True(RecoveredRecordingEvidence.TryGetEarliestRecoveryRowUT(StageId, ledger, out double ut));
-            Assert.Equal(1500.0, ut);
-            Assert.False(RecoveredRecordingEvidence.TryGetEarliestRecoveryRowUT("rec-none", ledger, out ut));
+            // the payout (1500) and crew-close (1400) rows a Discarded session can leave behind
+            // never count: only the vessel-recovered rows do
+            Assert.True(RecoveredRecordingEvidence.TryGetEarliestVesselRecoveredRowUT(StageId, ledger, out double ut));
+            Assert.Equal(1600.0, ut);
+            Assert.False(RecoveredRecordingEvidence.TryGetEarliestVesselRecoveredRowUT("rec-none", ledger, out ut));
             Assert.True(double.IsNaN(ut));
-            Assert.False(RecoveredRecordingEvidence.TryGetEarliestRecoveryRowUT(StageId, null, out _));
+            Assert.False(RecoveredRecordingEvidence.TryGetEarliestVesselRecoveredRowUT(StageId, null, out _));
         }
     }
 }

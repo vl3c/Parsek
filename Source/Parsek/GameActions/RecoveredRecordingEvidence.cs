@@ -123,12 +123,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The UT of the earliest recovery row (<see cref="IsRecoveryRow"/>) in
+        /// The UT of the earliest <see cref="GameActionType.VesselRecovered"/> row in
         /// <paramref name="ledger"/> tagged to <paramref name="recordingId"/>: when the player
-        /// recovered that recording's vessel. False when no such row exists (a termination row
-        /// is not a recovery). Rows with a non-finite UT are ignored.
+        /// recovered that recording's vessel in the kept timeline. Only that row kind counts:
+        /// it is never written while a Re-Fly session runs (a merge writes it for the
+        /// recoveries the session skipped), whereas a payout or crew-close row written during a
+        /// session survives a Discard that erased the recovery. False when no such row exists.
+        /// Rows with a non-finite UT are ignored.
         /// </summary>
-        internal static bool TryGetEarliestRecoveryRowUT(
+        internal static bool TryGetEarliestVesselRecoveredRowUT(
             string recordingId,
             IReadOnlyList<GameAction> ledger,
             out double recoveryUT)
@@ -139,7 +142,7 @@ namespace Parsek
             for (int i = 0; i < ledger.Count; i++)
             {
                 GameAction action = ledger[i];
-                if (!IsRecoveryRow(action, recordingId, double.NegativeInfinity)) continue;
+                if (!IsVesselRecoveredRow(action, recordingId, double.NegativeInfinity)) continue;
                 if (double.IsNaN(action.UT) || double.IsInfinity(action.UT)) continue;
                 if (!found || action.UT < recoveryUT)
                 {
