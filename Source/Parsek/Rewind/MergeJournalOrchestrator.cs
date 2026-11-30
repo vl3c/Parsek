@@ -320,7 +320,9 @@ namespace Parsek
             AdvancePhase(scenario, MergeJournal.Phases.RpReap);
             MaybeInject(Phase.RpReap);
 
-            // Step 7: clear marker (§6.6 step 11).
+            // Step 7: clear marker (§6.6 step 11). The recoveries the session skipped happened
+            // in the timeline this merge keeps.
+            SupersedeCommit.CommitSkippedRecoveriesOnMerge(marker, "MergeJournal:marker-cleared");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             scenario.BumpSupersedeStateVersion();
             ReFlyRevertButtonGate.Apply("MergeJournal:marker-cleared");
@@ -597,7 +599,10 @@ namespace Parsek
                     // load-time sweep to delete once the marker is gone.
                     bool rpsPromoted = PromoteSessionRewindPointsOnGiveUp(marker, scenario, sessionId);
                     if (marker != null)
+                    {
+                        SupersedeCommit.CommitSkippedRecoveriesOnMerge(marker, "MergeJournal:abandon-after-finalize");
                         scenario.ClearActiveReFlySessionMarker("marker-cleared");
+                    }
                     scenario.ActiveMergeJournal = null;
                     scenario.BumpSupersedeStateVersion();
                     ParsekLog.Warn(Tag,
@@ -877,6 +882,7 @@ namespace Parsek
                         scenario.ActiveReFlySessionMarker.ActiveReFlyRecordingId ?? "<no-id>";
                     ParsekLog.Info("ReFlySession",
                         $"End reason=merged sess={sessionId} provisional={provisionalId}");
+                    SupersedeCommit.CommitSkippedRecoveriesOnMerge(scenario.ActiveReFlySessionMarker, "MergeJournal:finisher");
                 }
                 scenario.ClearActiveReFlySessionMarker("marker-cleared");
                 scenario.BumpSupersedeStateVersion();

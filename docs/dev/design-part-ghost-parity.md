@@ -902,6 +902,12 @@ reference lane. The concrete P8 plan is Appendix E.
   It is the live proof that a B9 size subtype (`TRANSFORM scaleOffset`) reaches the ghost: about
   33 cases, report-only; its `pp11` baseline was pinned from `2026-11-27_1808` / `_1810`. The same parts also
   enter PP-2, whose `pp2` section was re-pinned from `2026-11-27_1813` / `_1829`.
+- Re-pin 2026-11-30 (merged main 274ba0fd8 with the part parity fix round #2910 to #2919): `pp2`
+  from `2026-11-30_1923` / `_1941` and `pp4` from `2026-11-30_1858` / `_1910`, all PASS armed with
+  `gate=ok` against the sections they replaced (PP-2 improved 33 / 34, PP-4 26 / 24). `pp1` and `pp3`
+  were flown once each (`_2009` / `_2019`, `gate=ok`, improved 0 / 2 on noisy cases only) and kept.
+  The accepted list is unchanged: the entries that matched nothing are noisy ones (sun trackers,
+  wheel droop, KE-1, seam rows), which two runs cannot retire.
 
 ## 11. Code layout
 
