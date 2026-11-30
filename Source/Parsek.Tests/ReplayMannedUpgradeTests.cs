@@ -231,9 +231,17 @@ namespace Parsek.Tests
             // The node-level entry: a kind already held is no change; a turned-on kind emits.
             var node = new ProgressNode("FirstLaunch", false);
             MannedProp.SetValue(node, true, null);
-            GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: true, unmannedBefore: false, ut: 2.0);
+            GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: true, unmannedBefore: false,
+                wasComplete: true, ut: 2.0);
             Assert.Empty(KindEvents());
-            GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: false, unmannedBefore: false, ut: 3.0);
+            // A node that was not complete before the call makes no kind event (stock runs
+            // CrewSensitiveComplete on nodes it never completes; lane SE-1 read 48 such rows).
+            GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: false, unmannedBefore: false,
+                wasComplete: false, ut: 3.0);
+            Assert.Empty(KindEvents());
+            Assert.Contains(logLines, l => l.Contains("MilestoneKindAdded skipped: stock set a crew kind on a node that was not complete"));
+            GameStateRecorder.OnMilestoneKindsChanged(node, mannedBefore: false, unmannedBefore: false,
+                wasComplete: true, ut: 3.0);
             Assert.Equal("FirstLaunch", Assert.Single(KindEvents()).key);
         }
 

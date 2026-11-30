@@ -1263,12 +1263,26 @@ namespace Parsek
         /// from before the call. Each kind it turned on becomes a
         /// <see cref="GameStateEventType.MilestoneKindAdded"/> event, staged like every flight
         /// event (tagged to the live recording, a ledger row only when its tree commits).
+        /// Only a node that was ALREADY complete before the call counts: stock also runs
+        /// <c>CrewSensitiveComplete</c> on nodes it never completes (every body's Return* node on
+        /// a return to Kerbin, a node whose own check then fails), and on such a node the flags
+        /// are invisible (<c>ProgressNode.Save</c> writes the kind keys only for a complete node).
+        /// A node completing in this very call carries its kind on its own milestone row (todo
+        /// REPLAY-MILESTONE-DETAILS-LOST), so it needs no kind row either (todo
+        /// MILESTONE-KIND-ROWS-FROM-INCOMPLETE-NODES).
         /// </summary>
         internal static void OnMilestoneKindsChanged(ProgressNode node, bool mannedBefore, bool unmannedBefore,
-            double ut)
+            bool wasComplete, double ut)
         {
             if (node == null)
                 return;
+            if (!wasComplete)
+            {
+                ParsekLog.VerboseRateLimited("GameStateRecorder", "milestone-kind-not-complete",
+                    "MilestoneKindAdded skipped: stock set a crew kind on a node that was not complete " +
+                    "before the call (no kind row; a completing node's kind rides its milestone row)");
+                return;
+            }
             bool mannedAfter = node.IsCompleteManned;
             bool unmannedAfter = node.IsCompleteUnmanned;
             if ((mannedAfter && !mannedBefore) || (unmannedAfter && !unmannedBefore))
