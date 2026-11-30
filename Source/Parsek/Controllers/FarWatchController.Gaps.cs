@@ -485,7 +485,8 @@ namespace Parsek
             double lastPointUT = rec.Points != null && rec.Points.Count > 0
                 ? rec.Points[rec.Points.Count - 1].ut : double.NaN;
             double lastSegmentEndUT = rec.OrbitSegments != null && rec.OrbitSegments.Count > 0
-                ? rec.OrbitSegments[rec.OrbitSegments.Count - 1].endUT : double.NaN;
+                ? rec.OrbitSegments[RecordingEndpointResolver.LastEndingOrbitSegmentIndex(rec.OrbitSegments)].endUT
+                : double.NaN;
             return FarWatchGapDecisions.ResolveFollowEndUT(rec.StartUT, rec.EndUT, lastPointUT, lastSegmentEndUT);
         }
 
