@@ -1545,6 +1545,12 @@ namespace Parsek
             return hasLastFlightViewState ? WatchCameraCaptureSource.LastFlightView : WatchCameraCaptureSource.None;
         }
 
+        /// <summary>Pure: only a segment transfer (the watch continues) keeps the last flight-view camera state.</summary>
+        internal static bool ShouldKeepLastFlightViewStateOnReset(bool exitingForWatchSwitch)
+        {
+            return exitingForWatchSwitch;
+        }
+
         /// <summary>The one line of a map-view toggle during a watch, with the camera distance either side.</summary>
         internal static string FormatWatchMapViewToggleLine(bool entered, int recordingIndex, bool farWatch,
             double liveDistance, bool hasLastFlightView, double lastFlightViewDistance, WatchCameraMode mode)
@@ -2256,6 +2262,11 @@ namespace Parsek
         private void ResetWatchState(bool preserveLineageProtection, bool destroyOverlapAnchor)
         {
             watchMapViewSeen = false;
+            // The last flight-view camera state is one watch's: a segment transfer keeps it (it
+            // captured before this reset and may transfer again in map view), any other exit drops
+            // it, so a later watch never applies an earlier watch's view.
+            if (!ShouldKeepLastFlightViewStateOnReset(exitingForWatchSwitch))
+                hasLastFlightViewCameraState = false;
             if (preserveLineageProtection)
                 PreserveLineageProtectionOnExit();
             else

@@ -635,6 +635,9 @@ namespace Parsek
         private void ReleasePastEndHold(int index, Recording rec, double playbackUT)
         {
             LogPastEndHoldSummary("released");
+            // A later past-end hold of the same recording (a loop restart, a jump back and
+            // forward) places the drone on its end orbit again.
+            endOrbitPlacedRecordingId = null;
             ParsekLog.Info(Tag, string.Format(ic,
                 "follow resumed inside a recording after the past-end hold of id={0} rec=#{1} id={2} playbackUT={3:F2}; velocity sample restarts",
                 pastEndHeldRecordingId, index, rec.RecordingId, playbackUT));

@@ -208,6 +208,19 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Pure: the UT the coast's end orbit is built at: the completion's own UT, so a
+        /// trajectory-tail seed (built with the body's rotation now) is not off by the rotation
+        /// over a completion fired well past the end at high warp; the end itself when the
+        /// completion's UT is unknown or before it.
+        /// </summary>
+        internal static double ChooseCoastSeedUT(double completionUT, double endUT)
+        {
+            if (double.IsNaN(completionUT) || double.IsInfinity(completionUT) || completionUT < endUT)
+                return endUT;
+            return completionUT;
+        }
+
         /// <summary>Pure: the spawn seed wins; the coast's own choice only when there is none.</summary>
         internal static ContinuationEndOrbitSource ChooseContinuationEndOrbitSource(bool spawnSeedBuilt,
             bool coastChoiceMade)
@@ -470,7 +483,7 @@ namespace Parsek
                 LogNoContinuationCoast(evt.Index, rec, watched, why);
                 return false;
             }
-            if (!TryResolveContinuationEndOrbit(rec, rec.EndUT,
+            if (!TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(evt.CurrentUT, rec.EndUT),
                     out OrbitSegment segment, out bool encode, out string segmentSource))
             {
                 LogNoContinuationCoast(evt.Index, rec, watched, "no orbit to coast on (" + segmentSource + ")");

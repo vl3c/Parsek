@@ -119,7 +119,7 @@ namespace Parsek.Tests
         public void SourceGate_EveryEndOrbitReaderUsesTheSpawnSeed()
         {
             string coast = Read("Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs");
-            Assert.Contains("TryResolveContinuationEndOrbit(rec, rec.EndUT,", Body(coast, "internal bool TryStartContinuationCoast("));
+            Assert.Contains("TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(", Body(coast, "internal bool TryStartContinuationCoast("));
             Assert.Contains("VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(", Body(coast, "private static bool TryBuildSpawnSeedSegmentCore("));
             Assert.Contains("coast.State);", Body(coast, "private void PositionContinuationCoast("));
             string host = Read("Controllers/ParsekFlightPlaybackHost.cs");
@@ -199,6 +199,47 @@ namespace Parsek.Tests
             string update = Body(host, "private void UpdateHeldOrbitGhosts(");
             Assert.Contains("ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(", update);
             Assert.Contains("host.Positioner.TryPositionContinuationCoast(", update);
+        }
+
+        // ---------------------------------------------------------------- review follow-ups (1f456d430)
+
+        // catches: a second past-end hold of the same recording in one watch skipping the
+        // end-orbit placement (the once-per-ending latch never released).
+        [Fact]
+        public void SourceGate_ReleaseClearsTheEndOrbitLatch()
+        {
+            string src = Read("Controllers/FarWatchController.Gaps.cs");
+            Assert.Contains("endOrbitPlacedRecordingId = null;", Body(src, "private void ReleasePastEndHold("));
+        }
+
+        // catches: the coast's seed built at the end while the completion fired later (a
+        // trajectory-tail seed is converted with the body's rotation now, so its LAN would be
+        // off by the rotation over the gap).
+        [Theory]
+        [InlineData(1500.0, 1000.0, 1500.0)]
+        [InlineData(1000.0, 1000.0, 1000.0)]
+        [InlineData(900.0, 1000.0, 1000.0)]
+        [InlineData(double.NaN, 1000.0, 1000.0)]
+        [InlineData(double.PositiveInfinity, 1000.0, 1000.0)]
+        public void CoastSeedUT_IsTheCompletionsOwnUT(double completionUT, double endUT, double want)
+        {
+            Assert.Equal(want, ParsekPlaybackPolicy.ChooseCoastSeedUT(completionUT, endUT));
+            string coast = Read("Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs");
+            Assert.Contains("ChooseCoastSeedUT(evt.CurrentUT, rec.EndUT)",
+                Body(coast, "internal bool TryStartContinuationCoast("));
+        }
+
+        // catches: a later watch applying an earlier watch's flight-view camera state in map
+        // view, or a segment transfer losing it.
+        [Fact]
+        public void LastFlightViewState_KeptOnlyAcrossASegmentTransfer()
+        {
+            Assert.True(WatchModeController.ShouldKeepLastFlightViewStateOnReset(true));
+            Assert.False(WatchModeController.ShouldKeepLastFlightViewStateOnReset(false));
+            string src = Read("Controllers/WatchModeController.cs");
+            string reset = Body(src, "private void ResetWatchState(");
+            Assert.Contains("ShouldKeepLastFlightViewStateOnReset(exitingForWatchSwitch)", reset);
+            Assert.Contains("hasLastFlightViewCameraState = false;", reset);
         }
 
         // ---------------------------------------------------------------- predicted tail (FW-23)
