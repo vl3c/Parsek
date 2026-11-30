@@ -357,7 +357,8 @@ namespace Parsek
         /// are excluded explicitly: they define the session baseline and must survive regardless of UT.</para>
         /// </summary>
         internal static int PruneOrphanActionsAfterUT(
-            double cutoffUT, bool inclusive = false, ICollection<string> keepActionIds = null)
+            double cutoffUT, bool inclusive = false, ICollection<string> keepActionIds = null,
+            List<GameAction> removedActions = null)
         {
             int removed = 0;
             int keptFromFlightEntry = 0;
@@ -388,6 +389,7 @@ namespace Parsek
 
                 actions.RemoveAt(i);
                 removed++;
+                removedActions?.Add(action);
             }
 
             string boundary = inclusive ? "at/after" : "after";

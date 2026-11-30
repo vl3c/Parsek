@@ -400,6 +400,163 @@ namespace Parsek.Tests
             Assert.EndsWith("|guid=" + RelaunchGuid, survivor.DedupKey);
         }
 
+        // ----------------------------------------------------------------
+        // KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT: the revert prune drops the
+        // reverted rollout's store capture with its row
+        // ----------------------------------------------------------------
+
+        private const double RevertLaunchUT = 4775.0;
+        private const float RevertRolloutCost = 14016.1f;
+
+        private static void CaptureFunds(double ut, string key, double before, double after,
+            string recordingId = null)
+        {
+            var e = new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.FundsChanged,
+                key = key,
+                valueBefore = before,
+                valueAfter = after,
+                recordingId = recordingId
+            };
+            GameStateStore.AddEvent(ref e);
+        }
+
+        private static int CountRolloutEvents()
+        {
+            return GameStateStore.Events.Count(e =>
+                e.eventType == GameStateEventType.FundsChanged && e.key == "VesselRollout");
+        }
+
+        /// <summary>
+        /// The 2026-11-29 shape: a rollout, the reverted flight's own funds move in the same
+        /// window (it keeps the next capture from coalescing into the old one), a revert to
+        /// the editor at the restored launch UT, and the relaunch at that very UT. Before the
+        /// fix the relaunch's check summed both rollout captures against one row.
+        /// </summary>
+        [Fact]
+        public void RevertToEditorThenRelaunchAtSameUT_KscReconcileSeesOnlyTheNewRollout()
+        {
+            ParsekScenario.SetPrelaunchEntryLedgerActionIdsForTesting(
+                ParsekScenario.CollectLedgerActionIds(Ledger.Actions));
+            CaptureFunds(RevertLaunchUT, "VesselRollout", 100000.0, 100000.0 - RevertRolloutCost);
+            RecordRollout(RevertLaunchUT, RevertRolloutCost, guid: ProductionGuid);
+            CaptureFunds(RevertLaunchUT + 0.05, "Progression", 100000.0 - RevertRolloutCost,
+                100000.0 - RevertRolloutCost + 500.0);
+            Assert.Equal(1, CountRolloutEvents());
+
+            int pruned = ParsekScenario.PruneRevertedFlightLedgerRows(
+                RevertLaunchUT, inclusive: true, RevertKind.Prelaunch);
+
+            Assert.Equal(1, pruned);
+            Assert.Equal(0, CountRolloutEvents());
+            Assert.Contains(logLines, l =>
+                l.Contains("[GameStateStore]")
+                && l.Contains("Removed reverted rollout capture: FundsChanged key='VesselRollout' ut=4775.0")
+                && l.Contains("reason=revert-Prelaunch"));
+            // The reverted flight's other untagged capture is not a rollout and stays.
+            Assert.Single(GameStateStore.Events);
+
+            // Stock refunded the rollout; the relaunch charges it again at the same UT.
+            CaptureFunds(RevertLaunchUT, "VesselRollout", 100000.0, 100000.0 - RevertRolloutCost);
+            RecordRollout(RevertLaunchUT, RevertRolloutCost, guid: RelaunchGuid);
+
+            Assert.Equal(1, CountUnadoptedRollouts());
+            Assert.DoesNotContain(logLines, l => l.Contains("KSC reconciliation (funds)"));
+        }
+
+        [Fact]
+        public void RevertToLaunch_KeepsTheRolloutRowAndItsCapture()
+        {
+            ParsekScenario.SetFlightEntryLedgerActionIdsForTesting(
+                ParsekScenario.CollectLedgerActionIds(Ledger.Actions));
+            CaptureFunds(RevertLaunchUT, "VesselRollout", 100000.0, 100000.0 - RevertRolloutCost);
+            RecordRollout(RevertLaunchUT, RevertRolloutCost);
+
+            int pruned = ParsekScenario.PruneRevertedFlightLedgerRows(
+                RevertLaunchUT, inclusive: false, RevertKind.Launch);
+
+            Assert.Equal(0, pruned);
+            Assert.Equal(1, CountUnadoptedRollouts());
+            Assert.Equal(1, CountRolloutEvents());
+        }
+
+        [Fact]
+        public void FindRolloutEventIndexForRow_MatchesOnlyTheRowsOwnUntaggedCapture()
+        {
+            var row = new GameAction
+            {
+                UT = RevertLaunchUT,
+                Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.VesselBuild,
+                FundsSpent = RevertRolloutCost
+            };
+            Func<double, string, double, string, GameStateEvent> evt = (ut, key, delta, rec) =>
+                new GameStateEvent
+                {
+                    ut = ut,
+                    eventType = GameStateEventType.FundsChanged,
+                    key = key,
+                    valueBefore = 50000.0,
+                    valueAfter = 50000.0 + delta,
+                    recordingId = rec
+                };
+
+            var events = new List<GameStateEvent>
+            {
+                evt(RevertLaunchUT, "VesselRollout", -RevertRolloutCost, null),          // 0: its capture
+                evt(RevertLaunchUT, "VesselRollout", -RevertRolloutCost, "rec-a"),       // 1: tagged
+                evt(RevertLaunchUT, "VesselRollout", -900.0, null),                       // 2: other cost
+                evt(RevertLaunchUT + 0.5, "VesselRollout", -RevertRolloutCost, null),    // 3: outside window
+                evt(RevertLaunchUT, "PartPurchase", -RevertRolloutCost, null),            // 4: other key
+            };
+            Assert.Equal(0, GameStateStore.FindRolloutEventIndexForRow(events, row));
+
+            events.RemoveAt(0);
+            Assert.Equal(-1, GameStateStore.FindRolloutEventIndexForRow(events, row));
+
+            // Only an untagged rollout row owns a capture.
+            var tagged = new GameAction
+            {
+                UT = RevertLaunchUT,
+                Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.VesselBuild,
+                FundsSpent = RevertRolloutCost,
+                RecordingId = "rec-a"
+            };
+            Assert.Equal(-1, GameStateStore.FindRolloutEventIndexForRow(
+                new List<GameStateEvent> { evt(RevertLaunchUT, "VesselRollout", -RevertRolloutCost, "rec-a") },
+                tagged));
+            var otherSpend = new GameAction
+            {
+                UT = RevertLaunchUT,
+                Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.Other,
+                FundsSpent = RevertRolloutCost
+            };
+            Assert.False(GameStateStore.IsUntaggedRolloutRow(otherSpend));
+        }
+
+        [Fact]
+        public void RemoveRolloutEventsOfPrunedRows_OneCapturePerRow()
+        {
+            CaptureFunds(RevertLaunchUT, "VesselRollout", 100000.0, 100000.0 - RevertRolloutCost);
+            var row = new GameAction
+            {
+                UT = RevertLaunchUT,
+                Type = GameActionType.FundsSpending,
+                FundsSpendingSource = FundsSpendingSource.VesselBuild,
+                FundsSpent = RevertRolloutCost
+            };
+
+            Assert.Equal(1, GameStateStore.RemoveRolloutEventsOfPrunedRows(
+                new List<GameAction> { row, row }, "test"));
+            Assert.Equal(0, CountRolloutEvents());
+            Assert.Contains(logLines, l =>
+                l.Contains("1 pruned rollout row(s) had no matching capture in the store"));
+        }
+
         /// <summary>
         /// Defense in depth: the legitimate rollout could equally well be the
         /// SECOND emission (e.g. a rapid double-fire from KSP without a clock
