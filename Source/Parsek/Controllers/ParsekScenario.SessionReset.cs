@@ -167,6 +167,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Runs a side save (a rewind-point quicksave) without letting its <c>OnSave</c> move the
+        /// canary's reference: the stamp that save writes lands only in a file no in-session
+        /// load reads, so the next scene's reload of persistent.sfs must still match the last
+        /// persistent-flow save (design 4.1). Returns what <paramref name="save"/> returns.
+        /// </summary>
+        internal static T RunSideSaveKeepingSaveStamp<T>(Func<T> save, string reason)
+        {
+            string before = lastWrittenSaveStamp;
+            try
+            {
+                return save();
+            }
+            finally
+            {
+                if (!string.Equals(lastWrittenSaveStamp, before, StringComparison.Ordinal))
+                {
+                    ParsekLog.Verbose(LoadReconcilePolicy.LogTag,
+                        "saveStamp: side save (" + (reason ?? "<unnamed>") + ") kept the canary reference "
+                        + (before ?? "<none>") + " (it wrote " + (lastWrittenSaveStamp ?? "<none>") + ")");
+                    lastWrittenSaveStamp = before;
+                }
+            }
+        }
+
+        /// <summary>
         /// The canary, after the refined classification: an InSessionOther / QuickloadFlight load
         /// whose node carries a stamp other than the last one this process wrote read a save no
         /// stock path announced. Logs one Warn and returns true; never reclassifies.

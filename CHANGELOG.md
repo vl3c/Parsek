@@ -23,8 +23,8 @@ Not released yet.
 
 ### Fixed
 
-- **A separation you leave the flight from at once keeps its Re-Fly point;** its rewind save was
-  lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
+- **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
+  point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
   the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
 - **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor

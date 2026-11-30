@@ -1026,6 +1026,101 @@ namespace Parsek.Tests
             finally { HighLogic.LoadedScene = GameScenes.LOADING; }
         }
 
+        // The RP quicksave's stock SaveGame re-runs ParsekScenario.OnSave, which writes a fresh
+        // saveStamp. Nothing writes persistent.sfs after the scene-exit write, so the next
+        // scene's reload of persistent.sfs must still match the canary's reference (design
+        // load-restores-the-save 4.1). The fake save mimics that nested OnSave.
+        private static Func<string, string, string> StampingSave(Func<string, string, string> inner)
+        {
+            return (name, folder) =>
+            {
+                ParsekScenario.WriteSaveStamp(new ConfigNode("PARSEK"));
+                return inner(name, folder);
+            };
+        }
+
+        [Fact]
+        public void SaveStampCanary_ARewindPointQuicksaveWithoutTheGuard_WouldReadAsForeign()
+        {
+            // The hazard the guard exists for: the review's headless repro.
+            string prior = ParsekScenario.LastWrittenSaveStampForTesting;
+            try
+            {
+                var persistent = new ConfigNode("PARSEK");
+                ParsekScenario.WriteSaveStamp(persistent);
+                ParsekScenario.WriteSaveStamp(new ConfigNode("PARSEK"));
+                Assert.True(ParsekScenario.CheckLoadedSaveStamp(persistent, LoadKind.InSessionOther));
+            }
+            finally { ParsekScenario.LastWrittenSaveStampForTesting = prior; }
+        }
+
+        [Fact]
+        public void SceneExitWrite_KeepsTheSaveStampCanaryReference()
+        {
+            string prior = ParsekScenario.LastWrittenSaveStampForTesting;
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                var persistent = new ConfigNode("PARSEK");
+                string persistentStamp = ParsekScenario.WriteSaveStamp(persistent);
+                ctx.SaveAction = StampingSave(ctx.SaveAction);
+
+                Assert.Equal(1, RewindPointAuthor.CompletePendingWritesBeforeSceneExit(scenario, "OnSceneChangeRequested:SPACECENTER"));
+                Assert.Equal(1, saves());
+                Assert.Contains(logLines, l => l.Contains("Wrote rp=" + rp.RewindPointId));
+
+                Assert.Equal(persistentStamp, ParsekScenario.LastWrittenSaveStampForTesting);
+                Assert.False(ParsekScenario.CheckLoadedSaveStamp(persistent, LoadKind.InSessionOther));
+                Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("[LoadPolicy]"));
+            }
+            finally
+            {
+                ParsekScenario.LastWrittenSaveStampForTesting = prior;
+                HighLogic.LoadedScene = GameScenes.LOADING;
+            }
+        }
+
+        [Fact]
+        public void DeferredFrameWrite_KeepsTheSaveStampCanaryReference()
+        {
+            string prior = ParsekScenario.LastWrittenSaveStampForTesting;
+            var (scenario, rp, bp, ctx, saves) = PreparePendingWriteFixture();
+            try
+            {
+                var persistent = new ConfigNode("PARSEK");
+                string persistentStamp = ParsekScenario.WriteSaveStamp(persistent);
+                ctx.SaveAction = StampingSave(ctx.SaveAction);
+
+                RewindPointAuthor.ExecuteDeferredBody(rp, bp, ctx);
+
+                Assert.Equal(1, saves());
+                Assert.Equal(persistentStamp, ParsekScenario.LastWrittenSaveStampForTesting);
+                Assert.False(ParsekScenario.CheckLoadedSaveStamp(persistent, LoadKind.QuickloadFlight));
+            }
+            finally
+            {
+                ParsekScenario.LastWrittenSaveStampForTesting = prior;
+                HighLogic.LoadedScene = GameScenes.LOADING;
+            }
+        }
+
+        [Fact]
+        public void RunSideSaveKeepingSaveStamp_RestoresTheReferenceWhenTheSaveThrows()
+        {
+            string prior = ParsekScenario.LastWrittenSaveStampForTesting;
+            try
+            {
+                string before = ParsekScenario.WriteSaveStamp(new ConfigNode("PARSEK"));
+                Assert.Throws<IOException>(() => ParsekScenario.RunSideSaveKeepingSaveStamp<string>(() =>
+                {
+                    ParsekScenario.WriteSaveStamp(new ConfigNode("PARSEK"));
+                    throw new IOException("simulated");
+                }, "test"));
+                Assert.Equal(before, ParsekScenario.LastWrittenSaveStampForTesting);
+            }
+            finally { ParsekScenario.LastWrittenSaveStampForTesting = prior; }
+        }
+
         [Fact]
         public void TryClaimPendingWrite_UnsettledEntryIsClaimedOnce_UnregisteredPointRunsAsBefore()
         {

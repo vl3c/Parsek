@@ -491,7 +491,10 @@ namespace Parsek
                 var sw = Stopwatch.StartNew();
                 try
                 {
-                    string saveResult = save(tempName, saveFolder);
+                    // A side save: its OnSave stamp must not become the in-session canary's
+                    // reference, or the next scene's reload of persistent.sfs reads as foreign.
+                    string saveResult = ParsekScenario.RunSideSaveKeepingSaveStamp(
+                        () => save(tempName, saveFolder), "rewind-point quicksave rp=" + rp.RewindPointId);
                     sw.Stop();
                     if (string.IsNullOrEmpty(saveResult))
                     {
