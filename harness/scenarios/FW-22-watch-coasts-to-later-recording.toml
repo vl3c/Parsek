@@ -100,18 +100,17 @@ id = "FW-22-watch-coasts-to-later-recording"
 #
 # 2026-11-30 (branch `far-watch-mun-fixes`, todos FAR-WATCH-PAST-END-DRONE-FALLS,
 # FAR-WATCH-CONTINUATION-GAP-NO-MAP-LINE, FAR-WATCH-CAMERA-VIEW-LOST, from V's Steam Mun watch):
-# A is recorded 424-450 at 1x and 450-470 at up to 10x, so it carries an on-rails orbit segment
-# followed by a short physics span, the shape of the Mun watch's #43: before the fix the flight
-# map vessel was destroyed when A left its last orbit segment (`reason=left-orbit-segments`) and
-# nothing drew the vessel until B (a point-only A kept a state-vector map vessel, which is why
-# the first shape never showed it). Act 2 now also gates: the drone put on A's end orbit at the
-# past-end hold and its lowest altitude over the hold (A's orbit is 93 x 106 km: 80-149 km), A's
-# map vessel parked on its terminal orbit through the gap with its line drawn
-# (`terminal-visible`), map view entered mid-watch before the hand-over (EnterMapView / ExitMapView
-# are allowed during a far watch from this change) with the transfer reading the last flight-view
-# camera state instead of the parked flight camera (no `segment-apply ... distance=150000`), and
-# no altitude camera-mode switch during the far watch. Pre-registered: the 10x leg is granted
-# above 70 km; the optimizer keeps A one row (no burn, one space stretch), so the counts hold.
+# act 2 also gates the drone put on A's end orbit at the past-end hold and its lowest altitude
+# over the hold (A's orbit is 93 x 106 km: 80-149 km), A's map vessel still drawn through the gap
+# (`terminal-visible`), map view entered mid-watch before the hand-over (EnterMapView /
+# ExitMapView are allowed during a far watch from this change) with the transfer reading the
+# last flight-view camera state instead of the parked flight camera (no `segment-apply ...
+# distance=150000`), and no altitude camera-mode switch during the far watch. A is point-only,
+# so its map vessel is a state-vector one that already stayed through the gap; the Mun watch's
+# shape (an orbit segment, then points, then the gap) is not reachable here: a reading flight
+# `2026-11-30_1633` (INVALID) recorded A's last 20 s on rails, and the commit's
+# TrimBoringTail cut A to 432.9 (the rails tail is boring), so the far start at 440 found no
+# ghost. The segment path of the map hold is proven by xUnit (`FarWatchMunFixTests`) only.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: SPW-4's host and its record / commit / rewind / reload road, SWC-1's probe
@@ -151,9 +150,7 @@ steps = [
   # ---- A: Kerbal X, committed alone (T1) ----
   { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",   args = { ut = "450", maxRate = "1" },                 expect = "OK", budget = 120 },
-  # On rails for most of the rest: A ends with an orbit segment and a short physics span.
-  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "10" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
@@ -297,7 +294,7 @@ required = [
   # Act 2, the Mun-watch fixes (header, 2026-11-30).
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?\\[CameraDrone\\] drone placed on the end orbit context=past-end rec=#[0-9]+ id=\\1 source=\\S+ body=Kerbin altM=[0-9]{5,6} .*?MISSIONMARK label=fw22-far-done ",
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?\\[FarWatch\\] past-end hold ended reason=released rec=#[0-9]+ id=\\1 hold=Inertial ticks=[1-9][0-9]* droneMinAltM=(?:[89][0-9]{4}|1[0-4][0-9]{4}) .*?MISSIONMARK label=fw22-far-done ",
-  "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?Map vessel parked on its terminal orbit through the continuation gap: rec=\\1 idx=[0-9]+ pid=([0-9]+) .*?Orbit line decision: pid=\\2 reason=terminal-visible lineActive=True.*?MISSIONMARK label=fw22-far-done ",
+  "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 .*?Orbit line decision: pid=[0-9]+ reason=terminal-visible lineActive=True.*?Continuation coast HandOver: .*?MISSIONMARK label=fw22-far-done ",
   "(?s)MISSIONMARK label=fw22-far-map .*?Watch camera map entry: rec=#[0-9]+ farWatch=True .*?Watch camera state read from the last flight view \\(map view on\\): rec=#[0-9]+ .*?Continuation coast HandOver: .*?Watch camera map exit: rec=#[0-9]+ farWatch=True .*?MISSIONMARK label=fw22-far-done ",
   # ---- act 3: nobody watching; the ghost coasts beside the probe and is handed over ----
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=fw22-un-start .*?Ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=False.*?MISSIONMARK label=fw22-un-done ",
