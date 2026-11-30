@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HarmonyLib;
+using KSP.UI;
 using KSP.UI.Screens;
 using Parsek.Patches;
 using Parsek.TestCommands;
@@ -232,6 +233,40 @@ namespace Parsek.Tests
             Assert.False(ClaimedVesselLaunchSite.IsResumeCallback(null));
         }
 
+        // ---- the Alarm Clock app's Switch To ----
+
+        [Fact]
+        public void AlarmAppSwitchTo_RefusesEveryJumpRefusal()
+        {
+            Assert.False(AlarmAppSwitchTo.Refuses(AlarmJumpSwitchPatch.JumpDecision.LeaveToStock));
+            Assert.True(AlarmAppSwitchTo.Refuses(AlarmJumpSwitchPatch.JumpDecision.RefuseGhost));
+            Assert.True(AlarmAppSwitchTo.Refuses(AlarmJumpSwitchPatch.JumpDecision.RefuseReFly));
+            Assert.True(AlarmAppSwitchTo.Refuses(AlarmJumpSwitchPatch.JumpDecision.RefuseClaimed));
+        }
+
+        [Fact]
+        public void AlarmAppSwitchTo_HeldStation_DecidesRefuseClaimed_OutsideFlightOnly()
+        {
+            InstallChains(300);
+            Assert.True(AlarmAppSwitchTo.Refuses(
+                AlarmJumpSwitchPatch.DecideLive(StationPid, true, null, false, false, out GhostChain claiming)));
+            Assert.NotNull(claiming);
+            Assert.False(AlarmAppSwitchTo.Refuses(
+                AlarmJumpSwitchPatch.DecideLive(StationPid, true, null, true, false, out _)));
+        }
+
+        [Fact]
+        public void AlarmAppSwitchTo_MarkReevaluates_OnANewAlarm_AChangedList_OrAfterTheInterval()
+        {
+            Assert.True(AlarmAppSwitchTo.NeedsReevaluation(false, 0u, 0, 0f, 7u, 3, 10f));
+            Assert.False(AlarmAppSwitchTo.NeedsReevaluation(true, 7u, 3, 10f, 7u, 3, 10.5f));
+            Assert.True(AlarmAppSwitchTo.NeedsReevaluation(true, 7u, 3, 10f, 8u, 3, 10.5f));
+            Assert.True(AlarmAppSwitchTo.NeedsReevaluation(true, 7u, 3, 10f, 7u, 4, 10.5f));
+            Assert.True(AlarmAppSwitchTo.NeedsReevaluation(true, 7u, 3, 10f, 7u, 3,
+                10f + AlarmAppSwitchTo.RecheckSeconds));
+            Assert.True(AlarmAppSwitchTo.NeedsReevaluation(true, 7u, 3, 10f, 7u, 3, 9f));
+        }
+
         // ---- wiring ----
 
         private static List<(Type patch, Type target, string method)> HarmonyTargets()
@@ -252,8 +287,10 @@ namespace Parsek.Tests
         [InlineData(typeof(SpaceTracking), "FlyVessel")]
         [InlineData(typeof(KSCVesselMarkers), "FlyVessel")]
         [InlineData(typeof(LaunchSiteFacility), "ResumeFlightOnSite")]
-        [InlineData(typeof(LaunchSiteFacility), "OnClicked")]
         [InlineData(typeof(AlarmClockMessageDialog), "OnJump")]
+        [InlineData(typeof(AlarmClockUIFrame), "OnSwitchTo")]
+        [InlineData(typeof(AlarmClockUIFrame), "EnableActionButtons")]
+        [InlineData(typeof(AlarmClockUIFrame), "DisableActionButtons")]
         public void StockFlyTarget_IsPatched_AndExists(Type stockType, string method)
         {
             Assert.Contains(HarmonyTargets(), x => x.target == stockType && x.method == method);
@@ -268,6 +305,17 @@ namespace Parsek.Tests
             Assert.NotNull(AccessTools.Field(typeof(PreFlightTests.LaunchSiteClear), "st"));
             Assert.NotNull(AccessTools.Method(typeof(PreFlightTests.LaunchSiteClear), "GetObstructingVesselIndex"));
             Assert.NotNull(AccessTools.Field(typeof(DialogGUIButton), "onOptionSelected"));
+            Assert.NotNull(AccessTools.Field(typeof(AlarmClockUIFrame), "switchToAlarmButton"));
+            Assert.NotNull(AccessTools.Field(typeof(AlarmClockUIFrame), "selectedAlarm"));
+        }
+
+        [Fact]
+        public void LaunchSiteBuildingClick_IsNotPatched()
+        {
+            // OnClicked raises a go-to dialog only in a Making History mission, where Parsek is
+            // inert; a postfix there would only warn about a go-to button that is not shown.
+            Assert.DoesNotContain(HarmonyTargets(),
+                x => x.target == typeof(LaunchSiteFacility) && x.method == "OnClicked");
         }
 
         private static string Source(string file)
@@ -295,6 +343,14 @@ namespace Parsek.Tests
             string site = Source("ClaimedVesselLaunchSitePatches.cs");
             Assert.Contains("ClaimedVesselLaunchSite.GreyResumeIfHeld(test, \"Space Center launch-site\")", site);
             Assert.Contains("[HarmonyPatch(typeof(LaunchSiteFacility), ClaimedVesselLaunchSite.ResumeMethodName)]", site);
+
+            // The Alarm Clock app's Switch To: greyed and refused on the Jump's own decision.
+            string alarm = Source("AlarmJumpSwitchPatch.cs");
+            Assert.Contains("[HarmonyPatch(typeof(AlarmClockUIFrame), \"OnSwitchTo\")]", alarm);
+            Assert.Contains("AlarmJumpSwitchPatch.DecideLive(pid, target, false, true, out GhostChain claiming)", alarm);
+            Assert.Contains("[HarmonyPatch(typeof(AlarmClockUIFrame), \"EnableActionButtons\")]", alarm);
+            Assert.Contains("AlarmJumpSwitchPatch.DecideLive(pid, target, false, false, out cachedClaiming)", alarm);
+            Assert.Contains("button.interactable = false;", alarm);
         }
     }
 }

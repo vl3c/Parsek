@@ -31,14 +31,15 @@ namespace Parsek.Patches
     /// <c>DialogGUIBase.OptionInteractableCondition</c>; its click-blocks are the
     /// <c>ClearSite</c> and <c>launchChecks</c> prefixes, which read the same predicate.</para>
     ///
-    /// <para>The Space Center dialogs also offer "go to" the obstructing vessel
-    /// (<c>LaunchSiteFacility.ResumeFlightOnSite</c>: save, then
-    /// <c>FlightDriver.StartAndFocusVessel("persistent", obstructingVesselIndex)</c>), the
-    /// launch-site picker's (<c>shipSelected</c>) and the one the pad or runway building raises
-    /// when clicked while obstructed (<c>OnClicked</c>). That is the same save-and-index Fly as
-    /// the Tracking Station's, so for a held vessel it is greyed the same way and refused by
-    /// the <c>ResumeFlightOnSite</c> prefix (todo FLY-GATE-CLAIMED-VESSEL, owner ruling
-    /// 2026-11-30).</para>
+    /// <para>The Space Center launch-site picker's dialog (<c>shipSelected</c>) also offers
+    /// "go to" the obstructing vessel (<c>LaunchSiteFacility.ResumeFlightOnSite</c>: save, then
+    /// <c>FlightDriver.StartAndFocusVessel("persistent", obstructingVesselIndex)</c>). That is
+    /// the same save-and-index Fly as the Tracking Station's, so for a held vessel it is greyed
+    /// the same way and refused by the <c>ResumeFlightOnSite</c> prefix (todo
+    /// FLY-GATE-CLAIMED-VESSEL, owner ruling 2026-11-30). The pad / runway building's own click
+    /// (<c>OnClicked</c>) raises a go-to dialog only in a Making History mission with
+    /// <c>preventVesselRecovery</c> (decompiled 1.12.5), where Parsek is inert, so it is not
+    /// patched (a postfix there would only find no go-to button to grey).</para>
     /// </summary>
     internal static class ClaimedVesselLaunchSite
     {
@@ -426,32 +427,6 @@ namespace Parsek.Patches
             AwaitingRef(__instance) = false;
             AccessTools.Method(typeof(LaunchSiteFacility), "Cancel")?.Invoke(__instance, null);
             return false;
-        }
-    }
-
-    /// <summary>
-    /// The pad / runway building clicked while obstructed: stock raises the launch-site
-    /// dialog with "go to" and Cancel only; grey "go to" for a held vessel.
-    /// </summary>
-    [HarmonyPatch(typeof(LaunchSiteFacility), "OnClicked")]
-    internal static class ClaimedVesselLaunchSiteClickedDialogPatch
-    {
-        private static readonly AccessTools.FieldRef<LaunchSiteFacility, LaunchSiteClear> TestRef =
-            AccessTools.FieldRefAccess<LaunchSiteFacility, LaunchSiteClear>("launchSiteClearTest");
-
-        static void Postfix(LaunchSiteFacility __instance)
-        {
-            if (ParsekGameModeGate.CheckInert("ClaimedVesselLaunchSiteClickedDialogPatch.Postfix")) return;
-            if (__instance == null) return;
-            try
-            {
-                ClaimedVesselLaunchSite.GreyResumeIfHeld(TestRef(__instance), "Space Center launch-site building");
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.WarnRateLimited(ClaimedVesselDisposalGate.Tag, "facility-clicked-grey-failed",
-                    "Space Center launch-site go-to grey failed: " + ex.GetType().Name + ": " + ex.Message);
-            }
         }
     }
 

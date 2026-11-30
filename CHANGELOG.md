@@ -10,8 +10,8 @@ Not released yet.
 
 ### Changed
 
-- **Fly is greyed for a ship a later mission still uses** until that mission reaches it, like
-  Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
+- **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
+  reaches it, like Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes
   every Parsek window. (ESC-CLOSES-WINDOWS)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.

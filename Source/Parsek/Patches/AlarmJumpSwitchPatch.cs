@@ -1,7 +1,10 @@
 using System;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
+using KSP.UI;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Parsek.Patches
 {
@@ -175,6 +178,18 @@ namespace Parsek.Patches
                 return runStock;
             }
 
+            PrepareNonFlightSwitch(pid, IntentLabel);
+            return true;
+        }
+
+        /// <summary>
+        /// The non-FLIGHT half of a stock alarm switch (the dialog's Jump, the Alarm Clock app's
+        /// Switch To): both save and fly by <c>FlightGlobals.Vessels.IndexOf</c>, like the
+        /// Tracking Station's Fly, so the ghosts leave the live list first and the scene's Fly
+        /// intent is armed for the target. <paramref name="label"/> names the control in the log.
+        /// </summary>
+        internal static void PrepareNonFlightSwitch(uint pid, string label)
+        {
             GhostMapPresence.RemoveAllGhostVesselsBeforeStockFly(pid);
 
             StockActionType action;
@@ -183,14 +198,14 @@ namespace Parsek.Patches
             if (!TryMapSceneToIntent(HighLogic.LoadedScene, out action, out source))
             {
                 ParsekLog.Info(Tag,
-                    $"Jump from scene={HighLogic.LoadedScene} targetPid={pid}: ghosts stripped, no Fly intent for this scene");
-                return true;
+                    $"{label} from scene={HighLogic.LoadedScene} targetPid={pid}: ghosts stripped, no Fly intent for this scene");
+                return;
             }
             if (scenario == null)
             {
                 ParsekLog.Warn(Tag,
-                    $"{IntentLabel} intent not armed: ParsekScenario.Instance is null targetPid={pid}");
-                return true;
+                    $"{label} intent not armed: ParsekScenario.Instance is null targetPid={pid}");
+                return;
             }
             var marker = new StockActionIntentMarker
             {
@@ -204,10 +219,9 @@ namespace Parsek.Patches
             };
             scenario.ArmStockActionIntent(marker);
             ParsekLog.Info(Tag,
-                $"{IntentLabel} intent armed: intentId={marker.IntentId:D} action={marker.Action} " +
+                $"{label} intent armed: intentId={marker.IntentId:D} action={marker.Action} " +
                 $"targetPid={pid} sourceScene={marker.SourceScene} " +
                 $"capturedUT={marker.CapturedUT.ToString("R", CultureInfo.InvariantCulture)}");
-            return true;
         }
 
         static void Postfix(Guid __state)
@@ -252,6 +266,184 @@ namespace Parsek.Patches
                 ParsekLog.Warn(AlarmJumpSwitchPatch.Tag,
                     $"Jump button hide failed: {ex.GetType().Name}: {ex.Message} alarmVesselPid={alarm.vesselId}");
             }
+        }
+    }
+
+    /// <summary>
+    /// The Alarm Clock app's Switch To button (todo FLY-GATE-CLAIMED-VESSEL). Decompiled
+    /// <c>KSP.UI.AlarmClockUIFrame.OnSwitchTo</c> (KSP 1.12.5): in FLIGHT it calls
+    /// <c>FlightGlobals.SetActiveVessel(selectedAlarm.Vessel)</c>; in any other scene it calls
+    /// <c>GamePersistence.SaveGame("persistent", ...)</c> and then
+    /// <c>FlightDriver.StartAndFocusVessel("persistent", FlightGlobals.Vessels.IndexOf(selectedAlarm.Vessel))</c>,
+    /// the alarm dialog's non-FLIGHT Jump. So outside FLIGHT it takes the Jump's rules
+    /// (<see cref="AlarmJumpSwitchPatch.DecideLive(uint, Vessel, bool, bool, out GhostChain)"/>:
+    /// a ghost map vessel, a vessel the Re-Fly session does not own and a vessel a committed
+    /// future flight holds are refused) and, when it proceeds, the Jump's ghost strip and Fly
+    /// intent (<see cref="AlarmJumpSwitchPatch.PrepareNonFlightSwitch"/>). The FLIGHT branch is
+    /// left to stock: a held vessel is already ghosted there.
+    /// </summary>
+    internal static class AlarmAppSwitchTo
+    {
+        internal const string Label = "Alarm app Switch To";
+
+        /// <summary>The mark's tooltip surface name (the GC-2 surface family).</summary>
+        internal const string Surface = "Claimed vessel Alarm app Switch To";
+
+        /// <summary>Seconds a mark decision is reused while the same alarm stays selected
+        /// and the committed list does not change (stock re-enables the button every frame;
+        /// the held check walks every committed tree).</summary>
+        internal const float RecheckSeconds = 1f;
+
+        private static readonly AccessTools.FieldRef<AlarmClockUIFrame, AlarmTypeBase> SelectedAlarmRef =
+            AccessTools.FieldRefAccess<AlarmClockUIFrame, AlarmTypeBase>("selectedAlarm");
+
+        internal static AlarmTypeBase ReadSelectedAlarm(AlarmClockUIFrame frame)
+        {
+            if (frame == null) return null;
+            try
+            {
+                return SelectedAlarmRef(frame);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(AlarmJumpSwitchPatch.Tag, "alarm-app-selected-read-failed",
+                    $"Alarm app selectedAlarm read failed: {ex.GetType().Name}: {ex.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>Pure: true when Switch To is refused (and its button greyed) for the decision.</summary>
+        internal static bool Refuses(AlarmJumpSwitchPatch.JumpDecision decision)
+            => decision != AlarmJumpSwitchPatch.JumpDecision.LeaveToStock;
+
+        /// <summary>
+        /// Pure: whether the mark must decide again: nothing cached, another alarm vessel, a
+        /// changed committed list, the recheck interval passed, or the clock went back.
+        /// </summary>
+        internal static bool NeedsReevaluation(bool cached, uint cachedPid, int cachedVersion, float cachedAt,
+            uint pid, int version, float now)
+        {
+            if (!cached) return true;
+            if (cachedPid != pid || cachedVersion != version) return true;
+            return now < cachedAt || now - cachedAt >= RecheckSeconds;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static float ReadRealtimeCore() => Time.realtimeSinceStartup;
+    }
+
+    /// <summary>The Alarm Clock app's Switch To click-block outside FLIGHT (see <see cref="AlarmAppSwitchTo"/>).</summary>
+    [HarmonyPatch(typeof(AlarmClockUIFrame), "OnSwitchTo")]
+    internal static class AlarmAppSwitchToPatch
+    {
+        static bool Prefix(AlarmClockUIFrame __instance)
+        {
+            if (ParsekGameModeGate.CheckInert("AlarmAppSwitchToPatch.Prefix")) return true; // S9 game-mode gate
+            if (__instance == null || HighLogic.LoadedSceneIsFlight) return true;
+
+            AlarmTypeBase alarm = AlarmAppSwitchTo.ReadSelectedAlarm(__instance);
+            Vessel target = alarm != null ? alarm.Vessel : null;
+            if (target == null)
+                return true; // stock logs its own "Vessel reference is null" and returns
+
+            uint pid = target.persistentId;
+            AlarmJumpSwitchPatch.JumpDecision decision =
+                AlarmJumpSwitchPatch.DecideLive(pid, target, false, true, out GhostChain claiming);
+            switch (decision)
+            {
+                case AlarmJumpSwitchPatch.JumpDecision.RefuseGhost:
+                    ParsekLog.Info(AlarmJumpSwitchPatch.Tag,
+                        $"{AlarmAppSwitchTo.Label} refused: alarm vessel is a ghost map vessel pid={pid} " +
+                        $"name='{target.vesselName}' scene={HighLogic.LoadedScene}");
+                    return false;
+                case AlarmJumpSwitchPatch.JumpDecision.RefuseReFly:
+                    return false; // ReFlySwitchGate logged the refusal
+                case AlarmJumpSwitchPatch.JumpDecision.RefuseClaimed:
+                    ClaimedVesselDisposalGate.LogBlocked(
+                        AlarmAppSwitchTo.Label + " (" + HighLogic.LoadedScene + ")",
+                        pid, target.vesselName, claiming);
+                    return false;
+            }
+
+            AlarmJumpSwitchPatch.PrepareNonFlightSwitch(pid, AlarmAppSwitchTo.Label);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The mark paired with <see cref="AlarmAppSwitchToPatch"/>: stock's
+    /// <c>EnableActionButtons</c> (every frame while an alarm is selected) makes Switch To
+    /// interactable for any alarm with a vessel; outside FLIGHT it is greyed again for an
+    /// alarm whose Switch To would be refused, with the hold sentence on its tooltip for a
+    /// held vessel (a ghost or a Re-Fly refusal is greyed alone, as the dialog's Jump is hidden
+    /// alone).
+    /// </summary>
+    [HarmonyPatch(typeof(AlarmClockUIFrame), "EnableActionButtons")]
+    internal static class AlarmAppSwitchToMarkPatch
+    {
+        private static bool cacheValid;
+        private static uint cachedPid;
+        private static int cachedVersion;
+        private static float cachedAt;
+        private static AlarmJumpSwitchPatch.JumpDecision cachedDecision;
+        private static GhostChain cachedClaiming;
+
+        static void Postfix(AlarmClockUIFrame __instance)
+        {
+            if (ParsekGameModeGate.CheckInert("AlarmAppSwitchToMarkPatch.Postfix")) return; // S9 game-mode gate
+            if (__instance == null) return;
+            Button button = __instance.switchToAlarmButton;
+            if (button == null) return;
+
+            AlarmTypeBase alarm = HighLogic.LoadedSceneIsFlight ? null : AlarmAppSwitchTo.ReadSelectedAlarm(__instance);
+            if (alarm == null || alarm.vesselId == 0u)
+            {
+                StockUiReasonTooltip.Sync(button, false, null, __instance, AlarmAppSwitchTo.Surface);
+                return;
+            }
+
+            uint pid = alarm.vesselId;
+            int version = RecordingStore.StateVersion;
+            float now = AlarmAppSwitchTo.ReadRealtimeCore();
+            if (AlarmAppSwitchTo.NeedsReevaluation(cacheValid, cachedPid, cachedVersion, cachedAt, pid, version, now))
+            {
+                bool wasRefused = cacheValid && cachedPid == pid && AlarmAppSwitchTo.Refuses(cachedDecision);
+                Vessel target = alarm.Vessel;
+                cachedDecision = AlarmJumpSwitchPatch.DecideLive(pid, target, false, false, out cachedClaiming);
+                cacheValid = true;
+                cachedPid = pid;
+                cachedVersion = version;
+                cachedAt = now;
+                if (AlarmAppSwitchTo.Refuses(cachedDecision) && !wasRefused)
+                {
+                    if (cachedDecision == AlarmJumpSwitchPatch.JumpDecision.RefuseClaimed)
+                        ClaimedVesselDisposalGate.LogBlocked(AlarmAppSwitchTo.Label + " (greyed)",
+                            pid, target != null ? target.vesselName : alarm.vesselName, cachedClaiming);
+                    else
+                        ParsekLog.Info(AlarmJumpSwitchPatch.Tag,
+                            $"{AlarmAppSwitchTo.Label} greyed: decision={cachedDecision} alarmVesselPid={pid}");
+                }
+            }
+
+            bool refused = AlarmAppSwitchTo.Refuses(cachedDecision);
+            if (refused)
+                button.interactable = false;
+            string why = cachedDecision == AlarmJumpSwitchPatch.JumpDecision.RefuseClaimed
+                ? ClaimedVesselDisposalGate.HoldSentence(cachedClaiming)
+                : null;
+            StockUiReasonTooltip.Sync(button, why != null, why, __instance, AlarmAppSwitchTo.Surface);
+        }
+    }
+
+    /// <summary>Stock greys Switch To with no alarm selected; the hold reason goes with it.</summary>
+    [HarmonyPatch(typeof(AlarmClockUIFrame), "DisableActionButtons")]
+    internal static class AlarmAppSwitchToClearPatch
+    {
+        static void Postfix(AlarmClockUIFrame __instance)
+        {
+            if (__instance == null || __instance.switchToAlarmButton == null) return;
+            StockUiReasonTooltip.Sync(__instance.switchToAlarmButton, false, null, __instance,
+                AlarmAppSwitchTo.Surface);
         }
     }
 }
