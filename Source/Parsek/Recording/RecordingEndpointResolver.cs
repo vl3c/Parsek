@@ -272,10 +272,10 @@ namespace Parsek
                 {
                     ParsekLog.VerboseRateLimited("EndpointDecision",
                         "persisted-orbit-endpoint-before-points-" + (traj.RecordingId ?? "(null)"),
-                        "ShouldUseOrbitEndpoint: persisted OrbitSegment endpoint ignored for "
-                        + (traj.RecordingId ?? "(null)")
-                        + ": authored points continue past the last orbit segment "
-                        + FormatSegmentVersusPoint(traj),
+                        () => "ShouldUseOrbitEndpoint: persisted OrbitSegment endpoint ignored for "
+                            + (traj.RecordingId ?? "(null)")
+                            + ": authored points continue past the last orbit segment "
+                            + FormatSegmentVersusPoint(traj),
                         30.0);
                     return false;
                 }
@@ -839,11 +839,15 @@ namespace Parsek
                 // (todo FLIGHT-END-SEGMENT-BEFORE-POINTS).
                 if (lastSegment.endUT < lastPoint.ut - EndpointEpsilon)
                 {
-                    ParsekLog.Verbose("EndpointDecision",
-                        "TryGetTerminalOrbitAlignedOrbitDecision: rejected terminal-orbit match "
-                        + "(points continue past the last orbit segment) "
-                        + "terminalBody=" + traj.TerminalOrbitBody + " "
-                        + FormatSegmentVersusPoint(traj));
+                    // Rate-limited per recording: the map and the endpoint readers ask this every
+                    // frame, several times per resolve, for a recording that stays in this shape.
+                    ParsekLog.VerboseRateLimited("EndpointDecision",
+                        "aligned-reject-points-past-" + (traj.RecordingId ?? "(null)"),
+                        () => "TryGetTerminalOrbitAlignedOrbitDecision: rejected terminal-orbit match "
+                            + "(points continue past the last orbit segment) "
+                            + "terminalBody=" + traj.TerminalOrbitBody + " "
+                            + FormatSegmentVersusPoint(traj),
+                        30.0);
                     return false;
                 }
             }
