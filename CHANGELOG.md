@@ -17,6 +17,9 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
+  easing, pausing and folding the full way round, not in one straight line.
+- **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight

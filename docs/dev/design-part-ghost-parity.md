@@ -6639,6 +6639,12 @@ as lag again.
    (`GhostPlaybackLogic.HeatDeployablesLights.cs:249-254`). Stock's keyframe curves (ease in and
    out), a staged clip (one panel segment after another) and a transform that turns more than 180
    degrees (Slerp takes the short way) are lost: `curveShapeDev`, `staggerDev`, `travelRatio`.
+   Fixed on playback 2026-11-30 (branch `pp-fix-clips`): the build samples each clip densely and
+   keeps the fewest keys that reproduce it within 0.5 mm / 0.25 deg / 0.002 scale, no key step
+   turning more than 90 deg (`GhostPlaybackLogic.DeployCurve.cs`,
+   `GhostVisualBuilder.DeployCurveSampling.cs`); playback blends the two keys around the fraction.
+   The ends write the old two poses unchanged, and a transform the clip moves only in between its
+   ends (its two ends at its rest pose) is driven too.
 3. Chutes snap open. The semi and full canopy poses are written at once
    (`Ghost/GhostPlaybackLogic.PartEvents.cs:916-919`, `:1702-1705`), while stock plays its clips
    over seconds: the five stock-minimal chutes carry `semiDeploymentSpeed = 0.5` and

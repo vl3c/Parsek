@@ -280,6 +280,17 @@ namespace Parsek
         public Vector3 deployedPos;
         public Quaternion deployedRot;
         public Vector3 deployedScale;
+        /// <summary>
+        /// The clip's shape between the two ends, or null (the in-between pose is then the
+        /// straight blend of the ends). Fraction keys along stowed(0) -&gt; deployed(1), shared by
+        /// every transform of one clip and by every ghost of the part (read-only after build).
+        /// The first and last keys are 0 and 1; the ends themselves always write the stowed /
+        /// deployed fields above.
+        /// </summary>
+        public float[] curveFractions;
+        public Vector3[] curvePos;
+        public Quaternion[] curveRot;
+        public Vector3[] curveScale;
     }
 
     /// <summary>One material colour a deploy clip animates, at its stowed and deployed ends.</summary>

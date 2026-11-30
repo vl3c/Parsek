@@ -761,6 +761,7 @@ namespace Parsek
                 return null;
 
             var resolvedTransforms = new List<DeployableTransformState>();
+            var resolvedPaths = new List<string>();
             int unresolved = 0;
             for (int s = 0; s < sampledStates.Count; s++)
             {
@@ -768,6 +769,7 @@ namespace Parsek
                 Transform ghostT = FindTransformByPath(modelNodeTransform, path);
                 if (ghostT != null)
                 {
+                    resolvedPaths.Add(path);
                     resolvedTransforms.Add(new DeployableTransformState
                     {
                         t = ghostT,
@@ -790,6 +792,8 @@ namespace Parsek
 
             if (resolvedTransforms.Count > 0)
             {
+                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedPaths,
+                    modelNodeTransform, partName, persistentId, moduleLabel);
                 return new DeployableGhostInfo
                 {
                     partPersistentId = persistentId,
