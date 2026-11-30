@@ -321,6 +321,16 @@ reason = "the LV-1 shroud rim z-fights on both sides in a different pattern each
 todo = "PARTPARITY-LV1-SHROUD-ZFIGHT"
 
 [[accepted]]
+case = "liquidenginere-i2--bare--782b1218"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "defect"
+reason = "the RE-I2's look-at struts settle at another roll each spawn, as the KE-1's do; colour only, 96 px on side-a"
+todo = "PARTPARITY-KE1-STRUT-ROLL"
+
+[[accepted]]
 case = "liquidengineke-1--bare--9b7ca4ab"
 profile = "stock-minimal"
 view = "*"
@@ -567,26 +577,6 @@ measure = "*"
 kind = "accepted"
 reason = "the real lit lamp draws a Waterfall flare and beam the ghost does not build"
 todo = "GHOST-WATERFALL-LIGHT-FX-MISSING"
-
-[[accepted]]
-case = "rotor.01--gray--d4b107c3"
-profile = "stock-minimal"
-view = "*"
-measure = "color-blob"
-noisy = true
-kind = "accepted"
-reason = "one row of edge-shading pixels (312 px on one side view) flips in some runs; IoU 1, nothing else differs (the modded entry above is the owner ruling, this one is not)"
-todo = "PARTPARITY-ROTOR01-GRAY-EDGE-LINE"
-
-[[accepted]]
-case = "trusspiece1x--blankets--a5373665"
-profile = "modded-compat"
-view = "side-b"
-measure = "color-blob"
-noisy = true
-kind = "accepted"
-reason = "one row of edge pixels (259 px) where the real part's alpha is 246 and the ghost's 255, colour equal; 1 of 9 archived PP-2 runs, IoU 1, nothing else differs"
-todo = "PARTPARITY-TRUSSPIECE-BLANKETS-EDGE-LINE"
 
 [[accepted]]
 case = "grapplingdevice--basic--deployed--0b9f7e7b"
