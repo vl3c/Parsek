@@ -396,6 +396,16 @@ namespace Parsek
         // Cross-link: the target last set externally, consumed by the next draw.
         private TimelineScrollTarget pendingScrollTarget;
 
+        // Open scroll: armed when the window goes from closed to open, consumed by the first
+        // Repaint of a non-empty entry list, which measures where the "now" divider landed
+        // and scrolls so it shows with OpenScrollContextRows rows above it. Once only per
+        // open, so the player's own scrolling afterwards is never overridden.
+        internal const int OpenScrollContextRows = 2;
+        private bool openScrollPending;
+        private readonly List<float> openScrollRowTops = new List<float>();
+
+        internal bool OpenScrollPendingForTesting => openScrollPending;
+
         // Styles
         private GUIStyle timelineGrayStyle;
         private GUIStyle timelineWhiteStyle;
@@ -508,9 +518,12 @@ namespace Parsek
                 {
                     if (showTimelineWindow) CloseWindow();
                 }
-                else
+                else if (!showTimelineWindow)
                 {
                     showTimelineWindow = true;
+                    openScrollPending = true;
+                    ParsekLog.Verbose("Timeline",
+                        "Open scroll: armed (window opened, scroll to the now divider on first draw)");
                 }
             }
         }
@@ -611,9 +624,13 @@ namespace Parsek
             if (leftCareerView)
                 SelectView(TimelineTierFilterMode.Overview);
             pendingScrollTarget = TimelineScrollTarget.ForRecording(recordingId);
+            // The cross-link names its own row, so it wins over the open scroll.
+            bool droppedOpenScroll = openScrollPending;
+            openScrollPending = false;
             ParsekLog.Verbose("Timeline",
                 $"Cross-link: scroll requested for recordingId={recordingId} "
-                + $"(windowWasOpen={windowWasOpen}, leftCareerView={leftCareerView})");
+                + $"(windowWasOpen={windowWasOpen}, leftCareerView={leftCareerView}, "
+                + $"droppedOpenScroll={droppedOpenScroll})");
         }
 
         /// <summary>
@@ -1775,6 +1792,12 @@ namespace Parsek
         {
             if (cachedTimeline == null || cachedTimeline.Count == 0)
             {
+                if (openScrollPending)
+                {
+                    // Nothing to scroll; never fire later on a list the player is already using.
+                    openScrollPending = false;
+                    ParsekLog.Verbose("Timeline", "Open scroll: skipped, no timeline entries");
+                }
                 GUILayout.Space(5);
                 GUILayout.Label("No timeline entries.", parentUI.GetEmptyStateStyle());
                 return;
@@ -1807,7 +1830,14 @@ namespace Parsek
                         $"Timeline scroll target not found: {target.Describe()}");
                 }
                 pendingScrollTarget = default;
+                openScrollPending = false;
             }
+
+            // Row rects are real only on Repaint (Layout hands out dummy rects), so the open
+            // scroll measures on the first Repaint and applies the offset for the next frame.
+            bool measureOpenScroll = openScrollPending && Event.current.type == EventType.Repaint;
+            if (measureOpenScroll)
+                openScrollRowTops.Clear();
 
             timelineScrollPos = GUILayout.BeginScrollView(timelineScrollPos, GUILayout.ExpandHeight(true));
 
@@ -1837,6 +1867,8 @@ namespace Parsek
 
                 bool isFuture = entry.UT > currentUT;
                 DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime);
+                if (measureOpenScroll && !dividerDrawn)
+                    openScrollRowTops.Add(GUILayoutUtility.GetLastRect().y);
             }
 
             // Draw divider at the end if all entries are in the past
@@ -1849,6 +1881,38 @@ namespace Parsek
 
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
+
+            if (measureOpenScroll)
+            {
+                float openScrollY = ResolveOpenScrollY(openScrollRowTops, OpenScrollContextRows);
+                timelineScrollPos.y = openScrollY;
+                openScrollPending = false;
+                ParsekLog.Verbose("Timeline",
+                    "Open scroll: now divider after rowsAbove=" + openScrollRowTops.Count
+                    + " scrollY=" + openScrollY.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
+                    + " contextRows=" + OpenScrollContextRows);
+                openScrollRowTops.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Pure: the scroll offset that shows the "now" divider with
+        /// <paramref name="contextRows"/> rows above it. <paramref name="rowTopsAboveDivider"/>
+        /// holds the content-space top of every visible row drawn before the divider, in draw
+        /// order. With no more rows than the context above the divider the list stays at the
+        /// top; otherwise the row <paramref name="contextRows"/> above the divider becomes the
+        /// first one in view. The scroll view clamps the offset to its own content, so a
+        /// divider near the end of a short list still lands in view.
+        /// </summary>
+        internal static float ResolveOpenScrollY(IReadOnlyList<float> rowTopsAboveDivider, int contextRows)
+        {
+            if (rowTopsAboveDivider == null) return 0f;
+            if (contextRows < 1) contextRows = 1;
+            int count = rowTopsAboveDivider.Count;
+            if (count <= contextRows) return 0f;
+            float y = rowTopsAboveDivider[count - contextRows];
+            if (float.IsNaN(y) || float.IsInfinity(y) || y < 0f) return 0f;
+            return y;
         }
 
         private bool IsEntryVisible(TimelineEntry entry, double currentUT)
