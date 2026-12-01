@@ -265,18 +265,24 @@ namespace Parsek
                     continue;
                 if (root == null)
                     root = parsekNode.AddNode(NodeName);
-                ConfigNode holdNode = root.AddNode(HoldNodeName);
-                ReFlyInvokeHold.SaveEntry(holdNode, h.Entry);
-                if (!string.IsNullOrEmpty(h.VesselName))
-                    holdNode.AddValue("vesselName", h.VesselName);
-                if (h.Snapshot != null)
-                {
-                    ConfigNode snap = holdNode.AddNode(SnapshotNodeName);
-                    h.Snapshot.CopyTo(snap);
-                }
+                WriteHoldNode(root, h);
                 written++;
             }
             return written;
+        }
+
+        /// <summary>Writes one <see cref="HoldNodeName"/> child of <paramref name="root"/> (a <see cref="NodeName"/> node).</summary>
+        private static void WriteHoldNode(ConfigNode root, Hold h)
+        {
+            ConfigNode holdNode = root.AddNode(HoldNodeName);
+            ReFlyInvokeHold.SaveEntry(holdNode, h.Entry);
+            if (!string.IsNullOrEmpty(h.VesselName))
+                holdNode.AddValue("vesselName", h.VesselName);
+            if (h.Snapshot != null)
+            {
+                ConfigNode snap = holdNode.AddNode(SnapshotNodeName);
+                h.Snapshot.CopyTo(snap);
+            }
         }
 
         /// <summary>Reads the holds a <see cref="SaveInto"/> wrote; empty when the node has none.</summary>

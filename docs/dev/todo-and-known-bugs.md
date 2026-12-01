@@ -3027,7 +3027,7 @@ flies. Rayvan's promotion at the Space Center with the Flea's orbital end spawn 
 right as logged (`aboard no vessel: Assigned -> Available`): no vessel of the loaded world carries him
 at that moment, as for any kerbal of a deferred end spawn; the Flea's spawn seats him from its snapshot.
 
-## REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD: a rescue pod released after a rewind is lost for good by a later rewind to a launch made while it was held [FILED 2026-11-30 by code reading (coordinator, review of PR #2940); OPEN; low (two rewinds and a launch in between, and only for a pod no committed recording flies)]
+## ~~REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD~~: a rescue pod released after a rewind is lost for good by a later rewind to a launch made while it was held [FILED 2026-11-30 by code reading (coordinator, review of PR #2940); FIXED 2026-12-01, branch `rescue-pod-rewind` (1.0.4); xUnit `RescuePodClaimTests.RewindToALaunchMadeWhileHeld_TheSpliceKeepsTheLaunchSavesRescueHold_AndTheLoadCarriesIt`, `Splice_TheSessionsOwnHoldOfThePodWins_AndALandedSaveWithoutRescueHoldsAddsNothing`, `CarriedRescueHold_ThePodACommittedFlightDocksTo_IsDropped_OthersStay`; no lane (none stages two rewinds around a rescue); low (two rewinds and a launch in between, and only for a pod no committed recording flies)]
 
 Shape: a plain rewind holds a rescue pod (evidence `rescue`, the pod is out of the world); the player
 launches L while it is held, so L's launch save lacks the pod; the clock passes the pickup and the
@@ -3040,6 +3040,25 @@ rescue, REWOUND-RESCUE-POD-STAYS-LIVE above) is not affected: its recording's gh
 it back after any rewind. Fix direction: keep a released rescue hold as a tombstone the carry can read
 (released UT, snapshot) until no save written while it was held can be loaded, or read the pod's copy
 from the rewind save that first held it. Rewind design section 10.13 names the gap.
+
+Fix (no new saved data): the landed save already holds the answer. L's launch save was written while
+the pod was held, so its own Parsek node carries the rescue hold (pickup UT, the pod's rewind-save
+copy). The persistent.sfs splice both a plain rewind and a Discard Re-fly write
+(`RevertInterceptor.SpliceLiveParsekScenarioNode`) used to drop that node for the session's; it now
+reads the landed file's rescue holds first (`RewindVesselHold.ReadRescueHolds`) and adds each one the
+session's node does not hold by pid (`RewindVesselHold.AddLandedRescueHolds`, the session's own hold
+winning). The load's existing carry (`CarryRescueHolds`, then `MergeCarriedRescueHolds` by the rewind
+UT and the landed world) keeps only a hold whose pickup is ahead and whose pod the landed world lacks,
+so a save written after the release or a world that has the pod adds nothing, and the release pass
+brings the pod back at the pickup as before. A hold carried that way predates what the session did with
+the released derelict, so before the merge `ApplyRewindVesselHolds` runs the classifier over the carried
+pods' identities (`CollectRescuePodIdentities`, the same change claims, ERS and replay filter) and drops a
+carried rescue hold whose pod the committed future itself flies, recovers, docks to or chains
+(`DropRescueHoldsTheFutureUses`, Info `Carried rescue pickup hold dropped: ...`): that flight brings the
+pod back, and a release too would make a second copy or return a pod the timeline recovered (review of
+PR #2964). A Re-Fly start was already covered: its OnLoad reads the
+rewind point's own node. Log: `[RewindSave] persistent.sfs splice kept the landed save's own rescue
+pickup holds: landed=N added=M ...` (Info, only when the landed file has one).
 
 ## TEST-GAPS-BATCH3-FLIGHTS-2026-11-21: the batch 3 re-flights, every owed lane green, 14 report-only save blocks armed [FILED 2026-11-21, branch `test-gaps-batch3`; one seam fix (C#, automation-only `PartAction`); OPEN: nothing; the operator / nightly promotion calls of the new lanes are the ordinary ones]
 
