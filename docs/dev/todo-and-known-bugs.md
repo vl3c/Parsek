@@ -20,7 +20,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~TIMELINE-OPEN-SCROLLS-TO-NOW~~: opening the Timeline showed the top of the list, so the player had to scroll down to find the current-time line [FILED 2026-12-01 (owner request: "when opening the timeline window, automatically scroll down so the current time separator is visible and also 2 rows above it"); BUILT 2026-12-01, branch `claude/project-thread-wagl0w` (1.0.4); xUnit `TimelineOpenScrollTests`; feature, UI]
+## ~~TIMELINE-OPEN-SCROLLS-TO-NOW~~: opening the Timeline showed the top of the list, so the player had to scroll down to find the current-time line [FILED 2026-12-01 (owner request: "when opening the timeline window, automatically scroll down so the current time separator is visible and also 2 rows above it"); BUILT 2026-12-01, branch `claude/project-thread-wagl0w` (1.0.4); xUnit `TimelineOpenScrollTests`; LIVE-PROVEN 2026-12-01 by lane `TL-2-timeline-opens-at-now` `2026-12-01_1118` PASS (`rowsAbove=29 scrollY=683`, the offset survived the clamp and a scroll back to the top stayed); feature, UI]
 
 The rule (player terms): each time the Timeline window opens, its list scrolls once so the "now" line is in view with the two rows before it above it (at the top when there are two or fewer). After that the list is the player's: nothing scrolls it again until the window is closed and reopened. A Kerbals-window "show in Timeline" link scrolls to its own row instead.
 
