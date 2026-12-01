@@ -816,6 +816,9 @@ Row colour is one of the cached styles: grey when `!IsEffective`, dim when futur
 palette's `Green` / `Red` / `Cyan`; dim is `ParsekUI.DimTextColor`). The "now" divider is a grey `-- <date> (now)`
 label (drawn with box-drawing characters) followed by a rule; its hover is
 `NowDividerTooltip` (`Rows below happen on their date and hold stock controls until then.`).
+Opening the window scrolls the list once so the divider shows with two rows above it
+(`ResolveOpenScrollY`, measured from the drawn rows on the first Repaint after the open; the
+Kerbals cross-link's own target wins over it, and later scrolling is the player's).
 Empty state: `No timeline entries.`
 
 Row hover (`TimelineRowHoverTracker`): the description label carries a tooltip that the
