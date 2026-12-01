@@ -3,11 +3,23 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-01 (Mission Rewatch step 2, owner rulings 15:34Z / 15:53Z / 18:14Z,
+`docs/dev/design-mission-rewatch.md` 12): no new window, dialog, overlay or screen message. In a
+rewatch's flight existing controls grey with one new hover, "Not available while rewatching": the
+Watch buttons (Recordings W column and group W, Timeline Watch, Missions Watch, the map ghost menu's
+Watch and Focus, the flight map marker menu's Watch) for another mission's ghost; the mission's
+`Warp to...`; the test runner's `Run All + Isolated`, `Run+` and `Reset`; and, through stock's own
+enabled state and tooltip (D1), the stock map menu's Focus entry (Switch To / Tracking Station /
+Focus View) and the Alarm Clock app's Switch To. Rewind, Fast-forward, Re-Fly and Real Spawn Control
+keep their drone greying with that text in place of the far watch's. The rewatched mission's
+Missions button is a plain `Watch` (no `W*`, never a leave), and the map ghost menu reads `Refresh
+Watch` on the watched ghost.
+
 SURFACE CHANGE 2026-12-01 (owner requests 17:06Z / 17:11Z, `docs/dev/design-mission-rewatch.md`
 11.16): two Mission Rewatch screen messages join (3.14, **92** producers, was 90): the end
 countdown `Rewatch ending: back to the Space Center in N` (one message replaced each second)
-and `Restoring your save...` before every leave's restore. The W* button and `[` `]` now start
-that countdown instead of leaving at once. No new window, dialog or control.
+and `Restoring your save...` before every leave's restore. `[` `]` now start that countdown
+instead of leaving at once (step 2 took the W* button's leave away). No new window, dialog or control.
 
 STRUCTURAL CHANGE 2026-12-01 (owner ruling 16:48Z, `docs/dev/design-mission-rewatch.md` 9 and
 11.15): the Mission Rewatch confirm dialog (`ParsekMissionRewatchConfirm`, "Confirm: Rewatch
@@ -610,7 +622,7 @@ Mission bar controls, with their gates:
 | title double-click | line 1 name cell | `CommitMissionRename` -> `MissionGroupLink.RenameMissionGroup` (`MissionStore.RenameMission` alone when the tree is not committed) | a group-name collision refuses the whole rename, Warn-only |
 | `Profile` | line 1 name cell, right-aligned, column C (right of the Advanced `Warp to...`); hover `The mission's phases: orbits, burns, transfers, landings, docking and EVA, with the numbers.` (`MissionPresentation.ProfileButtonTooltip`) | `ParsekUI.OpenProfileWindowForMission` (3.7b) | never. Both modes |
 | `Log` | line 2 name cell, right-aligned, column C under `Profile` (right of the Advanced loop row) | `ParsekUI.OpenStructureWindowForMission` | never. Both modes |
-| `Watch` / `W*` (at the Space Center: `Rewatch`) | line 1 Interact, single width | in flight `flight.EnterWatchMode` / `ExitWatchMode`; at the Space Center the same button reads `Rewatch` and opens `Confirm: Rewatch Mission` (3.12; owner 2026-12-01 16:48Z), whose `Rewatch` asks `RewatchSession` to start (design-mission-rewatch.md 5.1, owner 2026-12-01 10:42Z: the same button renamed, no new control); in a rewatch's flight the rewatched mission's button reads `W*` and starts the rewatch's 5 s end countdown, a second press leaves at once (owner 2026-12-01 17:11Z) | in flight greyed with one of two reasons (`MissionWatchDisabledReason`: `Watching only works while you are flying`, `Nothing from this mission is flying right now`); at the Space Center greyed with the rewatch entry gate's first failing reason (`RewatchDecisions.EvaluateEntry`, Rewind-to-Launch's own reason when there is no launch save); in the Tracking Station today's greyed `Watch`. Both modes |
+| `Watch` / `W*` (at the Space Center: `Rewatch`) | line 1 Interact, single width | in flight `flight.EnterWatchMode` / `ExitWatchMode`; at the Space Center the same button reads `Rewatch` and opens `Confirm: Rewatch Mission` (3.12; owner 2026-12-01 16:48Z), whose `Rewatch` asks `RewatchSession` to start (design-mission-rewatch.md 5.1, owner 2026-12-01 10:42Z: the same button renamed, no new control); in a rewatch's flight the rewatched mission's button is a plain `Watch` for its vessels, never `W*` and never a leave (owner 2026-12-01 15:34Z; design-mission-rewatch.md 12), and every other mission's is greyed `Not available while rewatching` | in flight greyed with one of two reasons (`MissionWatchDisabledReason`: `Watching only works while you are flying`, `Nothing from this mission is flying right now`); at the Space Center greyed with the rewatch entry gate's first failing reason (`RewatchDecisions.EvaluateEntry`, Rewind-to-Launch's own reason when there is no launch save); in the Tracking Station today's greyed `Watch`. Both modes |
 | `Rewind` / `Forward` | line 2 Interact, single width, under Watch | `RecordingsTableUI.DrawMissionRewindForwardButton` over the mission root recording | greyed on `CanRewind` / `CanFastForward` with the store's reason; not drawn when neither applies (a button-sized rect is reserved instead, so line 2 keeps its height), and not drawn at all when the mission's root recording owns no launch save (`RecordingStore.GetRewindRecording` null), the same rule as the Recordings tab's blank Rewind cell. Both modes |
 | collapse caret (down / right) | line 2 `#` cell, under the index | writes `Mission.Collapsed` | never. Both modes |
 | `Warp to...` | loop grid column B, line 1 | confirm dialog, then an in-place forward jump to 15 s before the next relaunch | HIDDEN in Basic; in Advanced always drawn, greyed with the first failing reason in order (`MissionWarpToDisabledReason`): `Warping works in flight or at the Space Center`; `Turn Loop on to warp to the next launch` (on a route-bound tree `A supply route repeats this mission, not Loop`); `This mission does not repeat on a schedule yet`; `The next launch is not ahead of you` |
@@ -1575,7 +1587,7 @@ before every leave's restore, both from `RewatchSession`.
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
-| Mission Rewatch | 2 (`RewatchSession`, through `ParsekLog.ReplaceScreenMessage`) | the end countdown at 1x (the mission's end, `[` `]` or W*) and `Restoring your save...` on every leave; the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
+| Mission Rewatch | 2 (`RewatchSession`, through `ParsekLog.ReplaceScreenMessage`) | the end countdown at 1x (the mission's end, `[` `]`) and `Restoring your save...` on every leave; the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
 | Watch mode | 5 (`WatchModeController` 3, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |

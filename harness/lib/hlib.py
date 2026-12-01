@@ -5048,8 +5048,11 @@ def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args: %s takes only one of %s / %s; the seam answers "
                       "REJECTED alarmjump-target-arg-conflict"
                       % (index, ALARMJUMP_VERB, ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY))
-    elif has_pid and (isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
-                      or int(str(pid)) > 0xFFFFFFFF):
+    elif has_pid and not (isinstance(pid, str) and HANDLE_REF_RE.fullmatch(pid)) and (
+            isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
+            or int(str(pid)) > 0xFFFFFFFF):
+        # A ${label.key} reference (a pid an earlier step answered, MRW-3's
+        # `Rewatch op=status otherVesselPid`) is checked when it resolves.
         errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam answers "
                       "REJECTED alarmjump-pid-arg-invalid" % (index, ALARMJUMP_PID_KEY, pid))
     if ALARMJUMP_JUMP_KEY in step_args and str(step_args.get(ALARMJUMP_JUMP_KEY)) \
@@ -5236,8 +5239,16 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
 REWATCH_VERB = "Rewatch"
 REWATCH_OP_KEY = "op"
 REWATCH_TREE_KEY = "tree"
-REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree")
-REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon")
+REWATCH_CHECK_KEY = "check"
+REWATCH_TARGET_KEY = "target"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target")
+REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe")
+# op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
+# its real code in the visit's flight: check=<one of these>, a target exactly for the three
+# that name one (a body name or a vessel's persistent id).
+REWATCH_PROBE_OP = "probe"
+REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates")
+REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
 # tree=<id> | first | latest | name:<x>.
@@ -5247,9 +5258,13 @@ REWATCH_OP_MISSING_REASON = "op-missing"
 REWATCH_OP_INVALID_REASON = "op-invalid"
 REWATCH_TREE_MISSING_REASON = "tree-missing"
 REWATCH_ARG_UNREAD_REASON = "arg-unread"
+REWATCH_CHECK_MISSING_REASON = "check-missing"
+REWATCH_CHECK_INVALID_REASON = "check-invalid"
+REWATCH_TARGET_MISSING_REASON = "target-missing"
 REWATCH_PARSE_REASONS: Tuple[str, ...] = (
     REWATCH_OP_MISSING_REASON, REWATCH_OP_INVALID_REASON, REWATCH_TREE_MISSING_REASON,
-    REWATCH_ARG_UNREAD_REASON,
+    REWATCH_ARG_UNREAD_REASON, REWATCH_CHECK_MISSING_REASON, REWATCH_CHECK_INVALID_REASON,
+    REWATCH_TARGET_MISSING_REASON,
 )
 # The run-time refusals a spec may pin.
 REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
@@ -5264,10 +5279,32 @@ REWATCH_RETURN_POINT_SEGMENTS: Tuple[str, ...] = ("GameData", "Parsek", "PluginD
 def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``Rewatch`` step, the C# TryParseArgs rules: op from
     its closed set (required); op=start needs a non-empty tree (an id, first, latest,
-    name:<x> or a ${ref}); every other op reads no tree; no key outside the verb's set."""
+    name:<x> or a ${ref}); every other op reads no tree; op=probe needs a check from its
+    closed set and a target exactly when the check names one; no other op reads check or
+    target; no key outside the verb's set."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(REWATCH_OP_KEY)
+    check = step_args.get(REWATCH_CHECK_KEY)
+    target = step_args.get(REWATCH_TARGET_KEY)
+    if str(op) == REWATCH_PROBE_OP:
+        if check is None:
+            errors.append("%s.%s: op=probe names the check (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, REWATCH_CHECK_MISSING_REASON))
+        elif str(check) not in REWATCH_PROBE_CHECKS:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, check, ", ".join(REWATCH_PROBE_CHECKS),
+                             REWATCH_CHECK_INVALID_REASON))
+        elif str(check) in REWATCH_PROBE_TARGET_CHECKS:
+            if target is None or isinstance(target, bool) or not str(target).strip():
+                errors.append("%s.%s: check=%s names its target (the seam would refuse %s)"
+                              % (where, REWATCH_TARGET_KEY, check, REWATCH_TARGET_MISSING_REASON))
+        elif target is not None:
+            errors.append("%s: check=%s does not read %s (the seam would refuse %s)"
+                          % (where, check, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
+    elif check is not None or target is not None:
+        errors.append("%s: op=%s does not read %s or %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_CHECK_KEY, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
     if op is None:
         errors.append("%s.%s: required (the seam would refuse %s)"
                       % (where, REWATCH_OP_KEY, REWATCH_OP_MISSING_REASON))

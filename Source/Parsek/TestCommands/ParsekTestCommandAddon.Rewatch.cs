@@ -23,10 +23,14 @@ namespace Parsek.TestCommands
             rewatchReturnFrames = 0;
             string opArg = ArgOrNull(cmd, TestCommandRewatch.OpKey);
             string treeArg = ArgOrNull(cmd, TestCommandRewatch.TreeKey);
-            string argReason = TestCommandRewatch.TryParseArgs(opArg, treeArg, out TestCommandRewatch.Args args);
+            string checkArg = ArgOrNull(cmd, TestCommandRewatch.CheckKey);
+            string targetArg = ArgOrNull(cmd, TestCommandRewatch.TargetKey);
+            string argReason = TestCommandRewatch.TryParseArgs(opArg, treeArg, checkArg, targetArg,
+                out TestCommandRewatch.Args args);
             if (argReason != null)
             {
-                RejectRewatch(argReason, "op=" + (opArg ?? string.Empty) + " tree=" + (treeArg ?? string.Empty));
+                RejectRewatch(argReason, "op=" + (opArg ?? string.Empty) + " tree=" + (treeArg ?? string.Empty)
+                    + " check=" + (checkArg ?? string.Empty) + " target=" + (targetArg ?? string.Empty));
                 return;
             }
 
@@ -50,6 +54,16 @@ namespace Parsek.TestCommands
                     rewatchPendingOp = RewatchOp.Stop;
                     RewatchSession.Leave(RewatchLeaveReason.Seam);
                     SetExecResult(PendingVerdict, null, null);
+                    return;
+                }
+                case RewatchOp.Probe:
+                {
+                    if (!RewatchSession.IsInVisitFlight)
+                    {
+                        RejectRewatch(TestCommandRewatch.NotWatchingReason, "state=" + RewatchSession.State);
+                        return;
+                    }
+                    RewatchProbe(args);
                     return;
                 }
                 case RewatchOp.Abandon:
@@ -106,7 +120,188 @@ namespace Parsek.TestCommands
             ParsekFlight flight = ParsekFlight.Instance;
             bool adopted = flight != null && flight.IsRewatchAdopted;
             return TestCommandRewatch.BuildStatusPayload(RewatchSession.State, RewatchSession.MissionTreeId,
-                RewatchSession.RootRecordingId, adopted, RewatchSession.RootStartUT);
+                RewatchSession.RootRecordingId, adopted, RewatchSession.RootStartUT, FindRewatchOtherVesselPid());
+        }
+
+        /// <summary>A real vessel of the rewound world in the flight (not the drone, not a ghost), or 0.</summary>
+        private static uint FindRewatchOtherVesselPid()
+        {
+            if (!HighLogic.LoadedSceneIsFlight || FlightGlobals.Vessels == null)
+                return 0u;
+            List<Vessel> all = FlightGlobals.Vessels;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Vessel v = all[i];
+                if (v == null || CameraDroneIdentity.IsDrone(v.persistentId, v.id))
+                    continue;
+                if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
+                    continue;
+                return v.persistentId;
+            }
+            return 0u;
+        }
+
+        private static Vessel FindRewatchProbeVessel(string target)
+        {
+            if (!uint.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out uint pid) || pid == 0u)
+                return null;
+            List<Vessel> all = FlightGlobals.Vessels;
+            if (all == null)
+                return null;
+            for (int i = 0; i < all.Count; i++)
+                if (all[i] != null && all[i].persistentId == pid)
+                    return all[i];
+            return null;
+        }
+
+        private static CelestialBody FindRewatchProbeBody(string target)
+        {
+            List<CelestialBody> bodies = FlightGlobals.Bodies;
+            if (bodies == null)
+                return null;
+            for (int i = 0; i < bodies.Count; i++)
+                if (bodies[i] != null && string.Equals(bodies[i].bodyName, target, System.StringComparison.Ordinal))
+                    return bodies[i];
+            return null;
+        }
+
+        /// <summary>
+        /// Drives one entry point of the rewatch's mission-only rule (design 8 row 2) through
+        /// its real code and answers what happened; the refusal lines are the code's own.
+        /// </summary>
+        private void RewatchProbe(TestCommandRewatch.Args args)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (flight == null || !HighLogic.LoadedSceneIsFlight)
+            {
+                RejectRewatch(TestCommandRewatch.NoFlightReason, "scene=" + HighLogic.LoadedScene);
+                return;
+            }
+            var payload = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("check", args.Check.ToString()),
+            };
+            switch (args.Check)
+            {
+                case RewatchProbeCheck.Cycle:
+                {
+                    int before = flight.WatchedRecordingIndex;
+                    bool ran = flight.CycleWatchLikeTheWKey();
+                    payload.Add(new KeyValuePair<string, string>("ran", ran ? "true" : "false"));
+                    int after = flight.WatchedRecordingIndex;
+                    payload.Add(new KeyValuePair<string, string>("watchedBefore", before.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("watchedAfter", after.ToString(ic)));
+                    break;
+                }
+                case RewatchProbeCheck.ExitWatch:
+                {
+                    int before = flight.WatchedRecordingIndex;
+                    flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
+                    payload.Add(new KeyValuePair<string, string>("watchedBefore", before.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("watching",
+                        flight.WatchedRecordingIndex >= 0 ? "true" : "false"));
+                    break;
+                }
+                case RewatchProbeCheck.MapFocus:
+                {
+                    PlanetariumCamera cam = PlanetariumCamera.fetch;
+                    Vessel v = FindRewatchProbeVessel(args.Target);
+                    CelestialBody body = v == null ? FindRewatchProbeBody(args.Target) : null;
+                    MapObject tgt = v != null ? v.mapObject : (body != null ? body.MapObject : null);
+                    if (cam == null || tgt == null)
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "target=" + args.Target
+                            + " camera=" + (cam != null));
+                        return;
+                    }
+                    string before = RewatchMapFocusGate.Describe(cam.target);
+                    cam.SetTarget(tgt);
+                    payload.Add(new KeyValuePair<string, string>("focusBefore", before.Replace(' ', '_')));
+                    payload.Add(new KeyValuePair<string, string>("focusAfter",
+                        RewatchMapFocusGate.Describe(cam.target).Replace(' ', '_')));
+                    payload.Add(new KeyValuePair<string, string>("moved", cam.target == tgt ? "true" : "false"));
+                    break;
+                }
+                case RewatchProbeCheck.MapMenu:
+                {
+                    Vessel v = FindRewatchProbeVessel(args.Target);
+                    CelestialBody body = v == null ? FindRewatchProbeBody(args.Target) : null;
+                    OrbitDriver driver = v != null ? v.orbitDriver : (body != null ? body.orbitDriver : null);
+                    if (driver == null)
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "target=" + args.Target);
+                        return;
+                    }
+                    var option = new KSP.UI.Screens.Mapview.MapContextMenuOptions.FocusObject(driver);
+                    bool enabled = option.OptionInteractableCondition == null || option.OptionInteractableCondition();
+                    uint activeBefore = ActiveVesselPidOrZero();
+                    // The entry's own press (stock's OnSelect, Harmony-patched).
+                    option.onOptionSelected?.Invoke();
+                    payload.Add(new KeyValuePair<string, string>("enabled", enabled ? "true" : "false"));
+                    payload.Add(new KeyValuePair<string, string>("tooltipRewatch",
+                        string.Equals(option.tooltipText, CameraDroneIdentity.NotWhileRewatchingText,
+                            System.StringComparison.Ordinal) ? "true" : "false"));
+                    payload.Add(new KeyValuePair<string, string>("activeBefore", activeBefore.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("activeAfter", ActiveVesselPidOrZero().ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("scene", HighLogic.LoadedScene.ToString()));
+                    break;
+                }
+                case RewatchProbeCheck.Switch:
+                {
+                    Vessel v = FindRewatchProbeVessel(args.Target);
+                    if (v == null)
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "target=" + args.Target);
+                        return;
+                    }
+                    uint activeBefore = ActiveVesselPidOrZero();
+                    bool switched = FlightGlobals.SetActiveVessel(v);
+                    payload.Add(new KeyValuePair<string, string>("switched", switched ? "true" : "false"));
+                    payload.Add(new KeyValuePair<string, string>("activeBefore", activeBefore.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("activeAfter", ActiveVesselPidOrZero().ToString(ic)));
+                    break;
+                }
+                case RewatchProbeCheck.Gates:
+                {
+                    Recording root = RewatchSession.ResolveRoot(RewatchSession.MissionTreeId);
+                    bool rewindOpen = RewindLauncher.CanRewindPreFileCheck(root != null ? "probe" : null,
+                        out string rewindReason, false);
+                    bool ffOpen = RewindLauncher.CanFastForwardPreRuntime(root, out string ffReason, false);
+                    bool rewatching = RewatchHooks.CallIsRunning();
+                    string warpTo = MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, true, rewatching);
+                    string timeline = TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, rewatching);
+                    string spawn = CameraDroneIdentity.Exists ? CameraDroneIdentity.BlockedHoverText : null;
+                    string watchOther = FarWatchDecisions.WatchRequestHover(
+                        FarWatchDecisions.DecideWatchRequest(FarWatchState.Following, true, true, false, true, 1e9,
+                            true, rewatch: flight.IsRewatchForWatch, rewatchMember: false), null);
+                    var gates = new[]
+                    {
+                        new KeyValuePair<string, string>("rewind", TestCommandRewatch.GateToken(rewindOpen, rewindReason)),
+                        new KeyValuePair<string, string>("fastForward", TestCommandRewatch.GateToken(ffOpen, ffReason)),
+                        new KeyValuePair<string, string>("missionWarpTo",
+                            TestCommandRewatch.GateToken(string.IsNullOrEmpty(warpTo), warpTo)),
+                        new KeyValuePair<string, string>("timelineWarpTo",
+                            TestCommandRewatch.GateToken(string.IsNullOrEmpty(timeline), timeline)),
+                        new KeyValuePair<string, string>("realSpawn",
+                            TestCommandRewatch.GateToken(spawn == null, spawn)),
+                        new KeyValuePair<string, string>("watchOtherMission",
+                            TestCommandRewatch.GateToken(string.IsNullOrEmpty(watchOther), watchOther)),
+                        new KeyValuePair<string, string>("isolatedTests", rewatching
+                            ? TestCommandRewatch.GateRewatch : TestCommandRewatch.GateOpen),
+                    };
+                    for (int i = 0; i < gates.Length; i++)
+                    {
+                        payload.Add(gates[i]);
+                        ParsekLog.Info(RewatchDecisions.Tag, "Gate " + gates[i].Key + "=" + gates[i].Value
+                            + (gates[i].Value == TestCommandRewatch.GateRewatch
+                                ? ": greyed, " + CameraDroneIdentity.NotWhileRewatchingText : string.Empty));
+                    }
+                    break;
+                }
+            }
+            ParsekLog.Info(Tag, "rewatch probe " + TestCommandRewatch.FormatPayload(payload));
+            SetExecResult("OK", payload, null);
         }
 
         private void TryCompleteRewatch(double now)

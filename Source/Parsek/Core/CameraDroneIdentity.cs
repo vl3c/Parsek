@@ -26,6 +26,15 @@ namespace Parsek
         /// </summary>
         internal const string NotWhileWatchingFarText = "Not available while watching far away";
 
+        /// <summary>
+        /// The same controls' hover in a Mission Rewatch flight (docs/dev/design-mission-rewatch.md 2):
+        /// the drone exists there too, but there is no far watch to stop.
+        /// </summary>
+        internal const string NotWhileRewatchingText = "Not available while rewatching";
+
+        /// <summary>The hover of a control greyed while the drone exists: the rewatch's text in a rewatch flight.</summary>
+        internal static string BlockedHoverText => RewatchNoShip ? NotWhileRewatchingText : NotWhileWatchingFarText;
+
         internal const string DroneVesselName = "Parsek Camera Drone";
 
         internal static uint DronePid { get; private set; }

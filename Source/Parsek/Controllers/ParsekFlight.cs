@@ -2079,6 +2079,8 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        /// <summary>The far watch is a Mission Rewatch's (design-mission-rewatch.md 5.4).</summary>
+        internal bool IsRewatchForWatch => farWatch != null && farWatch.IsRewatch;
         internal bool IsFarWatchFollowingSettledForWatch =>
             farWatch != null && farWatch.State == FarWatchState.Following && farWatch.IsFollowingGhost;
         internal string FarWatchStateNameForWatch => farWatch != null ? farWatch.State.ToString() : "none";
@@ -2969,6 +2971,16 @@ namespace Parsek
             if (FarWatchDecisions.RoutesToTodaysEntry(d, stateBefore))
             {
                 watchMode.EnterWatchMode(index);
+                return;
+            }
+            if (d == FarWatchWatchRequest.RefusedNotRewatchMission)
+            {
+                // The mission-only rule (design-mission-rewatch.md 2): one line per refused press.
+                var committedForLog = RecordingStore.CommittedRecordings;
+                string name = index >= 0 && index < committedForLog.Count && committedForLog[index] != null
+                    ? committedForLog[index].VesselName : "(none)";
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Watch refused rec=#{0} vessel='{1}': not a vessel of the rewatched mission", index, name));
                 return;
             }
             ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
