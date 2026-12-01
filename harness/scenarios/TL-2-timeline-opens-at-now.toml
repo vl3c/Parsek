@@ -54,8 +54,11 @@ D14 = ["sandbox", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Nothing here records; the host's committed recordings stay as they are.
-count = { min = 30, max = 30 }
+# Nothing here records. The host saves 30 recordings and the cold load's optimizer pass
+# splits one of them at its persisted phase change (`Split candidate (PersistedPhaseChange):
+# rec=8267c27c...`, measured on the first flight `2026-12-01_1109`), so the save ends with 31,
+# the base the other lanes on this host count from (CI-4 32, CX-3 33, SD-1 34).
+count = { min = 31, max = 31 }
 
 [expectations.logContracts]
 required = [
