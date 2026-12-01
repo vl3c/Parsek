@@ -5,10 +5,17 @@ id = "MRW-1-rewatch-the-loop"
 # PAD COUNTDOWN, LEAVE, AND THE SAVE COMES BACK EXACTLY AS IT WAS.
 #
 # AUTHORED 2026-12-01 (branch `rewatch-step1`, docs/dev/design-mission-rewatch.md rev 4,
-# section 8 row 1). NEVER FLOWN (tag `pending-flight`): every token below is read from the
-# C# this branch adds (the `[Rewatch]` lines of RewatchSession / RewatchReturnPoint, the
-# engine's `Pre-start hold:` line, the far watch's `rewatch entered watch mode`), none from
-# a flight.
+# section 8 row 1). FIRST FLOWN 2026-12-01: `2026-12-01_1159` PASS attempt 1 (476 s wall,
+# mission 342 s; DLL built from `rewatch-step1` 698570a02, sha256 prefix 611d6332f89a, copy
+# stock-minimal-3). The flight read: `Return point saved folder=b1-pad-craft files=22`,
+# `Entering drone=2160317735 body=Kerbin ... startUT=11.6 clockFrom=0.1 clockTo=1.6`, the
+# visit flight's `loaded-game drone check drones=0 vessels=2`, `Countdown startUT=11.6
+# holdFrom=1.9`, `Return restore folder=b1-pad-craft restored=4 deleted=0 unchanged=18
+# verified=True`, `Returned scene=SPACECENTER coldReason=rewatch-return`, careerCompare
+# clean (kerbals 5, vessels 1, milestones 6 compared). The save-safety fixes of branch
+# `rewatch-step1-fix` (design 11.12-11.14: the deferred leave, the scene-load gate, no load
+# after a failed restore) change the session after that flight: a re-flight on that build
+# is owed (none of their new lines may appear in this visit; see `forbidden`).
 #
 # HOST: `b1-pad-craft` (B1's host, SANDBOX), the stock Jumping Flea on the pad. No
 # committed fixture carries a Rewind-to-Launch save (harness/fixtures/saves/README.md:
@@ -32,9 +39,10 @@ id = "MRW-1-rewatch-the-loop"
 #   4. The save after the return equals the save before the entry (careerCompare
 #      mrw1-ref vs mrw1-after, gating), and saving works again after the return.
 #
-# GUESSED (the first flight confirms): the countdown's `holdFrom` UT is the root's start
-# minus 10 s give or take the flight start's first frames; the recording count after the
-# return is the one tree B1's hop commits (structure report-only until a reading).
+# CONFIRMED by the first flight: the countdown's `holdFrom` UT is the root's start minus
+# 10 s plus the flight start's first frames (11.6 -> 1.9); the recording count after the
+# return is the one tree B1's hop commits (one tree, one recording; structure kept
+# report-only, the arming call is the operator's).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: B1's flight is the host's mission (no fixture can carry the launch save);
@@ -45,13 +53,14 @@ id = "MRW-1-rewatch-the-loop"
 #   6 fail fast: retry "none" (the hop is B1's own, already flown green; a red here is the
 #     rewatch's).
 #   7 tight windows: the verified restore and the cold reason pinned; counts report-only.
-#   8 tier: operator until measured. Estimated wall about 18 min (B1's hop is most of it).
-#   9 flight_efficiency.py owed after the first green flight.
+#   8 tier: operator. Measured wall 476 s on the first flight (estimated 18 min; B1's hop
+#     is 342 s of it); one flight is no p50, so the tier call waits for the re-flight.
+#   9 flight_efficiency.py owed (the re-flight on the fix build is the one to read).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch step 1 on b1-pad-craft: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start saves the return point, runs Rewind-to-Launch, starts the flight on the camera drone at the 10 s countdown with the root ghost drawn on the pad, the far watch adopts it with no ship; 1x past liftoff; op=stop restores the folder (verified) and returns cold to the Space Center; the save after equals the save before (careerCompare). Never flown."
+description = "Mission Rewatch step 1 on b1-pad-craft: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start saves the return point, runs Rewind-to-Launch, starts the flight on the camera drone at the 10 s countdown with the root ghost drawn on the pad, the far watch adopts it with no ship; 1x past liftoff; op=stop restores the folder (verified) and returns cold to the Space Center; the save after equals the save before (careerCompare). First flown green 2026-12-01 (`2026-12-01_1159`, on 698570a02); a re-flight on the save-safety fix build is owed."
 instanceProfile = "stock-minimal"
-tags = ["MRW-1", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "pending-flight"]
+tags = ["MRW-1", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"
@@ -105,8 +114,8 @@ allowedAnomalies = []
 [expectations.careerCompare]
 gating = true
 pairs = [ { reference = "mrw1-ref", candidate = "mrw1-after" } ]
-# The fixture's crew and the hop's landed vessel. A lower count read nothing.
-minCompared = { kerbals = 1, vessels = 1 }
+# The first flight compared 5 kerbals, 1 vessel and 6 milestones; a lower count read less.
+minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
 # REPORT-ONLY until a reading run matches it; the first flight is that reading. The
@@ -116,7 +125,7 @@ committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
-  "\\[Rewatch\\] Return point saved folder=[^ ]+ files=[0-9]+ bytes=[0-9]+ ms=[0-9]+ ",
+  "\\[Rewatch\\] Return point saved folder=b1-pad-craft files=[1-9][0-9]* bytes=[0-9]+ ms=[0-9]+ ",
   "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
   "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
   "\\[CameraDrone\\] identity set for a rewatch flight dronePid=[0-9]+",
@@ -126,7 +135,12 @@ required = [
   "\\[Engine\\] Pre-start hold: ghost #[0-9]+ ",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
   "\\[Rewatch\\] Leave reason=Seam",
-  "\\[Rewatch\\] Return restore folder=[^ ]+ restored=[0-9]+ deleted=[0-9]+ unchanged=[0-9]+ verified=True",
+  # restored is non-zero by design (the rewind and the flight start write the save; 4 on the first flight).
+  "\\[Rewatch\\] Return restore folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
+  # The leftover-drone check really runs in the visit's flight (CameraDrone.LogDronesLeft with
+  # context `loaded-game`, FarWatchReturnChecks.FormatDroneCheckLine), skipping the rewatch's
+  # own drone: the forbidden `drones=[1-9]` pattern below guards a line the flight prints.
+  "(?s)\\[Rewatch\\] Entering drone=.*?\\[CameraDrone\\] loaded-game drone check drones=0 vessels=[0-9]+.*?\\[Rewatch\\] Adopted drone=",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
   # In this order, one visit.
   "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Rewinding mission=.*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Countdown startUT=.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
@@ -142,6 +156,12 @@ forbidden = [
   # Nothing records the drone in the visit's flight.
   "(?s)\\[Rewatch\\] Adopted drone=.*?Auto-record started.*?\\[Rewatch\\] Leave reason",
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+  # The save-safety guards (design 11.12-11.14) have no work in this visit: the stop comes
+  # long after flight ready, every scene load is the rewatch's own, the restore succeeds.
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+  "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
+  "\\[Rewatch\\] recovery: folder=[^ ]+ phase=[A-Za-z]+ was written by this game session",
 ]
 
 [runtime]
