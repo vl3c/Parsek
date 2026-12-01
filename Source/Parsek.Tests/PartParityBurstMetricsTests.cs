@@ -165,7 +165,8 @@ namespace Parsek.Tests
             Assert.InRange(r.Compare.PeakAreaRatio.Value, 0.3, 0.45);
             Assert.InRange(r.Compare.RadiusRatio.Value, 0.55, 0.65);
             Assert.Equal(0.0, r.Compare.OnsetDeltaBins);
-            Assert.Equal(0.0, r.Compare.PeakTimeDeltaBins);
+            // A smaller fire's plateau can take one bin more or less at its edge (a warn at most).
+            Assert.InRange(r.Compare.PeakTimeDeltaBins.Value, -1.0, 1.0);
             Assert.Equal("ok", Level("centroid-offset", r.Compare.CentroidOffset));
             Assert.Equal("ok", PartParityFxRules.BurstColourLevel(r.Compare.ChromaDistance.Value, r.Compare.HueL1.Value));
         }
@@ -313,14 +314,54 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void APeakTie_IsTheEarliestBin()
+        public void APeakPlateau_IsItsWeightedCentre()
         {
-            // No rim dropout: equal radii draw equal envelopes, so bins 3 and 5 tie.
+            // No rim dropout: equal radii draw equal envelopes, so bins 3 and 5 tie and bin 4
+            // (radius 15, 88 % of the top) is under the plateau line: the centre is bin 4.
             var tie = new FxBurst { RimDropout = 0, Radius = new double[] { 0, 0, 14, 16, 15, 16, 15, 14, 13, 12, 10, 7, 4, 0, 0, 0 } };
             PartParityBurstViewResult r = Measure(tie, Ghost(tie));
             Assert.Equal(r.Real.Bins[3].EnvelopePx, r.Real.Bins[5].EnvelopePx);
-            Assert.Equal(3, r.Real.PeakBin);
-            Assert.Equal(3, r.Ghost.PeakBin);
+            Assert.Equal(new[] { 3, 5 }, PartParityBurstMetrics.PeakPlateau(r.Real.Bins));
+            Assert.Equal(4, r.Real.PeakBin);
+            Assert.Equal(4, r.Ghost.PeakBin);
+        }
+
+        [Fact]
+        public void AFlatTop_ReadsNoPeakTimeAndPoolsItsColour()
+        {
+            // P9-burst-dust 2026-11-28_2044, custom-l20 far flame: the real top at bin 3 (bin 4
+            // 1 % lower), the ghost's at bin 5 (bin 4 1 % lower, bin 3 6 % lower). By the largest
+            // bin the ghost peaked 2 bins late (peak time at its warn line, the peak colour of a
+            // fire two bins apart a fail); over the plateau the real centres on bin 3 (3.497) and
+            // the ghost on bin 4 (4.02), one bin (a warn), and the pooled colours agree.
+            var real = new List<PartParityBurstBinMeasures>();
+            var ghost = new List<PartParityBurstBinMeasures>();
+            int[] re = { 610, 1212, 1641, 2073, 2049, 1845, 1423, 577 }, ge = { 608, 1336, 1765, 2065, 2168, 2193, 1621, 315 };
+            double[][] chroma = { new[] { 0.38, 0.36 }, new[] { 0.48, 0.36 }, new[] { 0.49, 0.33 }, new[] { 0.49, 0.30 },
+                new[] { 0.51, 0.29 }, new[] { 0.57, 0.23 }, new[] { 0.63, 0.19 }, new[] { 0.44, 0.34 } };
+            for (int b = 0; b < re.Length; b++)
+            {
+                real.Add(new PartParityBurstBinMeasures { EnvelopePx = re[b], CorePx = re[b] / 2, Chromaticity = chroma[b], Luminance = 100.0 - 10 * b });
+                ghost.Add(new PartParityBurstBinMeasures { EnvelopePx = ge[b], CorePx = ge[b] / 2, Chromaticity = chroma[b], Luminance = 100.0 - 10 * b });
+            }
+            PartParityBurstSideMeasures rs = PartParityBurstMetrics.MeasureSide(real), gs = PartParityBurstMetrics.MeasureSide(ghost);
+            Assert.Equal(new[] { 3, 4 }, PartParityBurstMetrics.PeakPlateau(real));
+            Assert.Equal(new[] { 3, 4, 5 }, PartParityBurstMetrics.PeakPlateau(ghost));
+            Assert.Equal(3, rs.PeakBin);
+            Assert.Equal(4, gs.PeakBin);
+            PartParityBurstCompare c = PartParityBurstMetrics.Compare(rs, gs, null, PartParityFxRules.LayerFlame);
+            Assert.Equal(1.0, c.PeakTimeDeltaBins);
+            Assert.Equal("warn", Level("peak-time", c.PeakTimeDeltaBins));
+            // The ghost's plateau takes in its cooler bin 5: a little apart, under the fail line.
+            Assert.InRange(c.ChromaDistance.Value, 0.0, PartParityFxRules.ChromaFail);
+            Assert.NotEqual(PartParityFxRules.LevelFail, PartParityFxRules.BurstColourLevel(c.ChromaDistance.Value, c.HueL1 ?? 0.0));
+            // The pooled colour is the envelope-weighted mean of the plateau bins.
+            PartParityBurstBinMeasures p = PartParityBurstMetrics.PooledPlateau(real, new[] { 3, 4 });
+            Assert.Equal((2073 * 0.49 + 2049 * 0.51) / (2073 + 2049), p.Chromaticity[0], 12);
+            Assert.Equal((2073 * 70.0 + 2049 * 60.0) / (2073 + 2049), p.Luminance.Value, 12);
+            Assert.Null(PartParityBurstMetrics.PooledPlateau(real, new int[0]));
+            Assert.Null(PartParityBurstMetrics.PlateauCentre(real, new int[0]));
+            Assert.Empty(PartParityBurstMetrics.PeakPlateau(new List<PartParityBurstBinMeasures> { new PartParityBurstBinMeasures() }));
         }
 
         // ----- the fail lines on hand-built measures (twin: test_partparity.BurstFailLineTests) -----
@@ -352,8 +393,9 @@ namespace Parsek.Tests
             // Peak time: 3 bins late fails, 2 warns.
             Assert.Equal(new[] { "peak-time" }, HandFailing(flame, new[] { 0, 100, 300, 200, 200, 200, 100, 50 }, new[] { 0, 100, 200, 200, 200, 300, 100, 50 }));
             Assert.Empty(HandFailing(flame, new[] { 0, 100, 300, 200, 200, 200, 100, 50 }, new[] { 0, 100, 200, 200, 300, 200, 100, 50 }));
-            // A peak tie on the real side (bins 2 and 5) is its earliest bin: no peak-time delta.
-            Assert.Equal(2, HandSide(new[] { 0, 100, 300, 200, 200, 300, 100, 50 }).PeakBin);
+            // A peak tie on the real side (bins 2 and 5) centres on bin 4 (3.5, half up): 2 bins
+            // from the ghost's bin 2, a warn.
+            Assert.Equal(4, HandSide(new[] { 0, 100, 300, 200, 200, 300, 100, 50 }).PeakBin);
             Assert.Empty(HandFailing(flame, new[] { 0, 100, 300, 200, 200, 300, 100, 50 }, new[] { 0, 100, 300, 200, 200, 200, 100, 50 }));
             // The weak-core boundary: both largest cores under PresenceMinPx judge nothing; one at it judges.
             Assert.Empty(HandFailing(flame, new[] { 0, 0, min - 1, 0, 0, 0, 0, 0 }, new[] { 0, 0, 0, 0, min - 1, 0, 0, 0 }));
