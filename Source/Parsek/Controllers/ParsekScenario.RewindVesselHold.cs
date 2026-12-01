@@ -203,6 +203,18 @@ namespace Parsek
                 ParsekLog.Info(RewindVesselHold.Tag, RewindVesselHold.FormatHeldLine(hold));
             }
 
+            // A carried hold may predate the session's use of the released derelict (a launch
+            // save's own hold, RewindVesselHold.AddLandedRescueHolds): a pod the committed future
+            // itself flies, recovers, docks to or chains is left to that flight.
+            int podMatched, podFliesNotReplayed, rescueDropped;
+            List<ReFlyHoldEntry> carriedPodUses = ReFlyInvokeHold.Classify(
+                RewindVesselHold.CollectRescuePodIdentities(carriedRescueHolds), null,
+                EffectiveState.ComputeERS(), els, changeClaims, rewindUT,
+                rec => RewindSpawnScope.WillReplayAfterRewind(rec, rewindUT),
+                out podMatched, out podFliesNotReplayed);
+            carriedRescueHolds = RewindVesselHold.DropRescueHoldsTheFutureUses(
+                carriedRescueHolds, carriedPodUses, chains != null ? chains.Keys : null, out rescueDropped);
+
             int rescueCarried;
             List<RewindVesselHold.Hold> withCarried = RewindVesselHold.MergeCarriedRescueHolds(
                 held, carriedRescueHolds, rewindUT, CollectSurvivingVesselIdentities(protoVessels),

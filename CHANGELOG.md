@@ -44,6 +44,8 @@ Not released yet.
 
 - **A world record you set without pay, such as a short dive, survives a rewind and fast-forward**
   with its value and date. (REPLAY-RECORD-UNPAID-REACH-LOST)
+- **A rescue pod comes back at its pickup after a second rewind** to a launch made while it was a
+  ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
 - **A watched ship no longer snaps its orientation when its replay switches to orbit or to its
   next recording;** in orbit it points along its path and turns smoothly. (GHOST-ATTITUDE-SEAMS)
 - **Saving is faster in a career with many recordings:** a save no longer re-reads every unchanged
