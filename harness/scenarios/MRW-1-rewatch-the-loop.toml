@@ -1,0 +1,154 @@
+schema = 1
+id = "MRW-1-rewatch-the-loop"
+# =====================================================================================
+# MISSION REWATCH, STEP 1 (THE LOOP): FROM THE SPACE CENTER, REWATCH A MISSION FROM ITS
+# PAD COUNTDOWN, LEAVE, AND THE SAVE COMES BACK EXACTLY AS IT WAS.
+#
+# AUTHORED 2026-12-01 (branch `rewatch-step1`, docs/dev/design-mission-rewatch.md rev 4,
+# section 8 row 1). NEVER FLOWN (tag `pending-flight`): every token below is read from the
+# C# this branch adds (the `[Rewatch]` lines of RewatchSession / RewatchReturnPoint, the
+# engine's `Pre-start hold:` line, the far watch's `rewatch entered watch mode`), none from
+# a flight.
+#
+# HOST: `b1-pad-craft` (B1's host, SANDBOX), the stock Jumping Flea on the pad. No
+# committed fixture carries a Rewind-to-Launch save (harness/fixtures/saves/README.md:
+# the harvest strips `Parsek/Saves/` by policy, CommittedFixtureRewindSaveTests), and a
+# rewatch needs one, so the lane produces its mission in-run with B1's own pad hop: the
+# auto-record start on the pad writes the `parsek_rw_*` launch save, and the Space Center
+# exit auto-merges the tree. The hop really lifts off the pad, which is what step 1 must
+# show (the drone follows the root ghost off the pad); no seam-only lane can fly a rocket.
+#
+# WHAT IT PROVES (design 8 row 1):
+#   1. `Rewatch op=start tree=latest` at the Space Center: the return point is saved, the
+#      unchanged Rewind-to-Launch runs, the flight starts on the camera drone 10 s before
+#      the root's start (the countdown, owner ruling 2026-12-01 10:29Z), the root's ghost is
+#      drawn on the pad (`Pre-start hold`), the far watch adopts the drone with no ship and
+#      enters watch mode on the root, and auto-record never starts on the drone.
+#   2. 1x time carries the root through its liftoff (startUT+20).
+#   3. `Rewatch op=stop` leaves (`Leave reason=Seam`), the folder is put back
+#      (`verified=True`; restored/deleted are expected NON-zero: the rewind and the flight
+#      start write the save on purpose, design 3) and the return to the Space Center is a
+#      cold load (`coldReason=rewatch-return`).
+#   4. The save after the return equals the save before the entry (careerCompare
+#      mrw1-ref vs mrw1-after, gating), and saving works again after the return.
+#
+# GUESSED (the first flight confirms): the countdown's `holdFrom` UT is the root's start
+# minus 10 s give or take the flight start's first frames; the recording count after the
+# return is the one tree B1's hop commits (structure report-only until a reading).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: B1's flight is the host's mission (no fixture can carry the launch save);
+#     nothing else flies.
+#   2 no idle waits: one explicit-UT WarpToUT leg keyed on the captured root start.
+#   3 minimal dwells: 1x from the countdown to 20 s after liftoff (about 30 s of real time).
+#   4/5 not applicable (no burn, no coast).
+#   6 fail fast: retry "none" (the hop is B1's own, already flown green; a red here is the
+#     rewatch's).
+#   7 tight windows: the verified restore and the cold reason pinned; counts report-only.
+#   8 tier: operator until measured. Estimated wall about 18 min (B1's hop is most of it).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch step 1 on b1-pad-craft: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start saves the return point, runs Rewind-to-Launch, starts the flight on the camera drone at the 10 s countdown with the root ghost drawn on the pad, the far watch adopts it with no ship; 1x past liftoff; op=stop restores the folder (verified) and returns cold to the Space Center; the save after equals the save before (careerCompare). Never flown."
+instanceProfile = "stock-minimal"
+tags = ["MRW-1", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b1_pad_hop"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: LoadGame 240 + mission 900 + ExitToSpaceCenter 120 + SaveGame 120 +
+# Rewatch start 300 + WarpToUT 120 + Rewatch stop 300 + SaveGame 120 + the inert steps =
+# about 2250; runtime 2700.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # The reference save: the save as it stands before the entry.
+  { cmd = "SaveGame",          args = { name = "mrw1-ref" },                               expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  # From the countdown through the liftoff, at 1x: the drone follows the root off the pad.
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+20}", maxRate = "1" },          expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  # Saving works again after the return, and this save is the comparison's candidate.
+  { cmd = "SaveGame",          args = { name = "mrw1-after" },                             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+chuteArmMaxRateMps    = 30
+chuteFullDeployAltMeters = 2500
+landedSituations      = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 360
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw1-ref", candidate = "mrw1-after" } ]
+# The fixture's crew and the hop's landed vessel. A lower count read nothing.
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until a reading run matches it; the first flight is that reading. The
+# rewatch adds, removes and splits nothing: the hop's one committed tree.
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Return point saved folder=[^ ]+ files=[0-9]+ bytes=[0-9]+ ms=[0-9]+ ",
+  "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
+  "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
+  "\\[CameraDrone\\] identity set for a rewatch flight dronePid=[0-9]+",
+  "\\[Rewatch\\] Auto-record off in the rewatch flight",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[Rewatch\\] Countdown startUT=[0-9.]+ holdFrom=[0-9.]+",
+  "\\[Engine\\] Pre-start hold: ghost #[0-9]+ ",
+  "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ ]+ restored=[0-9]+ deleted=[0-9]+ unchanged=[0-9]+ verified=True",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  # In this order, one visit.
+  "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Rewinding mission=.*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Countdown startUT=.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  # Only the seam stop leaves this visit (the hop's flight ends long after the stop).
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  # Nothing records the drone in the visit's flight.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?Auto-record started.*?\\[Rewatch\\] Leave reason",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

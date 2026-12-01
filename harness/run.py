@@ -1671,6 +1671,41 @@ CHANNEL_FILES = (
 RESULTS_FILE = "parsek-test-results.txt"
 
 
+def clear_rewatch_return_points(instance_dir: str, logger: "HarnessLogger") -> int:
+    """Remove the instance's Mission Rewatch return points
+    (``GameData/Parsek/PluginData/Rewatch/``, design-mission-rewatch.md 6.4) when a fresh
+    save is staged: a lane killed mid-rewatch leaves a marker there, and the next boot's
+    recovery addon would restore that lane's return point over the next lane's fixture.
+    Returns the number of entries removed; logs one line either way."""
+    root = os.path.join(instance_dir, *hlib.REWATCH_RETURN_POINT_SEGMENTS)
+    if not os.path.isdir(root):
+        logger.verbose("Stage", "rewatch return points: none under %s" % root)
+        return 0
+    removed = 0
+    failed = []
+    for entry in sorted(os.listdir(root)):
+        path = os.path.join(root, entry)
+        if not _is_strictly_inside(path, root):
+            failed.append(entry)
+            continue
+        try:
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+            removed += 1
+        except OSError:
+            failed.append(entry)
+    if failed:
+        logger.warn("Stage", "rewatch return points: %d removed, %d could not be removed (%s) "
+                             "under %s; a recovery on the next boot may restore one"
+                    % (removed, len(failed), ", ".join(failed[:5]), root))
+    else:
+        logger.info("Stage", "rewatch return points cleared: %d entr%s under %s"
+                    % (removed, "y" if removed == 1 else "ies", root))
+    return removed
+
+
 def settings_sidecar_path(instance_dir: str) -> str:
     """The instance-wide Parsek settings sidecar SetSetting writes through."""
     return os.path.join(instance_dir, *hlib.SETTINGS_SIDECAR_RELPATH)
@@ -2241,6 +2276,9 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # truncate; design staging step 5).
     for fname in CHANNEL_FILES:
         open(os.path.join(instance_dir, fname), "w", encoding="utf-8").close()
+    # (5a) a fresh save never inherits another lane's Mission Rewatch return point
+    # (design-mission-rewatch.md 6.4).
+    clear_rewatch_return_points(instance_dir, logger)
     results_rotated = False
     results_path = os.path.join(instance_dir, RESULTS_FILE)
     if os.path.isfile(results_path):

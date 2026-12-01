@@ -1275,7 +1275,8 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 68 / 4 after the Tracking Station route, an ADDITION by two: the in-session
         # building click (GoToTrackingStation) and the Leave button (LeaveTrackingStation).
         # 69 / 4 after MemoryProbe, an ADDITION by one: the leak soak's reading (RFF-8).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 69)
+        # 70 / 4 after Rewatch, an ADDITION by one: Mission Rewatch step 1 (MRW-1).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 70)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11345,6 +11346,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-16-far-watch-end-spawn-switch.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 13 #17 / 17.4 (branch far-watch-fix2) on `refly-a-recorded-end-spawn` (FW-9's host `refly-a-recorded` with the probe recording put back to not yet spawned and latched into replay scope, harness/tools/build_refly_a_recorded_end_spawn.py): a far watch on the probe to its Orbiting end at 1x, where the end spawn ends the far watch by a switch from the drone to the spawned vessel (EndSpawnSwitch), no hand-back; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2128`, also the Inertial end-spawn hold, todo FAR-WATCH-END-SPAWN-ORBIT-HOLD); owed: the ordinary promotion call",
         "FW-23-far-watch-predicted-tail-rendered.toml": "tier=operator by the calibration discipline, NOT debt: V's 2026-11-30 request (a far watch through the scene-exit finalizer's predicted tail, the ghost rendered throughout) on FW-15's host `refly-a-recorded-replay-scope`, a direct far start on the Kerbal X pod tip before its last recorded point through both predicted segments to the impact, map view over the predicted span; AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1802`); owed: the ordinary promotion call",
         "FW-22-watch-coasts-to-later-recording.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-END-CONTINUATION-COAST on SPW-4's host `eva2-lko-crewed`, which the lane builds into two recordings of Kerbal X with a gap (A ends in orbit, B's commit supersedes A's end spawn), rewinds and reloads four times (near watch, far watch, nobody watching, a far watch left mid-gap then 100x); AUTHORED 2026-11-29, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1109`, its third flight); owed: the ordinary promotion call",
+        "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (never flown; B1's pad hop then a Mission Rewatch from the Space Center: the return point, the rewind, the drone flight start at the countdown, the restore and the cold return are unmeasured), NOT debt; design-mission-rewatch.md 8 row 1, authored 2026-12-01 with the step 1 Rewatch seam verb on B1's host `b1-pad-craft`; owed: the first reading run, then the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-21-marker-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-11-29, tag `flown`), NOT debt; todo MAP-MARKER-GHOST-MENU (branch far-watch-marker-menu) on FW-9's host `refly-a-recorded` looped: in map view the seam's markermenu op clicks the ascent ghost's marker through its own click handler, the menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHTS 2026-11-29 (`2026-11-29_1602`, `_1604`); owed: the ordinary promotion call",
         "FW-20-far-watch-ingame-category.toml":"tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.3 on WL-1's host `refly-a-recorded`: the FarWatch in-game category (drone focus, hold, presence, save strip, camera net and retire, warp, navball, contract fences) with the Kerbal X ascent ghost past 300 km; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1742`); owed: the first flight, the measured tally split, then the ordinary promotion call",
@@ -14973,6 +14975,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # Mission Rewatch step 1: the save after the return equals the save before the entry.
+        "MRW-1-rewatch-the-loop",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19770,6 +19774,84 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertIn('MarkerArgUnreadReason = "%s";' % hlib.FARWATCH_MARKER_ARG_UNREAD_REASON, text)
         for op in hlib.FARWATCH_MARKER_OPS:
             self.assertIn('case "%s":' % op, text)
+
+
+class RewatchSourceSyncTests(unittest.TestCase):
+    """`Rewatch` (Mission Rewatch step 1, docs/dev/design-mission-rewatch.md 8). Reads OUTSIDE
+    harness/: the verb, arg keys, op values and refusal reasons of the comment-stripped
+    TestCommands/TestCommandRewatch.cs and its dispatcher rows, so the pre-launch validator
+    and a spec's pinned reasons cannot drift from the seam."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# Rewatch tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_verb_keys_and_values_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandRewatch.cs")
+        arr = StockScreenSourceSyncTests._cs_string_array
+        self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
+        self.assertEqual(list(hlib.REWATCH_ARG_KEYS), ["op", "tree"])
+        self.assertIn('internal const string OpKey = "%s";' % hlib.REWATCH_OP_KEY, text)
+        self.assertIn('internal const string TreeKey = "%s";' % hlib.REWATCH_TREE_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_OPS), arr(text, "OpValues"))
+        self.assertIn('OpMissingReason = "%s";' % hlib.REWATCH_OP_MISSING_REASON, text)
+        self.assertIn('OpInvalidReason = "%s";' % hlib.REWATCH_OP_INVALID_REASON, text)
+        self.assertIn('TreeMissingReason = "%s";' % hlib.REWATCH_TREE_MISSING_REASON, text)
+        self.assertIn('ArgUnreadReason = "%s";' % hlib.REWATCH_ARG_UNREAD_REASON, text)
+        self.assertIn('EntryRefusedReasonPrefix = "%s";' % hlib.REWATCH_ENTRY_REFUSED_PREFIX, text)
+        self.assertIn('AbortedReason = "%s";' % hlib.REWATCH_ABORTED_ERROR, text)
+        self.assertIn('TimeoutReason = "%s";' % hlib.REWATCH_TIMEOUT_ERROR, text)
+        self.assertIn('NotWatchingReason = "%s";' % hlib.REWATCH_NOT_WATCHING_REASON, text)
+        self.assertIn('WrongSceneReason = "%s";' % hlib.REWATCH_WRONG_SCENE_REASON, text)
+        self.assertIn('tree == "%s"' % hlib.REWATCH_TREE_NAME_PREFIX, text)
+        self.assertIn("internal const double BudgetSeconds = 240.0;", text)
+        for op in hlib.REWATCH_OPS:
+            self.assertIn('case "%s":' % op, text)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.REWATCH_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(240.0, hlib.dispatch_deferral_budget(verb))
+        dispatcher = self._source("TestCommands", "TestCommandDispatcher.cs")
+        self.assertIn('["Rewatch"] = VerbSceneRequirement.RequiresGameLoaded,', dispatcher)
+        far = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn("if (verb == TestCommandRewatch.Verb)", far)
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_return_point_path_is_the_c_sharp_one(self):
+        text = self._source("Controllers", "RewatchReturnPoint.cs")
+        for seg in hlib.REWATCH_RETURN_POINT_SEGMENTS:
+            self.assertIn('"%s"' % seg, text)
+
+    def test_the_step_validator(self):
+        v = hlib.validate_rewatch_step
+        self.assertEqual([], v(0, {"op": "start", "tree": "latest"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "name:Mun Express"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "${c0.tree0}"}))
+        self.assertEqual([], v(0, {"op": "stop"}))
+        self.assertEqual([], v(0, {"op": "status"}))
+        self.assertEqual([], v(0, {"op": "abandon"}))
+        bad = [
+            ({}, "op-missing"),
+            ({"op": "Start", "tree": "a"}, "op-invalid"),
+            ({"op": "start"}, "tree-missing"),
+            ({"op": "start", "tree": ""}, "tree-missing"),
+            ({"op": "start", "tree": "name:"}, "tree-missing"),
+            ({"op": "start", "tree": True}, "tree-missing"),
+            ({"op": "stop", "tree": "a"}, "arg-unread"),
+            ({"op": "start", "tree": "a", "at": "launch"}, "silently ignored"),
+        ]
+        for args, reason in bad:
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn(reason, errs[0])
 
 
 class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):

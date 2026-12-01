@@ -1015,6 +1015,17 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `memprobe label=<l> collect=<b> k=v ... elapsed=<s>s` (soakcheck.METRIC_KEYS);
     #     OK `label=` plus a few key numbers. Non-mutating (NonMutatingVerbs).
     "MemoryProbe",
+    # ADDITIVE (69 -> 70 implemented, reserved unchanged at 4), Mission Rewatch step 1
+    # (docs/dev/design-mission-rewatch.md 8, lane MRW-1):
+    #   Rewatch op=start tree=<id|first|latest|name:x>, SPACECENTER, TWO-PHASE, 240 s (it
+    #     crosses the rewind's load and the flight start): OK `state=Watching mission=<treeId>
+    #     member=<recordingId> startUT=<root start UT>` once the far watch adopted the drone;
+    #     ERROR `entry-refused:<token>`, `rewatch-aborted`; REJECTED `rewatch-active`,
+    #     `rewatch-wrong-scene` and the tree-handle refusals. `op=stop` (the visit's flight,
+    #     TWO-PHASE) answers OK `state=Idle scene=SPACECENTER restored=<n> deleted=<m>
+    #     verified=<bool>` once the cold return's Space Center settled; `op=status` at once;
+    #     `op=abandon` (test-only) answers OK, then the game quits mid-rewatch.
+    "Rewatch",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1423,6 +1434,9 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.FarWatchSeconds: the drone build, the two hand-overs and the teardown's
     # terrain wait. Unmeasured (never flown).
     "FarWatch": 120.0,
+    # DeferralBudget.RewatchSeconds: the return point, the rewind's load and the flight start
+    # (op=start), or the restore and the cold return load (op=stop). Unmeasured (never flown).
+    "Rewatch": 240.0,
     # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
@@ -1710,6 +1724,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "EvaMove": TAIL_ROLE_WORLD_MUTATING,
     # FarWatch builds and removes the camera drone and switches the active vessel twice.
     "FarWatch": TAIL_ROLE_WORLD_MUTATING,
+    # Rewatch saves the game, copies the save folder aside, rewinds, starts a flight and puts
+    # the folder back on the way out (op=abandon also quits the game).
+    "Rewatch": TAIL_ROLE_WORLD_MUTATING,
     # The Tracking Station route writes persistent.sfs and changes scene: ExitToSpaceCenter's
     # role.
     "GoToTrackingStation": TAIL_ROLE_WORLD_MUTATING,
@@ -1966,6 +1983,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # FarWatch is `recording`: its OK is a statement about Parsek's watch state machine and
     # the drone it owns, never a kerbal's or the ship's in-world state.
     "FarWatch": POST_MISSION_ROLE_RECORDING,
+    # Rewatch is `recording` for FarWatch's reason: its OK is a statement about Parsek's
+    # rewatch state machine and the folder restore, never a kerbal's in-world state.
+    "Rewatch": POST_MISSION_ROLE_RECORDING,
     # The Tracking Station route is `recording` for ExitToSpaceCenter's reason: its OK is a
     # statement about the scene change, never a kerbal's in-world state.
     "GoToTrackingStation": POST_MISSION_ROLE_RECORDING,
@@ -5197,6 +5217,65 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     if extra:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
                       % (where, FARWATCH_VERB, ", ".join(FARWATCH_ARG_KEYS), ", ".join(extra)))
+    return errors
+
+
+# Rewatch (docs/dev/design-mission-rewatch.md 8 step 1): mirrored from
+# TestCommands/TestCommandRewatch.cs (RewatchSourceSyncTests).
+REWATCH_VERB = "Rewatch"
+REWATCH_OP_KEY = "op"
+REWATCH_TREE_KEY = "tree"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree")
+REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon")
+# op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
+REWATCH_ABANDON_OP = "abandon"
+# tree=<id> | first | latest | name:<x>.
+REWATCH_TREE_NAME_PREFIX = "name:"
+# The seam's parse refusals (REJECTED msg=<reason>), byte-equal to the C# constants.
+REWATCH_OP_MISSING_REASON = "op-missing"
+REWATCH_OP_INVALID_REASON = "op-invalid"
+REWATCH_TREE_MISSING_REASON = "tree-missing"
+REWATCH_ARG_UNREAD_REASON = "arg-unread"
+REWATCH_PARSE_REASONS: Tuple[str, ...] = (
+    REWATCH_OP_MISSING_REASON, REWATCH_OP_INVALID_REASON, REWATCH_TREE_MISSING_REASON,
+    REWATCH_ARG_UNREAD_REASON,
+)
+# The run-time refusals a spec may pin.
+REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
+REWATCH_ABORTED_ERROR = "rewatch-aborted"
+REWATCH_TIMEOUT_ERROR = "rewatch-timeout"
+REWATCH_NOT_WATCHING_REASON = "rewatch-not-watching"
+REWATCH_WRONG_SCENE_REASON = "rewatch-wrong-scene"
+# The rewatch return points live in the instance's GameData (design 5.2).
+REWATCH_RETURN_POINT_SEGMENTS: Tuple[str, ...] = ("GameData", "Parsek", "PluginData", "Rewatch")
+
+
+def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``Rewatch`` step, the C# TryParseArgs rules: op from
+    its closed set (required); op=start needs a non-empty tree (an id, first, latest,
+    name:<x> or a ${ref}); every other op reads no tree; no key outside the verb's set."""
+    errors: List[str] = []
+    where = "driver.steps[%d].args" % index
+    op = step_args.get(REWATCH_OP_KEY)
+    if op is None:
+        errors.append("%s.%s: required (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, REWATCH_OP_MISSING_REASON))
+    elif str(op) not in REWATCH_OPS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, op, ", ".join(REWATCH_OPS), REWATCH_OP_INVALID_REASON))
+    if str(op) == "start":
+        tree = step_args.get(REWATCH_TREE_KEY)
+        if tree is None or isinstance(tree, bool) or not str(tree).strip() \
+                or str(tree) == REWATCH_TREE_NAME_PREFIX:
+            errors.append("%s.%s: op=start names the mission (an id, first, latest or name:<x>; "
+                          "the seam would refuse %s)" % (where, REWATCH_TREE_KEY, REWATCH_TREE_MISSING_REASON))
+    elif op is not None and str(op) in REWATCH_OPS and REWATCH_TREE_KEY in step_args:
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_TREE_KEY, REWATCH_ARG_UNREAD_REASON))
+    extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+    if extra:
+        errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                      % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
     return errors
 
 def validate_eva_seat_step(index: int, cmd: str, step_args: Dict) -> List[str]:
@@ -9120,6 +9199,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # UiAction owns both table rows); validate_far_watch_step checks them.
             if cmd == FARWATCH_VERB and arg_key in FARWATCH_ARG_KEYS:
                 continue
+            # Rewatch reads its own `op=` / `tree=`; validate_rewatch_step checks them.
+            if cmd == REWATCH_VERB and arg_key in REWATCH_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -9197,6 +9279,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_eva_move_step(i, step_args))
         elif cmd == FARWATCH_VERB:
             errors.extend(validate_far_watch_step(i, step_args))
+        elif cmd == REWATCH_VERB:
+            errors.extend(validate_rewatch_step(i, step_args))
         elif cmd == NEWGAME_VERB:
             errors.extend(validate_new_game_step(i, step_args, run_save_name))
         elif cmd == ALARMJUMP_VERB:
