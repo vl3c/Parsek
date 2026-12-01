@@ -206,6 +206,8 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-stack": None,
     # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
     "future-recording-map": None,
+    # FRM-2's ghost that leaves its parking orbit: one committed tree, no RP.
+    "passed-segments-map": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 

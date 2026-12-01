@@ -424,43 +424,17 @@ namespace Parsek.Display
             => Vector3d.Dot(nextStartRel - prevEndRel, travelDir) > 0.0;
 
         /// <summary>
-        /// PURE run-leg visibility rule (playtest-7 revision of the playtest-5 hide): a body-fixed
-        /// (non-anchorable) run leg is hidden only when it is entirely in the PAST (the icon has moved
-        /// beyond its end) - the trailing piece would rotate-sweep into the inertial line behind the
-        /// icon. A FUTURE body-fixed leg (the Duna landing descent) DRAWS, body-fixed where the planet
-        /// rotation currently places it, connected to the inertial run by the seam bridges; previously
-        /// it was hidden until the icon reached it, which read as the landing line "appearing at the
-        /// end". xUnit-testable.
+        /// PURE: is this conic outside the drawn part of the run, so no seam bridge may reach into it?
+        /// The run draws from the icon forward and stops at the next orbit (owner ruling 2026-12-01):
+        /// a conic the ghost has passed (its end at or behind the head) and a future orbit starting at
+        /// or after the draw stop are not drawn, and a bridge into either would hang loose. The conic
+        /// the ghost is on stays bridgeable. xUnit-testable.
         /// </summary>
-        internal static bool ShouldHideBodyFixedRunLeg(
-            bool anchorCandidate, double legEndUT, double headUT)
-            => !anchorCandidate && legEndUT <= headUT;
-
-        /// <summary>
-        /// PURE terminal-leg exception input (playtest 11): does any ABOVE-SURFACE conic in this
-        /// segment list start at/after <paramref name="ut"/> (1 s shared-boundary tolerance) and
-        /// before <paramref name="windowStopUT"/>? The past-hide rule exists because a trailing
-        /// body-fixed leg SWEEPS INTO inertial geometry that FOLLOWS it (the launch ascent under the
-        /// suborbital conic). A TERMINAL past leg - the Duna landing trail, with nothing after it in
-        /// the run - cannot overlap anything and stays visible (glued to its landing site, bridged to
-        /// the orbit behind it); hiding it at touchdown read as "the landing line disappeared while
-        /// the rest of the trajectory stayed". Below-surface conics do not count: they are never
-        /// drawn. xUnit-testable (surface seam injected).
-        /// </summary>
-        internal static bool AnyAboveSurfaceConicStartsAtOrAfter(
-            List<OrbitSegment> segs, double ut, double windowStopUT, BodySurfaceProvider surface)
+        internal static bool IsBridgeConicOutsideDrawWindow(
+            double segStartUT, double segEndUT, double headUT, double drawStopUT)
         {
-            if (segs == null) return false;
-            for (int i = 0; i < segs.Count; i++)
-            {
-                var s = segs[i];
-                if (s.endUT <= s.startUT) continue;
-                if (s.startUT < ut - 1.0) continue;
-                if (s.startUT >= windowStopUT) continue;
-                if (IsSegmentExcludedFromOrbitOwnership(s, surface)) continue;
-                return true;
-            }
-            return false;
+            if (!double.IsNaN(headUT) && segEndUT <= headUT) return true;
+            return !double.IsNaN(drawStopUT) && segStartUT >= drawStopUT;
         }
     }
 }

@@ -44,6 +44,7 @@ $injectFilterByPreset = @{
     "spawn-room"            = "InjectSpawnRoom"
     "spawn-stack"           = "InjectSpawnStack"
     "future-recording-map"  = "InjectFutureRecordingMap"
+    "passed-segments-map"   = "InjectPassedSegmentsMap"
 }
 
 # Per-preset default save name, applied only when -SaveName is not given. Keeps a
@@ -80,6 +81,7 @@ $defaultSaveByPreset = @{
     "spawn-room"            = "spawn-room-fixture"
     "spawn-stack"           = "spawn-stack-fixture"
     "future-recording-map"  = "future-recording-map-fixture"
+    "passed-segments-map"   = "passed-segments-map-fixture"
 }
 
 $ErrorActionPreference = "Stop"

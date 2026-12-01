@@ -45,6 +45,51 @@ namespace Parsek.Display
         }
 
         /// <summary>
+        /// PURE draw stop (owner ruling 2026-12-01, option B): the forward pass draws the element the
+        /// ghost is on plus the non-orbital stretch right after it (the climb to orbit, a burn, the
+        /// descent to the ground), never a future orbit or transfer arc. Returns the start of the
+        /// first ORBIT that begins after <paramref name="headUT"/>, or <paramref name="runStopUT"/>
+        /// when that comes first or none exists. Two kinds of later segment are not a new orbit and
+        /// never stop the line: a conic whose periapsis is below the surface (a suborbital coast or
+        /// descent heading for the ground, recorded or predicted alike), and a segment that is the
+        /// same orbit as the one the head is on (a predicted continuation of the current coast,
+        /// which coalescing keeps apart from the recorded fragment). Assumes a time-sorted list. A
+        /// NaN head leaves the run stop unchanged.
+        /// </summary>
+        internal static double ResolveDrawStopUT(
+            IReadOnlyList<OrbitSegment> segments, double headUT, double runStopUT,
+            BodySurfaceProvider surface)
+        {
+            if (segments == null || double.IsNaN(headUT)) return runStopUT;
+            bool haveCurrent = false;
+            OrbitSegment current = default(OrbitSegment);
+            for (int i = 0; i < segments.Count; i++)
+            {
+                OrbitSegment seg = segments[i];
+                if (seg.endUT <= seg.startUT) continue;
+                if (seg.startUT <= headUT)
+                {
+                    // Passed, or the one the ghost is on (kept to recognise its continuation).
+                    if (headUT < seg.endUT)
+                    {
+                        current = seg;
+                        haveCurrent = true;
+                    }
+                    continue;
+                }
+                if (seg.startUT >= runStopUT) break;
+                if (IsOrbitSegmentBelowSurface(seg, surface)) continue; // heading for the ground
+                if (haveCurrent && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(current, seg))
+                {
+                    current = seg; // the same orbit continues
+                    continue;
+                }
+                return seg.startUT;
+            }
+            return runStopUT;
+        }
+
+        /// <summary>
         /// Chain-aware run membership (playtest-4 chain-boundary fix): the recordings whose legs/arcs
         /// participate in ONE render run. A chain (shared <c>Recording.ChainId</c>) splits one logical
         /// flight across multiple recordings at handoff seams, so a run computed over a single member
