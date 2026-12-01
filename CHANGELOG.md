@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **Watching a far ghost no longer starts a rescue or tracks an asteroid it passes.** Only your own
+  ship can. (FAR-WATCH-DRONE-LOAD-BUBBLE-CHANGES-DISCOVERY)
 - **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
   not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
 - **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
