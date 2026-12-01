@@ -201,7 +201,7 @@ Not released yet.
 ### Added
 
 - **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
-  it from a pad countdown; [ or ] or W* bring you back to your save as it was. (MISSION-REWATCH)
+  it from a pad countdown; at its end, or on [ ] or W*, a 5 s countdown returns you to your save.
 - **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map too,
   while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)
 - **A far watch hands your ship back as you left it.** The camera returns to your own view, and

@@ -34,7 +34,9 @@ id = "MRW-1-rewatch-the-loop"
 #      drawn on the pad (`Pre-start hold`), the far watch adopts the drone with no ship and
 #      enters watch mode on the root, and auto-record never starts on the drone.
 #   2. 1x time carries the root through its liftoff (startUT+20).
-#   3. `Rewatch op=stop` leaves (`Leave reason=Seam`), the folder is put back
+#   3. `Rewatch op=stop` leaves at once (`Leave reason=Seam`; the seam's stop never runs the
+#      5 s end countdown, design 11.16), the restore message goes up a frame before the
+#      restore (`Restore message shown reason=Seam`), the folder is put back
 #      (`verified=True`; restored/deleted are expected NON-zero: the rewind and the flight
 #      start write the save on purpose, design 3) and the return to the Space Center is a
 #      cold load (`coldReason=rewatch-return`).
@@ -137,6 +139,8 @@ required = [
   "\\[Engine\\] Pre-start hold: ghost #[0-9]+ ",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
   "\\[Rewatch\\] Leave reason=Seam",
+  # Every leave shows the restore message a frame before the restore (design 6.1, 11.16).
+  "\\[Rewatch\\] Restore message shown reason=Seam ",
   # restored is non-zero by design (the rewind and the flight start write the save; 4 on the first flight).
   "\\[Rewatch\\] Return restore folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
   # The leftover-drone check really runs in the visit's flight (CameraDrone.LogDronesLeft with
@@ -145,7 +149,7 @@ required = [
   "(?s)\\[Rewatch\\] Entering drone=.*?\\[CameraDrone\\] loaded-game drone check drones=0 vessels=[0-9]+.*?\\[Rewatch\\] Adopted drone=",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
   # In this order, one visit.
-  "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Rewinding mission=.*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Countdown startUT=.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
+  "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Rewinding mission=.*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Countdown startUT=.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Restore message shown reason=Seam .*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
@@ -154,6 +158,8 @@ forbidden = [
   "\\[Rewatch\\] Return restore [^\\n]*verified=False",
   # Only the seam stop leaves this visit (the hop's flight ends long after the stop).
   "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  # The seam's stop leaves at once: no end countdown runs in this visit (design 11.16).
+  "\\[Rewatch\\] Ending reason=",
   "\\[Rewatch\\] Recovered unfinished rewatch",
   # Nothing records the drone in the visit's flight.
   "(?s)\\[Rewatch\\] Adopted drone=.*?Auto-record started.*?\\[Rewatch\\] Leave reason",

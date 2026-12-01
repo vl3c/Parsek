@@ -59,6 +59,34 @@ namespace Parsek
         Restore,
     }
 
+    /// <summary>What an end request (a far-watch end, [ or ], the W* button, the seam) does now (design 4, 6.1).</summary>
+    internal enum RewatchEndRequestStep
+    {
+        /// <summary>Not in the visit's flight, or the mission's end while already counting down.</summary>
+        Ignore,
+        /// <summary>Watching -> Ending: time warp to 1x, the countdown, then the leave.</summary>
+        StartCountdown,
+        /// <summary>Leave from the session's next Update (the restore message, then the restore).</summary>
+        LeaveNow,
+    }
+
+    /// <summary>One Update of the Ending countdown (design 4).</summary>
+    internal enum RewatchEndingStep
+    {
+        /// <summary>The game is paused (the pause menu): the count waits.</summary>
+        Paused,
+        /// <summary>Time warp is on: set it to 1x; the countdown waits.</summary>
+        DropWarp,
+        /// <summary>Rate index 0 but the rate is still above 1x (stock's change in progress): wait.</summary>
+        WaitWarp,
+        /// <summary>A new number to show.</summary>
+        Show,
+        /// <summary>The number on screen is still the right one.</summary>
+        Hold,
+        /// <summary>The countdown ran out: leave.</summary>
+        Leave,
+    }
+
     /// <summary>What the scene-load gate does with a <c>HighLogic.LoadScene</c> (design 6.1).</summary>
     internal enum RewatchSceneLoadVerdict
     {
@@ -113,6 +141,14 @@ namespace Parsek
         internal const double RestoreRetryCooldownSeconds = 5.0;
         /// <summary>Failed leaves in one visit after which no more are tried in this process.</summary>
         internal const int MaxFailedLeaves = 5;
+
+        /// <summary>
+        /// The Ending countdown (owner request 2026-12-01 17:06Z): real seconds counted at 1x
+        /// between the mission's end (or [ ] / W*) and the leave.
+        /// </summary>
+        internal const int EndCountdownSeconds = 5;
+        /// <summary>A rate at or under this (index 0) is 1x.</summary>
+        internal const float OneXRate = 1.001f;
 
         internal const string TokenWrongScene = "wrong-scene";
         internal const string TokenSessionActive = "rewatch-active";
@@ -356,8 +392,8 @@ namespace Parsek
 
         /// <summary>
         /// The rewatch leave reason of a far-watch end (5.4): the player's keys, the seam's stop,
-        /// the followed vessel's flight ending (the mission's end, until step 3's 10 s hold), and
-        /// every other end an abort.
+        /// the followed vessel's flight ending (its ghost exits, is gone, or became the end
+        /// spawn's real vessel: the mission's end), and every other end an abort.
         /// </summary>
         internal static RewatchLeaveReason LeaveReasonForFarWatchEnd(FarWatchEndReason reason)
         {
@@ -367,9 +403,89 @@ namespace Parsek
                 case FarWatchEndReason.SeamStop: return RewatchLeaveReason.Seam;
                 case FarWatchEndReason.WatchExit:
                 case FarWatchEndReason.GhostGone:
+                case FarWatchEndReason.GhostSpawned:
+                case FarWatchEndReason.EndSpawnSwitch:
                     return RewatchLeaveReason.MissionEnded;
                 default: return RewatchLeaveReason.Aborted;
             }
+        }
+
+        /// <summary>
+        /// An end request (design 4, 6.1; owner requests 2026-12-01 17:06Z / 17:11Z): in
+        /// Watching the mission's end, [ or ] and the W* button start the Ending countdown and
+        /// every other reason (the seam's stop, an abort, a scene load, the pause menu) leaves at
+        /// once; in Ending a second [ ] or W* leaves at once (skips the rest), the mission's end
+        /// again is ignored, any other reason leaves; in Entering (before the adoption) every
+        /// request leaves (the leave itself defers until the flight's first save).
+        /// </summary>
+        internal static RewatchEndRequestStep DecideEndRequest(RewatchState state, RewatchLeaveReason reason)
+        {
+            if (!IsInVisitFlight(state))
+                return RewatchEndRequestStep.Ignore;
+            bool countdownReason = reason == RewatchLeaveReason.MissionEnded
+                || reason == RewatchLeaveReason.PlayerStop || reason == RewatchLeaveReason.MissionButton;
+            switch (state)
+            {
+                case RewatchState.Watching:
+                    return countdownReason ? RewatchEndRequestStep.StartCountdown : RewatchEndRequestStep.LeaveNow;
+                case RewatchState.Ending:
+                    return reason == RewatchLeaveReason.MissionEnded
+                        ? RewatchEndRequestStep.Ignore : RewatchEndRequestStep.LeaveNow;
+                default:
+                    return RewatchEndRequestStep.LeaveNow;
+            }
+        }
+
+        /// <summary>Time warp is at 1x: rate index 0 and the rate itself back at 1x (no change under way).</summary>
+        internal static bool IsWarpAt1x(int rateIndex, float rate)
+        {
+            return rateIndex <= 0 && !(rate > OneXRate);
+        }
+
+        /// <summary>
+        /// One Update of the Ending countdown (design 4): a paused game holds the count; warp
+        /// first goes to 1x and the count
+        /// waits for it; then <see cref="EndCountdownSeconds"/> numbers, one per real second
+        /// counted at 1x (<paramref name="countedSeconds"/>), each shown once
+        /// (<paramref name="lastShown"/> is the number on screen, 0 for none); then the leave.
+        /// </summary>
+        internal static RewatchEndingStep DecideEndingTick(bool paused, int rateIndex, float rate, double countedSeconds,
+            int lastShown, out int number)
+        {
+            number = 0;
+            if (paused)
+                return RewatchEndingStep.Paused;
+            if (rateIndex > 0)
+                return RewatchEndingStep.DropWarp;
+            if (!IsWarpAt1x(rateIndex, rate))
+                return RewatchEndingStep.WaitWarp;
+            if (double.IsNaN(countedSeconds) || countedSeconds < 0.0)
+                countedSeconds = 0.0;
+            if (countedSeconds >= EndCountdownSeconds)
+                return RewatchEndingStep.Leave;
+            number = EndCountdownSeconds - (int)Math.Floor(countedSeconds);
+            return number == lastShown ? RewatchEndingStep.Hold : RewatchEndingStep.Show;
+        }
+
+        /// <summary>The countdown's on-screen text (one message, replaced each second).</summary>
+        internal static string EndCountdownText(int number)
+        {
+            return "Rewatch ending: back to the Space Center in " + number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The message on screen while the save is put back (every leave, any reason).</summary>
+        internal const string RestoringText = "Restoring your save...";
+
+        /// <summary>
+        /// No real vessel is spawned in the rewatch flight once the mission ended (Ending) or a
+        /// leave is under way (a restore queued, Restoring, Returning): the folder is put back
+        /// from the copy, and nothing may write the rewound game after that.
+        /// </summary>
+        internal static bool BlocksRealSpawns(RewatchState state, bool restoreQueued)
+        {
+            if (state == RewatchState.Ending || state == RewatchState.Restoring || state == RewatchState.Returning)
+                return true;
+            return restoreQueued && IsInVisitFlight(state);
         }
 
         /// <summary>The parked drone's altitude above the body radius: 50 km over the atmosphere, 30 km over an airless body.</summary>

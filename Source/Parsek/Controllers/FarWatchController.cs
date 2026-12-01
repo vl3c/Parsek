@@ -491,7 +491,8 @@ namespace Parsek
         {
             if (rewatch)
             {
-                ParsekLog.Info(Tag, string.Format(ic, "cycle key {0} pressed in a rewatch: leaving the rewatch",
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "cycle key {0} pressed in a rewatch: ending the rewatch (the countdown, or at once when it already runs)",
                     prev ? "[" : "]"));
                 RequestEnd(FarWatchEndReason.PlayerStop);
                 return;

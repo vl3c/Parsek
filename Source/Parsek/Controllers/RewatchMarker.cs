@@ -23,7 +23,10 @@ namespace Parsek
         /// <summary>Lower-case hex SHA-1, or null for a <c>Backup/</c> name (listed, never hashed).</summary>
         internal string Sha1;
         internal bool IsBackupName;
-        /// <summary>Last write time (UTC ticks) of the CURRENT file; 0 when unknown. Not stored in the marker.</summary>
+        /// <summary>
+        /// Last write time (UTC ticks): of the current file in a listing; in a marker the file's
+        /// time when the copy was made (key <c>mtime</c>, additive; 0 when unknown, an older marker).
+        /// </summary>
         internal long MTimeUtcTicks;
     }
 
@@ -64,7 +67,11 @@ namespace Parsek
                 if (f.IsBackupName)
                     fn.AddValue("backup", "True");
                 else
+                {
                     fn.AddValue("sha1", f.Sha1 ?? "");
+                    if (f.MTimeUtcTicks > 0)
+                        fn.AddValue("mtime", f.MTimeUtcTicks.ToString(ic));
+                }
                 n.AddNode(fn);
             }
             return n;
@@ -98,12 +105,16 @@ namespace Parsek
             {
                 long size;
                 long.TryParse(files[i].GetValue("size"), NumberStyles.Integer, ic, out size);
+                long mtime;
+                if (!long.TryParse(files[i].GetValue("mtime"), NumberStyles.Integer, ic, out mtime) || mtime < 0)
+                    mtime = 0;
                 m.Files.Add(new RewatchFileEntry
                 {
                     Path = files[i].GetValue("path"),
                     Size = size,
                     Sha1 = files[i].GetValue("sha1"),
                     IsBackupName = string.Equals(files[i].GetValue("backup"), "True", StringComparison.OrdinalIgnoreCase),
+                    MTimeUtcTicks = mtime,
                 });
             }
             return m;
@@ -152,13 +163,73 @@ namespace Parsek
         internal readonly List<string> Delete = new List<string>();
         internal readonly List<string> Unchanged = new List<string>();
         internal readonly List<string> BackupMissing = new List<string>();
+        /// <summary>Listed files judged unchanged by size and last write time alone (never hashed).</summary>
+        internal int StatOnly;
+
+        /// <summary>
+        /// The margin a recorded last write time must lie before the visit's start for size
+        /// plus time to stand for the content (6.2): coarser file-system clocks (FAT's 2 s) and
+        /// the entry save's own writes fall inside it, so those files are always hashed.
+        /// </summary>
+        internal static readonly long StatTrustMarginTicks = TimeSpan.FromSeconds(10).Ticks;
+
+        /// <summary>The newest recorded write time size plus time may vouch for, from the marker's start.</summary>
+        internal static long StatTrustBefore(long startedUtcTicks)
+        {
+            if (startedUtcTicks <= StatTrustMarginTicks)
+                return long.MinValue;
+            return startedUtcTicks - StatTrustMarginTicks;
+        }
+
+        /// <summary>
+        /// Pure (6.2): the current file still holds the copy's content by its size and last
+        /// write time alone. Only for a file the marker recorded with a time that lies before
+        /// <paramref name="trustBefore"/> (so any write during the visit, which happens after
+        /// the start, gives the file a later time) and whose current size and time are exactly
+        /// the recorded ones. A tool that writes a file and then sets its time back is the one
+        /// case this cannot see; the game and Parsek never do.
+        /// </summary>
+        internal static bool IsStatTrusted(RewatchFileEntry m, RewatchFileEntry c, long trustBefore)
+        {
+            if (m == null || c == null || m.IsBackupName)
+                return false;
+            if (m.MTimeUtcTicks <= 0 || m.MTimeUtcTicks >= trustBefore)
+                return false;
+            return c.Size == m.Size && c.MTimeUtcTicks == m.MTimeUtcTicks;
+        }
+
+        /// <summary>
+        /// Pure (6.2): the current file must be hashed to decide it: listed, not a backup name,
+        /// present with the recorded size, and not vouched for by its size and time. A missing
+        /// or resized file is copied back without a hash.
+        /// </summary>
+        internal static bool NeedsHash(RewatchFileEntry m, RewatchFileEntry c, long trustBefore)
+        {
+            if (m == null || c == null || m.IsBackupName)
+                return false;
+            if (c.Size != m.Size)
+                return false;
+            return !IsStatTrusted(m, c, trustBefore);
+        }
 
         /// <summary>
         /// Pure (6.2): each marker file missing, resized or rehashed is copied back;
         /// a same file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only;
         /// each current file the marker does not list is deleted. Paths compare case-blind.
+        /// Every current file is compared by its hash.
         /// </summary>
         internal static RewatchRestorePlan Compute(IList<RewatchFileEntry> marker, IList<RewatchFileEntry> current)
+        {
+            return Compute(marker, current, long.MinValue);
+        }
+
+        /// <summary>
+        /// Compute with the size and time prefilter: a current file that carries a hash is
+        /// judged by it; one with no hash is unchanged when <see cref="IsStatTrusted"/> holds,
+        /// else it is compared as before (a missing hash differs from a recorded one).
+        /// </summary>
+        internal static RewatchRestorePlan Compute(IList<RewatchFileEntry> marker, IList<RewatchFileEntry> current,
+            long trustBefore)
         {
             var plan = new RewatchRestorePlan();
             var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
@@ -183,11 +254,20 @@ namespace Parsek
                         else plan.BackupMissing.Add(key);
                         continue;
                     }
-                    if (!present || c.Size != m.Size
-                        || !string.Equals(c.Sha1 ?? "", m.Sha1 ?? "", StringComparison.OrdinalIgnoreCase))
-                        plan.Restore.Add(key);
+                    bool same;
+                    if (!present || c.Size != m.Size)
+                        same = false;
+                    else if (c.Sha1 == null && IsStatTrusted(m, c, trustBefore))
+                    {
+                        same = true;
+                        plan.StatOnly++;
+                    }
                     else
+                        same = string.Equals(c.Sha1 ?? "", m.Sha1 ?? "", StringComparison.OrdinalIgnoreCase);
+                    if (same)
                         plan.Unchanged.Add(key);
+                    else
+                        plan.Restore.Add(key);
                 }
             }
             foreach (var kv in cur)

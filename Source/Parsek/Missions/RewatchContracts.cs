@@ -40,9 +40,13 @@ namespace Parsek
     /// </summary>
     internal static class RewatchHooks
     {
-        /// <summary>Leave the visit now (from an Update or a physics tick).</summary>
+        /// <summary>
+        /// End the visit (the far watch's end, [ or ]): the mission's end and the player's
+        /// keys start the Ending countdown, any other reason leaves; the leave and its restore
+        /// run only from the session's own Update, never inside the caller.
+        /// </summary>
         internal static Action<RewatchLeaveReason> Leave;
-        /// <summary>Leave the visit from the next Update (from a GUI draw).</summary>
+        /// <summary>The same end request from a GUI draw (the W* button).</summary>
         internal static Action<RewatchLeaveReason> RequestLeave;
         /// <summary>Start a rewatch of a mission's tree from the next Update (from a GUI draw).</summary>
         internal static Action<string> RequestStart;
@@ -59,6 +63,8 @@ namespace Parsek
         internal static Func<bool> IsRunning;
         /// <summary>The save could not be put back: the main menu is the way out (the pause menu's Main Menu and Quit stay open).</summary>
         internal static Func<bool> MainMenuExitOpen;
+        /// <summary>The rewatch flight is ending: no real vessel may be spawned into it.</summary>
+        internal static Func<bool> BlocksRealSpawns;
 
         /// <summary>The hover of a Parsek action greyed while a rewatch runs (design 2).</summary>
         internal const string NotWhileRewatchingText = "Not available while rewatching";
@@ -67,7 +73,7 @@ namespace Parsek
         internal static void Install(Action<RewatchLeaveReason> leave, Action<RewatchLeaveReason> requestLeave,
             Action<string> requestStart, Func<string, RewatchEntryVerdict> evaluateEntry,
             Func<string, bool> isWatchingMission, Func<string, bool> allowSceneLoad, Func<bool> isRunning,
-            Func<bool> mainMenuExitOpen)
+            Func<bool> mainMenuExitOpen, Func<bool> blocksRealSpawns)
         {
             Leave = leave;
             RequestLeave = requestLeave;
@@ -77,6 +83,7 @@ namespace Parsek
             AllowSceneLoad = allowSceneLoad;
             IsRunning = isRunning;
             MainMenuExitOpen = mainMenuExitOpen;
+            BlocksRealSpawns = blocksRealSpawns;
         }
 
         internal static void CallLeave(RewatchLeaveReason reason)
@@ -120,6 +127,11 @@ namespace Parsek
         internal static bool CallMainMenuExitOpen()
         {
             return MainMenuExitOpen != null && MainMenuExitOpen();
+        }
+
+        internal static bool CallBlocksRealSpawns()
+        {
+            return BlocksRealSpawns != null && BlocksRealSpawns();
         }
     }
 }

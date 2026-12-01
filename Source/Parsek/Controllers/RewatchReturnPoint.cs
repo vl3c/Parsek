@@ -229,20 +229,31 @@ namespace Parsek
             internal int Deleted;
             internal int Unchanged;
             internal int BackupMissing;
+            /// <summary>Listed files the size and time prefilter vouched for (not hashed).</summary>
+            internal int StatOnly;
+            internal int HashedFiles;
+            internal long HashedBytes;
             internal string Problem;
         }
 
         /// <summary>
-        /// 6.2 over a marker that is Ready or Restoring: phase Restoring; compare the folder with
-        /// the marker (<see cref="RewatchRestorePlan.Compute"/>); copy back what is missing or
-        /// differs, delete what the marker does not list (a listed <c>Backup/</c> name that is
-        /// gone is a Warn only); re-digest; on a clean re-digest phase Restored, then the copy
-        /// and the marker are deleted. A mismatch after the restore keeps the marker for the
-        /// next start's recovery. <paramref name="logPrefix"/> heads the one summary line
-        /// (<c>Return restore</c>, or the recovery's own).
+        /// 6.2 over a marker that is Ready or Restoring: phase Restoring; list the folder by
+        /// size and last write time, hash only the files the size and time prefilter cannot
+        /// vouch for (<see cref="RewatchRestorePlan.NeedsHash"/>), compare with the marker
+        /// (<see cref="RewatchRestorePlan.Compute(IList{RewatchFileEntry}, IList{RewatchFileEntry}, long)"/>);
+        /// copy back what is missing or differs, delete what the marker does not list (a listed
+        /// <c>Backup/</c> name that is gone is a Warn only); verify: every file copied back is
+        /// hashed again, every other file listed again by size and time (and hashed when the
+        /// prefilter does not vouch for it and it changed since the plan); on a clean verify
+        /// phase Restored, then (with <paramref name="discardOnSuccess"/>) the copy and the
+        /// marker are deleted, else the caller deletes them later. A mismatch after the restore
+        /// keeps the marker for the next start's recovery. <paramref name="logPrefix"/> heads the
+        /// one summary line (<c>Return restore</c>, or the recovery's own).
         /// </summary>
-        internal static RestoreOutcome Restore(string saveDir, string pointDir, string logPrefix)
+        internal static RestoreOutcome Restore(string saveDir, string pointDir, string logPrefix,
+            bool discardOnSuccess = true)
         {
+            var sw = Stopwatch.StartNew();
             var outcome = new RestoreOutcome();
             RewatchMarker marker = ReadMarker(pointDir);
             if (marker == null)
@@ -257,8 +268,29 @@ namespace Parsek
                 marker.Phase = RewatchMarkerPhase.Restoring;
                 WriteMarker(pointDir, marker);
 
-                List<RewatchFileEntry> current = ListFolder(saveDir, hash: true);
-                RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current);
+                long trustBefore = RewatchRestorePlan.StatTrustBefore(marker.StartedUtcTicks);
+                var listed = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < marker.Files.Count; i++)
+                    if (marker.Files[i] != null && !string.IsNullOrEmpty(marker.Files[i].Path))
+                        listed[RewatchRestorePlan.Norm(marker.Files[i].Path)] = marker.Files[i];
+                int hashedFiles = 0;
+                long hashedBytes = 0;
+                List<RewatchFileEntry> current = ListFolder(saveDir, hash: false);
+                var planStat = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < current.Count; i++)
+                {
+                    RewatchFileEntry c = current[i];
+                    string key = RewatchRestorePlan.Norm(c.Path);
+                    planStat[key] = c;
+                    RewatchFileEntry m;
+                    if (listed.TryGetValue(key, out m) && RewatchRestorePlan.NeedsHash(m, c, trustBefore))
+                    {
+                        c.Sha1 = Sha1Of(Path.Combine(saveDir, c.Path));
+                        hashedFiles++;
+                        hashedBytes += c.Size;
+                    }
+                }
+                RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current, trustBefore);
                 string copyDir = Path.Combine(pointDir, CopyDirName);
                 for (int i = 0; i < plan.Restore.Count; i++)
                 {
@@ -283,12 +315,40 @@ namespace Parsek
                 outcome.Unchanged = plan.Unchanged.Count;
                 outcome.BackupMissing = plan.BackupMissing.Count;
 
-                RewatchRestorePlan check = RewatchRestorePlan.Compute(marker.Files, ListFolder(saveDir, hash: true));
+                // Verify: what was copied back is hashed again; the rest is listed again and
+                // keeps its plan-time hash only while its size and time did not move since.
+                var copiedBack = new HashSet<string>(plan.Restore, StringComparer.OrdinalIgnoreCase);
+                List<RewatchFileEntry> after = ListFolder(saveDir, hash: false);
+                for (int i = 0; i < after.Count; i++)
+                {
+                    RewatchFileEntry a = after[i];
+                    string key = RewatchRestorePlan.Norm(a.Path);
+                    RewatchFileEntry m;
+                    if (!listed.TryGetValue(key, out m) || m.IsBackupName)
+                        continue;
+                    RewatchFileEntry before;
+                    bool copied = copiedBack.Contains(key);
+                    if (!copied && !RewatchRestorePlan.NeedsHash(m, a, trustBefore))
+                        continue;
+                    if (!copied && planStat.TryGetValue(key, out before) && before.Sha1 != null
+                        && before.Size == a.Size && before.MTimeUtcTicks == a.MTimeUtcTicks)
+                    {
+                        a.Sha1 = before.Sha1;
+                        continue;
+                    }
+                    a.Sha1 = Sha1Of(Path.Combine(saveDir, a.Path));
+                    hashedFiles++;
+                    hashedBytes += a.Size;
+                }
+                RewatchRestorePlan check = RewatchRestorePlan.Compute(marker.Files, after, trustBefore);
                 outcome.Verified = check.Restore.Count == 0 && check.Delete.Count == 0;
+                outcome.StatOnly = plan.StatOnly;
+                outcome.HashedFiles = hashedFiles;
+                outcome.HashedBytes = hashedBytes;
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic,
-                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5}",
+                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5} statOnly={6} hashed={7} hashedBytes={8} ms={9}",
                     logPrefix ?? "Return restore", folder, outcome.Restored, outcome.Deleted, outcome.Unchanged,
-                    outcome.Verified));
+                    outcome.Verified, outcome.StatOnly, hashedFiles, hashedBytes, sw.ElapsedMilliseconds));
                 if (outcome.Restored + outcome.Deleted > 0)
                     ParsekLog.Verbose(RewatchDecisions.Tag, "restore first changed paths: " + plan.FirstChanged());
                 if (!outcome.Verified)
@@ -302,6 +362,11 @@ namespace Parsek
 
                 marker.Phase = RewatchMarkerPhase.Restored;
                 WriteMarker(pointDir, marker);
+                if (!discardOnSuccess)
+                {
+                    outcome.Ok = true;
+                    return outcome;
+                }
                 string copy = Path.Combine(pointDir, CopyDirName);
                 if (Directory.Exists(copy))
                     Directory.Delete(copy, true);

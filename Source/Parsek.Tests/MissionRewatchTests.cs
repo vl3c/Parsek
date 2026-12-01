@@ -317,6 +317,8 @@ namespace Parsek.Tests
         [InlineData((int)FarWatchEndReason.SeamStop, (int)RewatchLeaveReason.Seam)]
         [InlineData((int)FarWatchEndReason.WatchExit, (int)RewatchLeaveReason.MissionEnded)]
         [InlineData((int)FarWatchEndReason.GhostGone, (int)RewatchLeaveReason.MissionEnded)]
+        [InlineData((int)FarWatchEndReason.GhostSpawned, (int)RewatchLeaveReason.MissionEnded)]
+        [InlineData((int)FarWatchEndReason.EndSpawnSwitch, (int)RewatchLeaveReason.MissionEnded)]
         [InlineData((int)FarWatchEndReason.InvalidState, (int)RewatchLeaveReason.Aborted)]
         [InlineData((int)FarWatchEndReason.CameraLost, (int)RewatchLeaveReason.Aborted)]
         [InlineData((int)FarWatchEndReason.DroneLost, (int)RewatchLeaveReason.Aborted)]
@@ -719,7 +721,7 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             RewatchSession.SetStateForTesting(RewatchState.Idle, null, null);
             RewatchHooks.CallLeave(RewatchLeaveReason.MissionButton);
-            Assert.Contains(logLines, l => l.Contains("Leave ignored reason=MissionButton"));
+            Assert.Contains(logLines, l => l.Contains("End request ignored reason=MissionButton state=Idle"));
         }
 
         // ------------------------------------------------------------------ save safety (6.1, 6.2, 6.4)
@@ -743,6 +745,13 @@ namespace Parsek.Tests
             RewatchSession.ColdReturnForTesting = () => coldReturns++;
         }
 
+        // A leave's restore runs from a later Update than its message (6.1): these Ticks let it.
+        private static void RunQueuedRestore()
+        {
+            for (int i = 0; i < RewatchSession.RestoreQueueTicks; i++)
+                RewatchSession.Tick();
+        }
+
         // catches: a leave (the watchdog, the seam's stop, a button) putting the folder back
         // before stock's flight start saved "persistent", which then writes the rewound game
         // over the restored folder and the Space Center loads it.
@@ -763,6 +772,10 @@ namespace Parsek.Tests
 
             RewatchSession.OnFlightReady(null);
             Assert.Contains(logLines, l => l.Contains("flight ready: the flight start's first save has run"));
+            // The restore message first; the restore itself from a later Update.
+            Assert.Equal(0, restoreCalls);
+            Assert.Equal(RewatchDecisions.RestoringText, screenMessages.Last());
+            RunQueuedRestore();
             Assert.Equal(1, restoreCalls);
             Assert.Equal(1, coldReturns);
             Assert.Equal(RewatchState.Returning, RewatchSession.State);
@@ -788,7 +801,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
             now = 260f;
             RewatchSession.Tick();
-            RewatchSession.Tick();
+            RunQueuedRestore();
             Assert.Single(logLines.Where(l => l.Contains("[Rewatch]") && l.Contains("Aborted phase=Entering reason=timeout")));
             // 60 s after the flight's load its first save is long past: the restore runs now.
             Assert.Equal(1, restoreCalls);
@@ -809,6 +822,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Rewatch]")
                 && l.Contains("Scene load refused dest=SPACECENTER state=Watching: the rewatch leaves instead"));
             RewatchSession.Tick();
+            RunQueuedRestore();
             Assert.Equal(1, restoreCalls);
             Assert.Equal(1, coldReturns);
             Assert.Equal(RewatchState.Returning, RewatchSession.State);
@@ -858,6 +872,7 @@ namespace Parsek.Tests
             Assert.Equal(0, restoreCalls);
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Leave deferred reason="));
             RewatchSession.OnFlightReady(null);
+            RunQueuedRestore();
             Assert.Equal(1, restoreCalls);
             Assert.Equal(RewatchState.Returning, RewatchSession.State);
             Assert.Equal(RewatchLeaveReason.SceneChange, RewatchSession.LastLeaveReason);
@@ -872,6 +887,7 @@ namespace Parsek.Tests
             RewatchSession.RealtimeForTesting = () => now;
             RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
             RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            RunQueuedRestore();
             Assert.Equal(RewatchDecisions.RestoreAttemptsPerLeave, restoreCalls);
             Assert.Equal(0, coldReturns);
             Assert.Equal(RewatchState.Watching, RewatchSession.State);
@@ -886,6 +902,7 @@ namespace Parsek.Tests
             Assert.Equal(3, restoreCalls);
             now = 10f + (float)RewatchDecisions.RestoreRetryCooldownSeconds;
             RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            RunQueuedRestore();
             Assert.Equal(4, restoreCalls);
             Assert.Equal(1, coldReturns);
             Assert.Equal(RewatchState.Returning, RewatchSession.State);
@@ -902,12 +919,14 @@ namespace Parsek.Tests
             {
                 now += 100f;
                 RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+                RunQueuedRestore();
             }
             int calls = restoreCalls;
             Assert.Equal(RewatchDecisions.MaxFailedLeaves * RewatchDecisions.RestoreAttemptsPerLeave, calls);
             Assert.Contains(screenMessages, m => m.Contains("quit the game: the next start puts it back."));
             now += 100f;
             RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            RunQueuedRestore();
             Assert.Equal(calls, restoreCalls);
             Assert.Equal(0, coldReturns);
             Assert.Contains(logLines, l => l.Contains("Leave refused reason=PlayerStop"));
@@ -923,6 +942,7 @@ namespace Parsek.Tests
             RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
             now = (float)RewatchDecisions.RewindTimeoutSeconds + 1f;
             RewatchSession.Tick();
+            RunQueuedRestore();
             Assert.Equal(RewatchState.Restoring, RewatchSession.State);
             Assert.Equal(0, coldReturns);
             // The main menu loads no save, so the game can be quit there; nothing else loads.
@@ -987,6 +1007,7 @@ namespace Parsek.Tests
             Assert.Equal(0, restoreCalls);
             now = (float)RewatchDecisions.EnteringTimeoutSeconds;
             RewatchSession.Tick();
+            RunQueuedRestore();
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("the deferral is overridden (flightLoaded=True)"));
             Assert.Equal(1, restoreCalls);
             Assert.Equal(1, coldReturns);
@@ -1006,6 +1027,7 @@ namespace Parsek.Tests
             Assert.Equal(0, restoreCalls);
             now = (float)RewatchDecisions.EnteringOuterTimeoutSeconds;
             RewatchSession.Tick();
+            RunQueuedRestore();
             Assert.Contains(logLines, l => l.Contains("the deferral is overridden (flightLoaded=False)"));
             Assert.Equal(1, restoreCalls);
             Assert.Equal(RewatchState.Returning, RewatchSession.State);
@@ -1060,6 +1082,7 @@ namespace Parsek.Tests
             Assert.False(RewatchHooks.CallMainMenuExitOpen());
             Assert.False(RewatchSession.AllowSceneLoad("MAINMENU"));
             RewatchSession.Tick();
+            RunQueuedRestore();
             Assert.Equal(RewatchState.Watching, RewatchSession.State);
             Assert.True(RewatchHooks.CallMainMenuExitOpen());
             // A leave right after the failure says so on screen.
@@ -1087,6 +1110,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Scene load refused dest=MAINMENU state=Rewinding: the rewatch is aborted instead"));
             Assert.Equal(0, restoreCalls);
             RewatchSession.Tick();
+            RunQueuedRestore();
             Assert.Contains(logLines, l => l.Contains("Aborted phase=Rewinding reason=scene-request:MAINMENU"));
             Assert.Equal(1, restoreCalls);
             Assert.Equal(1, coldReturns);
@@ -1136,6 +1160,17 @@ namespace Parsek.Tests
             Assert.True(core > 0 && pending > core && own > core && start > pending && start > own);
             // Leave and Abort load the folder only after a restore that returned true.
             Assert.DoesNotContain("RestoreFolder();", src);
+            // Leave never restores itself: the restore runs only from the queued Update.
+            int leave = src.IndexOf("internal static void Leave(RewatchLeaveReason reason)", StringComparison.Ordinal);
+            int leaveEnd = src.IndexOf("private static void Abort(", leave, StringComparison.Ordinal);
+            Assert.True(leave > 0 && leaveEnd > leave);
+            Assert.DoesNotContain("RestoreFolder(", src.Substring(leave, leaveEnd - leave));
+            int requestEnd = src.IndexOf("internal static void RequestEnd(", StringComparison.Ordinal);
+            int requestEndEnd = src.IndexOf("internal static void RequestStart(", requestEnd, StringComparison.Ordinal);
+            Assert.True(requestEnd > 0 && requestEndEnd > requestEnd);
+            string re = src.Substring(requestEnd, requestEndEnd - requestEnd);
+            Assert.DoesNotContain("RestoreFolder(", re);
+            Assert.DoesNotContain("Leave(", re.Replace("RequestLeave(", ""));
         }
 
         // ------------------------------------------------------------------ seam (pure)

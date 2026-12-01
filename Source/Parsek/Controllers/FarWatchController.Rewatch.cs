@@ -134,16 +134,24 @@ namespace Parsek
 
         /// <summary>
         /// Every end request of a rewatch's far watch (5.4): there is no ship to hand back to,
-        /// so the rewatch leaves; a switch request is refused instead (no vessel switch in a
-        /// rewatch, design 2).
+        /// so the request goes to the rewatch session, which starts its Ending countdown (the
+        /// mission's end, [ or ]) or leaves from its own next Update; the far watch stays in
+        /// Following and keeps the camera where it holds it. A switch request is refused instead
+        /// (no vessel switch in a rewatch, design 2).
         /// </summary>
         private void HandleRewatchEnd(FarWatchEndReason reason)
         {
+            bool repeat = endReason == reason;
             endReason = reason;
             RewatchLeaveReason leave = RewatchDecisions.LeaveReasonForFarWatchEnd(reason);
-            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "rewatch far watch end reason={0} rec={1}: leaving the rewatch ({2})",
-                reason, ghostRecordingId ?? "(null)", leave));
+            string line = string.Format(CultureInfo.InvariantCulture,
+                "rewatch far watch end reason={0} rec={1}: ending the rewatch ({2})",
+                reason, ghostRecordingId ?? "(null)", leave);
+            // A lost watch target asks again every frame while the countdown runs.
+            if (repeat && reason != FarWatchEndReason.PlayerStop)
+                ParsekLog.VerboseRateLimited(Tag, "rewatch-end-repeat-" + reason, line, 2.0);
+            else
+                ParsekLog.Info(Tag, line);
             RewatchHooks.CallLeave(leave);
         }
 

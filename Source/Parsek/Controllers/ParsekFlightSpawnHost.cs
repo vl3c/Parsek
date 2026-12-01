@@ -566,6 +566,18 @@ namespace Parsek
 
         internal void SpawnVesselOrChainTip(Recording rec, int index)
         {
+            // Mission Rewatch (design-mission-rewatch.md 6.1): once the rewatched mission ended
+            // (Ending) or a leave is under way, no real vessel (and no vessel-name link) is
+            // written into the rewound flight the restore is about to put back.
+            if (RewatchHooks.CallBlocksRealSpawns())
+            {
+                ParsekLog.InfoRateLimited(RewatchDecisions.Tag,
+                    "rewatch-spawn-refused|" + (rec?.RecordingId ?? "(none)"),
+                    $"Spawn refused for #{index} ({rec?.VesselName ?? "(unknown)"}) " +
+                    $"rec={rec?.RecordingId ?? "(none)"}: the rewatch is ending, no real vessel in its flight");
+                return;
+            }
+
             // Spawner-side backstop for ComputePlaybackFlags' live-flown hold: every flight
             // end-of-recording spawn (completion, warp-deferred flush, held-ghost retry, chain
             // tip) passes here, and the recording being flown is the live vessel, so its

@@ -64,6 +64,30 @@ namespace Parsek
         private static bool lastVerified;
         private static bool lastReturnColdLoaded;
 
+        // The Ending countdown (design 4): the leave reason it ends with, the real seconds
+        // counted at 1x, the number on screen, and whether its leave was issued.
+        private static RewatchLeaveReason endingReason = RewatchLeaveReason.MissionEnded;
+        private static double endingCountedSeconds;
+        private static float endingLastReal;
+        private static bool endingCounting;
+        private static int endingShown;
+        private static bool endingLeaveIssued;
+        private static int endingWarpDrops;
+        // The visit's one on-screen message (the countdown, then the restore message), replaced in place.
+        private static ScreenMessage visitMessage;
+        // A leave's restore waits behind its on-screen message until a frame has rendered (6.1).
+        private static bool restoreQueued;
+        private static bool restoreQueuedIsAbort;
+        private static string restoreQueuedAbortWhy;
+        private static RewatchLeaveReason restoreQueuedReason = RewatchLeaveReason.Aborted;
+        private static int restoreQueuedTick;
+        private static int tickCount;
+        // The return point a verified restore left for the cold return's load to delete (6.2).
+        private static string pendingDiscardDir;
+
+        /// <summary>Ticks a queued restore waits: the message's frame has rendered by the second.</summary>
+        internal const int RestoreQueueTicks = 2;
+
         // Disk gate cache: the save folder walk is too slow for the button's every frame.
         private static float diskCheckedReal = -1000f;
         private static string diskCheckedFolder;
@@ -81,6 +105,14 @@ namespace Parsek
         internal static Action ColdReturnArmOnlyForTesting;
         /// <summary>Test seam: stock's flight start gave up before its first save (null = read the game).</summary>
         internal static Func<bool> FlightStartGaveUpForTesting;
+        /// <summary>Test seam: the time warp rate index (null = the game's).</summary>
+        internal static Func<int> WarpRateIndexForTesting;
+        /// <summary>Test seam: the time warp rate (null = the game's).</summary>
+        internal static Func<float> WarpRateForTesting;
+        /// <summary>Test seam: set time warp to 1x (null = the game's).</summary>
+        internal static Action WarpTo1xForTesting;
+        /// <summary>Test seam: the game is paused (null = the game's).</summary>
+        internal static Func<bool> PausedForTesting;
 
         // The far watch and the Missions window reach the session through RewatchHooks.
         static RewatchSession()
@@ -90,10 +122,11 @@ namespace Parsek
 
         internal static void InstallHooks()
         {
-            RewatchHooks.Install(Leave, RequestLeave, RequestStart,
+            RewatchHooks.Install(RequestEnd, RequestEnd, RequestStart,
                 treeId => EvaluateEntryForTree(treeId, out Recording _), IsWatchingMission,
                 AllowSceneLoad, () => IsActive,
-                () => RewatchDecisions.IsMainMenuExitOpen(state, restoreHeld, failedLeaves));
+                () => RewatchDecisions.IsMainMenuExitOpen(state, restoreHeld, failedLeaves),
+                () => RewatchDecisions.BlocksRealSpawns(state, restoreQueued));
         }
 
         internal static RewatchState State => state;
@@ -123,17 +156,44 @@ namespace Parsek
             return ReadLoadedSceneCore() == GameScenes.SPACECENTER;
         }
 
-        // A leave asked for from a GUI draw (the W* button), run from the next Update.
+        // A leave asked for outside the session's Update (a far-watch or GUI callback, the
+        // scene-load gate), run from the next Update.
         private static bool pendingLeave;
         private static RewatchLeaveReason pendingLeaveReason;
 
-        /// <summary>A leave from a GUI draw: <see cref="Leave"/> runs from the next <see cref="Tick"/>.</summary>
-        internal static void RequestLeave(RewatchLeaveReason reason)
+        /// <summary>
+        /// An end request (the far watch's end, [ or ], the W* button; design 4, 6.1): the
+        /// mission's end and the player's keys in Watching start the Ending countdown (a state
+        /// change only); everything else leaves from the next <see cref="Tick"/>. Never runs a
+        /// leave or a restore itself, so a far-watch or playback-policy callback that asks for
+        /// the end is never unwound by the restore and the scene load.
+        /// </summary>
+        internal static void RequestEnd(RewatchLeaveReason reason)
         {
-            if (!IsInVisitFlight)
+            if (restoreQueued || pendingLeave)
+            {
+                ParsekLog.VerboseRateLimited(Tag, "end-request-already-leaving",
+                    "End request reason=" + reason + " state=" + state + ": a leave is already under way", 2.0);
                 return;
-            pendingLeave = true;
-            pendingLeaveReason = reason;
+            }
+            RewatchEndRequestStep step = RewatchDecisions.DecideEndRequest(state, reason);
+            switch (step)
+            {
+                case RewatchEndRequestStep.Ignore:
+                    ParsekLog.VerboseRateLimited(Tag, "end-request-ignored-" + reason + "-" + state,
+                        "End request ignored reason=" + reason + " state=" + state, 2.0);
+                    return;
+                case RewatchEndRequestStep.StartCountdown:
+                    BeginEnding(reason);
+                    return;
+                default:
+                    ParsekLog.Info(Tag, "End request reason=" + reason + " state=" + state
+                        + (state == RewatchState.Ending ? ": the countdown is skipped, leaving" : ": leaving")
+                        + " from the next update");
+                    pendingLeave = true;
+                    pendingLeaveReason = reason;
+                    return;
+            }
         }
 
         /// <summary>A Rewatch press: the start runs from the next <see cref="Tick"/>.</summary>
@@ -228,7 +288,8 @@ namespace Parsek
             deferredLeave = false;
             pendingLeave = false;
             SetState(RewatchState.Restoring, "abort:flight-start-gave-up");
-            if (!RestoreFolder())
+            ShowVisitMessage(RewatchDecisions.RestoringText, 30f);
+            if (!RestoreFolder(true))
             {
                 HoldAfterFailedRestore("flight-start-gave-up");
                 return false;
@@ -414,7 +475,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag, "Aborted phase=Rewinding reason=rewind-refused");
                 SetState(RewatchState.Restoring, "rewind-refused");
                 refusal = "rewind-refused";
-                if (!RestoreFolder())
+                if (!RestoreFolder(false))
                 {
                     HoldAfterFailedRestore("rewind-refused");
                     return false;
@@ -444,6 +505,14 @@ namespace Parsek
         /// </summary>
         internal static void Tick()
         {
+            tickCount++;
+            if (restoreQueued)
+            {
+                // The restore message's frame must render before the synchronous restore.
+                if (tickCount - restoreQueuedTick >= RestoreQueueTicks)
+                    RunQueuedRestore();
+                return;
+            }
             if (pendingStartTreeId != null)
             {
                 string treeId = pendingStartTreeId;
@@ -474,10 +543,170 @@ namespace Parsek
                     TickEntering();
                     break;
                 case RewatchState.Watching:
-                case RewatchState.Ending:
                     NoteQuicksaveKeysCore();
                     break;
+                case RewatchState.Ending:
+                    NoteQuicksaveKeysCore();
+                    TickEnding();
+                    break;
             }
+        }
+
+        // ------------------------------------------------------------------ ending (4)
+
+        /// <summary>
+        /// Watching -> Ending (design 4): the mission ended, or [ ] / W* was pressed. The far
+        /// watch keeps the camera where it holds it; the countdown runs from the session's
+        /// Update (<see cref="TickEnding"/>).
+        /// </summary>
+        private static void BeginEnding(RewatchLeaveReason reason)
+        {
+            SetState(RewatchState.Ending, "end:" + reason);
+            endingReason = reason;
+            endingCountedSeconds = 0.0;
+            endingLastReal = 0f;
+            endingCounting = false;
+            endingShown = 0;
+            endingLeaveIssued = false;
+            endingWarpDrops = 0;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Ending reason={0}: time warp to 1x, then a {1} s countdown at 1x, then back to the Space Center",
+                reason, RewatchDecisions.EndCountdownSeconds));
+        }
+
+        /// <summary>
+        /// One Update of the Ending countdown: time warp goes to 1x first (again if the player
+        /// warps meanwhile; the count waits for 1x), then one number a second of real time at
+        /// 1x, then the leave. Runs once; after a failed restore the visit stays in Ending and
+        /// [ or ] leaves again.
+        /// </summary>
+        private static void TickEnding()
+        {
+            if (endingLeaveIssued)
+                return;
+            float now = RealNow();
+            int rateIndex;
+            float rate;
+            ReadWarp(out rateIndex, out rate);
+            bool paused = ReadPaused();
+            bool at1x = !paused && RewatchDecisions.IsWarpAt1x(rateIndex, rate);
+            if (at1x && endingCounting)
+                endingCountedSeconds += Math.Max(0.0, now - endingLastReal);
+            endingLastReal = now;
+            endingCounting = at1x;
+            int number;
+            RewatchEndingStep step = RewatchDecisions.DecideEndingTick(paused, rateIndex, rate, endingCountedSeconds,
+                endingShown, out number);
+            switch (step)
+            {
+                case RewatchEndingStep.Paused:
+                    ParsekLog.VerboseRateLimited(Tag, "ending-paused",
+                        "Ending: the game is paused; the countdown waits", 2.0);
+                    break;
+                case RewatchEndingStep.DropWarp:
+                    endingWarpDrops++;
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Ending: time warp to 1x from rateIndex={0} rate={1} (drop {2}{3}; the countdown waits for 1x, {4:F1} s counted)",
+                        rateIndex, rate.ToString("0.##", ic), endingWarpDrops,
+                        endingWarpDrops > 1 ? ", warp re-engaged during the countdown" : "", endingCountedSeconds));
+                    DropWarpTo1x();
+                    break;
+                case RewatchEndingStep.WaitWarp:
+                    ParsekLog.VerboseRateLimited(Tag, "ending-warp-wait",
+                        "Ending: waiting for the rate to reach 1x rate=" + rate.ToString("0.##", ic), 1.0);
+                    break;
+                case RewatchEndingStep.Show:
+                    endingShown = number;
+                    ShowVisitMessage(RewatchDecisions.EndCountdownText(number), 2f);
+                    ParsekLog.Info(Tag, string.Format(ic, "Ending countdown {0} ({1:F1} s counted at 1x)",
+                        number, endingCountedSeconds));
+                    break;
+                case RewatchEndingStep.Leave:
+                    endingLeaveIssued = true;
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Ending countdown done: {0:F1} s counted at 1x warpDrops={1}; leaving reason={2}",
+                        endingCountedSeconds, endingWarpDrops, endingReason));
+                    Leave(endingReason);
+                    break;
+            }
+        }
+
+        private static bool ReadPaused()
+        {
+            if (PausedForTesting != null)
+                return PausedForTesting();
+            return ReadPausedCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadPausedCore()
+        {
+            try
+            {
+                return FlightDriver.Pause;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static void ReadWarp(out int rateIndex, out float rate)
+        {
+            if (WarpRateIndexForTesting != null || WarpRateForTesting != null)
+            {
+                rateIndex = WarpRateIndexForTesting != null ? WarpRateIndexForTesting() : 0;
+                rate = WarpRateForTesting != null ? WarpRateForTesting() : 1f;
+                return;
+            }
+            ReadWarpCore(out rateIndex, out rate);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ReadWarpCore(out int rateIndex, out float rate)
+        {
+            rateIndex = 0;
+            rate = 1f;
+            try
+            {
+                rateIndex = TimeWarp.CurrentRateIndex;
+                rate = TimeWarp.CurrentRate;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "ending-warp-read", "Ending: time warp read threw "
+                    + ex.GetType().Name + "; counting as 1x", 5.0);
+            }
+        }
+
+        private static void DropWarpTo1x()
+        {
+            if (WarpTo1xForTesting != null)
+            {
+                WarpTo1xForTesting();
+                return;
+            }
+            DropWarpTo1xCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void DropWarpTo1xCore()
+        {
+            try
+            {
+                // Stock's own instant 1x, as the far watch's watch-end reset (rails or physics warp).
+                TimeWarp.SetRate(0, true, false);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "Ending: time warp SetRate(0) threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        /// <summary>The visit's one screen message: the countdown's number, then the restore message.</summary>
+        private static void ShowVisitMessage(string text, float duration)
+        {
+            visitMessage = ParsekLog.ReplaceScreenMessage(visitMessage, text, duration);
         }
 
         private static void TickRewinding()
@@ -695,6 +924,7 @@ namespace Parsek
                     lastReturnColdLoaded = string.Equals(coldReason, LoadReconcilePolicy.ColdReasonRewatchReturn,
                         StringComparison.Ordinal);
                     ParsekLog.Info(Tag, "Returned scene=" + scene + " coldReason=" + (coldReason ?? "(none)"));
+                    DiscardPendingReturnPoint("restored");
                     SetState(RewatchState.Idle, "returned");
                     ClearVisit();
                     break;
@@ -723,7 +953,8 @@ namespace Parsek
                 ParsekLog.Info(Tag, "Running the deferred leave reason=" + deferredLeaveReason);
                 Leave(deferredLeaveReason);
             }
-            if (state != RewatchState.Entering)
+            // A leave on its way out adopts nothing.
+            if (restoreQueued || state != RewatchState.Entering)
                 return;
             ParsekLog.Info(Tag, "Auto-record off in the rewatch flight: the active vessel is the camera drone");
             int rootIndex = FindCommittedIndex(rootRecordingId);
@@ -761,11 +992,17 @@ namespace Parsek
         // ------------------------------------------------------------------ leaving (6)
 
         /// <summary>
-        /// Leaves the visit (6.1): put the save folder back (6.2), then load it cold into the
-        /// Space Center (6.3). Safe to call more than once; only the visit's states act.
+        /// Leaves the visit (6.1): the restore message, then (from a later Update) put the save
+        /// folder back (6.2) and load it cold into the Space Center (6.3). Safe to call more
+        /// than once; only the visit's states act, and only one restore is queued at a time.
         /// </summary>
         internal static void Leave(RewatchLeaveReason reason)
         {
+            if (restoreQueued)
+            {
+                ParsekLog.Verbose(Tag, "Leave ignored reason=" + reason + ": a restore is already queued");
+                return;
+            }
             // The clock is read only after a failed restore (the cool-down is all it decides).
             double sinceFailure = failedLeaves > 0 ? RealNow() - lastRestoreFailureReal : double.MaxValue;
             RewatchLeaveStep step = RewatchDecisions.DecideLeave(state, flightInitialSavePending,
@@ -800,28 +1037,9 @@ namespace Parsek
                     return;
             }
             lastLeaveReason = reason;
+            pendingLeave = false;
             ParsekLog.Info(Tag, "Leave reason=" + reason);
-            RewatchState from = state;
-            SetState(RewatchState.Restoring, "leave:" + reason);
-            if (RestoreFolder())
-            {
-                SetState(RewatchState.Returning, "restored");
-                ArmColdReturnAndLoad();
-                return;
-            }
-            // 6.2 / 6.4: a mixed folder is never loaded. The visit goes on; the copy and the
-            // marker stay for another leave, or for the next start's recovery after a quit.
-            failedLeaves++;
-            lastRestoreFailureReal = RealNow();
-            ParsekLog.Error(Tag, string.Format(ic,
-                "Return restore failed after {0} attempts (leave {1} of {2}); the folder is not loaded, "
-                + "the visit goes on in state {3}, the return point is kept",
-                RewatchDecisions.RestoreAttemptsPerLeave, failedLeaves, RewatchDecisions.MaxFailedLeaves, from));
-            SetState(from, "restore-failed");
-            ParsekLog.ScreenMessage(failedLeaves >= RewatchDecisions.MaxFailedLeaves
-                ? "Rewatch: your save could not be put back. Go to the main menu (pause menu) and quit the game: the next start puts it back."
-                : "Rewatch: your save could not be put back yet. Leave again to retry, or go to the main menu (pause menu) and quit the game: the next start puts it back.",
-                10f);
+            QueueRestore(reason, false, null);
         }
 
         /// <summary>
@@ -838,15 +1056,87 @@ namespace Parsek
             }
             if (state != RewatchState.Rewinding)
                 return;
+            if (restoreQueued)
+                return;
             lastLeaveReason = RewatchLeaveReason.Aborted;
-            SetState(RewatchState.Restoring, "abort:" + reason);
-            if (!RestoreFolder())
+            QueueRestore(RewatchLeaveReason.Aborted, true, reason);
+        }
+
+        /// <summary>
+        /// Every leave's restore (6.1): the restore message goes up, then the restore itself
+        /// runs from a later <see cref="Tick"/>, so the frame with the message renders before
+        /// the synchronous restore holds the game.
+        /// </summary>
+        private static void QueueRestore(RewatchLeaveReason reason, bool isAbort, string abortWhy)
+        {
+            restoreQueued = true;
+            restoreQueuedIsAbort = isAbort;
+            restoreQueuedAbortWhy = abortWhy;
+            restoreQueuedReason = reason;
+            restoreQueuedTick = tickCount;
+            ShowVisitMessage(RewatchDecisions.RestoringText, 30f);
+            ParsekLog.Info(Tag, "Restore message shown reason=" + reason + " state=" + state
+                + ": the restore runs once the message's frame has rendered");
+        }
+
+        /// <summary>The queued restore (from <see cref="Tick"/>): the leave's, or the rewind wait's abort's.</summary>
+        private static void RunQueuedRestore()
+        {
+            restoreQueued = false;
+            RewatchLeaveReason reason = restoreQueuedReason;
+            if (restoreQueuedIsAbort)
             {
-                HoldAfterFailedRestore("abort:" + reason);
+                string why = restoreQueuedAbortWhy;
+                if (state != RewatchState.Rewinding)
+                {
+                    ParsekLog.Warn(Tag, "queued abort restore dropped state=" + state + " (no longer in the rewind wait)");
+                    return;
+                }
+                SetState(RewatchState.Restoring, "abort:" + why);
+                if (!RestoreFolder(true))
+                {
+                    HoldAfterFailedRestore("abort:" + why);
+                    return;
+                }
+                SetState(RewatchState.Returning, "restored");
+                ArmColdReturnAndLoad();
                 return;
             }
-            SetState(RewatchState.Returning, "restored");
-            ArmColdReturnAndLoad();
+            if (!IsInVisitFlight)
+            {
+                ParsekLog.Warn(Tag, "queued leave restore dropped reason=" + reason + " state=" + state);
+                return;
+            }
+            if (flightInitialSavePending)
+            {
+                // A flight load slipped in after the leave was queued: its first save is to come.
+                deferredLeave = true;
+                deferredLeaveReason = reason;
+                ParsekLog.Info(Tag, "Leave deferred reason=" + reason + " state=" + state
+                    + ": the flight start's first save has not run yet; the save is put back at flight ready");
+                return;
+            }
+            RewatchState from = state;
+            SetState(RewatchState.Restoring, "leave:" + reason);
+            if (RestoreFolder(true))
+            {
+                SetState(RewatchState.Returning, "restored");
+                ArmColdReturnAndLoad();
+                return;
+            }
+            // 6.2 / 6.4: a mixed folder is never loaded. The visit goes on; the copy and the
+            // marker stay for another leave, or for the next start's recovery after a quit.
+            failedLeaves++;
+            lastRestoreFailureReal = RealNow();
+            ParsekLog.Error(Tag, string.Format(ic,
+                "Return restore failed after {0} attempts (leave {1} of {2}); the folder is not loaded, "
+                + "the visit goes on in state {3}, the return point is kept",
+                RewatchDecisions.RestoreAttemptsPerLeave, failedLeaves, RewatchDecisions.MaxFailedLeaves, from));
+            SetState(from, "restore-failed");
+            ShowVisitMessage(failedLeaves >= RewatchDecisions.MaxFailedLeaves
+                ? "Rewatch: your save could not be put back. Go to the main menu (pause menu) and quit the game: the next start puts it back."
+                : "Rewatch: your save could not be put back yet. Leave again to retry, or go to the main menu (pause menu) and quit the game: the next start puts it back.",
+                10f);
         }
 
         /// <summary>
@@ -854,7 +1144,7 @@ namespace Parsek
         /// for a verified restore (the marker is then gone); false leaves the copy and the marker,
         /// and the caller must not load the folder.
         /// </summary>
-        private static bool RestoreFolder()
+        private static bool RestoreFolder(bool discardAtReturn)
         {
             if (RestoreForTesting == null && (string.IsNullOrEmpty(saveFolder) || string.IsNullOrEmpty(pointDir)))
             {
@@ -865,13 +1155,19 @@ namespace Parsek
             {
                 RewatchReturnPoint.RestoreOutcome outcome = RestoreForTesting != null
                     ? RestoreForTesting()
-                    : RewatchReturnPoint.Restore(RewatchReturnPoint.SaveDirFor(saveFolder), pointDir, "Return restore");
+                    : RewatchReturnPoint.Restore(RewatchReturnPoint.SaveDirFor(saveFolder), pointDir, "Return restore",
+                        !discardAtReturn);
                 hasLastReturn = true;
                 lastRestored = outcome.Restored;
                 lastDeleted = outcome.Deleted;
                 lastVerified = outcome.Verified && outcome.Ok;
                 if (outcome.Ok)
+                {
+                    // The copy goes with the cold return's load (its loading screen), not this frame.
+                    if (discardAtReturn && RestoreForTesting == null)
+                        pendingDiscardDir = pointDir;
                     return true;
+                }
                 ParsekLog.Warn(Tag, string.Format(ic, "Return restore attempt {0}/{1} failed problem={2}",
                     attempt, RewatchDecisions.RestoreAttemptsPerLeave, outcome.Problem ?? "(none)"));
             }
@@ -1006,12 +1302,45 @@ namespace Parsek
             heldMessageReal = 0f;
             cooldownMessageForFailureReal = -1f;
             pendingAbortReason = null;
+            endingReason = RewatchLeaveReason.MissionEnded;
+            endingCountedSeconds = 0.0;
+            endingLastReal = 0f;
+            endingCounting = false;
+            endingShown = 0;
+            endingLeaveIssued = false;
+            endingWarpDrops = 0;
+            visitMessage = null;
+            restoreQueued = false;
+            restoreQueuedIsAbort = false;
+            restoreQueuedAbortWhy = null;
+            restoreQueuedReason = RewatchLeaveReason.Aborted;
+            restoreQueuedTick = 0;
+        }
+
+        /// <summary>
+        /// Deletes the return point a verified restore left in phase Restored (6.2): from the
+        /// cold return's load, so the deletion runs under the loading screen, not in the frozen
+        /// flight frame. A crash before it leaves a Restored marker, which the next start sweeps.
+        /// </summary>
+        private static void DiscardPendingReturnPoint(string reason)
+        {
+            string dir = pendingDiscardDir;
+            pendingDiscardDir = null;
+            if (string.IsNullOrEmpty(dir))
+                return;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            RewatchReturnPoint.Discard(dir, reason);
+            sw.Stop();
+            ParsekLog.Verbose(Tag, "return point deleted at the cold return's load ms="
+                + sw.ElapsedMilliseconds.ToString(ic));
         }
 
         /// <summary>A Cold load with no visit running: nothing of a previous visit stays.</summary>
         private static void ResetForColdLoad()
         {
+            DiscardPendingReturnPoint("cold-load");
             pendingStartTreeId = null;
+            tickCount = 0;
             pendingLeave = false;
             pendingLeaveReason = RewatchLeaveReason.Aborted;
             stateEnteredReal = 0f;
@@ -1088,6 +1417,11 @@ namespace Parsek
             ColdReturnForTesting = null;
             ColdReturnArmOnlyForTesting = null;
             FlightStartGaveUpForTesting = null;
+            WarpRateIndexForTesting = null;
+            WarpRateForTesting = null;
+            WarpTo1xForTesting = null;
+            PausedForTesting = null;
+            pendingDiscardDir = null;
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>
