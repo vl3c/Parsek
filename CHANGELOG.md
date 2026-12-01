@@ -208,6 +208,8 @@ Not released yet.
 - **A rewatch shows what you watch:** the top box reads "Rewatching: mission, vessel, T+time".
 - **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
   then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
+- **Starting a rewatch is faster and says so:** "Preparing the rewatch..." shows while your save
+  is copied, which no longer pauses the game to checksum every file.
 - **The watch camera's horizon turns ease over a second;** a ghost standing still faces north.
 - **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map too,
   while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)

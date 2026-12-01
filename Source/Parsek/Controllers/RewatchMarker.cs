@@ -20,7 +20,12 @@ namespace Parsek
         /// <summary>Relative to the save folder, forward slashes.</summary>
         internal string Path;
         internal long Size;
-        /// <summary>Lower-case hex SHA-1, or null for a <c>Backup/</c> name (listed, never hashed).</summary>
+        /// <summary>
+        /// Lower-case hex SHA-1, or null. In a listing: the current file's, when it was hashed.
+        /// In a marker: the entry digest an older marker carries for every file it copied; a
+        /// marker written since the faster entry (design 11.19) carries none, and each file
+        /// is then judged against its copy byte for byte. Always null for a <c>Backup/</c> name.
+        /// </summary>
         internal string Sha1;
         internal bool IsBackupName;
         /// <summary>
@@ -68,7 +73,8 @@ namespace Parsek
                     fn.AddValue("backup", "True");
                 else
                 {
-                    fn.AddValue("sha1", f.Sha1 ?? "");
+                    if (!string.IsNullOrEmpty(f.Sha1))
+                        fn.AddValue("sha1", f.Sha1);
                     if (f.MTimeUtcTicks > 0)
                         fn.AddValue("mtime", f.MTimeUtcTicks.ToString(ic));
                 }
@@ -108,11 +114,12 @@ namespace Parsek
                 long mtime;
                 if (!long.TryParse(files[i].GetValue("mtime"), NumberStyles.Integer, ic, out mtime) || mtime < 0)
                     mtime = 0;
+                string sha = files[i].GetValue("sha1");
                 m.Files.Add(new RewatchFileEntry
                 {
                     Path = files[i].GetValue("path"),
                     Size = size,
-                    Sha1 = files[i].GetValue("sha1"),
+                    Sha1 = string.IsNullOrEmpty(sha) ? null : sha,
                     IsBackupName = string.Equals(files[i].GetValue("backup"), "True", StringComparison.OrdinalIgnoreCase),
                     MTimeUtcTicks = mtime,
                 });
@@ -129,7 +136,10 @@ namespace Parsek
             return p.StartsWith("Backup/", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>A short digest of the whole listing for the log line (first 8 hex of a SHA-1 over the sorted entries).</summary>
+        /// <summary>
+        /// A short digest of the whole listing for the log line (first 8 hex of a SHA-1 over the
+        /// sorted entries: path, size, and the file's digest, else its time, else <c>b</c> for a backup name).
+        /// </summary>
         internal static string ShortListingDigest(IList<RewatchFileEntry> files)
         {
             var parts = new List<string>();
@@ -137,7 +147,8 @@ namespace Parsek
                 for (int i = 0; i < files.Count; i++)
                     if (files[i] != null)
                         parts.Add((files[i].Path ?? "") + "|" + files[i].Size.ToString(CultureInfo.InvariantCulture)
-                            + "|" + (files[i].Sha1 ?? "b"));
+                            + "|" + (files[i].Sha1 ?? (files[i].IsBackupName ? "b"
+                                : files[i].MTimeUtcTicks.ToString(CultureInfo.InvariantCulture))));
             parts.Sort(StringComparer.Ordinal);
             using (var sha = System.Security.Cryptography.SHA1.Create())
             {
@@ -199,9 +210,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure (6.2): the current file must be hashed to decide it: listed, not a backup name,
-        /// present with the recorded size, and not vouched for by its size and time. A missing
-        /// or resized file is copied back without a hash.
+        /// Pure (6.2): the current file's content must be checked to decide it: listed, not a
+        /// backup name, present with the recorded size, and not vouched for by its size and
+        /// time. The check is a hash against an older marker's entry digest, else a byte
+        /// comparison with the file's copy (11.19). A missing or resized file is copied back
+        /// without a check.
         /// </summary>
         internal static bool NeedsHash(RewatchFileEntry m, RewatchFileEntry c, long trustBefore)
         {
@@ -213,23 +226,23 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure (6.2): each marker file missing, resized or rehashed is copied back;
-        /// a same file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only;
-        /// each current file the marker does not list is deleted. Paths compare case-blind.
-        /// Every current file is compared by its hash.
-        /// </summary>
-        internal static RewatchRestorePlan Compute(IList<RewatchFileEntry> marker, IList<RewatchFileEntry> current)
-        {
-            return Compute(marker, current, long.MinValue);
-        }
-
-        /// <summary>
-        /// Compute with the size and time prefilter: a current file that carries a hash is
-        /// judged by it; one with no hash is unchanged when <see cref="IsStatTrusted"/> holds,
-        /// else it is compared as before (a missing hash differs from a recorded one).
+        /// Pure (6.2): each marker file missing, resized or differing is copied back; a same
+        /// file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only; each
+        /// current file the marker does not list is deleted. Paths compare case-blind.
+        /// With <paramref name="trustBefore"/> (the size and time prefilter, 11.16) a current
+        /// file that carries no hash is unchanged when <see cref="IsStatTrusted"/> holds; the
+        /// default trusts nothing. A file whose content must be decided (present, the recorded
+        /// size, not vouched for) is judged by <paramref name="sameContent"/>(marker entry,
+        /// current entry), which the I/O layer computes before (a hash against an older
+        /// marker's digest, or a byte comparison with the copy, 11.19); null compares the two
+        /// entries' hashes, and a missing hash differs from a recorded one. A file the caller
+        /// has no answer for must read as different, so it is copied back. A file in
+        /// <paramref name="contentRequired"/> (the restore's verify: each file it copied back)
+        /// is always judged by its content answer, never vouched for by size and time.
         /// </summary>
         internal static RewatchRestorePlan Compute(IList<RewatchFileEntry> marker, IList<RewatchFileEntry> current,
-            long trustBefore)
+            long trustBefore = long.MinValue, Func<RewatchFileEntry, RewatchFileEntry, bool> sameContent = null,
+            ICollection<string> contentRequired = null)
         {
             var plan = new RewatchRestorePlan();
             var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
@@ -257,11 +270,14 @@ namespace Parsek
                     bool same;
                     if (!present || c.Size != m.Size)
                         same = false;
-                    else if (c.Sha1 == null && IsStatTrusted(m, c, trustBefore))
+                    else if (c.Sha1 == null && IsStatTrusted(m, c, trustBefore)
+                        && (contentRequired == null || !contentRequired.Contains(key)))
                     {
                         same = true;
                         plan.StatOnly++;
                     }
+                    else if (sameContent != null)
+                        same = sameContent(m, c);
                     else
                         same = string.Equals(c.Sha1 ?? "", m.Sha1 ?? "", StringComparison.OrdinalIgnoreCase);
                     if (same)

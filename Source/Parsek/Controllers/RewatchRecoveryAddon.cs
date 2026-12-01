@@ -58,12 +58,30 @@ namespace Parsek
                     ? marker.SaveFolder : folder);
                 bool folderExists = Directory.Exists(saveDir);
                 bool stillTheVisits = false;
+                // A marker this process wrote is left to the session whatever the folder holds
+                // (RewatchRecovery.Decide), so only another process's marker is compared.
                 if (marker != null && folderExists
-                    && (phase == RewatchMarkerPhase.Ready || phase == RewatchMarkerPhase.Restoring))
+                    && (phase == RewatchMarkerPhase.Ready || phase == RewatchMarkerPhase.Restoring)
+                    && !string.Equals(marker.ProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
                 {
-                    List<RewatchFileEntry> current = RewatchReturnPoint.ListFolder(saveDir, hash: true);
-                    RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current);
-                    stillTheVisits = RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks);
+                    // The full compare (no size and time prefilter): each file against the
+                    // marker's entry digest (an older marker) or its copy, byte for byte (11.19).
+                    try
+                    {
+                        List<RewatchFileEntry> current;
+                        RewatchReturnPoint.ContentCheck check;
+                        RewatchRestorePlan plan = RewatchReturnPoint.PlanFull(saveDir, pointDir, marker, out current, out check);
+                        stillTheVisits = RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks);
+                        ParsekLog.Verbose(Tag, "recovery: compared folder=" + folder + " differing=" + (plan.Restore.Count + plan.Delete.Count)
+                            + " hashed=" + check.HashedFiles + " compared=" + check.ComparedFiles + " stillTheVisits=" + stillTheVisits);
+                    }
+                    catch (Exception ex)
+                    {
+                        // A damaged copy (missing or resized) cannot put the folder back: keep it.
+                        ParsekLog.Warn(Tag, "recovery: folder=" + folder + " compare failed " + ex.GetType().Name + ": " + ex.Message
+                            + "; the copy is kept and nothing is restored");
+                        continue;
+                    }
                 }
                 RewatchRecoveryAction action = RewatchRecovery.Decide(markerPresent && marker != null, phase,
                     marker != null ? marker.ProcessSessionId : null, thisProcessSessionId, sessionActiveInProcess,

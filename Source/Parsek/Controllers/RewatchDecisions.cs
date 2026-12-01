@@ -134,6 +134,19 @@ namespace Parsek
     /// The pure Mission Rewatch decisions (design 4, 5.1, 5.3, 5.4, 6.1). No Unity or KSP calls;
     /// <see cref="RewatchSession"/> and the seam feed them plain values.
     /// </summary>
+    /// <summary>What a tick does with a pressed start (5.2, 11.19).</summary>
+    internal enum RewatchPendingStartStep
+    {
+        /// <summary>The gate refuses (or a session runs): drop the press, show nothing.</summary>
+        Refuse,
+        /// <summary>The gate passes: put up the preparing message, start later.</summary>
+        ShowMessage,
+        /// <summary>The message is up but its frame may not have rendered yet.</summary>
+        Wait,
+        /// <summary>Run the start (the entry save, the copy, the rewind).</summary>
+        Start,
+    }
+
     internal static class RewatchDecisions
     {
         internal const string Tag = "Rewatch";
@@ -433,6 +446,19 @@ namespace Parsek
         /// again is ignored, any other reason leaves; in Entering (before the adoption) every
         /// request leaves (the leave itself defers until the flight's first save).
         /// </summary>
+        /// <summary>
+        /// Pure (5.2, 11.19): a pressed start's tick. The first tick reads the gate; a pass puts
+        /// up the preparing message, and the start runs once <paramref name="queueTicks"/> ticks
+        /// have passed since it (so the message's frame renders before the copy holds the game).
+        /// </summary>
+        internal static RewatchPendingStartStep DecidePendingStart(bool messageShown, int ticksSinceShown,
+            int queueTicks, bool idle, bool gateAllowed)
+        {
+            if (!messageShown)
+                return idle && gateAllowed ? RewatchPendingStartStep.ShowMessage : RewatchPendingStartStep.Refuse;
+            return ticksSinceShown >= queueTicks ? RewatchPendingStartStep.Start : RewatchPendingStartStep.Wait;
+        }
+
         internal static RewatchEndRequestStep DecideEndRequest(RewatchState state, RewatchLeaveReason reason)
         {
             if (!IsInVisitFlight(state))
@@ -595,6 +621,9 @@ namespace Parsek
                 return new[] { oneLine };
             return new[] { head, tail };
         }
+
+        /// <summary>The message on screen from the Rewatch press until the copy is made and the rewind loads (5.2).</summary>
+        internal const string PreparingText = "Preparing the rewatch...";
 
         /// <summary>The message on screen while the save is put back (every leave, any reason).</summary>
         internal const string RestoringText = "Restoring your save...";
