@@ -239,6 +239,23 @@ namespace Parsek
                     OrbitReseed.FromWorldPosAndRecordedVelocity(orbit, body, worldPos, velocity, ut);
                     orbitWasReseeded = true;
                 }
+                bool orbitalSpawn = sit == "ORBITING";
+                if (orbitalSpawn && body != null)
+                {
+                    string stockSit = VesselSnapshotOps.ClassifyStockOrbitalSituation(
+                        sit, orbit.eccentricity, orbit.PeA, orbit.ApR,
+                        body.sphereOfInfluence, body.atmosphere, body.atmosphereDepth);
+                    if (stockSit != sit)
+                    {
+                        VesselSnapshotOps.ApplySituationToNode(spawnNode, stockSit);
+                        ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                            "SpawnAtPosition: sit {0} -> {1} as stock classifies the orbit " +
+                            "(PeA={2:F0} atmosphereDepth={3:F0} ecc={4:F5})",
+                            sit, stockSit, orbit.PeA, body.atmosphere ? body.atmosphereDepth : 0.0,
+                            orbit.eccentricity));
+                        sit = stockSit;
+                    }
+                }
                 spawnNode.RemoveNode("ORBIT");
                 ConfigNode orbitNode = new ConfigNode("ORBIT");
                 // Deterministic landed reseed (#620 flake): a landed endpoint with an
@@ -277,7 +294,7 @@ namespace Parsek
                 if (!substitutedSurfaceOrbit)
                     LiveVesselSnapshot.SaveOrbitToNode(orbit, orbitNode, body);
                 spawnNode.AddNode(orbitNode);
-                if (sit == "ORBITING")
+                if (orbitalSpawn)
                     VesselSnapshotOps.NormalizeOrbitalSpawnMetadata(spawnNode, ut);
 
                 // Crew handling

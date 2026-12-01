@@ -365,5 +365,27 @@ namespace Parsek.Tests
             Assert.False(ParsekPlaybackPolicy.TrySettleGoneSpawnedDebris(null, out prior));
             Assert.Equal(0u, prior);
         }
+
+        [Theory]
+        // Save 5's stage: 55 x 363 km Kerbin orbit, periapsis inside the 70 km atmosphere.
+        [InlineData("ORBITING", 0.19027, 54800.9, 1.0627e6, 8.4e7, true, 70000.0, "SUB_ORBITAL")]
+        // Periapsis above the atmosphere: stays ORBITING.
+        [InlineData("ORBITING", 0.01, 80000.0, 7.0e5, 8.4e7, true, 70000.0, "ORBITING")]
+        // Airless body: the floor is the surface.
+        [InlineData("ORBITING", 0.1, 5000.0, 3.0e5, 2.4e6, false, 0.0, "ORBITING")]
+        [InlineData("ORBITING", 0.1, -100.0, 3.0e5, 2.4e6, false, 0.0, "SUB_ORBITAL")]
+        // Open or SOI-leaving conics are not demoted.
+        [InlineData("ORBITING", 1.2, 50000.0, double.NaN, 8.4e7, true, 70000.0, "ORBITING")]
+        [InlineData("ORBITING", 0.9, 50000.0, 9.0e7, 8.4e7, true, 70000.0, "ORBITING")]
+        // Only ORBITING is ever changed.
+        [InlineData("LANDED", 0.9, 50000.0, 7.0e5, 8.4e7, true, 70000.0, "LANDED")]
+        [InlineData("FLYING", 0.1, 50000.0, 7.0e5, 8.4e7, true, 70000.0, "FLYING")]
+        public void SpawnSituation_FollowsStocksOrbitRule(
+            string sit, double ecc, double peA, double apR, double soi,
+            bool atmosphere, double atmosphereDepth, string expected)
+        {
+            Assert.Equal(expected, VesselSnapshotOps.ClassifyStockOrbitalSituation(
+                sit, ecc, peA, apR, soi, atmosphere, atmosphereDepth));
+        }
     }
 }
