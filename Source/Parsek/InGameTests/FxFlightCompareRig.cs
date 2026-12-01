@@ -822,11 +822,11 @@ namespace Parsek.InGameTests
             string control = mark == Plan.ControlAeroColdMark ? Plan.ControlAeroCold : mark == Plan.ControlAeroHotMark ? Plan.ControlAeroHot : null;
             if (control == null) return;
             bool cold = control == Plan.ControlAeroCold;
-            string verdict = cold ? Plan.AeroColdVerdict(near, noise2) : Plan.AeroHotVerdict(aero, noiseMax);
-            int controlAero = cold ? near : aero, controlNoise = cold ? noise2 : noiseMax;
+            string verdict = cold ? Plan.AeroColdVerdict(near, noise2) : Plan.AeroHotVerdict(near, noise2);
+            int controlAero = near, controlNoise = noise2;
             controlRecords.Add(new Plan.ControlRecord { Name = control, Mark = mark, Verdict = verdict, Aero = controlAero, Noise = controlNoise });
             ParsekLog.Info(Tag, $"control {control} mark={mark} verdict={verdict} aero={controlAero.ToString(Ic)} noiseMax={controlNoise.ToString(Ic)}" +
-                (cold ? " (A8-B against Ak-Ak+2)" : "") + " (report-only)");
+                " (A8-B against Ak-Ak+2) (report-only)");
         }
 
         /// <summary>The mark's flame over its eight plain frames (<see cref="Plan.FlameMean"/>), one
@@ -977,7 +977,11 @@ namespace Parsek.InGameTests
                     UnlockFrameStep("mark " + prevMark + " done");
                 }
                 prevMark = s.Mark;
-                yield return WaitForShot(s, body);
+                // Only a shot still ahead waits: a nested enumerator costs the frame it ends in
+                // even when it yields nothing, and inside a burst every shot is due at once, so
+                // an empty wait put each ghost shot one frame (0.02 s) behind the last (FXC-1
+                // 2026-12-01_2004: the burst still drifted to 0.12 s by A8 with one step a frame).
+                if (ShotStillAhead(s)) yield return WaitForShot(s, body);
                 LockFrameStep(s.Mark);
                 if (Planetarium.GetUniversalTime() > s.Ut + 0.1)
                 {
@@ -1020,11 +1024,13 @@ namespace Parsek.InGameTests
                 $"files={files.ToString(Ic)} ut={Planetarium.GetUniversalTime().ToString("0.0", Ic)}");
         }
 
+        private static bool ShotStillAhead(RealShot s) => Planetarium.GetUniversalTime() + 1.5 * Time.deltaTime < s.Ut;
+
         /// <summary>Waits until one frame before the shot's UT, keeping the ghost watched and
         /// the camera on its pose.</summary>
         private IEnumerator WaitForShot(RealShot s, CelestialBody body)
         {
-            while (Planetarium.GetUniversalTime() + 1.5 * Time.deltaTime < s.Ut)
+            while (ShotStillAhead(s))
             {
                 if (FindGhost(mainRecIds, rootPartPid, out int mi, out GhostPlaybackState _, out Transform mt))
                 {

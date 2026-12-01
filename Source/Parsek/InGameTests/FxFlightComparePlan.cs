@@ -602,9 +602,12 @@ namespace Parsek.InGameTests
             return n > 0 ? (lum / n, lit / n, n) : (0.0, 0.0, 0);
         }
 
-        /// <summary>ctl-aero-hot at the Mach 3.75 mark: the real aero layer is larger than the
-        /// largest difference between two plain frames (A1 against A2..A8), so the isolation
-        /// removed the streaks rather than reading their flicker (X0 U6).</summary>
+        /// <summary>ctl-aero-hot at the Mach 3.75 mark: the aero difference B makes is larger than
+        /// the difference two plain frames make, so the isolation removed the streaks rather than
+        /// reading their flicker (X0 U6). The rig passes B against A8 and the two-frame noise
+        /// (<see cref="TwoFrameNoise"/>), the same spacing; A1 against A2..A8 also read the
+        /// background's motion over up to seven frames (FXC-1 2026-12-01_2004: A1 - B 5534 against
+        /// 8095, A8 - B 7229 against 6945).</summary>
         internal static string AeroHotVerdict(int aeroAll, int noiseMaxAll)
             => aeroAll < 0 || noiseMaxAll < 0 ? "n/a" : aeroAll > noiseMaxAll ? "ok" : "bad";
 
