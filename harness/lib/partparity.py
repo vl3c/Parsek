@@ -785,6 +785,9 @@ DUST_ABOVE_REACH_GHOST_JUDGED = True
 BURST_LATE_CONTROL_S = 0.5
 BURST_SHIFT_CONTROL_M = 3.0
 BURST_POWER_CONTROL_INDEX_STEP = 1
+# PartParityFxRules.BurstPeakPlateauFraction: the peak is the centre of the bins within this
+# fraction of the largest envelope; the peak colour is pooled over them.
+BURST_PEAK_PLATEAU_FRACTION = 0.10
 
 # The burst and dust sidecar blocks (PartParityJson), every key always written.
 BURST_KEYS: Tuple[str, ...] = (
@@ -7194,25 +7197,74 @@ def burst_measure_bin(pixels: bytes, width: int, x0: int, y0: int, tile: int, n:
 
 
 def burst_measure_side(bins: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
-    """PartParityBurstMetrics.MeasureSide: onset (first envelope), peak (largest envelope,
-    the earliest on a tie), last core bin and largest core."""
+    """PartParityBurstMetrics.MeasureSide: onset (first envelope), peak (the peak plateau's
+    envelope-weighted centre, ``burst_peak_plateau``), last core bin and largest core."""
     side: Dict[str, Any] = {"bins": list(bins), "onsetBin": None, "peakBin": None,
                             "lastCoreBin": None, "peakCorePx": 0}
-    peak_envelope = 0
     for b, m in enumerate(bins):
         if not isinstance(m, dict):
             continue
         env, core = m.get("envelopePx") or 0, m.get("corePx") or 0
         if env > 0 and side["onsetBin"] is None:
             side["onsetBin"] = b
-        if env > peak_envelope:
-            peak_envelope = env
-            side["peakBin"] = b
         if core > 0:
             side["lastCoreBin"] = b
         if core > side["peakCorePx"]:
             side["peakCorePx"] = core
+    side["peakBin"] = burst_plateau_centre(bins, burst_peak_plateau(bins))
     return side
+
+
+def burst_peak_plateau(bins: Sequence[Any]) -> List[int]:
+    """PartParityBurstMetrics.PeakPlateau: the bins whose envelope is at least
+    1 - BURST_PEAK_PLATEAU_FRACTION of the largest (empty with no envelope)."""
+    envs = [(m.get("envelopePx") or 0) if isinstance(m, dict) else None for m in bins]
+    largest = max([e for e in envs if e is not None], default=0)
+    if largest <= 0:
+        return []
+    floor = (1.0 - BURST_PEAK_PLATEAU_FRACTION) * largest
+    return [b for b, e in enumerate(envs) if e is not None and e >= floor]
+
+
+def burst_plateau_centre(bins: Sequence[Any], plateau: Sequence[int]) -> Optional[int]:
+    """PartParityBurstMetrics.PlateauCentre: the envelope-weighted centre bin, half up."""
+    if not plateau:
+        return None
+    num = den = 0.0
+    for b in plateau:
+        e = float(bins[b].get("envelopePx") or 0)
+        num += float(b) * e
+        den += e
+    return int(math.floor(num / den + 0.5)) if den > 0.0 else None
+
+
+def burst_pooled_plateau(bins: Sequence[Any], plateau: Sequence[int]) -> Optional[Dict[str, Any]]:
+    """PartParityBurstMetrics.PooledPlateau: the chromaticity and luminance as envelope-weighted
+    means over the plateau bins that carry them, the hue histograms summed."""
+    if not plateau:
+        return None
+    cw = c0 = c1 = lw = lum = 0.0
+    hist: Optional[List[float]] = None
+    for b in plateau:
+        m = bins[b]
+        e = float(m.get("envelopePx") or 0)
+        ch = m.get("chromaticity")
+        if ch is not None:
+            c0 += e * ch[0]
+            c1 += e * ch[1]
+            cw += e
+        lu = _num(m.get("luminance"))
+        if lu is not None:
+            lum += e * lu
+            lw += e
+        h = m.get("hueHistogram")
+        if h is not None:
+            if hist is None:
+                hist = [0.0] * len(h)
+            for i in range(min(len(h), len(hist))):
+                hist[i] += h[i]
+    return {"chromaticity": [c0 / cw, c1 / cw] if cw > 0.0 else None,
+            "luminance": lum / lw if lw > 0.0 else None, "hueHistogram": hist}
 
 
 def burst_presence_reason(layer: str, real: Dict[str, Any], ghost: Dict[str, Any]) -> Optional[str]:
@@ -7307,9 +7359,10 @@ def burst_compare(real: Dict[str, Any], ghost: Dict[str, Any], source: Any,
     if rf is not None and gf is not None:
         r, g = real["bins"][rf], ghost["bins"][gf]
         c["centroidOffset"] = burst_centroid_offset(r.get("coreCentroid"), g.get("coreCentroid"), source)
-    # Colour and brightness at each side's own peak bin, the means over onset-paired bins.
+    # Colour and brightness over each side's own peak plateau, the means over onset-paired bins.
     if real["peakBin"] is not None and ghost["peakBin"] is not None:
-        r, g = real["bins"][real["peakBin"]], ghost["bins"][ghost["peakBin"]]
+        r = burst_pooled_plateau(real["bins"], burst_peak_plateau(real["bins"]))
+        g = burst_pooled_plateau(ghost["bins"], burst_peak_plateau(ghost["bins"]))
         if isinstance(r, dict) and isinstance(g, dict):
             c["chromaDistance"] = _burst_chroma(r.get("chromaticity"), g.get("chromaticity"))
             c["hueL1"] = _burst_hue_l1(r.get("hueHistogram"), g.get("hueHistogram"))

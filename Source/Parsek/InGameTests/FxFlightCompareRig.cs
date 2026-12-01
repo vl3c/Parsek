@@ -77,6 +77,8 @@ namespace Parsek.InGameTests
         private bool isolationActive;
         private int detailLevelBefore;
         private bool lightOff;
+        private bool frameStepLocked;
+        private float frameStepSaved;
         private readonly Dictionary<Part, float> blackbodySaved = new Dictionary<Part, float>();
 
         internal static void OnMark(string label)
@@ -125,6 +127,7 @@ namespace Parsek.InGameTests
 
         private void OnDestroy()
         {
+            UnlockFrameStep("rig destroyed");
             SetRealIsolation(Plan.RealIsolation.None, "rig destroyed");
             RestoreAeroQuality("rig destroyed");
             RestoreCameraFx();
@@ -220,8 +223,38 @@ namespace Parsek.InGameTests
         private void AbortLeg(string why)
         {
             ParsekLog.Warn(Tag, why);
+            UnlockFrameStep("leg aborted");
             RestoreAeroQuality("leg aborted");
             GameEvents.onShowUI.Fire();
+        }
+
+        /// <summary>
+        /// One physics step per rendered frame while the ghost leg shoots a mark: Unity's
+        /// <c>Time.maximumDeltaTime</c> set to the fixed step. The real leg takes its burst on
+        /// consecutive frames one step apart; the ghost leg's frames take longer (its isolation
+        /// and capture work), so a frame ran two steps and the burst drifted 0.02 s a shot, past
+        /// the 0.1 s late line by A8 (FXC-1's first flight: 10 ghost shots LATE, every one 0.12 s,
+        /// and every mark's ghost layers read -1). Capped, the game clock waits for the frame.
+        /// Re-asserted every shot (a settings apply resets it); restored when the mark is done.
+        /// </summary>
+        private void LockFrameStep(string mark)
+        {
+            if (!frameStepLocked)
+            {
+                frameStepSaved = Time.maximumDeltaTime;
+                frameStepLocked = true;
+                ParsekLog.Info(Tag, $"ghost frame step locked (mark {mark}): maximumDeltaTime {frameStepSaved.ToString("0.000", Ic)} -> " +
+                    $"{Time.fixedDeltaTime.ToString("0.000", Ic)}");
+            }
+            if (Time.maximumDeltaTime != Time.fixedDeltaTime) Time.maximumDeltaTime = Time.fixedDeltaTime;
+        }
+
+        private void UnlockFrameStep(string why)
+        {
+            if (!frameStepLocked) return;
+            Time.maximumDeltaTime = frameStepSaved;
+            frameStepLocked = false;
+            ParsekLog.Info(Tag, $"ghost frame step restored ({why}): maximumDeltaTime={frameStepSaved.ToString("0.000", Ic)}");
         }
 
         private void RestoreAeroQuality(string why)
@@ -767,7 +800,9 @@ namespace Parsek.InGameTests
             frames.TryGetValue("D", out Color32[] d);
             RealShot a1Shot = realShots.Find(x => x.Mark == mark && x.Shot.Kind == "A1");
             Plan.PxRect probe = a1Shot != null ? Plan.Dilate(a1Shot.Probe, Plan.MaskDilatePx, w, h) : new Plan.PxRect(0, 0, 0, 0);
+            frames.TryGetValue("A" + Plan.ConsecutiveFrames.ToString(Ic), out Color32[] a8);
             int aero = Plan.DiffAll(a1, b), glow = Plan.DiffAll(b, c), restore = Plan.DiffAll(a1, d);
+            int near = Plan.DiffAll(a8, b), noise2 = Plan.TwoFrameNoise(frames);
             int noiseMax = -1;
             var noise = new StringBuilder();
             for (int i = 2; i <= Plan.ConsecutiveFrames; i++)
@@ -779,14 +814,29 @@ namespace Parsek.InGameTests
             }
             ParsekLog.Info(Tag, $"mark {mark} real layers: aero(A1-B) all={aero.ToString(Ic)} probe={Plan.DiffIn(a1, b, w, probe).ToString(Ic)} | " +
                 $"glow(B-C) all={glow.ToString(Ic)} probe={Plan.DiffIn(b, c, w, probe).ToString(Ic)} | restore(A1-D) all={restore.ToString(Ic)} | " +
-                $"noise(A1-A2..A8) all=[{noise}] max={noiseMax.ToString(Ic)} | probeRect={(a1Shot != null ? a1Shot.Probe.Format() : "none")}");
+                $"noise(A1-A2..A8) all=[{noise}] max={noiseMax.ToString(Ic)} | near(A8-B) all={near.ToString(Ic)} " +
+                $"noise2(Ak-Ak+2) max={noise2.ToString(Ic)} | probeRect={(a1Shot != null ? a1Shot.Probe.Format() : "none")}");
+            LogFlameMean(Plan.SideReal, mark, frames, w, h, a1Shot != null ? a1Shot.Probe : new Plan.PxRect(0, 0, 0, 0));
             if (a1 != null && b != null) Png(Plan.LayerFileName(Plan.SideReal, mark, "aero"), Plan.DiffImage(a1, b), w, h);
             if (b != null && c != null) Png(Plan.LayerFileName(Plan.SideReal, mark, "glow"), Plan.DiffImage(b, c), w, h);
             string control = mark == Plan.ControlAeroColdMark ? Plan.ControlAeroCold : mark == Plan.ControlAeroHotMark ? Plan.ControlAeroHot : null;
             if (control == null) return;
-            string verdict = control == Plan.ControlAeroCold ? Plan.AeroColdVerdict(aero) : Plan.AeroHotVerdict(aero, noiseMax);
-            controlRecords.Add(new Plan.ControlRecord { Name = control, Mark = mark, Verdict = verdict, Aero = aero, Noise = noiseMax });
-            ParsekLog.Info(Tag, $"control {control} mark={mark} verdict={verdict} aero={aero.ToString(Ic)} noiseMax={noiseMax.ToString(Ic)} (report-only)");
+            bool cold = control == Plan.ControlAeroCold;
+            string verdict = cold ? Plan.AeroColdVerdict(near, noise2) : Plan.AeroHotVerdict(aero, noiseMax);
+            int controlAero = cold ? near : aero, controlNoise = cold ? noise2 : noiseMax;
+            controlRecords.Add(new Plan.ControlRecord { Name = control, Mark = mark, Verdict = verdict, Aero = controlAero, Noise = controlNoise });
+            ParsekLog.Info(Tag, $"control {control} mark={mark} verdict={verdict} aero={controlAero.ToString(Ic)} noiseMax={controlNoise.ToString(Ic)}" +
+                (cold ? " (A8-B against Ak-Ak+2)" : "") + " (report-only)");
+        }
+
+        /// <summary>The mark's flame over its eight plain frames (<see cref="Plan.FlameMean"/>), one
+        /// line per side; the sheet's A1 alone is one frame of a flicker.</summary>
+        private static void LogFlameMean(string side, string mark, Dictionary<string, Color32[]> frames, int w, int h, Plan.PxRect probe)
+        {
+            Plan.PxRect rect = Plan.Dilate(probe, Plan.FlameRectPadPx, w, h);
+            var m = Plan.FlameMean(frames, w, rect);
+            ParsekLog.Info(Tag, $"mark {mark} {side} flame mean(A1..A{Plan.ConsecutiveFrames.ToString(Ic)}) frames={m.Frames.ToString(Ic)} " +
+                $"luminance={m.Luminance.ToString("0", Ic)} lit={m.Lit.ToString("0", Ic)} rect={rect.Format()}");
         }
 
         private void WriteFrames(string side, string mark, Dictionary<string, Color32[]> frames, int w, int h)
@@ -921,9 +971,14 @@ namespace Parsek.InGameTests
             int w = 0, h = 0;
             foreach (RealShot s in ordered)
             {
-                if (prevMark != null && s.Mark != prevMark) FlushGhostMark(prevMark, markFrames, w, h);
+                if (prevMark != null && s.Mark != prevMark)
+                {
+                    FlushGhostMark(prevMark, markFrames, w, h);
+                    UnlockFrameStep("mark " + prevMark + " done");
+                }
                 prevMark = s.Mark;
                 yield return WaitForShot(s, body);
+                LockFrameStep(s.Mark);
                 if (Planetarium.GetUniversalTime() > s.Ut + 0.1)
                 {
                     late++;
@@ -954,6 +1009,7 @@ namespace Parsek.InGameTests
                 RecordGhostShot(s, idx, st, frame, armed, px, w, h);
             }
             if (prevMark != null) FlushGhostMark(prevMark, markFrames, w, h);
+            UnlockFrameStep("ghost leg done");
             poseFrame = null; pose = null;
             if (FlightCamera.fetch != null) FlightCamera.fetch.ActivateUpdate();
             RestoreCameraFx();
@@ -1029,7 +1085,11 @@ namespace Parsek.InGameTests
                 frames.TryGetValue("A1", out Color32[] a1);
                 frames.TryGetValue("B", out Color32[] b);
                 frames.TryGetValue("C", out Color32[] c);
-                ParsekLog.Info(Tag, $"mark {mark} ghost layers: aero(A1-B) all={Plan.DiffAll(a1, b).ToString(Ic)} | glow(B-C) all={Plan.DiffAll(b, c).ToString(Ic)}");
+                frames.TryGetValue("A" + Plan.ConsecutiveFrames.ToString(Ic), out Color32[] a8);
+                ParsekLog.Info(Tag, $"mark {mark} ghost layers: aero(A1-B) all={Plan.DiffAll(a1, b).ToString(Ic)} | glow(B-C) all={Plan.DiffAll(b, c).ToString(Ic)} | " +
+                    $"near(A8-B) all={Plan.DiffAll(a8, b).ToString(Ic)} noise2(Ak-Ak+2) max={Plan.TwoFrameNoise(frames).ToString(Ic)}");
+                RealShot a1Shot = realShots.Find(x => x.Mark == mark && x.Shot.Kind == "A1");
+                LogFlameMean(Plan.SideGhost, mark, frames, w, h, a1Shot != null ? a1Shot.Probe : new Plan.PxRect(0, 0, 0, 0));
                 if (a1 != null && b != null) Png(Plan.LayerFileName(Plan.SideGhost, mark, "aero"), Plan.DiffImage(a1, b), w, h);
                 if (b != null && c != null) Png(Plan.LayerFileName(Plan.SideGhost, mark, "glow"), Plan.DiffImage(b, c), w, h);
             }

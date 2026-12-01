@@ -3976,12 +3976,12 @@ measures are radial around the source point, projected into the view.
 | --- | --- | --- | --- |
 | presence | any bin with core px on one side (`PresenceMinPx`) and none in the same bin on the other: `burst-missing` / `burst-extra` | either | - |
 | onset | first bin with envelope px, ghost minus real | over 1 bin | - |
-| peak time | bin of the largest envelope, ghost minus real | over 2 bins | 1 bin |
+| peak time | the peak plateau's envelope-weighted centre bin (the bins within 10 % of the largest envelope; since 2026-12-01, before: the largest bin), ghost minus real | over 2 bins | 1 bin |
 | duration | last bin with core px, ghost minus real, over the real duration | over 40 % | 20 % |
 | peak area | largest core area, ghost over real | outside [0.6, 1.6] | outside [0.8, 1.25] |
 | radius | 95th percentile envelope distance from the source point at the real peak bin, ghost over real; 0 where a ghost that draws in the window draws no envelope in that bin (since flight `_1922`) | outside [0.7, 1.4] | outside [0.85, 1.18] |
 | centroid offset | core centroid from the source point at each side's own first core bin (since flight `_1839`, G.7 "Burst and dust controls"), ghost minus real, over the source part's box diameter | over 0.5 (0.3 until flight `_2044`, G.7 "Burst and dust controls") | 0.15 |
-| colour | E.4's chromaticity and hue L1 over unsaturated core px, at each side's own peak bin and averaged over the bins paired by the onset delta (since flight `_1839`) | E.4's lines | E.4's |
+| colour | E.4's chromaticity and hue L1 over unsaturated core px, pooled over each side's own peak plateau (since 2026-12-01; at each side's own peak bin since flight `_1839`) and averaged over the bins paired by the onset delta | E.4's lines | E.4's |
 | brightness | E.4's ratio | - | outside [0.5, 2.0] |
 | smoke | the smoke layer's presence and peak area, as above with `SmokeMinPx` | either / area as peak area | - |
 | schedule | per side the list of blasts; count, prefab index and power must match, positions within 1 m (rig) | count or index differs | power differs inside one index |
@@ -4277,8 +4277,10 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   nearest-rank 95th percentile (`PartParityMetrics.NearestRankPercentile`) of the envelope pixels'
   distances from the side's OWN projected source point (`burst.views[].source.realPx` /
   `ghostPx`; each side is photographed from its own pose).
-- One side over the bins (`MeasureSide`): `onsetBin` (first envelope), `peakBin` (largest
-  envelope, earliest on a tie), `lastCoreBin`, `peakCorePx` (largest core).
+- One side over the bins (`MeasureSide`): `onsetBin` (first envelope), `peakBin` (the peak
+  plateau's envelope-weighted centre, rounded half up: `PeakPlateau`, the bins whose envelope is
+  at least 0.9 of the largest, `BurstPeakPlateauFraction`; before 2026-12-01 the largest bin,
+  earliest on a tie), `lastCoreBin`, `peakCorePx` (largest core).
 - Compare (`Compare`, ghost minus real): `onsetDeltaBins`, `peakTimeDeltaBins`;
   `durationDelta` = last core bins' delta over the real duration, which runs from the trigger to
   the end of its last core bin (`lastCoreBin + 1` bins: G.3 does not say where the duration
@@ -4287,7 +4289,10 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   `hueL1`, `brightnessRatio`; and `chromaDistanceMean` / `hueL1Mean` over every bin where both
   are defined (G.3's "averaged over the bins"). Changed after flight `_1839` (G.7, "Burst and
   dust controls"): `centroidOffset` at each side's own first core bin, the colour and brightness
-  at each side's own peak bin, the means over the bins paired by the onset delta.
+  at each side's own peak bin, the means over the bins paired by the onset delta. Changed
+  2026-12-01: the peak colour and brightness are pooled over each side's peak plateau
+  (`PooledPlateau`: chromaticity and luminance as envelope-weighted means, the hue histograms
+  summed).
 - Presence is read over the WINDOW, not bin by bin (a G.3 wording changed): one side's largest
   core at `PresenceMinPx` (`SmokeMinPx` on the smoke layer) and the other side drawing no core
   in any bin is `burst-missing` / `burst-extra` (`smoke-missing` / `smoke-extra`). The per-bin
@@ -5642,8 +5647,20 @@ the shifted ghosts read 0.76 and 1.0 with every disc, tile and other measure unc
 shift of the same discs crosses the radius fail line first: 1.48 at 6 px in Python). The burst
 fixture was rebuilt (`WriteBurstFixture`; atlas unchanged, `source.diameterPx` 8 -> 4, the
 shifted top-view offset 0.366 -> 0.733).
-Open: `custom-l20`'s far flame view read `peak-time=+2bins` (a fail) on `_2044`, possibly a bin
-edge on the biggest custom blast; not yet read.
+`custom-l20`'s far flame view on `_2044` (read 2026-12-01, todo BURST-PEAK-PLATEAU): the case
+failed on `colour=peak` (chroma 0.107, hue L1 0.316), with `peak-time=+2bins` (a warn) and
+`brightness=0.474` beside it. The fire matches bin for bin (chromaticity, luminance and hue at
+the same bin index within a few hundredths); the envelope holds near its top for three bins, the
+real's largest at bin 3 (2073 px, bin 4 2049) and the ghost's at bin 5 (2193 px, bin 4 2168,
+bin 3 2065), so "the largest bin" picked bins two apart and the peak colour compared a fire two
+bins older. The peak is now the plateau's centre and the peak colour is pooled over it (the
+`MeasureSide` and `Compare` entries above). Re-judged over the sidecars of all six P9 burst
+flights (`_1119` to `_2044`, Python twin, the recorded bins): every burst control reads `ok`
+(`ctl-burst-late` still fails onset), `custom-l20` passes colour on all three of `_1839`,
+`_1922` and `_2044` (it failed colour at peak on `_1839` and `_2044`), and over all cases colour
+fails 44 -> 42, colour warns 61 -> 51, peak-time fails 12 -> 11 and warns 135 -> 117; no part
+case gained a fail (`ctl-burst-late` gained a peak-time fail on `_1922`, as a burst 0.5 s late
+should).
 
 X8 as built (2026-11-28, branch `p9-fxc1`; C# compiled and unit-tested, never run in KSP; lane
 FXC-1 only, FXC-2 and its mission shell not started). The rig is
@@ -5733,14 +5750,31 @@ the pictures match at m6, m375, m3 and the splash (sheet on `p9-y-flights` a4028
 `docs/dev/research/p9-y-flights/fxc1/`). Against the checklist above: item 1 holds (8 of 8 marks,
 the splash near the predicted UT); item 2 half: `ctl-aero-hot` read `ok` (the `detailLevel` switch
 holds at Mach 3.75), `ctl-aero-cold` read `bad`; item 3 not yet: 10 ghost shots late. Two open
-readings (todo FXC1-FIRST-FLIGHT-READINGS, not fixed):
+readings (todo FXC1-FIRST-FLIGHT-READINGS, fixed 2026-12-01 on branch `fx-instrument-readings`):
 
 - The ghost layers read `all=-1` on most marks (measured only at m375 aero 9634, m2 81, m15 57 /
-  glow 1379): -1 is `DiffAll` on a missing frame, and a LATE ghost shot keeps none, which fits the
-  10 late shots; which shots were late, and why, is the first thing to read.
-- `ctl-aero-cold` at `above` read aero 5570 against noiseMax 4199: the plain frames themselves
-  differ there, so "exactly zero" is the wrong bound for this pose; the frames, then the control's
-  mask or threshold, need a look.
+  glow 1379): -1 is `DiffAll` on a missing frame, and a LATE ghost shot keeps none. Read: every
+  LATE shot was 0.12 s past its UT (above-B, m6-B, m375-C, m3-A8 / B, m25-A8 / B, m2-A8, m15-A8,
+  splash-S8), the end of a burst. The real leg took its burst one physics step per frame
+  (A1 ... A8 0.02 s apart at about 20 ms a frame); the ghost leg's frames took about 33 ms, so
+  Unity ran two fixed steps in many of them and the ghost's burst drifted 0.02 s a shot. Fix: the
+  ghost leg caps `Time.maximumDeltaTime` at the fixed step while it shoots a mark (one step per
+  frame, the game clock waits for the frame; `ghost frame step locked` / `restored` lines), so
+  each ghost shot lands on its real UT.
+- `ctl-aero-cold` at `above` read aero 5570 against noiseMax 4199: read from the kept frames, A8
+  against B differs by 0 px (B is two frames after A8), and plain frames two apart differ by up to
+  129 px; A1 - B is nine frames of the background's own motion. Fix: the cold control compares B
+  with A8 against the two-frame noise (`AeroColdVerdict(near, noise2)`, `TwoFrameNoise`), and
+  every mark's layer line also logs `near(A8-B)` and `noise2(Ak-Ak+2)` on both sides. The aero
+  layer (A1 - B) and `ctl-aero-hot` are unchanged.
+- The sheet's "ghost flame dimmer at Mach 3.75" (todo FXC1-MACH375-FLAME-DIMMER): one frame of a
+  flicker. Over the eight plain frames of each mark the flame regions agree (red summed in
+  thousands, real against ghost: m6 784 / 786, m375 628 / 627, m3 27 / 29; lit pixels 9328 /
+  11182, 8309 / 8330, 1314 / 1310; bright pixels at m375 1688 / 1678), while A1 alone read 1036
+  real against 544 ghost at m375, both sides swinging by a factor of two frame to frame; the
+  ghost's `intensity` 0.823 against stock's FxScalar 0.836. No playback change. Each mark now
+  logs `mark <m> <side> flame mean(A1..A8) luminance= lit=` (`FlameMean`, inside the probe rect
+  grown 160 px), so the next sheet can read the mean beside the A1 picture.
 
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 

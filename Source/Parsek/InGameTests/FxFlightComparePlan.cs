@@ -536,9 +536,71 @@ namespace Parsek.InGameTests
         internal const string ControlAeroColdMark = MarkAbove;
         internal const string ControlAeroHotMark = MarkM375;
 
-        /// <summary>ctl-aero-cold at the 75 km mark: the real aero layer (A1 - B) is zero.</summary>
-        internal static string AeroColdVerdict(int aeroAll)
-            => aeroAll < 0 ? "n/a" : aeroAll == 0 ? "ok" : "bad";
+        /// <summary>
+        /// ctl-aero-cold at the 75 km mark: the aero switch changes nothing where there is no
+        /// stock aero FX. The frame B is compared with the last plain frame before it, A8, two
+        /// frames earlier (B waits one extra frame for its isolation), and must differ by no more
+        /// than two plain frames two frames apart do (<see cref="TwoFrameNoise"/>): at 75 km the
+        /// background moves (the probe at 2.2 km/s), so A1 - B, nine frames apart, read 5570 px of
+        /// motion on FXC-1's first flight where A8 - B read 0 (todo FXC1-FIRST-FLIGHT-READINGS).
+        /// </summary>
+        internal static string AeroColdVerdict(int aeroNear, int twoFrameNoise)
+            => aeroNear < 0 || twoFrameNoise < 0 ? "n/a" : aeroNear <= twoFrameNoise ? "ok" : "bad";
+
+        /// <summary>The largest difference between two plain frames two frames apart (Ak against
+        /// A(k+2), k = 1..6): the motion noise at B's distance from A8; -1 when a frame is missing.</summary>
+        internal static int TwoFrameNoise(IDictionary<string, Color32[]> frames)
+        {
+            int noise = -1;
+            for (int k = 1; k + 2 <= ConsecutiveFrames; k++)
+            {
+                frames.TryGetValue("A" + k.ToString(Ic), out Color32[] a);
+                frames.TryGetValue("A" + (k + 2).ToString(Ic), out Color32[] b);
+                int d = DiffAll(a, b);
+                if (d < 0) return -1;
+                noise = Math.Max(noise, d);
+            }
+            return noise;
+        }
+
+        /// <summary>The flame measure of a mark is read inside the probe's rect grown by this
+        /// many pixels: the trail stands up to 160 px off the hull in the main pose.</summary>
+        internal const int FlameRectPadPx = 160;
+
+        /// <summary>
+        /// The flame of one mark, averaged over the eight plain frames: per frame the summed
+        /// luminance (0.2126 R + 0.7152 G + 0.0722 B) of the pixels inside <paramref name="rect"/>
+        /// whose largest channel reaches <see cref="DiffThreshold"/>, and their count. One frame
+        /// is not the flame: stock's and the ghost's both flicker by a factor of two frame to frame
+        /// (FXC-1's first flight, Mach 3.75: real A1 1036 against A2 574, ghost A1 544 against A2
+        /// 959, in thousands of red), so a sheet of A1 alone read the ghost dimmer where the eight
+        /// frames' means agree to 0.2 %. Returns (mean luminance, mean lit pixels, frames read);
+        /// frames read 0 when no frame is there.
+        /// </summary>
+        internal static (double Luminance, double Lit, int Frames) FlameMean(IDictionary<string, Color32[]> frames, int width, PxRect rect)
+        {
+            double lum = 0.0, lit = 0.0;
+            int n = 0;
+            for (int k = 1; k <= ConsecutiveFrames; k++)
+            {
+                if (!frames.TryGetValue("A" + k.ToString(Ic), out Color32[] px) || px == null || width <= 0) continue;
+                int height = px.Length / width;
+                double l = 0.0;
+                int c = 0;
+                for (int y = Math.Max(0, rect.Y); y < Math.Min(height, rect.Y + rect.H); y++)
+                    for (int x = Math.Max(0, rect.X); x < Math.Min(width, rect.X + rect.W); x++)
+                    {
+                        Color32 p = px[y * width + x];
+                        if (Math.Max(p.r, Math.Max(p.g, p.b)) < DiffThreshold) continue;
+                        l += 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b;
+                        c++;
+                    }
+                lum += l;
+                lit += c;
+                n++;
+            }
+            return n > 0 ? (lum / n, lit / n, n) : (0.0, 0.0, 0);
+        }
 
         /// <summary>ctl-aero-hot at the Mach 3.75 mark: the real aero layer is larger than the
         /// largest difference between two plain frames (A1 against A2..A8), so the isolation
