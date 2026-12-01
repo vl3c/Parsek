@@ -159,6 +159,8 @@ Watch lanes (`make_watch_lane.py`) gain a rewatch scene after step 3.
 
 Model, 10:23Z: "rewatch is a feature accessible from the KSC view (not from flight mode); we save the game time when the user pressed rewatch and we return to that time, back to KSC view, when the user exits rewatch; selecting rewatch on a mission should take the player in flight mode at the launch pad and it should work just like far-watch mode from the start (no user-selected anchor vessel, so we bypass near-watch mode); the user can only see switch the anchor to vessels from the current mission, they cannot watch any other vessels in this mode, they cannot switch to other vessels (not even from map view); around the rewatched mission vessels, we can render all other ghosts and real craft and spawn real craft just like regular Parsek does - but we just can't switch to them". Build bottom up, simplest working version first, more features after he tests.
 
+Countdown, 10:29Z: "start the rewatch on the pad, with the ghost visible on the pad, 10 seconds before launch - so its like a countdown".
+
 Answers, 10:3xZ: return by putting back the saved copy (not by fast-forwarding the rewatch world); a mission with no launch save is greyed; keep the automatic leave 10 s after the mission's last recording ends.
 
 Earlier answers that still hold (01:40Z): launch start only (no Profile-row start); Quit puts the save back and closes. Superseded by the model: rewatch from flight (now not offered at all), the docking-partner question (real ships of that moment are there now).
