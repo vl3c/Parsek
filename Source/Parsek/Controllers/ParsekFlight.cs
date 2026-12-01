@@ -1558,10 +1558,19 @@ namespace Parsek
                 mapMarkers.DrawMapMarkers(parsekWindowUnderPress);
             }
 
-            if (watchMode.IsWatchingGhost)
+            // A Parsek dialog is uGUI and every Parsek window is IMGUI, which always paints
+            // over it: the windows and the Watching box step aside while one stands
+            // (ParsekDialogGate). Markers and ghost labels stay, as world-anchored marks.
+            bool parsekDialogOpen = ParsekDialogGate.IsParsekDialogOpen();
+
+            if (watchMode.IsWatchingGhost && !parsekDialogOpen)
             {
                 using (ParsekUiScale.BeginHost("WatchOverlay"))
                     watchMode.DrawWatchModeOverlay();
+            }
+            else if (parsekDialogOpen)
+            {
+                watchMode.ReleaseWatchOverlayInput("parsek-dialog");
             }
             else
             {
@@ -1571,7 +1580,7 @@ namespace Parsek
             // Phase 6d: Ghost labels on chain ghost GOs (no-op when ghost GOs are null)
             SpawnHost.DrawGhostLabels();
 
-            if (showUI)
+            if (showUI && !parsekDialogOpen)
             {
                 using (ParsekUiScale.BeginHost("Flight"))
                     DrawFlightWindows();

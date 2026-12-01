@@ -1442,6 +1442,12 @@ test runner's `Parsek Test Isolation` dialog (`ParsekTestRestoreDegraded`, one `
 (`RewindInvoker.AdvisoryDialogWidth`); the no-width constructor inherits KSP's 300 px default;
 the three cursor-anchored ghost menus size themselves.
 
+Draw order (2026-12-01, todo PARSEK-DIALOG-BEHIND-WINDOWS): IMGUI always paints over uGUI, so
+a Parsek window overlapping one of these dialogs used to hide it. While a Parsek-named dialog
+stands, the Parsek windows and the Watching box are not drawn (`Controllers/ParsekDialogGate.cs`,
+read by `ParsekFlight.OnGUI` and `ParsekKSC.OnGUI`); they stay open and return when it closes.
+The three cursor ghost menus are exempt and leave the windows drawn.
+
 | dialog title | popup name | spawn site | trigger | buttons |
 |---|---|---|---|---|
 | `Confirm: Merge to Timeline` / `Confirm: Commit to Timeline` (post-transition) | `MergeDialog.DialogName` | `MergeDialog` (post-transition show) | a pending tree surviving into FLIGHT (`ParsekFlight` finalization; the deferred non-FLIGHT coroutine was retired 2026-11-06, GUI-D5) | 2 or 3: the merge label, `Merge & Seal` for a not-yet-sealable Re-Fly attempt, `Discard` |

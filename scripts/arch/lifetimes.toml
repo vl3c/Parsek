@@ -445,6 +445,11 @@ default = "scene"
 reason = "the once-per-frame key read and the latch keeping a used Esc release from stock; the latch clears the first frame the key is up again, in any scene"
 
 [[type]]
+name = "Parsek.ParsekDialogGate"
+default = "process"
+reason = "the once-per-frame answer keyed on Time.frameCount and the last dialog name logged; a new frame re-reads stock's live popup list, so no load or scene change needs to clear it"
+
+[[type]]
 name = "Parsek.ClickReservationGate"
 default = "process"
 reason = "probe cache keyed on Ledger.StateVersion and a UT window"
