@@ -1,0 +1,173 @@
+schema = 1
+id = "FW-31-far-watch-w-mission-copies"
+# =====================================================================================
+# FAR WATCH: W DURING A FAR WATCH MOVES TO A LOOPED MISSION'S NEWEST COPY: A COPY FAR FROM
+# THE WATCHED ONE (THE DRONE FOLLOWS IT) AND A COPY BESIDE THE SHIP (THE HAND-BACK).
+#
+# AUTHORED 2026-12-01 (branch `far-watch-w-overlap`, design `docs/dev/design-far-watch.md`
+# 13 #30 / 17.4, owner request 2026-12-01: "loop a mission; check the near case and the far
+# case (when the looped new ghost is far away from the old same-mission ghost)"). Never
+# flown: every token below is read from the code and the host's orbit, none from a flight.
+#
+# WHY A NEW SHAPE: a looped mission overlaps itself only when its launch cadence is shorter
+# than its span, and the periodicity solver (`MissionPeriodicity.ExtractConstraints` step 3)
+# locks a mission to its body's rotation whenever the included set has BOTH a surface or
+# atmospheric segment AND an on-rails orbit segment of that body. Every committed far-watch
+# host launches from the pad into orbit, so its cadence is a whole Kerbin day and no second
+# copy flies (13, "Loop lanes"). A mission flown entirely in orbit has no rotation constraint
+# (`Solve: ... method=unconstrained P=5`, as MC-5's Mun-orbit loop logs), so an explicit
+# period shorter than the span overlaps.
+#
+# HOST AND THE MISSION (built in the lane, FW-22's prefix): `eva2-lko-crewed`, the crewed
+# Kerbal X Probe (pid 2614652043, the active vessel) ORBITING Kerbin at SMA 699708.5 m,
+# period T = 1956.9 s (2 pi sqrt(a^3 / mu), mu 3.5316e12). Recorded from UT 424: an EVA
+# exit and board in the first seconds (two recordings: the ship and the EVA kerbal), then
+# on rails at 50x to UT 1224 (span about 800 s), committed. MissionConfig loop=true
+# intervalSeconds=490 unit=sec at UT 1401.5: unconstrained P=5 puts the phase anchor A on the
+# 5 s grid from the span start, A = ut0 + 980 (ut0 about 424.0-424.2, so 1401.5 - ut0 is
+# 977.3-977.5, rounded up to 980), and copy k launches at A + 490 k (490 s is a quarter
+# orbit rounded to the 5 s grid).
+#
+# GEOMETRY: no burn is recorded, so the ship keeps the recorded orbit, and an on-rails part
+# of copy k replays the inertial position the ship had a fixed time earlier, its lag
+# A + 490 k - ut0. Copy 0 trails the ship by 980 s (180.3 deg, about 1,399 km), copy 1 by
+# 1470 s (270.4 deg, about 990 km from the ship and 990 km from copy 0), copy 2 by 1960 s
+# (360.6 deg, under 10 km from the ship). The 1x part at the start (the EVA) is replayed
+# body-fixed, so Kerbin's rotation would move it; every watch and W below reads the copies
+# past their first 60 s, on rails.
+#
+# TIMELINE (A = `${mc.phaseAnchorUt}`):
+#   A+100    a direct far start on the mission (`tree=`): copy 0, about 1,399 km out.
+#   A+490    copy 1 launches.
+#   A+560    W: the mission step moves to the newest copy, copy 1, 990 km from copy 0 and
+#            from the ship: the drone moves there and follows it (the far case).
+#   A+980    copy 2 launches beside the ship.
+#   A+1050   W: the mission step moves to copy 2, under 10 km from the ship: the far watch's
+#            150 km rule hands back to the near watch on it (the near case).
+#
+# WHAT IT PROVES (13 #30 for a looped mission): the mission overlaps itself (`overlaps=yes`),
+# W in a far watch moves to the newest copy at any distance (`W in far watch: newer copy of
+# the mission ... moved=True` twice), the follow re-keys to the far copy without a
+# hand-back, and a copy beside the ship hands back (`ghost came near the ship`,
+# HandoverBack reason=GhostNearShip, the near watch resumed); ghostDevM under 10 km.
+#
+# GUESSED (the first flight confirms): the tree's member count after the EVA (the lowest
+# drawn member is the far start's target), the cycle numbers (not pinned), the copies'
+# distances (computed, not pinned past near / far).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-22's host and recording prefix; EVA-2's EvaExit / EvaBoard pair.
+#   2 no idle waits: explicit-UT WarpToUT legs at 50x (the watched ghost stays drawn at any
+#     rate, 13 #35; overlap copies are culled only above 50x).
+#   3 minimal dwells: 10 s at 1x before the start and after the hand-back.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: the period, the overlap and the two moves pinned.
+#   8 tier: operator until measured. Estimated wall about 6 min (2,600 s of game time,
+#     mostly at 50x).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch W on a looped MISSION that overlaps itself, built in the lane on eva2-lko-crewed (FW-22's prefix): Kerbal X recorded in orbit with an EVA (two recordings), looped every 490 s (a quarter orbit; an orbit-only mission is unconstrained, so it overlaps). During a far watch on copy 0 (half an orbit away) W moves to copy 1 990 km from it and the drone follows; W again moves to copy 2 beside the ship and the 150 km rule hands back to the near watch. Never flown."
+instanceProfile = "stock-minimal"
+tags = ["FW-31", "far-watch", "loop-playback", "watch-mode", "kerbin", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # The mission: Kerbal X in orbit, an EVA exit and board (two recordings), then on rails.
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "EvaExit",    args = { settleSeconds = "10" },                      expect = "OK", budget = 120 },
+  { cmd = "EvaBoard",                                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "1224", maxRate = "50" },               expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw31-mission-${ca.rec0tree}-count-${ca.count}-end" }, expect = "OK" },
+  # The loop: enabled at UT 1401.5, so the anchor lands 980 s past the span start.
+  { cmd = "WarpToUT",   args = { ut = "1390", maxRate = "50" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "1401.5", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "true", intervalSeconds = "490", unit = "sec" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw31-loop-anchor-${mc.phaseAnchorUt}-span-${mc.spanStartUt}-end" }, expect = "OK" },
+  # The far watch on copy 0, past its 1x start.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+90}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+100}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "start", tree = "${ca.rec0tree}", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  # The far case: copy 1 launched at A+490; at A+560 it is 990 km from copy 0 and the ship.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+550}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+560}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw31-far-w" },                    expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "cycle" },                             expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+575}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  # The near case: copy 2 launched at A+980 beside the ship.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+1040}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+1050}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw31-near-w" },                   expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "cycle" },                             expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+1065}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[MissionPeriodicity\\] Solve: dominant=\\? method=unconstrained P=5 ",
+  "missionconfig applied: mission='[^']*' tree=[0-9a-f]+ loop=True intervalSeconds=490 [^\\r\\n]*unitBuilt=True [^\\r\\n]*overlapCadenceSeconds=490 ",
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=[2-9] [^\\r\\n]*overlapCadence=490 overlaps=yes ",
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  # The far case: the newest copy far from the watched one; the drone follows it.
+  "(?s)MISSIONMARK label=fw31-far-w .*?\\[CameraFollow\\] W in far watch: newer copy of the mission from=#[0-9]+ cycle=[0-9]+ to=#[0-9]+ cycle=[0-9]+ moved=True.*?\\[FarWatch\\] follow re-keyed to (another loop copy|the watched recording) .*?MISSIONMARK label=fw31-near-w ",
+  # The near case: the newest copy beside the ship hands back to the near watch on it.
+  "(?s)MISSIONMARK label=fw31-near-w .*?\\[CameraFollow\\] W in far watch: newer copy of the mission from=#[0-9]+ cycle=[0-9]+ to=#[0-9]+ cycle=[0-9]+ moved=True.*?\\[FarWatch\\] ghost came near the ship distToShipKm=[0-9]{1,3}\\.[0-9] .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=GhostNearShip .*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=GhostNearShip .*?\\[FarWatch\\] near watch resumes after the hand-back id=",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+]
+forbidden = [
+  "WatchCycle: advancing",
+  "WatchCycle: no advance",
+  "W in far watch: newer copy of the mission .* moved=False",
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "follow watch lost its watch-mode target",
+  "FarWatch transition from=[A-Za-z]+ to=[A-Za-z]+ reason=WatchExit",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "maxGhostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
