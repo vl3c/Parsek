@@ -6230,7 +6230,16 @@ Per side the case reads a PROGRESS curve p(t) in [0, 1] over the time t since th
   A transform that moves less than all three on a side is left out. The side's p(t) is the
   travel-weighted mean, each transform weighted by its travel in its channel over that channel's
   still threshold. Each side is normalised by its OWN frame 0 and its own final pose, so an
-  end-pose difference (P6's finding) does not bend the curve.
+  end-pose difference (P6's finding) does not bend the curve. A spin the real frames cannot
+  follow is left out of BOTH sides (2026-12-01, `PartParityMotionRules.AliasedOnRealFrames`):
+  a transform whose scout turns more than 180 deg within the largest real frame interval and
+  whose real rotation travel is under 0.8 of the scout's (kept when nothing else on the part moves,
+  so the case still has something to time). The real frames read the shortest arc
+  between two poses, so such a spin is undersampled (the ReStock MiniDrill's bit: 534 deg read
+  against the scout's 1778, real frames 0.76 s apart) and its weight is a third of the scout's,
+  which weighed the two sides differently and read a 1.45 s lag no pose showed. The arrays of an
+  excluded transform stay in the sidecar; `staggerDev` and `travelRatio` (report-only) still
+  read it.
 - Picture progress (secondary, recomputable in Python from the atlas). Per view, a(t) = tolerant
   mismatch pixels (section 6) between frame t and frame 0 of the same row, b(t) = against the row's
   last frame, p = a / (a + b) (0 when both are 0).
@@ -6623,9 +6632,40 @@ What the instrument check reads, so M3 writes it so:
 A null in a progress array is read as the C# NaN it stands for: every comparison with it is false
 and arithmetic through it is not measured (`motion_snapped`, `motion_stepped`,
 `motion_shape_deviation` and `motion_interpolate` tolerate it like `motion_crossing`; the C#
-writes no NaN into the pose arrays today). Not yet motion-aware: the P5 regression gate, which
-reads a failing motion case as `unexplained-fail` when armed; the motion keys of the baseline
-arrive with arming.
+writes no NaN into the pose arrays today).
+
+The P5 regression gate is motion-aware (built 2026-12-01, `harness/lib/partparity.py`; the motion
+lanes stay report-only: arming one is the owner's call, with two matching reading runs and a
+baseline section per label written by `harness/tools/part_parity_baseline.py`):
+
+- A motion case is gated by its timing, never by its frames' pictures: `case_measures` is empty
+  for it (no picture band, no picture drift), and `unmeasured_reason` asks only for its `timing`
+  block (a judge error on a baselined case is unmeasured, as every other case's).
+- `motion_fail_reasons`: each timing measure over its H.3 fail line is a numeric reason in group
+  `motion:<measure>` (`lagS`, `durationRatio`, `curveShapeDev`, `angleMaxDevDeg`); the
+  `motion-not-modelled` and `motion-snap` flags are `motion:flag:<flag>`, an unmeasured lag or
+  duration `motion:unmeasured`, the judged last frame's picture failure (servos and control
+  surfaces) `motion:last-frame`; all case-level (view `*`).
+- Bands in fail lines, as the FX measures (`motion_severity`: 1.0 at the line; the lag against
+  the case's own line from this run's real duration, the servo angle against its own; the lag's
+  sign and the duration ratio's side of 1 are sides). The baseline entry's `motion` object keeps
+  `[lo, hi]` of the raw values for each measure some reading run read at 0.5 of its line or more.
+  A standing fail reds past max(1, hi + max(0.5, 0.5 x hi)) of its band's far end on its side
+  (`motion_drift_limit`); a measure with no band reds at the line itself; a fail inside the
+  limit is a near-line note. Passing and warn readings never red. Tolerances `motionAbs` /
+  `motionRel` are stored with the others.
+- The accepted list takes `motion:<measure>`, `motion:flag:motion-not-modelled`,
+  `motion:flag:motion-snap`, `motion:unmeasured`, `motion:last-frame` and `motion:*` (every motion
+  group, never a picture one), each with view `*`; a `noisy` entry waives the drift rule up to
+  1.75 times its limit, as an FX entry's.
+- Before arming: the one ruled difference the reading runs show is `landingleg1-2`'s duration
+  ratio (0.58 to 0.80; the real foot keeps turning to its droop after the clip, owner ruling
+  2026-11-22: suspension droop is not modelled). Its accepted entry goes in with the motion
+  baseline sections (`test_every_accepted_case_is_baselined_on_its_profile` refuses an entry
+  for a case no section holds). Replayed over the archived runs, a baseline from PP-15
+  `2026-11-30_2000` reds every case the 2026-11-30 fixes moved when judged against `_1516`
+  (84 drifts and 11 unaccepted fails, every one a known pre-fix difference) and PP-14 `_2032`
+  against `_2040` reads nothing but the leg's state-timeout (unmeasured).
 
 ### H.4 Lanes and wall time
 
