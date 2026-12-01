@@ -363,6 +363,75 @@ namespace Parsek.Tests
             Assert.Equal(0.0, side.Progress[0], 9);
         }
 
+        /// <summary>A track spinning about Z at <paramref name="degPerS"/> sampled at <paramref name="s"/>.</summary>
+        private static PartParityMotionTrack Spin(string path, IList<double> s, double degPerS, double maxDeg)
+        {
+            var t = new PartParityMotionTrack { Path = path };
+            foreach (double x in s) t.Poses.Add(RotZ(Math.Min(maxDeg, degPerS * x)));
+            return t;
+        }
+
+        private static List<double> Grid(double step, double end)
+        {
+            var s = new List<double>();
+            for (int k = 0; k * step <= end + 1e-9; k++) s.Add(k * step);
+            return s;
+        }
+
+        [Fact]
+        public void ASpinTheRealFramesCannotFollow_IsAliased_ASlowTurnIsNot()
+        {
+            // The ReStock MiniDrill (PP-15 2026-11-30_2000): real frames 0.76 s apart, the bit
+            // turning about 300 deg/s on the scout (1778 deg); the real frames read 534 deg.
+            List<double> realS = Grid(0.76, 6.08), scoutS = Grid(0.05, 6.08);
+            var bitReal = Spin("bit", realS, 300.0, 1778.0);
+            var bitScout = Spin("bit", scoutS, 300.0, 1778.0);
+            Assert.True(PartParityMotionRules.LargestTurnWithin(scoutS, bitScout, 0.76) > 180.0);
+            Assert.True(PartParityMotionRules.TransformProgress(bitReal).TravelRotationDeg
+                        < PartParityMotionRules.AliasTravelRatioMax * PartParityMotionRules.TransformProgress(bitScout).TravelRotationDeg);
+            Assert.True(PartParityMotionRules.AliasedOnRealFrames(realS, bitReal, scoutS, bitScout));
+            // Its arm: 90 deg over 1.5 s, the same frames.
+            var armReal = Spin("arm", realS, 60.0, 90.0);
+            var armScout = Spin("arm", scoutS, 60.0, 90.0);
+            Assert.False(PartParityMotionRules.AliasedOnRealFrames(realS, armReal, scoutS, armScout));
+            // A fast turn the real frames still keep most of (a panel, 199 deg in one interval,
+            // 0.92 of its travel): over the turn line but not the travel line.
+            List<double> panelReal = Grid(0.44, 2.2), panelScout = Grid(0.05, 2.2);
+            var pr = Spin("panel", panelReal, 450.0, 320.0);
+            var ps = Spin("panel", panelScout, 450.0, 320.0);
+            Assert.True(PartParityMotionRules.LargestTurnWithin(panelScout, ps, 0.44) > 180.0);
+            Assert.False(PartParityMotionRules.AliasedOnRealFrames(panelReal, pr, panelScout, ps));
+            // Unusable inputs are never aliased.
+            Assert.False(PartParityMotionRules.AliasedOnRealFrames(new[] { 0.0 }, bitReal, scoutS, bitScout));
+            Assert.False(PartParityMotionRules.AliasedOnRealFrames(realS, bitReal, scoutS, null));
+        }
+
+        [Fact]
+        public void AnAliasedSpin_IsLeftOutOfBothSides_SoItsArmTimesTheCase()
+        {
+            List<double> realS = Grid(0.76, 6.08), scoutS = Grid(0.05, 6.08);
+            var realTracks = new[] { Spin("arm", realS, 60.0, 90.0), Spin("bit", realS, 300.0, 1778.0) };
+            var scoutTracks = new[] { Spin("arm", scoutS, 60.0, 90.0), Spin("bit", scoutS, 300.0, 1778.0) };
+            var channels = new List<string>();
+            PartParityMotionSeries s = PartParityMotionMetrics.BuildSeries(realS, realTracks, scoutS, scoutTracks,
+                null, null, channels, out PartParityMotionSideProgress real, out PartParityMotionSideProgress scout);
+            Assert.False(real.Transforms[0].Excluded);
+            Assert.True(real.Transforms[1].Excluded);
+            Assert.True(scout.Transforms[1].Excluded);
+            // Both sides are the arm alone: the same curve, so the two agree at every real frame.
+            for (int k = 0; k < realS.Count; k++)
+                Assert.Equal(real.Progress[k], s.GhostSameProgress[k], 6);
+            Assert.Equal(Math.Min(1.0, 60.0 * 0.76 / 90.0), real.Progress[1], 9);
+            // The spin's own arrays stay in the series (the sidecar keeps them).
+            Assert.Equal(2, s.Transforms.Count);
+            Assert.Equal("rotation", channels[1]);
+            // A render's progress on the scout skips it too.
+            var pose = new List<PartParityMotionPose> { RotZ(45.0), RotZ(123.0) };
+            Assert.Equal(0.5, PartParityMotionMetrics.ProgressOnScout(scoutTracks, scout, pose, scoutS, 0.75), 6);
+            // With no aliased transform the list is null and SideProgress is unchanged.
+            Assert.Null(PartParityMotionMetrics.AliasedTransforms(realS, new[] { realTracks[0] }, scoutS, new[] { scoutTracks[0] }));
+        }
+
         [Fact]
         public void PictureProgress_IsAOverAPlusB()
         {

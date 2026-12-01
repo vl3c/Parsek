@@ -5748,6 +5748,26 @@ FX_BAND_DIGITS = 4
 # half as long is 2 fail lines off and unsettles itself; the worst capped reading of the clean
 # runs is 1.66, the Spark's).
 FX_FAR = 1.75
+# Motion (H.3): the judged timing measures of a motion case, banded like the FX measures in
+# fail lines (``motion_severity``): a standing fail of a baselined case reds past
+# max(1, hi + max(abs, rel * hi)) of its band's far end on its side, a noisy entry's at
+# MOTION_FAR times that; a measure every run kept under MOTION_BAND_MIN of its line is not
+# banded (it reds at the line). Passing and warn readings never red: the motion lanes'
+# frame timing moves a measure by a tenth of a line run to run (H.3).
+GROUP_MOTION_PREFIX = "motion:"
+MOTION_GATE_MEASURES: Tuple[str, ...] = ("lagS", "durationRatio", "curveShapeDev", "angleMaxDevDeg")
+GROUP_MOTION_UNMEASURED = GROUP_MOTION_PREFIX + "unmeasured"
+GROUP_MOTION_LAST_FRAME = GROUP_MOTION_PREFIX + "last-frame"
+GROUP_MOTION_FLAG_PREFIX = GROUP_MOTION_PREFIX + "flag:"
+GROUP_MOTION_ANY = GROUP_MOTION_PREFIX + "*"
+MOTION_ACCEPT_GROUPS: Tuple[str, ...] = tuple(GROUP_MOTION_PREFIX + m for m in MOTION_GATE_MEASURES) + (
+    GROUP_MOTION_UNMEASURED, GROUP_MOTION_LAST_FRAME, GROUP_MOTION_FLAG_PREFIX + "motion-not-modelled",
+    GROUP_MOTION_FLAG_PREFIX + "motion-snap", GROUP_MOTION_ANY)
+DRIFT_MOTION_ABS = 0.5
+DRIFT_MOTION_REL = 0.5
+MOTION_BAND_MIN = 0.5
+MOTION_BAND_DIGITS = 4
+MOTION_FAR = 1.75
 # A noisy entry waives the drift rule, not a picture that is gone: an IoU under this
 # fraction of its band's low end reds on a noisy case too (a blank ghost reads IoU 0).
 NOISY_IOU_FLOOR = 0.5
@@ -5794,8 +5814,11 @@ def case_measures(sidecar: Dict) -> Dict[str, Dict[str, float]]:
     stores and the gate compares): every BASELINE_MEASURES value that is a number. A
     stowed case keys its views bare; a state case keys its event route ``event:<view>``
     (the view block itself) and its start route ``start:<view>`` (each view's ``start``
-    block). The ``stowedRef`` block is not judged, so it is not baselined."""
+    block). The ``stowedRef`` block is not judged, so it is not baselined. A motion case has none: its pictures are
+    the motion frames', judged through its timing (``motion_case_measures``)."""
     out: Dict[str, Dict[str, float]] = {}
+    if is_motion_case(sidecar):
+        return out
     state_case = is_state_case(sidecar.get("state"))
     for v in sidecar.get("views") or []:
         if not isinstance(v, dict) or not isinstance(v.get("view"), str):
@@ -5919,6 +5942,11 @@ def baseline_case_entry(sidecars: Sequence[Dict]) -> Dict[str, Any]:
     if fx_bands:
         # Written only when a run read a measure near its line.
         entry["fx"] = fx_bands
+    motion_bands = motion_baseline_bands([s for s in sidecars if isinstance(s, dict)
+                                          and not is_setup_fault((s.get("setup") or {}).get("status"))])
+    if motion_bands:
+        # Written only when a run read a timing measure near its line.
+        entry["motion"] = motion_bands
     if any(isinstance(s, dict) and judge_case(s).verdict == VERDICT_REFERENCE for s in sidecars):
         # Waterfall reference case: never gated (E.6). Written only when true.
         entry["reference"] = True
@@ -5959,7 +5987,8 @@ def build_baseline_section(runs: Sequence[Tuple[str, Dict, Dict[str, Optional[Di
 def drift_tolerances() -> Dict[str, Any]:
     return {"shapeAbsPx": DRIFT_SHAPE_ABS_PX, "colorAbsPx": DRIFT_COLOR_ABS_PX,
             "blobRel": DRIFT_BLOB_REL, "iouAbs": DRIFT_IOU_ABS,
-            "fxAbs": DRIFT_FX_ABS, "fxRel": DRIFT_FX_REL}
+            "fxAbs": DRIFT_FX_ABS, "fxRel": DRIFT_FX_REL,
+            "motionAbs": DRIFT_MOTION_ABS, "motionRel": DRIFT_MOTION_REL}
 
 
 def validate_baseline(doc: Any, profile: Optional[str] = None) -> List[str]:
@@ -5994,6 +6023,15 @@ def validate_baseline(doc: Any, profile: Optional[str] = None) -> List[str]:
                             and all(_num(x) is not None for x in band) and band[0] <= band[1]):
                         errors.append("baseline %s/%s %s.%s is not a [lo, hi] band"
                                       % (label, cid, vk, m))
+            motion = entry.get("motion", {})
+            if not isinstance(motion, dict):
+                errors.append("baseline %s/%s motion is not an object" % (label, cid))
+                motion = {}
+            for k, band in motion.items():
+                if k not in MOTION_GATE_MEASURES or not (
+                        isinstance(band, list) and len(band) == 2
+                        and all(_num(x) is not None for x in band) and band[0] <= band[1]):
+                    errors.append("baseline %s/%s motion.%s is not a [lo, hi] band" % (label, cid, k))
             bands = entry.get("fx", {})
             if not isinstance(bands, dict) or not all(isinstance(r, dict) for r in bands.values()):
                 errors.append("baseline %s/%s fx is not an object of entries" % (label, cid))
@@ -6042,6 +6080,8 @@ class AcceptedEntry:
             return group in PICTURE_GROUPS
         if self.measure.endswith("*") and self.measure.startswith(GROUP_FLAG_PREFIX):
             return group.startswith(self.measure[:-1])
+        if self.measure == GROUP_MOTION_ANY:
+            return group.startswith(GROUP_MOTION_PREFIX)
         return self.measure == group
 
     def label(self) -> str:
@@ -6087,10 +6127,12 @@ def parse_accepted(doc: Any) -> Tuple[List[AcceptedEntry], List[str]]:
             if bare not in ACCEPT_VIEWS or route not in ("", ROUTE_EVENT, ROUTE_START):
                 errors.append("%s: view %r is not *, a view or <event|start>:<view>" % (where, view))
         fx_groups = [GROUP_FX_STRUCTURE] + [GROUP_FX_PREFIX + m for m in FX_MEASURES]
-        if measure not in ACCEPT_GROUPS and measure not in fx_groups and not (
-                measure.startswith(GROUP_FLAG_PREFIX) and len(measure) > len(GROUP_FLAG_PREFIX)):
-            errors.append("%s: measure %r is not one of %s, fx:<measure> or flag:<flag>"
+        if measure not in ACCEPT_GROUPS and measure not in fx_groups and measure not in MOTION_ACCEPT_GROUPS \
+                and not (measure.startswith(GROUP_FLAG_PREFIX) and len(measure) > len(GROUP_FLAG_PREFIX)):
+            errors.append("%s: measure %r is not one of %s, fx:<measure>, motion:<measure> or flag:<flag>"
                           % (where, measure, ", ".join(ACCEPT_GROUPS)))
+        elif measure in MOTION_ACCEPT_GROUPS and view != VIEW_ANY:
+            errors.append("%s: a motion measure is judged over the whole case: view must be *" % where)
         if _PLACEHOLDER_RE.match(row["reason"]):
             errors.append("%s: reason is a placeholder" % where)
         if not _TODO_ID_RE.match(row["todo"]) or _PLACEHOLDER_RE.match(row["todo"]):
@@ -6138,6 +6180,8 @@ class FailReason:
     view: Optional[str]
     numeric: bool
     fx: Optional[Tuple[str, FxFinding]] = None
+    # A numeric motion reason: its measure and value (``motion_drift_text``).
+    motion: Optional[Tuple[str, float]] = None
 
 
 def _split_route(reason: str) -> Tuple[Optional[str], str]:
@@ -6216,10 +6260,137 @@ def fail_reasons(verdict: CaseVerdict) -> List[FailReason]:
             out.append(FailReason(r, GROUP_FLAG_PREFIX + rest[len("flag:"):], None, False))
     out.extend(fx_fail_reasons(verdict))
     out.extend(p9_fail_reasons(verdict))
+    out.extend(motion_fail_reasons(verdict))
     if not out:
         out.append(FailReason("unexplained-fail:%s" % ",".join(verdict.reasons[:3]),
                               GROUP_ANY, None, False))
     return out
+
+
+def motion_severity(measure: str, value: Optional[float], measures: Dict[str, Any]) -> Optional[Tuple[str, float]]:
+    """A judged motion measure's (side, distance in fail lines): 1.0 at its H.3 fail line,
+    0 at the ideal. The lag is read against the case's own line (``lagLineS``, from this run's
+    real duration) and the servo angle against ``angleLineDeg``; the side is the lag's sign
+    and the duration ratio's side of 1 (``late`` / ``early``, ``slow`` / ``fast``), one side
+    for the others. None when the value or its line is not a number."""
+    if value is None or value != value or value in (float("inf"), float("-inf")):
+        return None
+    if measure == "lagS":
+        line = _num(measures.get("lagLineS"))
+        if line is None or not line > 0:
+            return None
+        return ("late" if value >= 0 else "early"), abs(value) / line
+    if measure == "durationRatio":
+        if value >= 1.0:
+            return "slow", (value - 1.0) / (MOTION_DURATION_RATIO_FAIL_MAX - 1.0)
+        return "fast", (1.0 - value) / (1.0 - MOTION_DURATION_RATIO_FAIL_MIN)
+    if measure == "curveShapeDev":
+        return "", value / MOTION_CURVE_SHAPE_FAIL
+    if measure == "angleMaxDevDeg":
+        line = _num(measures.get("angleLineDeg"))
+        if line is None or not line > 0:
+            return None
+        return "", value / line
+    return None
+
+
+def motion_fail_reasons(verdict: "CaseVerdict") -> List[FailReason]:
+    """The fail-level findings of a motion case for the gate (H.3): one per timing measure over
+    its fail line (group ``motion:<measure>``, numeric: the drift rule reads its band), the
+    not-modelled and snap flags (``motion:flag:<flag>``), an unmeasured lag or duration
+    (``motion:unmeasured``) and the judged last frame's picture failure
+    (``motion:last-frame``); empty for any other case."""
+    j = verdict.motion
+    if j is None or j.verdict != VERDICT_FAIL:
+        return []
+    out: List[FailReason] = []
+    for r in j.reasons:
+        rest = r[len("motion:"):] if r.startswith("motion:") else r
+        if rest.startswith("flag:") and rest[len("flag:"):] in (FLAG_MOTION_NOT_MODELLED, FLAG_MOTION_SNAP):
+            out.append(FailReason(r, GROUP_MOTION_FLAG_PREFIX + rest[len("flag:"):], None, False))
+        elif rest.endswith("=unmeasured"):
+            out.append(FailReason(r, GROUP_MOTION_UNMEASURED, None, False))
+    for m in MOTION_GATE_MEASURES:
+        value = _num(j.measures.get(m))
+        sev = motion_severity(m, value, j.measures)
+        if sev is None or not sev[1] > 1.0:
+            continue
+        reason = next((r for r in j.reasons if r.startswith("motion:%s=" % m)), "motion:%s=%.3f" % (m, value))
+        out.append(FailReason(reason, GROUP_MOTION_PREFIX + m, None, True, motion=(m, value)))
+    last = [r for r in j.reasons if r.startswith("motion:last-frame:")]
+    if last and j.family in MOTION_LAST_FRAME_JUDGED_FAMILIES:
+        out.append(FailReason(", ".join(last[:2]), GROUP_MOTION_LAST_FRAME, None, False))
+    return out
+
+
+def motion_case_measures(sidecar: Dict) -> Dict[str, Tuple[str, float]]:
+    """The banded timing measures of one judged motion case: measure -> (side, fail lines),
+    over ``judge_motion``'s measures; empty for any other case or a judge error."""
+    if not is_motion_case(sidecar):
+        return {}
+    j = judge_motion(sidecar)
+    if j.verdict == VERDICT_ERROR:
+        return {}
+    out = {}
+    for m in MOTION_GATE_MEASURES:
+        sev = motion_severity(m, _num(j.measures.get(m)), j.measures)
+        if sev is not None:
+            out[m] = sev
+    return out
+
+
+def motion_baseline_bands(sidecars: Sequence[Dict]) -> Dict[str, List[float]]:
+    """The motion bands of one case over its runs: measure -> [lo, hi] of the raw values, for
+    each measure some run read at MOTION_BAND_MIN of its fail line or more."""
+    values: Dict[str, List[float]] = {}
+    kept = set()
+    for s in sidecars:
+        if not is_motion_case(s):
+            continue
+        j = judge_motion(s)
+        if j.verdict == VERDICT_ERROR:
+            continue
+        for m in MOTION_GATE_MEASURES:
+            v = _num(j.measures.get(m))
+            sev = motion_severity(m, v, j.measures)
+            if sev is None:
+                continue
+            values.setdefault(m, []).append(v)
+            if sev[1] >= MOTION_BAND_MIN:
+                kept.add(m)
+    scale = 10 ** MOTION_BAND_DIGITS
+    return {m: [math.floor(min(values[m]) * scale) / scale, math.ceil(max(values[m]) * scale) / scale]
+            for m in MOTION_GATE_MEASURES if m in kept}
+
+
+def motion_drift_limit(band: Optional[Sequence[float]], measure: str, side: str, measures: Dict[str, Any]) -> float:
+    """The distance, in fail lines, past which a standing motion fail on ``side`` reds: the
+    band's far end on that side (read against this run's lines) plus its tolerance, never
+    under the fail line itself."""
+    hi = 0.0
+    for x in band or ():
+        sev = motion_severity(measure, _num(x), measures)
+        if sev is not None and sev[0] == side:
+            hi = max(hi, sev[1])
+    return max(1.0, hi + max(DRIFT_MOTION_ABS, DRIFT_MOTION_REL * hi))
+
+
+def motion_drift_text(fr: FailReason, base: Dict, verdict: "CaseVerdict", waivers: int = 0) -> Optional[str]:
+    """How one numeric motion fail left its band (None: inside). ``waivers``: how often
+    MOTION_FAR stretches the limit (a noisy entry's)."""
+    if fr.motion is None or verdict.motion is None:
+        return None
+    measure, value = fr.motion
+    sev = motion_severity(measure, value, verdict.motion.measures)
+    if sev is None:
+        return None
+    bands = base.get("motion") if isinstance(base.get("motion"), dict) else {}
+    band = bands.get(measure)
+    limit = motion_drift_limit(band, measure, sev[0], verdict.motion.measures) * MOTION_FAR ** waivers
+    if sev[1] <= limit:
+        return None
+    return "%s is %.2f fail lines off, band %s (limit %.2f)" % (
+        fr.reason, sev[1], "[%g, %g]" % tuple(band) if band else "under half its line", limit)
 
 
 # The flags of an FX check that did not run (``FX_FLAGS_RAISE_TO_WARN`` without the weak-core
@@ -6388,6 +6559,13 @@ def unmeasured_reason(sidecar: Optional[Dict], manifest: Dict,
     for f in sidecar.get("flags") or []:
         if isinstance(f, str) and f.startswith(_CAPTURE_FAULT_PREFIXES):
             return "flag %s" % f
+    if is_motion_case(sidecar):
+        # Its frames' pictures are not gated; what it owes is its timing (an unmeasured lag
+        # or duration of a judged case is a fail reason, ``motion:unmeasured``).
+        block = motion_block(sidecar)
+        if not isinstance(block, dict) or not isinstance(block.get("timing"), dict):
+            return "motion has no timing block"
+        return None
     state_case = is_state_case(sidecar.get("state"))
     current = case_measures(sidecar)
     # The baseline's own view set too: a view dropped from the manifest is still owed.
@@ -6502,6 +6680,9 @@ def gate_sweep(label: str, profile: Optional[str], manifest: Dict,
             if baselined and fr.fx is not None:
                 over = fx_drift_text(fr.fx[0], fr.fx[1], fr.reason, base, side)
                 far = fx_drift_text(fr.fx[0], fr.fx[1], fr.reason, base, side, 1)
+            elif baselined and fr.motion is not None:
+                over = motion_drift_text(fr, base, cv)
+                far = motion_drift_text(fr, base, cv, 1)
             # Drift past an FX band is waived by a noisy entry alone, as a body measure's is,
             # and by no entry far past it.
             cover = next((e for e in entries if e.covers(cid, profile, fr.view, fr.group)
