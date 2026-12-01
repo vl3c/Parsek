@@ -118,6 +118,10 @@ required = [
   "\\[CameraDrone\\] drone body Kerbin -> Mun recordingBody=\\S+ match=\\S+ pid=[0-9]+",
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[CameraDrone\\] cross-body frame after: from=Kerbin fromInverseRotation=False to=Mun toInverseRotation=\\S+ dominant=Mun ",
+  # 2026-12-01 (todo GHOST-MARKER-PART-DRAWN): the drone, active, follows the ghost, so KSP
+  # loads the ghost's map marker `Ghost: Kerbal X` (every archived flight: 2 loads); its lone
+  # barometer must be hidden, or it is drawn beside the watched ghost (the owner's Mun watch).
+  "\\[GhostMap\\] Ghost vessel made physics-inert on load: vessel='Ghost: Kerbal X' pid=[0-9]+ parts=1 collidersDisabled=[0-9]+ renderersDisabled=[1-9][0-9]* for Vessel\\.Load",
   "farwatch stop complete ",
   # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
   # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
