@@ -53,7 +53,7 @@ tier = "nightly"
 #     (forbidden) and the ghost's newer copy, promoted in the same call, was deleted at once
 #     as `Version collected: rec=<R1> kind=ghost hash=b2a645edb318eaf5` (forbidden).
 #   * NEVER-EMPTIED (9fdd78b): `Restored quarantined recording file:`, `Quarantine restore
-#     at load:`, `Quarantined recording file purged:`, `Quarantine judged: ... dated=5`, the
+#     at load:`, `Quarantined recording file purged:`, `Quarantine judged: ... dated=4`, the
 #     dated `-> _quarantine/<yyyy-MM-dd>/` suffix and the `quarantinePurged=` /
 #     `quarantineDated=` summary keys. Before it nothing read `_quarantine/`, so R2 hydrated
 #     `LoadRecordingFiles: missing trajectory sidecar` (forbidden) and the produced save held
@@ -61,15 +61,18 @@ tier = "nightly"
 #   * THE PRODUCED SAVE DIRECTORY: `[expectations.recordings] count` is run.py's
 #     `count_recordings`, the number of `.prec` files at the produced save's
 #     `Parsek/Recordings/` top level. Exactly 2 means R1's head stayed, R2's came back and
-#     O1's left (into quarantine, not deleted: `headsQuarantined=5`, `failures=0`). Before
+#     O1's left (into quarantine, not deleted: `headsQuarantined=4`, `failures=0`). Before
 #     9fdd78b it reads 1. No verifier lists `_quarantine/` itself (saveParse reads only
 #     persistent.sfs), so the moves inside it are proven by the collector's own per-file
 #     lines and its summary counters.
 #
 # DERIVED COUNTS: five files per set (.prec, .prec.txt, .pann, _vessel.craft,
-# _ghost.craft), so headsQuarantined / quarantinePurged / quarantineDated / waiting / the
-# restore are 5 each; bytesFreed = O2's five files (22,498) + O4 (6,240) = 28,738 (TryDelete
-# sums the deleted lengths). Resolution summary: R1 prec has no hash (1 noHash), vessel +
+# _ghost.craft). The load-time restore moves all five of R2's back (5). The collector deletes
+# a readable `.prec.txt` mirror at once and never holds it (owner ruling 2026-12-01, re-pinned
+# by code read, not yet re-flown), so headsQuarantined / quarantinePurged / quarantineDated /
+# waiting are 4 each and mirrorsDeleted=3 (O1, O2, O3; 3 x 8,006 = mirrorBytes=24018);
+# bytesFreed = O2's five files (22,498) + O4 (6,240) + the O1 and O3 mirrors (16,012) =
+# 44,750 (TryDelete sums the deleted lengths). Resolution summary: R1 prec has no hash (1 noHash), vessel +
 # ghost resolve from versions (2), R2 names no hash (3 noHash) -> files=6 head=0 version=2
 # noHash=4 owners=2.
 #
@@ -149,9 +152,9 @@ required = [
   #    The head quarantine (NEVER-EMPTIED).
   "\\[FileCollector\\] Quarantined orphan recording file: 9f1e5000000000000000000000000001\\.prec \\(id=9f1e5000000000000000000000000001\\) -> _quarantine/(?!2020-01-01)[0-9]{4}-[0-9]{2}-[0-9]{2}/",
   "\\[FileCollector\\] Quarantined recording file purged: 9f1e5000000000000000000000000002\\.prec \\(id=9f1e5000000000000000000000000002\\) quarantined=2020-01-01 graceDays=14",
-  "\\[FileCollector\\] Quarantine judged: restored=0 purged=5 dated=5 waiting=5 namedKept=0 unrecognized=0",
+  "\\[FileCollector\\] Quarantine judged: restored=0 purged=4 dated=4 waiting=4 namedKept=0 unrecognized=0 mirrorsDeleted=2 mirrorBytes=16012",
   #    The whole pass (Info).
-  "\\[FileCollector\\] Collection: referrers=[1-9][0-9]* scanned=[1-9][0-9]* cached=0 incomingFiled=0 versionsDeleted=0 versionsQuarantined=2 versionsRestored=0 versionsPurged=1 headsQuarantined=5 quarantineRestored=0 quarantinePurged=5 quarantineDated=5 transientDeleted=0 rewindPointFilesDeleted=0 rewindSavesDeleted=0 failures=0 bytesFreed=28738 ms=[0-9]+ reason=cold-load",
+  "\\[FileCollector\\] Collection: referrers=[1-9][0-9]* scanned=[1-9][0-9]* cached=0 incomingFiled=0 versionsDeleted=0 versionsQuarantined=2 versionsRestored=0 versionsPurged=1 headsQuarantined=4 quarantineRestored=0 quarantinePurged=4 quarantineDated=4 mirrorsDeleted=3 mirrorBytes=24018 transientDeleted=0 rewindPointFilesDeleted=0 rewindSavesDeleted=0 failures=0 bytesFreed=44750 ms=[0-9]+ reason=cold-load",
   # Order: restore before hydration before collection.
   "(?s)Quarantine restore at load: restored=5 .*Sidecar version resolved: rec=1d611e7533a64508ae6f3b305a51615e kind=vessel .*\\[FileCollector\\] Collection: referrers=",
   # The save afterwards still holds the tree.

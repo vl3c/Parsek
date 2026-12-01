@@ -95,6 +95,7 @@ class RecordingQuarantineKscFixtureTests(unittest.TestCase):
                     "r1GhostNewerHash", "o4Hash"):
             self.assertIn(v[key], self.spec_text, key)
         self.assertIn("bytesFreed=%d " % v["bytesFreed"], self.spec_text)
+        self.assertIn("mirrorBytes=%d " % v["mirrorBytes"], self.spec_text)
         self.assertIn('saveTemplate       = "fixtures/saves/recording-quarantine-ksc"', self.spec_text)
 
 
