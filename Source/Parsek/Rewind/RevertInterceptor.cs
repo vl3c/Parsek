@@ -879,7 +879,11 @@ namespace Parsek
         /// So does the rescue accept deferral list (<see cref="RescueAcceptDeferrals.NodeName"/>):
         /// it names the rescues Active in the written file's world whose stranded vessel that
         /// world lacks, so the landed save's own copy stays (none when it had none) and the landed
-        /// load installs it (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD). A plain rewind's
+        /// load installs it (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD). The landed file's rescue
+        /// pickup holds are added to the session's <see cref="RewindVesselHold.NodeName"/> (by
+        /// pid, the session's own hold winning): a pod released in the session after that file
+        /// was written is still owed in its world, and nothing else would tell the load
+        /// (<see cref="RewindVesselHold.AddLandedRescueHolds"/>). A plain rewind's
         /// <c>RewindLauncher.WriteRewindGameAsPersistent</c> splices through here too.
         /// Returns null on success, else why it refused (and leaves the target untouched).
         /// </summary>
@@ -897,6 +901,7 @@ namespace Parsek
             ConfigNode landedRescueDeferrals = target.GetNode(RescueAcceptDeferrals.NodeName)?.CreateCopy();
             int landedRescueDeferralCount = CountRescueDeferralValues(landedRescueDeferrals);
             int sessionRescueDeferralCount = CountRescueDeferralValues(live.GetNode(RescueAcceptDeferrals.NodeName));
+            List<RewindVesselHold.Hold> landedRescueHolds = RewindVesselHold.ReadRescueHolds(target);
             target.ClearData();
             live.CopyTo(target);
             target.RemoveNodes(StockPoolReference.NodeName);
@@ -915,6 +920,16 @@ namespace Parsek
                 ParsekLog.Info(RewindSaveTag, rescueLine);
             else
                 ParsekLog.Verbose(RewindSaveTag, rescueLine);
+            if (landedRescueHolds.Count > 0)
+            {
+                int addedRescueHolds = RewindVesselHold.AddLandedRescueHolds(target, landedRescueHolds);
+                ParsekLog.Info(RewindSaveTag,
+                    "persistent.sfs splice kept the landed save's own rescue pickup holds: landed=" +
+                    landedRescueHolds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " added=" +
+                    addedRescueHolds.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                    " (a pod released after that save was written is still owed in its world; the load's carry " +
+                    "keeps a hold whose pickup is ahead and whose pod the landed world lacks)");
+            }
             ParsekLog.Info(RewindSaveTag,
                 "DiscardReFly: carried the session's Parsek node, keeping the rewind point's own " +
                 StockPoolReference.NodeName + " (rewindPoint=" + (rewindPointPoolReference != null ? "present" : "absent") +
