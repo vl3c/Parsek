@@ -798,9 +798,25 @@ namespace Parsek
             {
                 TrackSection current = sorted[i];
 
-                // Skip sections with zero or negative duration
+                // Skip sections with zero or negative duration. A zero-duration section
+                // whose frames continue the adjacent compatible section (the final sample
+                // a stop takes after a save-seam reopen) keeps them in that section;
+                // dropping them would leave the sample only in the flat list.
                 if (current.endUT <= current.startUT)
                 {
+                    if (TryFoldZeroDurationSectionFrames(
+                            output, current,
+                            out int foldTargetIndex, out int foldedFrames, out int foldedBodyFixedFrames))
+                    {
+                        TrackSection foldTarget = output[foldTargetIndex];
+                        ParsekLog.Verbose(Tag,
+                            $"ResolveOverlaps: folded zero-duration section at ut={current.startUT.ToString("F2", ic)} " +
+                            $"source={current.source} ref={current.referenceFrame} into section " +
+                            $"[{foldTarget.startUT.ToString("F2", ic)},{foldTarget.endUT.ToString("F2", ic)}] " +
+                            $"frames=+{foldedFrames} bodyFixedFrames=+{foldedBodyFixedFrames}");
+                        continue;
+                    }
+
                     ParsekLog.Verbose(Tag,
                         $"ResolveOverlaps: skipping zero-duration section at ut={current.startUT.ToString("F2", ic)} " +
                         $"source={current.source}");
@@ -936,6 +952,129 @@ namespace Parsek
                 $"ResolveOverlaps: input={sections.Count} output={output.Count}");
 
             return output;
+        }
+
+        /// <summary>
+        /// Moves the frames of a zero-duration Absolute / Relative section that lie after
+        /// the last frame of the section it continues into that section. The target is an
+        /// output section that ends where the zero-duration section starts and has the same
+        /// source, reference frame, environment, anchor and frame body. Only frames inside
+        /// the target's span are moved (the boundary seed, a copy of the target's last
+        /// frame, is not). Relative body-fixed frames move the same way when the target
+        /// carries them. Returns false, leaving the output untouched, when there is no such
+        /// target or no frame to move; the caller then drops the section as before.
+        /// Boundary seams keep their own contract and are never folded.
+        /// </summary>
+        internal static bool TryFoldZeroDurationSectionFrames(
+            List<TrackSection> output,
+            TrackSection zeroDuration,
+            out int targetIndex,
+            out int foldedFrames,
+            out int foldedBodyFixedFrames)
+        {
+            targetIndex = -1;
+            foldedFrames = 0;
+            foldedBodyFixedFrames = 0;
+
+            if (output == null
+                || zeroDuration.isBoundarySeam
+                || (zeroDuration.referenceFrame != ReferenceFrame.Absolute
+                    && zeroDuration.referenceFrame != ReferenceFrame.Relative)
+                || zeroDuration.frames == null
+                || zeroDuration.frames.Count == 0)
+            {
+                return false;
+            }
+
+            for (int j = 0; j < output.Count; j++)
+            {
+                TrackSection target = output[j];
+                if (target.source != zeroDuration.source
+                    || target.referenceFrame != zeroDuration.referenceFrame
+                    || target.environment != zeroDuration.environment
+                    || target.anchorVesselId != zeroDuration.anchorVesselId
+                    || !string.Equals(target.anchorRecordingId, zeroDuration.anchorRecordingId, StringComparison.Ordinal)
+                    || target.isBoundarySeam
+                    || target.startUT >= zeroDuration.startUT
+                    || Math.Abs(target.endUT - zeroDuration.startUT) > BoundaryPointUtTolerance
+                    || target.frames == null
+                    || target.frames.Count == 0)
+                {
+                    continue;
+                }
+
+                TrajectoryPoint last = target.frames[target.frames.Count - 1];
+                List<TrajectoryPoint> addFrames = CollectContinuingFrames(
+                    zeroDuration.frames, last.ut, target.endUT, last.bodyName);
+                if (addFrames.Count == 0)
+                    return false;
+
+                List<TrajectoryPoint> addBodyFixed = null;
+                if (target.referenceFrame == ReferenceFrame.Relative
+                    && target.bodyFixedFrames != null
+                    && target.bodyFixedFrames.Count > 0
+                    && zeroDuration.bodyFixedFrames != null)
+                {
+                    TrajectoryPoint lastBodyFixed = target.bodyFixedFrames[target.bodyFixedFrames.Count - 1];
+                    addBodyFixed = CollectContinuingFrames(
+                        zeroDuration.bodyFixedFrames, lastBodyFixed.ut, target.endUT, lastBodyFixed.bodyName);
+                }
+
+                // Copy before appending: the input sections' lists belong to the source recording.
+                target.frames = new List<TrajectoryPoint>(target.frames);
+                target.frames.AddRange(addFrames);
+                foldedFrames = addFrames.Count;
+                if (addBodyFixed != null && addBodyFixed.Count > 0)
+                {
+                    target.bodyFixedFrames = new List<TrajectoryPoint>(target.bodyFixedFrames);
+                    target.bodyFixedFrames.AddRange(addBodyFixed);
+                    foldedBodyFixedFrames = addBodyFixed.Count;
+                }
+
+                target.minAltitude = MinIgnoringNaN(target.minAltitude, zeroDuration.minAltitude);
+                target.maxAltitude = MaxIgnoringNaN(target.maxAltitude, zeroDuration.maxAltitude);
+                output[j] = target;
+                targetIndex = j;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static List<TrajectoryPoint> CollectContinuingFrames(
+            List<TrajectoryPoint> frames, double afterUT, double throughUT, string bodyName)
+        {
+            var result = new List<TrajectoryPoint>();
+            double lastUT = afterUT;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                TrajectoryPoint frame = frames[i];
+                if (frame.ut <= lastUT
+                    || frame.ut > throughUT + BoundaryPointUtTolerance
+                    || !string.Equals(frame.bodyName, bodyName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                result.Add(frame);
+                lastUT = frame.ut;
+            }
+
+            return result;
+        }
+
+        private static float MinIgnoringNaN(float a, float b)
+        {
+            if (float.IsNaN(a)) return b;
+            if (float.IsNaN(b)) return a;
+            return Math.Min(a, b);
+        }
+
+        private static float MaxIgnoringNaN(float a, float b)
+        {
+            if (float.IsNaN(a)) return b;
+            if (float.IsNaN(b)) return a;
+            return Math.Max(a, b);
         }
 
         internal static float ComputeBoundaryDiscontinuity(TrackSection prev, TrackSection next)
