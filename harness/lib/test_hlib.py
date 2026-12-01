@@ -11349,6 +11349,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-23-far-watch-predicted-tail-rendered.toml": "tier=operator by the calibration discipline, NOT debt: V's 2026-11-30 request (a far watch through the scene-exit finalizer's predicted tail, the ghost rendered throughout) on FW-15's host `refly-a-recorded-replay-scope`, a direct far start on the Kerbal X pod tip before its last recorded point through both predicted segments to the impact, map view over the predicted span; AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1802`); owed: the ordinary promotion call",
         "FW-22-watch-coasts-to-later-recording.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-END-CONTINUATION-COAST on SPW-4's host `eva2-lko-crewed`, which the lane builds into two recordings of Kerbal X with a gap (A ends in orbit, B's commit supersedes A's end spawn), rewinds and reloads four times (near watch, far watch, nobody watching, a far watch left mid-gap then 100x); AUTHORED 2026-11-29, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1109`, its third flight); owed: the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
+        "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
+        "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
+        "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
         "MV-1-map-view-switch-keeps-icon.toml": "tier=operator by the calibration discipline, NOT debt: todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH on QL-2b's host `career-gs1-two-stage-pad` (a level-0 Tracking Station career), an EVA and a board with map view on; each switch's new active vessel keeps its map icon (`Map view switch: active vessel map state ... action=Restore ... drawNodes=False->True`). Seam-only, no mouse, no focus; operator until measured.",
         "FW-21-marker-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-11-29, tag `flown`), NOT debt; todo MAP-MARKER-GHOST-MENU (branch far-watch-marker-menu) on FW-9's host `refly-a-recorded` looped: in map view the seam's markermenu op clicks the ascent ghost's marker through its own click handler, the menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHTS 2026-11-29 (`2026-11-29_1602`, `_1604`); owed: the ordinary promotion call",
         "FW-20-far-watch-ingame-category.toml":"tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.3 on WL-1's host `refly-a-recorded`: the FarWatch in-game category (drone focus, hold, presence, save strip, camera net and retire, warp, navball, contract fences) with the Kerbal X ascent ghost past 300 km; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1742`); owed: the first flight, the measured tally split, then the ordinary promotion call",
@@ -19813,6 +19816,21 @@ class FarWatchSourceSyncTests(unittest.TestCase):
             errs = v(2, args)
             self.assertEqual(1, len(errs), (args, errs))
             self.assertIn(reason, errs[0])
+
+    def test_the_loseship_op(self):
+        # FW-27 (design 7.6, the ship-lost screen): loseship destroys the running watch's own
+        # ship and reads no key but op.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "loseship"}))
+        for extra in ({"index": 1}, {"tree": "t"}, {"rec": "r"}, {"mode": "follow"},
+                      {"via": "seam"}, {"dt": 5}):
+            args = dict({"op": "loseship"}, **extra)
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn("loseship-arg-unread", errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn('LoseShipArgUnreadReason = "%s";' % hlib.FARWATCH_LOSESHIP_ARG_UNREAD_REASON, text)
+        self.assertIn('case "%s": args.Op = FarWatchOp.LoseShip;' % hlib.FARWATCH_LOSESHIP_OP, text)
 
     def test_the_marker_menu_ops(self):
         # The flight map ghost marker menu (todo MAP-MARKER-GHOST-MENU): markermenu takes one

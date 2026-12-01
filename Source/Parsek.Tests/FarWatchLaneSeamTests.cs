@@ -13,6 +13,58 @@ namespace Parsek.Tests
     /// </summary>
     public class FarWatchLaneSeamTests
     {
+        // FW-26: a window button start during a running far watch is the W press during the
+        // watch; every other start and every setup op stays refused while one runs.
+        [Theory]
+        [InlineData("Start", "recordings", true, true)]
+        [InlineData("Start", "timeline", true, true)]
+        [InlineData("Start", "missions", true, true)]
+        [InlineData("Start", null, true, false)]
+        [InlineData("Start", "", true, false)]
+        [InlineData("Node", "recordings", true, false)]
+        [InlineData("Alarm", null, true, false)]
+        [InlineData("Start", "recordings", false, false)]
+        public void ButtonPressDuringFarWatch_OnlyAWindowButtonStartWhileRunning(
+            string op, string via, bool running, bool expected)
+        {
+            var parsed = (FarWatchOp)System.Enum.Parse(typeof(FarWatchOp), op);
+            Assert.Equal(expected, TestCommandFarWatch.IsButtonPressDuringFarWatch(parsed, via, running));
+        }
+
+        // FW-27: loseship destroys the running watch's own ship and reads no other key.
+        [Fact]
+        public void Parse_LoseShip_ReadsNoOtherKey()
+        {
+            Assert.Null(TestCommandFarWatch.TryParseArgs("loseship", null, null, null, null, null, null, out TestCommandFarWatch.Args a));
+            Assert.Equal("LoseShip", a.Op.ToString());
+            Assert.Contains("loseship", TestCommandFarWatch.OpValues);
+        }
+
+        [Theory]
+        [InlineData("1", null, null, null, null, null)]
+        [InlineData(null, "t", null, null, null, null)]
+        [InlineData(null, null, "follow", null, null, null)]
+        [InlineData(null, null, null, "seam", null, null)]
+        [InlineData(null, null, null, null, "r", null)]
+        [InlineData(null, null, null, null, null, "5")]
+        public void Parse_LoseShip_AnyOtherKey_Refused(string index, string tree, string mode, string via, string rec, string dt)
+        {
+            Assert.Equal(TestCommandFarWatch.LoseShipArgUnreadReason,
+                TestCommandFarWatch.TryParseArgs("loseship", index, tree, mode, via, rec, dt, out TestCommandFarWatch.Args _));
+        }
+
+        [Fact]
+        public void ButtonPressDuringFarWatch_TheApplierReadsTheDecisionBeforeTheRunningRefusal()
+        {
+            string path = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.FarWatch.cs");
+            string src = System.IO.File.ReadAllText(path);
+            int decide = src.IndexOf("TestCommandFarWatch.IsButtonPressDuringFarWatch(", System.StringComparison.Ordinal);
+            int refuse = src.IndexOf("RejectFarWatch(TestCommandFarWatch.AlreadyRunningReason", System.StringComparison.Ordinal);
+            Assert.True(decide >= 0 && refuse > decide);
+            Assert.Contains("&& !pressDuringWatch)", src.Substring(decide, refuse - decide));
+        }
+
         [Theory]
         [InlineData("cycle", "Cycle")]
         [InlineData("autosave", "Autosave")]

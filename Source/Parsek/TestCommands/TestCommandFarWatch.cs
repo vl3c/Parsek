@@ -22,6 +22,11 @@ namespace Parsek.TestCommands
         MarkerMenu,
         /// <summary>The open ghost marker menu's Watch entry pressed.</summary>
         MarkerWatch,
+        /// <summary>
+        /// The player ship destroyed while a far watch runs (design 7.6, the ship-lost screen):
+        /// a real <c>Vessel.Die</c> on the packed ship, so the watch's own loss path runs.
+        /// </summary>
+        LoseShip,
     }
 
     /// <summary>What a pending <c>op=markermenu</c> does on this poll.</summary>
@@ -65,6 +70,12 @@ namespace Parsek.TestCommands
     /// entry through the live button's own callback, refused when the entry is greyed
     /// (<c>marker-entry-refused:&lt;reason&gt;</c>); it answers at once, a near watch entered or
     /// a far start begun, so a far start is read with <c>op=status</c>.
+    /// A window button start (<c>via=recordings|timeline|missions</c>) is also taken while a far
+    /// watch runs: it is the W press during the watch, and the far watch acts on it as it does on
+    /// the player's click (<see cref="IsButtonPressDuringFarWatch"/>). <c>op=loseship</c> (a watch
+    /// must run; it reads no other key) destroys the player ship through stock's
+    /// <c>Vessel.Die</c>, so the far watch's own loss path runs (design 7.6: the abort, the
+    /// drone left active, stock's flight-ended screen); it answers at once with the status.
     /// FLIGHT, TWO-PHASE for start, stop, markermenu and autosave
     /// stop (120 s): start answers OK once the watch reaches Following, stop once it is back
     /// to Idle; status answers at once (with the return point and the warp limit). Follow moves
@@ -131,6 +142,8 @@ namespace Parsek.TestCommands
         internal const string AutosaveNotWrittenReason = "autosave-not-written";
         internal const string MapClosedReason = "map-closed";
         internal const string MarkerArgUnreadReason = "marker-arg-unread";
+        internal const string LoseShipArgUnreadReason = "loseship-arg-unread";
+        internal const string NoShipReason = "no-ship";
         internal const string MarkerNotDrawnReason = "marker-not-drawn";
         internal const string MarkerMenuNotOpenedReason = "marker-menu-not-opened";
         internal const string MarkerMenuNotOpenReason = "marker-menu-not-open";
@@ -149,7 +162,7 @@ namespace Parsek.TestCommands
         internal const double AutosaveBudgetSeconds = 60.0;
 
         internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt" };
-        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch" };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship" };
         internal static readonly string[] ModeValues = { "follow", "hold" };
         internal static readonly string[] ViaValues = { "seam", "map", "recordings", "timeline", "missions" };
 
@@ -202,7 +215,16 @@ namespace Parsek.TestCommands
                 case "autosave": args.Op = FarWatchOp.Autosave; break;
                 case "markermenu": args.Op = FarWatchOp.MarkerMenu; break;
                 case "markerwatch": args.Op = FarWatchOp.MarkerWatch; break;
+                case "loseship": args.Op = FarWatchOp.LoseShip; break;
                 default: return OpInvalidReason;
+            }
+            if (args.Op == FarWatchOp.LoseShip)
+            {
+                // It acts on the running watch's own ship: nothing else to read.
+                return string.IsNullOrEmpty(index) && string.IsNullOrEmpty(tree) && string.IsNullOrEmpty(mode)
+                    && string.IsNullOrEmpty(via) && string.IsNullOrEmpty(rec) && string.IsNullOrEmpty(dt)
+                    ? null
+                    : LoseShipArgUnreadReason;
             }
             if (args.Op == FarWatchOp.MarkerMenu || args.Op == FarWatchOp.MarkerWatch)
             {
@@ -413,6 +435,17 @@ namespace Parsek.TestCommands
         /// The window button's refusal for a <c>via=recordings|timeline|missions</c> start, or
         /// null when the press may go ahead: the button must be enabled and not the W* exit.
         /// </summary>
+        /// <summary>
+        /// A window button start while a far watch runs is the player's W press during the watch
+        /// (design-far-watch.md 12.2, 17.6): the row's button is read and pressed as drawn, and its
+        /// one W decision acts (a follow switch, a hand-back to the near watch, or a refusal). Every
+        /// other start, and every setup op, is refused while a far watch runs.
+        /// </summary>
+        internal static bool IsButtonPressDuringFarWatch(FarWatchOp op, string viaButton, bool farWatchRunning)
+        {
+            return farWatchRunning && op == FarWatchOp.Start && !string.IsNullOrEmpty(viaButton);
+        }
+
         internal static string ButtonEntryRefusal(bool enabled, bool isWatching, string reason)
         {
             if (enabled && !isWatching)

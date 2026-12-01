@@ -122,6 +122,12 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.LoseShip)
+            {
+                FarWatchLoseShip(fw);
+                return;
+            }
+
             if (args.Op == FarWatchOp.MarkerWatch)
             {
                 FarWatchPressMarkerWatch(flight, fw);
@@ -140,11 +146,16 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            if (fw.IsRunning || CameraDroneIdentity.Exists)
+            bool pressDuringWatch = TestCommandFarWatch.IsButtonPressDuringFarWatch(
+                args.Op, args.ViaButton, fw.IsRunning);
+            if ((fw.IsRunning || CameraDroneIdentity.Exists) && !pressDuringWatch)
             {
                 RejectFarWatch(TestCommandFarWatch.AlreadyRunningReason, "state=" + fw.State);
                 return;
             }
+            if (pressDuringWatch)
+                ParsekLog.Info(Tag, $"farwatch button press during a running far watch via={args.ViaButton} "
+                    + $"state={fw.State} watched={flight.WatchedRecordingIndex.ToString(CultureInfo.InvariantCulture)}");
 
             if (args.Op == FarWatchOp.Node || args.Op == FarWatchOp.Alarm)
             {
@@ -405,6 +416,33 @@ namespace Parsek.TestCommands
             farWatchPendingFollow = true;
             farWatchPendingIndex = index;
             SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>
+        /// <c>op=loseship</c>: the player ship destroyed during a far watch (design 7.6) by stock's
+        /// own <c>Vessel.Die</c>, so the watch's loss path (OnVesselWillDestroy) runs as on a real
+        /// loss. Single-phase: the loss is synchronous; the status after it is the answer.
+        /// </summary>
+        private void FarWatchLoseShip(FarWatchController fw)
+        {
+            if (!fw.IsRunning)
+            {
+                RejectFarWatch(TestCommandFarWatch.NotRunningReason, "state=" + fw.State);
+                return;
+            }
+            Vessel ship = fw.Ship;
+            if (ship == null)
+            {
+                RejectFarWatch(TestCommandFarWatch.NoShipReason, "state=" + fw.State);
+                return;
+            }
+            ParsekLog.Info(Tag, "farwatch loseship destroying the player ship pid="
+                + ship.persistentId.ToString(CultureInfo.InvariantCulture)
+                + " loaded=" + ship.loaded + " state=" + fw.State);
+            ship.Die();
+            List<KeyValuePair<string, string>> payload = BuildFarWatchPayload(fw);
+            ParsekLog.Info(Tag, "farwatch loseship complete " + TestCommandFarWatch.FormatPayload(payload));
+            SetExecResult("OK", payload, null);
         }
 
         /// <summary>
