@@ -346,7 +346,7 @@ namespace Parsek.Tests
             Assert.Null(policy.pendingWatchRecordingId);
             Assert.Contains(logLines, line =>
                 line.Contains("[Policy]")
-                && line.Contains("Deferred watch: switching to spawned vessel pid=110406740")
+                && line.Contains("Deferred watch: the watched ghost spawned pid=110406740")
                 && line.Contains("spawned by held-ghost retry during warp"));
         }
 

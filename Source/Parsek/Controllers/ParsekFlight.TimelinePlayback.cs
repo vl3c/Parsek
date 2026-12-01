@@ -294,10 +294,11 @@ namespace Parsek
             watchMode.TransferWatchToNextSegment(nextIndex);
 
         /// <summary>Called by policy to exit watch mode.</summary>
-        internal void ExitWatchModeFromPolicy() => watchMode.ExitWatchModePreservingLineage();
+        internal void ExitWatchModeFromPolicy(string endReason = null) =>
+            watchMode.ExitWatchModePreservingLineage(endReason: endReason);
 
-        internal void ExitWatchModePreservingLineage(bool skipCameraRestore = false) =>
-            watchMode.ExitWatchModePreservingLineage(skipCameraRestore);
+        internal void ExitWatchModePreservingLineage(bool skipCameraRestore = false, string endReason = null) =>
+            watchMode.ExitWatchModePreservingLineage(skipCameraRestore, endReason);
 
         /// <summary>Called by policy to start the watch-mode hold timer at recording end.</summary>
         internal void StartWatchHoldFromPolicy(

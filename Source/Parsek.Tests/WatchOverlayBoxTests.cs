@@ -408,7 +408,7 @@ namespace Parsek.Tests
         public void WatchExit_ReleasesTheBoxInput_BeforeItsEarlyReturn()
         {
             string body = MethodBody(ReadParsekSource("Controllers/WatchModeController.cs"),
-                "internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false)");
+                "internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false,");
             int release = body.IndexOf("ReleaseWatchOverlayInput(\"watch-exit\")", StringComparison.Ordinal);
             int early = body.IndexOf("if (watchedRecordingIndex < 0) return;", StringComparison.Ordinal);
             Assert.True(release >= 0, "ExitWatchMode does not release the Watching box input");

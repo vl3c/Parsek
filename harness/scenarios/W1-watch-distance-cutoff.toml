@@ -408,6 +408,13 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
+  # PROBE C (todo WATCH-END-WARP-TO-1X, owner ruling 2026-12-01, not flown): warp past the
+  # descent member's end (loopUT 1276.42 = UT 22825.85) with the near watch on it. The
+  # mission has no other copy flying then (one copy per loop period), so the watch ends
+  # with the camera back on the pod while the leg runs above 1x, and the watch end sets
+  # time warp to 1x (the leg re-asserts its own rate after it).
+  { cmd = "WarpToUT", args = { ut = "23100" },                               expect = "OK", budget = 540 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -481,6 +488,10 @@ required  = [
   # -- PROBE B: entry ACCEPTED at 0.46 km, both halves [MEASURED run 2, alt 583m] ---
   "Entering watch mode for recording #2 \"Kerbal X\"",
   "enterwatchmode complete: index=2",
+  # -- PROBE C (todo WATCH-END-WARP-TO-1X, not flown): the near watch ends during the warp
+  # -- leg with the camera back on the pod, and time warp goes from the leg's rate (above
+  # -- 1x) to 1x on stock's rails mode.
+  "\\[WatchWarp\\] watch end: time warp set to 1x reason=\\S+ at=near-exit fromRate=[0-9.]+ fromIndex=[1-9][0-9]* (rails|physics) beforeRate=[0-9.]+ toRate=1 toMode=rails ",
 ]
 forbidden = [
   # V22M round 1's trap. On this lane a refused jump would leave a probe at the wrong

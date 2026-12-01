@@ -80,6 +80,9 @@ steps = [
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # The return point (about 22190) comes inside this leg.
   { cmd = "WarpToUT", args = { ut = "22230" },                               expect = "OK", budget = 540 },
+  # Todo WATCH-END-WARP-TO-1X: 1x on the landed pod so it unpacks and settles and the watch-end
+  # 1x runs before the quit.
+  { cmd = "WarpToUT", args = { ut = "22245", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
@@ -115,6 +118,9 @@ required = [
   "\\[FarWatch\\] return point reached ut=[0-9.]+ returnUT=[0-9.]+ cause=Danger",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=ReturnPoint ",
   "\\[FarWatch\\] forced-return screen message: Back to .+: its path reaches air or ground soon",
+  # Todo WATCH-END-WARP-TO-1X (owner ruling 2026-12-01): the forced return ends the watch on the
+  # ship; once it has settled time warp is set to 1x on stock's rails mode.
+  "\\[WatchWarp\\] watch end: time warp set to 1x reason=ReturnPoint at=hand-back fromRate=[0-9.]+ fromIndex=[0-9]+ (rails|physics) beforeRate=[0-9.]+ toRate=1 toMode=rails ",
 ]
 forbidden = [
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
@@ -128,6 +134,9 @@ forbidden = [
   "warp-mode patch threw",
   "follow watch lost its watch-mode target",
   "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  # Todo WATCH-END-WARP-TO-1X: no carry-back on the return, and the 1x write never throws.
+  "far watch warp carry: [^\\r\\n]* at=hand-back ",
+  "watch end: time warp SetRate\\(0\\) threw",
 ]
 
 [runtime]

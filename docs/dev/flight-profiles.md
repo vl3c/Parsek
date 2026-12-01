@@ -412,7 +412,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | revert | 23 | QL 4, RW 4, IR 3, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +2 |
 | reload | 208 | V 30, QL 22, RF 17, LAB 10, EVA 9, SPW 9, FW 7, MINE 7, RW 6, VN 6 +50 |
 | save | 327 | RW 25, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
-| warp | 338 | RW 25, FW 21, V 21, LAB 18, MINE 14, QL 13, EVA 12, SPW 11, PP 10 +87 |
+| warp | 339 | RW 25, FW 21, V 21, LAB 18, MINE 14, QL 13, EVA 12, SPW 11, PP 10 +88 |
 | physics-warp | 21 | QL 5, ASR 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1, STR 1, V 1 |
 | time-jump | 142 | V 44, RVR 14, RF 9, TP 8, FW 7, QL 6, S 6, GUI 5, H 5, IR 4 +24 |
 | scene-change | 225 | V 30, RW 25, QL 14, RF 13, CS 11, LAB 8, RFF 6, ASR 5, IR 5, RSQ 5 +63 |
@@ -426,7 +426,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 493 | 122 | 59 | 17 | 172 | 251 | 275 | 19 | 55 | 184 | 27 | - |
+| Kerbin | 493 | 122 | 59 | 17 | 172 | 251 | 276 | 19 | 55 | 184 | 27 | - |
 | Mun | 79 | 34 | 11 | 6 | 22 | 51 | 58 | - | 19 | 49 | 1 | 1 |
 | Minmus | 13 | - | - | - | 2 | 2 | 5 | 1 | 7 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -583,7 +583,7 @@ Lanes per family (rows) per timeline operation (columns).
 | V | 67 | - | - | - | 30 | 21 | 21 | 1 | 44 | 30 | - | - |
 | VB | 1 | - | - | - | - | 1 | 1 | - | - | - | - | - |
 | VN | 14 | 2 | 3 | 3 | 6 | 8 | 8 | - | - | 3 | - | - |
-| W | 1 | - | - | - | - | - | - | - | 1 | - | - | - |
+| W | 1 | - | - | - | - | - | 1 | - | 1 | - | - | - |
 | WDK | 1 | - | 1 | - | - | - | 1 | - | - | - | - | - |
 | WF | 1 | 1 | - | - | - | 1 | 1 | - | - | 1 | - | - |
 | WL | 3 | - | - | - | - | - | 3 | - | 2 | - | - | - |
@@ -666,7 +666,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 760 | H 75, V 67, B 41, RF 33, GUI 28, RW 25, QL 24, L 22, FW 21, S 20 +130 |
 | SetSetting | 750 | H 75, V 67, B 41, RF 32, GUI 28, RW 25, QL 24, L 22, FW 21, S 20 +129 |
 | StopRecording | 431 | V 65, RF 26, RW 24, FW 19, RVR 19, EVA 17, LAB 17, H 15, B 14 +84 |
-| WarpToUT | 338 | RW 25, FW 21, V 21, LAB 18, MINE 14, QL 13, EVA 12, SPW 11, PP 10 +87 |
+| WarpToUT | 339 | RW 25, FW 21, V 21, LAB 18, MINE 14, QL 13, EVA 12, SPW 11, PP 10 +88 |
 | SaveGame | 327 | RW 25, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
 | DiscardTree | 291 | V 65, FW 19, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 12, SPW 9 +53 |
 | RecordingState | 289 | RF 28, V 21, QL 17, LAB 14, FW 13, MINE 12, VN 12, CS 11, EVA 11 +65 |
@@ -2368,7 +2368,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| W1-watch-distance-cutoff | operator | kerbin-splashdown-recorded | seam | Kerbin | time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
+| W1-watch-distance-cutoff | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
 
 ### WDK (1)
 

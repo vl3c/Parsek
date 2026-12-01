@@ -1296,7 +1296,7 @@ namespace Parsek
                     ParsekLog.Info("CameraFollow",
                         $"FF transfer: watch #{host.watchMode.WatchedRecordingIndex} \u2192 #{ffTargetIdx} \"{rec.VesselName}\"");
                     // Exit current watch, ghost will be positioned by engine after time jump
-                    host.ExitWatchMode();
+                    host.ExitWatchMode(endReason: WatchEndWarp.KeepFastForwardTransfer);
                     // Defer entering watch on the target — the ghost needs to be positioned
                     // after the time jump. Store the target for post-jump pickup.
                     host.pendingWatchAfterFFId = rec.RecordingId;

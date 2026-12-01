@@ -108,7 +108,7 @@ namespace Parsek.Tests
         public void NothingToCarry_AtOneX_EvenWhenRefused()
         {
             var plan = FarWatchWarpCarry.Plan(Snap(0, false, StockRails, StockPhysics), 0, StockRails, StockPhysics, -1, true,
-                FarWatchWarpCarry.RefusalForcedReturn);
+                FarWatchWarpCarry.RefusalSwitchPending);
             Assert.False(plan.Apply);
             Assert.Equal(FarWatchWarpCarry.ReasonNothing, plan.Reason);
             Assert.Null(plan.Refusal);
@@ -124,27 +124,23 @@ namespace Parsek.Tests
             Assert.False(FarWatchWarpCarry.Plan(default(FarWatchWarpSnapshot), 0, StockRails, StockPhysics, -1, true, null).Apply);
         }
 
-        // catches: a forced return (the ship's danger) handing the player back at 1000x.
+        // catches: a refusal on an end that is not a switch elsewhere (the pending step would log
+        // a refused carry instead of reaching the watch-end 1x), or a switch elsewhere that loses
+        // its refusal (the rate would be carried onto the switch's vessel).
         [Theory]
-        [InlineData(FarWatchEndReason.PlayerStop, null)]
-        [InlineData(FarWatchEndReason.SeamStop, null)]
-        [InlineData(FarWatchEndReason.WatchExit, null)]
-        [InlineData(FarWatchEndReason.GhostNearShip, null)]
-        [InlineData(FarWatchEndReason.WatchNearGhost, null)]
-        [InlineData(FarWatchEndReason.GhostGone, null)]
-        [InlineData(FarWatchEndReason.ReturnPoint, FarWatchWarpCarry.RefusalForcedReturn)]
-        [InlineData(FarWatchEndReason.ShipUnsafe, FarWatchWarpCarry.RefusalForcedReturn)]
-        [InlineData(FarWatchEndReason.SwitchRequested, FarWatchWarpCarry.RefusalSwitchPending)]
-        [InlineData(FarWatchEndReason.EndSpawnSwitch, FarWatchWarpCarry.RefusalEndSpawn)]
-        [InlineData(FarWatchEndReason.DroneLost, FarWatchWarpCarry.RefusalLoss)]
-        [InlineData(FarWatchEndReason.ShipLost, FarWatchWarpCarry.RefusalLoss)]
-        public void HandBack_CarriesOnlyWhereSafe(object reasonBoxed, string want)
+        [InlineData(FarWatchEndReason.PlayerStop, false, null)]
+        [InlineData(FarWatchEndReason.WatchExit, false, null)]
+        [InlineData(FarWatchEndReason.GhostNearShip, false, null)]
+        [InlineData(FarWatchEndReason.ReturnPoint, false, null)]
+        [InlineData(FarWatchEndReason.DroneLost, false, null)]
+        [InlineData(FarWatchEndReason.SwitchRequested, false, null)]
+        [InlineData(FarWatchEndReason.SwitchRequested, true, FarWatchWarpCarry.RefusalSwitchPending)]
+        [InlineData(FarWatchEndReason.EndSpawnSwitch, false, null)]   // owner ruling 2026-12-01 11:25Z: 1x
+        public void HandBack_OnlyASwitchElsewhereHandsARefusal(object reasonBoxed, bool toOther, string want)
         {
             var reason = (FarWatchEndReason)reasonBoxed;
-            Assert.Equal(want, FarWatchWarpCarry.HandBackRefusal(reason));
-            var plan = FarWatchWarpCarry.Plan(Snap(5, false, StockRails, StockPhysics), 0, StockRails, StockPhysics, -1, true,
-                FarWatchWarpCarry.HandBackRefusal(reason));
-            Assert.Equal(want == null, plan.Apply);
+            Assert.Equal(want, FarWatchWarpCarry.HandBackRefusal(reason, toOther));
+            Assert.Equal(want != null, WatchEndWarp.HandBackAction(reason, toOther) == WatchEndWarpAction.Leave);
         }
 
         // catches: the carry line drifting from the token a lane asserts, or a culture's comma.
@@ -161,9 +157,9 @@ namespace Parsek.Tests
                     "far watch warp carry: from=2 rails to=2 rails at=takeover reason=carried limitedBy=none refusal=none fromRate=10 toRate=10",
                     FarWatchWarpCarry.FormatCarryLine(from, 2, false, 10f, FarWatchWarpCarryMoment.Takeover, plan));
                 var p2 = FarWatchWarpCarry.Plan(Snap(1, true, StockRails, StockPhysics), 0, StockRails, StockPhysics, -1, true,
-                    FarWatchWarpCarry.RefusalForcedReturn);
+                    FarWatchWarpCarry.RefusalSwitchPending);
                 Assert.Equal(
-                    "far watch warp carry: from=1 physics to=0 rails at=hand-back reason=refused limitedBy=none refusal=forced-return fromRate=2 toRate=1",
+                    "far watch warp carry: from=1 physics to=0 rails at=hand-back reason=refused limitedBy=none refusal=switch-pending fromRate=2 toRate=1",
                     FarWatchWarpCarry.FormatCarryLine(Snap(1, true, StockRails, StockPhysics), 0, false, 1f,
                         FarWatchWarpCarryMoment.HandBack, p2));
                 Assert.Contains("fromRate=2.5", FarWatchWarpCarry.FormatCarryLine(
@@ -228,8 +224,8 @@ namespace Parsek.Tests
                 Step(false, FarWatchWarpCarryMoment.HandBack, 0, null, false, false, 0, out r));
             Assert.Equal(FarWatchWarpCarry.RefusalShipNotActive, r);
             Assert.Equal(FarWatchHandbackWarpStep.Go,
-                Step(false, FarWatchWarpCarryMoment.HandBack, 0, FarWatchWarpCarry.RefusalLoss, false, true, 0, out r));
-            Assert.Equal(FarWatchWarpCarry.RefusalLoss, r);
+                Step(false, FarWatchWarpCarryMoment.HandBack, 0, FarWatchWarpCarry.RefusalEndSpawn, false, true, 0, out r));
+            Assert.Equal(FarWatchWarpCarry.RefusalEndSpawn, r);
             Assert.Equal(FarWatchHandbackWarpStep.Go,
                 Step(false, FarWatchWarpCarryMoment.HandBack, 0, null, true, false, 0, out r));
             Assert.Null(r);
@@ -609,17 +605,23 @@ namespace Parsek.Tests
             string body = Squash(FarWatchSource.Body(WarpCarrySrc(), "private void TickHandbackWarpCarry()"));
             int decide = body.IndexOf("FarWatchWarpCarry.DecideHandbackStep(settleWatch.Armed, handbackWarpMoment, "
                 + "Time.realtimeSinceStartup - handbackWarpScheduledRealTime, handbackWarpRefusal, "
-                + "IsActiveVesselCore(handbackWarpShip), ReadTimeWarpLockedCore(), handbackWarpLockWaits, out refusal);",
+                + "handbackWarpAnyFocus || IsActiveVesselCore(handbackWarpShip), ReadTimeWarpLockedCore(), handbackWarpLockWaits, out refusal);",
                 StringComparison.Ordinal);
             int gate = body.IndexOf("if (step != FarWatchHandbackWarpStep.Go) {", StringComparison.Ordinal);
             int ret = body.IndexOf("return; }", gate < 0 ? 0 : gate, StringComparison.Ordinal);
+            int resolve = body.IndexOf("WatchEndWarp.ResolveAtGo(handbackWarpAction, host.IsWatchingGhost, refusal, out leftBecause);",
+                StringComparison.Ordinal);
             int clear = body.IndexOf("ClearHandbackWarpCarry();", StringComparison.Ordinal);
+            int reset = body.IndexOf("if (action == WatchEndWarpAction.ResetTo1x) { ApplyWatchEndReset(from, at, endWhy, lockWaits); return; }",
+                StringComparison.Ordinal);
             int plan = body.IndexOf("FarWatchWarpCarry.Plan(from, tw.current_rate_index, tw.warpRates, "
                 + "tw.physicsWarpRates, ceiling, PhysicsWarpAllowedCore(), refusal);", StringComparison.Ordinal);
             Assert.True(decide >= 0, "the decision call with the live guards");
             Assert.True(gate > decide, "the non-Go branch after the decision");
-            Assert.True(ret > gate && clear > ret, "the non-Go branch returns before the carry is cleared");
-            Assert.True(plan > clear, "the plan reads the decision's refusal");
+            Assert.True(ret > gate && resolve > ret, "the non-Go branch returns before the watch-end action is read");
+            Assert.True(clear > resolve, "the action is read before the pending step is cleared");
+            Assert.True(reset > clear, "the watch-end 1x runs after the decision, before the carry plan");
+            Assert.True(plan > reset, "the plan reads the decision's refusal");
             Assert.Equal(1, CountOf(body, "ClearHandbackWarpCarry();"));
         }
 
@@ -704,6 +706,357 @@ namespace Parsek.Tests
             for (int k = text.IndexOf(needle, StringComparison.Ordinal); k >= 0; k = text.IndexOf(needle, k + 1, StringComparison.Ordinal))
                 n++;
             return n;
+        }
+    }
+
+    /// <summary>
+    /// The watch-end warp rule (owner ruling 2026-12-01, V: "at the end of the watch, when the
+    /// camera goes back to the original vessel anchor, exit time warp (go to 1x) no matter what
+    /// the warp speed was during the ghost watch"). Every end path that returns the camera to the
+    /// player's ship resets to 1x; a watch that goes on keeps its rate; a switch elsewhere is left.
+    /// </summary>
+    public class WatchEndWarpTests
+    {
+        private static readonly float[] StockRails = { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f };
+        private static readonly float[] StockPhysics = { 1f, 2f, 3f, 4f };
+
+        // ---- near watch exits
+
+        // catches: a near watch that ends on the ship keeping the warp it had (the ruling's case).
+        [Theory]
+        [InlineData(null)]
+        [InlineData(WatchEndWarp.ReasonPlayerStop)]
+        [InlineData(WatchEndWarp.ReasonDistanceCutoff)]
+        [InlineData(WatchEndWarp.ReasonEndHoldExpired)]
+        [InlineData(WatchEndWarp.ReasonGhostEnded)]
+        [InlineData(WatchEndWarp.ReasonGhostGone)]
+        [InlineData(WatchEndWarp.ReasonTargetLost)]
+        [InlineData(WatchEndWarp.ReasonHeldGhostReleased)]
+        [InlineData(WatchEndWarp.ReasonGhostRetired)]
+        [InlineData(WatchEndWarp.ReasonLoopUnitLeft)]
+        [InlineData(WatchEndWarp.ReasonReFlySuppressed)]
+        [InlineData(WatchEndWarp.ReasonGhostSpawned)]   // owner rulings 2026-12-01 11:25Z / 11:29Z
+        public void NearExit_EndOnTheShip_ResetsTo1x(string reason)
+        {
+            Assert.True(WatchEndWarp.NearExitResetsWarp(true, false, false, reason));
+        }
+
+        // catches: a watch that goes on (a switch between ghosts, a segment or loop-copy
+        // transfer, an FF transfer, a direct far start) or an end that leaves the ship (the end
+        // spawn's switch, a scene exit, the ship destroyed) dropping the rate.
+        [Theory]
+        [InlineData(false, true, false, null)]                                  // switch / transfer between ghosts
+        [InlineData(false, false, false, null)]                                 // camera not restored (ship destroyed, drone active)
+        [InlineData(true, false, true, null)]                                   // a far watch's drone: its end owns the step
+        [InlineData(true, false, false, WatchEndWarp.KeepSceneExit)]
+        [InlineData(true, false, false, WatchEndWarp.KeepFastForwardTransfer)]
+        [InlineData(true, false, false, WatchEndWarp.KeepFarWatchStart)]
+        public void NearExit_NotAnEndOnTheShip_KeepsTheRate(bool toShip, bool switching, bool drone, string reason)
+        {
+            Assert.False(WatchEndWarp.NearExitResetsWarp(toShip, switching, drone, reason));
+        }
+
+        // catches (owner rulings 2026-12-01 11:25Z "every watch end lands at 1x" and 11:29Z, the
+        // end for a spawn returns to the ship): the spawn end keeping its rate; its return to the
+        // ship waiting for any focus (a 1x on whatever vessel); or the fallback switch to the
+        // spawned vessel waiting for the ship, which does not get focus, so the write never runs.
+        [Fact]
+        public void SpawnEnd_Is1x_TheReturnWaitsForTheShip_TheFallbackForAnyFocus()
+        {
+            Assert.True(WatchEndWarp.EndSpawnSwitchResetsWarp);
+            Assert.True(WatchEndWarp.NearExitResetsWarp(true, false, false, WatchEndWarp.ReasonGhostSpawned));
+            Assert.Equal(WatchEndWarpAction.ResetTo1x, WatchEndWarp.HandBackAction(FarWatchEndReason.GhostSpawned, false));
+            Assert.Equal(WatchEndWarpAction.ResetTo1x, WatchEndWarp.HandBackAction(FarWatchEndReason.EndSpawnSwitch, false));
+            Assert.Null(FarWatchWarpCarry.HandBackRefusal(FarWatchEndReason.GhostSpawned, false));
+            Assert.Null(FarWatchWarpCarry.HandBackRefusal(FarWatchEndReason.EndSpawnSwitch, false));
+            Assert.False(WatchEndWarp.IsEndSpawnReason(WatchEndWarp.ReasonGhostSpawned));
+            Assert.False(WatchEndWarp.IsEndSpawnReason(FarWatchEndReason.GhostSpawned.ToString()));
+            Assert.True(WatchEndWarp.IsEndSpawnReason(WatchEndWarp.ReasonGhostSpawnedFallback));
+            Assert.True(WatchEndWarp.IsEndSpawnReason(FarWatchEndReason.EndSpawnSwitch.ToString()));
+            Assert.False(WatchEndWarp.IsEndSpawnReason(WatchEndWarp.ReasonPlayerStop));
+            Assert.False(WatchEndWarp.IsEndSpawnReason(null));
+        }
+
+        [Fact]
+        public void NearReasonToken_AnUnnamedExitIsAPlainWatchExit()
+        {
+            Assert.Equal(WatchEndWarp.ReasonWatchExit, WatchEndWarp.NearReasonToken(null));
+            Assert.Equal(WatchEndWarp.ReasonWatchExit, WatchEndWarp.NearReasonToken(""));
+            Assert.Equal(WatchEndWarp.ReasonPlayerStop, WatchEndWarp.NearReasonToken(WatchEndWarp.ReasonPlayerStop));
+            Assert.True(WatchEndWarp.IsKeepReason(WatchEndWarp.KeepSceneExit));
+            Assert.False(WatchEndWarp.IsKeepReason(WatchEndWarp.ReasonGhostSpawned));
+            Assert.False(WatchEndWarp.IsKeepReason(WatchEndWarp.ReasonPlayerStop));
+            Assert.False(WatchEndWarp.IsKeepReason(null));
+        }
+
+        // ---- far watch ends
+
+        // catches: the #2909 carry-back surviving on an end that returns the camera to the ship
+        // (V 2026-12-01), a hand-back to the near watch losing its rate, or a switch elsewhere
+        // (the end spawn's vessel, Switch To another vessel) taking the 1x the ruling does not name.
+        [Theory]
+        [InlineData(FarWatchEndReason.PlayerStop, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.SeamStop, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.WatchExit, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.GhostGone, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.ReturnPoint, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.ShipUnsafe, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.SwitchRequested, false, WatchEndWarpAction.ResetTo1x)]  // alarm Jump to the ship
+        [InlineData(FarWatchEndReason.DroneLost, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.CameraLost, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.BuildFailed, false, WatchEndWarpAction.ResetTo1x)]
+        [InlineData(FarWatchEndReason.GhostNearShip, false, WatchEndWarpAction.Carry)]
+        [InlineData(FarWatchEndReason.WatchNearGhost, false, WatchEndWarpAction.Carry)]
+        [InlineData(FarWatchEndReason.SwitchRequested, true, WatchEndWarpAction.Leave)]
+        [InlineData(FarWatchEndReason.EndSpawnSwitch, false, WatchEndWarpAction.ResetTo1x)]  // ruling 2026-12-01 11:25Z
+        [InlineData(FarWatchEndReason.GhostSpawned, false, WatchEndWarpAction.ResetTo1x)]    // ruling 2026-12-01 11:29Z
+        public void HandBack_EndOnTheShipIs1x_AWatchThatGoesOnCarries(object reasonBoxed, bool toOther, object wantBoxed)
+        {
+            Assert.Equal((WatchEndWarpAction)wantBoxed, WatchEndWarp.HandBackAction((FarWatchEndReason)reasonBoxed, toOther));
+        }
+
+        // catches: the step at Go keeping a carry whose near watch never resumed (the camera is on
+        // the ship), resetting under a watch the player started meanwhile, or leaving the player
+        // above 1x after the lock wait ran out.
+        [Theory]
+        [InlineData(WatchEndWarpAction.Carry, true, null, WatchEndWarpAction.Carry, null)]
+        [InlineData(WatchEndWarpAction.Carry, true, FarWatchWarpCarry.RefusalShipNotActive, WatchEndWarpAction.Carry, null)]
+        [InlineData(WatchEndWarpAction.Carry, false, null, WatchEndWarpAction.ResetTo1x, null)]
+        [InlineData(WatchEndWarpAction.Carry, false, FarWatchWarpCarry.RefusalShipNotActive, WatchEndWarpAction.Leave, WatchEndWarp.LeftShipNotActive)]
+        [InlineData(WatchEndWarpAction.ResetTo1x, false, null, WatchEndWarpAction.ResetTo1x, null)]
+        [InlineData(WatchEndWarpAction.ResetTo1x, false, FarWatchWarpCarry.RefusalTimeWarpLocked, WatchEndWarpAction.ResetTo1x, null)]
+        [InlineData(WatchEndWarpAction.ResetTo1x, false, FarWatchWarpCarry.RefusalShipNotActive, WatchEndWarpAction.Leave, WatchEndWarp.LeftShipNotActive)]
+        [InlineData(WatchEndWarpAction.ResetTo1x, true, null, WatchEndWarpAction.Leave, WatchEndWarp.LeftSupersededByWatch)]
+        [InlineData(WatchEndWarpAction.Leave, false, FarWatchWarpCarry.RefusalSwitchPending, WatchEndWarpAction.Leave, null)]
+        [InlineData(WatchEndWarpAction.Leave, true, FarWatchWarpCarry.RefusalSwitchPending, WatchEndWarpAction.Leave, null)]
+        public void AtGo_TheActionFollowsWhereTheCameraIs(object scheduledBoxed, bool watchRunning, string refusal,
+            object wantBoxed, string wantLeft)
+        {
+            string left;
+            Assert.Equal((WatchEndWarpAction)wantBoxed,
+                WatchEndWarp.ResolveAtGo((WatchEndWarpAction)scheduledBoxed, watchRunning, refusal, out left));
+            Assert.Equal(wantLeft, left);
+        }
+
+        // catches: the 1x write waiting on nothing (it must wait the settle check, the abort's
+        // retry hold and a TIMEWARP lock like the carry) or the lock wait never ending.
+        [Fact]
+        public void A1xReset_WaitsLikeTheCarry_ThenGoesEvenUnderALock()
+        {
+            string r;
+            Assert.Equal(FarWatchHandbackWarpStep.WaitSettle, FarWatchWarpCarry.DecideHandbackStep(true,
+                FarWatchWarpCarryMoment.NearExit, 0, null, true, false, 0, out r));
+            Assert.Equal(FarWatchHandbackWarpStep.WaitLock, FarWatchWarpCarry.DecideHandbackStep(false,
+                FarWatchWarpCarryMoment.NearExit, 0, null, true, true, 0, out r));
+            Assert.Equal(FarWatchHandbackWarpStep.Go, FarWatchWarpCarry.DecideHandbackStep(false,
+                FarWatchWarpCarryMoment.Loss, 0, null, true, true, FarWatchWarpCarry.LockWaitMaxUpdates - 1, out r));
+            WatchEndWarpAction a;
+            string left;
+            a = WatchEndWarp.ResolveAtGo(WatchEndWarpAction.ResetTo1x, false, r, out left);
+            Assert.Equal(WatchEndWarpAction.ResetTo1x, a);
+            Assert.Equal(FarWatchHandbackWarpStep.Go, FarWatchWarpCarry.DecideHandbackStep(false,
+                FarWatchWarpCarryMoment.NearExit, 0, null, true, false, 0, out r));
+            Assert.Null(r);
+        }
+
+        // catches: the reset line drifting from the token a lane asserts, or a culture's comma.
+        [Fact]
+        public void ResetLines_ArePinnedAndInvariant()
+        {
+            CultureInfo prev = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                var from = FarWatchWarpCarry.Capture(3, false, StockRails, StockPhysics);
+                Assert.Equal(
+                    "watch end: time warp set to 1x reason=player-stop at=near-exit fromRate=50 fromIndex=3 rails beforeRate=50 toRate=1 toMode=rails lockWaits=0",
+                    WatchEndWarp.FormatResetLine(WatchEndWarp.ReasonPlayerStop, FarWatchWarpCarryMoment.NearExit, from, 50f, 1f, false, 0));
+                Assert.Equal(
+                    "watch end: time warp set to 1x reason=ReturnPoint at=hand-back fromRate=2.5 fromIndex=1 physics beforeRate=1 toRate=1 toMode=rails lockWaits=7",
+                    WatchEndWarp.FormatResetLine("ReturnPoint", FarWatchWarpCarryMoment.HandBack,
+                        new FarWatchWarpSnapshot { Valid = true, RateIndex = 1, Physics = true, Rate = 2.5f }, 1f, 1f, false, 7));
+                Assert.Equal("watch end: time warp left reason=watch-exit at=loss because=ship-not-active fromRate=10",
+                    WatchEndWarp.FormatLeftLine(null, FarWatchWarpCarryMoment.Loss,
+                        FarWatchWarpCarry.Capture(2, false, StockRails, StockPhysics), WatchEndWarp.LeftShipNotActive));
+                Assert.Equal("watch end: time warp reset waiting for=timewarp-lock at=abort reason=PlayerStop lockWaits=3",
+                    WatchEndWarp.FormatWaitLine(FarWatchHandbackWarpStep.WaitLock, FarWatchWarpCarryMoment.Abort, "PlayerStop", 3));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = prev;
+            }
+        }
+    }
+
+    /// <summary>Source gates for the watch-end 1x wiring no headless cell can reach (the live TimeWarp).</summary>
+    public class WatchEndWarpWiringGateTests
+    {
+        private static string Squash(string code) => System.Text.RegularExpressions.Regex.Replace(code, @"\s+", " ");
+
+        private static string Src(string file) => Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", file)));
+
+        // catches (the mutation the brief names): the 1x write deleted, or moved after the line
+        // that claims it ran, or the physics ladder left selected.
+        [Fact]
+        public void TheReset_WritesRailsIndexZero_AndStocksRailsMode_BeforeItsLine()
+        {
+            string body = FarWatchSource.Body(Src("FarWatchController.WarpCarry.cs"),
+                "private void ApplyWatchEndReset(FarWatchWarpSnapshot from, FarWatchWarpCarryMoment at, string reason, int lockWaits)");
+            int write = body.IndexOf("TimeWarp.SetRate(0, true, false);", StringComparison.Ordinal);
+            int mode = body.IndexOf("if (tw.Mode == TimeWarp.Modes.LOW && !InvokeStockSetMode(tw, TimeWarp.Modes.HIGH))", StringComparison.Ordinal);
+            int line = body.IndexOf("ParsekLog.Info(WatchEndWarp.Tag, WatchEndWarp.FormatResetLine(", StringComparison.Ordinal);
+            Assert.True(write >= 0, "the 1x write");
+            Assert.True(mode > write, "the rails mode after the write");
+            Assert.True(line > mode, "the line after both");
+        }
+
+        // catches: a near watch end that never schedules the reset, or schedules it before the
+        // decision that reads the camera, the switch flag and the drone.
+        [Fact]
+        public void ANearWatchExit_SchedulesTheResetFromItsDecision()
+        {
+            string body = FarWatchSource.Body(Src("WatchModeController.cs"),
+                "internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false, string endReason = null)");
+            int decide = body.IndexOf("bool resetWarp = WatchEndWarp.NearExitResetsWarp(!skipCameraRestore, exitingForWatchSwitch, droneExists, endReason);",
+                StringComparison.Ordinal);
+            int skip = body.IndexOf("skipCameraRestore = skipRestore;", StringComparison.Ordinal);
+            int schedule = body.IndexOf("if (resetWarp) { if (host != null) host.ScheduleWatchEndWarpReset(WatchEndWarp.NearReasonToken(endReason)); }",
+                StringComparison.Ordinal);
+            Assert.True(skip >= 0 && decide > skip, "the decision reads the final camera-restore choice");
+            Assert.True(schedule > decide, "the schedule follows the decision");
+            string flight = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs")));
+            string fwd = FarWatchSource.Body(flight, "internal void ScheduleWatchEndWarpReset(string reason)");
+            Assert.Contains("farWatch.ScheduleNearWatchEndWarpReset(reason);", fwd);
+        }
+
+        // catches: a far watch end that keeps the #2909 carry-back (the action never decided at the
+        // hand-back), a loss that ends on the ship never scheduling its 1x, or a new far watch
+        // adopting an ended watch's rate through a pending reset.
+        [Fact]
+        public void FarEnds_DecideTheActionAtTheHandBack_ALossSchedulesA1x_ANewWatchDoesNotAdoptAReset()
+        {
+            string wc = Src("FarWatchController.WarpCarry.cs");
+            string handback = FarWatchSource.Body(wc, "private void CaptureHandbackWarp()");
+            Assert.Contains("handbackWarpAction = WatchEndWarp.HandBackAction(endReason, switchToOtherVessel);", handback);
+            string loss = FarWatchSource.Body(wc, "private void ScheduleLossWarpReset()");
+            Assert.Contains("handbackWarpAction = WatchEndWarpAction.ResetTo1x;", loss);
+            string capture = FarWatchSource.Body(wc, "private void CaptureTakeoverWarp()");
+            int reset = capture.IndexOf("if (handbackWarpPending && handbackWarpAction == WatchEndWarpAction.ResetTo1x)", StringComparison.Ordinal);
+            int adopt = capture.IndexOf("FarWatchWarpCarry.AdoptsPendingCarry(live, carried)", StringComparison.Ordinal);
+            Assert.True(reset >= 0 && adopt > reset, "a pending reset is dropped before the adoption reads the slot");
+            string ctl = Src("FarWatchController.cs");
+            string abort = FarWatchSource.Body(ctl, "private void ResolveAbort()");
+            int toTeardown = abort.IndexOf("Transition(FarWatchTrigger.AbortToTeardown, endReason); ScheduleLossWarpReset();", StringComparison.Ordinal);
+            Assert.True(toTeardown >= 0, "the loss's hand-off to the ship schedules the 1x");
+        }
+
+        // catches: a near watch exit that is not a watch end on the ship losing its keep reason
+        // (a scene exit, a fast-forward transfer, a direct far start), or the end spawn's switch
+        // losing its own reason (the one switch for the owner's 2026-12-01 11:25Z ruling).
+        [Fact]
+        public void TheKeepExits_NameTheirKeepReason()
+        {
+            string policy = Src("ParsekPlaybackPolicy.cs");
+            Assert.Contains("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]); host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);", policy);
+            Assert.Equal(2, CountOf(policy, "ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);"));
+            string flight = Src("ParsekFlight.cs");
+            Assert.Equal(2, CountOf(flight, "watchMode.ExitWatchMode(endReason: WatchEndWarp.KeepSceneExit);"));
+            Assert.Contains("host.ExitWatchMode(endReason: WatchEndWarp.KeepFastForwardTransfer);", Src("ParsekFlightSpawnHost.cs"));
+            Assert.Contains("host.ExitWatchMode(endReason: WatchEndWarp.KeepFarWatchStart);", Src("FarWatchController.cs"));
+        }
+
+        private static int CountOf(string text, string needle)
+        {
+            int n = 0;
+            for (int k = text.IndexOf(needle, StringComparison.Ordinal); k >= 0; k = text.IndexOf(needle, k + 1, StringComparison.Ordinal))
+                n++;
+            return n;
+        }
+    }
+
+    /// <summary>
+    /// The end of a watch whose ghost became a real vessel (owner ruling 2026-12-01 11:29Z, V: "i
+    /// agree with fable and you; 2"): the watch ends on the player's original vessel with one
+    /// screen message; the spawned vessel takes focus only when the original cannot.
+    /// </summary>
+    public class WatchEndSpawnTests
+    {
+        // catches: the far watch switching to the spawned vessel while the ship can take focus
+        // back (the 2026-11-28 rule), or aborting when only the spawned vessel can.
+        [Theory]
+        [InlineData(true, true, null, FarWatchGhostSpawnedEnd.ReturnToShip)]
+        [InlineData(true, false, null, FarWatchGhostSpawnedEnd.ReturnToShip)]
+        [InlineData(true, true, "pending-tree", FarWatchGhostSpawnedEnd.ReturnToShip)]
+        [InlineData(false, true, null, FarWatchGhostSpawnedEnd.SwitchToSpawned)]
+        [InlineData(false, true, "refly", FarWatchGhostSpawnedEnd.HandBackNoVessel)]
+        [InlineData(false, false, null, FarWatchGhostSpawnedEnd.HandBackNoVessel)]
+        public void FarEnd_ReturnsToTheShip_TheSpawnOnlyAsFallback(bool shipUsable, bool spawnedFound, string block,
+            object wantBoxed)
+        {
+            Assert.Equal((FarWatchGhostSpawnedEnd)wantBoxed, WatchEndSpawn.DecideFarEnd(shipUsable, spawnedFound, block));
+        }
+
+        // catches: a failed hand-back after a spawn end aborting instead of falling back, a
+        // fallback onto a dead or gated vessel, or a fallback on an end that was not a spawn.
+        [Theory]
+        [InlineData(true, true, null, true)]
+        [InlineData(true, false, null, false)]
+        [InlineData(true, true, "merge-dialog", false)]
+        [InlineData(false, true, null, false)]
+        public void HandBackFailure_FallsBackToTheSpawn_OnlyForASpawnEnd(bool spawnEnd, bool alive, string block, bool want)
+        {
+            Assert.Equal(want, WatchEndSpawn.ShouldFallBackToSpawned(spawnEnd, alive, block));
+        }
+
+        // catches: the near watch switching to the spawned vessel while the player's vessel is
+        // usable, or switching to an unloaded one (a scene reload).
+        [Theory]
+        [InlineData(true, true, true, NearGhostSpawnedFocus.StayOnShip)]
+        [InlineData(true, false, false, NearGhostSpawnedFocus.StayOnShip)]
+        [InlineData(false, true, true, NearGhostSpawnedFocus.SwitchToSpawned)]
+        [InlineData(false, true, false, NearGhostSpawnedFocus.NoChange)]
+        [InlineData(false, false, false, NearGhostSpawnedFocus.NoChange)]
+        public void NearFocus_StaysOnTheShip_TheSpawnOnlyAsFallback(bool originalUsable, bool found, bool loaded,
+            object wantBoxed)
+        {
+            Assert.Equal((NearGhostSpawnedFocus)wantBoxed, WatchEndSpawn.DecideNearFocus(originalUsable, found, loaded));
+        }
+
+        // catches: the message drifting from the owner's wording ("P1 is now a real vessel in Mun
+        // orbit") or a situation read wrong.
+        [Theory]
+        [InlineData(Vessel.Situations.ORBITING, "Mun", "P1 is now a real vessel in Mun orbit")]
+        [InlineData(Vessel.Situations.LANDED, "Mun", "P1 is now a real vessel, landed on Mun")]
+        [InlineData(Vessel.Situations.PRELAUNCH, "Kerbin", "P1 is now a real vessel, landed on Kerbin")]
+        [InlineData(Vessel.Situations.SPLASHED, "Kerbin", "P1 is now a real vessel, splashed down on Kerbin")]
+        [InlineData(Vessel.Situations.ESCAPING, "Mun", "P1 is now a real vessel, escaping Mun")]
+        [InlineData(Vessel.Situations.FLYING, "Duna", "P1 is now a real vessel, flying over Duna")]
+        [InlineData(Vessel.Situations.SUB_ORBITAL, "Kerbin", "P1 is now a real vessel on a suborbital path over Kerbin")]
+        [InlineData(Vessel.Situations.DOCKED, "Minmus", "P1 is now a real vessel near Minmus")]
+        [InlineData(Vessel.Situations.ORBITING, null, "P1 is now a real vessel in its body orbit")]
+        public void Message_NamesTheVesselWhereItIs(object sitBoxed, string body, string want)
+        {
+            Assert.Equal(want, WatchEndSpawn.FormatSpawnedMessage("P1", (Vessel.Situations)sitBoxed, body));
+        }
+
+        [Fact]
+        public void SpawnedLine_IsPinnedAndInvariant()
+        {
+            CultureInfo prev = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal(
+                    "watch end: the watched ghost is now a real vessel pid=1234567 name='P1' sit=ORBITING body=Mun watch=far focus=ReturnToShip message='P1 is now a real vessel in Mun orbit'",
+                    WatchEndSpawn.FormatSpawnedLine(1234567u, "P1", Vessel.Situations.ORBITING, "Mun", true, "ReturnToShip",
+                        WatchEndSpawn.FormatSpawnedMessage("P1", Vessel.Situations.ORBITING, "Mun")));
+                Assert.Equal("The vessel is now a real vessel near its body",
+                    WatchEndSpawn.FormatSpawnedMessage(null, Vessel.Situations.DOCKED, ""));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = prev;
+            }
         }
     }
 }

@@ -121,7 +121,8 @@ required = [
   # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): the far watch's rate goes back onto the ship once
   # it has settled (the seam's WarpToUT re-asserts its own rate, so any reason passes), and the
   # far watch's view relative to the ghost and its watch camera mode go onto the resumed near
-  # watch, measured 3 frames later.
+  # watch, measured 3 frames later. Owner ruling 2026-12-01 (todo WATCH-END-WARP-TO-1X): this
+  # hand-back keeps the camera on the ghost (the watch goes on), so the rate still carries.
   "\\[FarWatchWarp\\] far watch warp carry: from=[0-9]+ (rails|physics) to=[0-9]+ (rails|physics) at=hand-back reason=",
   "\\[CameraFollow\\] Watch camera mode carried from the far watch: \\S+ -> \\S+ userOverride=",
   "\\[CameraFollow\\] far watch camera carry: at=hand-back [^\\r\\n]* applied=True",
@@ -134,6 +135,9 @@ required = [
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
 ]
 forbidden = [
+  # Todo WATCH-END-WARP-TO-1X (owner ruling 2026-12-01): the GhostNearShip hand-back resumes the
+  # near watch on the ghost, which runs to the quit, so no watch end sets time warp to 1x.
+  "\\[WatchWarp\\] watch end: time warp set to 1x",
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
   "rails=restore-refused",
   "rails warp mode restore threw",
