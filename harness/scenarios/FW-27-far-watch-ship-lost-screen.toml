@@ -1,0 +1,129 @@
+schema = 1
+id = "FW-27-far-watch-ship-lost-screen"
+# =====================================================================================
+# FAR WATCH: THE PLAYER SHIP IS LOST WHILE THE DRONE HAS FOCUS. STOCK'S FLIGHT-ENDED SCREEN
+# COMES UP, THE CAMERA GOES TO WHERE THE SHIP WAS, AND THE SAVE STRIPS THE DRONE.
+#
+# AUTHORED 2026-12-01 (branch `far-watch-fence-lanes`, design `docs/dev/design-far-watch.md`
+# 7.6 / 9.1 / 19.4, the handoff's "the ship-lost screen"). Every token below is read from
+# the code, none from a flight.
+#
+# HOST AND GEOMETRY: FW-13's prefix on `refly-a-recorded` to the 190 km takeover of the
+# Kerbal X pod tip 8da7c2c2a6d84505b4bc121fdb9f528f, with the Jumping Flea (pid
+# 2905720181) packed on the pad about 190 km away.
+#
+# THE LOSS. No committed host loses its ship during a far watch by itself (the ship-safety
+# check refuses or returns before every danger it can see), so `FarWatch op=loseship`
+# destroys the packed ship with stock's own `Vessel.Die` (xUnit `FarWatchLaneSeamTests`,
+# hlib `test_the_loseship_op`). Everything after the destroy call is production: the far
+# watch's `OnVesselWillDestroy` handler.
+#
+# WHAT IT PROVES (7.6, V2):
+#   1. The loss is seen during Following: `player ship lost during far watch
+#      state=Following shipPid=2905720181` (ERROR by design: the ship is gone), the
+#      transition to Aborted with reason ShipLost, and the drone kept active with no ship
+#      to hand back to (`ship lost with the drone active: stock's flight-ended screen shows
+#      in 2 frames`).
+#   2. The camera goes to the lost ship's last place (`camera at the lost ship's last place
+#      body=Kerbin`).
+#   3. Stock's flight-ended screen shows (`ship-lost screen shown (stock FlightResultsDialog,
+#      exit controls on)`), after its persistent save, and that save strips the drone with
+#      no ship repair (`droneStripped=True ... shipLost=True`).
+#
+# NOT COVERED: the screen's two buttons (Revert and Space Center): both leave the flight
+# through stock code, and every save on the way strips the drone (FW-8 / FW-9 / FW-10
+# prove the strip on the other save paths).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-13's prefix verbatim.
+#   2 no idle waits: two frame-driven status steps after the loss (the screen is 2 frames;
+#     stock's screen pauses the clock, so no WarpToUT after it).
+#   3 minimal dwells: none.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: none pinned.
+#   8 tier: operator until measured. Estimated wall about 6 min (FW-13's prefix).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch ship-lost screen on FW-13's host refly-a-recorded: after the 190 km takeover of the Kerbal X pod tip, the Jumping Flea on the pad is destroyed through stock's Vessel.Die (seam op=loseship); the far watch aborts with reason ShipLost, the drone stays active with the camera at the ship's last place, stock's flight-ended screen shows, and its save strips the drone with no ship repair."
+instanceProfile = "stock-minimal"
+tags = ["FW-27", "far-watch", "loop-playback", "watch-mode", "save-load", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 190 km crossing: the takeover happens inside this leg (FW-13's).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "loseship" }, expect = "OK" },
+  # Stock's flight-ended screen pauses the game (FlightResultsDialog.Display ->
+  # FlightDriver.SetPause(true)), so no clock step after the loss: frame-driven steps only.
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f distToShipKm=[0-9.]+",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
+  "farwatch status state=Following ",
+  "farwatch loseship destroying the player ship pid=2905720181 loaded=\\S+ state=Following",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\] player ship lost during far watch state=Following shipPid=2905720181",
+  "\\[FarWatch\\] FarWatch transition from=Following to=Aborted reason=ShipLost ",
+  "\\[FarWatch\\] ship lost with the drone active: stock's flight-ended screen shows in 2 frames",
+  "farwatch loseship complete state=Aborted ",
+  "camera at the lost ship's last place body=Kerbin",
+  "(?s)ship-lost screen shown \\(stock FlightResultsDialog, exit controls on\\) ship=",
+  "\\[CameraDrone\\] activeVesselIdx -?[0-9]+ -> -?[0-9]+ ghostsStripped=[0-9]+ droneStripped=True targetByGuid=False stripPending=\\S+ shipLost=True",
+]
+forbidden = [
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "ship-lost screen failed",
+  "ship-lost screen: no current game",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "illegal transition ignored",
+  "ForceSetActiveVessel threw",
+  "FlightCamera.fetch is null during far watch",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
