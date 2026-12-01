@@ -98,6 +98,8 @@ namespace Parsek
         /// plus the docks and boards of <paramref name="changeClaims"/>: a survivor a claim
         /// after the rewind UT names (pid equal, launch guids known and equal) is held with
         /// <see cref="EvidenceChanges"/> until the claim's UT, unless an earlier use decides it.
+        /// A rescue claim never takes over a survivor a committed recording flies after the
+        /// rewind: that recording's ghost and tip spawn carry the vessel.
         /// </summary>
         internal static List<ReFlyHoldEntry> Classify(
             IReadOnlyList<(uint pid, string guid)> survivors,
@@ -185,6 +187,11 @@ namespace Parsek
                     if (!GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
                     matched = true;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
+                    // A rescue out of a vessel a committed recording flies after the rewind (the
+                    // player switched to the stranded pod and flew it): that recording's ghost and
+                    // tip spawn carry the pod, so the rescue release would spawn a second one.
+                    if (claim.Kind == ClaimKindRescue && entry != null && entry.FlyingRecordingIds.Count > 0)
+                        continue;
                     if (entry == null)
                         entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = guid, FirstClaimUT = double.PositiveInfinity };
                     if (claim.UT < entry.FirstClaimUT)

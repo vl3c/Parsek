@@ -694,7 +694,7 @@ Lanes per family (rows) per timeline operation (columns).
 | DumpGuiTree | 27 | GUI 26, RSC 1 |
 | EnterMapView | 24 | TP 7, FW 4, V 3, GUI 2, RF 2, SLM 2, GS 1, H 1, SPW 1, WL 1 |
 | ReadVesselResources | 24 | MINE 13, IR 5, LAB 3, AST 1, RC 1, RCN 1 |
-| SimulateStockSwitchClick | 21 | FLY 4, S 4, CI 2, EVA 2, MINE 2, ASR 1, FAR 1, GS 1, KB 1, RF 1 +2 |
+| SimulateStockSwitchClick | 22 | FLY 4, S 4, CI 2, EVA 2, MINE 2, ASR 1, FAR 1, GS 1, KB 1, RF 1 +3 |
 | ExitMapView | 20 | FW 10, GUI 2, RF 2, V 2, GS 1, H 1, SPW 1, W 1 |
 | EvaBoard | 19 | EVA 6, RF 3, RW 3, FLG 2, CX 1, LAB 1, RSQ 1, SDM 1, WF 1 |
 | FarWatch | 19 | FW 19 |
@@ -716,9 +716,9 @@ Lanes per family (rows) per timeline operation (columns).
 | LeaveTrackingStation | 6 | RFF 6 |
 | EvaSeatBoard | 5 | SEAT 4, CX 1 |
 | CrewTransfer | 4 | CX 3, KB 1 |
-| CycleVessel | 3 | GC 1, RSQ 1, SWC 1 |
 | EvaSeatLeave | 3 | SEAT 3 |
 | NewGame | 3 | CS 2, SWS 1 |
+| CycleVessel | 2 | GC 1, SWC 1 |
 | EvaChuteDeploy | 2 | EVA 1, GPOS 1 |
 | ExitToMainMenu | 2 | QTM 1, RFQ 1 |
 | PickUpFlag | 2 | FLG 1, WF 1 |
@@ -1960,7 +1960,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RSQ-2-rescue-rebuilt-in-flight-deferred | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +2 | - | LIVE-PROVEN 2026-11-21 |
 | RSQ-3-rescue-deferral-kept-across-rewind | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +2 | - | LIVE-PROVEN 2026-11-21 |
 | RSQ-4-rescue-deferral-kept-across-discard-refly | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, reload +4 | - | LIVE-PROVEN 2026-11-21 |
-| RSQ-5-rescue-pod-held-until-pickup | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +2 | - | AUTHORED 2026-11-30, NEVER FLOWN |
+| RSQ-5-rescue-pod-held-until-pickup | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +2 | - | FLOWN ONCE, PARSEK-FAIL(expectations), FI... |
 
 ### RVC (1)
 
