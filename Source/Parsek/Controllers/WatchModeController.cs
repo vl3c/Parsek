@@ -3537,6 +3537,15 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the recording loops on its own Loop toggle (the Recordings table), outside
+        /// any mission loop unit: the engine draws its cycles, so a watch on one of them stays.
+        /// </summary>
+        internal static bool RecordingLoopsOnItsOwn(Recording rec)
+        {
+            return rec != null && rec.LoopPlayback && Recording.IsLoopableRecording(rec);
+        }
+
+        /// <summary>
         /// Resolves the ghost state being followed in watch mode. Searches overlap ghosts
         /// when watching a specific cycle, falls back to primary if the tracked cycle is lost.
         /// </summary>
@@ -3552,8 +3561,14 @@ namespace Parsek
                 // live loop ghost to follow. Falling back to a stale/dying primary below would
                 // point the camera at a destroyed transform (null FlightCamera.Target), which
                 // floods stock KSP with NREs. Return null so the per-frame no-target safety net
-                // exits watch cleanly and restores the active-vessel camera.
-                if (!host.Engine.IsLoopUnitMember(watchedRecordingIndex))
+                // exits watch cleanly and restores the active-vessel camera. A recording looping on
+                // its own Loop toggle is never a unit member and keeps its cycles: it stays watched.
+                var committedForLoop = RecordingStore.CommittedRecordings;
+                Recording watchedLoopRec = committedForLoop != null && watchedRecordingIndex >= 0
+                    && watchedRecordingIndex < committedForLoop.Count
+                    ? committedForLoop[watchedRecordingIndex] : null;
+                if (!host.Engine.IsLoopUnitMember(watchedRecordingIndex)
+                    && !RecordingLoopsOnItsOwn(watchedLoopRec))
                 {
                     ParsekLog.VerboseRateLimited("CameraFollow",
                         "watch-member-dropped:" + watchedRecordingIndex.ToString(CultureInfo.InvariantCulture),

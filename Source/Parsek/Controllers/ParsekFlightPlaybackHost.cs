@@ -2471,8 +2471,7 @@ namespace Parsek
                 bool isUnitMember = host.cachedLoopUnits.IsMember(watchedIdx);
                 Recording watchedRec = committed != null && watchedIdx < committed.Count
                     ? committed[watchedIdx] : null;
-                bool loopsOnItsOwn = watchedRec != null && watchedRec.LoopPlayback
-                    && Recording.IsLoopableRecording(watchedRec);
+                bool loopsOnItsOwn = WatchModeController.RecordingLoopsOnItsOwn(watchedRec);
                 bool wasUnitMember = watchedUnitMemberIndex == watchedIdx;
                 watchedUnitMemberIndex = isUnitMember ? watchedIdx : -1;
                 if (ShouldExitWatchForLeftLoopUnit(isUnitMember, loopsOnItsOwn, wasUnitMember))

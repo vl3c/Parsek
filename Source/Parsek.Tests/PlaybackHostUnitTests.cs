@@ -772,5 +772,17 @@ namespace Parsek.Tests
             Assert.Equal(expected, ParsekFlightPlaybackHost.ShouldExitWatchForLeftLoopUnit(
                 isUnitMember, loopsOnItsOwn, wasUnitMember));
         }
+
+        [Fact]
+        public void RecordingLoopsOnItsOwn_ReadsTheRecordingsOwnLoopToggle()
+        {
+            var launch = new Recording { RecordingId = "a", LaunchSiteName = "LaunchPad", LoopPlayback = true };
+            Assert.True(WatchModeController.RecordingLoopsOnItsOwn(launch));
+            launch.LoopPlayback = false;
+            Assert.False(WatchModeController.RecordingLoopsOnItsOwn(launch));
+            var debris = new Recording { RecordingId = "b", LaunchSiteName = "LaunchPad", LoopPlayback = true, IsDebris = true };
+            Assert.False(WatchModeController.RecordingLoopsOnItsOwn(debris));
+            Assert.False(WatchModeController.RecordingLoopsOnItsOwn(null));
+        }
     }
 }
