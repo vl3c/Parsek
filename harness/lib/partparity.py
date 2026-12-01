@@ -5814,8 +5814,9 @@ def case_measures(sidecar: Dict) -> Dict[str, Dict[str, float]]:
     stores and the gate compares): every BASELINE_MEASURES value that is a number. A
     stowed case keys its views bare; a state case keys its event route ``event:<view>``
     (the view block itself) and its start route ``start:<view>`` (each view's ``start``
-    block). The ``stowedRef`` block is not judged, so it is not baselined. A motion case has none: its pictures are
-    the motion frames', judged through its timing (``motion_case_measures``)."""
+    block). The ``stowedRef`` block is not judged, so it is not baselined. A motion case has
+    none: its pictures are the motion frames', judged through its timing
+    (``motion_case_measures``)."""
     out: Dict[str, Dict[str, float]] = {}
     if is_motion_case(sidecar):
         return out
