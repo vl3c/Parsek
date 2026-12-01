@@ -432,10 +432,6 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// The window button's refusal for a <c>via=recordings|timeline|missions</c> start, or
-        /// null when the press may go ahead: the button must be enabled and not the W* exit.
-        /// </summary>
-        /// <summary>
         /// A window button start while a far watch runs is the player's W press during the watch
         /// (design-far-watch.md 12.2, 17.6): the row's button is read and pressed as drawn, and its
         /// one W decision acts (a follow switch, a hand-back to the near watch, or a refusal). Every
@@ -446,6 +442,10 @@ namespace Parsek.TestCommands
             return farWatchRunning && op == FarWatchOp.Start && !string.IsNullOrEmpty(viaButton);
         }
 
+        /// <summary>
+        /// The window button's refusal for a <c>via=recordings|timeline|missions</c> start, or
+        /// null when the press may go ahead: the button must be enabled and not the W* exit.
+        /// </summary>
         internal static string ButtonEntryRefusal(bool enabled, bool isWatching, string reason)
         {
             if (enabled && !isWatching)

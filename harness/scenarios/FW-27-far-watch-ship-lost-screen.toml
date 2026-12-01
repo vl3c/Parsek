@@ -36,8 +36,9 @@ id = "FW-27-far-watch-ship-lost-screen"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-13's prefix verbatim.
-#   2 no idle waits: one explicit-UT 1x leg of 5 s after the loss (the screen is 2 frames).
-#   3 minimal dwells: 5 s.
+#   2 no idle waits: two frame-driven status steps after the loss (the screen is 2 frames;
+#     stock's screen pauses the clock, so no WarpToUT after it).
+#   3 minimal dwells: none.
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: none pinned.
@@ -71,7 +72,10 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "loseship" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+265}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Stock's flight-ended screen pauses the game (FlightResultsDialog.Display ->
+  # FlightDriver.SetPause(true)), so no clock step after the loss: frame-driven steps only.
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]

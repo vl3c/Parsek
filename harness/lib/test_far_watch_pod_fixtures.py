@@ -38,9 +38,10 @@ REFUSE_DANGER_WITHIN = 600.0
 DANGER_LEAD = 300.0
 HAND_BACK_METERS = 250000.0
 NEAR_WATCH_METERS = 300000.0
-# Since V's 2026-11-30 200 km near range: the takeover at 190 km, the near watch's cutoff at 200 km.
+# Since V's 2026-11-30 200 km near range: the takeover at 190 km, the near watch's exit cutoff at
+# 205 km (WatchModeController.WatchExitCutoffMeters; 200 km is the entry range).
 TAKEOVER_METERS = 190000.0
-NEAR_CUTOFF_METERS = 200000.0
+NEAR_CUTOFF_METERS = 205000.0
 ATMOSPHERE_TOP = 70000.0
 
 
@@ -323,8 +324,6 @@ class FarWatchPodSuborbitalTests(unittest.TestCase):
         self.assertGreater(nearest, NEAR_WATCH_METERS)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class FarWatchPodSnapBackTests(unittest.TestCase):
@@ -375,3 +374,7 @@ class FarWatchPodSnapBackTests(unittest.TestCase):
         danger = b.SNAPBACK_CROSSING_UT
         self.assertGreater(danger - takeover, 120.0)
         self.assertLess(danger - takeover, REFUSE_DANGER_WITHIN - 100.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

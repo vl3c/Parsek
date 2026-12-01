@@ -671,7 +671,7 @@ Lanes per family (rows) per timeline operation (columns).
 | WarpToUT | 343 | RW 25, FW 24, V 21, LAB 18, MINE 14, QL 13, EVA 12, SPW 11, PP 10 +88 |
 | SaveGame | 327 | RW 25, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
 | DiscardTree | 294 | V 65, FW 22, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 12, SPW 9 +53 |
-| RecordingState | 290 | RF 28, V 21, QL 17, FW 14, LAB 14, MINE 12, VN 12, CS 11, EVA 11 +65 |
+| RecordingState | 291 | RF 28, V 21, QL 17, FW 15, LAB 14, MINE 12, VN 12, CS 11, EVA 11 +65 |
 | MissionMark | 251 | RW 25, LAB 17, EVA 14, MINE 12, SPW 11, CS 10, QL 9, IR 7, L 6 +76 |
 | RunTests | 241 | H 71, RW 25, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +51 |
 | StartRecording | 237 | B 23, RW 23, EVA 15, LAB 14, MINE 12, SPW 9, VN 8, S 7, FAR 6 +61 |

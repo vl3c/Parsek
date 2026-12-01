@@ -18,8 +18,8 @@ id = "FW-25-far-watch-snap-back-unsafe-ship"
 #
 # GEOMETRY (COMPUTED from the recording's points and the capsule's conic): at UT 21590 the
 # capsule is about 101 km up, about 114 km from the ascent ghost on the pad, and flies
-# east faster than it, so the distance passes 190 km (the takeover) about 95 s later and
-# 200 km (the near watch's cutoff) about 104 s after the start, with the capsule above the
+# east faster than it, so the distance passes 190 km (the takeover) about 81 s later and
+# 205 km (the near watch's exit cutoff, WatchExitCutoffMeters) about 117 s after the start, with the capsule above the
 # air throughout. At the takeover its fall through h_safe is about 350 s away, inside
 # FarWatchShipSafety.RefuseDangerWithinSeconds (600 s), so the safety verdict is Refused
 # ReturnTooClose.
@@ -29,7 +29,7 @@ id = "FW-25-far-watch-snap-back-unsafe-ship"
 #      (`takeover requested rec=#0 ...`), which is refused by the safety check
 #      (`verdict=Refused reason=ReturnTooClose`, `takeover refused reason=unsafe:ReturnTooClose`);
 #      no drone is built.
-#   2. At the 200 km cutoff the near watch ends as before the far watch existed, and the
+#   2. At the 205 km exit cutoff the near watch ends as before the far watch existed, and the
 #      far watch's one screen message names the refusal
 #      (`snap-back screen message: Watch ended at 200 km: <reason>`).
 #
@@ -39,7 +39,7 @@ id = "FW-25-far-watch-snap-back-unsafe-ship"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: W1's host and tree, derived by a builder; no flight of its own.
 #   2 no idle waits: explicit-UT 1x WarpToUT legs to just past the cutoff.
-#   3 minimal dwells: the last leg ends about 30 s past the computed cutoff.
+#   3 minimal dwells: the last leg ends about 18 s past the computed exit cutoff.
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: the recordings count is FW-4's window.
@@ -47,7 +47,7 @@ id = "FW-25-far-watch-snap-back-unsafe-ship"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch snap-back with an unsafe ship on kerbin-splashdown-pod-snapback (W1's host with the B4 capsule on a 60 x 106 km arc that falls through h_safe about 350 s after the takeover): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose, and at the 200 km cutoff the watch ends with one screen message naming the refusal; no drone is built."
+description = "Far watch snap-back with an unsafe ship on kerbin-splashdown-pod-snapback (W1's host with the B4 capsule on a 60 x 106 km arc that falls through h_safe about 350 s after the takeover): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose, and at the 205 km exit cutoff the watch ends with one screen message naming the refusal; no drone is built."
 instanceProfile = "stock-minimal"
 tags = ["FW-25", "far-watch", "loop-playback", "watch-mode", "kerbin"]
 
@@ -70,7 +70,7 @@ steps = [
   # The ascent member is live from the anchor (UT 21583.965).
   { cmd = "WarpToUT", args = { ut = "21590", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 120 },
-  # 1x across the 190 km takeover and the 200 km cutoff (computed about 21685 and 21694).
+  # 1x across the 190 km takeover and the 205 km exit cutoff (computed about 21671 and 21707).
   { cmd = "WarpToUT", args = { ut = "21725", maxRate = "1" },                 expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
