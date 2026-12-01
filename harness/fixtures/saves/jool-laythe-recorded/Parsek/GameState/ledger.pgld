@@ -25,6 +25,8 @@ GAME_ACTION
 	milestoneFundsAwarded = 800
 	milestoneRepAwarded = 0
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneMannedUT = 31.479999999999418
 }
 GAME_ACTION
 {
@@ -79,19 +81,24 @@ GAME_ACTION
 	ut = 224.53989196781259
 	type = 4
 	actionId = act_8c89f1de49da4cecb9799fcd85a87bac
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 7
 	milestoneId = ReachedSpace
 	milestoneFundsAwarded = 8000
 	milestoneRepAwarded = 1
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneVesselName = Duna Rocket
+	milestoneVesselFlag = 
+	milestoneCrew = Valentina Kerman
+	milestoneMannedUT = 224.53989196781259
 }
 GAME_ACTION
 {
 	ut = 224.57989196781259
 	type = 4
 	actionId = act_53e70e68d2684acf88d8e1ed9e249dc9
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 8
 	milestoneId = RecordsSpeed
 	milestoneFundsAwarded = 0
@@ -103,43 +110,53 @@ GAME_ACTION
 	ut = 1689.8761260985307
 	type = 4
 	actionId = act_e8e797851b4f497b946cb77a3989ffb9
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 9
 	milestoneId = Orbit
 	milestoneFundsAwarded = 12000
 	milestoneRepAwarded = 2
 	milestoneSciAwarded = 1
+	milestoneCompletedAs = both
+	milestoneVesselName = Duna Rocket
+	milestoneVesselFlag = 
+	milestoneCrew = Valentina Kerman
+	milestoneMannedUT = 27787319.41951086
+	milestoneUnmannedUT = 27787319.41951086
 }
 GAME_ACTION
 {
 	ut = 4145181.2881059996
 	type = 4
 	actionId = act_98736c2c8e214d3396f828d71d836614
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 10
 	milestoneId = Kerbin/Escape
 	milestoneFundsAwarded = 13200
 	milestoneRepAwarded = 2
 	milestoneSciAwarded = 1
+	milestoneCompletedAs = manned
+	milestoneMannedUT = 4145181.2881059996
 }
 GAME_ACTION
 {
 	ut = 4145181.2881059996
 	type = 4
 	actionId = act_2737c48d24c6442ab7a5e944ceefe723
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 11
 	milestoneId = Sun/Flyby
 	milestoneFundsAwarded = 19000
 	milestoneRepAwarded = 1
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneMannedUT = 4145181.2881059996
 }
 GAME_ACTION
 {
 	ut = 4145181.2881059996
 	type = 4
 	actionId = act_46c25b2fc3ef47d9b9117b399c5a54d1
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 12
 	milestoneId = Orbit
 	milestoneFundsAwarded = 18240
@@ -151,31 +168,35 @@ GAME_ACTION
 	ut = 26472701.680803671
 	type = 4
 	actionId = act_ca4d88d4d8ee4a9abea9ca8abfdf9b72
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 13
 	milestoneId = Jool/Flyby
 	milestoneFundsAwarded = 25000
 	milestoneRepAwarded = 1
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneMannedUT = 26472701.680803671
 }
 GAME_ACTION
 {
 	ut = 26472701.680803671
 	type = 4
 	actionId = act_94b721efe4744aca94d84d7d98ca66b0
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 14
 	milestoneId = Sun/Escape
 	milestoneFundsAwarded = 13680
 	milestoneRepAwarded = 1
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneMannedUT = 26472701.680803671
 }
 GAME_ACTION
 {
 	ut = 27787091.959515944
 	type = 4
 	actionId = act_086dcfbd27604139ac8c65a788d04a6d
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 15
 	milestoneId = Orbit
 	milestoneFundsAwarded = 24000
@@ -187,7 +208,7 @@ GAME_ACTION
 	ut = 26.299999999999528
 	type = 11
 	actionId = act_e16ddac2447f4a2385464c9eee112eaa
-	recordingId = 6ec754809cdd40bd99a98ede1ecb8f9b
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 1
 	kerbalName = Valentina Kerman
 	kerbalRole = Pilot
@@ -214,10 +235,10 @@ GAME_ACTION
 {
 	ut = 26.299999999999528
 	type = 11
-	actionId = act_d6d24c3f01864a6798fc59f18b872d75
+	actionId = act_b9370446cbbf4ee093d04f6570f4db37
 	recordingId = ddcc6d007ff54a9c8246c7958011883a
 	seq = 1
-	cseq = 5
+	cseq = 8
 	kerbalName = Valentina Kerman
 	kerbalRole = Pilot
 	startUT = 26.3
@@ -227,57 +248,81 @@ GAME_ACTION
 }
 GAME_ACTION
 {
-	ut = 28814457.136207208
+	ut = 28814456.377656549
 	type = 4
-	actionId = act_d5e0dcf3976d4fd998da9594b06cc11b
-	recordingId = 96d1d5b93f6e49dabd42473955c90e8e
+	actionId = act_703fddd5e2ba43919b90d04cf0b87881
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 1
 	cseq = 2
 	milestoneId = Laythe/Flyby
 	milestoneFundsAwarded = 0
 	milestoneRepAwarded = 0
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
 }
 GAME_ACTION
 {
-	ut = 28814457.136207208
-	type = 4
-	actionId = act_a6d7a6c03cf44dcd9045b5b40f1064c2
-	recordingId = 96d1d5b93f6e49dabd42473955c90e8e
+	ut = 28814456.377656549
+	type = 43
+	actionId = act_9206b0df028343c7a0332a7c529b7035
+	recordingId = 192d925225b74e19bd963867fe3939ad
 	seq = 2
 	cseq = 3
+	milestoneId = Laythe/Flyby
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 28814456.377656549
+	type = 4
+	actionId = act_d147bb3564c64b16a0d1c0b02fff3025
+	recordingId = 192d925225b74e19bd963867fe3939ad
+	seq = 3
+	cseq = 4
 	milestoneId = Jool/Escape
 	milestoneFundsAwarded = 0
 	milestoneRepAwarded = 0
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
 }
 GAME_ACTION
 {
-	ut = 28816735.280759785
+	ut = 28814456.377656549
+	type = 43
+	actionId = act_1ab9877792994b9b99d14be39b7e788f
+	recordingId = 192d925225b74e19bd963867fe3939ad
+	seq = 4
+	cseq = 5
+	milestoneId = Jool/Escape
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 28816733.6883468
 	type = 4
-	actionId = act_37a71986be8e48e2bd92643a6475ee94
-	recordingId = 96d1d5b93f6e49dabd42473955c90e8e
-	seq = 3
-	cseq = 4
+	actionId = act_132c44e1758644f89b10ee8f1a34765f
+	recordingId = 192d925225b74e19bd963867fe3939ad
+	seq = 5
+	cseq = 6
 	milestoneId = Laythe/Orbit
 	milestoneFundsAwarded = 0
 	milestoneRepAwarded = 0
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneVesselName = Duna Rocket
+	milestoneVesselFlag = 
+	milestoneCrew = Valentina Kerman
 }
 GAME_ACTION
 {
-	ut = 27787318.279510885
-	type = 11
-	actionId = act_c61d498ea6a74e8c9a16d9a7aadf153b
-	recordingId = 96d1d5b93f6e49dabd42473955c90e8e
-	seq = 1
-	cseq = 6
-	kerbalName = Valentina Kerman
-	kerbalRole = Pilot
-	startUT = 27787318
-	endUT = 28816906
-	endState = 0
-	xpGained = 0
+	ut = 28816733.6883468
+	type = 43
+	actionId = act_9e72591a40284514899270f63971066e
+	recordingId = 192d925225b74e19bd963867fe3939ad
+	seq = 6
+	cseq = 7
+	milestoneId = Laythe/Orbit
+	milestoneKind = manned
 }
 PROGRESS_SEED
 {

@@ -1,4 +1,4 @@
-ut = 28816905.02919719
+ut = 28816903.896725602
 funds = 0
 science = 0
 reputation = 0
@@ -40,6 +40,12 @@ CREW_ROSTER
 	{
 		name = Valentina Kerman
 		status = Assigned
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Debmal Kerman
+		status = Available
 		trait = Pilot
 	}
 }

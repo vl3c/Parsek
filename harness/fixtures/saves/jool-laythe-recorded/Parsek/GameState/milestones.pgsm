@@ -157,37 +157,64 @@ MILESTONE
 }
 MILESTONE
 {
-	id = f3d07f975db7486db7cedfbbbfd503a6
+	id = 45b776b1c2b0472ab60e8c5c5d26b1e6
 	startUT = 27787151.259514619
-	endUT = 28816905.02919719
+	endUT = 28816903.896725602
 	recordingId = 6ec68e87b782476f970a71df8c8b4685
 	committed = True
-	lastReplayedIdx = 2
+	lastReplayedIdx = 5
 	GAME_STATE_EVENT
 	{
-		ut = 28814457.136207208
+		ut = 28814456.377656549
 		type = 18
 		key = Laythe/Flyby
 		detail = funds=0;rep=0;sci=0
-		recordingId = ddcc6d007ff54a9c8246c7958011883a
+		recordingId = 192d925225b74e19bd963867fe3939ad
 		cseq = 2
 	}
 	GAME_STATE_EVENT
 	{
-		ut = 28814457.136207208
-		type = 18
-		key = Jool/Escape
-		detail = funds=0;rep=0;sci=0
-		recordingId = ddcc6d007ff54a9c8246c7958011883a
+		ut = 28814456.377656549
+		type = 28
+		key = Laythe/Flyby
+		detail = kind=manned
+		recordingId = 192d925225b74e19bd963867fe3939ad
 		cseq = 3
 	}
 	GAME_STATE_EVENT
 	{
-		ut = 28816735.280759785
+		ut = 28814456.377656549
+		type = 18
+		key = Jool/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = 192d925225b74e19bd963867fe3939ad
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 28814456.377656549
+		type = 28
+		key = Jool/Escape
+		detail = kind=manned
+		recordingId = 192d925225b74e19bd963867fe3939ad
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 28816733.6883468
 		type = 18
 		key = Laythe/Orbit
 		detail = funds=0;rep=0;sci=0
-		recordingId = ddcc6d007ff54a9c8246c7958011883a
-		cseq = 4
+		recordingId = 192d925225b74e19bd963867fe3939ad
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 28816733.6883468
+		type = 28
+		key = Laythe/Orbit
+		detail = kind=manned
+		recordingId = 192d925225b74e19bd963867fe3939ad
+		cseq = 7
 	}
 }
