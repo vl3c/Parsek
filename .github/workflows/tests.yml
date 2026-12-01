@@ -29,24 +29,60 @@ concurrency:
 # - the gate (`gate`, shown as "tests") passes only when every one of them
 #   passed, and it is the check branch protection requires.
 #
-# Where the two C# jobs run: the repository variable CI_LOCAL_RUNNER. When it
-# is `on`, they run on Vlad's PC (self-hosted Linux runners in WSL with the
-# label `parsek-pc`, two of them working on one run at once); unset or
-# anything else, they run on GitHub's ubuntu-latest like the other jobs
-# always do. The expression routes an
-# honest fork pull request to ubuntu-latest (where the ksp-refs check refuses
-# it, because forks get no secrets), but it is NOT the security boundary: a
-# fork's pull_request run executes the fork's own copy of this file, which can
-# name the PC's labels directly. The boundary is on the PC: the runner's
-# job-started hook refuses every job whose pull request head is not a branch
-# of vl3c/Parsek, and the repository requires approval before any outside
-# contributor's workflow runs. When the PC is off, set the variable to `off`
-# (Settings -> Secrets and variables -> Actions -> Variables), cancel the
-# queued run and start a new one.
+# Where the two C# jobs run: the `route` job decides (scripts/ci_pick_runner.py).
+# Vlad's PC hosts self-hosted Linux runners in WSL (label `parsek-pc`) and
+# publishes a heartbeat about once a minute while GitHub sees one of them
+# online (scripts/ci-runner-heartbeat.sh writes the repository variable
+# PC_RUNNER_HEARTBEAT). A heartbeat under three minutes old sends both C# jobs
+# to the PC; a stale or missing one sends them to GitHub's ubuntu-latest, so a
+# PC that is off or asleep needs no action. The repository variable
+# CI_LOCAL_RUNNER overrides it: `off` always uses the cloud, `force` always
+# the PC. The route sends an honest fork pull request to ubuntu-latest (where
+# the ksp-refs check refuses it, because forks get no secrets), but it is NOT
+# the security boundary: a fork's pull_request run executes the fork's own
+# copy of this file, which can name the PC's labels directly. The boundary is
+# on the PC: the runner's job-started hook refuses every job whose pull
+# request head is not a branch of vl3c/Parsek
+# (scripts/ci-runner-guard-fork-jobs.sh), and the repository requires
+# approval before any outside contributor's workflow runs. A job on the PC is
+# still code from a pull request, so the runner units confine it: an account
+# with no sudo, no Windows drives or programs, no other home directory and no
+# localhost service (scripts/ci-runner-hardening.conf). A job already
+# queued for the PC when it goes to sleep waits for it; cancel the run and
+# re-run ALL jobs (re-running only the failed ones reuses this pick).
 jobs:
+  # Picks the runner for the two C# jobs (see the header). An error in the
+  # pick itself falls back to the cloud; a failure before it (checkout, runner)
+  # skips the C# jobs, which reds the gate.
+  route:
+    name: route C# jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs_on: ${{ steps.pick.outputs.runs_on }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci_pick_runner.py
+          sparse-checkout-cone-mode: false
+
+      - name: Pick PC or cloud
+        id: pick
+        env:
+          CI_LOCAL_RUNNER: ${{ vars.CI_LOCAL_RUNNER }}
+          PC_RUNNER_HEARTBEAT: ${{ vars.PC_RUNNER_HEARTBEAT }}
+          IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if ! python3 scripts/ci_pick_runner.py; then
+            echo "the pick failed; using the cloud"
+            echo 'runs_on="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+          fi
+
   tests:
     name: tests (C# IL graph)
-    runs-on: ${{ (vars.CI_LOCAL_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted", "parsek-pc"]') || 'ubuntu-latest' }}
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
     timeout-minutes: 30
     steps:
       # Fork PRs get no repo secrets, so the private DLL checkout below cannot
@@ -167,7 +203,8 @@ jobs:
   # its own build.
   xunit:
     name: tests (xUnit)
-    runs-on: ${{ (vars.CI_LOCAL_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted", "parsek-pc"]') || 'ubuntu-latest' }}
+    needs: route
+    runs-on: ${{ fromJSON(needs.route.outputs.runs_on) }}
     timeout-minutes: 30
     steps:
       # Same readable refusal for a fork PR as the IL graph job.
@@ -280,6 +317,11 @@ jobs:
       # the co-change cells. Gate on the exit code.
       - name: Architecture map tests
         run: python3 -m unittest discover -s scripts/arch -q
+
+      # The CI helper scripts themselves: the runner pick and the harness
+      # shard split (scripts/test_ci_scripts.py), under a second.
+      - name: CI script tests
+        run: python3 -m unittest discover -s scripts -p 'test_ci_*.py' -q
 
   # The required check. `if: always()` is load-bearing: a job skipped because
   # a needed job failed reports "skipped", and GitHub counts a skipped

@@ -784,6 +784,12 @@ the updates below record how each verb arrived.
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
 
+> Update (PlaceBeside, 2026-11-30): one ADDITIVE verb, `PlaceBeside targetPid= | crew=
+> distance=`, taking the table to **70 implemented / 4 reserved**. The active vessel put in
+> orbit a few metres from another vessel through stock's own Rendezvous cheat, so a rescue
+> lane reaches a stranded pod without a rendezvous flight (lane RSQ-5). Full contract below
+> (`#### PlaceBeside`).
+
 > Update (KscMarkerRecover, 2026-10-04): one ADDITIVE verb, `KscMarkerRecover pid=`, taking
 > the table to **48 implemented / 4 reserved**. The third recovery a player makes, from the
 > Space Center without entering the Tracking Station: the vessel's stock KSC marker, opened
@@ -5533,6 +5539,40 @@ pre-switch-handoff inert`, `forceGhost` one of `skipped no-ghost refused switche
 in stock's candidate order (`none` when empty). Line `cyclevessel result` plus the payload as
 `key=value`. Pure half `TestCommandCycleVessel`, applier `ParsekTestCommandAddon.CycleVessel.cs`,
 mirrored by `CycleVesselSourceSyncTests`.
+
+#### PlaceBeside (additive; the active vessel put beside another in orbit)
+
+**Why.** A rescue contract's stranded pod sits in low orbit, and a lane that boards its kerbal
+onto the player's craft needs the two side by side. Flying a rendezvous is minutes of autopilot
+the lane does not test. Stock already has the shortcut: the Alt+F12 cheat menu's Set Orbit
+"Rendezvous" page calls `FlightGlobals.SetShipOrbitRendezvous(target, relPosition, relVelocity)`
+(decompiled), which puts the ACTIVE vessel on rails at the target's orbital position plus the
+offset (in the basis cross(velocity, normal) / velocity / normal) with the target's velocity plus
+the relative one, through stock's own `PrepForOrbitSet` / `PostOrbitSet`.
+
+**Grammar.** `cmd=PlaceBeside targetPid=<persistentId> | crew=<full kerbal name>
+distance=<m>`, issued in FLIGHT. Exactly one selector (`placebeside-target-arg-missing` /
+`-target-arg-conflict`); `targetPid=` a positive uint (`-target-pid-arg-invalid`); `crew=` names
+the one vessel carrying that kerbal, ordinal (a contract's pod, whose pid no spec can know);
+`distance=` REQUIRED, metres in [2, 200] (`-distance-arg-missing` / `-distance-arg-invalid`). The
+five arg reasons are deterministic.
+
+**Behavior.** Refuses with no active vessel (`placebeside-no-active-vessel`). Collects every live
+vessel that is not a Parsek ghost map vessel and picks the target: none matches
+(`-target-not-found`), two carry the kerbal (`-target-ambiguous`), the match is the active vessel
+(`-target-is-active`), or it is not ORBITING / SUB_ORBITAL / ESCAPING (`-target-not-in-flight`);
+all gate-class. Otherwise calls `SetShipOrbitRendezvous(target, (0, distance, 0), zero)`: the
+active vessel `distance` metres AHEAD along the target's velocity with the target's velocity, and
+logs `placebeside applied: vessel= pid= target= targetPid= targetSit= distance= before= ut=`
+(`before=` the metres between the two before the move); a refusal logs `placebeside rejected
+reason=`.
+
+**Phases.** SINGLE-PHASE (the orbit is set inside the call; stock packs the vessel until physics
+resumes, so a lane waits to `settleUT` before the next physical step), `RequiresFlight`, default
+60 s budget, world-mutating tail role, `recording` post-mission role. OK payload in this order:
+`pid targetPid target distance ut settleUT` (`settleUT = ut + 5`). Pure half
+`TestCommandPlaceBeside`, applier `ParsekTestCommandAddon.PlaceBeside.cs`, xUnit
+`TestCommandPlaceBesideTests`, mirrored by `PlaceBesideSourceSyncTests`.
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 

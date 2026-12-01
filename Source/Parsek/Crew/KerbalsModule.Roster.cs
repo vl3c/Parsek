@@ -479,6 +479,247 @@ namespace Parsek
         }
 
         /// <summary>
+        /// One kerbal the reached-rescue pass makes crew: the rescued kerbal's name and the
+        /// trait his rescue row recorded (null when unknown), which a kerbal created because
+        /// he is missing from the roster gets.
+        /// </summary>
+        internal struct RescueToMake
+        {
+            public string Name;
+            public string Trait;
+
+            public RescueToMake(string name, string trait)
+            {
+                Name = name;
+                Trait = trait;
+            }
+        }
+
+        /// <summary>What the reached-rescue pass does with one named kerbal.</summary>
+        internal enum RescuePromotion
+        {
+            /// <summary>No roster entry of that name (the loaded save predates the rescue
+            /// contract's offer, which is when stock creates the stranded kerbal): created as
+            /// Crew, Available, as the rescue flight left him (owner ruling 2026-11-30).</summary>
+            CreateMissing,
+            /// <summary>Not an Unowned kerbal: already crew (stock, the end spawn or an earlier
+            /// pass made him), or some other kerbal now carries the name.</summary>
+            NotUnowned,
+            /// <summary>Unowned but Dead or Missing in this world: left alone, so a promotion
+            /// never hands stock a kerbal to respawn.</summary>
+            NotAlive,
+            /// <summary>Unowned and aboard a vessel: becomes Crew, stays Assigned there.</summary>
+            PromoteAboard,
+            /// <summary>Unowned, Assigned and aboard no vessel: becomes Crew and Available.</summary>
+            PromoteFree,
+            /// <summary>Unowned and Available: becomes Crew, status kept.</summary>
+            PromoteKeepStatus
+        }
+
+        /// <summary>
+        /// The reached-rescue decision for one kerbal. <paramref name="aboardAnyVessel"/> is
+        /// read only for an Assigned Unowned kerbal. An Assigned kerbal aboard no vessel is
+        /// freed the way stock's <c>KerbalRoster.ValidateAssignments</c> frees an Assigned
+        /// crew member no protoVessel carries at every game load (decompiled KSP 1.12.5). Pure.
+        /// </summary>
+        internal static RescuePromotion DecideRescuePromotion(
+            ProtoCrewMember.KerbalType? type, ProtoCrewMember.RosterStatus? status, Func<bool> aboardAnyVessel)
+        {
+            if (!type.HasValue)
+                return RescuePromotion.CreateMissing;
+            if (type.Value != ProtoCrewMember.KerbalType.Unowned)
+                return RescuePromotion.NotUnowned;
+            if (status == ProtoCrewMember.RosterStatus.Dead || status == ProtoCrewMember.RosterStatus.Missing)
+                return RescuePromotion.NotAlive;
+            if (status == ProtoCrewMember.RosterStatus.Assigned)
+            {
+                bool aboard = aboardAnyVessel == null || aboardAnyVessel();
+                return aboard ? RescuePromotion.PromoteAboard : RescuePromotion.PromoteFree;
+            }
+            return RescuePromotion.PromoteKeepStatus;
+        }
+
+        /// <summary>
+        /// Makes the rescues whose rescue flight the clock has seen end (todo
+        /// REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER,
+        /// <see cref="LedgerOrchestrator.ResolveCommittedRescuesToMake"/>): a load back in time
+        /// put the rescued kerbal back among stock's Unowned contract kerbals (or before his
+        /// offer, off the roster), and nothing else rescues him again. Turns him into Crew the
+        /// way stock's <c>RecoverAsset.OnParameterStateChange</c> does (decompiled:
+        /// <c>type = Crew</c>), with the crew events suppressed: the ledger row is the record.
+        /// Where the flight left him decides his status: aboard its end-spawned vessel he stays
+        /// Assigned there; aboard no vessel (a recovered rescue) he is Available; missing from
+        /// the roster he is created Available with the recorded trait
+        /// (<paramref name="create"/>: name, trait). Idempotent by state: every later pass names
+        /// him again and finds him Crew. <paramref name="promote"/> takes the name and whether
+        /// to make him Available. Returns the number promoted or created.
+        /// </summary>
+        internal static int PromoteReachedCommittedRescues(
+            IList<RescueToMake> rescues,
+            Func<string, ProtoCrewMember.KerbalType?> readType,
+            Func<string, ProtoCrewMember.RosterStatus?> readStatus,
+            Func<string, bool> isAboardAnyVessel,
+            Func<string, bool, bool> promote,
+            Func<string, string, bool> create)
+        {
+            if (rescues == null || rescues.Count == 0 || readType == null
+                || readStatus == null || promote == null)
+                return 0;
+            int promoted = 0, freed = 0, created = 0, notUnowned = 0, notAlive = 0, failed = 0;
+            for (int i = 0; i < rescues.Count; i++)
+            {
+                string name = rescues[i].Name;
+                string trait = rescues[i].Trait;
+                if (string.IsNullOrEmpty(name)) continue;
+                ProtoCrewMember.KerbalType? type = readType(name);
+                ProtoCrewMember.RosterStatus? status = readStatus(name);
+                RescuePromotion decision = DecideRescuePromotion(type, status,
+                    () => isAboardAnyVessel == null || isAboardAnyVessel(name));
+                // Every past rescue is named on every pass, so the settled answers are
+                // rate-limited per kerbal.
+                switch (decision)
+                {
+                    case RescuePromotion.NotUnowned:
+                        notUnowned++;
+                        ParsekLog.VerboseRateLimited(Tag, "rescue-not-unowned|" + name,
+                            $"Committed rescue reached: '{name}' already type={type.Value}; nothing to do");
+                        continue;
+                    case RescuePromotion.NotAlive:
+                        notAlive++;
+                        ParsekLog.InfoRateLimited(Tag, "rescue-not-alive|" + name + "|" + status,
+                            $"Committed rescue reached but '{name}' is Unowned and {status.Value} in this world; " +
+                            "left alone (a promotion would hand stock a kerbal to respawn)");
+                        continue;
+                    case RescuePromotion.CreateMissing:
+                        if (create != null && create(name, trait))
+                        {
+                            created++;
+                            ParsekLog.Info(Tag,
+                                $"Committed rescue applied: '{name}' created as Crew (trait={trait ?? "(random)"}, " +
+                                "Available) as the clock reached the end of the flight that rescued him " +
+                                "(the loaded save predates his contract offer; no stock event: the ledger row is the record)");
+                        }
+                        else
+                        {
+                            failed++;
+                            ParsekLog.Warn(Tag,
+                                $"Committed rescue reached but '{name}' is not on the roster and creating him failed");
+                        }
+                        continue;
+                }
+                bool makeAvailable = decision == RescuePromotion.PromoteFree;
+                if (promote(name, makeAvailable))
+                {
+                    promoted++;
+                    if (makeAvailable) freed++;
+                    string where = decision == RescuePromotion.PromoteAboard
+                        ? "aboard a vessel: stays Assigned there"
+                        : makeAvailable
+                            ? "aboard no vessel: Assigned -> Available, as stock's ValidateAssignments does at load"
+                            : $"status {(status.HasValue ? status.Value.ToString() : "(unknown)")} kept";
+                    ParsekLog.Info(Tag,
+                        $"Committed rescue applied: '{name}' Unowned -> Crew as the clock reached the end of " +
+                        $"the flight that rescued him ({where}; no stock rescue event: the ledger row is the record)");
+                }
+                else
+                {
+                    failed++;
+                    ParsekLog.Warn(Tag, $"Committed rescue reached but promoting '{name}' failed");
+                }
+            }
+            string summary =
+                $"PromoteReachedCommittedRescues: rows={rescues.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"promoted={promoted.ToString(CultureInfo.InvariantCulture)} " +
+                $"freed={freed.ToString(CultureInfo.InvariantCulture)} " +
+                $"created={created.ToString(CultureInfo.InvariantCulture)} " +
+                $"notUnowned={notUnowned.ToString(CultureInfo.InvariantCulture)} " +
+                $"notAlive={notAlive.ToString(CultureInfo.InvariantCulture)} " +
+                $"failed={failed.ToString(CultureInfo.InvariantCulture)}";
+            // A pass that changed nothing (every named kerbal already crew) is the standing
+            // state of every later recalc: Verbose, rate-limited.
+            if (promoted > 0 || created > 0 || failed > 0)
+                ParsekLog.Info(Tag, summary);
+            else
+                ParsekLog.VerboseRateLimited(Tag, "rescue-pass-settled", summary);
+            return promoted + created;
+        }
+
+        /// <summary>Live wrapper over the pure rescue core, on the game's roster, with the
+        /// crew events suppressed (the type change fires <c>onKerbalTypeChange</c>, which
+        /// would book a second KerbalRescued). <paramref name="readCrewAboard"/> reads the
+        /// names aboard every saved and live vessel; it runs at most once per call and only
+        /// when an Assigned Unowned kerbal needs it.</summary>
+        internal static int PromoteReachedCommittedRescues(
+            KerbalRoster roster, IList<RescueToMake> rescues, Func<HashSet<string>> readCrewAboard)
+        {
+            if (roster == null)
+            {
+                ParsekLog.Verbose(Tag, "PromoteReachedCommittedRescues: no roster - skipping");
+                return 0;
+            }
+            Func<string, ProtoCrewMember> find = name =>
+            {
+                try { return roster[name]; }
+                catch { return null; }
+            };
+            HashSet<string> aboard = null;
+            using (SuppressionGuard.Crew())
+            {
+                return PromoteReachedCommittedRescues(
+                    rescues,
+                    name =>
+                    {
+                        ProtoCrewMember pcm = find(name);
+                        return pcm != null ? pcm.type : (ProtoCrewMember.KerbalType?)null;
+                    },
+                    name =>
+                    {
+                        ProtoCrewMember pcm = find(name);
+                        return pcm != null ? pcm.rosterStatus : (ProtoCrewMember.RosterStatus?)null;
+                    },
+                    name =>
+                    {
+                        // No reader, or one that failed: read him as aboard, so he is never
+                        // freed while a vessel may still carry him.
+                        if (aboard == null)
+                        {
+                            try { aboard = readCrewAboard != null ? readCrewAboard() : null; }
+                            catch (Exception ex)
+                            {
+                                ParsekLog.Warn(Tag,
+                                    $"PromoteReachedCommittedRescues: vessel crew read threw ({ex.GetType().Name}); " +
+                                    "treating every kerbal as aboard");
+                                aboard = null;
+                            }
+                            if (aboard == null) return true;
+                        }
+                        return aboard.Contains(name);
+                    },
+                    (name, makeAvailable) =>
+                    {
+                        ProtoCrewMember pcm = find(name);
+                        if (pcm == null) return false;
+                        pcm.type = ProtoCrewMember.KerbalType.Crew;
+                        if (makeAvailable)
+                            pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                        return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    },
+                    (name, trait) =>
+                    {
+                        // As the spawn path creates a missing crew member
+                        // (VesselSpawner.EnsureCrewExistInRoster), with the recorded trait.
+                        ProtoCrewMember pcm = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
+                        if (pcm == null) return false;
+                        pcm.ChangeName(name);
+                        if (!string.IsNullOrEmpty(trait) && !IsTouristRole(trait))
+                            KerbalRoster.SetExperienceTrait(pcm, trait);
+                        pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                        return pcm.type == ProtoCrewMember.KerbalType.Crew;
+                    });
+            }
+        }
+
+        /// <summary>
         /// Makes the dismissals the clock reached (design section 9.12.1,
         /// <see cref="LedgerOrchestrator.ResolveCommittedDismissalsToMake"/>): a load back in
         /// time put each kerbal back on the crew list, and nothing else dismisses him when the

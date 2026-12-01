@@ -112,8 +112,9 @@ required  = [
   "\\[ChainWalker\\] Chain built: vessel=3156176881 links=1 tip=ctd-tip-rec spawnUT=481\\.2 terminated=False",
   # GhostMapPresence.BuildAndLoadGhostProtoVesselCore's Info line, logContext `chain pid=`.
   "\\[GhostMap\\] Created ghost vessel 'Ghost: CTD Target' ghostPid=[0-9]+ type=Probe body=Kerbin sma=[0-9]+ for chain pid=3156176881 ",
-  # GhostVesselLoadedInertPatch -> LogGhostVesselMadeInert (Verbose): KSP loaded the marker.
-  "\\[GhostMap\\] Ghost vessel made physics-inert on load: vessel='Ghost: CTD Target' pid=[0-9]+ parts=[0-9]+ collidersDisabled=[0-9]+ for Vessel\\.Load",
+  # GhostVesselLoadedInertPatch -> LogGhostVesselMadeInert (Verbose): KSP loaded the marker, and hid its part (todo
+  # GHOST-MARKER-PART-DRAWN: a drawn marker showed as a stray barometer beside a watched ghost).
+  "\\[GhostMap\\] Ghost vessel made physics-inert on load: vessel='Ghost: CTD Target' pid=[0-9]+ parts=[0-9]+ collidersDisabled=[0-9]+ renderersDisabled=[1-9][0-9]* for Vessel\\.Load",
   # PRESS 1. The Prefix's own Verbose line, then the seam's answer: the marker(s) first in
   # stock's order (stock alone takes them), the Probe picked and active.
   "cyclevessel press direction=prev active=3620499050 vessel=Kerbal X forceGhost=false",

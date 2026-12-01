@@ -35,7 +35,7 @@ C:ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds
 C:ParsekLog.Info
 S:"Rewind"
 S:$"OnLoad strip: {foreignAdoptionsExcluded} recording(s) of foreign vessels adopted "
-S:"by inventory transfer or a board / dock left out of the launch-identity match"
+S:"by inventory transfer, a board / dock or a switch left out of the launch-identity match"
 C:StripOrphanedSpawnedVessels
 C:RewindLauncher.ClearPendingCleanupAfterRewindStrip
 A:quicksavePids

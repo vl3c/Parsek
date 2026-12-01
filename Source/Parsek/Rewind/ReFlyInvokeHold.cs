@@ -45,6 +45,15 @@ namespace Parsek
         internal const string EvidenceRecovery = "recovery";
         internal const string EvidenceFlies = "flies";
         internal const string EvidenceChanges = "changes";
+        /// <summary>
+        /// A committed flight takes a kerbal out of the vessel after the rewind UT (a rescue:
+        /// <see cref="CollectRescuePickupClaims"/>). Held until that pickup, then released as
+        /// the empty derelict the committed timeline left behind (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>).
+        /// </summary>
+        internal const string EvidenceRescue = "rescue";
+
+        /// <summary><see cref="ChangeClaim.Kind"/> of a rescue pickup claim.</summary>
+        internal const string ClaimKindRescue = "rescue";
 
         /// <summary>Child node of the session marker holding one <see cref="ReFlyHoldEntry"/>.</summary>
         internal const string EntryNodeName = "INVOKE_HOLD";
@@ -89,6 +98,8 @@ namespace Parsek
         /// plus the docks and boards of <paramref name="changeClaims"/>: a survivor a claim
         /// after the rewind UT names (pid equal, launch guids known and equal) is held with
         /// <see cref="EvidenceChanges"/> until the claim's UT, unless an earlier use decides it.
+        /// A rescue claim never takes over a survivor a committed recording flies after the
+        /// rewind: that recording's ghost and tip spawn carry the vessel.
         /// </summary>
         internal static List<ReFlyHoldEntry> Classify(
             IReadOnlyList<(uint pid, string guid)> survivors,
@@ -176,13 +187,18 @@ namespace Parsek
                     if (!GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
                     matched = true;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
+                    // A rescue out of a vessel a committed recording flies after the rewind (the
+                    // player switched to the stranded pod and flew it): that recording's ghost and
+                    // tip spawn carry the pod, so the rescue release would spawn a second one.
+                    if (claim.Kind == ClaimKindRescue && entry != null && entry.FlyingRecordingIds.Count > 0)
+                        continue;
                     if (entry == null)
                         entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = guid, FirstClaimUT = double.PositiveInfinity };
                     if (claim.UT < entry.FirstClaimUT)
                     {
                         entry.FirstClaimUT = claim.UT;
                         entry.RecordingId = claim.RecordingId;
-                        entry.Evidence = EvidenceChanges;
+                        entry.Evidence = claim.Kind == ClaimKindRescue ? EvidenceRescue : EvidenceChanges;
                     }
                 }
 
@@ -241,6 +257,85 @@ namespace Parsek
                         UT = bp.UT,
                         RecordingId = claimant,
                         Kind = bp.Type == BranchPointType.Dock ? "dock" : "board",
+                    });
+                }
+            }
+            return result;
+        }
+
+        /// <summary>One vessel of the rewind's world and the kerbals aboard it.</summary>
+        internal struct CrewedSurvivor
+        {
+            public uint Pid;
+            public string Guid;
+            public IList<string> Crew;
+
+            public CrewedSurvivor(uint pid, string guid, IList<string> crew)
+            {
+                Pid = pid;
+                Guid = guid;
+                Crew = crew;
+            }
+        }
+
+        /// <summary>
+        /// Pure: owner ruling 2026-11-30 ("if I interact with a mission vessel or kerbal, then
+        /// mission gets committed, then I rewind - the mission vessel and kerbal are ghosts").
+        /// A committed rescue takes its kerbal out of the vessel he was stranded in, which no
+        /// branch point records (only a dock or a board names a target vessel), so the claim is
+        /// read off the committed <see cref="GameActionType.KerbalRescue"/> rows instead: every
+        /// survivor that carries a kerbal a committed rescue after <paramref name="rewindUT"/>
+        /// picks up is claimed at that rescue's UT (stock's flip, when the kerbal is taken
+        /// aboard), with the survivor's own launch as the claim's launch. An ownerless rescue row
+        /// (no recording: a recovery from the Tracking Station, which recovers the whole vessel)
+        /// claims nothing, nor does one whose recording <paramref name="rowReplays"/> rejects (it
+        /// will not play after the rewind); both are counted in <paramref name="skipped"/>.
+        /// </summary>
+        internal static List<ChangeClaim> CollectRescuePickupClaims(
+            IReadOnlyList<CrewedSurvivor> survivors,
+            IReadOnlyList<GameAction> ledgerActions,
+            double rewindUT,
+            Func<string, bool> rowReplays,
+            out int skipped)
+        {
+            skipped = 0;
+            var result = new List<ChangeClaim>();
+            if (survivors == null || survivors.Count == 0 || ledgerActions == null
+                || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
+                return result;
+            for (int i = 0; i < ledgerActions.Count; i++)
+            {
+                GameAction a = ledgerActions[i];
+                if (a == null || a.Type != GameActionType.KerbalRescue
+                    || string.IsNullOrEmpty(a.KerbalName) || !(a.UT > rewindUT))
+                    continue;
+                if (string.IsNullOrEmpty(a.RecordingId)
+                    || (rowReplays != null && !rowReplays(a.RecordingId)))
+                {
+                    skipped++;
+                    continue;
+                }
+                for (int s = 0; s < survivors.Count; s++)
+                {
+                    CrewedSurvivor survivor = survivors[s];
+                    if (survivor.Pid == 0u || survivor.Crew == null) continue;
+                    bool carries = false;
+                    for (int c = 0; c < survivor.Crew.Count; c++)
+                    {
+                        if (string.Equals(survivor.Crew[c], a.KerbalName, StringComparison.Ordinal))
+                        {
+                            carries = true;
+                            break;
+                        }
+                    }
+                    if (!carries) continue;
+                    result.Add(new ChangeClaim
+                    {
+                        Pid = survivor.Pid,
+                        LaunchGuid = survivor.Guid,
+                        UT = a.UT,
+                        RecordingId = a.RecordingId,
+                        Kind = ClaimKindRescue,
                     });
                 }
             }
@@ -421,7 +516,7 @@ namespace Parsek
         /// <summary>UT of the first committed use after the rewind UT: the hold ghost shows until then.</summary>
         public double FirstClaimUT;
 
-        /// <summary><see cref="ReFlyInvokeHold.EvidenceRecovery"/>, <see cref="ReFlyInvokeHold.EvidenceFlies"/> or <see cref="ReFlyInvokeHold.EvidenceChanges"/>.</summary>
+        /// <summary><see cref="ReFlyInvokeHold.EvidenceRecovery"/>, <see cref="ReFlyInvokeHold.EvidenceFlies"/>, <see cref="ReFlyInvokeHold.EvidenceChanges"/> or <see cref="ReFlyInvokeHold.EvidenceRescue"/>.</summary>
         public string Evidence;
 
         /// <summary>

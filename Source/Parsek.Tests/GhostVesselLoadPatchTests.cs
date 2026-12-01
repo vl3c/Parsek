@@ -121,10 +121,10 @@ namespace Parsek.Tests
         public void LogGhostVesselMadeInert_NamesVesselPidAndCounts()
         {
             GhostMapPresence.LogGhostVesselMadeInert(
-                3236074800u, "Ghost: Single Point Holder", 1, 2, "Vessel.Load");
+                3236074800u, "Ghost: Single Point Holder", 1, 2, 3, "Vessel.Load");
 
             Assert.Contains(logLines, l => l.Contains("[GhostMap]")
-                && l.Contains("Ghost vessel made physics-inert on load: vessel='Ghost: Single Point Holder' pid=3236074800 parts=1 collidersDisabled=2 for Vessel.Load"));
+                && l.Contains("Ghost vessel made physics-inert on load: vessel='Ghost: Single Point Holder' pid=3236074800 parts=1 collidersDisabled=2 renderersDisabled=3 for Vessel.Load"));
         }
     }
 }

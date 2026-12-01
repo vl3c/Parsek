@@ -1,0 +1,15 @@
+# Installed on the PC runners' WSL distro as
+# /etc/systemd/system/parsek-ci-heartbeat.service, with
+# scripts/ci-runner-heartbeat.sh copied to /usr/local/bin/parsek-ci-heartbeat.
+# It uses the token in /etc/parsek-ci-heartbeat/token (root, 600) when that
+# file exists, else root's gh login.
+[Unit]
+Description=Publish the Parsek CI PC-runner heartbeat
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/parsek-ci-heartbeat
+TimeoutStartSec=50

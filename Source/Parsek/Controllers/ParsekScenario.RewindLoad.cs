@@ -153,8 +153,8 @@ namespace Parsek
                 var flightState = HighLogic.CurrentGame?.flightState;
                 if (flightState != null)
                 {
-                    // A foreign vessel a tree adopted (inventory transfer, or a board / dock
-                    // onto it) existed before that tree: its member and adoption holders
+                    // A foreign vessel a tree adopted (inventory transfer, a board / dock
+                    // onto it or a switch to it) existed before that tree: its member and adoption holders
                     // never mark it as future.
                     var allCommitted = RecordingStore.CollectAllCommittedRecordings();
                     var stripCandidates = ForeignInventoryTransfer.ExcludeForeignAdoptions(
@@ -165,7 +165,7 @@ namespace Parsek
                     if (foreignAdoptionsExcluded > 0)
                         ParsekLog.Info("Rewind",
                             $"OnLoad strip: {foreignAdoptionsExcluded} recording(s) of foreign vessels adopted " +
-                            "by inventory transfer or a board / dock left out of the launch-identity match");
+                            "by inventory transfer, a board / dock or a switch left out of the launch-identity match");
                     StripOrphanedSpawnedVessels(
                         flightState.protoVessels, stripCandidates,
                         matchSource: true, skipPrelaunch: false,

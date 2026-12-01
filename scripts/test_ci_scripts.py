@@ -1,0 +1,147 @@
+"""Unit tests for the CI helper scripts: scripts/ci_pick_runner.py (where the C#
+jobs run) and scripts/ci_unittest_shard.py (how the harness suite splits).
+
+Run by the `arch` job of .github/workflows/tests.yml:
+    python3 -m unittest discover -s scripts -p 'test_ci_*.py' -q
+"""
+
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import ci_pick_runner as pick  # noqa: E402
+import ci_unittest_shard as shard  # noqa: E402
+
+NOW = 1_764_550_000
+SHARD_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci_unittest_shard.py")
+
+
+class PickRunnerTests(unittest.TestCase):
+    def test_fresh_heartbeat_picks_the_pc(self):
+        runs_on, reason = pick.decide("", "%d 3 1" % (NOW - 30), False, NOW)
+        self.assertEqual(runs_on, pick.PC_LABELS)
+        self.assertIn("3 runner(s) online", reason)
+
+    def test_the_old_on_value_is_automatic(self):
+        self.assertEqual(pick.decide("on", "%d 1 0" % NOW, False, NOW)[0], pick.PC_LABELS)
+        self.assertEqual(pick.decide("on", "%d 1 0" % (NOW - 600), False, NOW)[0], pick.CLOUD)
+
+    def test_stale_heartbeat_picks_the_cloud(self):
+        self.assertEqual(pick.decide("", "%d 3 0" % (NOW - pick.MAX_AGE_SECONDS), False, NOW)[0], pick.PC_LABELS)
+        runs_on, reason = pick.decide("", "%d 3 0" % (NOW - pick.MAX_AGE_SECONDS - 1), False, NOW)
+        self.assertEqual(runs_on, pick.CLOUD)
+        self.assertIn("old", reason)
+
+    def test_future_heartbeat_picks_the_cloud(self):
+        self.assertEqual(pick.decide("", "%d 3 0" % (NOW + pick.MAX_FUTURE_SECONDS), False, NOW)[0], pick.PC_LABELS)
+        self.assertEqual(pick.decide("", "%d 3 0" % (NOW + pick.MAX_FUTURE_SECONDS + 1), False, NOW)[0], pick.CLOUD)
+
+    def test_missing_or_garbage_heartbeat_picks_the_cloud(self):
+        for value in (None, "", "   ", "soon", "12x 3 0"):
+            self.assertEqual(pick.decide("", value, False, NOW)[0], pick.CLOUD, value)
+
+    def test_no_runner_online_picks_the_cloud(self):
+        self.assertEqual(pick.decide("", "%d 0 0" % NOW, False, NOW)[0], pick.CLOUD)
+
+    def test_a_bare_timestamp_counts_one_runner(self):
+        self.assertEqual(pick.parse_heartbeat("%d" % NOW), (NOW, 1, 0))
+        self.assertEqual(pick.decide("", "%d" % NOW, False, NOW)[0], pick.PC_LABELS)
+
+    def test_overrides(self):
+        fresh = "%d 3 0" % NOW
+        self.assertEqual(pick.decide("off", fresh, False, NOW)[0], pick.CLOUD)
+        self.assertEqual(pick.decide("OFF", fresh, False, NOW)[0], pick.CLOUD)
+        self.assertEqual(pick.decide("force", None, False, NOW)[0], pick.PC_LABELS)
+
+    def test_a_fork_always_goes_to_the_cloud(self):
+        self.assertEqual(pick.decide("force", "%d 3 0" % NOW, True, NOW)[0], pick.CLOUD)
+
+    def test_main_writes_json_runs_on(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "out")
+            env = {"GITHUB_OUTPUT": out, "NOW": str(NOW), "PC_RUNNER_HEARTBEAT": "%d 2 0" % NOW,
+                   "CI_LOCAL_RUNNER": "", "IS_FORK": "false"}
+            with mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
+                self.assertEqual(pick.main(), 0)
+            with open(out) as f:
+                text = f.read()
+        self.assertIn('runs_on=["self-hosted", "parsek-pc"]\n', text)
+        env["IS_FORK"] = "true"
+        with tempfile.TemporaryDirectory() as tmp:
+            env["GITHUB_OUTPUT"] = os.path.join(tmp, "out")
+            with mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
+                pick.main()
+            with open(env["GITHUB_OUTPUT"]) as f:
+                self.assertIn('runs_on="ubuntu-latest"\n', f.read())
+
+
+class ShardTests(unittest.TestCase):
+    def test_shards_are_disjoint_and_cover_every_class(self):
+        names = ["m%d.C%d" % (i % 7, i) for i in range(50)] + ["m0.C0"]
+        for count in (1, 2, 3, 5):
+            parts = [shard.shard_classes(names, i, count) for i in range(1, count + 1)]
+            flat = [n for p in parts for n in p]
+            self.assertEqual(sorted(flat), sorted(set(names)), count)
+            self.assertEqual(len(flat), len(set(flat)), count)
+
+    def test_bad_shard_arguments_are_refused(self):
+        for text in ("0/3", "4/3", "1/0", "x/3", "3"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                shard.main(["-s", ".", "--shard", text])
+
+    def _suite_dir(self, tmp, broken=False):
+        for i in range(4):
+            with open(os.path.join(tmp, "test_m%d.py" % i), "w") as f:
+                f.write(textwrap.dedent("""
+                    import unittest
+                    class A%d(unittest.TestCase):
+                        def test_a(self): pass
+                    class B%d(unittest.TestCase):
+                        def test_b(self): pass
+                    """ % (i, i)))
+        if broken:
+            with open(os.path.join(tmp, "test_broken.py"), "w") as f:
+                f.write("import a_module_that_does_not_exist\n")
+
+    def _run(self, argv):
+        # A fresh process per run, as in CI: discovery imports the temp suite's
+        # modules by name, and a second suite in this process would collide.
+        done = subprocess.run([sys.executable, SHARD_SCRIPT] + argv,
+                              capture_output=True, text=True, timeout=120)
+        return done.returncode, done.stdout, done.stderr
+
+    def test_listing_the_shards_gives_every_class_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._suite_dir(tmp)
+            listed = []
+            for i in (1, 2, 3):
+                code, out, _err = self._run(["-s", tmp, "-t", tmp, "--shard", "%d/3" % i, "--list"])
+                self.assertEqual(code, 0)
+                listed += out.split()
+        self.assertEqual(len(listed), 8)
+        self.assertEqual(len(set(listed)), 8)
+
+    def test_an_import_failure_reds_its_shard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._suite_dir(tmp, broken=True)
+            codes = [self._run(["-s", tmp, "-t", tmp, "--shard", "%d/2" % i, "-q"])[0] for i in (1, 2)]
+        self.assertEqual(sorted(codes), [0, 1])
+
+    def test_an_empty_shard_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._suite_dir(tmp)
+            code, _out, err = self._run(["-s", tmp, "-t", tmp, "--shard", "9/9", "-q"])
+        self.assertEqual(code, 2)
+        self.assertIn("selected no tests", err)
+
+
+if __name__ == "__main__":
+    unittest.main()
