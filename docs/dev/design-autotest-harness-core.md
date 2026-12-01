@@ -1319,8 +1319,13 @@ a live recorder, plan 3.3); (4) stage any `craft` files into `Ships/`;
 (5) DELETE / rotate any stale `<instanceDir>/parsek-test-results.txt` left by a
 prior run, so this attempt's results parse cannot read a previous run's rows
 (the in-game runner appends/overwrites this file at batch end; a leftover from an
-earlier attempt would otherwise contaminate the verifier). Staging never touches
-the dev install (only the automation instance) and never runs KSP.
+earlier attempt would otherwise contaminate the verifier). Staging also clears the
+instance's Mission Rewatch return points (`GameData/Parsek/PluginData/Rewatch/`, so a
+lane killed mid-rewatch cannot have the next boot's recovery restore its folder over the
+next lane's save) and removes any set-aside boot log (`KSP.boot<N>.log` /
+`Player.boot<N>.log`) a two-boot lane killed between its boots left (see "Two-boot
+lanes"). Staging never touches the dev install (only the automation instance) and never
+runs KSP.
 
 ### KSP launch and env
 
@@ -1739,6 +1744,49 @@ seam surfaces its (retryable driver-INVALID) TIMEOUT. `hlib.dispatch_deferral_bu
 spec-pinned larger per-step budget still wins; capped at the run budget). This closes
 the gap where only the two-phase `RunTests`/`LoadGame`/`InvokeRewind`/`TimeJump` verbs
 were protected.
+
+### Two-boot lanes (the relaunch)
+
+Added 2026-12-01 for lane MRW-4 (`docs/dev/design-mission-rewatch.md` 6.4: a KSP that dies
+mid-rewatch, and the next start's main-menu recovery that puts the save back). One
+attempt may run KSP more than once on the SAME install, staged once.
+
+- **Grammar.** A seam step may carry the step-level key `relaunchAfter`, which ends the
+  current boot once the step answered its expect: `"exit"` on a step whose OK makes the
+  game quit by itself (`FlushAndQuit`, `Rewatch op=abandon`), where run.py waits for the
+  process to exit (bounded by `hlib.RELAUNCH_EXIT_WAIT_SECONDS` = 120 s and the run
+  budget; past it the tree is killed, `KILLED` scope `relaunch-exit`: the seam answered OK
+  for a quit that never came); `"kill"` on any other seam step, where run.py kills the
+  process tree right after the answer (a crash: nothing in the game runs after it).
+  `hlib.validate_relaunch_steps` refuses a bool or any other value, a mission-phase step,
+  `"exit"` on a step that does not quit, `"kill"` on one that does, an expect other than
+  `OK`, the last step, a next step other than a `LoadGame` of the staged save
+  (`${runSave}` or the runSaveName), and an `autorun` driver (its env hook would fire the
+  batch at every boot).
+- **Between the boots.** `drive_seam` (`_relaunch_between_boots`) moves the finished
+  boot's `KSP.log` / `Player.log` aside as `KSP.boot<N>.log` / `Player.boot<N>.log` and
+  relaunches through the attempt's own launch path (same exe, env, args, launch spacing,
+  window handling, a fresh boot-stall watch whose stale-log baseline is "none"). Nothing
+  is staged: the save, the four channel files and `GameData/Parsek/PluginData/` stay as
+  the boot left them, and the slot lock (or the copy lease) the attempt holds covers
+  every boot. The seam's journal replay (M-A2) keeps the next boot from re-running an id
+  an earlier boot answered; the drive counts only responses past the boot's start toward
+  "a response was seen", so a next boot that dies before its first answer is a boot crash
+  (`INVALID boot-crash`), not a batch crash.
+- **After the drive.** Once the last KSP is down (`_stitch_after_drive`; a hold stitches
+  after the owner closed the game) each per-boot log is rewritten as every boot's text in
+  order (`hlib.stitch_boot_logs`), with the line `[harness] ---- relaunch: boot <n> of this
+  attempt starts here ----` in front of every boot after the first, and the set-aside
+  files are removed; everything after the drive (the verifier chain, the post-quit copy,
+  collect-logs, the archive) reads one log. A logContract may pin the marker to order a
+  boot's lines. The result record gains `kspExit.boots` and one `kspExit.relaunches` row
+  per relaunch (`afterStep`, `mode`, `boot`, `exitCode`, `exitWaitSeconds`, `setAside`);
+  a one-boot run's record is byte-identical to before.
+- **Log validation.** The C# validator reads the latest `SessionStart` session only, which
+  is the last boot's, so its recording rules follow the last boot's steps
+  (`hlib.spec_expects_live_recording_in_last_boot`; identical to
+  `spec_expects_live_recording` for a one-boot spec). An earlier boot's Parsek lines are
+  read by the logContract only.
 
 ### Attended hold mode (watch lanes)
 

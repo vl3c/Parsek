@@ -15,6 +15,9 @@ namespace Parsek
     {
         private const string Tag = RewatchDecisions.Tag;
 
+        /// <summary>The one screen message of a recovery that put a save back (design 6.4).</summary>
+        internal const string RecoveryMessage = "Your save was put back as it was before the rewatch";
+
         public void Awake()
         {
             try
@@ -90,7 +93,8 @@ namespace Parsek
                         if (outcome.Ok)
                         {
                             restored++;
-                            ParsekLog.ScreenMessage("Your save was put back as it was before the rewatch", 8f);
+                            bool posted = ParsekLog.TryScreenMessage(RecoveryMessage, 8f);
+                            ParsekLog.Info(Tag, "Recovery message shown folder=" + folder + " posted=" + posted);
                         }
                         break;
                     case RewatchRecoveryAction.SkipFolderChanged:

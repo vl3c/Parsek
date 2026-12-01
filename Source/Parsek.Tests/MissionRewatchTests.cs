@@ -632,6 +632,8 @@ namespace Parsek.Tests
             Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovered unfinished rewatch folder=c4 restored=1 deleted=0"));
             Assert.Contains(screenMessages, m => m.Contains("Your save was put back"));
+            // The message is logged with its posted flag (lane MRW-4 pins it).
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovery message shown folder=c4 posted=True"));
         }
 
         [Fact]
