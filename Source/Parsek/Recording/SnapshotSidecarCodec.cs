@@ -123,6 +123,43 @@ namespace Parsek
         internal static bool TryLoad(string path, out ConfigNode node, out SnapshotSidecarProbe probe)
         {
             node = null;
+            if (!TryReadVerifiedPayload(path, out byte[] payload, out probe))
+                return false;
+
+            try
+            {
+                node = DeserializeWrappedPayload(payload, out string nodeName);
+                if (node == null)
+                {
+                    probe.FailureReason = "wrapped snapshot parse failed";
+                    return false;
+                }
+
+                probe.NodeName = nodeName;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                probe.FailureReason = ex.GetType().Name + ": " + ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The save gate's payload check: probes the header, then reads, decompresses and checks
+        /// the payload's length and CRC32, without the ConfigNode parse <see cref="TryLoad"/> runs.
+        /// True when the payload is the bytes the codec wrote; the probe carries the failure reason
+        /// otherwise (the same reasons <see cref="TryLoad"/> reports for those steps).
+        /// </summary>
+        internal static bool TryVerifyPayload(string path, out SnapshotSidecarProbe probe)
+        {
+            return TryReadVerifiedPayload(path, out _, out probe);
+        }
+
+        private static bool TryReadVerifiedPayload(
+            string path, out byte[] payload, out SnapshotSidecarProbe probe)
+        {
+            payload = null;
             if (!TryProbe(path, out probe))
                 return false;
 
@@ -144,27 +181,20 @@ namespace Parsek
                         return false;
                     }
 
-                    byte[] payload = Decompress(compressedPayload, probe.UncompressedLength);
-                    if (payload.Length != probe.UncompressedLength)
+                    byte[] decompressed = Decompress(compressedPayload, probe.UncompressedLength);
+                    if (decompressed.Length != probe.UncompressedLength)
                     {
                         probe.FailureReason = "uncompressed length mismatch";
                         return false;
                     }
 
-                    if (ComputeCrc32(payload) != probe.Checksum)
+                    if (ComputeCrc32(decompressed) != probe.Checksum)
                     {
                         probe.FailureReason = "checksum mismatch";
                         return false;
                     }
 
-                    node = DeserializeWrappedPayload(payload, out string nodeName);
-                    if (node == null)
-                    {
-                        probe.FailureReason = "wrapped snapshot parse failed";
-                        return false;
-                    }
-
-                    probe.NodeName = nodeName;
+                    payload = decompressed;
                     return true;
                 }
             }

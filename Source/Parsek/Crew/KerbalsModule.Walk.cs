@@ -211,6 +211,8 @@ namespace Parsek
             if (action == null)
                 return;
 
+            NoteUntaggedRecoveryFunds(action);
+
             string rosterKerbalName;
             if (TryGetRosterCreatedKerbalName(action, out rosterKerbalName))
             {

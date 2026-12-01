@@ -28,6 +28,18 @@ namespace Parsek
         private static bool initialLoadDone = false;
         private static string lastSaveFolder = null;
 
+        // The last text this process wrote to each external mirror file (events, baselines),
+        // with the file's length and write time right after that write. A save whose node text
+        // and on-disk file state both still match skips the rewrite; anything else (a deleted,
+        // truncated or rewritten file, a changed node) writes as before.
+        private sealed class MirrorWrite
+        {
+            public string Text;
+            public SidecarVerifiedStamps.FileState State;
+        }
+        private static Dictionary<string, MirrorWrite> lastMirrorWrites =
+            new Dictionary<string, MirrorWrite>(StringComparer.Ordinal);
+
         internal static bool SuppressLogging = false;
 
         // UT window (seconds) for same-type/same-tag resource-event coalescing. Also the
@@ -46,6 +58,38 @@ namespace Parsek
         internal static int BaselineCount => baselines.Count;
 
         #region Event Management
+
+        /// <summary>
+        /// Every untagged event of <paramref name="type"/> the store still holds: those in
+        /// committed milestones first, then the live list (an event pruned from the live list
+        /// sits in a milestone; one not yet flushed sits only in the live list, so a copy in
+        /// both can appear twice and the caller dedups). Untagged events are never purged by
+        /// a recording discard, so this is the career-level record of what happened.
+        /// </summary>
+        internal static List<GameStateEvent> CollectUntaggedEvents(GameStateEventType type)
+        {
+            var result = new List<GameStateEvent>();
+            var stones = MilestoneStore.Milestones;
+            for (int m = 0; m < stones.Count; m++)
+            {
+                var stone = stones[m];
+                if (stone == null || !stone.Committed || stone.Events == null)
+                    continue;
+                for (int i = 0; i < stone.Events.Count; i++)
+                {
+                    var e = stone.Events[i];
+                    if (e.eventType == type && string.IsNullOrEmpty(e.recordingId))
+                        result.Add(e);
+                }
+            }
+            for (int i = 0; i < events.Count; i++)
+            {
+                var e = events[i];
+                if (e.eventType == type && string.IsNullOrEmpty(e.recordingId))
+                    result.Add(e);
+            }
+            return result;
+        }
 
         internal static void AddEvent(ref GameStateEvent e)
         {
@@ -1355,7 +1399,12 @@ namespace Parsek
                     return false;
                 }
 
-                SafeWriteConfigNode(build.Root, path);
+                if (WriteMirrorUnlessUnchanged(build.Root, path))
+                {
+                    ParsekLog.Verbose("GameStateStore",
+                        $"Game state events file unchanged since this process last wrote it; write skipped ({path})");
+                    return true;
+                }
 
                 ParsekLog.Info("GameStateStore",
                     $"Saved {build.SavedEvents}/{events.Count} game state events, " +
@@ -1603,8 +1652,12 @@ namespace Parsek
         }
 
         /// <summary>Writes a built baseline node to its external per-UT file (the mirror).</summary>
-        internal static bool WriteBaselineNode(GameStateBaseline baseline, ConfigNode rootNode)
+        /// <remarks><paramref name="skippedUnchanged"/> is true when the file already held this baseline
+        /// from this process's last write (<see cref="WriteMirrorUnlessUnchanged"/>).</remarks>
+        internal static bool WriteBaselineNode(
+            GameStateBaseline baseline, ConfigNode rootNode, out bool skippedUnchanged)
         {
+            skippedUnchanged = false;
             if (baseline == null || rootNode == null) return false;
 
             string relativePath = RecordingPaths.BuildBaselineRelativePath(baseline.ut);
@@ -1624,9 +1677,9 @@ namespace Parsek
                     return false;
                 }
 
-                SafeWriteConfigNode(rootNode, path);
-
-                ParsekLog.Verbose("GameStateStore", $"Saved baseline at UT {baseline.ut:F0} to {path}");
+                skippedUnchanged = WriteMirrorUnlessUnchanged(rootNode, path);
+                if (!skippedUnchanged)
+                    ParsekLog.Verbose("GameStateStore", $"Saved baseline at UT {baseline.ut:F0} to {path}");
                 return true;
             }
             catch (Exception ex)
@@ -1716,6 +1769,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Writes a mirror file unless this process last wrote the same text there and the file
+        /// still has the length and write time that write left. Returns true when the write was
+        /// skipped; throws what <see cref="FileIOUtils.SafeWriteConfigNode"/> throws.
+        /// </summary>
+        internal static bool WriteMirrorUnlessUnchanged(ConfigNode node, string path)
+        {
+            string text = node.ToString();
+            if (lastMirrorWrites.TryGetValue(path, out MirrorWrite last)
+                && string.Equals(last.Text, text, StringComparison.Ordinal)
+                && last.State.Exists
+                && last.State.SameAs(SidecarVerifiedStamps.ReadFileState(path)))
+            {
+                return true;
+            }
+
+            lastMirrorWrites.Remove(path);
+            SafeWriteConfigNode(node, path);
+            lastMirrorWrites[path] = new MirrorWrite
+            {
+                Text = text,
+                State = SidecarVerifiedStamps.ReadFileState(path),
+            };
+            return false;
+        }
+
+        /// <summary>
         /// Builds a comma-separated distribution of event types from the given events list.
         /// Pure function — no side effects, no Unity dependencies.
         /// Example output: "ContractAccepted=2, FundsChanged=5, TechResearched=1"
@@ -1764,6 +1843,7 @@ namespace Parsek
             originalScienceValues.Clear();
             initialLoadDone = false;
             lastSaveFolder = null;
+            lastMirrorWrites.Clear();
             return dropped;
         }
 

@@ -71,6 +71,12 @@ namespace Parsek
         internal static void SaveTreeRecordings(ConfigNode node)
         {
             node.RemoveNodes("RECORDING_TREE");
+            var gateStopwatch = Stopwatch.StartNew();
+            long gateCallsBefore = SidecarGateCalls;
+            long gatePassesBefore = SidecarGatePasses;
+            long stampHitsBefore = SidecarVerifiedStamps.StampHits;
+            long deepChecksBefore = SidecarVerifiedStamps.DeepChecks;
+            long payloadReadsBefore = SidecarVerifiedStamps.PayloadReads;
             var committedTrees = RecordingStore.CommittedTrees;
             ParsekLog.Info("Scenario", $"OnSave: saving {committedTrees.Count} committed tree(s)");
             int treeRecCount = 0;
@@ -158,6 +164,17 @@ namespace Parsek
             SaveActiveTreeIfAny(node);
             SavePendingTreeIfAny(node);
 
+            gateStopwatch.Stop();
+            ParsekLog.Verbose("Scenario",
+                "OnSave: sidecar gate checked=" + (SidecarGateCalls - gateCallsBefore).ToString(CultureInfo.InvariantCulture)
+                + " current=" + (SidecarGatePasses - gatePassesBefore).ToString(CultureInfo.InvariantCulture)
+                + " skippedByStamp=" + (SidecarVerifiedStamps.StampHits - stampHitsBefore).ToString(CultureInfo.InvariantCulture)
+                + " deepChecked=" + (SidecarVerifiedStamps.DeepChecks - deepChecksBefore).ToString(CultureInfo.InvariantCulture)
+                + " payloadReads=" + (SidecarVerifiedStamps.PayloadReads - payloadReadsBefore).ToString(CultureInfo.InvariantCulture)
+                + " stamps=" + SidecarVerifiedStamps.Count.ToString(CultureInfo.InvariantCulture)
+                + " in " + gateStopwatch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + "ms"
+                + " (tree saves included)");
+
             // Zero-tree write over stranded sidecars is the "scenario load lost its tree
             // state" fingerprint; it is handled protectively (not just diagnosed) by
             // PreserveRecordingStateIfLoadFault, which OnSave invokes AFTER the mission
@@ -182,7 +199,21 @@ namespace Parsek
             return text;
         }
 
+        // Monotonic counters (never reset) for the per-save sidecar gate summary in
+        // SaveTreeRecordings, which logs its own delta.
+        internal static long SidecarGateCalls;
+        internal static long SidecarGatePasses;
+
         internal static bool EnsureRecordingFilesCurrentForSave(Recording rec, string treeKind)
+        {
+            SidecarGateCalls++;
+            bool current = EnsureRecordingFilesCurrentForSaveCore(rec, treeKind);
+            if (current)
+                SidecarGatePasses++;
+            return current;
+        }
+
+        private static bool EnsureRecordingFilesCurrentForSaveCore(Recording rec, string treeKind)
         {
             if (rec == null)
                 return false;
@@ -190,6 +221,9 @@ namespace Parsek
             if (RecordingSidecarStore.SkipSidecarCurrencyCheckForTesting)
                 return true;
 
+            // The stamped check reads no file contents when this recording's sidecars passed a
+            // deep check earlier and nothing the check depends on changed since
+            // (SidecarVerifiedStamps holds what that is).
             string currentReason;
             bool filesCurrent = RecordingSidecarStore.AreRecordingFilesCurrentForSave(rec, out currentReason);
             // A restore-attempt member shares its head with the committed copy, and the epoch
@@ -219,8 +253,10 @@ namespace Parsek
             // preserved epoch; the skip-when-current fast path would keep that epoch
             // forever, so this save rewrites with the epoch advanced (the .sfs written
             // after this call then carries the same N+1).
+            bool wroteFiles = false;
             if (rec.FilesDirty || rec.SidecarEpochAdvancePending || !filesCurrent)
             {
+                wroteFiles = true;
                 if (!RecordingStore.SuppressLogging && filesCurrent && !rec.FilesDirty)
                 {
                     ParsekLog.Info("Scenario",
@@ -277,6 +313,10 @@ namespace Parsek
                     $"reason={rec.SidecarLoadFailureReason ?? "<none>"}");
                 return false;
             }
+
+            // Nothing was written: the check above already certified these exact files.
+            if (!wroteFiles)
+                return true;
 
             if (!RecordingSidecarStore.AreRecordingFilesCurrentForSave(rec, out currentReason))
             {
@@ -874,14 +914,22 @@ namespace Parsek
             node.AddValue("gameStateEventCount", GameStateStore.EventCount);
 
             var baselinesNode = new ConfigNode(BaselinesNodeName);
+            int baselinesWritten = 0, baselinesUnchanged = 0;
             foreach (var baseline in GameStateStore.Baselines)
             {
                 ConfigNode baselineNode = GameStateStore.BuildBaselineNode(baseline);
                 if (baselineNode == null)
                     continue;
-                GameStateStore.WriteBaselineNode(baseline, baselineNode);
+                if (GameStateStore.WriteBaselineNode(baseline, baselineNode, out bool baselineUnchanged))
+                {
+                    if (baselineUnchanged) baselinesUnchanged++;
+                    else baselinesWritten++;
+                }
                 baselinesNode.AddNode(baselineNode);
             }
+            if (baselinesWritten + baselinesUnchanged > 0)
+                ParsekLog.Verbose("Scenario",
+                    $"OnSave: baseline mirror files written={baselinesWritten} unchangedSkipped={baselinesUnchanged}");
 
             // Flush any uncaptured game state events into a milestone before saving.
             // Handles events that happened without a recording commit (e.g. tech

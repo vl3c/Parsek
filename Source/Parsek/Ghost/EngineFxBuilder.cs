@@ -646,7 +646,7 @@ namespace Parsek
         /// (prefab ModuleEngines often have an EMPTY thrustTransforms list; the
         /// round-9 Twin-Boar re-anchor silently no-oped on exactly that).
         /// </summary>
-        private static bool TryResolvePrefabExhaustAnchor(
+        internal static bool TryResolvePrefabExhaustAnchor(
             Part prefab, ModuleEngines engine, out Transform anchor)
         {
             anchor = null;
