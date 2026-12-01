@@ -38,6 +38,16 @@ id = "MRW-2-rewatch-ends-by-itself"
 # every flight; but Ending always begins at 1x here (the warp's own end starts it), so the
 # mission's end cannot exercise the countdown's warp drop by itself.
 #
+# SINCE THE MERGE OF `watch-spawn-exits-warp` (2026-12-02, todo WATCH-END-SPAWN-WAITS-FOR-WARP):
+# the paragraph above is history. The watched root's end spawn under warp now drops warp to 1x
+# and runs at once, still in Watching (`Watched ghost end spawn: time warp dropped to 1x for the
+# spawn: #0 "Jumping Flea" ... watch=far`, `Spawning vessel: "Jumping Flea"`), the regular
+# watch-end countdown is skipped (`watch end countdown: skipped in a rewatch reason=ghost-spawned`),
+# the spawned craft's focus switch is refused (`Switch refused target=Jumping Flea`) and the far
+# watch's end enters Ending; so the spawn is no longer refused in Ending and the lane pins the warp
+# drop instead, and forbids the regular countdown (exactly one countdown in a rewatch). Re-flown
+# green `2026-12-01_2213` (DLL sha256 prefix bf682a2eb9433be4).
+#
 # THE WARP AND THE COUNTDOWN. Leg 2 warps across the root's end; its ladder walks to 1x with
 # 2.5 game seconds left (the rails bottom rung, 5x), the flush ends the watch and the countdown
 # starts, and leg 2 completes about 2.5 s into the 5 s count. Leg 3 then warps again during the
