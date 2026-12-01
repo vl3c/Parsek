@@ -40,6 +40,8 @@ Not released yet.
 
 ### Fixed
 
+- **A flight saved just before leaving the scene is no longer stored twice on disk;** new flights
+  only. (MERGE-ZERO-DURATION-FINAL-SAMPLE-DROPPED)
 - **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
   clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
 - **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it
