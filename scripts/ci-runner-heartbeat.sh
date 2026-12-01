@@ -9,11 +9,13 @@
 # stops ageing out is what sends CI to the cloud, so a PC that is off, asleep
 # or lost its network needs no action.
 #
-# Runs as root. The token is a fine-grained one limited to the repository
-# (Variables read/write, Administration read), kept in a root-only file
-# (TOKEN_FILE, mode 600); without that file gh's own login is used. Keep the
-# token narrow: the jobs the runners execute run as another user, but a user
-# with sudo could still read root's files.
+# Runs as root. Its GitHub login is root's own: a token in the root-only file
+# TOKEN_FILE (mode 600) when that file exists, else root's gh login (what the
+# PC uses today). A token there needs only this repository, with Variables
+# read/write and Administration read. Job code cannot read either one: the
+# runner units run as `ghrunner`, an account with no sudo, confined by
+# scripts/ci-runner-hardening.conf. Never run the runners as an account that
+# has sudo: that account's jobs could read root's files.
 set -euo pipefail
 
 REPO="${PARSEK_REPO:-vl3c/Parsek}"
