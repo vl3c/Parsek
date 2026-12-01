@@ -546,6 +546,32 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheDoneWait_RunsOnTheGameClock_WithAWallClockBackstop()
+        {
+            // PP-14 2026-11-30_2040: a stock leg's 6.13 s deploy had run about 6.1 game seconds
+            // when 8.1 wall seconds had passed (three KSP copies on the PC): not timed out.
+            Assert.False(PartParityStateRules.WaitTimedOut(6.1, 8.2, 8.1));
+            Assert.True(PartParityStateRules.WaitTimedOut(8.2, 8.2, 8.1));
+            // A stopped game clock still ends the wait, at four timeouts of wall time.
+            Assert.False(PartParityStateRules.WaitTimedOut(0.0, 32.0, 8.0));
+            Assert.True(PartParityStateRules.WaitTimedOut(0.0, 32.1, 8.0));
+            // No game reading: the wall clock alone, as before.
+            Assert.True(PartParityStateRules.WaitTimedOut(double.NaN, 8.2, 8.1));
+            Assert.False(PartParityStateRules.WaitTimedOut(double.NaN, 8.0, 8.1));
+        }
+
+        [Fact]
+        public void AGearClip_PlaysAtItsDurationFactor()
+        {
+            Assert.Equal(0.5, PartParityStateRules.GearClipSpeed("deployed", 0.5, 0.75, 1.0));
+            Assert.Equal(0.75, PartParityStateRules.GearClipSpeed("stowed", 0.5, 0.75, 1.0));
+            Assert.Equal(1.0, PartParityStateRules.GearClipSpeed("deployed", 0.0, 0.75, 1.0));
+            Assert.Equal(1.0, PartParityStateRules.GearClipSpeed("deployed", double.NaN, 0.75, 1.0));
+            // The leg's 3.07 s clip at 0.5: a 6.13 s motion, timeout 2 x 6.13 + 2 s.
+            Assert.Equal(14.28, PartParityStateRules.StateTimeoutSeconds(Opt("gear"), 3.07, 0.5), 9);
+        }
+
+        [Fact]
         public void Timeouts_FollowTheBucket()
         {
             Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), double.NaN, 1.0));

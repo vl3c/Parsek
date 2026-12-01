@@ -177,6 +177,7 @@ namespace Parsek
             "active-refly-relative-anchor-update";
         internal const string TrackingStationSpawnSkipRewindPending = "rewind-ut-adjustment-pending";
         internal const string TrackingStationSpawnSkipBeforeEnd = "before-recording-end";
+        internal const string TrackingStationSpawnSkipReFlySuppressedDebris = "refly-suppressed-debris";
         internal const string TrackingStationSpawnSkipIntermediateChainSegment = "intermediate-chain-segment";
         internal const string TrackingStationSpawnSkipIntermediateGhostChainLink = "intermediate-ghost-chain-link";
         internal const string TrackingStationSpawnSkipSupersededByRelation = "superseded-by-relation";

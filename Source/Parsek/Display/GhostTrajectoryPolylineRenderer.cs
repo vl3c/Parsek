@@ -3024,13 +3024,17 @@ namespace Parsek.Display
                     return; // icon ON a full-loop closed orbit / no element -> line clears (no run)
                 }
 
-                // The render RUN spans [RunStartUT, StopUT]: RunStartUT reaches BACKWARD to the previous
-                // boundary (or -inf = trajectory start), so PAST legs/arcs persist on screen as the icon
-                // advances, and the whole line resets only at a boundary (ellipse entry / SOI change). The
-                // single element the icon currently sits on is still excluded below (drawn by stock / the
+                // The run is DRAWN from the icon forward (owner ruling 2026-12-01): only the element the
+                // ghost is on and the elements after it, never the ones it has already passed, so a
+                // ghost that left its parking orbits for an escape no longer drags those orbits along.
+                // RunStartUT still bounds the run (logged), but no leg or arc ending at or before the
+                // head draws. The element the icon sits on is excluded below (drawn by stock / the
                 // head-gated pass), keeping the additive pass from double-drawing it.
-                double winStart = window.RunStartUT;
-                double winStop = window.StopUT;
+                double winStart = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+                // ...and it stops at the next orbit (owner ruling 2026-12-01, option B): the ghost shows
+                // the element it is on plus the climb, burn or descent right after it, never a future
+                // orbit or transfer arc, which appears only once the ghost is on it.
+                double winStop = ResolveDrawStopUT(windowSegs, headUT, window.StopUT, surface);
 
                 // C4 (re-aim descent "two lines next to each other during the loiter"): when the loiter head
                 // sits in a gap, ComputeForwardWindow takes the OPEN-element branch and returns StopUT=Infinity
@@ -3046,11 +3050,6 @@ namespace Parsek.Display
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                     winStop = ClampChainDataEndForDescentTransfer(
                         winStop, chainRunMemberScratch[mi].index, loopUnits);
-
-                // Body-fixed run legs hidden this decide pass (playtest-7 rule): only PAST body-fixed
-                // legs hide (they would rotate-sweep into the inertial line behind the icon); FUTURE
-                // body-fixed legs (the Duna landing descent) draw, connected by the seam bridges.
-                int runLegsBodyFixedHidden = 0;
 
                 // SEAM BRIDGE candidates (playtest 7, generalized): every drawn body-fixed-or-future
                 // leg of this chain is bridge-eligible on BOTH sides; DecideSeamBridges below finds the
@@ -3162,36 +3161,9 @@ namespace Parsek.Display
                                     "forward", member.rec.RecordingId, li, leg.startUT, leg.endUT, leg.bodyName);
                                 continue;
                             }
-                            // Past/future split (playtest-7 revision of the playtest-5 hide): a PAST
-                            // body-fixed leg hides when inertial run geometry FOLLOWS it (it would
-                            // rotate-sweep into that line behind the icon - the launch ascent case);
-                            // a TERMINAL past body-fixed leg (the Duna landing trail, nothing after it
-                            // in the run - playtest 11) stays visible, glued to its landing site and
-                            // bridged to the orbit behind it. FUTURE legs always draw - anchored when
-                            // possible, body-fixed otherwise - connected by the seam bridges.
-                            bool anchorCandidate = IsRunLegAnchorCandidate(
-                                member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
-                            bool isPast = leg.endUT <= headUT;
-                            bool keptTerminalPast = false;
-                            if (ShouldHideBodyFixedRunLeg(anchorCandidate, leg.endUT, headUT))
-                            {
-                                bool inertialFollows = false;
-                                for (int fmi = 0; fmi < chainRunMemberSegsScratch.Count; fmi++)
-                                {
-                                    if (AnyAboveSurfaceConicStartsAtOrAfter(
-                                            chainRunMemberSegsScratch[fmi], leg.endUT, winStop, surface))
-                                    {
-                                        inertialFollows = true;
-                                        break;
-                                    }
-                                }
-                                if (inertialFollows)
-                                {
-                                    runLegsBodyFixedHidden++;
-                                    continue;
-                                }
-                                keptTerminalPast = true;
-                            }
+                            // Every leg past the gate lies ahead of the icon (the draw window starts
+                            // at the head): it draws anchored when possible, body-fixed otherwise,
+                            // connected by the seam bridges.
                             CelestialBody legBody = ResolveBodyByName(scene, leg.bodyName);
                             if (legBody == null) continue;
                             if (!WillLegDraw(leg.PointCount, true)) continue;
@@ -3204,9 +3176,7 @@ namespace Parsek.Display
                                 ownedByTreatment = false, // forward legs always Driver-direct (no proto to own)
                                 ghostPid = ghostPid,
                                 forward = true,
-                                // A kept terminal past leg CANNOT anchor (one-sided by construction) -
-                                // it draws body-fixed; other past legs keep the anchor requirement.
-                                requireConicAnchor = isPast && anchorCandidate,
+                                requireConicAnchor = false,
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this
@@ -3217,11 +3187,9 @@ namespace Parsek.Display
                             if (MapRenderTrace.IsEnabled)
                                 GhostMapPresence.NotePaintedRecordingLine(member.rec.RecordingId);
 
-                            // FUTURE legs and kept TERMINAL past legs are bridge-eligible. Anchored
-                            // future legs are harmless to include: the draw-time anchor puts them ON
-                            // the conic seam, so their bridge degenerates into the arc's own (clipped)
-                            // lead-in/tail.
-                            if (!isPast || keptTerminalPast)
+                            // Every drawn run leg is a FUTURE leg and bridge-eligible. Anchored future
+                            // legs are harmless to include: the draw-time anchor puts them ON the conic
+                            // seam, so their bridge degenerates into the arc's own (clipped) lead-in/tail.
                             {
                                 bridgeLegScratch.Add(new BridgeLegCandidate
                                 {
@@ -3303,18 +3271,18 @@ namespace Parsek.Display
                 // above, find the adjacent conics on both sides and arm a bridge wherever a REAL gap
                 // exists (angle in (min, max], previous end BEHIND the next start along the travel
                 // direction - the maintainer's overshoot rule).
-                int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame);
+                int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);
 
                 ParsekLog.VerboseRateLimited(DriverTag, "fwd-window." + rec.RecordingId,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
-                        "runLegs+={6} runArcs+={7} bodyFixedHidden={8} members={9} segs={10} headUT={11:F1} " +
-                        "bridges+={12} bridgeLegs={13}",
-                        rec.RecordingId, ghostPid, window.CurrentIndex, winStart, winStop, window.Reason,
-                        frameForwardLegs, frameForwardArcs, runLegsBodyFixedHidden,
+                        "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
+                        "bridges+={12} bridgeLegs={13} drawStop={14:F1}",
+                        rec.RecordingId, ghostPid, window.CurrentIndex, window.RunStartUT, window.StopUT,
+                        window.Reason, frameForwardLegs, frameForwardArcs, winStart,
                         chainRunMemberScratch.Count,
                         windowSegs != null ? windowSegs.Count : 0, headUT,
-                        bridgesArmed, bridgeLegScratch.Count),
+                        bridgesArmed, bridgeLegScratch.Count, winStop),
                     2.0);
             }
 
@@ -3335,7 +3303,8 @@ namespace Parsek.Display
             /// number of bridges armed.
             /// </summary>
             private int DecideSeamBridges(
-                GameScenes scene, BodySurfaceProvider surface, int drawFrame)
+                GameScenes scene, BodySurfaceProvider surface, int drawFrame, double headUT,
+                double drawStopUT)
             {
                 int armed = 0;
                 // Flat UT-span projection of the bridge candidates, index-aligned with bridgeLegScratch,
@@ -3389,6 +3358,10 @@ namespace Parsek.Display
                                 // artifact around Kerbin. The seam there needs no bridge anyway: the
                                 // anchored leg ends exactly ON the ellipse seam.
                                 if (ForwardRenderWindow.IsFullLoopClosedOrbit(s, ResolveBodyMu(s.bodyName)))
+                                    continue;
+                                // A conic the ghost has already passed, or a future orbit past the
+                                // draw stop, is not drawn, so a bridge into it would hang loose.
+                                if (IsBridgeConicOutsideDrawWindow(s.startUT, s.endUT, headUT, drawStopUT))
                                     continue;
                                 if (!IsBridgeAdjacentConic(
                                         s.bodyName, s.startUT, s.endUT, cand.bodyName, seamUT,

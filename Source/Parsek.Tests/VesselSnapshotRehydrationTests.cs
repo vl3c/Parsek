@@ -207,10 +207,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Gate_NullSnapshot_Debris_DoesNotAttemptHydration_ReportsNoSnapshot()
+        public void Gate_NullSnapshot_SpawnableDebris_NoSidecarResolvable_ReportsNoSnapshot()
         {
-            // Debris is never worth hydrating; the worthHydrating guard short-circuits
-            // before any disk probe.
+            // Debris left in orbit spawns at its end (REPLAY-ORBITING-DEBRIS-NOT-RESTORED), so
+            // a dropped snapshot is worth hydrating like any spawnable leaf; with no sidecar
+            // resolvable outside KSP the gate falls back to "no vessel snapshot".
             var rec = new Recording
             {
                 RecordingId = "rec-1",

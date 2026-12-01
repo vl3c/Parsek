@@ -174,11 +174,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SpawnPredicate_OffKerbinDebrisAndGhostOnly_DoNotSpawn()
+        public void SpawnPredicate_OffKerbinDebrisWithNoDebrisKept_AndGhostOnly_DoNotSpawn()
         {
+            // Surviving debris spawns like any vessel (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
+            // unless the player's stock Max Persistent Debris is 0.
             var debris = MakeRecording("Laythe");
             debris.IsDebris = true;
-            Assert.False(GhostPlaybackLogic.ShouldSpawnAtKscEnd(debris, debris.EndUT + 1).needsSpawn);
+            try
+            {
+                Assert.True(GhostPlaybackLogic.ShouldSpawnAtKscEnd(debris, debris.EndUT + 1).needsSpawn);
+                StockDebrisSettings.MaxPersistentDebrisForTesting = 0;
+                Assert.False(GhostPlaybackLogic.ShouldSpawnAtKscEnd(debris, debris.EndUT + 1).needsSpawn);
+            }
+            finally
+            {
+                StockDebrisSettings.MaxPersistentDebrisForTesting = null;
+            }
 
             var ghostOnly = MakeRecording("Laythe");
             ghostOnly.ChainBranch = 1;

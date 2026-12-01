@@ -481,7 +481,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectFutureRecordingMap`.
                                         # No RP. Consumer:
                                         # FRM-1-future-recording-draws-nothing-early.
-                                        "future-recording-map")
+                                        "future-recording-map",
+                                        # passed-segments-map: ONE committed,
+                                        # NON-looped single-recording tree
+                                        # opening 60 s after the save's
+                                        # clock: a KSC ascent, two partial
+                                        # parking arcs, a transfer arc and
+                                        # one arc after it (Kerbin).
+                                        # `--filter InjectPassedSegmentsMap`.
+                                        # No RP. Consumer:
+                                        # FRM-2-map-draws-no-passed-segments.
+                                        "passed-segments-map")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")

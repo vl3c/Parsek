@@ -368,10 +368,12 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=basic windows=12 open=1 openWindows=main",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=basic windows=12 open=2 openWindows=main,missions",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction describe scene=SPACECENTER complexity=basic windows=12 open=2 openWindows=main,timeline",
-  # --- the Missions window's first-open height (PR #2942): the main window sits at y=8, so
-  # 1080 - 8 - 10 leaves room for the whole 400 default. A build that sizes it off the main
-  # window's Layout-pass height (always 0) opens it at the 150 floor instead.
-  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Recordings window initial position: x=[0-9]+ y=8 h=400",
+  # --- the Missions window's first-open height: twice the main window's fitted height,
+  # read from an earlier pass (`mainH=` nonzero; the first open runs on a Layout pass, where
+  # the main window's rect reads height 0). The main window sits at y=8, so 1080 - 8 - 10
+  # leaves room for it. A build that reads the Layout-pass height logs `mainH=0` and opens
+  # at the 400 fallback; the pre-fix build logs no `mainH=` at all.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Recordings window initial position: x=[0-9]+ y=8 h=[0-9]+ mainH=[1-9][0-9]*",
   # --- the expansion pair. `state=` carries the direction, which is what makes the two
   # captures either side of them a diff rather than two pictures of the same thing.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction expand window=missions key=all state=true changed=[0-9]+ expanded=[0-9]+ total=[0-9]+",

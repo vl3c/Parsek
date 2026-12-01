@@ -1832,6 +1832,7 @@ namespace Parsek
                                 // RecordingTreeRecordCodec, so without this a known-dead
                                 // terminal-orbit vessel re-spawns after every scene change.
                                 RestorePersistedTerminalAbandon(recordings[i], savedTreeRecNode);
+                                RestorePersistedSpawnedDebrisGone(recordings[i], savedTreeRecNode);
 
                                 break;
                             }

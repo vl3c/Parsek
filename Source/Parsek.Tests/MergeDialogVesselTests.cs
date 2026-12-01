@@ -23,6 +23,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            StockDebrisSettings.MaxPersistentDebrisForTesting = null;
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
         }
@@ -148,8 +149,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CanPersistVessel_Debris_ReturnsFalse()
+        public void CanPersistVessel_OrbitingDebris_ReturnsTrue()
         {
+            // Debris left in orbit comes back as a real vessel (REPLAY-ORBITING-DEBRIS-NOT-RESTORED),
+            // so the commit keeps its spawn snapshot.
+            var rec = new Recording
+            {
+                TerminalStateValue = TerminalState.Orbiting,
+                VesselSnapshot = new ConfigNode("VESSEL"),
+                IsDebris = true
+            };
+            Assert.True(MergeDialog.CanPersistVessel(rec));
+        }
+
+        [Fact]
+        public void CanPersistVessel_OrbitingDebris_StockKeepsNoDebris_ReturnsFalse()
+        {
+            StockDebrisSettings.MaxPersistentDebrisForTesting = 0;
             var rec = new Recording
             {
                 TerminalStateValue = TerminalState.Orbiting,
@@ -378,7 +394,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void BuildDefaultVesselDecisions_DebrisAndSubOrbital_DefaultGhostOnly()
+        public void BuildDefaultVesselDecisions_OrbitingDebrisPersists_SubOrbitalGhostOnly()
         {
             var tree = new RecordingTree { TreeName = "CrashDebris" };
             tree.Recordings["debris"] = new Recording
@@ -400,7 +416,7 @@ namespace Parsek.Tests
             var decisions = MergeDialog.BuildDefaultVesselDecisions(tree);
 
             Assert.Equal(2, decisions.Count);
-            Assert.False(decisions["debris"]);
+            Assert.True(decisions["debris"]);
             Assert.False(decisions["suborbital"]);
         }
 

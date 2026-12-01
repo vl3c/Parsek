@@ -1174,7 +1174,8 @@ column is this mission's own ship and its label the other side, also when KSP ke
 pair under the other mission's identity (`Undocked (Depot (mission 'Kerbal X #3'))` on
 `Deliverer Mun 1`). Between them, one row per player part action
 (`MissionStructureList.PartActions.cs`): `Deployed` / `Retracted` / `Broken`, `Gear deployed`,
-`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine on` / `off`, `Started` /
+`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine running <time>` (one row per burn, close
+burns of one engine grouped under a caret, `design-mission-profile.md` 2.6), `Started` /
 `Stopped` (converters, drills), `Jetpack out`, `Wheel broken` / `repaired`, each `(<part title>
 xK)` for the parts that changed in the same moment; `Experiment: <title> (<situation>)` for each
 experiment run (recorded from 1.0.4 on, part event `ScienceExperimentRun`); and `Science
@@ -2233,7 +2234,7 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | window | min W x H | first-open W x H | resize? | fits 1280x720 | fits 1920x1080 |
 |---|---|---|---|---|---|
 | main | none | 250 x content (both hosts draw it at `GUILayout.Width(250)` and reset its height each frame) | NO handle | yes | yes |
-| Missions | **1355** x 150 (`RecordingsTableUI.MinWindowWidth` / `MinWindowHeight`) | 1355 x main height (KSC 2x) | yes | capped to 1280, both tabs scroll sideways (header with the rows) | yes, unchanged |
+| Missions | **1355** x 150 (`RecordingsTableUI.MinWindowWidth` / `MinWindowHeight`) | 1355 x 2x main height (400 before the main window has drawn), cut to the screen | yes | capped to 1280, both tabs scroll sideways (header with the rows) | yes, unchanged |
 | Timeline | 610 x 150 (`TimelineWindowUI.MinWindowWidth` / `MinWindowHeight`) | 820 x max(600, main height) | yes | yes | yes |
 | Kerbals | 586 x 150 (`KerbalsWindowUI.MinWindowWidth` / `MinWindowHeight`) | 760 x 400 | yes | yes | yes |
 | Logistics | **1410** x 500 (`UI/LogisticsWindowUI.cs:390-391`) | 1556 x 500 | yes | capped to 1280, its section stack keeps its 1410 layout and scrolls sideways in its own scroll view | yes, unchanged |

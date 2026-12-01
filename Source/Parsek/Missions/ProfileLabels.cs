@@ -103,6 +103,46 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The label of a row that groups several burns of one kind:
+        /// <c>"Landing burns (4)"</c>, <c>"Burns (3)"</c>. Pure.
+        /// </summary>
+        internal static string BurnGroupLabel(ProfileBurnKind kind, int count)
+        {
+            string n = count.ToString(Ic);
+            switch (kind)
+            {
+                case ProfileBurnKind.Circularization: return "Circularization burns (" + n + ")";
+                case ProfileBurnKind.Injection: return "Injection burns (" + n + ")";
+                case ProfileBurnKind.Transfer: return "Transfer burns (" + n + ")";
+                case ProfileBurnKind.Return: return "Return burns (" + n + ")";
+                case ProfileBurnKind.Escape: return "Escape burns (" + n + ")";
+                case ProfileBurnKind.Correction: return "Corrections (" + n + ")";
+                case ProfileBurnKind.Capture: return "Capture burns (" + n + ")";
+                case ProfileBurnKind.CaptureAerobraking: return "Capture burns (" + n + ", aerobraking orbit)";
+                case ProfileBurnKind.PeriapsisRaise: return "Periapsis raises (" + n + ")";
+                case ProfileBurnKind.OrbitChange: return "Orbit changes (" + n + ")";
+                case ProfileBurnKind.PlaneChange: return "Plane changes (" + n + ")";
+                case ProfileBurnKind.Phasing: return "Phasing burns (" + n + ")";
+                case ProfileBurnKind.Approach: return "Approach burns (" + n + ")";
+                case ProfileBurnKind.Deorbit: return "Deorbit burns (" + n + ")";
+                case ProfileBurnKind.Descent: return "Descent burns (" + n + ")";
+                case ProfileBurnKind.Landing: return "Landing burns (" + n + ")";
+                default: return "Burns (" + n + ")";
+            }
+        }
+
+        /// <summary>The hover of a burn group row: <c>"Landing burns (4): 1m 8s of engine
+        /// time over 2m 58s, 211 m/s spent. Open it to see each burn."</c> Pure.</summary>
+        internal static string BurnGroupHover(string label, int count, double engineSeconds, double spanSeconds,
+            string spent)
+        {
+            string text = (label ?? "") + ": " + Duration(engineSeconds) + " of engine time over "
+                          + Duration(spanSeconds);
+            if (!string.IsNullOrEmpty(spent)) text += ", " + spent + " m/s spent";
+            return text + ". Open it to see each burn.";
+        }
+
         /// <summary>The label of one event row. <paramref name="name"/> is the vessel, kerbal or
         /// partner text the line builder resolved for it (null when none).</summary>
         internal static string EventLabel(ProfileEvent e, string name, string endBody)

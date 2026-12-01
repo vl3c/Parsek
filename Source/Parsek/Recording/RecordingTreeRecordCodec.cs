@@ -373,6 +373,10 @@ namespace Parsek
             // decision must be durable. The soft, altitude-deferred hold
             // (TerminalSpawnSafetyDeferred) is deliberately left transient so it
             // re-evaluates fresh against the propagated orbit on reload.
+            // A spawned debris end vessel that has since left the world stays gone across
+            // scene changes and loads (additive, sparse; todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED).
+            if (rec.SpawnedDebrisGone)
+                recNode.AddValue("spawnedDebrisGone", rec.SpawnedDebrisGone.ToString());
             if (rec.TerminalSpawnCannotSpawnSafely)
             {
                 recNode.AddValue("terminalSpawnCannotSpawnSafely", rec.TerminalSpawnCannotSpawnSafely.ToString());
@@ -962,6 +966,7 @@ namespace Parsek
             }
             rec.SpawnDeathCount = Math.Max(0, ParseIntOr(recNode, "spawnDeathCount", rec.SpawnDeathCount));
             rec.VesselDestroyed = ParseBoolOr(recNode, "vesselDestroyed", rec.VesselDestroyed);
+            rec.SpawnedDebrisGone = ParseBoolOr(recNode, "spawnedDebrisGone", rec.SpawnedDebrisGone);
             rec.VesselSituation = recNode.GetValue("vesselSituation");
             rec.TerminalSpawnSupersededByRecordingId = recNode.GetValue("terminalSpawnSupersededBy");
             // BUG-C: restore the durable terminal-orbit cannot-spawn-safely abandon

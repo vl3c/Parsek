@@ -1384,6 +1384,10 @@ namespace Parsek
                     : TrackingStationSpawnSkipSupersededByRelation);
             }
 
+            // Debris the active Re-Fly session suppresses waits for the merge, as in flight.
+            if (SessionSuppressionState.IsSuppressedDebris(rec))
+                return (false, TrackingStationSpawnSkipReFlySuppressedDebris);
+
             // Scene-agnostic #573 rewind lift: a standalone Rewind-to-Launch target the
             // player did not re-fly (no live same-craft vessel present) still spawns its
             // recorded terminal in the Tracking Station, identical to Flight and KSC.

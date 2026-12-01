@@ -1217,6 +1217,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: stock's in-space situation for a vessel spawned on an orbit, the rule
+        /// <c>Vessel.updateSituation</c> applies once the vessel is out of the atmosphere
+        /// (decompiled KSP 1.12.5): a closed orbit inside the sphere of influence whose
+        /// periapsis is below the atmosphere top (the surface on an airless body) is
+        /// SUB_ORBITAL, not ORBITING. A packed vessel is not re-classified before the next
+        /// save, so a spawn that writes ORBITING for such an orbit would save a situation the
+        /// live game never shows (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED, lane RFF-1: save 5's
+        /// stage on a 55 x 363 km Kerbin orbit is SUB_ORBITAL in stock). Only ORBITING is
+        /// demoted; every other situation is returned unchanged.
+        /// </summary>
+        internal static string ClassifyStockOrbitalSituation(
+            string sit,
+            double eccentricity,
+            double periapsisAltitude,
+            double apoapsisRadius,
+            double sphereOfInfluence,
+            bool bodyHasAtmosphere,
+            double atmosphereDepth)
+        {
+            if (sit != "ORBITING")
+                return sit;
+            if (double.IsNaN(eccentricity) || double.IsNaN(periapsisAltitude) || double.IsNaN(apoapsisRadius))
+                return sit;
+            if (eccentricity >= 1.0 || !(apoapsisRadius < sphereOfInfluence))
+                return sit;
+            double floor = bodyHasAtmosphere ? atmosphereDepth : 0.0;
+            return periapsisAltitude < floor ? "SUB_ORBITAL" : sit;
+        }
+
+        /// <summary>
         /// Apply a situation string and its corresponding landed/splashed flags to a spawn node.
         /// </summary>
         internal static void ApplySituationToNode(ConfigNode spawnNode, string sit)

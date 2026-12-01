@@ -57,9 +57,15 @@ id = "FW-23-far-watch-predicted-tail-rendered"
 # (`ShouldForwardDrawCurrentArc`). Gated: the pass draws the current arc for the pod tip with
 # exactly one arc (`Forward pass draws the current arc ... rec=8da7... arcs=1`, the coast; the
 # recorded checkpoint conic and the descent stay out), the arc is sampled (`Forward-arc sample:
-# ... selected=1 sampled=1`), and forward arcs are drawn in map view both while the head is on the
-# coast and after it entered the descent (the coast line stays as the run's past arc). Forbidden:
-# a sample of the pod tip's arc set that sampled nothing.
+# ... selected=1 sampled=1`), and forward arcs are drawn in map view while the head is on the
+# coast. Forbidden: a sample of the pod tip's arc set that sampled nothing.
+#
+# THE PASSED COAST (re-pinned 2026-12-01, todo MAP-PASSED-SEGMENTS-DRAWN, owner ruling: the map
+# draws the line the ghost is on and the lines ahead, never where it was). Once the head is on
+# the descent the coast is behind it: the run draws from the head (`Render run: ... runArcs+=0
+# drawFrom=<the descent UT>`), no forward arc is drawn until the map closes (the coast arc used
+# to stay as the run's past arc, which this lane gated until then), and the descent line the
+# ghost rides is still drawn (the `Polyline draw-set CHANGED` clause).
 # Flown on the fix: `2026-11-30_1930` PASS (251 s, DLL from 97f21a935, sha256 prefix
 # 4b03dbebc30443fb), every map draw summary over the predicted span `arcsDrawn=1`.
 #
@@ -142,12 +148,15 @@ required = [
   "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Polyline draw-set CHANGED: scene=FLIGHT drawn=[1-9][^\\r\\n]*8da7c2c2a6d84505b4bc121fdb9f528f.*?Marker DRAWN: rec=[0-9]+ vessel=Kerbal X With Probe source=traj polylinePhase=True meshActive=True [^\\r\\n]*ridesPolyline=True .*?MISSIONMARK label=fw23-map-done ",
   "farwatch status state=Idle ",
   # The predicted coast's line (todo FAR-WATCH-PREDICTED-COAST-MAP-LINE): the current arc drawn for
-  # the pod tip, sampled, and forward arcs drawn over the coast and again over the descent.
+  # the pod tip, sampled, and forward arcs drawn over the coast.
   "(?s)MISSIONMARK label=fw23-map .*?Forward pass draws the current arc \\(no stock line: no map vessel, terminal=Destroyed\\): rec=8da7c2c2a6d84505b4bc121fdb9f528f headUT=[0-9]+\\.[0-9] arcs=1(?![0-9]).*?Forward arcs drawn: scene=FLIGHT count=[1-9][0-9]* .*?follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6",
   "Forward-arc sample: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ selected=1 sampled=1 routedToStock=0 bodyMissing=0",
-  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Forward arcs drawn: scene=FLIGHT count=[1-9][0-9]* .*?MISSIONMARK label=fw23-map-done ",
+  # The passed coast (todo MAP-PASSED-SEGMENTS-DRAWN): on the descent the run draws from the head.
+  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Render run: rec=\\S+ [^\\n]*runArcs\\+=0 drawFrom=2(?:18[7-9]|19[0-9]|2[0-9][0-9]|3[0-4][0-9])\\.[0-9] .*?MISSIONMARK label=fw23-map-done ",
 ]
 forbidden = [
+  # The passed coast arc still drawn with the head on the descent (todo MAP-PASSED-SEGMENTS-DRAWN).
+  "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6(?:(?!MISSIONMARK label=fw23-map-done ).)*?Forward arcs drawn: scene=FLIGHT count=[1-9]",
   "\\[Parsek\\]\\[ERROR\\]",
   "rails=restore-refused",
   "rails warp mode restore threw",

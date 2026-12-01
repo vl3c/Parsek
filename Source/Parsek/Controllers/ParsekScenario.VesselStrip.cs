@@ -348,6 +348,25 @@ namespace Parsek
         /// <see cref="RecordingTreeRecordCodec"/>'s save/load of the same keys, which
         /// covers the cold-start rebuild path.
         /// </summary>
+        /// <summary>
+        /// Re-applies the durable "spawned debris gone" settle from a saved RECORDING node
+        /// after the in-session reset cleared it (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED):
+        /// a spawned debris piece that left the world is not spawned back after a scene
+        /// change or a load. A save from before the piece went has no key, so it spawns.
+        /// Mirrors <see cref="RecordingTreeRecordCodec"/>'s save/load of the same key.
+        /// </summary>
+        internal static void RestorePersistedSpawnedDebrisGone(Recording rec, ConfigNode savedTreeRecNode)
+        {
+            if (rec == null || savedTreeRecNode == null)
+                return;
+            bool gone = false;
+            bool.TryParse(savedTreeRecNode.GetValue("spawnedDebrisGone"), out gone);
+            // The spawn gate refuses on the flag itself; the saved spawn pid (none, once
+            // settled) already left the death check off.
+            if (gone)
+                rec.SpawnedDebrisGone = true;
+        }
+
         internal static void RestorePersistedTerminalAbandon(Recording rec, ConfigNode savedTreeRecNode)
         {
             if (rec == null || savedTreeRecNode == null)

@@ -49,8 +49,10 @@ id = "RFF-1-c1-one-cycle"
 #            right after the jump holds those ships as pending spawns, not as vessels. V
 #            visited the Tracking Station before saving too.
 #
-# KNOWN DIVERGENCE: kerbals' career-log flight counters (todo
-# REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, low) - listed under `known`, reported, not gating.
+# KNOWN DIVERGENCE: kerbals' career-log entry ORDER (todo
+# REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, low; the counters and the recover-only flights are fixed,
+# the replayed entries come back grouped by flight in another order) - listed under `known`,
+# reported, not gating.
 #
 # ANALYZER: report-only. The offline recording analyzer reads the operator's whole
 # months-old recording set, whose findings this lane neither causes nor observes (the
@@ -133,10 +135,6 @@ known = [
   # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
   # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
   { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
-  # Orbiting debris the player left behind (a stage on a 55 x 363 km Kerbin orbit in save 5)
-  # stays a real vessel in the live game, but a debris recording never spawns at its end,
-  # so the replay has no such vessel (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED, awaiting V).
-  { facet = "vessels", key = "Minmus I - SPO Debris/Debris", todo = "REPLAY-ORBITING-DEBRIS-NOT-RESTORED" },
 ]
 # Floors measured off save 5 (V's own file, 2026-12-01): it carries the Kerbin and Mun body nodes with
 # their children (Minmus too), 12 techs, 7 vessels. A lower count means the comparer read nothing.
