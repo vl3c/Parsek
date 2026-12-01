@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Xunit;
 
@@ -110,6 +111,58 @@ namespace Parsek.Tests
             Assert.Equal(expected, FarWatchHandbackGround.ShouldRestoreSpawnFlag(released, alive, packed, flagNow, prior));
         }
 
+        // ---- the guard for the whole watch (todo FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP) ----
+
+        // catches: the watch-start arm refused for the loaded, unpacked ship it always meets
+        // (the hand-back rule), which left the Steam pad ship unguarded at the drone's SOI hop.
+        [Theory]
+        [InlineData(true, true, false, false, true)]   // PRELAUNCH on the pad, loaded and unpacked: armed
+        [InlineData(false, true, false, false, false)] // LANDED: nothing to keep
+        [InlineData(true, false, false, false, false)] // not landed
+        [InlineData(true, true, true, false, false)]   // splashed
+        [InlineData(true, true, false, true, false)]   // already armed
+        public void PrelaunchGuard_WatchStart_ArmsAnyLandedPrelaunchShip(bool prelaunch, bool landed, bool splashed,
+            bool armed, bool expected)
+        {
+            Assert.Equal(expected, FarWatchHandbackGround.ShouldArmPrelaunchGuardAtWatchStart(prelaunch, landed, splashed, armed));
+        }
+
+        // catches: a guard lost for the rest of the watch after the ship unpacked once (stock's
+        // GoOffRails clears the flag), or re-armed on an unpacked ship physics now owns.
+        [Theory]
+        [InlineData(true, true, false, false, false, true)]   // unloaded again, flag cleared: re-arm
+        [InlineData(true, true, false, true, true, true)]     // packed again: re-arm
+        [InlineData(true, true, false, true, false, false)]   // still unpacked: physics owns it
+        [InlineData(true, true, true, false, false, false)]   // flag still on
+        [InlineData(true, false, false, false, false, false)] // no longer PRELAUNCH: a real change
+        [InlineData(false, true, false, false, false, false)] // no guard
+        public void PrelaunchGuard_RearmsAfterAnUnpack_OnlyOnceRepacked(bool armed, bool prelaunch, bool flagNow,
+            bool loaded, bool packed, bool expected)
+        {
+            Assert.Equal(expected, FarWatchHandbackGround.ShouldRearmPrelaunchGuard(armed, prelaunch, flagNow, loaded, packed));
+        }
+
+        // catches: PRELAUNCH put back on a ship that moved, flew or splashed (or never was
+        // PRELAUNCH), or a Steam-shaped flip (LANDED on its spot) left as LANDED.
+        [Theory]
+        [InlineData(true, true, false, true, true, false, 0.02, "Restore")]
+        [InlineData(true, true, false, true, true, false, 1.99, "Restore")]
+        [InlineData(true, true, false, true, true, false, 2.01, "Moved")]
+        [InlineData(true, true, false, true, true, false, double.NaN, "NoSpot")]
+        [InlineData(true, true, true, false, true, false, 0.0, "StillPrelaunch")]
+        [InlineData(true, true, false, false, false, false, 0.0, "NotLanded")]
+        [InlineData(true, true, false, true, true, true, 0.0, "NotLanded")]
+        [InlineData(true, true, false, true, false, false, 0.0, "NotLanded")]
+        [InlineData(false, true, false, true, true, false, 0.0, "NotPrelaunchAtStart")]
+        [InlineData(true, false, false, true, true, false, 0.0, "NoShip")]
+        public void PrelaunchRestore_PutsBackOnlyAnUnmovedLandedShip(bool atStart, bool alive, bool prelaunchNow,
+            bool landedSituation, bool landed, bool splashed, double drift, string expectedName)
+        {
+            var expected = (FarWatchPrelaunchRestore)Enum.Parse(typeof(FarWatchPrelaunchRestore), expectedName);
+            Assert.Equal(expected, FarWatchHandbackGround.DecidePrelaunchRestore(atStart, alive, prelaunchNow,
+                landedSituation, landed, splashed, drift));
+        }
+
         [Fact]
         public void PlacementLine_IsInvariant()
         {
@@ -186,6 +239,30 @@ namespace Parsek.Tests
             Assert.Contains("CaptureShipRestHeight();", FarWatchSource.Body(main, "private void CaptureShipSpot()"));
         }
 
+        // catches (todo FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP): the guard armed only at the
+        // hand-back, after the drone's first SOI hop already flipped the ship; armed after the
+        // switch (one unguarded frame in the drone's frame); not kept up after an unpack.
+        [Fact]
+        public void Guard_ArmedAtTheWatchStart_BeforeTheSwitch_AndKeptEveryTick()
+        {
+            string main = Main();
+            string outBody = FarWatchSource.Body(main, "private void BeginHandoverOut()");
+            int spot = At(outBody, "CaptureShipSpot();");
+            int arm = At(outBody, "ArmPrelaunchGuardAtWatchStart();");
+            int sw = At(outBody, "ForceSwitch(drone, \"drone\")");
+            Assert.True(spot < arm && arm < sw, outBody);
+            string tick = FarWatchSource.Body(main, "internal void Tick()");
+            Assert.True(At(tick, "TickPrelaunchGuard();") < At(tick, "if (state == FarWatchState.Teardown)"), tick);
+            Assert.Contains("shipPrelaunchAtStart = false;", FarWatchSource.Body(main, "private void ClearRefs()"));
+            string ground = Ground();
+            string start = FarWatchSource.Body(ground, "private void ArmPrelaunchGuardAtWatchStart()");
+            Assert.True(At(start, "FarWatchHandbackGround.ShouldArmPrelaunchGuardAtWatchStart(") < At(start, "SetPrelaunchGuard(s, \"watch-start\");"), start);
+            string rearm = FarWatchSource.Body(ground, "private void TickPrelaunchGuard()");
+            Assert.True(At(rearm, "FarWatchHandbackGround.ShouldRearmPrelaunchGuard(") < At(rearm, "g.vesselSpawning = true;"), rearm);
+            string back = FarWatchSource.Body(ground, "private void ArmPrelaunchGuard()");
+            Assert.True(At(back, "RestoreShipPrelaunchIfUnmoved(s);") < At(back, "if (prelaunchGuardShip == s)"), back);
+        }
+
         // catches: the placement writing a position stock's rails placement overwrites (the
         // transform instead of the altitude), or the guard writing the situation itself.
         [Fact]
@@ -199,11 +276,19 @@ namespace Parsek.Tests
             Assert.True(decide < write, place);
             Assert.Contains("s.GetHeightFromTerrain(true)", place);
             Assert.Contains("ParsekLog.Info(Tag, FarWatchHandbackGround.FormatPlacementLine(", place);
-            Assert.DoesNotMatch(@"\.situation\s*=(?!=)", ground);
+            // The one situation write is the hand-back's backstop, behind its pure decision.
+            Assert.Single(Regex.Matches(ground, @"\.situation\s*=(?!=)"));
+            string restore = FarWatchSource.Body(ground, "private void RestoreShipPrelaunchIfUnmoved(");
+            Assert.Matches(@"\.situation\s*=(?!=)", restore);
+            Assert.True(At(restore, "FarWatchHandbackGround.DecidePrelaunchRestore(")
+                < At(restore, "if (d == FarWatchPrelaunchRestore.Restore)"), restore);
+            Assert.True(At(restore, "if (d == FarWatchPrelaunchRestore.Restore)")
+                < At(restore, "s.situation = Vessel.Situations.PRELAUNCH;"), restore);
             Assert.DoesNotMatch(@"skipGroundPositioning\s*=(?!=)", ground);
             string arm = FarWatchSource.Body(ground, "private void ArmPrelaunchGuard()");
             Assert.Contains("FarWatchHandbackGround.ShouldArmPrelaunchGuard(", arm);
-            Assert.True(At(arm, "ShouldArmPrelaunchGuard(") < At(arm, "s.vesselSpawning = true;"), arm);
+            Assert.True(At(arm, "ShouldArmPrelaunchGuard(") < At(arm, "SetPrelaunchGuard(s, \"hand-back\");"), arm);
+            Assert.Contains("s.vesselSpawning = true;", FarWatchSource.Body(ground, "private void SetPrelaunchGuard("));
             string end = FarWatchSource.Body(ground, "private void EndPrelaunchGuard(");
             Assert.True(At(end, "FarWatchHandbackGround.ShouldRestoreSpawnFlag(") < At(end, "g.vesselSpawning = prelaunchGuardPrior;"), end);
         }

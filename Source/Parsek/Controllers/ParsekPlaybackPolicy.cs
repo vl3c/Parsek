@@ -143,6 +143,9 @@ namespace Parsek
             // case). Returns -1 when no continuation exists.
             engine.ResolveChainNextIndex = idx => ResolveChainNextSlotIndex(idx);
 
+            // Tell the engine which slot a continuation coast waits on to take its vessel over.
+            engine.IsContinuationCoastTakeover = (idx, ut) => IsContinuationCoastTakeoverSlot(idx, ut);
+
             ParsekLog.Info("Policy", "ParsekPlaybackPolicy created and subscribed to engine events");
         }
 
@@ -922,6 +925,8 @@ namespace Parsek
 
         private void HandlePlaybackCompleted(PlaybackCompletedEvent evt)
         {
+            if (TryHoldCompletionForContinuationCoast(evt))
+                return;
             bool isWatched = IsWatchedCompletion(CurrentWatchedRecordingIndex(), evt);
 
             ParsekLog.Verbose("Policy",

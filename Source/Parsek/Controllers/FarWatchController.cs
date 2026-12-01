@@ -808,6 +808,7 @@ namespace Parsek
             host.DisarmPostSwitchAutoRecordForFarWatch();
             SaveShipCamera();
             CaptureShipSpot();
+            ArmPrelaunchGuardAtWatchStart();
 
             if (!drone.loaded)
             {
@@ -993,6 +994,7 @@ namespace Parsek
             OrbitPhysicsManager.HoldVesselUnpack(2);
             winHoldRenewals++;
             TrackShipLoadForReleaseTrace();
+            TickPrelaunchGuard();
 
             if (state == FarWatchState.Teardown)
             {
@@ -1998,6 +2000,7 @@ namespace Parsek
         private void ClearRefs()
         {
             EndPrelaunchGuard(false, "watch-ended");
+            shipPrelaunchAtStart = false;
             drone = null;
             ship = null;
             ghostIndex = -1;

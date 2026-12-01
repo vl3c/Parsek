@@ -292,6 +292,15 @@ namespace Parsek
         internal System.Func<int, bool> IsGhostHeld;
 
         /// <summary>
+        /// Delegate set by the policy: is the slot the later recording a continuation coast waits
+        /// on to take its vessel over, with the clock at or past that recording's start (index,
+        /// current UT)? Such a slot is exempt from the warp mesh hide, and past its end its
+        /// completion waits while its ghost is built at its end for the coast's hand-over
+        /// (todo FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP).
+        /// </summary>
+        internal System.Func<int, double, bool> IsContinuationCoastTakeover;
+
+        /// <summary>
         /// Delegate set by the policy to resolve the slot index of the chain
         /// continuation for a given slot. Returns -1 when the slot has no
         /// chain continuation (no chain id, branch &gt; 0, no committed
@@ -496,6 +505,16 @@ namespace Parsek
             // ghost keeps the warp hide.
             if (suppressGhosts)
                 suppressGhosts = !ExemptWatchedGhostFromWarpHide(i, ctx);
+            // The later recording a continuation coast hands its vessel to must be built at any
+            // warp, or a coast at high warp never sees its ghost and misses the hand-over.
+            if (suppressGhosts && IsCoastTakeoverSlot(i, ctx.currentUT))
+            {
+                suppressGhosts = false;
+                ParsekLog.VerboseRateLimited("Engine", "warp-hide-coast-takeover-" + i.ToString(CultureInfo.InvariantCulture),
+                    "warp hide: continuation coast takeover stays built #" + i.ToString(CultureInfo.InvariantCulture)
+                    + " \"" + (traj?.VesselName ?? "?") + "\" warp=" + ctx.warpRate.ToString("F0", CultureInfo.InvariantCulture)
+                    + "x ut=" + ctx.currentUT.ToString("F1", CultureInfo.InvariantCulture), 5.0);
+            }
 
             bool hasPointData = traj.Points != null && traj.Points.Count > 0;
             bool hasInterpolatedPoints = traj.Points != null && traj.Points.Count >= 2;
@@ -753,6 +772,22 @@ namespace Parsek
                         allowEarlyDestroyedDebrisCompletion: true,
                         ref state, ref ghostActive))
                     return;
+            }
+
+            // === Past end of a coast's takeover: built at its end, completion held ===
+            // A continuation coast waits on this recording, whose whole window the clock skipped
+            // (high warp, a time jump): the ghost is built at the recording's end so the coast
+            // can hand the vessel to it, and the completion waits for that hand-over, so the
+            // recording's own past-end state (its end hold, end spawn or its own coast) runs for
+            // the watch that now follows it.
+            if (pastEnd
+                && !completedEventFired.Contains(i)
+                && !earlyDestroyedDebrisCompleted.Contains(i)
+                && IsCoastTakeoverSlot(i, ctx.currentUT))
+            {
+                HoldPastEndForCoastTakeover(i, traj, f, ctx, hasPointData, hasInterpolatedPoints,
+                    hasSurfaceData, hasOrbitData, ref state, ref ghostActive);
+                return;
             }
 
             // === Past end: fire completed event, optionally destroy ===
@@ -1498,6 +1533,47 @@ namespace Parsek
         }
 
         internal bool IsCompletionFiredForTesting(int index) => completedEventFired.Contains(index);
+
+        /// <summary>Has the slot's past-end completion fired (and not been re-armed by a rewind)?</summary>
+        internal bool HasPastEndCompletionFired(int index) => completedEventFired.Contains(index);
+
+        /// <summary>
+        /// Takes back a slot's past-end completion the policy has not acted on (a continuation
+        /// coast's takeover whose completion was queued in the frame the coast began), so the
+        /// next frame re-runs its past end. Returns true when there was one to take back.
+        /// </summary>
+        internal bool ReopenPastEndCompletion(int index)
+        {
+            return completedEventFired.Remove(index);
+        }
+
+        private bool IsCoastTakeoverSlot(int i, double currentUT)
+        {
+            return IsContinuationCoastTakeover != null && IsContinuationCoastTakeover(i, currentUT);
+        }
+
+        /// <summary>
+        /// The past end of a continuation coast's takeover: build (or keep) its ghost posed at
+        /// the recording's end, with no transient FX, and fire no completion this frame.
+        /// </summary>
+        private void HoldPastEndForCoastTakeover(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
+            FrameContext ctx, bool hasPointData, bool hasInterpolatedPoints, bool hasSurfaceData,
+            bool hasOrbitData, ref GhostPlaybackState state, ref bool ghostActive)
+        {
+            FrameContext endCtx = ctx;
+            endCtx.currentUT = traj.EndUT;
+            RenderInRangeGhost(i, traj, f, endCtx, suppressVisualFx: true,
+                hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                allowEarlyDestroyedDebrisCompletion: false,
+                ref state, ref ghostActive);
+            ParsekLog.VerboseRateLimited("Engine", "coast-takeover-past-end-" + i.ToString(CultureInfo.InvariantCulture),
+                "Continuation coast takeover past its end: #" + i.ToString(CultureInfo.InvariantCulture)
+                + " \"" + (traj.VesselName ?? "?") + "\" id=" + (f.recordingId ?? "(none)")
+                + " endUT=" + traj.EndUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " ut=" + ctx.currentUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " ghostLoaded=" + HasLoadedGhostVisuals(state)
+                + " - ghost posed at its end, completion held for the coast's hand-over", 2.0);
+        }
         internal bool TryHandleParentAnchoredDebrisCoverageRetiredForTesting(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, double currentUT, float warpRate,

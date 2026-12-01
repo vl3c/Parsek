@@ -16,9 +16,12 @@ namespace Parsek
         // transform, layer 15), NaN when no ray hit or the ship has no settle check.
         private double shipRestHeight = double.NaN;
 
-        // The PRELAUNCH guard: the ship whose stock spawn flag the hand-back set, and its value before.
+        // The PRELAUNCH guard: the ship whose stock spawn flag the watch set, its value before,
+        // whether the ship was PRELAUNCH at the watch start, and the re-arms after an unpack.
         private Vessel prelaunchGuardShip;
         private bool prelaunchGuardPrior;
+        private bool shipPrelaunchAtStart;
+        private int prelaunchGuardRearms;
 
         /// <summary>At the hand-over out, with the ship active and resting: its height over the ground.</summary>
         private void CaptureShipRestHeight()
@@ -35,18 +38,75 @@ namespace Parsek
         }
 
         /// <summary>
-        /// At the hand-back's start, before the ship loads beside the drone: a PRELAUNCH ship gets
-        /// stock's spawn flag, so no packed frame of the reload turns it LANDED (stock's
-        /// <c>Vessel.updateSituation</c> leaves PRELAUNCH on a speed over 2.5 m/s only while the flag
-        /// is off) and the first <c>GoOffRails</c> runs its ground check. That <c>GoOffRails</c>
-        /// clears the flag.
+        /// At the hand-over out, before the switch to the drone (todo
+        /// FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP): a PRELAUNCH ship gets stock's spawn flag
+        /// for the whole watch. Stock's <c>Vessel.updateSituation</c> runs every LateUpdate for
+        /// every vessel and leaves PRELAUNCH on a surface speed over 2.5 m/s only while the flag
+        /// is off; an unloaded ship's surface speed is read in the active vessel's primary frame,
+        /// so the drone's first hop into another sphere of influence turned the pad ship LANDED.
+        /// The flag also keeps the hand-back's reload PRELAUNCH and makes the first
+        /// <c>GoOffRails</c> run its ground check, which clears it.
+        /// </summary>
+        private void ArmPrelaunchGuardAtWatchStart()
+        {
+            shipPrelaunchAtStart = false;
+            Vessel s = ship;
+            if (s == null)
+                return;
+            bool prelaunch = s.situation == Vessel.Situations.PRELAUNCH;
+            shipPrelaunchAtStart = prelaunch;
+            if (!FarWatchHandbackGround.ShouldArmPrelaunchGuardAtWatchStart(prelaunch, s.Landed, s.Splashed,
+                    prelaunchGuardShip != null))
+            {
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "prelaunch guard not armed at=watch-start shipPid={0} sit={1} landed={2} splashed={3} armed={4}",
+                    s.persistentId, s.situation, s.Landed, s.Splashed, prelaunchGuardShip != null));
+                return;
+            }
+            SetPrelaunchGuard(s, "watch-start");
+        }
+
+        /// <summary>
+        /// Every tick of the watch: stock's <c>GoOffRails</c> clears the flag when the ship unpacks
+        /// during the watch (the drone came within physics range of it); once it is packed or
+        /// unloaded again and still PRELAUNCH, the flag goes back on.
+        /// </summary>
+        private void TickPrelaunchGuard()
+        {
+            Vessel g = prelaunchGuardShip;
+            if (g == null || g != ship || !IsVesselAliveCore(g))
+                return;
+            if (!FarWatchHandbackGround.ShouldRearmPrelaunchGuard(true,
+                    g.situation == Vessel.Situations.PRELAUNCH, g.vesselSpawning, g.loaded, g.packed))
+                return;
+            g.vesselSpawning = true;
+            prelaunchGuardRearms++;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "prelaunch guard re-armed after an unpack during the far watch shipPid={0} loaded={1} packed={2} rearms={3}",
+                g.persistentId, g.loaded, g.packed, prelaunchGuardRearms));
+        }
+
+        /// <summary>
+        /// At the hand-back's start, before the ship loads beside the drone: the backstop for a
+        /// ship that left PRELAUNCH anyway (put back when it has not moved), then the guard,
+        /// armed here when the watch start did not arm it, so no packed frame of the reload turns
+        /// it LANDED and the first <c>GoOffRails</c> runs its ground check. That
+        /// <c>GoOffRails</c> clears the flag.
         /// </summary>
         private void ArmPrelaunchGuard()
         {
             Vessel s = ship;
             if (s == null)
                 return;
+            RestoreShipPrelaunchIfUnmoved(s);
             bool prelaunch = s.situation == Vessel.Situations.PRELAUNCH;
+            if (prelaunchGuardShip == s)
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "prelaunch guard kept from the watch start shipPid={0} sit={1} loaded={2} packed={3} vesselSpawning={4} rearms={5}",
+                    s.persistentId, s.situation, s.loaded, s.packed, s.vesselSpawning, prelaunchGuardRearms));
+                return;
+            }
             if (!FarWatchHandbackGround.ShouldArmPrelaunchGuard(prelaunch, s.Landed, s.Splashed, s.loaded, s.packed,
                     prelaunchGuardShip != null))
             {
@@ -55,12 +115,46 @@ namespace Parsek
                     s.persistentId, s.situation, s.Landed, s.Splashed, s.loaded, s.packed, prelaunchGuardShip != null));
                 return;
             }
+            SetPrelaunchGuard(s, "hand-back");
+        }
+
+        private void SetPrelaunchGuard(Vessel s, string at)
+        {
             prelaunchGuardShip = s;
             prelaunchGuardPrior = s.vesselSpawning;
+            prelaunchGuardRearms = 0;
             s.vesselSpawning = true;
             ParsekLog.Info(Tag, string.Format(ic,
-                "prelaunch guard armed shipPid={0} loaded={1} packed={2} vesselSpawning {3} -> True",
-                s.persistentId, s.loaded, s.packed, prelaunchGuardPrior));
+                "prelaunch guard armed shipPid={0} at={1} loaded={2} packed={3} vesselSpawning {4} -> True",
+                s.persistentId, at, s.loaded, s.packed, prelaunchGuardPrior));
+        }
+
+        /// <summary>
+        /// The hand-back's backstop: a ship that was PRELAUNCH at the watch start and is LANDED on
+        /// the same spot now gets PRELAUNCH back (stock's packed-frame flip, not a move); a ship
+        /// that moved, flew or splashed is left as it is. One line when it acts or refuses.
+        /// </summary>
+        private void RestoreShipPrelaunchIfUnmoved(Vessel s)
+        {
+            bool alive = IsVesselAliveCore(s);
+            bool prelaunchNow = alive && s.situation == Vessel.Situations.PRELAUNCH;
+            double drift = double.NaN;
+            if (alive && shipSpotCaptured && shipSpotBody != null && s.mainBody == shipSpotBody)
+                drift = FarWatchReturnChecks.SurfaceDriftMeters(shipSpotLat, shipSpotLon, shipSpotAlt,
+                    s.latitude, s.longitude, s.altitude, shipSpotBody.Radius);
+            FarWatchPrelaunchRestore d = FarWatchHandbackGround.DecidePrelaunchRestore(shipPrelaunchAtStart, alive,
+                prelaunchNow, alive && s.situation == Vessel.Situations.LANDED, alive && s.Landed,
+                alive && s.Splashed, drift);
+            if (d == FarWatchPrelaunchRestore.NotPrelaunchAtStart || d == FarWatchPrelaunchRestore.StillPrelaunch
+                || d == FarWatchPrelaunchRestore.NoShip)
+                return;
+            string before = s.situation.ToString();
+            if (d == FarWatchPrelaunchRestore.Restore)
+                s.situation = Vessel.Situations.PRELAUNCH;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "ship PRELAUNCH at the watch start, {0} at the hand-back decision={1} shipPid={2} driftM={3} sitNow={4}",
+                before, d, s.persistentId,
+                double.IsNaN(drift) ? "nan" : drift.ToString("F2", ic), s.situation));
         }
 
         /// <summary>
