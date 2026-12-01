@@ -3,7 +3,7 @@
 # of RecordingStore, GameStateStore, MilestoneStore, GameStateRecorder, LedgerOrchestrator,
 # KspStatePatcher, ParsekScenario, InertRecordingTrees, RewindContext, RewindInvokeContext,
 # RouteRunPrompt, FacilityStatePatcher, RecordingGroupStore, RecordingSidecarStore, RecordingFileJanitor,
-# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry and RewindLauncher must be reset by that helper; SaveScopedSessionResetTests
+# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry, RewindLauncher and SidecarVerifiedStamps must be reset by that helper; SaveScopedSessionResetTests
 # proves each one (set, reset, read) and fails on a field that is on neither side.
 # Format: one `Type.field reason` per line; auto-property backing fields use the property name.
 RecordingStore.ApplicationIsPlayingForTesting test seam
@@ -68,6 +68,8 @@ KspStatePatcher.UpgradeUnlockLiveUtProviderForTesting test seam
 ParsekScenario.CrashReconcileInProgress batch crash-reconcile marker that spans the cold load it triggers
 ParsekScenario.cachedAutoMerge settings cache
 ParsekScenario.coldLoadsThisProcess process lifetime count of cold loads (names the boot load)
+ParsekScenario.SidecarGateCalls process lifetime counter of save-gate sidecar checks; each save logs its own delta
+ParsekScenario.SidecarGatePasses process lifetime counter of save-gate sidecar passes; each save logs its own delta
 ParsekScenario.prelaunchEntryLedgerActionIds the Revert-to-editor target rows; mirrors stock FlightDriver.PreLaunchState, which survives an F9 and is offered again after a resume of the same vessel
 ParsekScenario.lastWrittenSaveStamp the saveStamp canary's reference: the stamp the last OnSave of the process wrote; a load never changes what was last written
 ParsekScenario.CurrentTimelineUTProviderForTesting test seam
@@ -81,6 +83,11 @@ FacilityStatePatcher.IC constant culture
 RecordingSidecarStore.launchIdentityHydrateRuleInstalled write-once marker of the type initialiser that installs VesselLaunchIdentity.SnapshotHydrateRule, not save state
 RecordingSidecarStore.SkipSidecarCurrencyCheckForTesting test seam
 RecordingSidecarStore.WriteReadableSidecarMirrorsOverrideForTesting test seam
+SidecarVerifiedStamps.DeepChecks process lifetime counter; each save logs its own delta
+SidecarVerifiedStamps.StampHits process lifetime counter; each save logs its own delta
+SidecarVerifiedStamps.PayloadReads process lifetime counter; each save logs its own delta
+SidecarVerifiedStamps.RacyWindowOverrideForTesting test seam
+SidecarVerifiedStamps.UtcNowProviderForTesting test seam
 RecordingFileJanitor.CleanOrphanFilesDirectoryOverrideForTesting test seam
 RecordingFileJanitor.RecordingFileSuffixes constant table
 RewindLauncher.PostRewindPersistentWriteForTesting test seam
