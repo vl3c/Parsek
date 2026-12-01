@@ -1035,6 +1035,130 @@ class FxGateTests(unittest.TestCase):
         self.assertFalse(_entry(self.ID, "*", "*").covers(self.ID, None, "event:fx-side-a", "fx:length"))
 
 
+class MotionGateTests(unittest.TestCase):
+    """The regression gate reads a motion case by its timing (H.3): no picture band, a
+    numeric fail drift-judged in fail lines, the flags and an unmeasured timing as
+    qualitative reasons, and the accepted list's motion measures."""
+
+    CID = "longantenna--default--motion-deployed--0000abcd"
+
+    def _case(self, ghost=None, **kw):
+        kw.setdefault("frames", 25)
+        doc, _tiles = tp._motion_case(self.CID, ghost=ghost, **kw)
+        return doc
+
+    def _late(self, start):
+        return tp._ramp(start, 2.0)
+
+    def test_a_motion_case_is_gated_by_its_timing_not_its_frames(self):
+        doc = self._case()
+        self.assertEqual({}, pp.case_measures(doc))
+        self.assertIsNone(pp.unmeasured_reason(doc, _manifest([self.CID])))
+        g = _gate({self.CID: doc}, _section([{self.CID: doc}]))
+        self.assertTrue(g.ok, g.to_dict())
+        self.assertEqual({}, pp.baseline_case_entry([doc])["views"])
+        self.assertNotIn("motion", pp.baseline_case_entry([doc]))
+
+    def test_a_motion_fail_is_a_numeric_motion_reason_not_an_unexplained_one(self):
+        cv = pp.judge_case(self._case(ghost=self._late(1.6)))
+        self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+        groups = [(fr.group, fr.numeric, fr.motion[0] if fr.motion else None) for fr in pp.fail_reasons(cv)]
+        self.assertEqual([("motion:lagS", True, "lagS")], groups)
+
+    def test_a_new_fail_on_a_baselined_passing_case_reds_as_drift(self):
+        base = _section([{self.CID: self._case()}])
+        g = _gate({self.CID: self._case(ghost=self._late(1.6))}, base)
+        self.assertEqual([pp.GATE_DRIFT], _kinds(g.reds))
+        self.assertIn("under half its line", g.reds[0].detail)
+
+    def test_a_standing_fail_reds_only_past_its_band(self):
+        base = _section([{self.CID: self._case(ghost=self._late(1.5))},
+                         {self.CID: self._case(ghost=self._late(1.6))}])
+        band = base["cases"][self.CID]["motion"]["lagS"]
+        self.assertEqual(2, len(band))
+        inside = _gate({self.CID: self._case(ghost=self._late(1.7))}, base)
+        self.assertEqual([], inside.reds, inside.to_dict())
+        self.assertIn(pp.NOTE_NEAR_LINE_FAIL, _kinds(inside.notes))
+        far = _gate({self.CID: self._case(ghost=self._late(3.5))}, base)
+        self.assertEqual([pp.GATE_DRIFT], _kinds(far.reds))
+        # The other side of the line is not the band's: an early ghost is a new difference.
+        early = _gate({self.CID: self._case(real=self._late(1.6), ghost=tp._ramp(0.5, 2.0))}, base)
+        self.assertEqual([pp.GATE_DRIFT], _kinds(early.reds))
+
+    def test_an_accepted_motion_fail_still_gates_its_drift_unless_noisy(self):
+        base = _section([{self.CID: self._case(ghost=self._late(1.5))}])
+        far = {self.CID: self._case(ghost=self._late(2.5))}
+        plain = _gate(far, base, [_entry(self.CID, measure="motion:lagS")])
+        self.assertEqual([pp.GATE_DRIFT], _kinds(plain.reds))
+        noisy = _gate(far, base, [_entry(self.CID, measure="motion:lagS", noisy=True)])
+        self.assertEqual([], noisy.reds, noisy.to_dict())
+        self.assertIn(pp.NOTE_ACCEPTED_FAIL, _kinds(noisy.notes))
+        # ... but not far past it (MOTION_FAR).
+        farther = _gate({self.CID: self._case(ghost=self._late(3.5))}, base,
+                        [_entry(self.CID, measure="motion:lagS", noisy=True)])
+        self.assertEqual([pp.GATE_DRIFT], _kinds(farther.reds))
+        wild = _gate({self.CID: self._case(ghost=self._late(1.6))}, base, [_entry(self.CID, measure="motion:*")])
+        self.assertEqual([], wild.reds, wild.to_dict())
+        # The picture wildcard never covers a motion measure.
+        pic = _gate({self.CID: self._case(ghost=self._late(3.5))}, _section([{self.CID: self._case()}]),
+                    [_entry(self.CID, measure="*", noisy=True)])
+        self.assertEqual([pp.GATE_DRIFT], _kinds(pic.reds))
+
+    def test_a_ghost_that_never_moves_reds_unless_accepted(self):
+        still = self._case(ghost=lambda t: 0.0)
+        cv = pp.judge_case(still)
+        groups = {fr.group for fr in pp.fail_reasons(cv)}
+        self.assertIn("motion:flag:motion-not-modelled", groups)
+        base = _section([{self.CID: self._case()}])
+        self.assertIn(pp.GATE_UNACCEPTED_FAIL, _kinds(_gate({self.CID: still}, base).reds))
+        ok = _gate({self.CID: still}, base, [_entry(self.CID, measure="motion:flag:motion-not-modelled")])
+        self.assertEqual([], ok.reds, ok.to_dict())
+
+    def test_a_baselined_motion_case_that_loses_its_timing_is_unmeasured(self):
+        base = _section([{self.CID: self._case()}])
+        doc = self._case()
+        doc["motion"]["timing"] = None
+        g = _gate({self.CID: doc}, base)
+        self.assertFalse(g.ok)
+        self.assertIn(pp.GATE_UNMEASURED, _kinds(g.unmeasured))
+
+    def test_the_motion_band_is_kept_only_near_the_line_and_validates(self):
+        entry = pp.baseline_case_entry([self._case(ghost=self._late(1.0)), self._case(ghost=self._late(1.1))])
+        self.assertEqual(["lagS"], sorted(entry["motion"]))
+        lo, hi = entry["motion"]["lagS"]
+        self.assertLess(lo, hi)
+        doc = {"schema": pp.BASELINE_SCHEMA, "profile": "stock-minimal",
+               "labels": {"pp14": {"cases": {self.CID: dict(entry)}}}}
+        self.assertEqual([], pp.validate_baseline(doc, "stock-minimal"))
+        doc["labels"]["pp14"]["cases"][self.CID]["motion"] = {"lagS": [1.0, 0.5], "speed": [0, 1]}
+        errors = pp.validate_baseline(doc, "stock-minimal")
+        self.assertEqual(2, len(errors), errors)
+
+    def test_the_severity_is_one_at_every_motion_fail_line(self):
+        m = {"lagLineS": 0.5, "angleLineDeg": 6.75}
+        self.assertEqual(("late", 1.0), pp.motion_severity("lagS", 0.5, m))
+        self.assertEqual(("early", 1.0), pp.motion_severity("lagS", -0.5, m))
+        self.assertAlmostEqual(1.0, pp.motion_severity("durationRatio", pp.MOTION_DURATION_RATIO_FAIL_MAX, m)[1])
+        self.assertAlmostEqual(1.0, pp.motion_severity("durationRatio", pp.MOTION_DURATION_RATIO_FAIL_MIN, m)[1])
+        self.assertEqual("fast", pp.motion_severity("durationRatio", 0.9, m)[0])
+        self.assertAlmostEqual(1.0, pp.motion_severity("curveShapeDev", pp.MOTION_CURVE_SHAPE_FAIL, m)[1])
+        self.assertAlmostEqual(1.0, pp.motion_severity("angleMaxDevDeg", 6.75, m)[1])
+        self.assertIsNone(pp.motion_severity("lagS", None, m))
+        self.assertIsNone(pp.motion_severity("angleMaxDevDeg", 3.0, {}))
+
+    def test_the_accepted_list_takes_motion_measures_over_the_whole_case_only(self):
+        def parse(**kw):
+            row = {"case": self.CID, "view": "*", "measure": "motion:lagS", "reason": "a known lag",
+                   "todo": "SOME-TODO-1"}
+            row.update(kw)
+            return pp.parse_accepted({"schema": 1, "accepted": [row]})
+        for m in pp.MOTION_ACCEPT_GROUPS:
+            with self.subTest(m):
+                self.assertEqual([], parse(measure=m)[1])
+        self.assertTrue(parse(view="side-a")[1])
+        self.assertTrue(parse(measure="motion:speed")[1])
+
+
 class PageStateTests(unittest.TestCase):
     """What the page calls ``known`` / ``accepted``: a reading of the accepted list that moves
     no verdict, no count and no red, and can put nothing structural out of sight."""
