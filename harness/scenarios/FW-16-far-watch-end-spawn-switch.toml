@@ -19,11 +19,14 @@ id = "FW-16-far-watch-end-spawn-switch"
 # seam's WarpToUT re-asserts its rung every frame; a player's warp key does not). The held
 # ghost on its end orbit and the map park while a warp-deferred spawn waits, which act 2 read
 # until now, move to the new ACT 3: the same 10x crossing with NO watch, where the warp-deferred
-# spawn is unchanged (`Deferred spawn during warp`, the map vessel parked on the end orbit with
-# its line and icon drawn, `Deferred spawn executing` at the warp end) and no warp drop is
-# logged. The held ghost's orbit placement (`Held ghost placed on its end orbit`) needs a held
-# ghost with loaded visuals, which an unwatched probe 450 km from the pad does not have: no
-# longer gated by this lane.
+# spawn is unchanged (`Ghost held during warp-deferred spawn`, `Deferred spawn during warp`)
+# and no warp drop is logged. Its first flight (`2026-12-01_1723`, PARSEK-FAIL on this spec's
+# own act 3 pin) showed the unwatched held ghost's 1 s retry spawning the probe at once
+# (`Held ghost spawn succeeded on retry ... held=0.0s`): only the watched warp-held ghost ever
+# skipped its retries (`ShouldHoldWatchedGhostForWarp`), so the map park while the spawn
+# waits and the held ghost on its end orbit, which act 2 read until now, no longer print on
+# this host and are not gated here (a spawn that truly waits under warp, a terminal orbit
+# safety hold, would print them). Act 3 now pins the hold and its retry spawn.
 #
 # RE-PINNED 2026-12-01 (branch `watch-end-warp-1x`, todos WATCH-END-SPAWN-RETURNS and
 # WATCH-END-WARP-TO-1X), FLOWN GREEN `2026-12-01_1158`: owner ruling 2026-12-01 11:29Z (V: "i agree
@@ -278,10 +281,11 @@ required = [
   # the one message, the hand-back with reason GhostSpawned, Idle.
   "(?s)MISSIONMARK label=fw16-warp-start .*?\\[Policy\\] Watched ghost end spawn: time warp dropped to 1x for the spawn: #[0-9]+ \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477 watch=far fromRate=(?:5|10) fromIndex=[12] rails - the spawn runs now and the watch ends.*?\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; the far watch holds for the spawn, then hands back to the ship.*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=([0-9]+) name='[^'\\n]*' sit=ORBITING body=Kerbin watch=far focus=ReturnToShip .*?\\[FarWatch\\] ForceSetActiveVessel target=ship loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=GhostSpawned .*?MISSIONMARK label=fw16-warp-done ",
   "(?s)MISSIONMARK label=fw16-warp-start .*?\\[CameraDrone\\] drone placed on the end orbit context=(?:past-end|end-spawn) rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 source=\\S+ body=Kerbin altM=[4-6][0-9]{5} .*?MISSIONMARK label=fw16-warp-done ",
-  # Act 3 (10x, no watch): the warp-deferred spawn is unchanged; past the end the map vessel is
-  # parked on the end orbit, and its line and icon draw until the deferred spawn runs at the
-  # warp end (header, ACT 2 MAP VIEW, moved here 2026-12-01 16:44Z).
-  "(?s)MISSIONMARK label=fw16-unwatched-start .*?Deferred spawn during warp: #[0-9]+ .*?Map vessel parked on its terminal orbit while its end spawn waits: rec=rec_d4b696b61b544c1e8013073c611c8477 idx=[0-9]+ pid=([0-9]+) body=Kerbin .*?Orbit line decision: pid=\\1 reason=terminal-visible lineActive=True drawIcons=ALL .*?Deferred spawn executing: #[0-9]+ \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477.*?MISSIONMARK label=fw16-unwatched-done ",
+  # Act 3 (10x, no watch): the warp-deferred spawn is unchanged: the ghost is held for the
+  # warp end, the hold's own retry spawns it (an unwatched held ghost keeps its retries at
+  # warp), and nothing drops the warp. Flight `2026-12-01_1723`: the retry spawned it 0 s
+  # after the hold, so no map park line prints (header).
+  "(?s)MISSIONMARK label=fw16-unwatched-start .*?PlaybackCompleted index=([0-9]+) vessel=[^\\r\\n]* needsSpawn=True isMidChain=False watched=False .*?Ghost held during warp-deferred spawn: #\\1 \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477 .*?Deferred spawn during warp: #\\1 .*?Held ghost spawn succeeded on retry: #\\1 \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477 .*?MISSIONMARK label=fw16-unwatched-done ",
   # The spawned vessel in orbit, not active, and its icon drawn in map view (#2951's icon
   # check, read on the spawned vessel itself now that nothing switches to it).
   "(?s)MISSIONMARK label=fw16-warp-start .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=([0-9]+) .*?\\[FarWatch\\] end spawn: spawned vessel map state pid=\\1 alive=True sit=ORBITING body=Kerbin mapView=True rendererEnabled=True drawIcons=(?!NONE)\\S+ active=False.*?MISSIONMARK label=fw16-warp-done ",

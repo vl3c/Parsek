@@ -21,6 +21,8 @@ Not released yet.
   rate was during the watch. (WATCH-END-WARP-TO-1X)
 - **A watched ghost that ends under time warp now drops warp to 1x and becomes real at once,**
   instead of waiting for you to stop warping. (WATCH-END-SPAWN-WAITS-FOR-WARP)
+- **A watch at high warp now moves on to the next part of the flight** at each recording seam
+  instead of stalling until you open the map. (WATCH-CHAIN-SEAM-WARP-HIDDEN)
 - **A watched ghost that becomes a real vessel no longer switches you to it.** The camera returns
   to your ship and a message names the new vessel and where it is. (WATCH-END-SPAWN-RETURNS)
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it

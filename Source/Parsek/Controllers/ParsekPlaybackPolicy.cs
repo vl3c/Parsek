@@ -146,6 +146,9 @@ namespace Parsek
             // Tell the engine which slot a continuation coast waits on to take its vessel over.
             engine.IsContinuationCoastTakeover = (idx, ut) => IsContinuationCoastTakeoverSlot(idx, ut);
 
+            // Tell the engine which slot the watch moves to at its end, so warp keeps it built.
+            engine.IsWatchSuccessorWarpExemptSlot = (idx, watched, ut) => IsWatchSuccessorWarpExemptSlot(idx, watched, ut);
+
             ParsekLog.Info("Policy", "ParsekPlaybackPolicy created and subscribed to engine events");
         }
 
