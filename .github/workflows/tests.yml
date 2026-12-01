@@ -44,10 +44,12 @@ concurrency:
 # on the PC: the runner's job-started hook refuses every job whose pull
 # request head is not a branch of vl3c/Parsek, and the repository requires
 # approval before any outside contributor's workflow runs. A job already
-# queued for the PC when it goes to sleep waits for it; cancel and re-run.
+# queued for the PC when it goes to sleep waits for it; cancel the run and
+# re-run ALL jobs (re-running only the failed ones reuses this pick).
 jobs:
-  # Picks the runner for the two C# jobs (see the header). It cannot fail the
-  # run: any error in the pick falls back to the cloud.
+  # Picks the runner for the two C# jobs (see the header). An error in the
+  # pick itself falls back to the cloud; a failure before it (checkout, runner)
+  # skips the C# jobs, which reds the gate.
   route:
     name: route C# jobs
     runs-on: ubuntu-latest
