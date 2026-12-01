@@ -1918,6 +1918,27 @@ namespace Parsek
             return string.IsNullOrEmpty(authoritativePath) ? null : authoritativePath + ".txt";
         }
 
+        /// <summary>
+        /// Pure: whether <paramref name="fileName"/> is the name <see cref="GetReadableMirrorPath"/>
+        /// gives a hashed head (<c>&lt;id&gt;.prec</c>, <c>&lt;id&gt;_vessel.craft</c>,
+        /// <c>&lt;id&gt;_ghost.craft</c>) for a non-empty id. Ordinal like the writer, so another
+        /// spelling is not a mirror. A mirror is derived from its head and never read back.
+        /// </summary>
+        internal static bool IsReadableMirrorFileName(string fileName)
+        {
+            return IsReadableMirrorOf(fileName, SidecarKind.Prec)
+                || IsReadableMirrorOf(fileName, SidecarKind.Vessel)
+                || IsReadableMirrorOf(fileName, SidecarKind.Ghost);
+        }
+
+        private static bool IsReadableMirrorOf(string fileName, SidecarKind kind)
+        {
+            string mirrorSuffix = GetReadableMirrorPath(SidecarVersions.Suffix(kind));
+            return !string.IsNullOrEmpty(fileName)
+                && fileName.Length > mirrorSuffix.Length
+                && fileName.EndsWith(mirrorSuffix, StringComparison.Ordinal);
+        }
+
         internal static bool? WriteReadableSidecarMirrorsOverrideForTesting;
         /// <summary>
         /// Test-only escape hatch: when true, save-time sidecar-currency checks treat
