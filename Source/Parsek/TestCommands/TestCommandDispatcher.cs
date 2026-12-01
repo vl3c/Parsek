@@ -338,6 +338,8 @@ namespace Parsek.TestCommands
         void EvaMove(ParsedCommand cmd);
         // ----- FarWatch (the camera drone: start / stop / status) -----
         void FarWatch(ParsedCommand cmd);
+        // ----- Rewatch (Mission Rewatch: start / stop / status / abandon) -----
+        void Rewatch(ParsedCommand cmd);
         // ----- The Tracking Station route (the building click at the Space Center, and the
         // Tracking Station's Leave button): the in-session scene change a player makes -----
         void GoToTrackingStation(ParsedCommand cmd);
@@ -806,6 +808,10 @@ namespace Parsek.TestCommands
                 ["EvaMove"] = VerbSceneRequirement.RequiresFlight,
                 // FarWatch: FLIGHT only (the drone lives in the flight scene); its own budget.
                 ["FarWatch"] = VerbSceneRequirement.RequiresFlight,
+                // Rewatch: start at the Space Center, stop / abandon in the visit's flight,
+                // status anywhere; the executor refuses a wrong scene (rewatch-wrong-scene,
+                // rewatch-not-watching). Its own budget (start crosses two loads).
+                ["Rewatch"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The Tracking Station route: the GoToEditor row. Each verb is valid in ONE
                 // scene (GoToTrackingStation at the Space Center, LeaveTrackingStation in the
                 // Tracking Station) and no scene requirement kind names either, so the wrong
@@ -1347,6 +1353,11 @@ namespace Parsek.TestCommands
         /// not flown yet.</summary>
         internal const double FarWatchSeconds = TestCommandFarWatch.BudgetSeconds;
 
+        /// <summary>Rewatch: the return point, the rewind's load and the flight start (start),
+        /// or the restore and the cold return (stop) (<see cref="TestCommandRewatch.BudgetSeconds"/>),
+        /// unmeasured: the verb has not flown yet.</summary>
+        internal const double RewatchSeconds = TestCommandRewatch.BudgetSeconds;
+
         /// <summary>EvaGroundScience (coverage wave 10): not-eva defer + the place gate
         /// (kerbal landed and standing) + the preview build + the confirm presses and
         /// face-away re-turns + the ground vessel load, or the pick-up's retract animation +
@@ -1513,6 +1524,8 @@ namespace Parsek.TestCommands
                     return EvaMoveSeconds;
                 case "FarWatch":
                     return FarWatchSeconds;
+                case "Rewatch":
+                    return RewatchSeconds;
                 case "EvaGroundScience":
                     return EvaGroundScienceSeconds;
                 case "ExitToSpaceCenter":

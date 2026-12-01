@@ -1273,6 +1273,9 @@ namespace Parsek
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
+            // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
+            // drawn standing at its first point before its start.
+            engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.
@@ -2292,8 +2295,13 @@ namespace Parsek
             // the scene-entry initial focus fired before this point and was ignored.
             ParsekScenario.NoteFlightSceneReadyForVesselSwitchFlag();
             LogFlightReadyFocus();
-            // A loaded game never holds a camera drone: every save strips it (design 9).
-            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u);
+            // A loaded game never holds a camera drone: every save strips it (design 9). The one
+            // drone a load brings on purpose is a Mission Rewatch flight start's own
+            // (design-mission-rewatch.md 5.3), which the check skips.
+            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u,
+                RewatchSession.State == RewatchState.Entering ? RewatchSession.DronePid : 0u);
+            // Mission Rewatch: the far watch adopts that drone with no ship (design 5.4).
+            RewatchSession.OnFlightReady(this);
             Log("Flight ready. Checking for pending recordings...");
             RecorderStateLog.RecState("OnFlightReady", CaptureRecorderState());
 
@@ -3000,6 +3008,38 @@ namespace Parsek
         }
 
         internal FarWatchController FarWatch => farWatch;
+
+        /// <summary>
+        /// Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatch
+        /// flight's drone with no ship. The session reaches the far watch only through here.
+        /// </summary>
+        internal bool AdoptRewatchDroneForSession(Vessel drone, int rootIndex, out string refusal)
+        {
+            refusal = null;
+            if (farWatch == null)
+            {
+                refusal = "no-far-watch";
+                return false;
+            }
+            return farWatch.AdoptRewatchDrone(drone, rootIndex, out refusal);
+        }
+
+        /// <summary>
+        /// Loads the Space Center with the scene-exit interceptor's one-shot bypass token armed,
+        /// so the Merge / Discard dialog and its persistent write do not run (Mission Rewatch's
+        /// cold return, design-mission-rewatch.md 6.3).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void LoadSpaceCenterPastTheSceneExitInterceptor(string reason)
+        {
+            ParsekLog.Info("Flight", "Space Center load past the scene-exit interceptor reason=" + (reason ?? "(none)"));
+            SceneExitInterceptor.s_AllowNextLoadScene = true;
+            SceneExitInterceptor.s_AllowNextLoadSceneDestination = GameScenes.SPACECENTER;
+            HighLogic.LoadScene(GameScenes.SPACECENTER);
+        }
+
+        /// <summary>The far watch has adopted a rewatch drone (the seam's start completion reads it).</summary>
+        internal bool IsRewatchAdopted => farWatch != null && farWatch.IsRewatch;
 
         /// <summary>A far watch was just started for <paramref name="index"/> and has not entered watch mode yet (12.2).</summary>
         internal bool IsFarWatchStartingFor(int index)

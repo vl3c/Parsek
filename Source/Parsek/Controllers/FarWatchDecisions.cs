@@ -145,6 +145,28 @@ namespace Parsek
             FarWatchState state, bool followingGhost, bool ghostResolvable, bool isWatchedIndex,
             bool ghostOnShipBody, double distanceToShip, bool startAllowed)
         {
+            return DecideWatchRequest(state, followingGhost, ghostResolvable, isWatchedIndex,
+                ghostOnShipBody, distanceToShip, startAllowed, rewatch: false);
+        }
+
+        /// <summary>
+        /// The W / Watch step with the Mission Rewatch cell (design-mission-rewatch.md 5.4): a
+        /// rewatch has no ship and no near watch, so once the watch is settled in Following a W
+        /// is always a follow (the watched ghost again included: no toggle off, the rewatch
+        /// leaves by its own controls), and a ghost with no reading is refused.
+        /// </summary>
+        internal static FarWatchWatchRequest DecideWatchRequest(
+            FarWatchState state, bool followingGhost, bool ghostResolvable, bool isWatchedIndex,
+            bool ghostOnShipBody, double distanceToShip, bool startAllowed, bool rewatch)
+        {
+            if (rewatch)
+            {
+                if (state != FarWatchState.Following)
+                    return FarWatchWatchRequest.RefusedWatchSettling;
+                if (isWatchedIndex)
+                    return FarWatchWatchRequest.FollowInFarWatch;
+                return ghostResolvable ? FarWatchWatchRequest.FollowInFarWatch : FarWatchWatchRequest.RefusedNoReading;
+            }
             if (isWatchedIndex)
                 return FarWatchWatchRequest.NearWatch;
             bool finite = IsFinite(distanceToShip);

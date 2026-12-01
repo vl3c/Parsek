@@ -478,6 +478,10 @@ namespace Parsek.Tests
             // ParsekScenario.OnLoad (every load, Cold included): the far-watch drone ids are
             // dropped by CameraDroneIdentity.ClearOnLoad before anything reads them.
             [typeof(CameraDroneIdentity)] = () => CameraDroneIdentity.ClearOnLoad("load Cold"),
+            // ParsekScenario.OnLoad (every load, after the classification): a Cold load that is
+            // not the visit's own return clears the Mission Rewatch session.
+            [typeof(RewatchSession)] = () => RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER,
+                LoadReconcilePolicy.ColdReasonMainMenu),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).

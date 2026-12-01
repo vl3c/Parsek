@@ -31,6 +31,9 @@ namespace Parsek.Tests
             // cannot matter (it reads ParsekFlight.Instance in Update, after its Awake). FLIGHT
             // only: FlightGlobals.ready (and stock's CheckKill) needs an active vessel.
             "Flight Parsek.PredictedCrashReconcilerFlight",
+            // Mission Rewatch's recovery (design-mission-rewatch.md 6.4): the only MainMenu
+            // addon, so its place against the others moves no per-scene pair.
+            "MainMenu Parsek.RewatchRecoveryAddon",
             "Instantly once Parsek.SaveFileLoadIntentAddon",
             "Instantly once Parsek.WarpToTimeConsumer",
             "EveryScene Parsek.GuiTreeRecorderPump",

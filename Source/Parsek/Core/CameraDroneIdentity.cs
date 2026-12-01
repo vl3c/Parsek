@@ -43,10 +43,20 @@ namespace Parsek
         /// </summary>
         internal static bool ShipLost { get; private set; }
 
+        /// <summary>
+        /// The drone is a Mission Rewatch flight's (design-mission-rewatch.md 5.3, 5.4): there
+        /// was never a player ship, so a save strips the drone with no ship repair and never
+        /// refuses (the rewatch puts the whole save folder back on leaving).
+        /// </summary>
+        internal static bool RewatchNoShip { get; private set; }
+
         /// <summary>True only while Parsek itself is inside its own ForceSetActiveVessel call.</summary>
         internal static bool SwitchTokenHeld { get; private set; }
 
         internal static bool Exists => DronePid != 0;
+
+        /// <summary>The drone exists and no player ship stands behind it (a Mission Rewatch flight).</summary>
+        internal static bool ExistsWithoutShip => Exists && ShipPid == 0;
 
         internal static void SetDrone(uint pid, Guid guid)
         {
@@ -56,6 +66,25 @@ namespace Parsek
             ShipLost = false;
             ParsekLog.Info("CameraDrone", string.Format(CultureInfo.InvariantCulture,
                 "identity set dronePid={0} droneGuid={1}", pid, guid.ToString("N")));
+        }
+
+        /// <summary>
+        /// A Mission Rewatch flight's drone (design-mission-rewatch.md 5.3): set in the flight
+        /// start's OnLoad, right after <see cref="ClearOnLoad"/> and before stock loads the
+        /// vessels, so the drone's load already sees it. No ship is ever set.
+        /// </summary>
+        internal static void SetRewatchDrone(uint pid, Guid guid)
+        {
+            DronePid = pid;
+            DroneGuid = guid;
+            ShipPid = 0;
+            ShipGuid = Guid.Empty;
+            StripPending = false;
+            ShipLost = false;
+            RewatchNoShip = true;
+            ParsekLog.Info("CameraDrone", string.Format(CultureInfo.InvariantCulture,
+                "identity set for a rewatch flight dronePid={0} droneGuid={1} (no player ship)",
+                pid, guid.ToString("N")));
         }
 
         internal static void SetShip(uint pid, Guid guid)
@@ -91,15 +120,15 @@ namespace Parsek
         /// A save that finds no ProtoVessel for the ship may still be written: the ids are only
         /// the scene-exit leftovers, or the ship is known lost. Otherwise the strip refuses it.
         /// </summary>
-        internal static bool SaveMayProceedWithoutShip => StripPending || ShipLost;
+        internal static bool SaveMayProceedWithoutShip => StripPending || ShipLost || RewatchNoShip;
 
         internal static void Clear(string reason)
         {
-            if (!Exists && ShipPid == 0 && !StripPending && !SwitchTokenHeld && !ShipLost)
+            if (!Exists && ShipPid == 0 && !StripPending && !SwitchTokenHeld && !ShipLost && !RewatchNoShip)
                 return;
             ParsekLog.Info("CameraDrone", string.Format(CultureInfo.InvariantCulture,
-                "identity cleared reason={0} dronePid={1} shipPid={2} stripPending={3} shipLost={4}",
-                reason ?? "(none)", DronePid, ShipPid, StripPending, ShipLost));
+                "identity cleared reason={0} dronePid={1} shipPid={2} stripPending={3} shipLost={4} rewatch={5}",
+                reason ?? "(none)", DronePid, ShipPid, StripPending, ShipLost, RewatchNoShip));
             DronePid = 0;
             DroneGuid = Guid.Empty;
             ShipPid = 0;
@@ -107,6 +136,7 @@ namespace Parsek
             StripPending = false;
             ShipLost = false;
             SwitchTokenHeld = false;
+            RewatchNoShip = false;
         }
 
         /// <summary>
@@ -126,7 +156,7 @@ namespace Parsek
         /// </summary>
         internal static void ClearOnLoad(string context)
         {
-            if (!Exists && ShipPid == 0 && !StripPending && !SwitchTokenHeld && !ShipLost)
+            if (!Exists && ShipPid == 0 && !StripPending && !SwitchTokenHeld && !ShipLost && !RewatchNoShip)
                 return;
             Clear("load:" + (context ?? "(none)"));
         }
@@ -134,7 +164,7 @@ namespace Parsek
         /// <summary>The in-game test runner's between-run reset.</summary>
         internal static void ResetBetweenTestRuns(string reason)
         {
-            if (!Exists && ShipPid == 0 && !StripPending && !SwitchTokenHeld && !ShipLost)
+            if (!Exists && ShipPid == 0 && !StripPending && !SwitchTokenHeld && !ShipLost && !RewatchNoShip)
                 return;
             Clear("between-test-runs:" + (reason ?? "(none)"));
         }
@@ -176,6 +206,7 @@ namespace Parsek
             StripPending = false;
             ShipLost = false;
             SwitchTokenHeld = false;
+            RewatchNoShip = false;
         }
     }
 }

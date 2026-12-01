@@ -34,6 +34,11 @@ namespace Parsek
         AbortToTeardown,
         AbortResolved,
         SceneExit,
+        /// <summary>
+        /// Mission Rewatch (design-mission-rewatch.md 5.4): the rewatch flight's drone, loaded
+        /// as the active vessel by the flight start, is adopted with no ship: Idle -> Following.
+        /// </summary>
+        RewatchAdopt,
     }
 
     /// <summary>
@@ -166,6 +171,7 @@ namespace Parsek
             {
                 case FarWatchState.Idle:
                     if (trigger == FarWatchTrigger.StartAdmitted) { to = FarWatchState.Spawning; return true; }
+                    if (trigger == FarWatchTrigger.RewatchAdopt) { to = FarWatchState.Following; return true; }
                     return false;
                 case FarWatchState.Spawning:
                     if (trigger == FarWatchTrigger.DroneLoaded) { to = FarWatchState.HandoverOut; return true; }

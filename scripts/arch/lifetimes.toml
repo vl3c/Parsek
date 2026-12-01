@@ -183,6 +183,7 @@ CurrentTimelineUTProviderForTesting = "test-hook"
 initialLoadDone = "process: the cold-branch selector, false until the first cold branch"
 lastOnSaveScene = "process: scene of the last OnSave"
 lastSaveFolder = "process: folder-change detector owned by DetectSaveFolderChange"
+rewatchColdReturnArmed = "load-transition: Mission Rewatch's cold return, armed before its Space Center load and consumed by that load's classification"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -811,6 +812,30 @@ default = "load-transition"
 reason = "the far-watch camera drone's ids and the player ship it stands in for (design-far-watch.md 6.1); kept across a scene exit only for the next save / load strip (StripPending), cleared by the far-watch teardown, ClearAfterStrip, ParsekScenario.OnLoad's ClearOnLoad and the test runner's between-run reset"
 [type.fields]
 SwitchTokenHeld = "scoped: true only inside Parsek's own ForceSetActiveVessel call (BeginSwitch / EndSwitch in a try / finally)"
+
+[[type]]
+name = "Parsek.RewatchSession"
+default = "load-transition"
+reason = "the Mission Rewatch session (design-mission-rewatch.md 4): armed at the Space Center and carried across the rewind's load, the visit's flight start and the cold return; never written into a save; OnScenarioLoad ends it at the cold return and clears it on any other Cold load"
+[type.fields]
+RealtimeForTesting = "test-hook"
+startAttempts = "process: count of rewatch starts run this process (the seam's start completion reads it)"
+hasLastReturn = "process: the last visit's return result, read by the seam's stop answer after the cold return"
+lastRestored = "process: the last visit's return result (files put back)"
+lastDeleted = "process: the last visit's return result (files deleted)"
+lastVerified = "process: the last visit's return result (re-digest clean)"
+lastReturnColdLoaded = "process: the last visit's return result (the return load read cold reason rewatch-return)"
+lastLeaveReason = "process: the last visit's leave reason"
+diskCheckedReal = "process: the entry gate's disk cache (time of the last folder walk)"
+diskCheckedFolder = "process: the entry gate's disk cache (the folder it walked)"
+diskFreeBytes = "process: the entry gate's disk cache (free bytes)"
+diskFolderBytes = "process: the entry gate's disk cache (folder bytes)"
+
+[[type]]
+name = "Parsek.RewatchReturnPoint"
+reason = "the Mission Rewatch return point I/O; only the static below is tagged"
+[type.fields]
+RootOverrideForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.FarWatchAwardScope"

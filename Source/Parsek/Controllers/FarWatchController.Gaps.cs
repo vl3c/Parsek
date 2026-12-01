@@ -67,7 +67,8 @@ namespace Parsek
         /// </summary>
         internal void ArmEndSpawnSwitch(int index, string recordingId)
         {
-            if (!IsRunning)
+            // A spawned real craft never takes the camera in a rewatch (design-mission-rewatch.md 5.4).
+            if (!IsRunning || rewatch)
                 return;
             if (!FarWatchGapDecisions.ShouldHoldForEndSpawn(state, followGhost, recordingId, ghostRecordingId))
             {

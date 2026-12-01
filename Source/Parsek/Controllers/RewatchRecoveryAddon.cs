@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// Mission Rewatch crash and quit recovery (docs/dev/design-mission-rewatch.md 6.4): at the
+    /// main menu, before any save can load, every return point left by a rewatch that did not
+    /// finish in this process is put back (or swept). All work is synchronous in Awake.
+    /// </summary>
+    [KSPAddon(KSPAddon.Startup.MainMenu, false)]
+    public class RewatchRecoveryAddon : MonoBehaviour
+    {
+        private const string Tag = RewatchDecisions.Tag;
+
+        public void Awake()
+        {
+            try
+            {
+                RunRecovery(RewatchReturnPoint.ReturnPointsRoot(), ParsekProcess.ProcessSessionId.ToString("N"),
+                    RewatchSession.IsActive, RewatchReturnPoint.SaveDirFor);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "recovery threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// One pass over <paramref name="root"/>: for each return point directory, the pure
+        /// <see cref="RewatchRecovery.Decide"/> and its action. Returns the number of folders
+        /// put back. Driven by the unit tests over temp folders.
+        /// </summary>
+        internal static int RunRecovery(string root, string thisProcessSessionId, bool sessionActiveInProcess,
+            Func<string, string> saveDirFor)
+        {
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+            {
+                ParsekLog.Verbose(Tag, "recovery: no return points");
+                return 0;
+            }
+            string[] dirs = Directory.GetDirectories(root);
+            Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+            int restored = 0;
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                string pointDir = dirs[i];
+                string folder = Path.GetFileName(pointDir);
+                bool markerPresent = File.Exists(Path.Combine(pointDir, RewatchReturnPoint.MarkerFileName));
+                RewatchMarker marker = markerPresent ? RewatchReturnPoint.ReadMarker(pointDir) : null;
+                RewatchMarkerPhase phase = marker != null ? marker.Phase : RewatchMarkerPhase.Unknown;
+                string saveDir = saveDirFor(marker != null && !string.IsNullOrEmpty(marker.SaveFolder)
+                    ? marker.SaveFolder : folder);
+                bool folderExists = Directory.Exists(saveDir);
+                bool stillTheVisits = false;
+                if (marker != null && folderExists
+                    && (phase == RewatchMarkerPhase.Ready || phase == RewatchMarkerPhase.Restoring))
+                {
+                    List<RewatchFileEntry> current = RewatchReturnPoint.ListFolder(saveDir, hash: true);
+                    RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current);
+                    stillTheVisits = RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks);
+                }
+                RewatchRecoveryAction action = RewatchRecovery.Decide(markerPresent && marker != null, phase,
+                    marker != null ? marker.ProcessSessionId : null, thisProcessSessionId, sessionActiveInProcess,
+                    folderExists, stillTheVisits);
+                if (markerPresent && marker == null)
+                    action = RewatchRecoveryAction.KeepUnreadable;
+                switch (action)
+                {
+                    case RewatchRecoveryAction.Sweep:
+                        RewatchReturnPoint.Discard(pointDir, "recovery-sweep");
+                        break;
+                    case RewatchRecoveryAction.SweepCopying:
+                        ParsekLog.Info(Tag, "recovery: a rewatch stopped while copying folder=" + folder
+                            + "; the save holds at most the entry save, swept");
+                        RewatchReturnPoint.Discard(pointDir, "recovery-sweep-copying");
+                        break;
+                    case RewatchRecoveryAction.SweepNoFolder:
+                        ParsekLog.Warn(Tag, "recovery: the save folder is gone folder=" + folder + "; return point swept");
+                        RewatchReturnPoint.Discard(pointDir, "recovery-no-folder");
+                        break;
+                    case RewatchRecoveryAction.Restore:
+                        RewatchReturnPoint.RestoreOutcome outcome = RewatchReturnPoint.Restore(
+                            saveDir, pointDir, "Recovered unfinished rewatch");
+                        if (outcome.Ok)
+                        {
+                            restored++;
+                            ParsekLog.ScreenMessage("Your save was put back as it was before the rewatch", 8f);
+                        }
+                        break;
+                    case RewatchRecoveryAction.SkipFolderChanged:
+                        ParsekLog.Warn(Tag, "recovery: folder=" + folder
+                            + " changed before the visit started; the copy is kept and nothing is restored");
+                        break;
+                    case RewatchRecoveryAction.LeaveToSession:
+                        ParsekLog.Verbose(Tag, "recovery: folder=" + folder + " belongs to the running rewatch");
+                        break;
+                    default:
+                        ParsekLog.Warn(Tag, "recovery: unreadable return point folder=" + folder + "; kept");
+                        break;
+                }
+            }
+            return restored;
+        }
+    }
+}

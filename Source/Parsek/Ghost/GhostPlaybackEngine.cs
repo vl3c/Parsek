@@ -292,6 +292,17 @@ namespace Parsek
         internal System.Func<int, bool> IsGhostHeld;
 
         /// <summary>
+        /// Delegate set by the flight host: the slot is held before its start (the Mission Rewatch
+        /// countdown, design-mission-rewatch.md 5.4 as built): inside the hold window before its
+        /// activation start the ghost is drawn standing at its first point instead of being
+        /// destroyed. Null (every other scene) holds nothing.
+        /// </summary>
+        internal System.Func<int, bool> IsPreStartHeld;
+
+        // Slots drawn by the pre-start hold, for the one Info line per hold start.
+        private readonly HashSet<int> preStartHeldLogged = new HashSet<int>();
+
+        /// <summary>
         /// Delegate set by the policy to resolve the slot index of the chain
         /// continuation for a given slot. Returns -1 when the slot has no
         /// chain continuation (no chain id, branch &gt; 0, no committed
@@ -577,6 +588,12 @@ namespace Parsek
             // completion here (and re-arm it while the playhead is before the recording),
             // then let the loop render as usual.
             TryQueueLoopFirstRunSpawn(i, traj, f, ctx, activationStartUT, hasPointData);
+
+            if (ctx.currentUT < activationStartUT
+                && TryRenderPreStartHold(i, traj, f, ctx, activationStartUT,
+                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                    ref state, ref ghostActive))
+                return;
 
             if (ctx.currentUT < activationStartUT)
             {

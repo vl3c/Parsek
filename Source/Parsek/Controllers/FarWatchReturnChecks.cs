@@ -134,6 +134,19 @@ namespace Parsek
         /// </summary>
         internal static bool IsLeftDrone(string vesselName, VesselType type, uint vesselPid, uint dronePid)
         {
+            return IsLeftDrone(vesselName, type, vesselPid, dronePid, 0u);
+        }
+
+        /// <summary>
+        /// <see cref="IsLeftDrone(string, VesselType, uint, uint)"/>, skipping the drone a Mission
+        /// Rewatch flight start loaded on purpose (<paramref name="expectedDronePid"/>,
+        /// design-mission-rewatch.md 5.3).
+        /// </summary>
+        internal static bool IsLeftDrone(string vesselName, VesselType type, uint vesselPid, uint dronePid,
+            uint expectedDronePid)
+        {
+            if (expectedDronePid != 0 && vesselPid == expectedDronePid)
+                return false;
             return IsDroneSignature(vesselName, type) || (dronePid != 0 && vesselPid == dronePid);
         }
 

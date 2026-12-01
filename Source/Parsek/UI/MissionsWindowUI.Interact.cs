@@ -128,11 +128,29 @@ namespace Parsek
         {
             if (!parentUI.InFlightMode || parentUI.Flight == null)
             {
-                // Keep the column width stable when not in flight (greyed placeholder).
+                // At the Space Center the same button is the mission's Rewatch
+                // (design-mission-rewatch.md 2, owner 2026-12-01 10:42Z).
+                if (RewatchSession.IsSpaceCenterScene())
+                {
+                    DrawMissionRewatchButton(mission, width, style);
+                    return;
+                }
+                // Keep the column width stable elsewhere (greyed placeholder).
                 GUI.enabled = false;
                 GUILayout.Button("Watch", style, GUILayout.Width(width));
                 DisabledHoverEcho.CarryLastControl(false, MissionWatchDisabledReason(false, false));
                 GUI.enabled = true;
+                return;
+            }
+
+            // The rewatched mission's button in the visit's flight reads W* and leaves the
+            // rewatch (design-mission-rewatch.md 6.1).
+            if (RewatchSession.IsWatchingMission(mission?.TreeId))
+            {
+                GUI.enabled = true;
+                if (GUILayout.Button("W*", style, GUILayout.Width(width)))
+                    PressMissionRewatchLeave(mission);
+                DisabledHoverEcho.CarryLastControl(true, string.Empty);
                 return;
             }
 
@@ -153,6 +171,37 @@ namespace Parsek
             if (missionWatchClicked)
                 PressMissionWatch(mission, watchTarget, isWatchingThisMission, flight);
             GUI.enabled = true;
+        }
+
+        /// <summary>
+        /// The mission's Watch button at the Space Center: labelled Rewatch, enabled by the
+        /// rewatch entry gate (design-mission-rewatch.md 5.1), the first failing reason as its
+        /// hover; a click asks the session to start (the start itself runs from the next Update,
+        /// not inside this draw).
+        /// </summary>
+        private void DrawMissionRewatchButton(Mission mission, float width, GUIStyle style)
+        {
+            RewatchEntryVerdict verdict = RewatchSession.EvaluateEntryForTree(mission?.TreeId, out Recording _);
+            GUI.enabled = verdict.Allowed;
+            bool clicked = GUILayout.Button("Rewatch", style, GUILayout.Width(width));
+            DisabledHoverEcho.CarryLastControl(verdict.Allowed, verdict.Hover ?? string.Empty);
+            if (clicked && verdict.Allowed)
+                PressMissionRewatch(mission);
+            GUI.enabled = true;
+        }
+
+        /// <summary>The Space Center Rewatch button's click body (the row's and the seam's press).</summary>
+        internal static void PressMissionRewatch(Mission mission)
+        {
+            ParsekLog.Info("Mission", $"Rewatch pressed for mission '{mission?.Name}' tree={mission?.TreeId}");
+            RewatchSession.RequestStart(mission?.TreeId);
+        }
+
+        /// <summary>The rewatched mission's W* in the visit's flight: leave the rewatch (6.1).</summary>
+        internal static void PressMissionRewatchLeave(Mission mission)
+        {
+            ParsekLog.Info("Mission", $"Rewatch W* pressed for mission '{mission?.Name}': leaving");
+            RewatchSession.RequestLeave(RewatchLeaveReason.MissionButton);
         }
 
         /// <summary>The mission Watch button's click body (the row's and the seam's press).</summary>

@@ -459,7 +459,7 @@ namespace Parsek
                 && IsFiniteD(distanceToShip) && !FarWatchDecisions.IsWithinNearWatch(ghostOnShipBody, distanceToShip);
             FarWatchStartCheck check = farStart ? EvaluateFarStart(recordingIndex, true, trigger, useCache) : default(FarWatchStartCheck);
             FarWatchWatchRequest d = FarWatchDecisions.DecideWatchRequest(state, followGhost, ghostResolvable, isWatchedIndex,
-                ghostOnShipBody, distanceToShip, farStart && check.IsAllowed);
+                ghostOnShipBody, distanceToShip, farStart && check.IsAllowed, rewatch);
             hover = FarWatchDecisions.WatchRequestHover(d, check.Hover);
             return d;
         }
@@ -489,6 +489,13 @@ namespace Parsek
         /// <summary>[ or ] while the far watch runs (12.2): ends it, the camera back on the ship.</summary>
         internal void OnCycleKey(bool prev)
         {
+            if (rewatch)
+            {
+                ParsekLog.Info(Tag, string.Format(ic, "cycle key {0} pressed in a rewatch: leaving the rewatch",
+                    prev ? "[" : "]"));
+                RequestEnd(FarWatchEndReason.PlayerStop);
+                return;
+            }
             ParsekLog.Info(Tag, string.Format(ic, "cycle key {0} pressed state={1}; ending the far watch",
                 prev ? "[" : "]", state));
             RequestEnd(FarWatchEndReason.PlayerStop);
@@ -504,6 +511,14 @@ namespace Parsek
         {
             if (!IsRunning)
                 return;
+            if (rewatch)
+            {
+                // No vessel switch in a rewatch (design-mission-rewatch.md 2): refused, the
+                // visit goes on.
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic, "Switch refused target={0} via={1}",
+                    target != null ? target.vesselName : "(none)", source ?? "(none)"));
+                return;
+            }
             bool toShip = target != null && target == ship;
             pendingSwitchTarget = toShip ? null : target;
             pendingSwitchReplay = toShip ? null : gatedReplay;
@@ -751,6 +766,8 @@ namespace Parsek
         /// </summary>
         private void UpdateFollowingEntry()
         {
+            if (UpdateRewatchFollowingEntry())
+                return;
             if (pendingWatchEntryIndex < 0 || !pendingWatchEntryReady)
                 return;
             int idx = pendingWatchEntryIndex;
@@ -1276,6 +1293,9 @@ namespace Parsek
             // loop read alone puts a mission-unit member at the raw game UT, past its end, and
             // the drone lands on the recording's orbit tail far from the ghost on screen.
             double playbackUT = host.ResolveGhostPlaybackUTForFarWatch(index, rec, ut);
+            // Mission Rewatch countdown: before the root's start the drone stands at the root's
+            // first point, where its ghost is drawn (owner ruling 2026-12-01).
+            playbackUT = ClampRewatchPlaybackUT(index, playbackUT, rec);
 
             // Items 30 / 31: an older loop copy is followed where it is drawn, a hold writes
             // nothing, and a move to another copy restarts the velocity sample.
@@ -1672,6 +1692,12 @@ namespace Parsek
                 ParsekLog.Verbose(Tag, "RequestEnd ignored (idle) reason=" + reason);
                 return;
             }
+            // Mission Rewatch (5.4): no ship to hand back to; every end leaves the rewatch.
+            if (rewatch)
+            {
+                HandleRewatchEnd(reason);
+                return;
+            }
             switch (state)
             {
                 case FarWatchState.Spawning:
@@ -1740,6 +1766,13 @@ namespace Parsek
                 DropCameraCarry("test-runner-reset");
                 return true;
             }
+            // Mission Rewatch: the far watch is the visit itself, never a test's leftover.
+            if (rewatch)
+            {
+                ParsekLog.Info(Tag, "test-runner reset reason=" + (reason ?? "(none)")
+                    + ": the rewatch flight's far watch stays");
+                return false;
+            }
             Vessel active = null;
             try { active = FlightGlobals.ActiveVessel; } catch (Exception) { }
             bool droneActive = drone != null && active == drone;
@@ -1788,6 +1821,7 @@ namespace Parsek
             }
             endReason = FarWatchEndReason.SceneExit;
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
+            ClearRewatch();
             DropWarpCarries("scene-exit");
             DropCameraCarry("scene-exit");
             followGhost = false;
@@ -1907,6 +1941,13 @@ namespace Parsek
         {
             if (state != FarWatchState.Aborted)
                 return;
+            // Mission Rewatch (6.1): no ship to hand focus to; the visit leaves.
+            if (rewatch)
+            {
+                ParsekLog.Warn(Tag, "rewatch far watch aborted reason=" + endReason + "; leaving the rewatch");
+                RewatchSession.Leave(RewatchLeaveReason.Aborted);
+                return;
+            }
             Vessel active = FlightGlobals.ActiveVessel;
             bool droneActive = drone != null && active == drone;
             bool droneAlive = drone != null && !droneActive;
@@ -1985,6 +2026,7 @@ namespace Parsek
 
         private void ClearRefs()
         {
+            ClearRewatch();
             EndPrelaunchGuard(false, "watch-ended");
             drone = null;
             ship = null;
