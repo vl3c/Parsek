@@ -12,7 +12,7 @@ namespace Parsek
         HandBack,
         /// <summary>A start that aborted before the drone took focus: the near watch's rate, put back on the ship.</summary>
         Abort,
-        /// <summary>A near watch ended with the camera back on the ship: time warp goes to 1x (<see cref="WatchEndWarp"/>).</summary>
+        /// <summary>A near watch ended with the camera back on the ship: time warp goes to 1x (decided by WatchEndWarp).</summary>
         NearExit,
         /// <summary>A far watch lost after the drone took focus, ending on the ship: time warp goes to 1x.</summary>
         Loss,
@@ -147,10 +147,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Owner ruling 2026-12-01 11:25Z (V: "yes" to "every watch end lands at 1x"): a watch that
+        /// ends for its ghost's spawn (the return to the ship, or the fallback switch to the
+        /// spawned vessel) also sets 1x. False would leave its rate as the end found it. Defined
+        /// here so this type does not reference WatchEndWarp (which forwards it).
+        /// </summary>
+        internal const bool EndSpawnSwitchResetsWarp = true;
+
+        /// <summary>
         /// The refusal a hand-back hands its pending step (8.4): only the ends that leave the rate
         /// to a switch to another vessel have one (a Switch To the player asked for, and the end
-        /// spawn's switch while <see cref="WatchEndWarp.EndSpawnSwitchResetsWarp"/> is off). Every other end either goes on as a near watch (carried) or returns the camera
-        /// to the ship (1x, <see cref="WatchEndWarp.HandBackAction"/>). Null when none.
+        /// spawn's switch while <see cref="EndSpawnSwitchResetsWarp"/> is off). Every other end either goes on as a near watch (carried) or returns the camera
+        /// to the ship (1x, WatchEndWarp.HandBackAction). Null when none.
         /// </summary>
         internal static string HandBackRefusal(FarWatchEndReason reason, bool switchToOtherVessel)
         {
@@ -160,7 +168,7 @@ namespace Parsek
                     return switchToOtherVessel ? RefusalSwitchPending : null;
                 case FarWatchEndReason.EndSpawnSwitch:
                 case FarWatchEndReason.GhostSpawned:
-                    return WatchEndWarp.EndSpawnSwitchResetsWarp ? null : RefusalEndSpawn;
+                    return EndSpawnSwitchResetsWarp ? null : RefusalEndSpawn;
                 default:
                     return null;
             }

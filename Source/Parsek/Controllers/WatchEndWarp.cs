@@ -57,11 +57,10 @@ namespace Parsek
         internal const string ReasonGhostSpawnedFallback = "ghost-spawned-fallback";
 
         /// <summary>
-        /// Owner ruling 2026-12-01 11:25Z (V: "yes" to "every watch end lands at 1x"): a watch that
-        /// ends for its ghost's spawn (the return to the ship, or the fallback switch to the
-        /// spawned vessel) also sets 1x. False would leave its rate as the end found it.
+        /// Whether a watch that ends for its ghost's spawn also sets 1x (owner ruling 2026-12-01
+        /// 11:25Z); the one switch lives on <see cref="FarWatchWarpCarry.EndSpawnSwitchResetsWarp"/>.
         /// </summary>
-        internal const bool EndSpawnSwitchResetsWarp = true;
+        internal const bool EndSpawnSwitchResetsWarp = FarWatchWarpCarry.EndSpawnSwitchResetsWarp;
 
         // Near-watch exits that are not a watch end with the camera on the ship: the rate is kept.
         internal const string KeepSceneExit = "keep:scene-exit";
