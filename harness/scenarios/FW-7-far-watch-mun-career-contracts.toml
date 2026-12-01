@@ -43,6 +43,17 @@ id = "FW-7-far-watch-mun-career-contracts"
 #      `ContractParameterCompleted`, `ContractCompleted`, `ContractFailed`, zero stock
 #      Rendezvous tracking, zero `[FarWatchFence]` Warn (a fence that had to act Warns).
 #   3. The watch stops cleanly back to the ship.
+#   4. The Flea stays PRELAUNCH through the whole watch (todo
+#      FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP, added 2026-12-01, branch
+#      `far-watch-warp-skip`). Every earlier flight on file flipped it 0.26 s after the
+#      drone's hop into the Mun SOI (`2026-11-30_1311`, `_1819`: `OnVesselSituationChange:
+#      ignoring non-active vessel 'Jumping Flea' pid=2905720181 (PRELAUNCH -> LANDED)`, the
+#      log prints a Unicode arrow), so this host reproduces it every time: stock's
+#      `updateSituation` reads an unloaded vessel's surface speed in the active vessel's
+#      primary frame. The guard is armed at the hand-over out (`at=watch-start`), kept to
+#      the hand-back (`kept from the watch start ... sit=PRELAUNCH`), the release reads
+#      PRELAUNCH, and no flip, refusal or backstop restore is logged. The Flea's pid is
+#      craft-baked (2905720181 in both flights read).
 #
 # NOT COVERED (owed, design 17.4 row FW-7): the ledger oracle and the saveParse
 # byte-equality of the contract parameters before and after the watch (no saveParse
@@ -112,6 +123,11 @@ required = [
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle ",
   "farwatch stop complete ",
+  # The pad ship stays PRELAUNCH across the drone's SOI hop (item 4).
+  "\\[FarWatch\\] prelaunch guard armed shipPid=2905720181 at=watch-start ",
+  "(?s)\\[CameraDrone\\] drone body Kerbin -> Mun .*?\\[FarWatch\\] prelaunch guard kept from the watch start shipPid=2905720181 sit=PRELAUNCH ",
+  "\\[FarWatch\\] hold release ground target=ship pid=2905720181 [^\\r\\n]* sit=PRELAUNCH ",
+  "\\[FarWatch\\] hand-back ground placement decision=\\S+ shipPid=2905720181 sit=PRELAUNCH ",
   # Positive control (MEASURED, flight 2026-11-28_1528): the contract system is live on
   # this host and logs a parameter completion on the Flea before the watch, so a zero
   # inside the drone window is a reading, not a silent logger.
@@ -137,6 +153,10 @@ forbidden = [
   "farwatch rejected reason=",
   "onVesselSOIChanged fired for the drone",
   "timejump refused reason=backward-jump",
+  # Item 4: no flip, no refused guard, and no backstop restore needed.
+  "OnVesselSituationChange: ignoring non-active vessel 'Jumping Flea' pid=2905720181 \\(PRELAUNCH",
+  "\\[FarWatch\\] prelaunch guard not armed",
+  "\\[FarWatch\\] ship PRELAUNCH at the watch start",
 ]
 
 [runtime]

@@ -91,6 +91,8 @@ namespace Parsek.Tests
         [InlineData("MapCamera", true)]
         // MemoryProbe reads and logs.
         [InlineData("MemoryProbe", false)]
+        // PlaceBeside moves the active vessel.
+        [InlineData("PlaceBeside", true)]
         // PartParitySweep spawns and removes vessels.
         [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)

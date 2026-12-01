@@ -346,6 +346,8 @@ namespace Parsek.TestCommands
         void LeaveTrackingStation(ParsedCommand cmd);
         // ----- MemoryProbe (one memory / object / store / save-footprint reading; read-only) -----
         void MemoryProbe(ParsedCommand cmd);
+        // ----- PlaceBeside (the active vessel put in orbit beside another, stock's Rendezvous cheat) -----
+        void PlaceBeside(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -822,6 +824,8 @@ namespace Parsek.TestCommands
                 // its game (the stores it counts belong to the loaded save); any settled
                 // scene with a game measures. Default 60 s budget (the asset unload).
                 ["MemoryProbe"] = VerbSceneRequirement.RequiresGameLoaded,
+                // PlaceBeside: RequiresFlight, it moves the active vessel.
+                ["PlaceBeside"] = VerbSceneRequirement.RequiresFlight,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the

@@ -143,6 +143,9 @@ namespace Parsek
             // case). Returns -1 when no continuation exists.
             engine.ResolveChainNextIndex = idx => ResolveChainNextSlotIndex(idx);
 
+            // Tell the engine which slot a continuation coast waits on to take its vessel over.
+            engine.IsContinuationCoastTakeover = (idx, ut) => IsContinuationCoastTakeoverSlot(idx, ut);
+
             ParsekLog.Info("Policy", "ParsekPlaybackPolicy created and subscribed to engine events");
         }
 
@@ -628,7 +631,7 @@ namespace Parsek
                         $"Deferred spawn skipped — #{i} \"{rec.VesselName}\" already spawned or no snapshot");
                     if (watchStillOnHeldGhost)
                     {
-                        // Spawned by the held ghost's retry during warp: the switch to it below
+                        // Spawned by the held ghost's retry during warp: the spawn notice below
                         // ends a far watch the same way (item 17).
                         if (rec.VesselSpawned)
                             ArmFarWatchEndSpawnSwitch(i, rec);
@@ -642,8 +645,8 @@ namespace Parsek
                 {
                     ParsekLog.Info("Policy",
                         $"Deferred spawn executing: #{i} \"{rec.VesselName}\" id={rec.RecordingId}");
-                    // Same order as an end-of-watch at 1x: leave the watch, spawn, then
-                    // activate the spawned vessel once it loads.
+                    // Same order as an end-of-watch at 1x: leave the watch, spawn, then announce
+                    // the spawned vessel; the camera stays on the player's vessel (item 17).
                     if (watchStillOnHeldGhost)
                     {
                         ArmFarWatchEndSpawnSwitch(i, rec);
@@ -737,18 +740,19 @@ namespace Parsek
                         "- the watch on the held ghost ended during warp, staying on the current vessel");
                 }
 
-                // Restore camera follow if this recording was being watched when deferred
+                // The watched ghost spawned (deferred to the warp end): the watch has ended on the
+                // player's vessel; announce the new vessel, which takes focus only as a fallback.
                 if ((spawnedNow || spawnedWhileDeferred) && !watchAbandonedDuringWarp
                     && GhostPlaybackLogic.ShouldRestoreWatchMode(
                         pendingWatchRecordingId, rec.RecordingId, rec.SpawnedVesselPersistentId))
                 {
                     ParsekLog.Info("Policy",
-                        $"Deferred watch: switching to spawned vessel pid={rec.SpawnedVesselPersistentId}" +
+                        $"Deferred watch: the watched ghost spawned pid={rec.SpawnedVesselPersistentId}" +
                         (spawnedWhileDeferred ? " (spawned by held-ghost retry during warp)" : string.Empty));
                     if (DeferredActivateVesselOverrideForTesting != null)
                         DeferredActivateVesselOverrideForTesting(rec.SpawnedVesselPersistentId);
                     else
-                        host.DeferredActivateVesselFromPolicy(rec.SpawnedVesselPersistentId);
+                        host.OnWatchedGhostSpawnedFromPolicy(rec.SpawnedVesselPersistentId);
                 }
             }
 
@@ -826,18 +830,18 @@ namespace Parsek
                 : host.WatchedRecordingIndexForDiagnostics;
         }
 
-        private void ExitWatchModeForHandoff()
+        private void ExitWatchModeForHandoff(string endReason)
         {
             if (ExitWatchModeOverrideForTesting != null)
                 ExitWatchModeOverrideForTesting();
             else
-                host.ExitWatchModeFromPolicy();
+                host.ExitWatchModeFromPolicy(endReason);
         }
 
         /// <summary>
-        /// A far watch following this recording ends by a switch to the vessel it spawns, not by
-        /// the watch exit's hand-back (design-far-watch.md item 17, owner ruling 2026-11-28
-        /// 17:38Z); a near watch is unaffected.
+        /// A far watch following this recording holds past the end for the spawn, then ends with
+        /// the normal hand-back to the ship and one message naming the new vessel
+        /// (design-far-watch.md item 17, owner ruling 2026-12-01 11:29Z); a near watch is unaffected.
         /// </summary>
         private void ArmFarWatchEndSpawnSwitch(int index, Recording rec)
         {
@@ -851,7 +855,9 @@ namespace Parsek
             ParsekLog.Info("Policy",
                 $"Warp ended - leaving the watch kept on held ghost #{index} \"{rec?.VesselName}\" " +
                 $"id={rec?.RecordingId} reason={reason}");
-            ExitWatchModeForHandoff();
+            // The watch ends for the ghost's spawn: the camera stays on the player's vessel, at 1x
+            // (owner ruling 2026-12-01 11:29Z).
+            ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
         }
 
         private static IReadOnlyDictionary<string, TimelineInactiveReason> CurrentTimelineInactiveRecordingReasons(
@@ -919,6 +925,8 @@ namespace Parsek
 
         private void HandlePlaybackCompleted(PlaybackCompletedEvent evt)
         {
+            if (TryHoldCompletionForContinuationCoast(evt))
+                return;
             bool isWatched = IsWatchedCompletion(CurrentWatchedRecordingIndex(), evt);
 
             ParsekLog.Verbose("Policy",
@@ -1000,7 +1008,7 @@ namespace Parsek
                     // tip, whose chain path retires it and closes the chain. (Without warp the
                     // retirement runs inside the spawn call, after its adoption check.)
                     if (isWatched)
-                        host.ExitWatchModeFromPolicy();
+                        host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostRetired);
                     spawned = true;
                 }
                 else if (isWarp)
@@ -1018,7 +1026,8 @@ namespace Parsek
                         }
                         else
                         {
-                            ExitWatchModeForHandoff();
+                            // The watch ends for the warp-deferred spawn (camera on the player's vessel, 1x).
+                            ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
                         }
                     }
 
@@ -1045,11 +1054,12 @@ namespace Parsek
                     var committed = RecordingStore.CommittedRecordings;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
-                        // If watching, exit watch mode and switch to spawned vessel
+                        // If watching, the watch ends for the spawn (item 17, owner ruling
+                        // 2026-12-01 11:29Z): the camera stays on the player's vessel
                         if (isWatched)
                         {
                             ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);
-                            host.ExitWatchModeFromPolicy();
+                            host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);
                         }
 
                         if (SpawnVesselOrChainTipOverrideForTesting != null)
@@ -1060,12 +1070,13 @@ namespace Parsek
                         // Check if spawn actually succeeded
                         spawned = committed[evt.Index].VesselSpawned;
 
-                        // If spawn succeeded, switch camera to spawned vessel if we were watching
+                        // If spawn succeeded and we were watching, announce the spawned vessel
+                        // (focus goes to it only when the player's vessel is gone)
                         if (spawned && isWatched)
                         {
                             uint spawnedPid = committed[evt.Index].SpawnedVesselPersistentId;
                             if (spawnedPid != 0)
-                                host.DeferredActivateVesselFromPolicy(spawnedPid);
+                                host.OnWatchedGhostSpawnedFromPolicy(spawnedPid);
                         }
 
                         // A permanent CannotSpawnSafely verdict is not a blocked spawn: no retry
@@ -1285,7 +1296,7 @@ namespace Parsek
                                 $"Held ghost spawn succeeded on retry: #{index} \"{info.vesselName}\" " +
                                 $"id={info.recordingId} held={now - info.holdStartTime:F1}s");
 
-                            // If user is currently watching this recording, activate the spawned vessel
+                            // If the user is watching this recording, its watch ends for the spawn
                             if (watchedIndex == index)
                             {
                                 uint spawnedPid = committed[index].SpawnedVesselPersistentId;
@@ -1294,7 +1305,7 @@ namespace Parsek
                                     if (DeferredActivateVesselOverrideForTesting != null)
                                         DeferredActivateVesselOverrideForTesting(spawnedPid);
                                     else
-                                        host.DeferredActivateVesselFromPolicy(spawnedPid);
+                                        host.OnWatchedGhostSpawnedFromPolicy(spawnedPid);
                                 }
                             }
 
@@ -1390,7 +1401,7 @@ namespace Parsek
                         if (heldGhosts.TryGetValue(index, out var releasedInfo)
                             && string.Equals(releasedInfo.recordingId, warpHeldWatchRecordingId, StringComparison.Ordinal))
                             warpHeldWatchRecordingId = null;
-                        ExitWatchModeForHandoff();
+                        ExitWatchModeForHandoff(WatchEndWarp.ReasonHeldGhostReleased);
                     }
                     if (DestroyGhostOverrideForTesting != null)
                         DestroyGhostOverrideForTesting(index, reason);
@@ -2031,6 +2042,25 @@ namespace Parsek
             return VesselSpawner.HasRecordedTerminalOrbit(rec)
                 || rec.HasOrbitSegments
                 || TerminalOrbitSpawnSafety.HasActiveHold(rec);
+        }
+
+        /// <summary>
+        /// Pure: is a map vessel kept for a pending terminal real spawn
+        /// (<see cref="ShouldRetainMapPresenceForTerminalRealSpawn"/>) parked on its end orbit?
+        /// Only once the clock is past the recording's end: a warp-deferred or blocked end spawn
+        /// holds the ghost on its end orbit, and a map vessel still carrying its recorded segment
+        /// bounds hid its line and icon past them, so the map drew nothing for the vessel until
+        /// the spawn ran at the warp end (todo FAR-WATCH-PENDING-END-SPAWN-NO-MAP-LINE, V's Mun
+        /// watch: 394 s at high warp with no line). A loop replay never parks.
+        /// </summary>
+        internal static bool DecidePendingEndSpawnMapPark(bool retainedForTerminalSpawn, bool loopReplay,
+            double effUT, double endUT)
+        {
+            if (!retainedForTerminalSpawn || loopReplay)
+                return false;
+            if (double.IsNaN(effUT) || double.IsNaN(endUT))
+                return false;
+            return effUT >= endUT;
         }
 
         /// <summary>

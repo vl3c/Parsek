@@ -15,6 +15,10 @@ Not released yet.
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes
   every Parsek window. (ESC-CLOSES-WINDOWS)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
+- **Time warp goes to 1x when a watch ends** and the camera comes back to your ship, whatever the
+  rate was during the watch. (WATCH-END-WARP-TO-1X)
+- **A watched ghost that becomes a real vessel no longer switches you to it.** The camera returns
+  to your ship and a message names the new vessel and where it is. (WATCH-END-SPAWN-RETURNS)
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
 - **The main window's Close button sits level with the version text** in its bottom row.
@@ -23,11 +27,23 @@ Not released yet.
   translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
 - **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
 - **The Missions window opens twice as tall,** kept on screen; a window you resized keeps its size.
+- **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
+  (TIMELINE-OPEN-SCROLLS-TO-NOW)
 
 ### Fixed
 
+- **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it
+  follows on to it and to its end. (FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP)
+- **The ship on the pad stays ready to launch after a far watch to the Mun;** it no longer turns
+  merely landed. (FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP)
+- **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
+  before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
+- **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
+  empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
 - **A watched ghost no longer shows a stray pressure sensor beside it;** Parsek's hidden map
   marker for the ghost stays hidden up close. (GHOST-MARKER-PART-DRAWN)
+- **A ghost waiting at warp to turn real keeps its map orbit line and icon;** the vessel it
+  becomes shows its map icon at once, no map toggle. (SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH)
 - **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
   keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
 - **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"
@@ -81,7 +97,7 @@ Not released yet.
 - **The far watch keeps your camera angle and zoom** instead of switching modes by altitude or
   zooming out when it moves to the next recording in map view. (FAR-WATCH-CAMERA-VIEW-LOST)
 - **The far watch keeps your warp rate and camera view** when it takes over from the near watch
-  and when it hands back, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
+  and when it hands back to it on the ghost, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
 - **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
   ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
 - **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
@@ -190,7 +206,7 @@ Not released yet.
   a ship floating at sea no longer keeps you waiting 30 s. (FAR-WATCH-CAMERA-DRONE)
 - **A far watch starts on a ghost at another body, and time warp works in it.** Right after a
   launch it waits a moment for your ship to settle first. (FAR-WATCH-CAMERA-DRONE)
-- **A far-watched ghost that ends as a real ship switches you to it, in orbit or landed.**
+- **A far-watched ghost that ends as a real ship, in orbit or landed, hands the camera back.**
   If your ship is lost, the camera goes to where it was. (FAR-WATCH-CAMERA-DRONE)
 - **During a far watch the Alarm Clock cannot add an alarm for the camera.** Its Add button is
   greyed for vessel alarms and says to stop watching first. (FAR-WATCH-CAMERA-DRONE)

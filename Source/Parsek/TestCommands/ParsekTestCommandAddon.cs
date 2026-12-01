@@ -1863,6 +1863,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.LeaveTrackingStation(ParsedCommand cmd) => LeaveTrackingStationImpl(cmd);
         // MemoryProbe: body + two-phase completion in ParsekTestCommandAddon.MemoryProbe.cs.
         void ITestCommandExecutor.MemoryProbe(ParsedCommand cmd) => MemoryProbeImpl(cmd);
+        // PlaceBeside: body in the sibling ParsekTestCommandAddon.PlaceBeside.cs (single-phase).
+        void ITestCommandExecutor.PlaceBeside(ParsedCommand cmd) => PlaceBesideImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -1950,6 +1952,7 @@ namespace Parsek.TestCommands
                 case "GoToTrackingStation": exec.GoToTrackingStation(cmd); break;
                 case "LeaveTrackingStation": exec.LeaveTrackingStation(cmd); break;
                 case "MemoryProbe": exec.MemoryProbe(cmd); break;
+                case "PlaceBeside": exec.PlaceBeside(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;

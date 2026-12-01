@@ -85,6 +85,7 @@ namespace Parsek.Tests
             public void GoToTrackingStation(ParsedCommand cmd) => Calls.Add("GoToTrackingStation");
             public void LeaveTrackingStation(ParsedCommand cmd) => Calls.Add("LeaveTrackingStation");
             public void MemoryProbe(ParsedCommand cmd) => Calls.Add("MemoryProbe");
+            public void PlaceBeside(ParsedCommand cmd) => Calls.Add("PlaceBeside");
             public void DumpMapGeometry(ParsedCommand cmd) => Calls.Add("DumpMapGeometry");
             public void MapCamera(ParsedCommand cmd) => Calls.Add("MapCamera");
             public void PartParitySweep(ParsedCommand cmd) => Calls.Add("PartParitySweep");
@@ -246,6 +247,8 @@ namespace Parsek.Tests
         [InlineData("LeaveTrackingStation", "RequiresGameLoaded")]
         // MemoryProbe: any scene with a loaded game.
         [InlineData("MemoryProbe", "RequiresGameLoaded")]
+        // PlaceBeside moves the active vessel.
+        [InlineData("PlaceBeside", "RequiresFlight")]
         // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); FLIGHT with
         // the map closed is the executor's typed REJECTED (map-view-closed).
         [InlineData("DumpMapGeometry", "RequiresMapScene")]
@@ -332,6 +335,7 @@ namespace Parsek.Tests
             fake.GoToTrackingStation(cmd);
             fake.LeaveTrackingStation(cmd);
             fake.MemoryProbe(cmd);
+            fake.PlaceBeside(cmd);
 
             // One interface method per implemented v1 verb, no more, no less.
             var interfaceMethods = typeof(ITestCommandExecutor).GetMethods();

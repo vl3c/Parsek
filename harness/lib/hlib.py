@@ -1015,7 +1015,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `memprobe label=<l> collect=<b> k=v ... elapsed=<s>s` (soakcheck.METRIC_KEYS);
     #     OK `label=` plus a few key numbers. Non-mutating (NonMutatingVerbs).
     "MemoryProbe",
-    # ADDITIVE (69 -> 70 implemented, reserved unchanged at 4), Mission Rewatch step 1
+    # ADDITIVE (69 -> 70 implemented, reserved unchanged at 4), a rescue lane's setup:
+    #   PlaceBeside targetPid=<pid> | crew=<full kerbal name> distance=<m>, FLIGHT,
+    #     SINGLE-PHASE: the active vessel put in orbit `distance` metres ahead of the target
+    #     through stock's own Rendezvous cheat (FlightGlobals.SetShipOrbitRendezvous). OK
+    #     `pid= targetPid= target= distance= ut= settleUT=`; world-mutating.
+    "PlaceBeside",
+    # ADDITIVE (70 -> 71 implemented, reserved unchanged at 4), Mission Rewatch step 1
     # (docs/dev/design-mission-rewatch.md 8, lane MRW-1):
     #   Rewatch op=start tree=<id|first|latest|name:x>, SPACECENTER, TWO-PHASE, 240 s (it
     #     crosses the rewind's load and the flight start): OK `state=Watching mission=<treeId>
@@ -1688,6 +1694,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # CrewTransfer moves a kerbal between two parts of a live vessel (stock state a save
     # captures, and the crew each half of a later undock carries).
     "CrewTransfer": TAIL_ROLE_WORLD_MUTATING,
+    # PlaceBeside moves the active vessel into a new orbit.
+    "PlaceBeside": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -1944,6 +1952,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CrewTransfer is `recording` for DriveVessel's reason: it sets up the subject the crew
     # claims are about (who sits in which half of a docked pair), never a mission outcome.
     "CrewTransfer": POST_MISSION_ROLE_RECORDING,
+    # PlaceBeside is `recording` for DriveVessel's reason: it sets up the subject (two
+    # vessels side by side in orbit), never a mission outcome.
+    "PlaceBeside": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -5382,6 +5393,73 @@ def validate_cycle_vessel_step(index: int, step_args: Dict) -> List[str]:
                       "silently ignored"
                       % (index, CYCLEVESSEL_VERB, CYCLEVESSEL_DIRECTION_KEY,
                          CYCLEVESSEL_FORCE_GHOST_KEY, ", ".join(extra)))
+    return errors
+
+
+# PlaceBeside: mirrored from TestCommands/TestCommandPlaceBeside.cs
+# (PlaceBesideSourceSyncTests). Exactly one of `targetPid=` / `crew=`; `distance=` REQUIRED,
+# metres in [PLACEBESIDE_MIN_DISTANCE, PLACEBESIDE_MAX_DISTANCE].
+PLACEBESIDE_VERB = "PlaceBeside"
+PLACEBESIDE_TARGET_PID_KEY = "targetPid"
+PLACEBESIDE_CREW_KEY = "crew"
+PLACEBESIDE_DISTANCE_KEY = "distance"
+PLACEBESIDE_MIN_DISTANCE = 2.0
+PLACEBESIDE_MAX_DISTANCE = 200.0
+PLACEBESIDE_REASONS: Tuple[str, ...] = (
+    "placebeside-target-arg-missing", "placebeside-target-arg-conflict",
+    "placebeside-target-pid-arg-invalid", "placebeside-distance-arg-missing",
+    "placebeside-distance-arg-invalid", "placebeside-no-active-vessel",
+    "placebeside-target-not-found", "placebeside-target-ambiguous",
+    "placebeside-target-is-active", "placebeside-target-not-in-flight",
+)
+
+
+def validate_place_beside_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``PlaceBeside`` step: exactly one of ``targetPid=``
+    (a positive uint, or a ``${label.key}`` handle) and ``crew=`` (not blank), ``distance=``
+    REQUIRED and a number in range, and no other key."""
+    errors: List[str] = []
+    pid = step_args.get(PLACEBESIDE_TARGET_PID_KEY)
+    crew = step_args.get(PLACEBESIDE_CREW_KEY)
+    has_pid = pid is not None and str(pid).strip() != ""
+    has_crew = crew is not None and str(crew).strip() != ""
+    if not has_pid and not has_crew:
+        errors.append("driver.steps[%d].args: %s needs %s or %s; the seam answers REJECTED "
+                      "placebeside-target-arg-missing"
+                      % (index, PLACEBESIDE_VERB, PLACEBESIDE_TARGET_PID_KEY, PLACEBESIDE_CREW_KEY))
+    elif has_pid and has_crew:
+        errors.append("driver.steps[%d].args: %s takes %s OR %s, not both; the seam answers "
+                      "REJECTED placebeside-target-arg-conflict"
+                      % (index, PLACEBESIDE_VERB, PLACEBESIDE_TARGET_PID_KEY, PLACEBESIDE_CREW_KEY))
+    elif has_pid and "${" not in str(pid):
+        text = str(pid)
+        if not (text.isascii() and text.isdigit()) or not (0 < int(text) <= 0xFFFFFFFF):
+            errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam "
+                          "answers REJECTED placebeside-target-pid-arg-invalid"
+                          % (index, PLACEBESIDE_TARGET_PID_KEY, pid))
+    raw = step_args.get(PLACEBESIDE_DISTANCE_KEY)
+    if raw is None or str(raw).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "placebeside-distance-arg-missing"
+                      % (index, PLACEBESIDE_DISTANCE_KEY, PLACEBESIDE_VERB))
+    else:
+        try:
+            value = float(str(raw))
+        except ValueError:
+            value = float("nan")
+        if not (PLACEBESIDE_MIN_DISTANCE <= value <= PLACEBESIDE_MAX_DISTANCE):
+            errors.append("driver.steps[%d].args.%s: %r is not a distance in [%g, %g] m; the "
+                          "seam answers REJECTED placebeside-distance-arg-invalid"
+                          % (index, PLACEBESIDE_DISTANCE_KEY, raw, PLACEBESIDE_MIN_DISTANCE,
+                             PLACEBESIDE_MAX_DISTANCE))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (PLACEBESIDE_TARGET_PID_KEY, PLACEBESIDE_CREW_KEY,
+                                PLACEBESIDE_DISTANCE_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, %s and %s, so %s would be "
+                      "silently ignored"
+                      % (index, PLACEBESIDE_VERB, PLACEBESIDE_TARGET_PID_KEY,
+                         PLACEBESIDE_CREW_KEY, PLACEBESIDE_DISTANCE_KEY, ", ".join(extra)))
     return errors
 
 
@@ -9271,6 +9349,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_crew_transfer_step(i, step_args))
         elif cmd == CYCLEVESSEL_VERB:
             errors.extend(validate_cycle_vessel_step(i, step_args))
+        elif cmd == PLACEBESIDE_VERB:
+            errors.extend(validate_place_beside_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -14014,6 +14094,19 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cyclevessel-direction-arg-invalid": "driver-arg",
     "cyclevessel-forceghost-arg-invalid": "driver-arg",
     "cyclevessel-no-active-vessel": "driver-gate",
+    # PlaceBeside: an arg the verb parses before reading the world is the SPEC's fault; a
+    # target the world does not hold (or holds twice, or holds landed) and no active vessel
+    # are live states the placement would not act in (PlaceBesideSourceSyncTests).
+    "placebeside-target-arg-missing": "driver-arg",
+    "placebeside-target-arg-conflict": "driver-arg",
+    "placebeside-target-pid-arg-invalid": "driver-arg",
+    "placebeside-distance-arg-missing": "driver-arg",
+    "placebeside-distance-arg-invalid": "driver-arg",
+    "placebeside-no-active-vessel": "driver-gate",
+    "placebeside-target-not-found": "driver-gate",
+    "placebeside-target-ambiguous": "driver-gate",
+    "placebeside-target-is-active": "driver-gate",
+    "placebeside-target-not-in-flight": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -14891,6 +14984,9 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "crewtransfer-kerbal-arg-missing", "crewtransfer-part-arg-missing",
     "cyclevessel-direction-arg-invalid", "cyclevessel-direction-arg-missing",
     "cyclevessel-forceghost-arg-invalid",
+    "placebeside-target-arg-missing", "placebeside-target-arg-conflict",
+    "placebeside-target-pid-arg-invalid", "placebeside-distance-arg-missing",
+    "placebeside-distance-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",

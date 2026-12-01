@@ -1275,8 +1275,10 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 68 / 4 after the Tracking Station route, an ADDITION by two: the in-session
         # building click (GoToTrackingStation) and the Leave button (LeaveTrackingStation).
         # 69 / 4 after MemoryProbe, an ADDITION by one: the leak soak's reading (RFF-8).
-        # 70 / 4 after Rewatch, an ADDITION by one: Mission Rewatch step 1 (MRW-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 70)
+        # 70 / 4 after PlaceBeside, an ADDITION by one: the active vessel put beside another
+        # in orbit through stock's Rendezvous cheat (RSQ-5).
+        # 71 / 4 after Rewatch, an ADDITION by one: Mission Rewatch step 1 (MRW-1).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 71)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11348,6 +11350,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-22-watch-coasts-to-later-recording.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-END-CONTINUATION-COAST on SPW-4's host `eva2-lko-crewed`, which the lane builds into two recordings of Kerbal X with a gap (A ends in orbit, B's commit supersedes A's end spawn), rewinds and reloads four times (near watch, far watch, nobody watching, a far watch left mid-gap then 100x); AUTHORED 2026-11-29, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1109`, its third flight); owed: the ordinary promotion call",
         "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
+        "MV-1-map-view-switch-keeps-icon.toml": "tier=operator by the calibration discipline, NOT debt: todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH on QL-2b's host `career-gs1-two-stage-pad` (a level-0 Tracking Station career), an EVA and a board with map view on; each switch's new active vessel keeps its map icon (`Map view switch: active vessel map state ... action=Restore ... drawNodes=False->True`). Seam-only, no mouse, no focus; operator until measured.",
         "FW-21-marker-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-11-29, tag `flown`), NOT debt; todo MAP-MARKER-GHOST-MENU (branch far-watch-marker-menu) on FW-9's host `refly-a-recorded` looped: in map view the seam's markermenu op clicks the ascent ghost's marker through its own click handler, the menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHTS 2026-11-29 (`2026-11-29_1602`, `_1604`); owed: the ordinary promotion call",
         "FW-20-far-watch-ingame-category.toml":"tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.3 on WL-1's host `refly-a-recorded`: the FarWatch in-game category (drone focus, hold, presence, save strip, camera net and retire, warp, navball, contract fences) with the Kerbal X ascent ghost past 300 km; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1742`); owed: the first flight, the measured tally split, then the ordinary promotion call",
         "FXC-1-reentry-splash-stock.toml": "tier=operator by the calibration discipline (a report-only reference lane), NOT debt; part parity P9 X8 (design-part-ghost-parity.md G.7 \"X8 as built\"), authored 2026-11-28 on branch `p9-fxc1`: the FXC flight rig on `b1-pad-craft`, a heat-shielded probe on X0's steep entry photographed real then ghost at 8 marks; LIVE-PROVEN 2026-11-28 (run 2026-11-28_1908, PASS attempt 1, 713 s, first flight); owed: the two open readings of todo FXC1-FIRST-FLIGHT-READINGS, the reference pages (X6), then the ordinary promotion call",
@@ -11356,6 +11359,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RSQ-2-rescue-rebuilt-in-flight-deferred.toml": "tier=operator by the calibration discipline, NOT debt: RSQ-1's prefix on `cs-career-mun4` (stock-tree), the accept reached by a TimeJump in FLIGHT, the stranded pod deferred and listed, the list kept across a Cold load and drained at the next Space Center visit, a second visit adding nothing (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS item 1a); AUTHORED 2026-11-20, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1142`, runner run b3-flights-4); owed: the ordinary promotion call",
         "RSQ-3-rescue-deferral-kept-across-rewind.toml": "tier=operator by the calibration discipline, NOT debt: RSQ-2's prefix on `cs-career-mun4` (stock-tree), a recording started while the deferral is listed writes its rewind save with the list, the session drains its own copy, and a rewind to that recording's launch keeps the rewind save's list (landed=1 session=0) so the landed Space Center regenerates the pod once, a second visit adding nothing (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD); AUTHORED 2026-11-21, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1145`, runner run b3-flights-4); owed: the ordinary promotion call",
         "RSQ-4-rescue-deferral-kept-across-discard-refly.toml": "tier=operator by the calibration discipline, NOT debt: RSQ-3's prefix on `cs-career-mun4` (stock-tree), a two-command craft split on the pad after the in-flight deferral authors a rewind point holding the list, its stashed slot is Re-Flown and Discard Re-fly keeps the rewind point's list (landed=1, installed load DiscardReFly pending=1) so the landed Space Center regenerates the pod once, a second visit adding nothing (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD); AUTHORED 2026-11-21, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1148`, runner run b3-flights-4); owed: the ordinary promotion call",
+        "RSQ-5-rescue-pod-held-until-pickup.toml": "tier=operator by the calibration discipline, NOT debt: on `cs-career-mun4` (stock-tree) a committed rescue of Rayvan Kerman (an empty Jumping Flea put beside his pod with PlaceBeside; the Switch-To onto the pod completes the rescue as a switch segment; he boards the Flea) and a Rewind-to-Launch to before the pickup: the pod is held for its segment, he is stranded with no stand-in, the flight's end makes him Crew, and a load of a save written while held keeps the hold (todos REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, REWOUND-RESCUE-POD-STAYS-LIVE); AUTHORED 2026-11-30, LIVE-PROVEN 2026-12-01 (2026-12-01_0039); what is open is the tier call by measured p50, not a human review call",
         "CPR-1-contract-parameter-paid-once-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: a contract parameter's own reward paid once across a rewind on `cs-career-new` (stock-tree, not in the nightly instance set): FIRSTLAUNCH (its parameter pays 3200 funds on its own) completed by a committed Flea hop, a Rewind-to-Launch, and a second hop completing it earlier; the walk credits the earlier parameter and contract rows and zeroes the later ones, nothing taken back, LedgerGroundTruth closes. AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
         "IR-6T-route-warp-in-tracking-station.toml": "tier=operator by the calibration discipline, NOT debt: IR-6's Tracking Station half on `rover-route-recorded` with `trackingStationIntroDone = true`: the rover route activated in flight, the save reloaded into the Tracking Station, and real warp there across two cycles at 10x (one unloaded delivery each, tank 297.6 then 395.2) and hundreds at 100000x (every fire BLOCKED, `warp jump=` collapse). AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
         "SSC-1-sealed-split-chain-route-gate.toml": "tier=operator by the calibration discipline, NOT debt: todo SEAL-SPLIT-CHAIN-LANE-OWED's lane on `rover-route-recorded`: a CS Flea Probe decoupled on the pad (a Rewind Point), hopped, landed and exploded, so its slot commits as an open Unfinished Flight whose recording the commit's optimizer splits at the landing; SealSlot in tree mode completes, IsTreeFullySealed reads the tree sealed through the chain's closed tip and the route-create gate passes its sealed check (refused only as ineligible). AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
@@ -19258,6 +19262,71 @@ class CycleVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("cyclevessel-forceghost-arg-invalid",
                       v(0, {"direction": "next", "forceGhost": "yes"})[0])
         errs = v(0, {"direction": "next", "pid": "1"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+
+
+class PlaceBesideSourceSyncTests(unittest.TestCase):
+    """`PlaceBeside`. Reads OUTSIDE harness/: the verb, the three arg keys, the distance range
+    and the refusal reasons (IN ORDER) of the comment-stripped
+    TestCommands/TestCommandPlaceBeside.cs, and the applier's call into stock's Rendezvous
+    cheat, so the pre-launch validator cannot drift from what the seam answers."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# PlaceBeside tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_range_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandPlaceBeside.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.PLACEBESIDE_VERB, text)
+        self.assertIn('internal const string TargetPidKey = "%s";' % hlib.PLACEBESIDE_TARGET_PID_KEY, text)
+        self.assertIn('internal const string CrewKey = "%s";' % hlib.PLACEBESIDE_CREW_KEY, text)
+        self.assertIn('internal const string DistanceKey = "%s";' % hlib.PLACEBESIDE_DISTANCE_KEY, text)
+        self.assertIn("internal const double MinDistanceMeters = %r;" % hlib.PLACEBESIDE_MIN_DISTANCE, text)
+        self.assertIn("internal const double MaxDistanceMeters = %r;" % hlib.PLACEBESIDE_MAX_DISTANCE, text)
+        self.assertEqual(list(hlib.PLACEBESIDE_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        for reason in hlib.PLACEBESIDE_REASONS:
+            self.assertIn(hlib._SEAM_REFUSAL_SUBKINDS.get(reason), ("driver-arg", "driver-gate"), reason)
+            if "-arg-" in reason:
+                self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            else:
+                self.assertEqual("driver-gate", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_applier_uses_the_stock_rendezvous_cheat(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.PlaceBeside.cs")
+        self.assertIn("FlightGlobals.fetch.SetShipOrbitRendezvous(target,", applier)
+        self.assertIn("GhostMapPresence.IsGhostMapVessel(v.persistentId)", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.PLACEBESIDE_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_place_beside_step
+        self.assertEqual([], v(0, {"crew": "Rayvan Kerman", "distance": "6"}))
+        self.assertEqual([], v(0, {"targetPid": "4242", "distance": 200}))
+        self.assertEqual([], v(0, {"targetPid": "${pod.pid}", "distance": "2.0"}))
+        self.assertIn("placebeside-target-arg-missing", v(0, {"distance": "6"})[0])
+        self.assertIn("placebeside-target-arg-conflict",
+                      v(0, {"crew": "Rayvan Kerman", "targetPid": "1", "distance": "6"})[0])
+        self.assertIn("placebeside-target-pid-arg-invalid", v(0, {"targetPid": "0", "distance": "6"})[0])
+        self.assertIn("placebeside-target-pid-arg-invalid", v(0, {"targetPid": "pod", "distance": "6"})[0])
+        self.assertIn("placebeside-distance-arg-missing", v(0, {"crew": "Rayvan Kerman"})[0])
+        self.assertIn("placebeside-distance-arg-invalid", v(0, {"crew": "Rayvan Kerman", "distance": "1.9"})[0])
+        self.assertIn("placebeside-distance-arg-invalid", v(0, {"crew": "Rayvan Kerman", "distance": "far"})[0])
+        errs = v(0, {"crew": "Rayvan Kerman", "distance": "6", "pid": "1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
 

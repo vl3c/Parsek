@@ -192,6 +192,23 @@ namespace Parsek
                         && Instance.activeTree.BackgroundMap.ContainsKey(persistentId)));
 
         /// <summary>
+        /// The recording of the active tree's BACKGROUND member <paramref name="persistentId"/>
+        /// (the tree's vessel the player is not flying), or null off-flight, for 0 or for a
+        /// vessel the tree does not background.
+        /// </summary>
+        internal static string GetBackgroundRecordingIdForTagging(uint persistentId)
+        {
+            if (persistentId == 0u || Instance == null || Instance.activeTree == null
+                || Instance.activeTree.BackgroundMap == null)
+                return null;
+            string recordingId;
+            return Instance.activeTree.BackgroundMap.TryGetValue(persistentId, out recordingId)
+                && !string.IsNullOrEmpty(recordingId)
+                ? recordingId
+                : null;
+        }
+
+        /// <summary>
         /// #466: returns true whenever the flight scene is carrying an uncommitted tree,
         /// including outsider-state restores where <see cref="recorder"/> is intentionally
         /// null until the player returns to a tracked vessel.
@@ -988,6 +1005,13 @@ namespace Parsek
         private ParsekFlightPlaybackHost playbackHost;
         internal ParsekFlightPlaybackHost PlaybackHost =>
             playbackHost ?? (playbackHost = new ParsekFlightPlaybackHost(this));
+
+        /// <summary>Forwarder for <see cref="ParsekScenario"/>'s rescue pod release
+        /// (<see cref="ParsekFlightPlaybackHost.ReleaseRescuePodHold"/>).</summary>
+        internal void ReleaseRescuePodHold(uint pid, double currentUT)
+        {
+            PlaybackHost.ReleaseRescuePodHold(pid, currentUT);
+        }
         private ParsekFlightSpawnHost spawnHost;
         internal ParsekFlightSpawnHost SpawnHost =>
             spawnHost ?? (spawnHost = new ParsekFlightSpawnHost(this));
@@ -1672,7 +1696,7 @@ namespace Parsek
                 recorder.ForceStop(sampleFinalPoint: false);
             }
             PlaybackHost.StopPlayback();
-            watchMode.ExitWatchMode();
+            watchMode.ExitWatchMode(endReason: WatchEndWarp.KeepSceneExit);
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
             WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
@@ -1787,7 +1811,7 @@ namespace Parsek
             // Exit watch mode on scene change
             if (watchMode.IsWatchingGhost)
                 ParsekLog.Info("CameraFollow", "Watch mode cleared on scene change");
-            watchMode.ExitWatchMode();
+            watchMode.ExitWatchMode(endReason: WatchEndWarp.KeepSceneExit);
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
             WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
@@ -2683,7 +2707,7 @@ namespace Parsek
             // Avoids Backspace which is KSP's Abort action group key
             else if (watchMode.IsWatchingGhost && (leftBracket || rightBracket))
             {
-                watchMode.ExitWatchMode();
+                watchMode.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
             }
 
             // V — Toggle watch camera mode (Free / Horizon-Locked)
@@ -3087,7 +3111,21 @@ namespace Parsek
                 farWatch.RequestEnd(FarWatchEndReason.WatchExit);
             FarWatchController.RetargetCameraToDrone("watch-exit");
         }
-        internal void ExitWatchMode(bool skipCameraRestore = false) => watchMode.ExitWatchMode(skipCameraRestore);
+        internal void ExitWatchMode(bool skipCameraRestore = false, string endReason = null) =>
+            watchMode.ExitWatchMode(skipCameraRestore, endReason: endReason);
+
+        /// <summary>
+        /// A near watch ended with the camera back on the ship: time warp goes to 1x once the ship
+        /// holds focus (<see cref="WatchEndWarp"/>, owner ruling 2026-12-01), through the far
+        /// watch's pending warp step, which owns the waits.
+        /// </summary>
+        internal void ScheduleWatchEndWarpReset(string reason)
+        {
+            if (farWatch != null)
+                farWatch.ScheduleNearWatchEndWarpReset(reason);
+            else
+                ParsekLog.Verbose(WatchEndWarp.Tag, "watch end: no far watch controller; time warp reset dropped reason=" + reason);
+        }
 
         // Static methods forwarded to WatchModeController for test compatibility
         internal static bool IsVesselSituationSafe(Vessel.Situations situation, double periapsis, double atmosphereAltitude) =>
@@ -3634,13 +3672,17 @@ namespace Parsek
             SpawnHost.SpawnVesselOrChainTip(rec, index);
         }
 
-        /// <summary>Called by policy to switch camera to a spawned vessel after watch-mode spawn.</summary>
-        internal void DeferredActivateVesselFromPolicy(uint vesselPid)
+        /// <summary>
+        /// Called by policy when a watched ghost has become a real vessel (item 17, owner ruling
+        /// 2026-12-01 11:29Z, replacing the 2026-11-28 switch to it): the watch ends on the
+        /// player's original vessel, with one screen message naming the new vessel. A far watch
+        /// held for the spawn hands back to the ship (<see cref="FarWatchController.TryEndForGhostSpawned"/>);
+        /// the near watch already exited, so the coroutine announces the vessel and gives it
+        /// focus only when the original vessel is gone.
+        /// </summary>
+        internal void OnWatchedGhostSpawnedFromPolicy(uint vesselPid)
         {
-            // Item 17 (owner ruling 2026-11-28 17:38Z): a far watch on the ended ghost ends with
-            // focus going straight from the drone to the spawned vessel, as the near watch's
-            // switch below; no hand-back to the ship.
-            if (farWatch != null && farWatch.TryEndBySwitchToSpawned(vesselPid))
+            if (farWatch != null && farWatch.TryEndForGhostSpawned(vesselPid))
                 return;
             StartCoroutine(DeferredActivateVessel(vesselPid));
         }
@@ -3658,11 +3700,15 @@ namespace Parsek
 
         internal bool IsAnyWarpActive() => GhostPlaybackEngine.IsAnyWarpActiveFromGlobals();
 
+        /// <summary>
+        /// The near watch's end for its ghost's spawn: waits up to 5 s for the spawned vessel to
+        /// appear, posts the one screen message naming it, and leaves the camera on the player's
+        /// vessel (<see cref="WatchEndSpawn.DecideNearFocus"/>); only when that vessel is gone does
+        /// focus go to the spawned one, and only when it is loaded (a switch to an unloaded
+        /// vessel reloads the scene).
+        /// </summary>
         IEnumerator DeferredActivateVessel(uint pid)
         {
-            // Wait up to 5 seconds for the vessel to appear and load.
-            // Distant vessels (e.g. splashdown site 37km away) take much longer
-            // than 10 frames to load — KSP must range-load them first.
             float deadline = UnityEngine.Time.time + 5f;
             while (UnityEngine.Time.time < deadline)
             {
@@ -3671,22 +3717,29 @@ namespace Parsek
                     && !GhostMapPresence.IsGhostMapVessel(vessel.persistentId));
                 if (v != null)
                 {
-                    // Only activate if within physics range. ForceSetActiveVessel on an
-                    // unloaded vessel triggers a full FLIGHT→FLIGHT scene reload (black
-                    // screen flash). Better to stay on the pad and let the player switch
-                    // manually via tracking station or map view.
-                    if (!v.loaded)
-                    {
-                        Log($"Spawned vessel pid={pid} not loaded — staying on current vessel");
-                        yield break;
-                    }
-                    v.IgnoreGForces(240);
-                    FlightGlobals.ForceSetActiveVessel(v);
-                    Log($"Activated spawned vessel pid={pid} ({v.vesselName})");
+                    AnnounceSpawnedVesselAfterNearWatch(v);
                     yield break;
                 }
             }
             Log($"WARNING: Could not find spawned vessel pid={pid} within 5 seconds");
+        }
+
+        private void AnnounceSpawnedVesselAfterNearWatch(Vessel v)
+        {
+            Vessel original = FarWatchPlayerVessel.Resolve();
+            bool originalUsable = original != null && original != v && original.state != Vessel.State.DEAD;
+            NearGhostSpawnedFocus focus = WatchEndSpawn.DecideNearFocus(originalUsable, true, v.loaded);
+            string bodyName = v.mainBody != null ? v.mainBody.bodyName : null;
+            string message = WatchEndSpawn.FormatSpawnedMessage(v.vesselName, v.situation, bodyName);
+            ParsekLog.Info(WatchEndSpawn.Tag, WatchEndSpawn.FormatSpawnedLine(v.persistentId, v.vesselName,
+                v.situation, bodyName, false, focus.ToString(), message));
+            ParsekLog.ScreenMessage(message, 5f);
+            if (focus != NearGhostSpawnedFocus.SwitchToSpawned)
+                return;
+            v.IgnoreGForces(240);
+            FlightGlobals.ForceSetActiveVessel(v);
+            Log($"Activated spawned vessel pid={v.persistentId} ({v.vesselName}): the player's vessel is gone");
+            ScheduleWatchEndWarpReset(WatchEndWarp.ReasonGhostSpawnedFallback);
         }
 
         /// <summary>

@@ -2441,7 +2441,7 @@ namespace Parsek
                 ParsekLog.Info("CameraFollow",
                     $"Watched mission member #{host.watchMode.WatchedRecordingIndex} left the loop unit " +
                     "(interval trimmed out or loop off) - exiting watch before its ghost is torn down");
-                host.watchMode.ExitWatchModePreservingLineage();
+                host.watchMode.ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonLoopUnitLeft);
             }
         }
 
@@ -3150,6 +3150,28 @@ namespace Parsek
                     ClaimedVesselHoldGhost.BuildReleasedMessage(
                         s.pid, s.vesselName, reason, s.shownSinceUT, currentUT));
             s.ghost = null;
+        }
+
+        /// <summary>
+        /// Lets go of a rescue pod's hold just before its derelict comes back
+        /// (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>): the hold entry, its hold ghost and the ghoster's
+        /// tracking of the pid, so the real vessel is never read as ghosted.
+        /// </summary>
+        internal void ReleaseRescuePodHold(uint pid, double currentUT)
+        {
+            bool invokeHold = host.reFlyInvokeHolds.Remove(pid);
+            ParsekFlight.ClaimedVesselHoldGhostState s;
+            bool ghost = claimedVesselHoldGhosts.TryGetValue(pid, out s);
+            if (ghost)
+            {
+                DestroyClaimedVesselHoldGhost(s, "rescue-pod-released", currentUT);
+                claimedVesselHoldGhosts.Remove(pid);
+            }
+            bool tracked = host.vesselGhoster != null && host.vesselGhoster.ReleaseHeldVessel(pid);
+            ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "Rescue pod hold let go before its derelict spawns: pid={0} invokeHold={1} holdGhost={2} ghosterTracked={3}",
+                pid, invokeHold, ghost, tracked));
         }
 
         /// <summary>Destroys every hold ghost (scene teardown, chain reset).</summary>

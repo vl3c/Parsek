@@ -47,6 +47,9 @@ namespace Parsek.Patches
     /// clock causes: a deadline or offer expiry, and an auto-accept contract's accept
     /// (<see cref="IsClockCausedAccept"/>); everything stock does inside it is filed under no
     /// flight.</para>
+    /// <para>A completion is intercepted for one family only: a rescue or part-recovery
+    /// contract (stock's <c>RecoverAsset</c>) whose completion the committed timeline holds
+    /// later (<see cref="ShouldAllowRecoveryCompletion"/>, owner ruling 2026-11-30).</para>
     /// </summary>
     [HarmonyPatch]
     internal static class ContractEarlyFailPatch
@@ -82,6 +85,15 @@ namespace Parsek.Patches
                     + (__instance.Title ?? __instance.ContractGuid.ToString()) + "'");
                 __state = true;
                 return true;
+            }
+            if (newState == Contracts.Contract.State.Completed)
+            {
+                if (__instance == null || __instance.ContractState != Contracts.Contract.State.Active
+                    || !(__instance is Contracts.Templates.RecoverAsset))
+                    return true;
+                if (ParsekGameModeGate.CheckInert("ContractEarlyFailPatch.Prefix")) return true; // S9 game-mode gate
+                return ShouldAllowRecoveryCompletion(__instance.ContractGuid.ToString(),
+                    __instance.Title ?? __instance.ContractGuid.ToString());
             }
             if (!IsEarlyEndState(newState)) return true;
             if (ParsekGameModeGate.CheckInert("ContractEarlyFailPatch.Prefix")) return true; // S9 game-mode gate
@@ -212,6 +224,71 @@ namespace Parsek.Patches
                     " nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) +
                     " recording=" + recording + "; the contract stays Active until then");
             }
+            return false;
+        }
+
+        /// <summary>
+        /// Owner ruling 2026-11-30 (interview answer Q3): a rescue or part-recovery contract
+        /// (stock's <c>RecoverAsset</c>) whose completion the committed timeline holds AFTER now
+        /// cannot be completed earlier: the kerbal or part it names belongs to the committed
+        /// mission that recovers it, whose fate is sealed (a rewind holds the stranded vessel
+        /// until that mission's pickup). Other contracts still complete earlier (design 3.13
+        /// rule 1). A committed completion the clock already reached is not ahead, so the live
+        /// completion goes through; a completion the live Re-Fly session itself replaces (its
+        /// recording is in the session's suppressed subtree) does not hold, so the attempt can
+        /// complete the contract again. Refused: the contract stays Active, frozen where stock
+        /// left it, and the state patch applies the committed completion at its UT.
+        /// </summary>
+        internal static bool ShouldAllowRecoveryCompletion(string keyString, string title)
+        {
+            if (string.IsNullOrEmpty(keyString)) return true;
+            if (GameStateRecorder.IsReplayingActions)
+            {
+                ParsekLog.Verbose(Tag, "bypass completion - replay in progress (guid=" + keyString + ")");
+                return true;
+            }
+            var index = CommittedFutureIndexCache.Current;
+            double nowUT = CommittedFutureIndexCache.CurrentUT();
+            CommittedFutureEntry completion = index != null
+                ? index.FirstFuture(CommittedFutureKind.ContractComplete, keyString, nowUT)
+                : null;
+            return DecideRecoveryCompletion(keyString, title, nowUT, completion,
+                SessionSuppressionState.IsSuppressed);
+        }
+
+        /// <summary>
+        /// The decision of <see cref="ShouldAllowRecoveryCompletion"/> over its reads:
+        /// <paramref name="completion"/> is the first committed completion after
+        /// <paramref name="nowUT"/> (null when none). Logs the refusal, rate-limited per
+        /// contract (stock retries the completion every frame).
+        /// </summary>
+        internal static bool DecideRecoveryCompletion(string keyString, string title, double nowUT,
+            CommittedFutureEntry completion, Func<string, bool> isSuppressedBySession)
+        {
+            string titleText = string.IsNullOrEmpty(title) ? keyString : title;
+            if (completion == null)
+            {
+                ParsekLog.Verbose(Tag,
+                    "allowing completion of recovery contract \"" + titleText + "\" guid=" + keyString +
+                    " - no committed completion ahead (nowUT=" +
+                    nowUT.ToString("F0", CultureInfo.InvariantCulture) + ")");
+                return true;
+            }
+            if (!string.IsNullOrEmpty(completion.RecordingId) && isSuppressedBySession != null
+                && isSuppressedBySession(completion.RecordingId))
+            {
+                ParsekLog.Verbose(Tag,
+                    "allowing completion of recovery contract \"" + titleText + "\" guid=" + keyString +
+                    " - its committed completion (recording=" + completion.RecordingId +
+                    ") is replaced by the live Re-Fly session");
+                return true;
+            }
+            ParsekLog.InfoRateLimited(Tag, "refuse-complete|" + keyString,
+                "refusing early completion of recovery contract \"" + titleText + "\" guid=" + keyString +
+                " - committed completion ut=" + completion.UT.ToString("F0", CultureInfo.InvariantCulture) +
+                " nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) +
+                " recording=" + (completion.RecordingId ?? "(ksc)") +
+                "; the committed mission recovers it, the contract stays Active until then");
             return false;
         }
 

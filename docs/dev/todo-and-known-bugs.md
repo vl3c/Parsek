@@ -30,6 +30,50 @@ Review fixes (branch `rewatch-step1-fix`, design 11.12-11.14), three save-safety
 
 Re-review fixes (same branch): (1) a deferred leave could wait forever when stock's `FlightDriver.Start` gave up before its first save (its three early exits load the Space Center and return before `PostInit`): the Entering timeout (60 s after the flight's load, or 300 s from Entering's start when no flight loads) now overrides the deferral and restores, and stock's own Space Center fallback in Entering while `FlightDriver.flightStarted` is false becomes the abort's cold return. (2) after a failed restore every exit was refused, so "quit the game" pointed at a dead control: the main menu (which loads no save) is now let through and the session holds there, the far watch's pause menu keeps Quit and Main Menu open, every other load stays refused with a screen message, the marker and copy stay for the next start. (3) during the rewind wait any load passed, so Esc to the main menu and a save load played on the rewound folder with this process's marker left: only the rewind's own Space Center load passes (a one-shot token around `InitiateRewind`), any other is refused and aborts the rewatch with the restore. A leave swallowed by the 5 s wait shows one screen message. Not done: spacing the 3 restore attempts over time (the 5 s wait between leaves is the spacing).
 
+## REPLAY-ORBITING-DEBRIS-NOT-RESTORED: after a rewind and fast-forward, debris the player left in orbit is gone [FILED 2026-12-01 from lane RFF-1 on V's career save 5 (`2026-12-01_1440_RFF-1-c1-one-cycle`, `rff1-ref.sfs` vs `rff1-cycle1.sfs`); OPEN, needs an owner ruling; no money, no crew; low]
+
+What the player sees: in V's game a spent stage of "Minmus I - SPO" (`Minmus I - SPO Debris`, pid 2244984839, decoupled at UT 151454) still circles Kerbin on a 55 x 363 km orbit (stock marks it SUB_ORBITAL; on rails nothing drags it down, and its periapsis is above the 24.9 km deletion line). After a career-start rewind and a Warp to time back to the same date the six real ships come back and that stage does not: the replay has no such vessel.
+
+Cause (by design today): its recording `41cc987064e84544833e37466b865fd8` ends `terminal=Orbiting`, but a debris recording never spawns at its end (`GhostPlaybackLogic.TryRejectSpawnForTreeShape`: "debris recording (visual-only)"), and the scene-exit auto-commit nulls its spawn snapshot (`ApplyVesselDecisions: ghost-only for 'Minmus I - SPO Debris'`). So a replay shows the stage as a ghost along its arc and then nothing, while the live career kept a real vessel. The player can notice it as a missing debris line in the Tracking Station, nothing else (no contract or money reads debris).
+
+Decision needed (V): should orbiting debris left by a flight come back as a real vessel after a rewind and fast-forward, or is clearing it the intended replay result? Until then lanes RFF-1/2/3/6/7/8 list it under `known` (facet `vessels`, key `Minmus I - SPO Debris/Debris`), reported, not gating.
+
+## ~~FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP~~: at high warp a watch coasting to a later recording missed it and went home instead of following the mission [FILED 2026-12-01 from the owner's Steam log (`logs/2026-12-01_1256_steam-farwatch-check-1201`, main d77efdac7, save "Parsek C1", mission "P1": far watch #42 -> #43, #43 ends in Mun orbit at 60067.55, #45 `7fbba4f2` 60949.4-60969.2 is #43's switch-continuation child and owns the end spawn); FIXED 2026-12-01, branch `far-watch-warp-skip` (1.0.4); xUnit `ContinuationCoastTests` (the step table, `TakeoverDue_*`, `HoldCompletionForCoast_*`, `WatchedCoast_ClockSkipsTheTakeoversWindow_HandsOverAtItsEnd`, `WatchedCoast_TakeoverEndAlreadyPlayedOut_StillMissed`, `TakeoverCompletion_DeliveredBeforeTheHandOver_IsTakenBack`, the engine wiring and order gates); lane FW-24 acts 3 and 4, LIVE-PROVEN 2026-12-01 by `2026-12-01_1223` PASS (act 4: `warp hide: continuation coast takeover stays built #1 "Kerbal X" warp=1000x ut=1200.7`, then `Continuation coast HandOver ... watched=False` and one Kerbal X end spawn; act 3: the watched hand-over, `follow re-keyed`, B's watched completion and, re-pinned after the merge of PR #2954, the end spawn's return to the pad debris `focus=ReturnToShip` / `reason=GhostSpawned` at 1x, re-flown `2026-12-01_1311` PASS); FW-16, FW-22, FW-23, FW-4 and FW-7 green on the merged build; the window-fully-skipped path (ghost built at the takeover's end) is xUnit-proven only, no lane frame fell outside B's window; watch mode, high]
+
+The watch coasted #43 on its end orbit (`Coasting ghost on its end orbit: #43 ... until=60949.4`) while the owner ramped to 1000x. One frame was inside #45's window (UT 60959.6), the next was at 60982.9, past its end, and the coast logged `Continuation coast ReleaseTakeoverMissed: #43 ... takeover=#45 ... ut=60982.9 until=60949.4 watched=True - fallback to the end hold`; the hold expired and the far watch handed the camera back to the pad. #45's own completion only fired after the hand-back dropped warp to 1x (`PlaybackCompleted index=45 ... ghostWasActive=False ... needsSpawn=True`), and it spawned unwatched.
+
+Cause, two parts, both read in the code: (1) the engine's warp mesh hide returns before in-range rendering and before the past-end completion for every moving ghost above 50x except the watched one (`GhostPlaybackEngine.UpdatePlaybackEntry`), so at 1000x #45's ghost was never built even in the frame the clock sat inside its window, and the watched coast's hand-over test (`HasActiveGhost`) could never pass; (2) `DecideContinuationCoastStep` released `ReleaseTakeoverMissed` the moment the clock passed the takeover's end, so a window skipped by warp or a time jump always ended on the earlier recording's end hold, never on the later recording's own past-end state.
+
+Fix (owner rulings: the whole mission is one continuous ghost playback; a watched ghost that becomes a real vessel ends the watch back on the player's ship at 1x, 2026-12-01 11:29Z, todo WATCH-END-SPAWN-RETURNS, replacing the 2026-11-28 switch to it): the engine asks the policy, per slot, whether it is the recording a continuation coast waits on with the clock at or past its start (`GhostPlaybackEngine.IsContinuationCoastTakeover`, pure `ParsekPlaybackPolicy.IsCoastTakeoverDue`). Such a slot is exempt from the warp mesh hide (`warp hide: continuation coast takeover stays built`), and past its end, with no completion fired yet, its ghost is built posed at its own end with no transient FX and its completion is held (`HoldPastEndForCoastTakeover`, `Continuation coast takeover past its end: ... completion held for the coast's hand-over`). The coast keeps holding past the takeover's end while that completion has not fired, within the existing build wait (`DecideContinuationCoastStep`'s new `takeoverCompletionFired` input; `Continuation coast passed the later recording's end: ... completed=False - its ghost is built at its end and takes the vessel over there`), then hands the vessel and the watch over (`Continuation coast hands over at the later recording's end: ...` before the usual `Continuation coast HandOver`). The next frame the later recording completes with its ghost, watched, and its own past-end state runs: its end spawn and the watch end on the player's ship (at warp the watch stays on its held ghost until warp ends, as for any watched end spawn under warp), its own coast to a third recording, or its end hold. A ghostless completion of the takeover delivered before the hand-over (one jump past both ends in the frame the coast began) is taken back (`ParsekPlaybackPolicy.ShouldHoldCompletionForCoast`, `GhostPlaybackEngine.ReopenPastEndCompletion`, `Continuation coast takeover completion held: ...`). Unchanged: a takeover whose end already played out (its completion fired) is still missed, as are a build that never finishes within the wait and a takeover that stops being a candidate; the one hand-over stays the coast's. The same rules serve an unwatched coast: the later recording is built for the hand-over at any warp, so the vessel's ghost carries on as that recording instead of vanishing at the earlier end. Not covered: a takeover delivered as complete before the coast exists in the same frame (only when its committed index is lower than the earlier recording's, which a later recording's commit does not produce).
+
+## ~~FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP~~: the ship on the pad lost PRELAUNCH the moment a far watch followed a ghost into another sphere of influence [FILED 2026-12-01 from the same log (`OnVesselSituationChange: ignoring non-active vessel 'P1' pid=4242562066 (PRELAUNCH -> LANDED)` 0.14 s after the drone's hop, `Unload requested: Kerbin` / `Load requested: Mun`; at the hand-back `prelaunch guard not armed ... sit=LANDED`, `prelaunchGuard=off`); the same flip is in every FW-7 flight on file (`2026-11-30_1311`, `_1819`: 0.26 s after `drone body Kerbin -> Mun`); FIXED 2026-12-01, branch `far-watch-warp-skip` (1.0.4); xUnit `FarWatchHandbackGroundTests` (`PrelaunchGuard_WatchStart_*`, `PrelaunchGuard_RearmsAfterAnUnpack_*`, `PrelaunchRestore_*`, `Guard_ArmedAtTheWatchStart_BeforeTheSwitch_AndKeptEveryTick`); lane FW-7, LIVE-PROVEN 2026-12-01 by `2026-12-01_1140` PASS (`prelaunch guard armed shipPid=2905720181 at=watch-start`, `kept from the watch start ... sit=PRELAUNCH`, release and placement at `sit=PRELAUNCH`, no flip line; every earlier FW-7 flight flipped); far watch, medium]
+
+Cause (decompiled `Vessel`, KSP 1.12.5): `Vessel.LateUpdate` calls `updateSituation()` for every vessel, loaded or not, and that turns PRELAUNCH into LANDED when `srfSpeed > 2.5` unless `precalc.isEasingGravity` or `vesselSpawning` is set. An unloaded vessel's surface velocity is `orbit.GetVel() - mainBody.getRFrmVelOrbit(orbit)`, and `Orbit.GetVel()` subtracts the frame velocity of `FlightGlobals.ActiveVessel.orbitDriver.referenceBody`. While the active vessel is the camera drone in the Mun's sphere of influence, the pad ship's velocity is read relative to the Mun's frame: hundreds of m/s, so it flips on the first LateUpdate after the drone's hop and stays LANDED. Stock does the same to a PRELAUNCH vessel whenever the active vessel is in another body's sphere of influence. The hand-back's guard (`vesselSpawning = true`, todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE) was armed only at the hand-back's start, long after the flip, and it arms only for a PRELAUNCH ship.
+
+Fix: the guard now covers the whole watch. At the hand-over out, before the switch to the drone, a landed, unsplashed PRELAUNCH ship gets stock's spawn flag (`FarWatchHandbackGround.ShouldArmPrelaunchGuardAtWatchStart`, `prelaunch guard armed shipPid=... at=watch-start`); every tick re-sets it if stock's `GoOffRails` cleared it during the watch (the drone came within physics range) once the ship is packed or unloaded again and still PRELAUNCH (`ShouldRearmPrelaunchGuard`, `prelaunch guard re-armed after an unpack during the far watch`); the hand-back keeps it (`prelaunch guard kept from the watch start ... sit=PRELAUNCH`) until the release, where stock's first `GoOffRails` clears it as before; every other end puts the prior value back. A backstop at the hand-back puts PRELAUNCH back on a ship that was PRELAUNCH at the start and is LANDED within 2 m of its spot (`DecidePrelaunchRestore`, `ship PRELAUNCH at the watch start, LANDED at the hand-back decision=...`); a ship that moved, flew or splashed is left alone. The end-spawn switch still leaves the ship on rails with its prior flag, so a PRELAUNCH ship far from a new active vessel in another sphere of influence then flips as it would in stock.
+
+## ~~WATCH-END-SPAWN-RETURNS~~: a watched ghost that became a real vessel switched the player to it [FILED 2026-12-01 from the owner's ruling (11:29Z, V: "i agree with fable and you; 2", replacing the 2026-11-28 17:38Z ruling of design-far-watch.md item 17); BUILT 2026-12-01, branch `watch-end-warp-1x` (1.0.4); xUnit `WatchEndSpawnTests`, `FarWatchGapTests.EndSpawn_HoldsTheExit_ThenHandsBackToTheShip_WithTheSpawnAsFallback`, `DeferredSpawnTests`; lane FW-16 re-pinned (the return to the ship, the screen message, 1x, the spawned vessel in orbit and its map icon), MINE-6 re-pinned (its end spawn no longer hands it the rover); LIVE-PROVEN 2026-12-01, flights below; watch mode, far watch, medium]
+
+What the player saw: watching a ghost to its end, the camera jumped to the vessel the ghost became (a near watch's switch, or the far watch's drone-to-spawn switch), leaving the player's own vessel.
+
+Fix: the watch now ends like every other watch end. The far watch held for the spawn (`TryHoldForEndSpawn`) ends through `FarWatchController.TryEndForGhostSpawned` (pure `WatchEndSpawn.DecideFarEnd`): a ship that is alive gets the normal hand-back with the new end reason `GhostSpawned`; a ship that is not alive gives the old switch to the spawned vessel (`EndSpawnSwitch`) when no gate refuses. A hand-back that then fails (the ship gone or never loaded, the switch failed after its retry) falls back to the spawned vessel (`TryFallBackToSpawnedVessel`, pure `ShouldFallBackToSpawned`) instead of the Aborted state. The near watch already exits with reason `ghost-spawned`; `ParsekFlight.OnWatchedGhostSpawnedFromPolicy` (was `DeferredActivateVesselFromPolicy`) announces the vessel and keeps the camera on the player's vessel (pure `DecideNearFocus`), switching only when that vessel is gone. One `ParsekLog.ScreenMessage` per event (`WatchEndSpawn.FormatSpawnedMessage`: "P1 is now a real vessel in Mun orbit") and one `[WatchEnd] watch end: the watched ghost is now a real vessel ...` Info line. Both ends land at 1x (WATCH-END-WARP-TO-1X). Docs: design-far-watch.md item 17, 1.1, 19.1 V4 and 19.2; user guide watch section; flight recorder design 15 (watch mode); GUI inventory 3.14 (90 producers). The archived `docs/dev/done/design-camera-follow-ghost.md` keeps its historical switch line.
+
+Flights 2026-12-01 (d828bb5dd, copy leases): FW-16 `2026-12-01_1158` PASS (both acts `focus=ReturnToShip`, the spawned vessel `sit=ORBITING ... drawIcons=OBJ active=False`, `reason=GhostSpawned` 1x), MINE-6 `_1211` PASS (`focus=StayOnShip`, no `Activated spawned vessel`); automation DLL sha256 prefix 6d45c35f30f9.
+
+## ~~WATCH-END-WARP-TO-1X~~: a watch that ended back on the player's ship left time warp at the watch's rate [FILED 2026-12-01 from the owner's ruling (V: "at the end of the watch, when the camera goes back to the original vessel anchor, exit time warp (go to 1x) no matter what the warp speed was during the ghost watch"; 11:25Z, "yes" to "every watch end lands at 1x", the end spawn's switch included); BUILT 2026-12-01, branch `watch-end-warp-1x` (1.0.4); xUnit `WatchEndWarpTests`, `WatchEndWarpWiringGateTests`; lanes FW-2, FW-4, FW-9, FW-12, FW-16, W1 (probe C) re-pinned and LIVE-PROVEN 2026-12-01, flights below; watch mode, warp, medium]
+
+What the player saw: a near watch at 100x that ended (a stop, the ghost's end, the 200 km snap-back) left the ship warping at 100x; a far watch's stop or return carried the far watch's rate back onto the ship (#2909, FAR-WATCH-WARP-RATE-CARRY).
+
+Fix: pure `WatchEndWarp` (`Controllers/WatchEndWarp.cs`) decides every end. A near watch exit that restores the camera to the active vessel, is not a switch or transfer between ghosts, has no camera drone up and names no keep reason schedules the 1x; a far watch's hand-back decides at its capture: GhostNearShip / WatchNearGhost carry (the near watch resumes on the ghost), a Switch To another vessel is left to that switch, every other end (stops, watch exit, ghost gone, forced and alarm returns, the alarm Jump to the ship, losses that end on the ship, and the end for a ghost's spawn, near and far, on its own reason `ghost-spawned` / `GhostSpawned` behind `WatchEndWarp.EndSpawnSwitchResetsWarp`; its fallback switch to the spawned vessel waits for any focus but the drone's) sets 1x. The write goes through the hand-back carry's one pending step and its guards (settle, retry hold, focus, TIMEWARP lock), at the step a carry whose watch did not go on becomes 1x, and `ApplyWatchEndReset` calls stock's `TimeWarp.SetRate(0, true, false)` and `setMode(HIGH)`; one Info line `[WatchWarp] watch end: time warp set to 1x reason=... fromRate=...`. Kept as before: the near -> far takeover carry, the hand-back to the near watch on the ghost, and transfers between ghosts, segments and loop copies. Design `docs/dev/design-far-watch.md` 8.4 "Watch-end warp" and 19.1 V3. Mutation: deleting the 1x write reds `TheReset_WritesRailsIndexZero_AndStocksRailsMode_BeforeItsLine`; a ReturnPoint carry reds `HandBack_EndOnTheShipIs1x_AWatchThatGoesOnCarries`.
+
+Flights 2026-12-01 (d828bb5dd, copy leases): FW-9 `2026-12-01_1218` PASS (`reason=SeamStop`), FW-4 `_1223` PASS (`reason=ReturnPoint fromRate=10 beforeRate=10 toRate=1`), W1 `_1227` PASS (probe C, `reason=ghost-gone at=near-exit fromRate=100 toRate=1`) on DLL prefix 4ec6ce747d57; FW-2 `_1203` PASS (the GhostNearShip hand-back carries), FW-12 `_1206` PASS (`SwitchRequested` and `ReturnPoint fromRate=10` both 1x), FW-16 `_1158` PASS on DLL prefix 6d45c35f30f9.
+
+## ~~TIMELINE-OPEN-SCROLLS-TO-NOW~~: opening the Timeline showed the top of the list, so the player had to scroll down to find the current-time line [FILED 2026-12-01 (owner request: "when opening the timeline window, automatically scroll down so the current time separator is visible and also 2 rows above it"); BUILT 2026-12-01, branch `claude/project-thread-wagl0w` (1.0.4); xUnit `TimelineOpenScrollTests`; LIVE-PROVEN 2026-12-01 by lane `TL-2-timeline-opens-at-now` `2026-12-01_1118` PASS (`rowsAbove=29 scrollY=683`, the offset survived the clamp and a scroll back to the top stayed); feature, UI]
+
+The rule (player terms): each time the Timeline window opens, its list scrolls once so the "now" line is in view with the two rows before it above it (at the top when there are two or fewer). After that the list is the player's: nothing scrolls it again until the window is closed and reopened. A Kerbals-window "show in Timeline" link scrolls to its own row instead.
+
+How (`UI/TimelineWindowUI.cs`): the `IsOpen` setter arms `openScrollPending` on a closed-to-open transition; the first Repaint of a non-empty list records the content-space top of every visible row drawn before the divider and sets the offset to the top of the row two above it (pure `ResolveOpenScrollY`), then disarms; the scroll view clamps it to its content on the next frame. Measured rects, not `ApproxRowHeight`, because rows with buttons are taller than 20 px. An empty list disarms it; `ScrollToRecording` disarms it. Log: `[Timeline] Open scroll: now divider after rowsAbove=N scrollY=Y contextRows=2`.
+
 ## ~~GHOST-MARKER-PART-DRAWN~~: a ghost watched near the Mun showed a second pressure sensor (PresMat barometer) just in front of the craft [FILED 2026-12-01 from the owner's Steam playtest (career "Parsek C1", build main 7fd69c236, far watch of recording #43 `6127b08a` "P1"; logs `logs/steam-presmat-dup-2026-12-01`: `Ghost vessel made physics-inert on load: vessel='Ghost: P1' pid=242917326 parts=1 collidersDisabled=1 for Vessel.Load` while the camera drone followed the ghost, then `[FlightIntegrator]: Reloaded drag cube for zeroed cube root part sensorBarometer (Ghost: P1)`); FIXED 2026-12-01, branch `ghost-map-vessel-hidden` (1.0.4); xUnit `GhostVesselLoadPatchTests.LogGhostVesselMadeInert_NamesVesselPidAndCounts`; lanes `FW-5-far-watch-mun-from-the-map` (the far watch near the Mun, as reported) and `GC-4-vessel-cycle-skips-ghost-marker` pin `renderersDisabled=[1-9]` on the loaded marker, `2026-12-01_0041` and `_0043` PASS attempt 1 (automation DLL from ac4cc7eec, every marker load `renderersDisabled=1`); visual, medium]
 
 What the player saw: watching the ghost, a lone barometer part floated just ahead of it, and stayed with it.
@@ -37,6 +81,18 @@ What the player saw: watching the ghost, a lone barometer part floated just ahea
 Cause: a ghost's map presence (its Tracking Station entry, orbit line and map icon) is a real ProtoVessel of one `sensorBarometer` part named `Ghost: <vessel>`, flying the ghost's orbit. It is meant to stay unloaded, but KSP loads any vessel that comes within load range of the active vessel. The far watch makes its camera drone the active vessel and keeps it on the ghost, so the marker loaded every far watch of an orbital ghost (also any time a real ship passed within range of one, GC-4's host). `GhostVesselLoadedInertPatch` then disabled the part's colliders and hardened its tolerances, but left its renderers on, so the barometer was drawn at the marker's orbit position, a few metres off the playback ghost.
 
 Fix: `GhostMapPresence.MakeLoadedGhostVesselPhysicsInert` also disables every renderer under the loaded marker's parts, the way `CameraDrone.MakeInert` already hid the drone, and logs `renderersDisabled=N`. The map icon and orbit line are not part renderers and are unaffected.
+
+## ~~FAR-WATCH-PENDING-END-SPAWN-NO-MAP-LINE~~: a ghost held at warp past its end while its end spawn waited drew no map orbit line and no map icon [FILED 2026-12-01 from the owner's Steam log (`logs/2026-12-01_0233_steam-spawned-mun-no-line-icon`, main 7fd69c236 with #2930 and #2946, mission "P1 #2", recording #45 `7fbba4f2` 60949.4-60969.18, terminal Orbiting at the Mun); FIXED 2026-12-01, branch `spawned-orbit-map` (1.0.4); xUnit `SpawnedVesselMapStateTests` (the park cells); LIVE-PROVEN 2026-12-01 by lane FW-16 act 2 in map view, `2026-12-01_0120` PASS (parked at effUT 1060.86, `terminal-visible lineActive=True drawIcons=ALL` from 1061.3 to the spawn); FW-22 `_0104`, FW-23 `_0113`, FW-24 `_0123` PASS on the same build (de1ae0253, automation DLL sha256 prefixes 23b17c5eef3b and 98292f169405, one per worktree); map presence, medium]
+
+V: "when the vessel spawned as real, first its trajectory was not rendered during warp". #45 ended at UT 60969.18 at high warp; the policy deferred its spawn to the warp end and held the ghost on its end orbit (`Ghost held during warp-deferred spawn`, `Held ghost placed on its end orbit`, #2946), and the far watch's drone coasted with it, but the map vessel `Ghost: P1` (pid 1522581892) kept its recorded segment bounds [60949.4, 60969.2]: from 60969.2 to the spawn at 61363.4 every frame read `Icon drive ... reason=past-window ... suppressed=True` and the line `past-body-frame-end lineActive=False`, so the map showed nothing for 394 s of game time. The no-segment arm's terminal-real-spawn retention (`Map presence retained because terminal real spawn is pending/deferred`) kept the map vessel but never dropped its bounds; on FW-16's host the terminal fallback returned first and skipped the retention altogether (`2026-11-30_2209`: `past-body-frame-end` from 1060.9 to the spawn at 1154.8). Not a regression from today's PRs: the retention is older, #2930 parked only the continuation gap, and #2946 only moved the held ghost's mesh.
+
+Fix: the no-segment arm parks a map vessel kept for a pending terminal real spawn on its end orbit once the clock is past the recording's end (pure `ParsekPlaybackPolicy.DecidePendingEndSpawnMapPark`, before the terminal fallback; the same `ParkRetainedGhostOnTerminalOrbit` as the continuation gap, the end spawn's own seed through `TryResolveContinuationEndOrbit`; `Map vessel parked on its terminal orbit while its end spawn waits`), so the line patch's terminal branch draws the end ellipse with the full icon set until the spawn destroys the map vessel. A loop replay never parks.
+
+## ~~SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH~~: the vessel a watched ghost spawned as had no map icon until the player left and re-entered the map [FILED 2026-12-01 from the same log (owner, 00:33Z: "i had to exit and re-enter map view to see the vessel icon rendered in orbit after spawn"); FIXED 2026-12-01, branch `spawned-orbit-map` (1.0.4); xUnit `SpawnedVesselMapStateTests` (the switch cells); LIVE-PROVEN 2026-12-01 by lane `MV-1-map-view-switch-keeps-icon` `2026-12-01_0118` PASS (level-0 career, an EVA and a board in map view, both `action=Restore reason=nodes-hidden-by-switch drawNodes=False->True`) and FW-16 act 2 `_0120` PASS (sandbox, the spawned vessel's `action=None reason=patched-conics drawNodes=True->True`); map view, medium]
+
+The end spawn switched from the far-watch drone to the spawned vessel pid 3691088057 in map view (`ForceSetActiveVessel target=spawned loaded=True packed=True result=True`). Decompiled cause (KSP 1.12.5): `Vessel.MakeActive` runs `AttachPatchedConicsSolver`, which below the Tracking Station level that unlocks patched conics (his career: `SpaceCenter/TrackingStation lvl = 0`, `GameVariables.GetOrbitDisplayMode` = AllOrbits) sets the orbit renderer's `drawNodes` false; `OrbitRendererBase.CanDrawAnyIcons` reads it and hides the icon and its Ap / Pe, and only `MapView.enterMapView` sets it true again (no other writer in the assembly). So every switch made in map view on such a career hid the new active vessel's icon until a map toggle; the far watch's end spawn and hand-back and the watch end's deferred switch make that switch in map view for the player. Older than today's PRs (the end-spawn switch is FW-16's, 2026-11-28); a sandbox takes stock's patched-conic branch and never shows it.
+
+Fix: `ParsekFlight.OnVesselSwitchComplete` (stock's `onVesselChange`, fired right after `MakeActive`) calls `MapViewSwitchRenderState.ApplyAfterVesselChange` for any non-ghost, non-drone vessel: in map view, without patched conics attached, the new active vessel gets the state stock's map entry gives it (`drawNodes` true, a renderer left OFF back on `REDRAW_AND_RECALCULATE`; pure `Decide`), and every switch in map view logs `Map view switch: active vessel map state pid=... action=... drawNodes=...->...`.
 
 ## ~~FLY-GATE-CLAIMED-VESSEL~~: a ship a later committed mission uses could be flown from the Tracking Station or the Space Center before its moment [FILED 2026-11-30 (owner ruling 19:30Z: "Can you fly a sealed ship from the Tracking Station before its moment? -> No, grey out Fly"; context ruling 19:21Z: a mission vessel's fate is sealed on the timeline); BUILT 2026-11-30, branch `claude/85awjp-fly-gate` (1.0.4); xUnit `ClaimedVesselFlyGateTests`; feature, UI]
 
@@ -2699,7 +2755,7 @@ Flown 2026-11-23 (runner runs `b4-first` / `b4-refly1` / `b4-refly2`): IR-6T `_2
 `_2125` (5 / 0) green on the first flight, both batches pinned whole. CPR-1 `_2138` red on the count alone (4 rows,
 each hop split at its landing; pinned 4), `_2218` PASS. SSC-1 see SEAL-SPLIT-CHAIN-LANE-OWED.
 
-## REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER: after a rewind past a committed rescue, the rescued kerbal never becomes crew when the clock reaches the rescue [FILED 2026-11-23 by code reading (test-gap list batch 4, branch `b4-career`); no red test, no flight; medium (a kerbal the committed timeline rescued stays Unowned, stranded or unlisted, for good)]
+## ~~REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER~~: after a rewind past a committed rescue, the rescued kerbal never becomes crew when the clock reaches the rescue [FILED 2026-11-23 by code reading (test-gap list batch 4, branch `b4-career`); FIXED 2026-11-30, branch `claude/85awjp-rescue-roster` (1.0.4), reworked the same day to the owner ruling below; xUnit `RescuedKerbalRosterTests`; in-game `RescuedKerbalFlipBooksAKerbalRescueRow` (H48) extended, not yet flown; the stranded pod itself is the follow-up on `claude/85awjp-rescue-pod-claim`; medium (a kerbal the committed timeline rescued stays Unowned, stranded or unlisted, for good)]
 
 What the design says: "Rescued kerbals exist from the recovery UT of the recording that rescued
 them" (parsek-game-actions-and-resources-recorder-design.md, the kerbals section).
@@ -2719,11 +2775,207 @@ Second gap seen on the way, also unproven: KerbalRescued is never forwarded to t
 recorder claims the event (filed untagged, e.g. a recovery from the Tracking Station) reaches no
 ledger row at all.
 
-Fix (not narrow, owner questions first): promote a reached KerbalRescue row's kerbal to Crew the
-way reached hires are promoted, and decide what happens to the stranded copy (the Unowned kerbal
-aboard the regenerated stranded vessel, todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS): remove
-him from that vessel, or keep the vessel and treat it as the committed flight's ghost target. A
-lane would be the full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5.
+Correction to the above (decompiled `RecoverAsset.OnParameterStateChange`): stock flips the type
+when AcquireCrew completes, i.e. when the kerbal is taken aboard the player's vessel, mid-flight,
+and again (a no-op) when RecoverKerbal completes at recovery; so the KerbalRescue row is dated at
+the boarding, usually tagged to the live rescue recording.
+
+Owner ruling (Vlad, 2026-11-30): "if I interact with a mission vessel or kerbal, then mission gets
+committed, then I rewind - the mission vessel and kerbal are ghosts, because they're fate is sealed
+on the timeline". For the rescued kerbal (interview answers Q5 and B4): after a rewind he is unusable
+until the committed rescue flight ENDS (held, no stand-in, not a free hire), then he is crew where
+that flight left him (aboard its end-spawned vessel, or Available at the Astronaut Complex when it
+was recovered); a rescued kerbal missing from the roster (the offer is later than the loaded save)
+is created as crew at that moment.
+
+Fix:
+- Promotion at the rescue flight's end, not at the boarding row. `LedgerOrchestrator.ApplyReachedCommittedRescues`
+  runs in every applied patch pass, after the reached hires and before the reached dismissals, on the
+  dismissal pass's clock and skips (rewind UT adjustment pending, clock not ready, held floor).
+  `ResolveCommittedRescuesToMake`: per kerbal name, the latest committed roster row at or before now (the
+  rows the dismissal pass reads; a later dismissal, hire or stand-in of the name hides it, since stock can
+  give an expired applicant's name to a new Unowned contract kerbal) names him once
+  `ResolveRescueFlightEndUT` is reached: the latest end among the rescue row's recording and every
+  committed KerbalAssignment row naming him in that recording's tree (an ownerless rescue ends at its row).
+- `KerbalsModule.PromoteReachedCommittedRescues`, under the crew suppression: Unowned -> Crew; Assigned and
+  aboard no saved or live vessel -> also Available (what stock's `KerbalRoster.ValidateAssignments` does
+  at every load); missing from the roster -> created as Crew with the recorded trait, Available (Q5);
+  already not Unowned, or Dead / Missing in the loaded world -> left alone (rate-limited lines).
+  Idempotent by state.
+- No stand-in, by time (review follow-up): while the walk clock is before the rescue flight's end
+  (`KerbalsModule.IsStrandedByRescueFlight`: that end is the latest EndUT of the rescue row's recording
+  and his rows' recordings in the rescue tree), `KerbalsModule.PostWalk` gives his hold no slot and no
+  stand-in, as for a tourist, even when a later mission's rows are part of the same hold; from that end
+  on, ordinary rules. A walk with no readable clock falls back to the tree rule (`IsRescueFlightHold`:
+  every row from the rescue tree). Known gap: a cutoff walk whose cutoff lies between the rescue
+  flight's start and the boarding does not see the rescue row yet, so it treats him as ordinary crew;
+  the next full walk drops the stand-in. The rescue flight's end is kept on the reservation
+  (`RescueFlightEndUT`) and `ComputeNextReleaseUT` counts it while the clock is before it, as it does a
+  death's respawn instant, so the stand-in flip of a hold a later mission extends recalculates when the
+  clock crosses that end, not at the next walk.
+- Ownerless rescue: `GameStateRecorder.RecordKerbalRescued` forwards a KerbalRescued with no live
+  recorder and no tag straight to the ledger through `OnKscSpending`, the CrewHired / CrewDismissed
+  pattern.
+- The usual rescue is NOT ownerless. RSQ-5's first flight (2026-11-30_2335) showed stock completes
+  the rescue at the map Switch-To onto the stranded pod (`stock: Contract '...' complete` right after
+  the switch, 16 s before the boarding): the switch starts a standalone switch segment of the pod in
+  the live tree, its recorder is live, so the KerbalRescued event is tagged to that segment
+  (`recordingId='<segment>' directToLedger=False`). A fallback stays for a flip with no live tag
+  (the decompile also shows `onCrewBoardVessel` inside `KerbalEVA.proceedAndBoard`): `OnKerbalTypeChange`
+  files the event under the recording of the loaded vessel that carries him when it is a background
+  member of the active tree (`ResolveRescueCarrierRecordingIdLive` -> `ParsekFlight.GetBackgroundRecordingIdForTagging`,
+  pure `SelectRescueCarrierTag`; a live tag always wins), logged `... directToLedger=False
+  owner=boarded-background-member`; with neither, the rescue goes to the ledger as an ownerless row.
+  A plain discard of that recording (the merge dialog's Discard, a scoped or no-op switch-segment
+  discard) reloads no quicksave and leaves him crew aboard, so `KerbalRescued` is one of the
+  irreversible live events `PreserveIrreversibleLiveGameplayOnDiscard` re-homes as an untagged row.
+
+Lines: `Committed rescue of '<name>' ... waits for the flight that rescued him to end at ut=`,
+`Committed rescue applied: '<name>' Unowned -> Crew as the clock reached the end of the flight that
+rescued him (...)`, `... created as Crew (trait=...)`, `PromoteReachedCommittedRescues: rows= promoted=
+freed= created= notUnowned= notAlive= failed=`, `Rescued kerbal hold: '<name>' ... no slot or stand-in`,
+PostWalk summary `rescueHolds=N`, `Game state: KerbalRescued '<name>' ... directToLedger=<bool>`.
+
+Known gap, left open (review nit 2026-11-30): the walk's rescue rule keys on the kerbal's NAME
+(`rescueRecordingByKerbal`), so a different kerbal who later carries the rescued kerbal's name (stock can
+give an expired applicant's name to a new contract kerbal) would read as the rescued one in the
+no-stand-in rule; the promotion pass already hides the rescue behind a later roster row of the name.
+
+No duplicate kerbal: the promotion changes the type of the one roster entry and the creation runs only
+when no entry of the name exists; the end spawn drops a kerbal another live vessel holds
+(`VesselSpawner.RemoveDuplicateCrewFromSnapshotCore`).
+
+The stranded pod (left to the follow-up branch `claude/85awjp-rescue-pod-claim`). From the code:
+taking a kerbal out of a pre-existing vessel is not a claim on it today. Only Dock / Board branch
+points name a target vessel (`ReFlyInvokeHold.CollectChangeClaims`, `GhostChainWalker`), and the
+plain rewind's hold (`ApplyRewindVesselHolds` -> `ReFlyInvokeHold.Classify`) holds the pod only when a
+committed recording of the pod's own launch flies it after the rewind UT. In the usual rescue
+(switch to the pod, EVA the kerbal) nothing records the pod: the switch arms only the outsider
+post-switch watch, which starts a pod recording only if the player changes the pod itself (engines,
+attitude, orbit, part state) before the EVA, and `OnCrewOnEva` branches only from the recording vessel
+or a background tree member. So after a rewind past an accept that predates the load, the pod stays
+live with him aboard (Assigned, Unowned) and is not ghosted; at the rescue flight's end he becomes
+Crew aboard it, and the end spawn leaves his seat on the rescue vessel empty. Only when a pod recording
+exists does the hold remove the pod, and `RescueOrphanedCrew` then frees him (Unowned, Available).
+When the accept is after the load the rebuild never regenerates the pod (`CommittedResolution`).
+
+A lane would be the full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5, or a rewind
+lane over the RSQ fixtures. The pod half is REWOUND-RESCUE-POD-STAYS-LIVE (below).
+
+## ~~REWOUND-RESCUE-POD-STAYS-LIVE~~: after a rewind past a committed rescue, the stranded pod stays a live vessel with the kerbal aboard, and the rescue contract can be completed again early [FILED 2026-11-30 by code reading (owner ruling 2026-11-30, second opinion B1 / B2); FIXED 2026-11-30, branch `claude/85awjp-rescue-pod-claim` (1.0.4), stacked on `claude/85awjp-rescue-roster`; xUnit `RescuePodClaimTests`, `RescuePodSwitchSegmentTests`; RSQ-5 flown red (`2026-11-30_2335`, the switch-segment shape below), fixed, LIVE-PROVEN 2026-12-01 (`2026-12-01_0039` PASS); medium (a second rescue of a kerbal the timeline already rescued: double reward, then a duplicate kerbal fight at the end spawn)]
+
+Owner ruling (Vlad, 2026-11-30): "if I interact with a mission vessel or kerbal, then mission gets
+committed, then I rewind - the mission vessel and kerbal are ghosts, because they're fate is sealed on
+the timeline". Q3: rescue and part-recovery contracts with a committed completion cannot be completed
+earlier after a rewind; other contracts still can. Q4: the stranded pod after the ghost rescue becomes
+a real empty derelict at its recording's tip.
+
+What was wrong (code reading, REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER above): a crew pickup is not a
+claim on the vessel the kerbal leaves. Only Dock / Board branch points name a target, the switched-to pod
+is root lineage to the chain walker and crew events are non-structural, so the plain rewind's hold pass
+kept the pod live with the kerbal aboard (B2: it removes the pod only when a committed recording of the
+pod's own launch flies it, which the usual switch-and-EVA rescue does not record). The player could fly
+the rescue again and stock would complete the contract a second time.
+
+Fix:
+- Pickup claim: `ReFlyInvokeHold.CollectRescuePickupClaims` turns every committed `KerbalRescue` row
+  after the rewind UT, tagged to a recording the rewind world replays (not superseded), into a change
+  claim on each surviving vessel carrying that kerbal (positive identity: the survivor's own launch
+  guid). `ParsekScenario.ApplyRewindVesselHolds` (plain rewind and Discard Re-fly) adds those claims;
+  `Classify` holds the pod with evidence `rescue` and first claim UT = the boarding row. Its crew is
+  freed by the existing `RescueOrphanedCrew`; the hold ghost draws until the pickup.
+- Release: `ParsekScenario.ReleaseDueRescuePods` (each Update, skipped while a rewind UT adjustment is
+  pending or the flight scene is not ready) releases a due `rescue` hold (`RewindVesselHold.IsRescuePodDue`: clock
+  at the pickup, snapshot kept, no committed recording flies the pod): the flight drops the hold ghost
+  and the ghoster entry (`ParsekFlight.ReleaseRescuePodHold`), the snapshot respawns with identity kept
+  and the rescued kerbals left out (`VesselSpawner.RespawnVessel(preserveIdentity: true)`), and the hold
+  is removed either way (`RewindVesselHold.Remove`).
+- Early completion (Q3): `ContractEarlyFailPatch` also refuses `SetState(Completed)` of an Active
+  `RecoverAsset` contract while the committed-future index holds a later completion of it
+  (`DecideRecoveryCompletion`; a completion whose recording a live Re-Fly replaces does not block).
+  Other contract types still complete early.
+- Persistence: the hold is an ordinary `REWIND_VESSEL_HOLDS` entry with a new `evidence = rescue` value
+  (additive, no format bump). A cold load takes the save's holds as before. Review follow-up: because
+  the release happens in place, an in-session load (stock revert, scene change, the in-session reload
+  kinds) no longer keeps memory's rescue holds: the loaded node's rescue holds replace them
+  (`RewindVesselHold.MergeRescueHoldsFromSave`, LoadReconcilePolicy RewindVesselHolds reason text), so a
+  Revert to Launch made before the release gets the hold back for a launch save that lacks the pod,
+  and a save written after the release brings none. Every other hold stays memory's.
+- Never twice (review follow-up): the release pass (`RewindVesselHold.RunRescuePodReleasePass`) skips
+  the spawn when the loaded world already holds the pod (`IsHeldVesselInWorld`: an equal launch guid,
+  or an equal pid when the guids do not conclusively differ, so a relaunch of the same craft does not
+  count) and only drops the hold; the derelict leaves out only the kerbals a committed rescue picked up
+  at or before the release (`CollectRescuedByUT`), so a second pickup's kerbal stays aboard.
+- Carried across clearing loads (review follow-up): a plain rewind, a Re-Fly start and a Discard Re-fly
+  clear the holds and (two of them) recompute over the landed world, which lacks the pod when it was
+  written while an earlier rewind held it (a later launch's rewind save, a rewind point staged after the
+  rewind). `LoadRewindVesselHolds` now carries memory's and the loaded node's rescue holds whose pickup
+  is after the landed clock and whose pod the landed world lacks (`RewindVesselHold.CarryRescueHolds`;
+  the plain rewind filters by its rewind UT instead, `ResolveRescueCarryLandingUT`), and
+  `ApplyRewindVesselHolds` merges them after its recompute (`MergeCarriedRescueHolds`, one hold per pid,
+  the recompute's first). LoadReconcilePolicy keeps the three cells Clear and names the carry.
+
+Lines: `rescueClaims= rescueRowsSkipped=` on the hold summary, `Rescue pod released as its empty derelict:
+'<name>' pid= spawnedPid= pickupUT= nowUT= crewLeftOut= recording=`, `Rescue pod release failed`,
+`Rescue pod release skipped: '<name>' pid= guid= is already in the loaded world`, `Rescue pod release
+pass: due= released= alreadyInWorld= failed= nowUT=`, `rescueHoldsFromMemory= rescueHoldsFromSave=` on the
+in-session load line, `rescueHoldsCarried=` on the hold summary, `Load (<kind>): rewind vessel holds cleared;
+rescue pickup holds carried= (memory=, owed after landingUT=)`, `Rewind vessel hold dropped: pid= remaining=
+reason=`, `refusing early completion of recovery contract`.
+
+Not covered (open gaps): a pod with two kerbals picked up by two different later missions is
+released at the first pickup with the second kerbal still aboard (live until his own pickup). The
+Re-Fly invoke hold (`HoldResurrectedVesselsWithCommittedFuture`) does not
+read the pickup claim, so a Re-Fly started before a later mission's rescue leaves that pod live; a flight
+load outside a rewind and the GC-2 Recover / Delete gate still use the chain walker, which does not count
+a crew pickup (second opinion B1, the one-predicate recommendation). A part-recovery contract's part
+vessel is held only when its committed recording flies it (no pickup row exists for a part). Lane: the
+full rescue rendezvous of TEST-GAPS-BATCH4-CAREER item 5 followed by a Rewind-to-Launch.
+
+Flown (RSQ-5 `2026-11-30_2335`, DLL from ae46122eb, PARSEK-FAIL(expectations)): stock completes the
+usual rescue at the map Switch-To onto the pod, not at the boarding (`stock: Contract 'Save Rayvan
+Kerman' complete` right after the switch, 16 s before `evaboard complete`). That switch makes the pod a
+standalone switch segment of the live tree (`[SwitchSegment] created ... parentRecId=<standalone>
+segmentRecId=14454bd7-... focusedName='Rayvan's Shipwreck' reason=MapSwitchTo`), the KerbalRescued
+event is tagged to it, the EVA splits it, and the pod's tip (`095fad6c`, ends Orbiting) carries the
+commit's adoption stamp: the pod's own pid. The plain rewind then stripped the pod from its save as a
+vessel its tree's replay re-produces (`Rewind strip scope: strip spawned pid=2740906688 of 'Rayvan's
+Shipwreck' (id=095fad6c...) via holder-replays`), so the hold pass never saw it (`held=0
+matchedWithoutFuture=3 rescueClaims=0`), no hold ghost drew between the rewind and the switch, and
+Rayvan, held by nothing, was promoted `aboard no vessel`. 39 committed recordings, not 35-37: the
+host's 34 plus the Flea, the pod segment, the pod tip, Rayvan's EVA and the Flea after the board.
+
+Fix (prefer the pod's own recording over a special case): the pod existed before the tree, like a
+vessel the tree adopted by inventory transfer or a board, so the strip leaves it in the rewind save
+(`ForeignInventoryTransfer.IsForeignSwitchSegment`: a `SwitchSegmentSessionId`, no parent branch point,
+no earlier recording of that pid in the tree; a third member kind of
+`CollectForeignAdoptedVesselMemberRecordingIds`, logged `foreignSwitchSegments=N`, and the strip's
+`leave spawned pid=... a foreign vessel its tree adopted by inventory transfer, a board / dock or a
+switch (member=<segment>)`). The hold then holds it with evidence `flies` from the segment's start; the
+tip's spawn claim is already free, because the playback reset clears a foreign-adopted holder's stamp
+before the hold runs (`Chain tip spawn claim kept: ... spawnedPid=0 ... (rewind-hold)`,
+`spawnClaimsReleased=0`, as the 2026-12-01_0024 flight shows), so the segment's
+ghost plays the pod and the tip's end spawn brings it back as the empty derelict where its recording
+ends (owner ruling Q4), in the flight scene for an orbital tip. A rescue claim never takes over a
+survivor a committed recording flies after the rewind (`ReFlyInvokeHold.Classify`), so the rescue
+release, which spawns the hold's own copy, cannot add a second pod; it stays for a pod no recording
+flies. Rayvan's promotion at the Space Center with the Flea's orbital end spawn deferred to flight is
+right as logged (`aboard no vessel: Assigned -> Available`): no vessel of the loaded world carries him
+at that moment, as for any kerbal of a deferred end spawn; the Flea's spawn seats him from its snapshot.
+
+## REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD: a rescue pod released after a rewind is lost for good by a later rewind to a launch made while it was held [FILED 2026-11-30 by code reading (coordinator, review of PR #2940); OPEN; low (two rewinds and a launch in between, and only for a pod no committed recording flies)]
+
+Shape: a plain rewind holds a rescue pod (evidence `rescue`, the pod is out of the world); the player
+launches L while it is held, so L's launch save lacks the pod; the clock passes the pickup and the
+release spawns the pod as its derelict and drops the hold; the player rewinds to L. The carry across a
+plain rewind (`RewindVesselHold.CarryRescueHolds`) reads memory's holds and the loaded node's, and on a
+plain rewind the node OnLoad reads is the session's live node (`RewindLauncher.WriteRewindGameAsPersistent`):
+both lost the hold at the release, and L's world never had the pod, so the recompute finds nothing to
+hold and nothing brings the pod back. A pod a committed recording flies (the usual switch-segment
+rescue, REWOUND-RESCUE-POD-STAYS-LIVE above) is not affected: its recording's ghost and end spawn bring
+it back after any rewind. Fix direction: keep a released rescue hold as a tombstone the carry can read
+(released UT, snapshot) until no save written while it was held can be loaded, or read the pod's copy
+from the rewind save that first held it. Rewind design section 10.13 names the gap.
 
 ## TEST-GAPS-BATCH3-FLIGHTS-2026-11-21: the batch 3 re-flights, every owed lane green, 14 report-only save blocks armed [FILED 2026-11-21, branch `test-gaps-batch3`; one seam fix (C#, automation-only `PartAction`); OPEN: nothing; the operator / nightly promotion calls of the new lanes are the ordinary ones]
 

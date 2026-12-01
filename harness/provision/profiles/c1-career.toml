@@ -23,7 +23,8 @@ instanceDir = "automation/c1-career"        # created by CLONE
 # four Waterfall folders are all in V's install). test_provlib.C1CareerProfileTests
 # asserts it key for key. Checked 2026-11-30: every part name in V's save copy
 # (saves, Ships, Parsek sidecar crafts; 36 names) resolves in modded-compat's
-# ModuleManager cache.
+# ModuleManager cache; re-checked 2026-12-01 on the save-5 copy (40 names) against
+# c1-career's own cache.
 #
 # Known remaining differences (V's mods neither in the dev install nor pinned,
 # visual or audio or KSC-side, none of which adds a part his saves use):

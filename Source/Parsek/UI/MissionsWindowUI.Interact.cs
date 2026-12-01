@@ -210,7 +210,7 @@ namespace Parsek
         {
             if (isWatchingThisMission)
             {
-                flight.ExitWatchMode();
+                flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                 ParsekLog.Info("Mission", $"Watch exited for mission '{mission.Name}'");
             }
             else if (watchTarget >= 0)

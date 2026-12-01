@@ -75,10 +75,17 @@ namespace Parsek
         /// <summary>A switch to another vessel was asked for: hand back, then switch (8.5).</summary>
         SwitchRequested,
         /// <summary>
-        /// The watched ghost ended as a real vessel beside the drone: focus goes straight from the
-        /// drone to it, no hand-back to the ship (item 17, owner ruling 2026-11-28 17:38Z).
+        /// The watched ghost ended as a real vessel and the player's ship cannot take focus back
+        /// (lost, or the hand-back switch failed): focus goes from the drone to the spawned vessel
+        /// (item 17's fallback, owner ruling 2026-12-01 11:29Z).
         /// </summary>
         EndSpawnSwitch,
+        /// <summary>
+        /// The watched ghost ended as a real vessel: the watch ends like every other end, with the
+        /// normal hand-back to the player's ship and one screen message naming the new vessel
+        /// (item 17, owner ruling 2026-12-01 11:29Z, replacing the 2026-11-28 switch to it).
+        /// </summary>
+        GhostSpawned,
     }
 
     /// <summary>How the in-game test runner's between-run reset ends a far watch at once.</summary>

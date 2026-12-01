@@ -221,7 +221,7 @@ namespace Parsek.Patches
                     return;
 
                 case GhostMapWatchAction.Stop:
-                    flight.ExitWatchMode();
+                    flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                     ParsekLog.Info("GhostMap",
                         $"Ghost '{vesselName}' watch stopped via {source} (recIndex={recIndex})");
                     return;

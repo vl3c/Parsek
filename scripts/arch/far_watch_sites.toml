@@ -118,6 +118,7 @@ members = [
 "Parsek.Patches.VesselCycleReFlySwitchPatch::RunCycle(bool,Parsek.Patches.VesselCycleReFlySwitchPatch/CycleReport)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "B Patches/VesselCycleReFlySwitchPatch.cs:245" }
 "Parsek.RewindInvoker::ForceStageManagerRebuildAfterReFlyLoad(Parsek.PostLoadStripResult,string)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Rewind/RewindInvoker.StripActivate.cs:531" }
 "Parsek.TestCommands.EvaConstructionInputInjection::PoseAndCheck(EVAConstructionModeEditor,Parsek.TestCommands.EvaConstructionAttachPose)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.EvaConstruction.cs:370" }
+"Parsek.TestCommands.ParsekTestCommandAddon::PlaceBesideImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.PlaceBeside.cs:29" }
 "Parsek.TestCommands.PartParityBurstDriver::KillVesselsWithParts(System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["TEST-SEAM"], audit = "TestCommands/PartParityBurstDriver.cs:1192 (main, after the audits): skips the active vessel when killing burst case vessels; reached only from the PartParitySweep seam verb, which the seam refuses while far-watching (H7)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ActiveVesselPidOrZero()" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.SimulateSwitchClick.cs:426" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ArmActiveVesselWatch(string,string)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.ActiveVesselLoss.cs:24" }
@@ -178,6 +179,7 @@ members = [
 "Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
 "Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:761" }
 "Parsek.FarWatchController::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "far-watch-gaps 2026-11-28, item 17: the end spawn's target by pid, never a ghost map ProtoVessel (as DeferredActivateVessel); a spawned recording's pid is never the drone's" }
+"Parsek.GameStateRecorder::ResolveRescueCarrierRecordingIdLive(ProtoCrewMember)" = { count = 1, codes = ["DRONE-NA"], audit = "C GameActions/GameStateRecorder.Handlers.cs:1232" }
 "Parsek.GhostMapPresence::DescribeVessel(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.TargetingAndSelection.cs:479" }
 "Parsek.GhostMapPresence::RemoveAllGhostVesselsBeforeFarSwitch(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "main after ba7cd9eb: the far Switch-To pre-stock ghost strip; a target is never the drone, and focus moves only between loaded vessels while it exists (7.3)" }
 "Parsek.GhostPlaybackLogic::AnyLiveRealVesselSharesRecordedCraft(Parsek.Recording)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.SpawnDecision.cs:819, 862" }
@@ -235,6 +237,7 @@ members = [
 "Parsek.TestCommands.ParsekTestCommandAddon::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.TrackingStationRecover.cs:397" }
 "Parsek.TestCommands.ParsekTestCommandAddon::KscMarkerRecoverImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.KscMarkerRecover.cs:74" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PickUpFlagImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.PickUpFlag.cs:55" }
+"Parsek.TestCommands.ParsekTestCommandAddon::PlaceBesideImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.PlaceBeside.cs:44" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ReadNearestOtherLoadedVesselMetres(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.Eva.cs:393" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ReadRenameIdentity(Vessel,int32&,Parsek.VesselNameDecision&)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.RenameVessel.cs:190" }
 "Parsek.TestCommands.ParsekTestCommandAddon::TrackingStationRecoverImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.TrackingStationRecover.cs:61" }

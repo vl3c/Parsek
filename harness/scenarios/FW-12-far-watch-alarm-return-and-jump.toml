@@ -90,6 +90,9 @@ steps = [
   { cmd = "FarWatch", args = { op = "alarm", dt = "400" },                   expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "22400" },                               expect = "OK", budget = 540 },
+  # Todo WATCH-END-WARP-TO-1X: 1x on the landed pod (before the alarm's own UT, about 22420)
+  # so it settles and the return's watch-end 1x runs before the quit.
+  { cmd = "WarpToUT", args = { ut = "22410", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -112,6 +115,9 @@ required = [
   "\\[FarWatch\\] switch requested during far watch target=2708531065 toShip=True ",
   "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SwitchRequested ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SwitchRequested ",
+  # Todo WATCH-END-WARP-TO-1X (owner ruling 2026-12-01): the Jump to the ship ends the watch with
+  # the camera on the ship (toShip=True: no switch elsewhere follows), so time warp goes to 1x.
+  "\\[WatchWarp\\] watch end: time warp set to 1x reason=SwitchRequested at=hand-back [^\\r\\n]* toRate=1 toMode=rails ",
   # 2. The alarm lead.
   "farwatch alarm added ut=[0-9.]+ dt=400\\.0 vessel=2708531065 alarmId=[0-9]+",
   "\\[FarWatchSafety\\] verdict=AllowedWithReturn reason=None .* returnCause=Alarm ",
@@ -119,6 +125,8 @@ required = [
   "\\[FarWatch\\] return point reached ut=[0-9.]+ returnUT=[0-9.]+ cause=Alarm",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle reason=ReturnPoint ",
   "\\[FarWatch\\] forced-return screen message: Back to .+: an alarm for it is coming up",
+  # Todo WATCH-END-WARP-TO-1X: the alarm return ends the watch on the ship: 1x.
+  "\\[WatchWarp\\] watch end: time warp set to 1x reason=ReturnPoint at=hand-back [^\\r\\n]* toRate=1 toMode=rails ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "farwatch status state=Idle ",
 ]
@@ -133,6 +141,9 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
   "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
   "a camera drone is left in the flight",
+  # Todo WATCH-END-WARP-TO-1X: no carry-back on either end, and the 1x write never throws.
+  "far watch warp carry: [^\\r\\n]* at=hand-back ",
+  "watch end: time warp SetRate\\(0\\) threw",
   "maxGhostDevM=[0-9]{5,}",
   "ghostDevM=[0-9]{5,}",
   "timejump refused reason=backward-jump",

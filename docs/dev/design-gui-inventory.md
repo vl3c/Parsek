@@ -816,6 +816,9 @@ Row colour is one of the cached styles: grey when `!IsEffective`, dim when futur
 palette's `Green` / `Red` / `Cyan`; dim is `ParsekUI.DimTextColor`). The "now" divider is a grey `-- <date> (now)`
 label (drawn with box-drawing characters) followed by a rule; its hover is
 `NowDividerTooltip` (`Rows below happen on their date and hold stock controls until then.`).
+Opening the window scrolls the list once so the divider shows with two rows above it
+(`ResolveOpenScrollY`, measured from the drawn rows on the first Repaint after the open; the
+Kerbals cross-link's own target wins over it, and later scrolling is the player's).
 Empty state: `No timeline entries.`
 
 Row hover (`TimelineRowHoverTracker`): the description label carries a tooltip that the
@@ -1523,7 +1526,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (88 producers)
+### 3.14 Screen messages (90 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1534,7 +1537,10 @@ Gloops toasts (`Gloops Recording STARTED`, `... auto-saved (vessel switched)`, `
 short - discarded`, `... discarded`, `Gloops Preview STARTED`, and `DeleteGhostOnlyRecording`'s
 `Ghost recording ... deleted`) with the Gloops recorder (2026-10-05), which also retires the
 table's Gloops class. One has joined (88, 2026-10-24): the Real Spawn Control Warp outcome
-(P4).
+(P4). Two have joined (90, 2026-12-01, owner ruling 11:29Z): the watched ghost's end-spawn
+notice `<vessel> is now a real vessel in <body> orbit` (and its other situations), one site per
+watch kind (`ParsekFlight.AnnounceSpawnedVesselAfterNearWatch`, `FarWatchController.TryEndForGhostSpawned`);
+one event posts one message.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1544,7 +1550,7 @@ table's Gloops class. One has joined (88, 2026-10-24): the Real Spawn Control Wa
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
-| Watch mode | 3 (`WatchModeController`) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked` |
+| Watch mode | 5 (`WatchModeController` 3, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |

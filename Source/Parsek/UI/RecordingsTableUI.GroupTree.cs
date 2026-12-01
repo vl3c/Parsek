@@ -385,7 +385,7 @@ namespace Parsek
                     string pressKind;
                     if (isToggleOffPress)
                     {
-                        flight.ExitWatchMode();
+                        flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                         groupWatchCursorByGroupName.Remove(groupName);
                         pressKind = "toggle-off";
                     }

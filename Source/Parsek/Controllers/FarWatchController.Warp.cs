@@ -30,6 +30,9 @@ namespace Parsek
         private FarWatchRefusal postTeardownMessageRefusal;
         private string postTeardownShipName;
         private Vessel postTeardownShip;
+        // The vessel a watched ghost spawned as, when the watch ended for it (item 17): its map
+        // state is read once after the teardown (the vessel is not made active, so no switch logs it).
+        private Vessel postTeardownSpawned;
 
         /// <summary>The watched ghost's body name from the last follow tick, or null (the overlay's "near" body).</summary>
         internal string WatchedGhostBodyName => followGhost && ghostWarpValid && ghostWarpBody != null ? ghostWarpBody.bodyName : null;
@@ -328,6 +331,8 @@ namespace Parsek
                 ParsekLog.Info(Tag, "forced-return screen message: " + msg);
                 ParsekLog.ScreenMessage(msg, 5f);
             }
+            if (postTeardownSpawned != null)
+                LogSpawnedVesselMapState(postTeardownSpawned);
             if (postTeardownResumeId != null)
             {
                 var committed = RecordingStore.CommittedRecordings;
@@ -376,10 +381,36 @@ namespace Parsek
             }
             postTeardownResumeId = null;
             postTeardownShip = null;
+            postTeardownSpawned = null;
             postTeardownSwitchTarget = null;
             postTeardownSwitchReplay = null;
             postTeardownMessageCause = FarWatchReturnCause.None;
             postTeardownMessageRefusal = FarWatchRefusal.None;
+        }
+
+        /// <summary>
+        /// After a watch ended for its ghost's spawn: the spawned vessel's own map state, so its
+        /// icon and orbit line are observable without a switch to it (the 2026-12-01 map fix read
+        /// it at the switch, which no longer happens): <c>end spawn: spawned vessel map state
+        /// pid=&lt;pid&gt; alive=&lt;b&gt; sit=&lt;s&gt; body=&lt;b&gt; mapView=&lt;b&gt;
+        /// rendererEnabled=&lt;b&gt; drawIcons=&lt;mode&gt; active=&lt;b&gt;</c>.
+        /// </summary>
+        private void LogSpawnedVesselMapState(Vessel v)
+        {
+            try
+            {
+                bool alive = IsVesselAliveCore(v);
+                OrbitRendererBase r = alive ? v.orbitRenderer : null;
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "end spawn: spawned vessel map state pid={0} alive={1} sit={2} body={3} mapView={4} rendererEnabled={5} drawIcons={6} active={7}",
+                    alive ? v.persistentId : 0u, alive, alive ? v.situation.ToString() : "none",
+                    alive && v.mainBody != null ? v.mainBody.bodyName : "none", MapView.MapIsEnabled,
+                    r != null && r.enabled, r != null ? r.drawIcons.ToString() : "none", alive && IsActiveVesselCore(v)));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "end spawn: spawned vessel map state read threw " + ex.GetType().Name + ": " + ex.Message);
+            }
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -394,7 +425,10 @@ namespace Parsek
         private void CapturePostTeardown()
         {
             postTeardownPending = forcedReturnCause != FarWatchReturnCause.None
-                || resumeNearWatchRecordingId != null || pendingSwitchTarget != null;
+                || resumeNearWatchRecordingId != null || pendingSwitchTarget != null
+                || endSpawnAnnounced != null;
+            postTeardownSpawned = endSpawnAnnounced;
+            endSpawnAnnounced = null;
             postTeardownMessageCause = forcedReturnCause;
             postTeardownMessageRefusal = forcedReturnRefusal;
             postTeardownShipName = shipName;

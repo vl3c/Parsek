@@ -438,6 +438,8 @@ namespace Parsek
                 return;
             }
 
+            ReleaseDueRescuePods(currentUT);
+
             // Seeds on the first Update and re-seeds when the clock is behind the baseline (the
             // go-back rewind moves the UT back after this instance's first Update).
             if (RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.TickIntervalSec)

@@ -159,8 +159,8 @@ namespace Parsek
         internal string WatchedIdentityGuid => watchedIdentityGuid;
         internal int WatchProtectionRecordingIndex => ResolveWatchProtectionRecordingIndex();
         internal long WatchedLoopCycleIndex => watchedOverlapCycleIndex;
-        internal void ExitWatchModePreservingLineage(bool skipCameraRestore = false) =>
-            ExitWatchMode(skipCameraRestore, preserveLineageProtection: true);
+        internal void ExitWatchModePreservingLineage(bool skipCameraRestore = false, string endReason = null) =>
+            ExitWatchMode(skipCameraRestore, preserveLineageProtection: true, endReason: endReason);
 
         private int ResolveWatchProtectionRecordingIndex()
         {
@@ -740,7 +740,7 @@ namespace Parsek
             switch (evt.Action)
             {
                 case CameraActionType.ExitWatch:
-                    ExitWatchModePreservingLineage();
+                    ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonGhostEnded);
                     break;
 
                 case CameraActionType.ExplosionHoldStart:
@@ -1825,7 +1825,7 @@ namespace Parsek
             // Toggle off: if already watching this recording, exit
             if (watchedRecordingIndex == index)
             {
-                ExitWatchMode();
+                ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                 return;
             }
 
@@ -2474,8 +2474,12 @@ namespace Parsek
         /// <summary>
         /// Exit watch mode: return camera to the active vessel.
         /// When skipCameraRestore is true (switching between ghosts), the camera is not restored.
+        /// <paramref name="endReason"/> names the end for the watch-end warp rule
+        /// (<see cref="WatchEndWarp"/>): a camera back on the ship sets time warp to 1x unless the
+        /// reason is a keep reason; null is a plain watch exit.
         /// </summary>
-        internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false)
+        internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false,
+            string endReason = null)
         {
             // The Watching box stops drawing with watch mode: free its click block and drop
             // any drag before anything else, even when no ghost is watched.
@@ -2494,6 +2498,8 @@ namespace Parsek
             else if (droneExists && !droneActive && !skipCameraRestore)
                 ParsekLog.Info("CameraFollow", "watch exit while the camera drone exists but is not active: camera restored to the active vessel");
             skipCameraRestore = skipRestore;
+            // Owner ruling 2026-12-01: a watch that ends with the camera back on the ship goes to 1x.
+            bool resetWarp = WatchEndWarp.NearExitResetsWarp(!skipCameraRestore, exitingForWatchSwitch, droneExists, endReason);
             RestoreCameraAfterWatchExit(skipCameraRestore);
 
             // Remove input locks
@@ -2506,6 +2512,18 @@ namespace Parsek
             // do not, so a cycle in flight survives the internal switch.
             if (!skipCameraRestore)
                 watchCycleCursorRecordingId = null;
+
+            if (resetWarp)
+            {
+                if (host != null)
+                    host.ScheduleWatchEndWarpReset(WatchEndWarp.NearReasonToken(endReason));
+            }
+            else if (!exitingForWatchSwitch)
+            {
+                ParsekLog.Verbose(WatchEndWarp.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "watch end: near watch exit keeps time warp reason={0} cameraToShip={1} drone={2}",
+                    WatchEndWarp.NearReasonToken(endReason), !skipCameraRestore, droneExists));
+            }
 
             if (droneExists && !exitingForWatchSwitch)
             {
@@ -3170,7 +3188,7 @@ namespace Parsek
             {
                 ParsekLog.Info("CameraFollow",
                     $"Watched ghost #{watchedRecordingIndex} no longer active \u2014 exiting watch mode");
-                ExitWatchModePreservingLineage();
+                ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonGhostGone);
             }
         }
 
@@ -3198,7 +3216,7 @@ namespace Parsek
                 ParsekLog.Info("ReFlySession",
                     $"Watch mode exited: anchor recording #{watchedRecordingIndex} " +
                     $"suppressed by session");
-                ExitWatchModePreservingLineage();
+                ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonReFlySuppressed);
                 return;
             }
 
@@ -3286,7 +3304,7 @@ namespace Parsek
                             watchedRecordingIndex,
                             watchedRecordingId,
                             watchedOverlapCycleIndex));
-                    ExitWatchModePreservingLineage();
+                    ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonTargetLost);
                 }
                 return;
             }
@@ -3508,7 +3526,7 @@ namespace Parsek
                         host.Engine.DestroyGhost(idx, traj, default(TrajectoryPlaybackFlags), reason: "watch hold expired");
                     }
                 }
-                ExitWatchModePreservingLineage();
+                ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonEndHoldExpired);
                 return true;
             }
 
@@ -4032,7 +4050,7 @@ namespace Parsek
                 ParsekLog.Info("CameraFollow",
                     $"Overlap: bridge expired for #{watchedRecordingIndex} after {bridgeWaitFrames} frames without a primary ghost");
                 DestroyOverlapCameraAnchor();
-                ExitWatchModePreservingLineage();
+                ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonGhostGone);
                 return true;
             }
 
@@ -4390,7 +4408,7 @@ namespace Parsek
                 {
                     ParsekLog.Warn("CameraFollow",
                         $"Watched recording \"{watchedRecordingId}\" gone after recording {cause} - auto-exiting watch mode");
-                    ExitWatchMode();
+                    ExitWatchMode(endReason: WatchEndWarp.ReasonGhostGone);
                 }
                 else
                 {

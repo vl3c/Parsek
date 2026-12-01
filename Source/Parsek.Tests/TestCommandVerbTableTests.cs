@@ -62,6 +62,7 @@ namespace Parsek.Tests
         [InlineData("GoToTrackingStation")]
         [InlineData("LeaveTrackingStation")]
         [InlineData("MemoryProbe")]
+        [InlineData("PlaceBeside")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -246,8 +247,10 @@ namespace Parsek.Tests
             // The Tracking Station route is ADDITIVE (66 -> 68; reserved unchanged at 4): the
             // in-session building click and the Leave button.
             // MemoryProbe is ADDITIVE (68 -> 69; reserved unchanged at 4): the leak soak's reading.
-            // Rewatch is ADDITIVE (69 -> 70; reserved unchanged at 4): Mission Rewatch step 1.
-            Assert.Equal(70, TestCommandVerbs.ImplementedVerbNames.Count);
+            // PlaceBeside is ADDITIVE (69 -> 70; reserved unchanged at 4): stock's Rendezvous
+            // cheat, so a lane can put a rescue craft beside a stranded pod (RSQ-5).
+            // Rewatch is ADDITIVE (70 -> 71; reserved unchanged at 4): Mission Rewatch step 1.
+            Assert.Equal(71, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

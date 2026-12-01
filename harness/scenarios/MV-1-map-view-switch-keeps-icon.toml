@@ -1,0 +1,91 @@
+schema = 1
+id = "MV-1-map-view-switch-keeps-icon"
+# =====================================================================================
+# A VESSEL SWITCH MADE IN MAP VIEW KEEPS THE NEW ACTIVE VESSEL'S MAP ICON
+# (todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH, branch `spawned-orbit-map`, 2026-12-01).
+#
+# V's Steam Mun watch (2026-12-01): the far watch ended by a switch from the camera drone to
+# the vessel the watched ghost spawned as, in map view, and that vessel had no map icon until
+# he left and re-entered the map. Decompiled cause (KSP 1.12.5): `Vessel.MakeActive` runs
+# `AttachPatchedConicsSolver`; below the Tracking Station level that unlocks patched conics
+# (his career: TrackingStation lvl = 0, `GetOrbitDisplayMode` = AllOrbits) it sets the orbit
+# renderer's `drawNodes` false, which `OrbitRendererBase.CanDrawAnyIcons` reads to hide the
+# icon and its Ap / Pe; only `MapView.enterMapView` sets it true again. A sandbox (FW-16's host)
+# takes stock's patched-conic branch, so the far-watch lanes cannot show it. This lane flies
+# the same stock path on a level-0 career pad: two switches made in map view, the EVA (pad
+# craft -> kerbal) and the board (kerbal -> pad craft), each through `onVesselChange`, where
+# `MapViewSwitchRenderState` restores what map entry would set and logs the state it left.
+#
+# HOST: `career-gs1-two-stage-pad` (TrackingStation lvl = 0, no recordings; QL-2b's host):
+# the two-stage hop on the pad, Valentina Kerman in the pod. Nothing records (every auto-record
+# setting off), so the recording rules are suppressed by `count.max = 0`.
+#
+# WHAT IT PROVES:
+#   1. The EVA in map view: the kerbal's renderer came out of `MakeActive` with drawNodes
+#      False and Parsek set it True (`action=Restore reason=nodes-hidden-by-switch
+#      drawNodes=False->True patchedConics=False`).
+#   2. The board in map view: the same for the pad craft.
+#   3. No switch in map view leaves drawNodes False.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: QL-2b's committed host, no flight. 2 no waits beyond the seam's own completion
+#   polls. 3 no dwells. 4/5 not applicable. 6 fail fast: retry "none". 7 windows: the two
+#   switch lines only. 8 tier: operator until measured (estimated about 2 min: one load, two
+#   switches). 9 flight_efficiency.py owed after the first green flight. Takes no mouse and no
+#   focus.
+# =====================================================================================
+tier = "operator"
+description = "A vessel switch made in map view on a level-0 Tracking Station career (career-gs1-two-stage-pad): Valentina EVAs from the pad craft and boards it again with map view on; each switch's new active vessel keeps its map icon (Parsek restores the orbit renderer's drawNodes that stock's MakeActive clears below patched conics), with no map toggle."
+instanceProfile = "stock-minimal"
+tags = ["MV-1", "map-view", "vessel-switch", "career", "eva"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/career-gs1-two-stage-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "mv1-eva" }, expect = "OK" },
+  { cmd = "EvaExit", args = { kerbal = "Valentina Kerman" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "mv1-board" }, expect = "OK" },
+  { cmd = "EvaBoard", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "mv1-done" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Nothing records: every auto-record setting is off and the host has no recordings.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "(?s)MISSIONMARK label=mv1-eva .*?Map view switch: active vessel map state pid=[0-9]+ vessel='Valentina Kerman' action=Restore reason=nodes-hidden-by-switch drawNodes=False->True drawMode=\\S+->REDRAW_AND_RECALCULATE patchedConics=False .*?MISSIONMARK label=mv1-board ",
+  "(?s)MISSIONMARK label=mv1-board .*?Map view switch: active vessel map state pid=[0-9]+ vessel='(?!Valentina Kerman')[^'\\n]+' action=Restore reason=nodes-hidden-by-switch drawNodes=False->True drawMode=\\S+->REDRAW_AND_RECALCULATE patchedConics=False .*?MISSIONMARK label=mv1-done ",
+]
+forbidden = [
+  "Map view switch: active vessel map state [^\\r\\n]*drawNodes=\\S+->False",
+  "Map view switch: refresh threw",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

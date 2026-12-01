@@ -563,7 +563,7 @@ namespace Parsek
             if (follow && direct && !(host.IsWatchingGhost && host.WatchedRecordingIndex == recordingIndex))
             {
                 if (host.IsWatchingGhost)
-                    host.ExitWatchMode();
+                    host.ExitWatchMode(endReason: WatchEndWarp.KeepFarWatchStart);
                 pendingWatchEntryIndex = recordingIndex;
             }
             else
@@ -825,6 +825,7 @@ namespace Parsek
             host.DisarmPostSwitchAutoRecordForFarWatch();
             SaveShipCamera();
             CaptureShipSpot();
+            ArmPrelaunchGuardAtWatchStart();
 
             if (!drone.loaded)
             {
@@ -884,7 +885,10 @@ namespace Parsek
                 return;
             }
             if (ship == null)
+            {
+                TryFallBackToSpawnedVessel("ship-gone");
                 return;
+            }
             if (!ship.loaded)
             {
                 shipLoadedFrames = 0;
@@ -898,6 +902,10 @@ namespace Parsek
                             "ship not loaded {0} frames into HandoverBack; retrying the placement at {1} m",
                             ShipLoadMaxFrames, CameraDrone.HandbackRetryOffsetMeters));
                         PlaceBesideShip(CameraDrone.HandbackRetryOffsetMeters);
+                    }
+                    else if (TryFallBackToSpawnedVessel("ship-never-loaded"))
+                    {
+                        return;
                     }
                     else
                     {
@@ -928,6 +936,8 @@ namespace Parsek
                         ShipLoadedSettleFrames, ship.persistentId));
                     return;
                 }
+                if (!cameraLost && TryFallBackToSpawnedVessel("switch-failed-after-retry"))
+                    return;
                 AbortHandbackSwitch(cameraLost ? "camera-lost" : "switch-failed-after-retry",
                     cameraLost ? FarWatchEndReason.CameraLost : FarWatchEndReason.SwitchFailed);
                 return;
@@ -1001,6 +1011,7 @@ namespace Parsek
             OrbitPhysicsManager.HoldVesselUnpack(2);
             winHoldRenewals++;
             TrackShipLoadForReleaseTrace();
+            TickPrelaunchGuard();
 
             if (state == FarWatchState.Teardown)
             {
@@ -1968,13 +1979,16 @@ namespace Parsek
                 ClearRefs();
                 return;
             }
-            // A loss after the drone took focus carries no rate (8.4).
+            // A loss after the drone took focus carries no rate; one that hands focus back to the
+            // ship goes to 1x there (8.4, owner ruling 2026-12-01).
             takeoverWarpPending = false;
             if (ship != null && ship.loaded && active != ship && endReason == FarWatchEndReason.DroneLost)
             {
                 if (ForceSwitch(ship, "ship"))
                 {
                     Transition(FarWatchTrigger.AbortToTeardown, endReason);
+                    // The loss ends on the ship: 1x once it holds focus (owner ruling 2026-12-01).
+                    ScheduleLossWarpReset();
                     RestoreShipCamera();
                     teardownWaitTerrain = FarWatchReturnChecks.TeardownWaitsForTerrain(ship.Landed, ship.Splashed);
                     terrainReadyTicks = 0;
@@ -2028,6 +2042,7 @@ namespace Parsek
         {
             ClearRewatch();
             EndPrelaunchGuard(false, "watch-ended");
+            shipPrelaunchAtStart = false;
             drone = null;
             ship = null;
             ghostIndex = -1;
@@ -2037,6 +2052,7 @@ namespace Parsek
             holdBody = null;
             endSpawnPending = false;
             endSpawnTarget = null;
+            endSpawnFallback = null;
             endSpawnSwitched = false;
             endSpawnLoadedFrames = 0;
         }

@@ -799,7 +799,8 @@ namespace Parsek
         /// contract terminal outcomes, world-record / progress milestone achievements, and
         /// a KSC building collapse (stock <c>DestructibleBuilding.AddDamage</c> saves the
         /// persistent game right after <c>Demolish()</c>, so a discard that reloads no
-        /// quicksave leaves the building destroyed). These must survive a recording discard
+        /// quicksave leaves the building destroyed), and a kerbal rescue (stock makes him
+        /// crew when he boards). These must survive a recording discard
         /// (see <see cref="PreserveIrreversibleLiveGameplayOnDiscard"/>).
         ///
         /// <para>Science EARNINGS are handled separately (they ride
@@ -821,7 +822,10 @@ namespace Parsek
                 || type == GameStateEventType.MilestoneAchieved
                 || type == GameStateEventType.BuildingDestroyed
                 // Lab science is banked in the R&D pool the moment the lab pays it out.
-                || type == GameStateEventType.ScienceLabCredited;
+                || type == GameStateEventType.ScienceLabCredited
+                // A rescued kerbal is crew in the roster the moment he boards; a discard
+                // that reloads no quicksave keeps him aboard, so the ledger keeps the rescue.
+                || type == GameStateEventType.KerbalRescued;
         }
 
         /// <summary>
