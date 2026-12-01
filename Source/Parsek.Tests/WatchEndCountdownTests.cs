@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.Serialization;
+using System.Reflection;
 using System.Threading;
 using Xunit;
 
@@ -148,14 +149,150 @@ namespace Parsek.Tests
                 }, messages);
                 Assert.Contains(logLines, l => l.Contains("[INFO][WatchEnd]")
                     && l.Contains("watch end countdown: start reason=ghost-spawned rec=#4 id=rec-live") && l.Contains("spawnedPid=555"));
-                Assert.Contains(logLines, l => l.Contains("[VERBOSE][WatchEnd]") && l.Contains("watch end countdown: tick 1 reason=ghost-spawned rec=#4"));
-                Assert.Single(logLines, l => l.Contains("the spawned vessel pid=555 is drawn; the held ghost #4 hides"));
+                Assert.Contains(logLines, l => l.Contains("[VERBOSE][WatchEnd]") && l.Contains("watch end countdown: tick 1 reason=ghost-spawned rec=#"));
+                Assert.Single(logLines, l => l.Contains("the spawned vessel pid=555 is drawn; the held ghost #"));
             }
             finally
             {
                 WatchModeController.RealtimeNow = previousNow;
                 ParsekLog.ScreenMessageSinkForTesting = null;
             }
+        }
+
+        [Theory]
+        [InlineData(false, true, "ghost-gone", 0)]
+        [InlineData(true, true, "ghost-gone", 2)]      // ship destroyed (near)
+        [InlineData(true, true, "far-ShipUnsafe", 2)]  // far watch's own end
+        [InlineData(true, true, "key", 2)]
+        [InlineData(true, true, "auto-follow", 1)]          // the watch goes on
+        [InlineData(true, false, "player-stop", 1)]         // no spawn to hand over
+        public void DecideOnInterrupt_TruthTable(bool running, bool spawn, string by, int expected)
+        {
+            Assert.Equal((WatchEndCountdownInterrupt)expected, WatchEndCountdown.DecideOnInterrupt(running, spawn, by));
+        }
+
+        [Fact]
+        public void ResolveIndexByRecordingId_FollowsAShiftedList()
+        {
+            var a = new Recording { RecordingId = "a" };
+            var b = new Recording { RecordingId = "b" };
+            var x = new Recording { RecordingId = "x" };
+            Assert.Equal(1, WatchEndCountdown.ResolveIndexByRecordingId(new List<Recording> { a, b }, "b"));
+            Assert.Equal(2, WatchEndCountdown.ResolveIndexByRecordingId(new List<Recording> { x, a, b }, "b"));
+            Assert.Equal(-1, WatchEndCountdown.ResolveIndexByRecordingId(new List<Recording> { a }, "b"));
+            Assert.Equal(-1, WatchEndCountdown.ResolveIndexByRecordingId(null, "b"));
+            Assert.Equal(-1, WatchEndCountdown.ResolveIndexByRecordingId(new List<Recording> { a }, null));
+        }
+
+        [Fact]
+        public void ShipDestroyedDuringASpawnCountdown_StillHandsTheVesselOver()
+        {
+            var rec = MakeRecording("rec-near");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = IndexOf(rec);
+            var calls = new List<string>();
+            var host = NewHost();
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            host.policy = new ParsekPlaybackPolicy(engine, host)
+            {
+                WatchedRecordingIndexOverrideForTesting = () => index,
+                ExitWatchModeOverrideForTesting = () => calls.Add("exit-watch"),
+                DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                DestroyGhostOverrideForTesting = (i, reason) => calls.Add("destroy:" + reason),
+            };
+            var watch = new WatchModeController(host);
+            watch.StartEndCountdown(WatchEndCountdown.ReasonGhostSpawned, index, "rec-near", 9001u);
+
+            // A continuation taking the watch only stops it; the ship's loss (any other end) hands over.
+            Assert.False(watch.TryCompleteEndSpawnCountdownEarly(WatchEndCountdown.InterruptedAutoFollow, false));
+            Assert.True(watch.IsEndCountdownRunning);
+            Assert.True(watch.TryCompleteEndSpawnCountdownEarly(WatchEndWarp.ReasonGhostGone, skipCameraRestore: true));
+
+            Assert.False(watch.IsEndCountdownRunning);
+            Assert.Equal(new List<string> { "exit-watch", "activate:9001", "destroy:end spawn countdown" }, calls);
+            Assert.Contains(logLines, l => l.Contains("watch end countdown: interrupted by=ghost-gone reason=ghost-spawned")
+                && l.Contains("the spawn's hand-off runs now"));
+        }
+
+        [Fact]
+        public void FarWatchShipUnsafeDuringASpawnCountdown_EndsThroughTheSpawnsHandOff()
+        {
+            var rec = MakeRecording("rec-far");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = IndexOf(rec);
+            var calls = new List<string>();
+            var host = NewHost();
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            host.policy = new ParsekPlaybackPolicy(engine, host)
+            {
+                WatchedRecordingIndexOverrideForTesting = () => index,
+                ExitWatchModeOverrideForTesting = () => calls.Add("exit-watch"),
+                DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                DestroyGhostOverrideForTesting = (i, reason) => calls.Add("destroy"),
+            };
+            host.watchMode = new WatchModeController(host);
+            host.watchMode.StartEndCountdown(WatchEndCountdown.ReasonGhostSpawned, index, "rec-far", 77u);
+            var far = new FarWatchController(host);
+            typeof(FarWatchController).GetField("state", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(far, FarWatchState.Following);
+
+            far.RequestEnd(FarWatchEndReason.ShipUnsafe);
+
+            // The far watch did not start its own hand-back: the spawn's hand-off ends it.
+            Assert.Equal(FarWatchState.Following, far.State);
+            Assert.Equal(new List<string> { "exit-watch", "activate:77", "destroy" }, calls);
+            Assert.Contains(logLines, l => l.Contains("interrupted by=far-ShipUnsafe"));
+            Assert.Contains(logLines, l => l.Contains("RequestEnd reason=ShipUnsafe during the end-spawn countdown"));
+        }
+
+        [Fact]
+        public void ACommitShiftingTheListDuringTheCountdown_HidesTheCountedDownGhost()
+        {
+            var a = MakeRecording("rec-a");
+            var b = MakeRecording("rec-b");
+            RecordingStore.AddRecordingWithTreeForTesting(a);
+            RecordingStore.AddRecordingWithTreeForTesting(b);
+            int bIndex = IndexOf(b);
+            var previousNow = WatchModeController.RealtimeNow;
+            try
+            {
+                WatchModeController.RealtimeNow = () => 10f;
+                ParsekLog.ScreenMessageSinkForTesting = (m, d) => { };
+                var watch = new WatchModeController(NewHost()) { SpawnedVesselLoadedOverrideForTesting = pid => true };
+                bool loaded = false;
+                watch.SpawnedVesselLoadedOverrideForTesting = pid => loaded;
+                watch.StartEndCountdown(WatchEndCountdown.ReasonGhostSpawned, bIndex, "rec-b", 5u);
+
+                RecordingStore.InsertCommittedAt(0, MakeRecording("rec-new"));
+                Assert.Equal(bIndex + 1, IndexOf(b));
+                loaded = true;
+                watch.TickEndCountdown();
+
+                Assert.Contains(logLines, l => l.Contains("the held ghost #" + (bIndex + 1) + " hides"));
+                Assert.DoesNotContain(logLines, l => l.Contains("the held ghost #" + bIndex + " hides"));
+            }
+            finally
+            {
+                WatchModeController.RealtimeNow = previousNow;
+                ParsekLog.ScreenMessageSinkForTesting = null;
+            }
+        }
+
+        [Fact]
+        public void ExitWatchModeAndFarRequestEnd_RouteThroughTheHandOff()
+        {
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            string exit = FarWatchSource.Body(watch, "internal void ExitWatchMode(");
+            int complete = exit.IndexOf("TryCompleteEndSpawnCountdownEarly(WatchEndWarp.NearReasonToken(endReason), skipCameraRestore)", StringComparison.Ordinal);
+            int interrupt = exit.IndexOf("InterruptEndCountdown(WatchEndWarp.NearReasonToken(endReason));", StringComparison.Ordinal);
+            int restore = exit.IndexOf("RestoreCameraAfterWatchExit(", StringComparison.Ordinal);
+            Assert.True(complete >= 0 && interrupt > complete && restore > interrupt, "the hand-off runs before the exit's own work");
+            string far = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs"));
+            string requestEnd = FarWatchSource.Body(far, "internal void RequestEnd(FarWatchEndReason reason)");
+            int hook = requestEnd.IndexOf("host.TryCompleteEndSpawnCountdownFromFarWatch(", StringComparison.Ordinal);
+            int sw = requestEnd.IndexOf("switch (state)", StringComparison.Ordinal);
+            Assert.True(hook >= 0 && sw > hook, "the far watch asks the countdown before its own hand-back");
+            Assert.Contains("reason != FarWatchEndReason.SwitchRequested", requestEnd);
         }
 
         [Fact]

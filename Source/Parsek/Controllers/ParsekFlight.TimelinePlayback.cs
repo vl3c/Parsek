@@ -311,6 +311,13 @@ namespace Parsek
         internal void StartEndCountdownFromPolicy(string reason, int index, string recordingId, uint spawnedPid) =>
             watchMode.StartEndCountdown(reason, index, recordingId, spawnedPid);
 
+        /// <summary>
+        /// Called by the far watch before it ends itself: an end spawn's countdown hands the
+        /// vessel over first, so the far watch ends through its end-spawn path instead.
+        /// </summary>
+        internal bool TryCompleteEndSpawnCountdownFromFarWatch(string by) =>
+            watchMode != null && watchMode.TryCompleteEndSpawnCountdownEarly(by, skipCameraRestore: true);
+
         private static float GetCurrentWarpRateSafe()
         {
             try

@@ -126,23 +126,18 @@ namespace Parsek
         /// once before the countdown existed, in its order: arm the far watch's end spawn, leave
         /// the watch, announce the vessel, then drop the held ghost.
         /// </summary>
-        internal void CompleteEndSpawnCountdown(string recordingId, uint spawnedPid)
+        internal void CompleteEndSpawnCountdown(string recordingId, uint spawnedPid, bool skipCameraRestore = false)
         {
             var committed = RecordingStore.CommittedRecordings;
-            int index = -1;
-            for (int i = 0; i < committed.Count; i++)
-            {
-                if (committed[i] != null && string.Equals(committed[i].RecordingId, recordingId, StringComparison.Ordinal))
-                {
-                    index = i;
-                    break;
-                }
-            }
+            int index = WatchEndCountdown.ResolveIndexByRecordingId(committed, recordingId);
             ParsekLog.Info("Policy",
                 $"End spawn countdown complete: #{index} id={recordingId} pid={spawnedPid} - handing the vessel over");
             if (index >= 0)
                 ArmFarWatchEndSpawnSwitch(index, committed[index]);
-            ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
+            if (skipCameraRestore && ExitWatchModeOverrideForTesting == null)
+                host.ExitWatchModePreservingLineage(true, WatchEndWarp.ReasonGhostSpawned);
+            else
+                ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
             NotifyWatchedGhostSpawned(spawnedPid);
             if (index < 0)
                 return;

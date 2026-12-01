@@ -2486,6 +2486,9 @@ namespace Parsek
             // any drag before anything else, even when no ghost is watched.
             ReleaseWatchOverlayInput("watch-exit");
             if (watchedRecordingIndex < 0) return;
+            // An end spawn's countdown still hands the vessel over (its own exit ends the watch).
+            if (TryCompleteEndSpawnCountdownEarly(WatchEndWarp.NearReasonToken(endReason), skipCameraRestore))
+                return;
             InterruptEndCountdown(WatchEndWarp.NearReasonToken(endReason));
             // While the camera drone is the active vessel the normal restore would go to the drone
             // or a ghost transform: skip it and re-target the drone in this same frame below; the

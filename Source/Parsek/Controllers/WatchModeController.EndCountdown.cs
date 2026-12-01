@@ -18,7 +18,6 @@ namespace Parsek
         private string endCountdownReason;
         private string endCountdownShipName;
         private string endCountdownRecordingId;
-        private int endCountdownIndex = -1;
         private uint endCountdownSpawnedPid;
         private bool endCountdownGhostHidden;
 
@@ -30,6 +29,13 @@ namespace Parsek
         internal string EndCountdownReasonForTesting => endCountdownReason;
 
         /// <summary>
+        /// The counted-down recording's slot now: resolved by recording id on every use, because
+        /// a commit or an optimizer pass inside the countdown can shift the committed list.
+        /// </summary>
+        private int EndCountdownIndex =>
+            WatchEndCountdown.ResolveIndexByRecordingId(RecordingStore.CommittedRecordings, endCountdownRecordingId);
+
+        /// <summary>
         /// Starts the countdown on the current watch-end hold. <paramref name="spawnedPid"/> is
         /// the end spawn's vessel (0 for a ghost that ended with no spawn).
         /// </summary>
@@ -38,7 +44,6 @@ namespace Parsek
             endCountdownStartRealTime = RealtimeNow();
             endCountdownShown = 0;
             endCountdownReason = reason ?? WatchEndCountdown.ReasonGhostEnded;
-            endCountdownIndex = index;
             endCountdownRecordingId = recordingId;
             endCountdownSpawnedPid = spawnedPid;
             endCountdownGhostHidden = false;
@@ -59,17 +64,18 @@ namespace Parsek
                 endCountdownShown = left;
                 ParsekLog.ScreenMessage(WatchEndCountdown.FormatMessage(endCountdownShipName, left), 1f);
                 ParsekLog.Verbose(WatchEndCountdown.Tag,
-                    WatchEndCountdown.FormatTickLine(left, endCountdownReason, endCountdownIndex));
+                    WatchEndCountdown.FormatTickLine(left, endCountdownReason, EndCountdownIndex));
             }
             bool spawnCountdown = endCountdownSpawnedPid != 0;
             if (WatchEndCountdown.ShouldHideGhostForSpawnedVessel(spawnCountdown, !endCountdownGhostHidden,
                     spawnCountdown && IsSpawnedVesselLoaded(endCountdownSpawnedPid)))
             {
                 endCountdownGhostHidden = true;
-                HideWatchedGhostForSpawnedVessel(endCountdownIndex);
+                int index = EndCountdownIndex;
+                HideWatchedGhostForSpawnedVessel(index);
                 ParsekLog.Info(WatchEndCountdown.Tag,
                     "watch end countdown: the spawned vessel pid=" + endCountdownSpawnedPid
-                    + " is drawn; the held ghost #" + endCountdownIndex + " hides");
+                    + " is drawn; the held ghost #" + index + " hides");
             }
         }
 
@@ -82,13 +88,12 @@ namespace Parsek
             if (!IsEndCountdownRunning)
                 return false;
             string reason = endCountdownReason;
-            int index = endCountdownIndex;
             string recordingId = endCountdownRecordingId;
             uint pid = endCountdownSpawnedPid;
             ParsekLog.Info(WatchEndCountdown.Tag,
-                WatchEndCountdown.FormatEndLine(reason, index, RealtimeNow() - endCountdownStartRealTime));
+                WatchEndCountdown.FormatEndLine(reason, EndCountdownIndex, RealtimeNow() - endCountdownStartRealTime));
             ClearEndCountdown();
-            if (pid == 0 || host == null || host.policy == null)
+            if (pid == 0 || object.ReferenceEquals(host, null) || host.policy == null)
                 return false;
             host.policy.CompleteEndSpawnCountdown(recordingId, pid);
             return true;
@@ -102,22 +107,40 @@ namespace Parsek
         {
             if (!IsEndCountdownRunning)
                 return false;
-            ParsekLog.Info(WatchEndCountdown.Tag, WatchEndCountdown.FormatInterruptedLine(
-                WatchEndCountdown.InterruptedKey, endCountdownReason, endCountdownIndex,
-                RealtimeNow() - endCountdownStartRealTime));
-            int index = endCountdownIndex;
+            if (TryCompleteEndSpawnCountdownEarly(WatchEndCountdown.InterruptedKey, skipCameraRestore: false))
+                return true;
+            int index = EndCountdownIndex;
+            InterruptEndCountdown(WatchEndCountdown.InterruptedKey);
+            watchEndHoldUntilRealTime = -1;
+            watchEndHoldMaxRealTime = -1;
+            DestroyWatchedGhostAtEnd(index, "watch end countdown skipped");
+            ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonEndHoldExpired);
+            return true;
+        }
+
+        /// <summary>
+        /// Anything that ends the watch during an end spawn's countdown (the player's ship
+        /// destroyed, a far watch's own end, a switch, a key) still makes the spawn's hand-off
+        /// (arm the far watch's end spawn, leave the watch for the spawn, announce the vessel),
+        /// which the 1x path made in the spawn's frame before the countdown existed
+        /// (<see cref="WatchEndCountdown.DecideOnInterrupt"/>). Returns true when it did: the
+        /// hand-off left the watch, so the caller's own exit is done.
+        /// </summary>
+        internal bool TryCompleteEndSpawnCountdownEarly(string by, bool skipCameraRestore)
+        {
+            if (WatchEndCountdown.DecideOnInterrupt(IsEndCountdownRunning, endCountdownSpawnedPid != 0, by)
+                != WatchEndCountdownInterrupt.CompleteHandOff
+                || object.ReferenceEquals(host, null) || host.policy == null)
+                return false;
             string recordingId = endCountdownRecordingId;
             uint pid = endCountdownSpawnedPid;
+            ParsekLog.Info(WatchEndCountdown.Tag, WatchEndCountdown.FormatInterruptedLine(
+                by, endCountdownReason, EndCountdownIndex, RealtimeNow() - endCountdownStartRealTime)
+                + " - the spawn's hand-off runs now");
             ClearEndCountdown();
             watchEndHoldUntilRealTime = -1;
             watchEndHoldMaxRealTime = -1;
-            if (pid != 0 && host != null && host.policy != null)
-            {
-                host.policy.CompleteEndSpawnCountdown(recordingId, pid);
-                return true;
-            }
-            DestroyWatchedGhostAtEnd(index, "watch end countdown skipped");
-            ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonEndHoldExpired);
+            host.policy.CompleteEndSpawnCountdown(recordingId, pid, skipCameraRestore);
             return true;
         }
 
@@ -127,7 +150,7 @@ namespace Parsek
             if (!IsEndCountdownRunning)
                 return;
             ParsekLog.Info(WatchEndCountdown.Tag, WatchEndCountdown.FormatInterruptedLine(
-                by, endCountdownReason, endCountdownIndex, RealtimeNow() - endCountdownStartRealTime));
+                by, endCountdownReason, EndCountdownIndex, RealtimeNow() - endCountdownStartRealTime));
             ClearEndCountdown();
         }
 
@@ -138,7 +161,6 @@ namespace Parsek
             endCountdownReason = null;
             endCountdownShipName = null;
             endCountdownRecordingId = null;
-            endCountdownIndex = -1;
             endCountdownSpawnedPid = 0;
             endCountdownGhostHidden = false;
         }
@@ -146,7 +168,7 @@ namespace Parsek
         private void DestroyWatchedGhostAtEnd(int idx, string reason)
         {
             var committed = RecordingStore.CommittedRecordings;
-            if (host == null || host.Engine == null || idx < 0 || idx >= committed.Count)
+            if (object.ReferenceEquals(host, null) || host.Engine == null || idx < 0 || idx >= committed.Count)
                 return;
             if (host.Engine.ghostStates.TryGetValue(idx, out GhostPlaybackState held) && held != null)
                 host.Engine.DestroyGhost(idx, committed[idx], default(TrajectoryPlaybackFlags), reason: reason);
@@ -168,7 +190,7 @@ namespace Parsek
 
         private void HideWatchedGhostForSpawnedVessel(int idx)
         {
-            if (host == null || host.Engine == null)
+            if (object.ReferenceEquals(host, null) || host.Engine == null)
                 return;
             if (host.Engine.ghostStates.TryGetValue(idx, out GhostPlaybackState state) && state != null)
                 SetGhostInactiveCore(state);

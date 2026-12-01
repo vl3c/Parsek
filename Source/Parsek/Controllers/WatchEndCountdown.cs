@@ -3,6 +3,17 @@ using System.Globalization;
 
 namespace Parsek
 {
+    /// <summary>What a watch end that is not the countdown's own end does to a running countdown.</summary>
+    internal enum WatchEndCountdownInterrupt
+    {
+        /// <summary>No countdown runs.</summary>
+        None,
+        /// <summary>The countdown just stops (a ghost-ended countdown, or a continuation took the watch).</summary>
+        Interrupt,
+        /// <summary>An end spawn's countdown: the spawn's hand-off runs now (arm, leave, announce).</summary>
+        CompleteHandOff,
+    }
+
     /// <summary>
     /// The watch-end countdown (owner request 2026-12-01 18:06Z, V: "the countdown text should
     /// appear for regular watch also at the end of the recording, but in that case we can exit
@@ -68,6 +79,33 @@ namespace Parsek
         internal static bool ShouldHideGhostForSpawnedVessel(bool spawnCountdown, bool ghostShown, bool spawnedVesselLoaded)
         {
             return spawnCountdown && ghostShown && spawnedVesselLoaded;
+        }
+
+        /// <summary>
+        /// A watch end during the countdown (the player's ship destroyed, a far watch's own end,
+        /// a switch, [ / ]): an end spawn's countdown still makes the spawn's hand-off, which the
+        /// 1x path made in the spawn's frame before the countdown existed; a continuation that
+        /// takes the watch (auto-follow) only stops it, as does any end of a ghost-ended countdown.
+        /// </summary>
+        internal static WatchEndCountdownInterrupt DecideOnInterrupt(bool running, bool spawnCountdown, string by)
+        {
+            if (!running)
+                return WatchEndCountdownInterrupt.None;
+            if (spawnCountdown && !string.Equals(by, InterruptedAutoFollow, StringComparison.Ordinal))
+                return WatchEndCountdownInterrupt.CompleteHandOff;
+            return WatchEndCountdownInterrupt.Interrupt;
+        }
+
+        /// <summary>The slot of <paramref name="recordingId"/> in <paramref name="committed"/>, or -1.</summary>
+        internal static int ResolveIndexByRecordingId(System.Collections.Generic.IReadOnlyList<Recording> committed,
+            string recordingId)
+        {
+            if (committed == null || string.IsNullOrEmpty(recordingId))
+                return -1;
+            for (int i = 0; i < committed.Count; i++)
+                if (committed[i] != null && string.Equals(committed[i].RecordingId, recordingId, StringComparison.Ordinal))
+                    return i;
+            return -1;
         }
 
         /// <summary>The one screen message: <c>Watch ending: back to &lt;ship&gt; in N</c>.</summary>
