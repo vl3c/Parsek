@@ -2441,7 +2441,7 @@ namespace Parsek
                 ParsekLog.Info("CameraFollow",
                     $"Watched mission member #{host.watchMode.WatchedRecordingIndex} left the loop unit " +
                     "(interval trimmed out or loop off) - exiting watch before its ghost is torn down");
-                host.watchMode.ExitWatchModePreservingLineage();
+                host.watchMode.ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonLoopUnitLeft);
             }
         }
 

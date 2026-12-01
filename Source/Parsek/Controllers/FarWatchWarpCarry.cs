@@ -12,6 +12,10 @@ namespace Parsek
         HandBack,
         /// <summary>A start that aborted before the drone took focus: the near watch's rate, put back on the ship.</summary>
         Abort,
+        /// <summary>A near watch ended with the camera back on the ship: time warp goes to 1x (decided by WatchEndWarp).</summary>
+        NearExit,
+        /// <summary>A far watch lost after the drone took focus, ending on the ship: time warp goes to 1x.</summary>
+        Loss,
     }
 
     /// <summary>The warp rate the player had: the rung, the ladder (rails or physics) and the rate on it.</summary>
@@ -76,10 +80,8 @@ namespace Parsek
         internal const string RefusalPlayerChanged = "player-changed";
         internal const string RefusalPhysicsNotAllowed = "physics-warp-not-allowed";
         internal const string RefusalNoLadder = "no-rate-table";
-        internal const string RefusalForcedReturn = "forced-return";
         internal const string RefusalSwitchPending = "switch-pending";
         internal const string RefusalEndSpawn = "end-spawn";
-        internal const string RefusalLoss = "loss";
         internal const string RefusalTimeWarpLocked = "timewarp-locked";
         internal const string RefusalShipNotActive = "ship-not-active";
         internal const string RefusalModeSwitch = "mode-switch-refused";
@@ -145,32 +147,30 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a hand-back carries the far watch's rate (8.4 "where safe"): a stop, a watch exit
-        /// or a ghost that came near or ended carries it; a forced return (the ship's return point
-        /// or a failed re-check) does not, since the return itself runs at 1x; a switch to another
-        /// vessel and the end spawn's switch leave the rate to that switch; a loss is not carried.
-        /// Null when carried.
+        /// Owner ruling 2026-12-01 11:25Z (V: "yes" to "every watch end lands at 1x"): a watch that
+        /// ends for its ghost's spawn (the return to the ship, or the fallback switch to the
+        /// spawned vessel) also sets 1x. False would leave its rate as the end found it. Defined
+        /// here so this type does not reference WatchEndWarp (which forwards it).
         /// </summary>
-        internal static string HandBackRefusal(FarWatchEndReason reason)
+        internal const bool EndSpawnSwitchResetsWarp = true;
+
+        /// <summary>
+        /// The refusal a hand-back hands its pending step (8.4): only the ends that leave the rate
+        /// to a switch to another vessel have one (a Switch To the player asked for, and the end
+        /// spawn's switch while <see cref="EndSpawnSwitchResetsWarp"/> is off). Every other end either goes on as a near watch (carried) or returns the camera
+        /// to the ship (1x, WatchEndWarp.HandBackAction). Null when none.
+        /// </summary>
+        internal static string HandBackRefusal(FarWatchEndReason reason, bool switchToOtherVessel)
         {
             switch (reason)
             {
-                case FarWatchEndReason.PlayerStop:
-                case FarWatchEndReason.SeamStop:
-                case FarWatchEndReason.WatchExit:
-                case FarWatchEndReason.GhostNearShip:
-                case FarWatchEndReason.WatchNearGhost:
-                case FarWatchEndReason.GhostGone:
-                    return null;
-                case FarWatchEndReason.ReturnPoint:
-                case FarWatchEndReason.ShipUnsafe:
-                    return RefusalForcedReturn;
                 case FarWatchEndReason.SwitchRequested:
-                    return RefusalSwitchPending;
+                    return switchToOtherVessel ? RefusalSwitchPending : null;
                 case FarWatchEndReason.EndSpawnSwitch:
-                    return RefusalEndSpawn;
+                case FarWatchEndReason.GhostSpawned:
+                    return EndSpawnSwitchResetsWarp ? null : RefusalEndSpawn;
                 default:
-                    return RefusalLoss;
+                    return null;
             }
         }
 
@@ -314,6 +314,8 @@ namespace Parsek
             {
                 case FarWatchWarpCarryMoment.Takeover: return "takeover";
                 case FarWatchWarpCarryMoment.HandBack: return "hand-back";
+                case FarWatchWarpCarryMoment.NearExit: return "near-exit";
+                case FarWatchWarpCarryMoment.Loss: return "loss";
                 default: return "abort";
             }
         }

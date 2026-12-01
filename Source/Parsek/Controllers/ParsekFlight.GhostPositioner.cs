@@ -151,7 +151,7 @@ namespace Parsek
                         $"after {WatchModeController.WatchExitCutoffDebounceFrames}-frame debounce — exiting watch mode" +
                         (string.IsNullOrEmpty(cutoffContext) ? string.Empty : " | " + cutoffContext));
                     farWatch?.OnNearWatchSnapBack(rec.RecordingId);
-                    ExitWatchModePreservingLineage();
+                    ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonDistanceCutoff);
                     // Don't return — let zone rendering continue (ghost will be hidden if Beyond)
                 }
                 else

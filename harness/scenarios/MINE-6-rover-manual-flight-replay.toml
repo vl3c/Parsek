@@ -65,7 +65,7 @@ tier = "nightly"
 # burns, no coast; (6) retry once (the pack-latency premise of the first mid-warp press is
 # unmeasured); (7) count pinned 2 (the committed miner and the end spawn's resumed
 # segment); (8)-(9) after the first green flight.
-description = "MINE-6: V's manual mining flight replayed step for step on his real rover: four drills deployed and started, a 5x / 10x / 50x / 100x rails ladder, the ISRU's Lf+Ox and then MonoPropellant each switched on and off while on rails, the radiators flicked off and on while on rails, a 1x stop and retract, a scene-exit commit at the Space Center, Rewind-to-Launch, and from a neighbouring rover the miner's ghost watched through its replay (drill deploy, converter loop) to its end spawn, the camera handed to the spawned rover, whose tanks equal its end snapshot."
+description = "MINE-6: V's manual mining flight replayed step for step on his real rover: four drills deployed and started, a 5x / 10x / 50x / 100x rails ladder, the ISRU's Lf+Ox and then MonoPropellant each switched on and off while on rails, the radiators flicked off and on while on rails, a 1x stop and retract, a scene-exit commit at the Space Center, Rewind-to-Launch, and from a neighbouring rover the miner's ghost watched through its replay (drill deploy, converter loop) to its end spawn, the watch ending on the watcher with one message naming the spawned rover (owner ruling 2026-12-01), whose tanks equal its end snapshot."
 instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "rewind", "scene-exit", "watch-mode", "MINE-6"]
 
@@ -170,7 +170,7 @@ steps = [
   # The watched replay: V's 100x cap up to just before the stop at the recording's 1560 ...
   { cmd = "WarpToUT",            args = { ut = "1562", maxRate = "100" },                 expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "mine6-replay-before-end" },            expect = "OK" },
-  # ... then 1x across the end (retract + at most 15 s): the end spawn and the camera handoff.
+  # ... then 1x across the end (retract + at most 15 s): the end spawn and the watch end.
   { cmd = "WarpToUT",            args = { ut = "1590", maxRate = "1" },                   expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine6-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },
@@ -190,12 +190,10 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The miner's committed recording plus the segment the end spawn opens: the camera handoff
-# makes the spawned rover active, and flying a Parsek-spawned vessel again continues in a
-# new segment under its recording (its regenerated part ids are not in the ghost snapshot).
-# Measured 2 on `2026-10-22_1619`; the segment opens ~1 s after the spawn, inside the 1x
-# wait to UT 1590, long before the SaveGame.
-count = { min = 2, max = 2 }
+# The miner's committed recording alone: since the owner ruling of 2026-12-01 11:29Z the watch
+# end leaves the camera on the watcher, so the spawned rover is never made active and opens no
+# segment (until then: 2, measured on `2026-10-22_1619`, the miner plus the rover's segment).
+count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
@@ -262,14 +260,13 @@ required = [
   "(?s)MISSIONMARK label=mine6-rewound-reloaded .*?Converter loops driven: [1-9][0-9]* \\(vessel='Mining Rover RC'\\)",
   "(?s)MISSIONMARK label=mine6-rewound-reloaded .*?apply family=ConverterDeactivated surface=converter-loop rec=[0-9]+ pid=[0-9]+ applied=[1-9][0-9]* ",
   "(?s)MISSIONMARK label=mine6-rewound-reloaded .*?apply family=DeployableRetracted surface=deployable rec=[0-9]+ pid=[0-9]+ applied=[1-9][0-9]* ",
-  # The end spawn while watched hands the active vessel to the spawned rover
-  # (ParsekPlaybackPolicy.cs:802-811 or the deferred :578-587 -> ParsekFlight.cs:21245), and
-  # that is the vessel the store reads back as the spawn.
+  # The end spawn while watched ends the watch (owner ruling 2026-12-01 11:29Z, todo
+  # WATCH-END-SPAWN-RETURNS; re-pinned, flown green 2026-12-01_1211): the camera stays on the
+  # watcher and one screen message names the spawned rover, which the store reads back as the
+  # spawn. Until 2026-12-01 the watch switched the active vessel to the rover, whose resume
+  # continued in a new segment; nothing makes the rover active now, so no segment is recorded.
   "MISSIONMARK label=mine6-spawned-true-[0-9]+ ",
-  # The second recording is that segment, under the committed miner recording
-  # (ParsekFlight.TryContinueRestoredSpawnInNewSegment).
-  "MISSIONMARK label=mine6-committed-1-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=mine6-replay-before-end [\\s\\S]*Resumed spawn continues in a new segment: rec=\\1 segment=[0-9a-f-]{36} vessel='Mining Rover RC' pid=([0-9]+) [\\s\\S]*MISSIONMARK label=mine6-spawned-true-\\2 ",
-  "(?s)MISSIONMARK label=mine6-replay-before-end .*?Activated spawned vessel pid=([0-9]+) \\(Mining Rover RC\\).*?MISSIONMARK label=mine6-spawned-true-\\1 ",
+  "(?s)MISSIONMARK label=mine6-replay-before-end .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=([0-9]+) name='Mining Rover RC' sit=\\S+ body=\\S+ watch=near focus=StayOnShip message='Mining Rover RC is now a real vessel[^'\\r\\n]*'.*?MISSIONMARK label=mine6-spawned-true-\\1 ",
   "(?s)MISSIONMARK label=mine6-spawned-(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
   # The spawned rover carries the end pose and state: drills retracted, no converter running.
   "(?s)MISSIONMARK label=mine6-spawned-true-.*?partaction applied button=inspect pid=[0-9]+ part='MiniDrill' [^\\r\\n]*state='(?:(?!deployed=1)[^'\\r\\n])*deployed=0(?:(?!deployed=1)[^'\\r\\n])*' count=4 ",
@@ -277,6 +274,8 @@ required = [
 ]
 forbidden = [
   "Idle on pad at scene exit",
+  # Todo WATCH-END-SPAWN-RETURNS: the watch end never switches to the spawned rover.
+  "Activated spawned vessel pid=",
   "\\[Parsek\\]\\[ERROR\\]",
   "partaction rejected",
   "warptout refused",
@@ -293,8 +292,6 @@ forbidden = [
   "uidCollisions=[1-9]",
   # A part lost while recording (radiators off too long overheats the 1200 K parts).
   "Within-segment breakage",
-  # ParsekFlight.cs:21241 / :21249: the camera handoff did not reach the spawned rover.
-  "Spawned vessel pid=[0-9]+ not loaded",
   "Resumed spawn segment refused",
   "Could not find spawned vessel pid=",
 ]

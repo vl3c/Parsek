@@ -1,8 +1,25 @@
 schema = 1
 id = "FW-16-far-watch-end-spawn-switch"
 # =====================================================================================
-# FAR WATCH: THE WATCHED GHOST ENDS AS A REAL VESSEL, AND THE FAR WATCH ENDS BY A SWITCH
-# FROM THE DRONE TO IT (NO HAND-BACK TO THE SHIP).
+# FAR WATCH: THE WATCHED GHOST ENDS AS A REAL VESSEL, AND THE FAR WATCH ENDS LIKE EVERY
+# OTHER WATCH END: THE NORMAL HAND-BACK TO THE SHIP, AT 1x, WITH ONE SCREEN MESSAGE.
+#
+# RE-PINNED 2026-12-01 (branch `watch-end-warp-1x`, todos WATCH-END-SPAWN-RETURNS and
+# WATCH-END-WARP-TO-1X), FLOWN GREEN `2026-12-01_1158`: owner ruling 2026-12-01 11:29Z (V: "i agree
+# with fable and you; 2") replaces the 2026-11-28 17:38Z switch to the spawned vessel. Both
+# acts now require: the hold for the spawn as before, then `[WatchEnd] watch end: the watched
+# ghost is now a real vessel ... sit=ORBITING body=Kerbin watch=far focus=ReturnToShip
+# message='... is now a real vessel in Kerbin orbit'` (the one screen message), the hand-back
+# with reason GhostSpawned (`ForceSetActiveVessel target=ship ... result=True`, the ship
+# camera restored), Teardown -> Idle reason=GhostSpawned, the ship's recording the same
+# background recording at the hand-over out and the hand-back, the spawned vessel's own map
+# state read after the teardown (`end spawn: spawned vessel map state ... alive=True
+# sit=ORBITING ... active=False`; in act 2, in map view, its renderer enabled with icons
+# drawn: the #2951 icon check, now on the spawned vessel without a switch to it), and the
+# watch-end 1x (`[WatchWarp] watch end: time warp set to 1x reason=GhostSpawned at=hand-back`).
+# Forbidden: any switch to the spawned vessel (`target=spawned`, `reason=EndSpawnSwitch`,
+# `focus=SwitchToSpawned`, `falling back to the spawned vessel`). The history below describes
+# the 2026-11-28 shape (the switch), kept for its flights.
 #
 # AUTHORED 2026-11-28 (branch `far-watch-fix2`, design `docs/dev/design-far-watch.md` 13 #17
 # / 17.4, owner ruling 2026-11-28 17:38Z and its same-day follow-up). FLOWN GREEN 2026-11-28
@@ -54,15 +71,17 @@ id = "FW-16-far-watch-end-spawn-switch"
 # to the spawned vessel pid=... not made reason=...; handing back to the ship`) reds it on the
 # forbids. Do not loosen it to pass.
 #
-# WHAT IT PROVES (13 #17):
-#   1. The policy arms the switch for the followed recording before it leaves the watch, and
-#      the watch exit holds the far watch instead of handing back, the drone coasting on the
-#      ghost's orbit (Inertial) for an orbital end.
-#   2. The far watch ends with reason EndSpawnSwitch: Following -> HandoverBack, the focus
-#      switch to the spawned vessel (`ForceSetActiveVessel target=spawned ... result=True`),
-#      HandoverBack -> Teardown, the drone destroyed while not active, Teardown -> Idle.
-#   3. No hand-back to the ship and no ship settle check; the ship's recording stays the
-#      same background recording it was at the hand-over out.
+# WHAT IT PROVES (13 #17, as re-pinned 2026-12-01):
+#   1. The policy arms the end spawn for the followed recording before it leaves the watch,
+#      and the watch exit holds the far watch instead of handing back, the drone coasting on
+#      the ghost's orbit (Inertial) for an orbital end.
+#   2. The spawn ends the far watch with the normal hand-back to the ship (reason
+#      GhostSpawned): one screen message naming the spawned vessel in Kerbin orbit, the
+#      switch to the ship, the teardown, Idle, and time warp at 1x.
+#   3. The spawned vessel exists in orbit, is not made active, and its map icon draws (act 2,
+#      in map view); the ship's recording stays the same recording across the watch.
+# (Until 2026-12-01: the far watch ended with reason EndSpawnSwitch, focus going from the
+# drone to the spawned vessel, no hand-back to the ship and no ship settle check.)
 #
 # NOT COVERED: the warp-end deferred spawn and the held ghost's retry spawn (the two other
 # arm sites); a landed end spawn (terrain wait on the spawned vessel).
@@ -124,7 +143,7 @@ id = "FW-16-far-watch-end-spawn-switch"
 #   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2128`, 128 s).
 # =====================================================================================
 tier = "operator"
-description = "Far watch on a ghost whose recording ends as a real vessel, on refly-a-recorded-end-spawn (refly-a-recorded with the probe recording put back to not yet spawned and latched into replay scope): a direct far start by recording id on the probe past 450 km from the Jumping Flea, followed to its Orbiting end at 1x; the end spawn ends the far watch by a switch from the drone to the spawned vessel (reason EndSpawnSwitch), with no hand-back to the ship. First flight 2026-11-28_2038 red on REC-003 only (the ship's recording ends in the background; the spec now declares it). LIVE-PROVEN 2026-11-28 (2026-11-28_2128)."
+description = "Far watch on a ghost whose recording ends as a real vessel, on refly-a-recorded-end-spawn (refly-a-recorded with the probe recording put back to not yet spawned and latched into replay scope): a direct far start by recording id on the probe past 450 km from the Jumping Flea, followed to its Orbiting end at 10x in map view and at 1x; since the owner ruling of 2026-12-01 11:29Z the end spawn ends the far watch with the normal hand-back to the ship (reason GhostSpawned), one screen message naming the new vessel, the spawned vessel left in orbit with its map icon, and time warp at 1x. RE-PINNED AND LIVE-PROVEN 2026-12-01 (2026-12-01_1158; the earlier switch to the spawned vessel was LIVE-PROVEN 2026-11-28, 2026-11-28_2128)."
 instanceProfile = "stock-minimal"
 tags = ["FW-16", "far-watch", "watch-mode", "warp", "kerbin", "spawn", "flown"]
 
@@ -157,14 +176,15 @@ steps = [
   # vessel past the end and the spawned vessel's map state after the switch.
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # Across the end (1060.71) at 10x: the warp-deferred spawn and the held ghost; the warp
-  # ends at 1160, the deferred spawn runs and the far watch switches to it.
+  # ends at 1160, the deferred spawn runs and the far watch hands back to the ship (2026-12-01).
   { cmd = "WarpToUT", args = { ut = "1160", maxRate = "10" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1180", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1195", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw16-warp-done" }, expect = "OK" },
   { cmd = "ExitMapView", expect = "OK" },
-  # The switch to the spawned probe starts a recording of it (flight 2026-11-30_1656: the
-  # reload refused `recording-active`): stop and drop it, so no merge dialog opens either.
+  # Before 2026-12-01 the switch to the spawned probe started a recording of it (flight
+  # 2026-11-30_1656: the reload refused `recording-active`); kept: stop and drop whatever runs,
+  # so no merge dialog opens at the reload.
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   # ---- the 1x act (the lane's original shape) ----
@@ -173,15 +193,16 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "ExitMapView", expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "710", maxRate = "1" }, expect = "OK", budget = 120 },
-  # A fresh recording of the Flea, so the switch's ship line reads tracked=background.
+  # A fresh recording of the Flea, so the ship lines read tracked=background across the watch.
   { cmd = "StartRecording", expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "fw16-1x-start" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", rec = "rec_d4b696b61b544c1e8013073c611c8477", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The coast under the ghost's limit, to 20 s before the end (UT 1060.71).
   { cmd = "WarpToUT", args = { ut = "1040" }, expect = "OK", budget = 300 },
-  # Across the end at 1x: the end spawn and the switch.
-  { cmd = "WarpToUT", args = { ut = "1080", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Across the end at 1x: the end spawn and the hand-back to the ship (to 1100 since 2026-12-01:
+  # the hand-back's load, switch, terrain wait and settle check run inside the leg).
+  { cmd = "WarpToUT", args = { ut = "1100", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw16-act1-done" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -202,22 +223,28 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "farwatch start complete ",
   "ghostDevM=[0-9]{1,4}\\.[0-9] ghostDevSamples=[1-9][0-9]* ",
-  "(?s)\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; the far watch ends by a switch to it.*?\\[FarWatch\\] end spawn pending: drone hold=Inertial terminal=Orbiting rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 body=Kerbin.*?\\[FarWatch\\] end spawn pending: follow stopped, drone held rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; waiting for the spawned vessel.*?\\[FarWatch\\] end spawn: switching from the drone to the spawned vessel pid=([0-9]+) '[^'\\n]*' loaded=(True|False); no hand-back to the ship.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=EndSpawnSwitch .*?\\[FarWatch\\] ForceSetActiveVessel target=spawned loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=HandoverBack to=Teardown reason=EndSpawnSwitch .*?\\[FarWatch\\] end spawn: the spawned vessel pid=\\1 '[^'\\n]*' is active; the ship shipPid=2905720181 stays on rails.*?\\[CameraDrone\\] destroying drone pid=[0-9]+ active=False reason=end-spawn-switch.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=EndSpawnSwitch .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\S+ tracked=background shipPid=2905720181",
-  "(?s)\\[FarWatch\\] ship recording at the hand-over out recId=(\\S+) tracked=background .*?\\[FarWatch\\] ship recording at the end-spawn-switch recId=\\1 tracked=background ",
+  # Act 1 (1x), the whole chain (owner ruling 2026-12-01 11:29Z): the hold, the one message,
+  # the normal hand-back to the ship with reason GhostSpawned, Idle, the spawned vessel left in
+  # orbit and not active, and the watch-end 1x.
+  "(?s)MISSIONMARK label=fw16-1x-start .*?\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; the far watch holds for the spawn, then hands back to the ship.*?\\[FarWatch\\] end spawn pending: drone hold=Inertial terminal=Orbiting rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 body=Kerbin.*?\\[FarWatch\\] end spawn pending: follow stopped, drone held rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477; waiting for the spawned vessel.*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=([0-9]+) name='[^'\\n]*' sit=ORBITING body=Kerbin watch=far focus=ReturnToShip message='[^'\\n]* is now a real vessel in Kerbin orbit'.*?\\[FarWatch\\] end spawn: the watched ghost is now a real vessel pid=\\1; handing back to the ship shipPid=2905720181.*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=GhostSpawned .*?\\[FarWatch\\] ForceSetActiveVessel target=ship loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=HandoverBack to=Teardown reason=GhostSpawned .*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=GhostSpawned .*?\\[FarWatch\\] end spawn: spawned vessel map state pid=\\1 alive=True sit=ORBITING body=Kerbin mapView=\\S+ rendererEnabled=\\S+ drawIcons=\\S+ active=False.*?MISSIONMARK label=fw16-act1-done ",
+  "(?s)MISSIONMARK label=fw16-1x-start .*?\\[FarWatch\\] ship recording at the hand-over out recId=(\\S+) tracked=background .*?\\[FarWatch\\] ship recording at the hand-back recId=\\1 tracked=background .*?MISSIONMARK label=fw16-act1-done ",
+  "(?s)MISSIONMARK label=fw16-1x-start .*?\\[WatchWarp\\] watch end: time warp set to 1x reason=GhostSpawned at=hand-back fromRate=[0-9.]+ fromIndex=[0-9]+ (rails|physics) beforeRate=[0-9.]+ toRate=1 toMode=rails .*?MISSIONMARK label=fw16-act1-done ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "farwatch status state=Idle ",
   # Act 1 (1x): the drone goes onto the end orbit at the hold.
   "(?s)MISSIONMARK label=fw16-1x-start .*?\\[CameraDrone\\] drone placed on the end orbit context=(?:past-end|end-spawn) rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 source=\\S+ body=Kerbin altM=[4-6][0-9]{5} .*?MISSIONMARK label=fw16-act1-done ",
-  # Act 2 (10x): the drone on the end orbit, the held ghost on it, no fall, and the switch.
+  # Act 2 (10x): the drone on the end orbit, the held ghost on it, no fall, then the return.
   "(?s)MISSIONMARK label=fw16-warp-start .*?\\[CameraDrone\\] drone placed on the end orbit context=past-end rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 source=\\S+ body=Kerbin altM=[4-6][0-9]{5} .*?MISSIONMARK label=fw16-warp-done ",
   "(?s)MISSIONMARK label=fw16-warp-start .*?Ghost held during warp-deferred spawn: #[0-9]+ \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477 .*?Held ghost placed on its end orbit: #[0-9]+ \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477 .*?MISSIONMARK label=fw16-warp-done ",
   "(?s)MISSIONMARK label=fw16-warp-start .*?\\[FarWatch\\] past-end hold ended reason=end-spawn rec=#[0-9]+ id=rec_d4b696b61b544c1e8013073c611c8477 hold=Inertial ticks=[1-9][0-9]* droneMinAltM=[4-6][0-9]{5} .*?MISSIONMARK label=fw16-warp-done ",
-  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[FarWatch\\] end spawn: switching from the drone to the spawned vessel pid=[0-9]+ .*?\\[FarWatch\\] ForceSetActiveVessel target=spawned loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=EndSpawnSwitch .*?MISSIONMARK label=fw16-warp-done ",
+  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=([0-9]+) name='[^'\\n]*' sit=ORBITING body=Kerbin watch=far focus=ReturnToShip .*?\\[FarWatch\\] ForceSetActiveVessel target=ship loaded=True packed=(True|False) result=True.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=GhostSpawned .*?MISSIONMARK label=fw16-warp-done ",
   # Act 2 in map view (header, ACT 2 MAP VIEW): past the end the held ghost's map vessel is
   # parked on the end orbit, and its line and icon draw until the deferred spawn runs.
   "(?s)MISSIONMARK label=fw16-warp-start .*?Map vessel parked on its terminal orbit while its end spawn waits: rec=rec_d4b696b61b544c1e8013073c611c8477 idx=[0-9]+ pid=([0-9]+) body=Kerbin .*?Orbit line decision: pid=\\1 reason=terminal-visible lineActive=True drawIcons=ALL .*?Deferred spawn executing: #[0-9]+ \"[^\"\\n]*\" id=rec_d4b696b61b544c1e8013073c611c8477.*?MISSIONMARK label=fw16-warp-done ",
-  # The spawned vessel, made active by the switch in map view, keeps its icon nodes on.
-  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[FarWatch\\] end spawn: switching from the drone to the spawned vessel pid=([0-9]+) .*?Map view switch: active vessel map state pid=\\1 vessel='[^'\\n]*' action=(?:None|Restore) reason=\\S+ drawNodes=(?:True|False)->True .*?MISSIONMARK label=fw16-warp-done ",
+  # The spawned vessel in orbit, not active, and its icon drawn in map view (#2951's icon
+  # check, read on the spawned vessel itself now that nothing switches to it).
+  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=([0-9]+) .*?\\[FarWatch\\] end spawn: spawned vessel map state pid=\\1 alive=True sit=ORBITING body=Kerbin mapView=True rendererEnabled=True drawIcons=(?!NONE)\\S+ active=False.*?MISSIONMARK label=fw16-warp-done ",
+  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[WatchWarp\\] watch end: time warp set to 1x reason=GhostSpawned at=hand-back fromRate=[0-9.]+ fromIndex=[0-9]+ (rails|physics) beforeRate=[0-9.]+ toRate=1 toMode=rails .*?MISSIONMARK label=fw16-warp-done ",
 ]
 forbidden = [
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
@@ -225,14 +252,19 @@ forbidden = [
   "rails warp mode restore threw",
   "end spawn pending: drone hold=BodyFixed",
   "not made reason=never-loaded",
+  # Owner ruling 2026-12-01 11:29Z: nothing switches to the spawned vessel while the ship can
+  # take focus back, and nothing carries a rate past the watch end.
+  "ForceSetActiveVessel target=spawned",
+  "reason=EndSpawnSwitch",
+  "focus=SwitchToSpawned",
+  "falling back to the spawned vessel",
+  "end spawn: no vessel can take focus",
   "drone keeps its last follow orbit",
   "Held ghost could not be placed on its end orbit",
   "end orbit state failed",
   "end-spawn switch not armed",
   "end-spawn switch dropped",
-  "; handing back to the ship",
   "reason=WatchExit",
-  "\\[FarWatch\\] ship after the far watch verdict=",
   "ForceSetActiveVessel refused",
   "ForceSetActiveVessel threw",
   "follow re-keyed to the watched recording",
@@ -252,6 +284,9 @@ forbidden = [
   "Orbit line decision: pid=[0-9]+ reason=past-body-frame-end lineActive=False [^\\r\\n]*currentUT=1(?:06[1-9]|0[7-9][0-9]|1[0-5][0-9])\\.",
   "Map view switch: active vessel map state [^\\r\\n]*drawNodes=\\S+->False",
   "Map view switch: refresh threw",
+  # Todo WATCH-END-WARP-TO-1X: the end spawn's switch never carries the far watch's rate on.
+  "far watch warp carry: [^\\r\\n]* at=hand-back ",
+  "watch end: time warp SetRate\\(0\\) threw",
   "ghostDevM=[0-9]{5,}",
   "timejump refused reason=backward-jump",
 ]

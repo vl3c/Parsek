@@ -409,20 +409,21 @@ namespace Parsek.Tests
             Assert.Contains("pastEndHeldRecordingId = null;", reset);
         }
 
-        // catches: item 17 (owner ruling 2026-11-28 17:38Z), the end-spawn watch exit handing
-        // back before the spawn is known; the end going through a hand-back to the ship (or a
-        // far Switch-To replay) instead of the drone-to-spawn switch; the switch skipping its
-        // gates; the ship camera restored onto the wrong vessel; the ship's settle armed for a
+        // catches: item 17 (owner ruling 2026-12-01 11:29Z, replacing the 2026-11-28 switch): the
+        // end-spawn watch exit handing back before the spawn is known; the spawn end switching to
+        // the spawned vessel while the ship can take focus back (the normal hand-back with reason
+        // GhostSpawned is the end now); the one screen message lost; the fallback switch skipping
+        // its gates; the ship camera restored onto the wrong vessel; the ship's settle armed for a
         // ship left on rails; a failed spawn leaving the watch held; or an arm site lost.
         [Fact]
-        public void EndSpawn_HoldsTheExit_AndSwitchesFromTheDroneToTheSpawn()
+        public void EndSpawn_HoldsTheExit_ThenHandsBackToTheShip_WithTheSpawnAsFallback()
         {
             string flight = Read("Controllers/ParsekFlight.cs");
             string exit = Body(flight, "internal void EndFarWatchOnWatchExit()");
             Assert.True(exit.IndexOf("TryHoldForEndSpawn", StringComparison.Ordinal)
                 < exit.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
-            string act = Body(flight, "internal void DeferredActivateVesselFromPolicy(uint vesselPid)");
-            int end = act.IndexOf("TryEndBySwitchToSpawned(vesselPid)", StringComparison.Ordinal);
+            string act = Body(flight, "internal void OnWatchedGhostSpawnedFromPolicy(uint vesselPid)");
+            int end = act.IndexOf("TryEndForGhostSpawned(vesselPid)", StringComparison.Ordinal);
             Assert.True(end >= 0 && end < act.IndexOf("StartCoroutine", StringComparison.Ordinal));
             Assert.DoesNotContain("ReplayOwnedVesselSwitch", act);
             string gate = Body(flight, "internal string DescribeEndSpawnSwitchBlockForFarWatch(uint targetPid)");
@@ -431,12 +432,21 @@ namespace Parsek.Tests
             Assert.Contains("PendingTreeSlot.HasPendingTree", gate);
 
             string gaps = Read("Controllers/FarWatchController.Gaps.cs");
-            string sw = Body(gaps, "internal bool TryEndBySwitchToSpawned(uint pid)");
+            string sw = Body(gaps, "internal bool TryEndForGhostSpawned(uint pid)");
             Assert.DoesNotContain("RequestEndThenSwitch", sw);
+            int decide = sw.IndexOf("WatchEndSpawn.DecideFarEnd(shipUsable, v != null, block)", StringComparison.Ordinal);
             int block = sw.IndexOf("DescribeEndSpawnSwitchBlockForFarWatch(pid)", StringComparison.Ordinal);
+            int message = sw.IndexOf("ParsekLog.ScreenMessage(message, 5f);", StringComparison.Ordinal);
+            int ret = sw.IndexOf("RequestEnd(FarWatchEndReason.GhostSpawned)", StringComparison.Ordinal);
             int arm = sw.IndexOf("endSpawnTarget = v;", StringComparison.Ordinal);
-            Assert.True(block >= 0 && block < arm);
-            Assert.True(arm < sw.IndexOf("RequestEnd(FarWatchEndReason.EndSpawnSwitch)", StringComparison.Ordinal));
+            Assert.True(block >= 0 && block < decide, "the switch gate is read before the decision");
+            Assert.True(message > decide && ret > message, "one message, then the hand-back to the ship");
+            Assert.Equal(1, CountOf(sw, "ParsekLog.ScreenMessage("));
+            Assert.True(arm > ret && arm < sw.IndexOf("RequestEnd(FarWatchEndReason.EndSpawnSwitch)", StringComparison.Ordinal));
+            string fallback = Body(gaps, "private bool TryFallBackToSpawnedVessel(string why)");
+            Assert.Contains("WatchEndSpawn.ShouldFallBackToSpawned(endReason == FarWatchEndReason.GhostSpawned, alive, block)", fallback);
+            Assert.Contains("endReason = FarWatchEndReason.EndSpawnSwitch;", fallback);
+            Assert.Contains("RetargetWarpStepToSpawned();", fallback);
             string upd = Body(gaps, "private void UpdateEndSpawnSwitch()");
             int force = upd.IndexOf("ForceSwitch(v, \"spawned\")", StringComparison.Ordinal);
             Assert.True(force >= 0 && force < upd.IndexOf("DestroyDrone(\"end-spawn-switch\")", StringComparison.Ordinal));
@@ -456,13 +466,26 @@ namespace Parsek.Tests
             string hb = Body(main, "private void UpdateHandoverBack()");
             Assert.True(hb.IndexOf("UpdateEndSpawnSwitch();", StringComparison.Ordinal)
                 < hb.IndexOf("RestoreShipCamera();", StringComparison.Ordinal));
+            // The hand-back's failures fall back to the spawned vessel before any abort.
+            Assert.Contains("TryFallBackToSpawnedVessel(\"ship-gone\")", hb);
+            Assert.True(hb.IndexOf("TryFallBackToSpawnedVessel(\"ship-never-loaded\")", StringComparison.Ordinal)
+                < hb.IndexOf("Transition(FarWatchTrigger.ShipNeverLoaded", StringComparison.Ordinal));
+            Assert.True(hb.IndexOf("TryFallBackToSpawnedVessel(\"switch-failed-after-retry\")", StringComparison.Ordinal)
+                < hb.IndexOf("AbortHandbackSwitch(cameraLost ? \"camera-lost\" : \"switch-failed-after-retry\"", StringComparison.Ordinal));
+            // The near watch: the spawn is announced once and takes focus only as a fallback.
+            string near = Body(flight, "private void AnnounceSpawnedVesselAfterNearWatch(Vessel v)");
+            int nd = near.IndexOf("WatchEndSpawn.DecideNearFocus(originalUsable, true, v.loaded)", StringComparison.Ordinal);
+            int nm = near.IndexOf("ParsekLog.ScreenMessage(message, 5f);", StringComparison.Ordinal);
+            int ng = near.IndexOf("if (focus != NearGhostSpawnedFocus.SwitchToSpawned)", StringComparison.Ordinal);
+            int nf = near.IndexOf("FlightGlobals.ForceSetActiveVessel(v);", StringComparison.Ordinal);
+            Assert.True(nd >= 0 && nm > nd && ng > nm && nf > ng, "decide, announce, then switch only as the fallback");
             string finish = Body(main, "private void FinishTeardown()");
             Assert.Contains("if (!endSpawnSwitched)", finish);
             Assert.Contains("Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;", Body(main, "private void TickTeardown()"));
 
             string policy = Read("Controllers/ParsekPlaybackPolicy.cs");
             int arm1 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);", StringComparison.Ordinal);
-            Assert.True(arm1 >= 0 && policy.IndexOf("host.ExitWatchModeFromPolicy();", arm1, StringComparison.Ordinal) > arm1);
+            Assert.True(arm1 >= 0 && policy.IndexOf("host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);", arm1, StringComparison.Ordinal) > arm1);
             int arm2 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", StringComparison.Ordinal);
             Assert.True(arm2 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"already-spawned-or-no-snapshot\")", arm2, StringComparison.Ordinal) > arm2);
             int arm3 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", arm2 + 1, StringComparison.Ordinal);
@@ -535,6 +558,14 @@ namespace Parsek.Tests
             Assert.True(body.IndexOf("CaptureShipLastPlace(v);", StringComparison.Ordinal)
                 < body.IndexOf("ship = null;", StringComparison.Ordinal));
             Assert.Contains("shipLastPlacePending = shipLostScreenPending;", body);
+        }
+
+        private static int CountOf(string text, string needle)
+        {
+            int n = 0;
+            for (int k = text.IndexOf(needle, StringComparison.Ordinal); k >= 0; k = text.IndexOf(needle, k + 1, StringComparison.Ordinal))
+                n++;
+            return n;
         }
     }
 }
