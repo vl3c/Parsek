@@ -16,7 +16,8 @@ id = "MRW-4-rewatch-crash-recovery"
 # vessels 1, milestones 6). The one red: `Recovery message shown folder=b1-pad-craft
 # posted=False`, the recovery's screen message is dropped (todo
 # REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), quarantined below by its two exact tokens; the lane
-# reads EXPECTED-FAIL until the fix, then XPASS.
+# reads EXPECTED-FAIL until the fix, then XPASS. Re-flown with the quarantine:
+# `2026-12-01_2002` EXPECTED-FAIL attempt 1 (705 s wall, the same lines, careerCompare PASS).
 #
 # THE TWO-BOOT SHAPE: `Rewatch op=abandon` is the seam's test-only op that answers OK, arms
 # `RewatchSession.ArmAbandonQuit` and quits the game WITHOUT leaving the rewatch: the quit
