@@ -1187,34 +1187,36 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
-        # 2026-11-07_2214, PASS attempt 1 (mission wall 212 s, branch head
-        # d25869f, automation DLL sha256 prefix deeb466b), --keep-parsek, from
-        # the run's own `_save` snapshot. B23's Duna->Ike machine flown from the
-        # UNSTRIPPED `duna-direct-recorded` with no kill pair, so the hop joined
-        # B17's committed tree ccb5e4af: ONE tree that crosses Duna's SOI and
-        # Ike's, the shape the lone-moon hold engages on.
+        # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation
+        # DLL sha256 prefix 04711f0d), --keep-parsek, from the run's own `_save`
+        # snapshot. Re-harvested on a build carrying PR #2588: the first harvest
+        # (2026-11-07_2214) carried COMMITTED-RESTORE-APPENDS-TO-ROOT's stray Ike tail
+        # on the root. B23's Duna->Ike machine flown from the UNSTRIPPED
+        # `duna-direct-recorded` with no kill pair, so the hop joined B17's committed
+        # tree ccb5e4af: ONE tree that crosses Duna's SOI and Ike's, the shape the
+        # lone-moon hold engages on.
         #
-        # FOUR recordings, not B17's two: the load-time split left the restore
-        # on the root 311d98e3 (activeRec on the SOI line), and the commit-time
-        # optimizer re-split the resumed recording into 311d98e3 the pad head
-        # [4,653,504..4,653,682] (no terminal), cb6acf4e Kerbin->Duna
-        # (Orbiting Duna), 9e2f5bfa the Duna->Ike hop [9,160,396.8..9,181,507.7]
-        # (Orbiting Ike), plus B17's booster debris 3397c2e5 (Destroyed).
+        # THREE recordings: the load-time split cut the root into 311d98e3 the pad
+        # head [4,653,504..4,653,682] (no terminal) and the tail 0efa81df, moved the
+        # tree's active recording to the tail, and the restore resumed there, so the
+        # Duna->Ike hop is recorded on 0efa81df after its Kerbin->Duna coast (one
+        # row Kerbin->Sun->Duna->Ike, Orbiting Ike; the commit-time optimizer keeps
+        # the same-class Exo SOI changes cohesive), plus B17's booster debris
+        # 3397c2e5 (Destroyed). The root's sections are all Kerbin.
         #
         # The save also carries the tree a SECOND time as `isActive = True`:
         # after the commit the committed-spawned restore resumed the tree on the
         # live probe and FlushAndQuit wrote it (SaveActiveTreeIfAny). saveparse
         # dedupes it, so `trees` stays 1.
         "duna-ike-recorded": {
-            "trees": 1, "committedTrees": 1, "recordings": 4,
+            "trees": 1, "committedTrees": 1, "recordings": 3,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
-            "terminalStates": {"Orbiting": 2, "Destroyed": 1},
+            "terminalStates": {"Orbiting": 1, "Destroyed": 1},
             "branchPoints": {"JointBreak": 1},
-            "minAuthoritativeSidecars": 16,
+            "minAuthoritativeSidecars": 12,
             "recordingIds": ["311d98e32547491e8dd37aec2526d25d",
-                             "cb6acf4e1f4043878db57c89ffc9948f",
-                             "9e2f5bfae0b6414893f2c4a0be740a57",
+                             "0efa81dfa23641869f760671ee9bf152",
                              "3397c2e5d9f2433caca2e419d7e356b7"],
             "schemaGeneration": 4,
         },

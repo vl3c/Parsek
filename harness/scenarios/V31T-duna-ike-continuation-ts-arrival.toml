@@ -85,8 +85,8 @@ D14 = ["duna", "ike", "scene-ts", "scene-ksc", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# As V31M: `duna-ike-recorded` ships N = 4 `.prec` sidecars, so {N, N + 1}.
-count = { min = 4, max = 5 }
+# As V31M: `duna-ike-recorded` ships N = 3 `.prec` sidecars, so {N, N + 1}.
+count = { min = 3, max = 4 }
 
 [expectations.logContracts]
 # CANDIDATE, not required (see the header): "MOON HOLD keeps the destination loiter whole: dest=Duna moons=1 ",
