@@ -696,7 +696,7 @@ GAME
 				ghostSnapshotMode = Separate
 				sidecarEpoch = 4
 				loopPlayback = True
-				loopIntervalSeconds = 600
+				loopIntervalSeconds = 300
 				startBodyName = Kerbin
 				startBiome = Shores
 				startSituation = Prelaunch

@@ -1,8 +1,8 @@
 """Drift gates for `kerbin-splashdown-overlap-loop` (the FW-30 host).
 
 DERIVED from `kerbin-splashdown-recorded` by `harness/tools/build_kerbin_splashdown_overlap_loop.py`
-(read its docstring for why): the source with W1's Kerbal X looping alone every 600 s, a plain
-one-recording overlap loop. These cells keep the derivation mechanical and re-check, from the
+(read its docstring for why): the source with W1's Kerbal X looping alone every 300 s, a plain
+one-recording overlap loop once the load splits it (its coast row overlaps). These cells keep the derivation mechanical and re-check, from the
 committed bytes, the facts FW-30 relies on: only the looped recording's two loop values change,
 it is loopable (it names a launch site, so the load-time sweep keeps the flag), the period is
 in seconds and shorter than the recording (an overlap loop) with the launches FW-30's timeline
@@ -24,8 +24,14 @@ FW30 = os.path.join(HARNESS_ROOT, "scenarios", "FW-30-far-watch-w-overlap-copies
 SHIP_PID = "1013365558"
 # FW-30's timeline: the far start, the far-case W and the near-case W.
 FAR_START_UT = 1535.0
-FAR_W_UT = 2095.0
-NEAR_W_UT = 2480.0
+FAR_W_UT = 1815.0
+NEAR_W_UT = 2017.0
+END_UT = 2027.0
+# The cold load's optimizer splits the looped recording at these UTs (FW-30 `2026-12-01_2317`:
+# `Split candidate (PersistedPhaseChange): ... splitUT=212.20`, the descent row from 853.7);
+# FW-30 watches the coast row between them, each row keeping the loop values.
+COAST_START_UT = 212.2
+COAST_END_UT = 853.7
 
 
 def _load_builder():
@@ -80,19 +86,22 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         period = float(_value(self.rec, "loopIntervalSeconds"))
         start = float(_value(self.rec, "explicitStartUT"))
         end = float(_value(self.rec, "explicitEndUT"))
-        duration = end - start
+        self.assertTrue(start < COAST_START_UT < COAST_END_UT < end)
+        # The ascent row is shorter than the period (no overlap); the coast row overlaps.
+        self.assertGreater(period, COAST_START_UT - start)
+        duration = COAST_END_UT - COAST_START_UT
         self.assertLess(period, duration)
-        self.assertLessEqual(-(-duration // period), 20)
-        launch = lambda k: start + k * period
-        # The far start follows copy 2 past 200 km (age past 232 s), still flying.
-        self.assertTrue(launch(2) + 240 < FAR_START_UT < launch(2) + duration)
-        self.assertLess(FAR_START_UT, launch(3))
-        # The far-case W: copy 3 past 232 s (past 200 km), copy 2 still flying.
-        self.assertTrue(launch(3) + 240 < FAR_W_UT < launch(2) + duration)
-        self.assertLess(FAR_W_UT, launch(4))
-        # The near-case W: copy 4 under 60 s old (under 10 km), copy 3 still flying.
-        self.assertTrue(launch(4) < NEAR_W_UT < launch(4) + 60)
-        self.assertLess(NEAR_W_UT, launch(3) + duration)
+        launch = lambda k: COAST_START_UT + k * period
+        # The far start: copy 4 past 100 s old (about 300 km), copy 5 not launched yet.
+        self.assertTrue(launch(4) + 100 < FAR_START_UT < launch(5))
+        # The far-case W: copy 5 past 100 s old (about 300 km), copy 4 still flying.
+        self.assertTrue(launch(5) + 100 < FAR_W_UT < launch(4) + duration)
+        self.assertLess(FAR_W_UT, launch(6))
+        # The near-case W: copy 6 under 15 s old (under 200 km), copy 5 still flying.
+        self.assertTrue(launch(6) < NEAR_W_UT < launch(6) + 15)
+        self.assertLess(NEAR_W_UT, launch(5) + duration)
+        # The lane ends before copy 6 is 20 s old (past 200 km a takeover would follow).
+        self.assertLess(END_UT, launch(6) + 20)
 
     def test_no_mission_is_looped(self):
         for _indent, body in re.findall(r"\n(\t+)MISSION\n\1\{\n(.*?)\n\1\}", self.derived, re.S):
@@ -112,10 +121,11 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         steps = spec["driver"]["steps"]
         starts = [s for s in steps if s["cmd"] == "FarWatch" and s.get("args", {}).get("op") == "start"]
         self.assertEqual(1, len(starts))
-        self.assertEqual(self.builder.LOOPED_ID, starts[0]["args"]["rec"])
+        # The coast row: the committed list's index 1 after the load split (a fresh id).
+        self.assertEqual("${c0.rec1}", starts[0]["args"]["rec"])
         self.assertFalse([s for s in steps if s["cmd"] == "MissionConfig"])
         warps = [float(s["args"]["ut"]) for s in steps if s["cmd"] == "WarpToUT"]
-        for ut in (FAR_START_UT, FAR_W_UT, NEAR_W_UT):
+        for ut in (FAR_START_UT, FAR_W_UT, NEAR_W_UT, END_UT):
             self.assertIn(ut, warps)
 
 

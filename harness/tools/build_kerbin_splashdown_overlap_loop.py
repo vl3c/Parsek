@@ -10,9 +10,9 @@ recording carries `loopPlayback = True` with a short period.
 
 THE ONE EDIT. W1's Kerbal X 28b6e543d67c4d1c9e4763b451c01df5 (UT [34.54, 1274.68], launched
 from the pad, about 1,200 km downrange at its end) loops on its own, a launch every
-LOOP_PERIOD_SECONDS (600 s; the recording is 1240.1 s long, so up to three copies fly at
-once). In its RECORDING node only two values change: `loopPlayback = False` -> `True` and
-`loopIntervalSeconds = 10` -> `600` (`loopTimeUnit` stays absent, which reads Sec). These are
+LOOP_PERIOD_SECONDS (300 s). In its RECORDING node only two values change:
+`loopPlayback = False` -> `True` and `loopIntervalSeconds = 10` -> `300` (`loopTimeUnit`
+stays absent, which reads Sec). These are
 the player's loop settings (the Recordings table's loop toggle and period), not recorded
 data: every sidecar stays byte for byte. The recording is loopable
 (`Recording.IsLoopableRecording`: it names a launch site), so the load-time sweep
@@ -20,14 +20,20 @@ data: every sidecar stays byte for byte. The recording is loopable
 `refly-a-recorded`'s pod tip loses it; FW-30's first flight, `2026-12-01_2108`, INVALID
 `ghost-not-resolvable`, was on that host).
 
-WHAT THE LOOP DOES (read from the code, 2026-12-01): `GhostPlaybackEngine.TryResolveLoopSchedule`
-starts the schedule at the recording's start, so copy k launches at 34.54 + 600 k;
-`GhostPlaybackLogic.IsOverlapLoop(600, 1240.1)` routes it to the overlap path (the slot holds
-the newest copy, `overlapGhosts` the older ones); a looping recording renders without the
-replay-scope latch. The save carries no MISSION node, so the tree's mission is created
+WHAT THE LOOP DOES (read from FW-30's flights, 2026-12-01): the cold load's optimizer pass splits
+the recording into three rows that each keep the loop values (`Split candidate
+(PersistedPhaseChange): ... splitUT=212.20`, then 853.7): the ascent 28b6e543 [34.54, 212.2]
+(177.7 s), the coast [212.2, 853.7] (641.5 s, a fresh id on every load, the committed list's
+index 1) and the descent [853.7, 1276.4]. Each row's schedule starts at its own start, so the
+coast's copy k launches at 212.2 + 300 k and lives 641.5 s: `GhostPlaybackLogic.IsOverlapLoop`
+routes it to the overlap path (the slot holds the newest copy, `overlapGhosts` the older ones),
+and two or three copies fly at once. The ascent (177.7 s) is shorter than the period and does
+not overlap. A looping recording renders without the replay-scope latch. The save carries no MISSION node, so the tree's mission is created
 unlooped at load and no loop unit exists. The player's ship is the active vessel, the Kerbal
-X debris LANDED on the pad (pid 1013365558), beside every copy's launch. The ascent is
-recorded body-fixed, so each copy is at the same distance from the pad at the same age.
+X debris LANDED on the pad (pid 1013365558). The flight is recorded body-fixed, so each copy
+is at the same distance from the pad at the same age: the coast's copy is about 170 km out
+at its start (the recording's age 177.7 s), past 200 km about 25 s later and about 300 km at
+100 s.
 
 WHAT IS COPIED. Every other file of the source byte for byte: the recording sidecars under
 `Parsek/`, `AddOns/`, `persistent.loadmeta`, and every other line of `persistent.sfs`.
@@ -55,7 +61,7 @@ TARGET_DIR = os.path.join(SAVES, TARGET)
 
 SFS = "persistent.sfs"
 LOOPED_ID = "28b6e543d67c4d1c9e4763b451c01df5"
-LOOP_PERIOD_SECONDS = 600
+LOOP_PERIOD_SECONDS = 300
 SOURCE_LOOP_LINE = "loopPlayback = False"
 TARGET_LOOP_LINE = "loopPlayback = True"
 SOURCE_PERIOD_LINE = "loopIntervalSeconds = 10"
