@@ -6274,7 +6274,7 @@ enters; the Tracking Station handoff (`ShouldSpawnAtTrackingStationEnd`) and its
 (`GhostMapPresence`) never read it; flight's `ShouldSpawnAtRecordingEnd` has no body rule.
 Fixture scan (every committed `harness/fixtures/saves/*/persistent.sfs`, recordings with
 `startBodyName` off Kerbin): every spawnable off-Kerbin leaf already carries a `spawnedPid`
-(duna-one, duna-park, duna-ike(-career) 9e2f5bfa, kerbin-return) and every other one is a chain
+(duna-one, duna-park, duna-ike(-career) 9e2f5bfa (0efa81df since the 2026-12-01 re-harvest), kerbin-return) and every other one is a chain
 mid-segment, a non-leaf or has no `_vessel.craft`, so no committed fixture starts spawning at
 the Space Center on load.
 
@@ -8730,8 +8730,10 @@ in parallel in the cloud):
    Jool park -> one moon continuations: B39 Vall, B40 Tylo, B41 Bop, B42 Pol with loop lanes
    V34M .. V37M (Vall has no park lane at all), plus the missing Laythe Tracking Station lane
    (V33T). Later: Mun / Minmus continuations and the optional Ike / Gilly landing continuations.
-   The three Group A fixtures carry the stray root tail of COMMITTED-RESTORE-APPENDS-TO-ROOT
-   (fixed 2026-11-14) and are re-harvested with a build carrying the fix.
+   ~~The three Group A fixtures carry the stray root tail of COMMITTED-RESTORE-APPENDS-TO-ROOT
+   (fixed 2026-11-14) and are re-harvested with a build carrying the fix.~~ Done 2026-12-01:
+   B36 / B37 / B38 re-flown green on main 1dddb9ef2 and harvested; `OptimizerTransferCohesionTests.E4`
+   no longer pins the stray tails (COMMITTED-RESTORE-APPENDS-TO-ROOT, closed).
 5. [x] ~~(AUTHORED 2026-11-16: FLIGHT in-game category `RouteGhostPlacement`, wired as a `RunTests`
    step into H59 and V27M. Flown green 2026-11-17: H59 `2026-11-17_1429` and V27M `_1430`, PASS
    attempt 1, each `compared=30 ok=30 bad=0 worstHorizM=0.01`, `total=1 passed=1 failed=0
@@ -14807,7 +14809,7 @@ Do NOT re-implement intercept / window math from scratch. The 2026-05-28 prior-a
 - Fix: `RecordingOptimizer.MoveChainSpawnStampsToTip`, run by `CommittedListOptimizer.RunOptimizationPass` after the split pass, moves the stamp of the one earlier non-terminal piece of the same launch onto a terminal, unstamped chain tip (skips a chain with a superseded piece or more than one stamped piece; Info line `Chain spawn stamp moved to the tip`). It runs on every load, so saves split earlier heal too. `RecordingOptimizer.MergeInto` carries the absorbed piece's stamp the same way. This is the load-time twin of the in-flight commit's `InFlightCommitOptimization.CarrySpawnStampToTip` (same move, including `LastAppliedResourceIndex`), which now runs after the pass as a backstop and normally finds nothing to move (`spawnStampMoved=False`). Tests `LoadSplitSpawnStampRestoreTests` (the real `jool-orbit-recorded` save through the optimization pass, the crew pass, the restore match and the prepare; mutation-checked: dropping the call reds it).
 - Proven 2026-11-14: B39-B42 flew green on 8d4e8b01c (runs `2026-11-14_1857`, `_1907`, `_1917`, `_1926`, PASS attempt 1, `already=true` into tree 6ec68e87); their fixtures are harvested.
 
-### COMMITTED-RESTORE-APPENDS-TO-ROOT - a resumed committed tree records onto its root recording [~~FIXED 2026-11-14~~, found 2026-11-07; fixture re-harvest open]
+### COMMITTED-RESTORE-APPENDS-TO-ROOT - a resumed committed tree records onto its root recording [~~FIXED 2026-11-14~~, found 2026-11-07; fixtures re-harvested 2026-12-01, CLOSED]
 
 - Seen in the B36 forge (`duna-ike-recorded`, run `2026-11-07_2214`): `TryRestoreCommittedTreeForSpawnedActiveVessel` resumes B17's committed tree with `activeRecordingId` = the ROOT (pad head) id, not the tip of the vessel's chain. The Duna->Ike hop logs `activeRec=311d98e3...` (the root), and after the in-flight commit at UT 9,181,507.7 a ~1 s Ike section is appended to the root past its `explicitEndUT` (4,653,681.9), with a 4.5 Ms gap. The commit-time optimizer re-split the hop itself onto chain index 2, so the visible structure is right; the stray tail on the root is what remains. Same root-resume shape as B23 flight 1. B37 (`eve-gilly-recorded`) shows the same tail on its root `75a6ab25`, at Gilly (UT 15,879,278.5). B38 (`jool-laythe-recorded`) shows it on root `ddcc6d00`, at Laythe (UT 28,816,905.0): every lane of this forge shape reproduces it.
 - Player impact not yet measured: playback reads the root up to `explicitEndUT`, so the tail is likely invisible, but any reader that walks sidecar sections (the analyzer, `OptimizerTransferCohesionTests.E4`, which pins it) sees a Kerbin->Ike body change on the launch recording.
@@ -14815,7 +14817,7 @@ Do NOT re-implement intercept / window math from scratch. The 2026-05-28 prior-a
 - Cause (2026-11-14): the commit-time optimizer split (`CommittedListOptimizer.RunOptimizationSplitPass`) keeps the original id on the HEAD and gives the tail a new id, but left `RecordingTree.ActiveRecordingId` on the head (the merge path already moves it to the survivor). The restore then preferred the active id in `IsCommittedSpawnedRecordingRestorable` before asking whether a later chain segment exists, so it resumed on the head.
 - Fix: (1) the split moves a tree's active recording to the split tail (`CommittedListOptimizer.MoveActiveRecordingToSplitTail`, Info line `active recording moved from the head ... to the split tail ...`); (2) for saves written before that, `IsCommittedSpawnedRecordingRestorable` checks for a next chain segment before the active-id shortcut, and `PrepareCommittedTreeRestoreForSpawnedVessel` resumes on the tip as the ACTIVE recording when the stored active id is an earlier piece of the same chain (`IsEarlierSegmentOfSameChain`, Info line `resuming on the chain tip`). Tests `CommittedRestoreChainTipTests`.
 - Follow-up regression, fixed 2026-11-14 as LOAD-SPLIT-SPAWN-STAMP-ON-HEAD (entry below): with the active id on the tail, a load-time split that leaves the spawn stamp on the head made the restore match nothing.
-- Still open: the three committed fixtures (`duna-ike-recorded` root `311d98e3`, `eve-gilly-recorded` root `75a6ab25`, `jool-laythe-recorded` root `ddcc6d00`) keep the stray tail until the B36 / B37 / B38 forges are re-flown and harvested with this build; `OptimizerTransferCohesionTests.E4` keeps its pin until then (NEXT-TESTS item 4).
+- ~~Still open: the three committed fixtures keep the stray tail until the B36 / B37 / B38 forges are re-flown and harvested with this build.~~ Done 2026-12-01 (branch `stray-legs-reharvest`): B36 `2026-12-01_1917`, B37 `_1923` and B38 `_1936` PASS attempt 1 on main 1dddb9ef2 (automation DLL sha256 prefix 04711f0d), each harvested from its own `_save` snapshot. Each forge logged `active recording moved from the head ... to the split tail` at load and the moon SOI line names the tail, so the hop is recorded on the load-split tail (one row Kerbin -> planet -> moon, Orbiting the moon) and every root holds Kerbin sections only. The fixtures lose one recording each (`duna-ike-recorded` 4 -> 3, new leaf `0efa81df`; `eve-gilly-recorded` 10 -> 9, leaf `d10ac112`; `jool-laythe-recorded` 7 -> 6, leaf `192d9252`); `duna-ike-recorded-career` rebuilt by `build_route_career.py`. `OptimizerTransferCohesionTests.E4` dropped the four stray-tail entries (its inventory is the one `interbody-route-recorded` split again). Re-pinned and re-flown green on the new fixtures: V31M, V31T, V32M, V32T, V33M, V33T, FAR-1, FAR-3, FAR-4, FAR-5, FAR-6, FLY-6 and FW-1 (run ids in `docs/dev/autotest-status.md`).
 
 ### M-MIS-10 - Scenario verification sweep: believed-supported archetypes, never explicitly verified [not sequenced - run incrementally alongside any milestone]
 

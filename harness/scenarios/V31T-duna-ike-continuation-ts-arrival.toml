@@ -10,15 +10,17 @@ id = "V31T-duna-ike-continuation-ts-arrival"
 # ghost's TS icon on Ike (the per-segment TS lens, V14T / V17T), then the
 # MoonArrivalHold batch at the Space Center.
 #
-# THE JUMP, filled from V31M's reading `2026-11-07_2248` (PASS attempt 1):
+# THE JUMP, filled from V31M's reading `2026-11-07_2248` (PASS attempt 1), re-derived
+# 2026-12-01 off the re-harvested fixture and V31M's reading `2026-12-01_1954` (PASS
+# attempt 1; phaseAnchor, cuts and hold unchanged, only the moon entry moved):
 #   encounterUT = phaseAnchor + (recordedMoonEntryUT - spanStartUT - cutsBeforeIt) + hold + 140
 #   phaseAnchor = 24,306,580.0710 and cutSeconds=0 (loiterCuts=0) from the ENGAGED line;
 #   hold = 2,282.8735 at recordedArrivalUT = 9,128,108.755 (the Duna SOI entry, before
 #   the hop) from the ARRIVAL HOLD line; spanStartUT = 4,653,504.304 (the tree's first
-#   recording; anchorUt 9,181,512.1 - spanSeconds 4,528,005.4 agrees to the second);
-#   recordedMoonEntryUT = 9,177,489.5566, the startUT of the first TRACK_SECTION reading
-#   `body = Ike` in 9e2f5bfa...prec.txt (the Duna->Ike hop).
-#   -> 24,306,580.0710 + 4,523,985.2526 + 2,282.8735 + 140 = 28,832,988.2
+#   recording); recordedMoonEntryUT = 9,177,488.5668, the startUT of the first
+#   TRACK_SECTION reading `body = Ike` in 0efa81df...prec.txt (the load-split tail that
+#   carries Kerbin->Duna and the Duna->Ike hop).
+#   -> 24,306,580.0710 + 4,523,984.2628 + 2,282.8735 + 140 = 28,832,987.2
 #
 # THE SUBJECT. `duna-ike-recorded`, harvested from `B36-duna-ike-continuation`: the Duna -> Ike hop
 # appended to `duna-direct-recorded`'s committed Kerbin -> Duna tree `ccb5e4afd7974dbe9118090468ac00ae` (the forge
@@ -60,7 +62,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",   value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "ccb5e4afd7974dbe9118090468ac00ae", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "28832988.2" },                       expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "28832987.2" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },

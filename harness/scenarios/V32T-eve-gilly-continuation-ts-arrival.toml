@@ -18,10 +18,12 @@ id = "V32T-eve-gilly-continuation-ts-arrival"
 #   before the moon entry and no MOON HOLD line printed, so cutsBeforeIt = 11,819,848.8418;
 #   hold = 79,284.8686 at recordedArrivalUT = 15,673,183.369 (the Eve SOI entry) from the
 #   ARRIVAL HOLD line; spanStartUT = 34.68 (the root recording's explicitStartUT);
-#   recordedMoonEntryUT = 15,879,015.9029, the startUT of the first TRACK_SECTION reading
-#   `body = Gilly` in fcb6f503...prec.txt (the Eve->Gilly hop; Gilly's small SOI is
-#   entered only ~260 s before the hop's recorded end).
-#   -> 26,506,918.9734 + 4,059,132.3811 + 79,284.8686 + 140 = 30,645,476.2
+#   recordedMoonEntryUT = 15,879,016.2066, the startUT of the first TRACK_SECTION reading
+#   `body = Gilly` in d10ac112...prec.txt (the load-split tail carrying Kerbin->Eve and
+#   the Eve->Gilly hop; Gilly's small SOI is entered only ~260 s before its recorded end).
+#   Re-derived 2026-12-01 off the re-harvested fixture and V32M's reading
+#   `2026-12-01_2020` (PASS attempt 1; phaseAnchor, the cut and hold unchanged).
+#   -> 26,506,918.9734 + 4,059,132.6848 + 79,284.8686 + 140 = 30,645,476.5
 #
 # THE SUBJECT. `eve-gilly-recorded`, harvested from `B37-eve-gilly-continuation`: the Eve -> Gilly hop
 # appended to `eve-orbit-recorded`'s committed Kerbin -> Eve tree `16af6b5e546a4bef86fcd8cde1ddc924` (the forge
@@ -72,7 +74,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",   value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "30645476.2" },                       expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "30645476.5" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },

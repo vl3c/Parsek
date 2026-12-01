@@ -16,17 +16,18 @@ id = "V33T-jool-laythe-continuation-ts-arrival"
 #   printed, so nothing was cut after the Jool SOI entry), so cutsBeforeIt =
 #   4,105,620; hold = 32,357.69 at recordedArrivalUT = 26,472,701.681 (the Jool SOI
 #   entry) from the ARRIVAL HOLD line; spanStartUT = 26.30 (the root recording
-#   ddcc6d00's explicitStartUT); recordedMoonEntryUT = 28,814,457.1362, the startUT
-#   of the first TRACK_SECTION reading `body = Laythe` in 96d1d5b9...prec.txt (the
-#   Jool->Laythe hop, which stays in Laythe's SOI ~2,446 s to its recorded end).
-#   -> 34,378,351.11 + 24,708,810.8362 + 32,357.69 + 140 = 59,119,659.6
+#   ddcc6d00's explicitStartUT); recordedMoonEntryUT = 28,814,456.3777, the startUT
+#   of the first TRACK_SECTION reading `body = Laythe` in 192d9252...prec.txt (the
+#   load-split tail carrying Kerbin->Jool and the Jool->Laythe hop, which stays in
+#   Laythe's SOI ~2,447 s to its recorded end). Re-derived 2026-12-01 off the
+#   re-harvested fixture and V33M's reading `2026-12-01_2026` (PASS attempt 1;
+#   phaseAnchor, the cut and hold unchanged).
+#   -> 34,378,351.11 + 24,708,810.0777 + 32,357.69 + 140 = 59,119,658.9
 # The cut length is logged rounded to a second; the +140 s lead absorbs it.
 #
-# THE FIXTURE CARRIES COMMITTED-RESTORE-APPENDS-TO-ROOT's stray Laythe tail on the
-# root (fixed 2026-11-14, re-harvest open). This lane discards the restore stub
-# first and replays the committed tree, whose playback reads the root only to its
-# explicitEndUT, so the tail should not show; if B38 is re-harvested, re-derive the
-# jump from that fixture (the hop's UTs move) and re-read V33M first.
+# The fixture was re-harvested 2026-12-01 on a build carrying PR #2588, so its root no
+# longer carries COMMITTED-RESTORE-APPENDS-TO-ROOT's stray Laythe tail; the jump above
+# was re-derived from it and V33M re-read first.
 #
 # WHAT THE LOG MUST SHOW: V33M's build lines and batch, plus V31T's TS route and
 # `phase=GhostCreated surface=ProtoIcon pid=<n> ... body=Laythe scene=TRACKSTATION`.
@@ -53,7 +54,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "6ec68e87b782476f970a71df8c8b4685", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "59119659.6" },                       expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "59119658.9" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
