@@ -29,6 +29,9 @@ namespace Parsek
         internal Vector3 To;
         internal float ElapsedSeconds;
         internal float AngleDeg;
+        // Real seconds left during which a large turn snaps instead of easing: set when turns
+        // arrive faster than an ease can make progress (a ghost at high warp).
+        internal float SnapCooldownSeconds;
     }
 
     /// <summary>
@@ -36,8 +39,13 @@ namespace Parsek
     /// when the watch's horizon forward turns by more than <see cref="MinAngleDeg"/> in one step (a
     /// basis source switch, liftoff taking the first usable velocity), the horizon proxy turns
     /// to it over <see cref="DurationSeconds"/> of real time instead of snapping. A re-target to
-    /// another ghost or a camera mode change stays immediate (the caller passes
-    /// <c>immediate</c>). Pure Unity-struct math, no engine calls.
+    /// another ghost, a camera mode change, a loop restart or a time jump back, and any turn
+    /// under time warp stay immediate (<see cref="ShouldSnap"/>; the caller passes
+    /// <c>immediate</c>). A large turn that arrives before the running ease made
+    /// <see cref="MeaningfulProgress"/> snaps and starts a cooldown of
+    /// <see cref="DurationSeconds"/> during which large turns keep snapping, so a target that
+    /// turns every frame is followed (as before the ease) and never frozen. The shown forward
+    /// is always re-projected onto the current horizon. Pure Unity-struct math, no engine calls.
     /// </summary>
     internal static class WatchHorizonEase
     {
@@ -47,6 +55,23 @@ namespace Parsek
         /// <summary>The real-time length of one ease.</summary>
         internal const float DurationSeconds = 1f;
 
+        /// <summary>The progress a running ease must have made before a new large turn may restart it.</summary>
+        internal const float MeaningfulProgress = 0.25f;
+
+        /// <summary>
+        /// Whether this step's basis turn is shown at once: another ghost state
+        /// (<paramref name="ownerChanged"/>), a camera mode change, any time warp above 1x (at
+        /// 10000x a low orbit turns the heading tens of degrees per frame), or a loop restart /
+        /// time jump back on the same ghost state (its loop cycle changed, or its playback index
+        /// went back).
+        /// </summary>
+        internal static bool ShouldSnap(bool ownerChanged, bool modeChanged, float warpRate,
+            bool loopCycleChanged, bool playbackIndexWentBack)
+        {
+            return ownerChanged || modeChanged || warpRate > 1.0001f || float.IsNaN(warpRate)
+                || loopCycleChanged || playbackIndexWentBack;
+        }
+
         /// <summary>
         /// Advances the shown forward by <paramref name="realDeltaSeconds"/> toward
         /// <paramref name="target"/> (a unit vector on the horizon of <paramref name="up"/>).
@@ -54,28 +79,34 @@ namespace Parsek
         internal static Vector3 Step(ref WatchHorizonEaseState s, Vector3 target, Vector3 up,
             float realDeltaSeconds, bool immediate, out WatchHorizonEaseEvent ev)
         {
+            float dt = realDeltaSeconds > 0f && !float.IsInfinity(realDeltaSeconds) ? realDeltaSeconds : 0f;
+            if (s.SnapCooldownSeconds > 0f)
+                s.SnapCooldownSeconds = Math.Max(0f, s.SnapCooldownSeconds - dt);
+
             if (immediate || !s.HasShown || !IsUsable(s.Shown, up))
-            {
-                s.HasShown = true;
-                s.Shown = target;
-                s.Easing = false;
-                s.ElapsedSeconds = 0f;
-                ev = WatchHorizonEaseEvent.Snapped;
-                return target;
-            }
+                return Snap(ref s, target, out ev);
 
             Vector3 reference = s.Easing ? s.To : s.Shown;
             float turn = HorizonAngleDeg(reference, target, up);
             if (turn > MinAngleDeg)
             {
-                // A new turn (or a target that moved on during an ease) restarts from what is shown.
-                s.From = s.Shown;
+                bool rapid = s.SnapCooldownSeconds > 0f
+                    || (s.Easing && Progress(s.ElapsedSeconds, DurationSeconds) < MeaningfulProgress);
+                if (rapid)
+                {
+                    // Turns faster than an ease can follow: show them as they come, as before.
+                    s.SnapCooldownSeconds = DurationSeconds;
+                    return Snap(ref s, target, out ev);
+                }
+                Vector3 shownNow = Reproject(s.Shown, up, target);
+                s.From = shownNow;
                 s.To = target;
                 s.ElapsedSeconds = 0f;
                 s.Easing = true;
-                s.AngleDeg = HorizonAngleDeg(s.Shown, target, up);
+                s.AngleDeg = HorizonAngleDeg(shownNow, target, up);
+                s.Shown = shownNow;
                 ev = WatchHorizonEaseEvent.Started;
-                return s.Shown;
+                return shownNow;
             }
 
             if (!s.Easing)
@@ -87,7 +118,6 @@ namespace Parsek
 
             // Small drift of the target during an ease is followed by the ease's end point.
             s.To = target;
-            float dt = realDeltaSeconds > 0f && !float.IsInfinity(realDeltaSeconds) ? realDeltaSeconds : 0f;
             s.ElapsedSeconds += dt;
             float t = Progress(s.ElapsedSeconds, DurationSeconds);
             if (t >= 1f)
@@ -97,9 +127,30 @@ namespace Parsek
                 ev = WatchHorizonEaseEvent.Finished;
                 return target;
             }
-            s.Shown = RotateOnHorizon(s.From, s.To, up, SmoothStep(t));
+            s.Shown = Reproject(RotateOnHorizon(s.From, s.To, up, SmoothStep(t)), up, target);
             ev = WatchHorizonEaseEvent.Easing;
             return s.Shown;
+        }
+
+        private static Vector3 Snap(ref WatchHorizonEaseState s, Vector3 target, out WatchHorizonEaseEvent ev)
+        {
+            s.HasShown = true;
+            s.Shown = target;
+            s.Easing = false;
+            s.ElapsedSeconds = 0f;
+            ev = WatchHorizonEaseEvent.Snapped;
+            return target;
+        }
+
+        /// <summary><paramref name="v"/> on the horizon of <paramref name="up"/>, normalized; <paramref name="fallback"/> when it has none.</summary>
+        internal static Vector3 Reproject(Vector3 v, Vector3 up, Vector3 fallback)
+        {
+            Vector3 n = up.sqrMagnitude > 1e-12f ? up.normalized : Vector3.up;
+            Vector3 p = Vector3.ProjectOnPlane(v, n);
+            if (p.sqrMagnitude < 1e-8f)
+                return fallback;
+            p.Normalize();
+            return p;
         }
 
         /// <summary>Elapsed over duration, clamped to [0, 1]; a non-positive duration is done at once.</summary>

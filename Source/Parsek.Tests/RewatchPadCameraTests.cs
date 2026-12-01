@@ -258,9 +258,86 @@ namespace Parsek.Tests
             Vector3 west = -East;
             Vector3 r = WatchHorizonEase.Step(ref s, west, Up, 0.02f, false, out var ev);
             Assert.Equal(WatchHorizonEaseEvent.Started, ev);
-            Assert.Equal(mid, r);
-            Assert.Equal(mid, s.From);
+            Assert.True(Vector3.Dot(mid, r) > 0.9999f);
+            Assert.True(Vector3.Dot(mid, s.From) > 0.9999f);
             Assert.Equal(west, s.To);
+        }
+
+        // catches (review of 6e2b598c5): a target turning more than the threshold every call (an
+        // inclined low orbit at high warp) restarting the ease every frame, so the shown forward
+        // never moved and HorizonLocked froze on a stale vector.
+        [Fact]
+        public void TargetTurning15DegEveryCall_ShownForwardKeepsMoving()
+        {
+            var s = Shown(North);
+            Vector3 target = North;
+            Vector3 previous = North;
+            int stuck = 0;
+            for (int i = 0; i < 60; i++)
+            {
+                float a = 15f * Mathf.Deg2Rad;
+                target = (target * Mathf.Cos(a) + Vector3.Cross(Up, target) * Mathf.Sin(a)).normalized;
+                Vector3 r = WatchHorizonEase.Step(ref s, target, Up, 1f / 60f, false, out _);
+                if (Vector3.Dot(r, previous) > 0.99999f)
+                    stuck++;
+                previous = r;
+                Assert.True(Mathf.Abs(Vector3.Dot(r, Up)) < 1e-4f, "shown forward left the horizon plane");
+            }
+            // Only the first call (the ease start) may show the old forward.
+            Assert.True(stuck <= 1, $"shown forward unmoved on {stuck} calls");
+            Assert.True(Vector3.Dot(previous, target) > 0.9999f, "shown forward should be on the target");
+        }
+
+        [Fact]
+        public void RapidTurns_SnapForTheCooldown_ThenEaseAgain()
+        {
+            var s = Shown(North);
+            WatchHorizonEase.Step(ref s, East, Up, 0.02f, false, out var ev);
+            Assert.Equal(WatchHorizonEaseEvent.Started, ev);
+            Vector3 r = WatchHorizonEase.Step(ref s, -North, Up, 0.02f, false, out ev);
+            Assert.Equal(WatchHorizonEaseEvent.Snapped, ev);
+            Assert.Equal(-North, r);
+            r = WatchHorizonEase.Step(ref s, -East, Up, 0.02f, false, out ev);
+            Assert.Equal(WatchHorizonEaseEvent.Snapped, ev);
+            Assert.Equal(-East, r);
+            // A quiet second later a large turn eases again.
+            WatchHorizonEase.Step(ref s, -East, Up, WatchHorizonEase.DurationSeconds + 0.1f, false, out ev);
+            Assert.Equal(WatchHorizonEaseEvent.None, ev);
+            WatchHorizonEase.Step(ref s, North, Up, 0.02f, false, out ev);
+            Assert.Equal(WatchHorizonEaseEvent.Started, ev);
+        }
+
+        // catches: a shown forward left off the horizon after the ghost moved over the curved body.
+        [Fact]
+        public void ShownForward_IsReprojectedOntoTheCurrentHorizon()
+        {
+            var s = Shown(North);
+            WatchHorizonEase.Step(ref s, East, Up, 0.02f, false, out _);
+            Vector3 tiltedUp = new Vector3(0f, 0.9f, 0.436f).normalized;
+            Vector3 eastOnTilted = WatchHorizonEase.Reproject(East, tiltedUp, East);
+            Vector3 r = WatchHorizonEase.Step(ref s, eastOnTilted, tiltedUp, 0.3f, false, out _);
+            Assert.True(Mathf.Abs(Vector3.Dot(r, tiltedUp)) < 1e-4f, $"got {r}");
+        }
+
+        // catches: easing under time warp (a 10000x orbit turns the heading tens of degrees per frame).
+        [Theory]
+        [InlineData(1f, false)]
+        [InlineData(2f, true)]
+        [InlineData(10000f, true)]
+        public void Warp_AboveOneX_Snaps(float warp, bool snap)
+        {
+            Assert.Equal(snap, WatchHorizonEase.ShouldSnap(false, false, warp, false, false));
+        }
+
+        // catches: a loop restart or a time jump back on the same ghost state easing from the old end.
+        [Fact]
+        public void LoopRestartOrJumpBack_Snaps()
+        {
+            Assert.True(WatchHorizonEase.ShouldSnap(false, false, 1f, loopCycleChanged: true, playbackIndexWentBack: false));
+            Assert.True(WatchHorizonEase.ShouldSnap(false, false, 1f, loopCycleChanged: false, playbackIndexWentBack: true));
+            Assert.True(WatchHorizonEase.ShouldSnap(ownerChanged: true, false, 1f, false, false));
+            Assert.True(WatchHorizonEase.ShouldSnap(false, modeChanged: true, 1f, false, false));
+            Assert.False(WatchHorizonEase.ShouldSnap(false, false, 1f, false, false));
         }
 
         // catches: the ease taking the long way round.
