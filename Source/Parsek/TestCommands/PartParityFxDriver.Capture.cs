@@ -579,6 +579,24 @@ namespace Parsek.TestCommands
             return list;
         }
 
+        /// <summary>The <c>maxEmission</c> of every stock emitter of the side that is emitting on a
+        /// system the side draws (the same systems <see cref="ReadParticles"/> counts).</summary>
+        private static List<int> ReadLitEmitterRates(WaveCase wc, PartParityFxSide side)
+        {
+            var rates = new List<int>();
+            if (side.HideAll) return rates;
+            foreach (ParticleSystem ps in SystemsOf(wc, side))
+            {
+                if (ps == null) continue;
+                var renderer = ps.GetComponent<ParticleSystemRenderer>();
+                if (renderer == null || !renderer.enabled || !ps.gameObject.activeInHierarchy) continue;
+                KSPParticleEmitter emitter = ps.GetComponent<KSPParticleEmitter>();
+                if (emitter == null || !emitter.emit || emitter.maxEmission <= 0) continue;
+                rates.Add(emitter.maxEmission);
+            }
+            return rates;
+        }
+
         /// <summary>Whether the side draws at all this frame: its flame systems' particle count is
         /// zero while the flame layer covers pixels (E0 U5).</summary>
         private static int FlameParticles(WaveCase wc, PartParityFxSide side)
@@ -782,6 +800,11 @@ namespace Parsek.TestCommands
                         yield return new WaitForEndOfFrame();
                         if (PartParitySweepRunner.CaseVesselLost(wc)) { LoseVessel(wc); yield break; }
                         PartParitySweepRunner.Guard(ctx, wc, "fx-sample", () => SampleFrame(ctx, wc, i));
+                        // The idle frames between rounds (IdleFramesAfterRound): no shot, so a
+                        // view's rounds do not all land on one frame parity.
+                        if ((i + 1) % PartParityFxRules.Views.Length == 0)
+                            for (int idle = PartParityFxRules.IdleFramesAfterRound(i / PartParityFxRules.Views.Length); idle > 0; idle--)
+                                yield return new WaitForEndOfFrame();
                     }
                     PartParitySweepRunner.Guard(ctx, wc, "fx-measure", () => Measure(wc));
                     if (wc.Flags.Contains("exception-fx-sample") || wc.Flags.Contains("exception-fx-measure")
@@ -934,7 +957,11 @@ namespace Parsek.TestCommands
                 }
                 if (index % PartParityFxRules.Views.Length == 0)
                     foreach (PartParityFxSide side in fx.Sides)
-                        if (side.Parity < 0 || sampleIndex % 2 == side.Parity) side.ParticleSamples.Add(ReadParticles(wc, side));
+                        if (side.Parity < 0 || sampleIndex % 2 == side.Parity)
+                        {
+                            side.ParticleSamples.Add(ReadParticles(wc, side));
+                            side.Emission.AddFrame(ReadLitEmitterRates(wc, side), Time.deltaTime);
+                        }
                 if (index % PartParityFxRules.StripEverySampleFrames == 0) CaptureStrip(f, wc);
             }
         }
@@ -1139,6 +1166,7 @@ namespace Parsek.TestCommands
                 }
                 d["layers"] = PerSide(fx, side => PartParityJson.KeyedBlock(PartParityJson.FxLayerKeys, LayerFragments(side)));
                 d["inventory"] = PerSide(fx, side => Strings(side.Inventory));
+                d["emission"] = PerSide(fx, side => PartParityFxMetrics.EmissionJson(side.Emission));
                 d["particles"] = PerSide(fx, side => PartParityFxMetrics.ParticlesJson(
                     PartParityFxMetrics.ReduceParticles(side.ParticleSamples, fx.Nozzle, fx.Exhaust, PartParityFxRules.FramingNearParticleM)));
                 d["structure"] = PartParityJson.KeyedBlock(PartParityJson.FxStructureKeys, new Dictionary<string, string>(StringComparer.Ordinal)

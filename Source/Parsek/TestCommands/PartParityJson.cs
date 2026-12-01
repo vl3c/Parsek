@@ -377,7 +377,7 @@ namespace Parsek.TestCommands
         {
             "family", "module", "moduleIndex", "engineMode", "throttle", "drive", "warmupS", "plateau",
             "hold", "rcs", "samples", "framing", "layers", "cullingMask", "views", "particles",
-            "structure", "inventory", "plate", "reference",
+            "structure", "inventory", "plate", "reference", "emission",
         };
 
         internal static readonly string[] FxDriveKeys =
@@ -426,6 +426,10 @@ namespace Parsek.TestCommands
         internal static readonly string[] FxHalfKeys = { "samples", "real", "ghost", "compare" };
 
         internal static readonly string[] FxParticleKeys = { "count", "speed", "direction", "size", "alongP95", "acrossP95" };
+
+        /// <summary>One side's measured emitter rate (<c>fx.emission</c>): the lit stock emitters
+        /// and the least and most particles a frame any of them could emit at a sample frame.</summary>
+        internal static readonly string[] FxEmissionKeys = { "emitters", "minPerFrame", "maxPerFrame" };
 
         internal static readonly string[] FxStructureKeys = { "fxMissingOnGhost", "fxExtraOnGhost", "fxDiffers", "lightsDiffer" };
 

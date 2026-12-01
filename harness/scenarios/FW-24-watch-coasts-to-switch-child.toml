@@ -1,0 +1,256 @@
+schema = 1
+id = "FW-24-watch-coasts-to-switch-child"
+# =====================================================================================
+# FW-24: A GHOST THAT ENDS IN ORBIT COASTS UNTIL ITS VESSEL-SWITCH CONTINUATION CHILD
+# STARTS: NEAR WATCH AND FAR WATCH. AUTHORED 2026-11-30 (branch `watch-coast-switch-child`,
+# todo WATCH-COAST-SWITCH-CHILD). LIVE-PROVEN 2026-11-30 on its third flight, `2026-11-30_2209`
+# PASS attempt 1 (322 s); the first two are read below.
+#
+# WHY. V's Steam Mun watch (2026-11-30, mission "P1 #2"): recording #43 ends in Mun orbit and
+# a later recording #45 of the same vessel, flown after a Tracking Station Fly, is a
+# VesselSwitchContinuation CHILD of #43 (FLY-6's fix relinks it at load). The continuation
+# coast's ownership test read the spawn gate's leaf rule (`IsEffectiveLeafForVessel`), which
+# calls a recording with a same-PID child a non-leaf, so the watch logged `No continuation
+# coast ... terminal spawn not owned by a later recording` and fell to the plain end hold,
+# which froze the ghost at its endpoint; as the floating origin re-centred on the far
+# watch's drone the frozen ghost drifted below the Mun surface. CommNet's gap hold read the
+# same rule and dropped its node, while map presence (which has no leaf test) kept the vessel
+# through the gap. FW-22 flies the coast for an UNLINKED later recording (a second tree);
+# no lane flew it for a switch-continuation child.
+#
+# THE HOST (FW-22's, `eva2-lko-crewed`: Kerbal X pid 3620499050 in a 93 x 106 km orbit,
+# `Kerbal X Probe` pid 2614652043 16 m beside it, the first pad `Kerbal X Debris` pid
+# 1365670035 landed, nothing committed, clock UT 421.19):
+#   424-470  A: Kerbal X recorded at 1x and committed (tree T). The in-flight commit stamps
+#            A's spawn pid with Kerbal X's pid; its in-place resume is stopped and dropped.
+#   470-1190 the gap: nothing records (50x).
+#   1190     SaveGame `fw24-gap`, reload it in the Tracking Station and press its Fly button
+#            on Kerbal X through the stock control (FLY-1's verb). At the FLIGHT load the
+#            committed-tree restore takes T back for Kerbal X; A ended 720 s before the clock,
+#            so the restore continues in a new switch segment B under A instead of resuming A
+#            across the gap (`... ended 720.3s before the clock ...; continuing in a new
+#            segment`, `[SwitchSegment] created ... parentRecId=A segmentRecId=B`, `Resumed
+#            spawn continues in a new segment: rec=A segment=B`); the Fly's intent then clears
+#            as `duplicate-intent-same-target` (read on `2026-11-30_2157`). B is A's
+#            VesselSwitchContinuation child in tree T after a gap, the Steam shape.
+#   1190-1220 B recorded at 1x and committed; B's commit marks A's terminal spawn superseded
+#            by B (`reason=spawned-pid-match`).
+#   Rewind-to-Launch on T, SaveGame `fw24-rewound` (FW-22's road); both acts reload it.
+# ACT 1, NEAR WATCH, from the probe beside A's ghost: EnterWatchMode on T at 428, a 50x leg
+#   to 1205 crosses A's end (470) and B's start (1190).
+# ACT 2, FAR WATCH, from the pad debris (A's ghost 500 to 1100 km away, FW-22 act 2): a far
+#   start by id at 440, the same leg, `op=stop` before B's end.
+#
+# WHAT IS GATED: the shape (A alone, the Fly's clone route naming A as the segment's parent,
+# the supersede mark naming A and B); in both acts the ownership leaf line for A (the new
+# rule: `IsContinuationOwnershipLeaf ... switch-continuation branch point`), the coast line
+# for A naming B, the coasting ghost's altitude on its end orbit (5-6 digits of metres, never
+# negative), map presence retained through the gap naming B, the hand-over line, and no
+# `Watch hold started`, hold expiry, watch exit or far-watch end between the coast and the
+# hand-over; in act 2 the far start, the re-key from A to B and the SeamStop hand-back.
+# Everywhere: no `No continuation coast` for a watched Kerbal X, no CommNet `terminal spawn
+# not owned by a continuation` for A, no release or fallback line, no Kerbal X spawn.
+#
+# FIRST FLIGHT `2026-11-30_2137` PARSEK-FAIL (a real defect, fixed with this lane, todo
+# COMMITTED-RESTORE-RESUMES-ACROSS-GAP): the restore resumed A IN PLACE at the Fly, so A's next
+# sample was at 1190.2 and playback interpolated A straight across the 720 s gap (the near watch
+# drifted 190 km from the probe and escalated to a far watch, `reason=GhostNearShip` at 1099.7);
+# A's end moved to 1190.6, B started there, no coast. The defence-in-depth hold placement read
+# `Watched hold ghost placed: ... mode=end-orbit body=Kerbin alt=102361m` at that end.
+#
+# SECOND FLIGHT `2026-11-30_2157` (the restore fix in): the coast and the hand-over green in
+# both acts (`Coasting ghost on its end orbit ... alt=102752m` to `106157m`, the far follow
+# re-keyed from A to B), red only on this spec: the route line it keyed B's id on is not logged
+# when the restore makes the segment (now the `[SwitchSegment] created` line), and A is
+# point-only, so its map vessel is a state-vector one that logs no `Map presence retained
+# through the continuation gap` (FW-22's note; that gate is dropped).
+#
+# PRE-REGISTERED READINGS the first flight confirms:
+#   - the TS Fly lands at about UT 1190 and the consume's route line names A as the parent;
+#     the adopt variant (`adopted-resumed-spawn-segment`) names it too.
+#   - B's commit marks A with `reason=spawned-pid-match` (A's spawn pid is Kerbal X's).
+#   - the reloads land before A starts (FW-22 read adjustedUT 408.8), so act 1 waits to 428.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: FW-22's host, road and acts 1-2, FLY-1's TS Fly verb; no lane builds a switch
+#   child after a gap. 2 waits: explicit-UT WarpToUT only. 3 dwells: 46 s and 30 s at 1x, the
+#   gap at 50x. 4 burns: none. 5 b5 coasts: none. 6 fail fast: retry "none". 7 count: exact
+#   2 in one tree. 8 tier: operator until measured; estimated wall about 9 min (four loads,
+#   a TS Fly, a rewind). 9 flight_efficiency.py owed after the first green flight. Takes no
+#   mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "On eva2-lko-crewed Kerbal X is recorded (A, 424-470) and committed; after a gap a Tracking Station Fly onto it opens a switch-continuation segment B (1190-1220) under A in the same tree, whose commit supersedes A's end spawn. After Rewind-to-Launch a near watch and a far watch of A must coast A's ghost on its end orbit through the gap, above the surface, and hand the watch to B at its start, with no end hold."
+instanceProfile = "stock-minimal"
+tags = ["FW-24", "far-watch", "watch-mode", "continuation", "switch-segment",
+        "tracking-station-fly", "terminal-spawn-superseded", "rewind-to-launch", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (EVA-15's recipe, as FW-22).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the ownership leaf, coast altitude and `No continuation coast` lines are Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw24-boot" },                     expect = "OK" },
+  # ---- A: Kerbal X, committed alone (tree T) ----
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw24-a-${ca.rec0}-tree-${ca.rec0tree}-count-${ca.count}-end" }, expect = "OK" },
+  # ---- the gap, nothing recording ----
+  { cmd = "WarpToUT",   args = { ut = "1190", maxRate = "50" },                expect = "OK", budget = 180 },
+  { cmd = "SaveGame",   args = { name = "fw24-gap" },                        expect = "OK", budget = 120 },
+  # ---- B: a Tracking Station Fly onto Kerbal X opens a switch segment under A ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw24-gap", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "3620499050" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw24-b-flown" },                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1220", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "cb",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw24-b-count-${cb.count}-r0-${cb.rec0}-r1-${cb.rec1}-end" }, expect = "OK" },
+  # ---- Rewind-to-Launch on T ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" },        expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "fw24-rewound" },                    expect = "OK", budget = 120 },
+  # ---- ACT 1: near watch from the probe beside A's ghost ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw24-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw24-near-reloaded-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-b-${c1.rec1}-${c1.rec1spawned}-end" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw24-near-start" },               expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1205", maxRate = "50" },                expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "fw24-near-done" },                expect = "OK" },
+  # ---- ACT 2: far watch from the pad ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw24-rewound", focusPid = "1365670035" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "start", rec = "${ca.rec0}", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw24-far-start" },                expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1205", maxRate = "50" },                expect = "OK", budget = 300 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "stop" },                              expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw24-far-done" },                 expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # ---- the shape ----
+  "MISSIONMARK label=fw24-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-count-1-end ",
+  "switchclick fly pressed site=ts targetPid=3620499050 ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=[0-9a-f-]+ ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?terminal spawn for recording '\\1' vessel='Kerbal X' superseded by continuation '\\2' vesselPid=3620499050 reason=spawned-pid-match",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?TryRestoreCommittedTreeForSpawnedActiveVessel: rec=\\1 pid=3620499050 ended [0-9]{3}\\.[0-9]s before the clock [^\\r\\n]*continuing in a new segment, not across the gap.*?Resumed spawn continues in a new segment: rec=\\1 segment=[0-9a-f-]+ ",
+  "MISSIONMARK label=fw24-b-count-2-",
+  "MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-([0-9a-f]{32})-[\\s\\S]*invokerewindtolaunch complete rec=\\1 tree=\\2 adjustedUT=",
+  # ---- act 1: near watch ----
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  "MISSIONMARK label=fw24-near-reloaded-count-2-",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-.*?MISSIONMARK label=fw24-near-start .*?IsContinuationOwnershipLeaf: recording \\1 vessel=3620499050 is its vessel's leaf for the continuation: switch-continuation branch point .*?MISSIONMARK label=fw24-near-done ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-near-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Coasting ghost on its end orbit: #[0-9]+ id=\\1 ut=[0-9.]+ body=Kerbin alt=[0-9]{5,6}m .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-near-done ",
+  # ---- act 2: far watch ----
+  "loadgame focus pid=1365670035 idx=[0-9]+ name='Kerbal X Debris' ",
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "farwatch start complete ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-far-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Coasting ghost on its end orbit: #[0-9]+ id=\\1 ut=[0-9.]+ body=Kerbin alt=[0-9]{5,6}m .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-far-done ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-far-start .*?\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
+  "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick refused",
+  "switchclick failed",
+  "ambiguous-parent-start-standalone",
+  "committed-spawned-clone-restore-failed-start-standalone",
+  "committed-clone-creation-refused-start-standalone",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "enterwatchmode rejected",
+  "farwatch rejected reason=",
+  "reason=GhostNearShip",
+  "warptout refused",
+  "timejump ",
+  # The coast is taken, never refused, and never gives up on B.
+  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f]+ watched=True",
+  "Watch hold started for #",
+  "Watch hold expired for #",
+  "Continuation coast ReleaseTakeoverMissed",
+  "Continuation coast ReleaseTakeoverLost",
+  "Continuation coast ReleaseGhostLost",
+  "fallback to the end hold",
+  "watch transfer refused",
+  "Coasting ghost could not be placed on its orbit",
+  # The ghost never sinks: no negative altitude on the coast or on a watched hold.
+  "Coasting ghost on its end orbit: [^\\r\\n]*alt=-",
+  "Watched hold ghost placed: [^\\r\\n]*alt=-",
+  # CommNet's gap hold reads the same ownership rule as the coast.
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?Continuation hold: key=\\1 [^\\r\\n]*none \\(terminal spawn not owned by a continuation\\)",
+  # No watch exit, and no far-watch end, between a coast start and its hand-over.
+  "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver)[\\s\\S])*?(?:Exiting watch mode for recording|FarWatch transition from=Following to=HandoverBack)",
+  # A's end spawn is superseded, and B's end (1220) is never reached in the acts.
+  "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
+  # The restore never resumes A across the gap, nor flushes a recorder into it there.
+  "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f]{32} ",
+  "drone follow target jumped",
+  "follow watch lost its watch-mode target",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+]
+
+[runtime]
+budgetSeconds = 2400
+# Stock's KSC declutter deletes the pad debris act 2 flies from (FW-22).
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

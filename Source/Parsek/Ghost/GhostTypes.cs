@@ -200,6 +200,9 @@ namespace Parsek
     {
         public MonoBehaviour emitter;
         public System.Reflection.FieldInfo emitField;
+        // Stock's private accumulator, seeded when the emitter starts so the emitters of one
+        // ghost do not pulse in step; null (no seed) when the field cannot be resolved.
+        public System.Reflection.FieldInfo phaseField;
         // S1 (plume magnitude): the emitter's own particle-rate / velocity fields at BUILD time,
         // captured once by GhostVisualBuilder.CaptureFxMagnitudeBaselines AFTER every build-time
         // mutation has run (the #383 size boost, the per-part

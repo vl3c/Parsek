@@ -1,0 +1,12 @@
+# Installed as /etc/systemd/system/parsek-ci-heartbeat.timer and enabled with
+# `systemctl enable --now parsek-ci-heartbeat.timer`.
+[Unit]
+Description=Publish the Parsek CI PC-runner heartbeat every minute
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=60
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target

@@ -687,6 +687,52 @@ namespace Parsek.Tests
             Assert.Equal(2.0, PartParityFxRules.PlateSizeM("Spot", 20.0, 100.0, 3.0), 9);
         }
 
+        /// <summary>The frame a sample round starts on, as the capture loop runs it: one frame a
+        /// view, then the round's idle frames.</summary>
+        private static int RoundStartFrame(int round)
+        {
+            int frame = 0;
+            for (int r = 0; r < round; r++)
+                frame += PartParityFxRules.Views.Length + PartParityFxRules.IdleFramesAfterRound(r);
+            return frame;
+        }
+
+        [Fact]
+        public void SampleRounds_PutBothFrameParitiesInEverySidesSet()
+        {
+            // A judged side takes every round; a real-vs-real control's two sides take alternate ones.
+            foreach (int rounds in new[] { PartParityFxRules.Samples, 2 * PartParityFxRules.Samples })
+            {
+                var all = new int[2];
+                var even = new int[2];
+                var odd = new int[2];
+                for (int r = 0; r < rounds; r++)
+                {
+                    int parity = RoundStartFrame(r) % 2;
+                    all[parity]++;
+                    if (r % 2 == 0) even[parity]++; else odd[parity]++;
+                }
+                Assert.Equal(all[0], all[1]);
+                Assert.Equal(even[0], even[1]);
+                Assert.Equal(odd[0], odd[1]);
+            }
+            Assert.Equal(0, PartParityFxRules.IdleFramesAfterRound(0));
+            Assert.Equal(1, PartParityFxRules.IdleFramesAfterRound(1));
+            Assert.Equal(0, PartParityFxRules.IdleFramesAfterRound(-1));
+            Assert.Equal(0, RoundStartFrame(0));
+            Assert.Equal(PartParityFxRules.Views.Length, RoundStartFrame(1));
+            Assert.Equal(2 * PartParityFxRules.Views.Length + 1, RoundStartFrame(2));
+        }
+
+        [Fact]
+        public void Wiring_TheSampleLoopIdlesBetweenRounds()
+        {
+            string capture = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "TestCommands", "PartParityFxDriver.Capture.cs"));
+            Assert.Contains("PartParityFxRules.IdleFramesAfterRound(i / PartParityFxRules.Views.Length)", capture);
+        }
+
         [Fact]
         public void ARealVsRealControl_TakesTwiceTheSamples_SoEachSideHoldsAJudgedSidesCount()
         {

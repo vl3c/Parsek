@@ -1299,6 +1299,16 @@ namespace Parsek.TestCommands
                || string.Equals(controlId, TestCommandPartParitySweep.ControlFxRealVsRealAir, StringComparison.Ordinal)
                 ? 2 * Samples : Samples;
 
+        /// <summary>
+        /// Frames left unsampled after a sample round, so a view's successive shots do not all fall
+        /// on one frame parity. A stock emitter below one particle a frame emits on a fixed frame
+        /// cycle (every second frame at the capture's frame time); a view shot every fourth frame
+        /// would photograph one phase of it only, and read a one-frame particle age as a moved
+        /// plume. One idle frame after every second round puts both parities in every side's set,
+        /// a real-vs-real control's alternate rounds included.
+        /// </summary>
+        internal static int IdleFramesAfterRound(int round) => round >= 0 && round % 2 == 1 ? 1 : 0;
+
         /// <summary>A plate case's floor (E.2): the real side lit at least
         /// <see cref="PlateLitMinPct"/> of the plate.</summary>
         internal static bool PlateLit(double litFraction)

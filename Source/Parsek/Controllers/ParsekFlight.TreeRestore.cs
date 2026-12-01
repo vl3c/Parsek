@@ -215,6 +215,22 @@ namespace Parsek
                     continuedInSegment = TryContinueRestoredSpawnInNewSegment(
                         targetRecordingId, activeVessel, action, coverage, out restored);
                 }
+                else if (coverage.Covered
+                    && IsResumeAcrossRecordingGap(targetRec != null ? targetRec.EndUT : double.NaN, liveUT,
+                        out double resumeGapSeconds))
+                {
+                    // The vessel coasted on rails, unrecorded, since the target ended: resumed
+                    // in place, the target's next sample would come after the gap and playback
+                    // would interpolate straight across it. The flight continues in a
+                    // switch-continuation segment under the target instead, the shape a Fly /
+                    // Switch-To consume makes, which the continuation coast plays through.
+                    ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                        "TryRestoreCommittedTreeForSpawnedActiveVessel: rec={0} pid={1} ended {2:F1}s before the " +
+                        "clock (endUT={3:F1} liveUT={4:F1}); continuing in a new segment, not across the gap",
+                        targetRecordingId, activeVesselPid, resumeGapSeconds, targetRec.EndUT, liveUT));
+                    continuedInSegment = TryContinueRestoredSpawnInNewSegment(
+                        targetRecordingId, activeVessel, action, coverage, out restored);
+                }
                 else if (coverage.Covered)
                 {
                     ParsekLog.Verbose("Flight",
@@ -269,6 +285,28 @@ namespace Parsek
             StartCoroutine(DeferredResumeScreenMessage());
             RecorderStateLog.RecState("CommittedSpawnedRestore:post", CaptureRecorderState());
             return true;
+        }
+
+        /// <summary>
+        /// Game seconds a restore may find the live clock past the target recording's end and
+        /// still resume it in place. An in-flight commit resumes within a frame of the end; a
+        /// vessel flown again after it coasted unrecorded (a Tracking Station Fly, a scene
+        /// change at warp) is past it by the whole coast.
+        /// </summary>
+        internal const double ResumeInPlaceMaxGapSeconds = 10.0;
+
+        /// <summary>
+        /// Pure: does resuming a recording that ended at <paramref name="endUT"/> at
+        /// <paramref name="liveUT"/> leave an unrecorded gap (more than
+        /// <see cref="ResumeInPlaceMaxGapSeconds"/>)? False when either clock is not finite.
+        /// </summary>
+        internal static bool IsResumeAcrossRecordingGap(double endUT, double liveUT, out double gapSeconds)
+        {
+            gapSeconds = double.NaN;
+            if (double.IsNaN(endUT) || double.IsInfinity(endUT) || double.IsNaN(liveUT) || double.IsInfinity(liveUT))
+                return false;
+            gapSeconds = liveUT - endUT;
+            return gapSeconds > ResumeInPlaceMaxGapSeconds;
         }
 
         /// <summary>

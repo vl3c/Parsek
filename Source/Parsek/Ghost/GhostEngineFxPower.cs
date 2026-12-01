@@ -218,6 +218,38 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Stock's emitter accumulator field. A ghost's emitters all start on one frame with it
+        /// empty, and below one particle a frame stock emits on a fixed frame cycle, so they would
+        /// pulse in step for good; the part's own emitters carry the phases its spool-up left them.
+        /// </summary>
+        internal const string EmitterPhaseFieldName = "overflow";
+
+        /// <summary>The accumulator field of an emitter type, or null when the type has no float
+        /// field of that name (a renamed field leaves the emitters unseeded).</summary>
+        internal static System.Reflection.FieldInfo ResolveEmitterPhaseField(Type emitterType)
+        {
+            if (emitterType == null) return null;
+            System.Reflection.FieldInfo field = emitterType.GetField(EmitterPhaseFieldName,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Public);
+            return field != null && field.FieldType == typeof(float) ? field : null;
+        }
+
+        /// <summary>An emitter gets a starting phase only on the edge that starts it.</summary>
+        internal static bool ShouldSeedEmitterPhase(bool wasEmitting, bool enable)
+            => enable && !wasEmitting;
+
+        /// <summary>The starting accumulator for a random draw: inside [0, 1), so the seed alone
+        /// never emits a particle; a bad draw seeds nothing.</summary>
+        internal static float EmitterStartPhase(float random01)
+        {
+            if (float.IsNaN(random01) || random01 <= 0f) return 0f;
+            return random01 >= 1f ? MaxEmitterStartPhase : random01;
+        }
+
+        internal const float MaxEmitterStartPhase = 0.999f;
+
         /// <summary><c>Mathf.FloorToInt(baseline * emission.Value(power))</c>; 0 draws nothing.</summary>
         internal static int EmissionRate(float baseline, float emission)
         {

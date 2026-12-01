@@ -58,7 +58,7 @@ namespace Parsek.Tests
                 Assert.True(a[key].SequenceEqual(b[key]), key + " differs between two builds");
         }
 
-        /// <summary>Compared after CRLF -> LF normalization on both sides, as the census
+        /// <summary>Compared by content (<see cref="FixtureFileComparison"/>), as the census
         /// sibling is: the flight's sidecars come from the running platform's writer.</summary>
         [Fact]
         public void CommittedFixture_MatchesTheBuilder()
@@ -75,20 +75,9 @@ namespace Parsek.Tests
             foreach (var kv in expected)
             {
                 byte[] onDisk = File.ReadAllBytes(Path.Combine(target, kv.Key));
-                Assert.True(Normalize(onDisk).SequenceEqual(Normalize(kv.Value)),
+                Assert.True(FixtureFileComparison.SameContent(onDisk, kv.Value),
                     kv.Key + " differs from a fresh build - rebuild the fixture, never hand-edit it");
             }
-        }
-
-        private static byte[] Normalize(byte[] bytes)
-        {
-            var result = new List<byte>(bytes.Length);
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                if (bytes[i] == (byte)'\r' && i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n') continue;
-                result.Add(bytes[i]);
-            }
-            return result.ToArray();
         }
 
         // ------------------------------------------------------------------ reading

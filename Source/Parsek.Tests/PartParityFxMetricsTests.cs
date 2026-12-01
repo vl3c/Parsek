@@ -681,6 +681,37 @@ namespace Parsek.Tests
                 Keys(PartParityJsonReader.Parse(PartParityFxMetrics.ParticlesJson(new PartParityFxParticleStats()))));
         }
 
+        [Fact]
+        public void EmissionStats_BoundEachLitEmittersParticlesAFrame()
+        {
+            var s = new PartParityFxEmissionStats();
+            Assert.Equal(PartParityJson.FxEmissionKeys,
+                Keys(PartParityJsonReader.Parse(PartParityFxMetrics.EmissionJson(s))));
+            var none = (Dictionary<string, object>)PartParityJsonReader.Parse(PartParityFxMetrics.EmissionJson(s));
+            Assert.Equal(0.0, PartParityJsonReader.Num(none, "emitters"));
+            Assert.Null(none["minPerFrame"]);
+            Assert.Null(none["maxPerFrame"]);
+
+            // The RAPIER in air mode at 30 %: four emitters at maxEmission 32, the 0.03 s frame cap.
+            s.AddFrame(new[] { 32, 32, 32, 32 }, 0.03);
+            s.AddFrame(new[] { 32, 30 }, 0.02);
+            s.AddFrame(null, 0.03);
+            s.AddFrame(new[] { 500 }, 0.0);
+            s.AddFrame(new[] { 500 }, double.NaN);
+            Assert.Equal(4, s.Emitters);
+            Assert.Equal(0.6, s.MinPerFrame.Value, 9);
+            Assert.Equal(0.96, s.MaxPerFrame.Value, 9);
+            var d = (Dictionary<string, object>)PartParityJsonReader.Parse(PartParityFxMetrics.EmissionJson(s));
+            Assert.Equal(4.0, PartParityJsonReader.Num(d, "emitters"));
+            Assert.Equal(0.96, PartParityJsonReader.Num(d, "maxPerFrame").Value, 9);
+            Assert.Equal("null", PartParityFxMetrics.EmissionJson(null));
+
+            // A dense flame: one emitter over one particle a frame.
+            var dense = new PartParityFxEmissionStats();
+            dense.AddFrame(new[] { 120 }, 0.03);
+            Assert.True(dense.MaxPerFrame.Value > 1.0);
+        }
+
         private static FxPlume FxPlume_Short()
         {
             FxPlume s = Intact.Clone();

@@ -151,8 +151,9 @@ namespace Parsek
             // than the engine renders: the borrow-at-launch / repay-at-SOI-exit model launches delta_N earlier
             // and inserts a delta_N coast hold at the SOI exit, so the resolved in-SOI loopUT and the SOI-exit
             // dwell differ from the plain clock by up to T_sid (~6 h of recorded trajectory). There is NO
-            // pre-launch absence under borrow-repay (the launch is earlier, the repay is an in-window coast),
-            // so the watch clock always resolves an in-span UT.
+            // pre-launch absence under borrow-repay: later instances borrow the previous cycle's idle tail, and
+            // instance 0 borrows the time before the anchor (floored at the span end), where the unit is already
+            // live (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT), so the watch clock resolves an in-span UT.
             if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
                     currentUT,
                     unit.PhaseAnchorUT,

@@ -56,6 +56,9 @@ namespace Parsek.TestCommands
         /// <summary>Particles read per sample frame, part space.</summary>
         internal readonly List<IList<PartParityFxParticle>> ParticleSamples = new List<IList<PartParityFxParticle>>();
 
+        /// <summary>The lit stock emitters' particles a frame, read at the sample frames.</summary>
+        internal readonly PartParityFxEmissionStats Emission = new PartParityFxEmissionStats();
+
         /// <summary>The particles of the warm-up ticks, for the far framing.</summary>
         internal readonly List<IList<PartParityFxParticle>> WarmupParticles = new List<IList<PartParityFxParticle>>();
 
