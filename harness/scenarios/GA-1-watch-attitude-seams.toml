@@ -59,7 +59,12 @@ id = "GA-1-watch-attitude-seams"
 #   - the hand-off is logged once, between the coast start and `ga1-near-done`; its order
 #     against the `Continuation coast HandOver` line is not gated.
 #
-# READINGS (first flight): none yet.
+# READINGS (first flight): `2026-12-01_2158` PASS attempt 1, 278 s, leased copy stock-minimal-2,
+# DLL from 09bcaedc2. Both ghosts: `source=engines nose=(0.000,1.000,0.000) engines=1 command=1`.
+# A's Recorded -> Aligned seam at UT 470.4 jumpDeg=23.5, ease maxStepDeg=0.85 over 89 frames.
+# The watch hand-off A -> B at UT 1200.4 jumpDeg=156.7 (B's real recorded attitude: the real
+# Kerbal X held its inertial attitude on rails through the gap), ease maxStepDeg=2.68 over 91
+# frames. Zero `Attitude seam skipped` lines.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: FW-22's build and act 1 exactly (same host, same steps and timings); the

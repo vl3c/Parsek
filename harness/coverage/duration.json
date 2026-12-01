@@ -1336,16 +1336,6 @@
         "2026-12-01T12:23:51Z": 309.0
       }
     },
-    "GA-1-watch-attitude-seams": {
-      "last": 278.0,
-      "lastVsP50": 1.0,
-      "n": 1,
-      "p50": 278.0,
-      "p95": 278.0,
-      "samples": {
-        "2026-12-01T22:02:41Z": 278.0
-      }
-    },
     "GM-1-scenario-saves-inert": {
       "last": 60.0,
       "lastVsP50": 1.0,
