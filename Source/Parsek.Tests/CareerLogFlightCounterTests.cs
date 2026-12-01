@@ -476,9 +476,9 @@ namespace Parsek.Tests
         public void Reassert_RecoverOnlyFlightWithoutUntaggedRecoveryFunds_IsNotRestored()
         {
             // The recovery's funds row is tagged (a recording owned the recovery, e.g. a Re-Fly
-            // attempt whose rows a Discard later removes) or the clock has not reached it (the
-            // walk stops at its cutoff, so the row is not walked): the event alone proves
-            // nothing and the entry stays out. Fails if the funds-row match is dropped.
+            // attempt whose rows a Discard later removes) or the walk did not read it: the
+            // event alone proves nothing and the entry stays out. Fails if the funds-row match
+            // is dropped.
             var module = new KerbalsModule();
             module.ProcessAction(XpAction("Jebediah Kerman", E(0, "Flight", "Kerbin"), E(0, "Recover")));
             module.ProcessAction(RecoveryFunds(4746.3347119191558, "rec-attempt"));

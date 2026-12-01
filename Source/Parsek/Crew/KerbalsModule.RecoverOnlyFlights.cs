@@ -25,8 +25,10 @@ namespace Parsek
         /// The UTs of the walked, untagged <see cref="FundsEarningSource.Recovery"/> rows: each
         /// is a player recovery no recording owned (an owned recovery's funds row carries the
         /// owner's id, and a Re-Fly attempt's row goes with the attempt on Discard). Rebuilt
-        /// every walk (cleared in <see cref="Reset"/>); the walk stops at its cutoff, so every
-        /// UT here is in the past.
+        /// every walk (cleared in <see cref="Reset"/>), from exactly the rows that walk read, so
+        /// a recover-only flight is restored on the same walks and with the same reach as the
+        /// ledger's own KerbalExperience rows: a cutoff walk's crew recompute resets the module
+        /// and replays only crew rows, and the re-assert acts on the full-timeline walks.
         /// </summary>
         private readonly List<double> untaggedRecoveryFundsUTs = new List<double>();
 
