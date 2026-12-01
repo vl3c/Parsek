@@ -37,6 +37,9 @@ namespace Parsek
         public Func<string, RecordingOptimizer.BodyFacts> BodyFacts;
         /// <summary>The first row's date (the Log's formatter; KSPUtil in game).</summary>
         public Func<double, string> DateFormatter;
+        /// <summary>A row's game date and time for its hover sentence (the Log's
+        /// <c>FormatGameTime</c> in game). Null: the hover carries no date.</summary>
+        public Func<double, string> GameTimeFormatter;
         /// <summary>Internal part name -> player title (the Log's resolver).</summary>
         public Func<string, string> PartTitleResolver;
         /// <summary>The other side of a Dock / Board for a viewer recording (the Log's resolver).</summary>

@@ -31,6 +31,8 @@ Not released yet.
 - **The Missions window opens twice as tall,** kept on screen; a window you resized keeps its size.
 - **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
   (TIMELINE-OPEN-SCROLLS-TO-NOW)
+- **Mission Log and Profile show one row per engine burn,** with its length; close burns fold
+  under one row you can open. Hovering a row shows its game date and time. (LOG-ENGINE-BURN-ROWS)
 
 ### Fixed
 

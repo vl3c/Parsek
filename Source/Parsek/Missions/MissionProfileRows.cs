@@ -29,6 +29,9 @@ namespace Parsek
         // The key of the row whose caret hides this one; null at the top level.
         public string ParentKey;
         public bool HasCaret;
+        // The row's caret starts closed (a group of burns: the window shows the group and the
+        // player opens it to see each burn); every other caret starts open.
+        public bool StartsCollapsed;
         public string LineId;
         public double UT = double.NaN;
 

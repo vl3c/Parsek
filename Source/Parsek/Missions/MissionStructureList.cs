@@ -36,6 +36,16 @@ namespace Parsek
         public string VesselName;    // the vessel this step concerns
         public string RecordingId;   // the owning recording / leg; identity for the simultaneous collapse
         public uint SortPid;         // a part PID or 0, for a deterministic tiebreak only (not rendered)
+        // The separate burns an "Engine running ... in N burns" row stands for, drawn under
+        // the row's expander; null on every other row.
+        public List<StructureSubStep> SubSteps;
+    }
+
+    /// <summary>One line under an expandable Log row: its start time and its text.</summary>
+    internal struct StructureSubStep
+    {
+        public double UT;
+        public string Label;     // "Burn 45s"
     }
 
     /// <summary>
@@ -186,6 +196,51 @@ namespace Parsek
             }
             return cells;
         }
+
+        /// <summary>The UT the Log's elapsed times count from: the first step with a
+        /// finite UT, NaN when none has one. Pure.</summary>
+        internal static double ReferenceUT(List<StructureStep> steps)
+        {
+            if (steps == null) return double.NaN;
+            for (int i = 0; i < steps.Count; i++)
+                if (!double.IsNaN(steps[i].UT)) return steps[i].UT;
+            return double.NaN;
+        }
+
+        /// <summary>
+        /// The Time cells of each step's expander lines (<see cref="StructureStep.SubSteps"/>),
+        /// elapsed from the same reference as <see cref="FormatStepTimes"/>; null for a step
+        /// with none. Pure.
+        /// </summary>
+        internal static string[][] FormatSubStepTimes(List<StructureStep> steps)
+        {
+            if (steps == null) return new string[0][];
+            var cells = new string[steps.Count][];
+            double reference = ReferenceUT(steps);
+            for (int i = 0; i < steps.Count; i++)
+            {
+                List<StructureSubStep> subs = steps[i].SubSteps;
+                if (subs == null || subs.Count == 0) continue;
+                cells[i] = new string[subs.Count];
+                for (int j = 0; j < subs.Count; j++)
+                    cells[i][j] = double.IsNaN(reference) || double.IsNaN(subs[j].UT)
+                        ? StructureLocationFormatter.Missing
+                        : FormatElapsed(subs[j].UT - reference);
+            }
+            return cells;
+        }
+
+        /// <summary>
+        /// The hover-strip text of a timed row: the game date and time it happened at, then
+        /// the row's own text (<c>"Y1, D32, 03:22:15 - Touchdown"</c>), so the player can read
+        /// the calendar time of any row without the Timeline. The text alone when there is no
+        /// date. Pure; the date is formatted by the caller.
+        /// </summary>
+        internal static string GameTimeHover(string date, string text)
+        {
+            if (string.IsNullOrEmpty(date)) return text ?? "";
+            return string.IsNullOrEmpty(text) ? date : date + " - " + text;
+        }
     }
 
     internal static partial class MissionStructureListBuilder
@@ -325,6 +380,9 @@ namespace Parsek
                     $"science={CountKind(steps, StructureStepKind.Science)} " +
                     $"actions: shown={ctx.ActionEvents} redundant={ctx.SkippedRedundantActions} " +
                     $"closeOut={ctx.SkippedCloseOutActions} engineGaps={ctx.MergedEngineGaps} engineBlips={ctx.MergedEngineBlips} " +
+                    $"engineFirings={ctx.EngineFirings} engineFiringsAcross={ctx.EngineFiringsAcrossRecordings} " +
+                    $"engineFiringsToCloseOut={ctx.EngineFiringsToCloseOut} " +
+                    $"engineRunRows={ctx.EngineRunRows} engineRunGrouped={ctx.EngineRunGroupedRows} " +
                     $"credits={ctx.ScienceCredits} " +
                     $"dataMoves={ctx.DataMoves} dataTwins={ctx.SkippedDataMoveTwins} dataAboard={ctx.DataAboardRows} " +
                     $"partEvents: seeds={ctx.SkippedSeeds} debris={ctx.SkippedDebris} " +
@@ -462,6 +520,11 @@ namespace Parsek
             internal int ScienceCredits;
             internal int MergedEngineGaps;
             internal int MergedEngineBlips;
+            internal int EngineFirings;
+            internal int EngineFiringsAcrossRecordings;
+            internal int EngineFiringsToCloseOut;
+            internal int EngineRunRows;
+            internal int EngineRunGroupedRows;
             internal int DataMoves;
             internal int SkippedDataMoveTwins;
             internal int DataAboardRows;
