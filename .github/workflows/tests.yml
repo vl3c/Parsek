@@ -46,8 +46,9 @@ concurrency:
 # (scripts/ci-runner-guard-fork-jobs.sh), and the repository requires
 # approval before any outside contributor's workflow runs. A job on the PC is
 # still code from a pull request, so the runner units confine it: an account
-# with no sudo, no Windows drives or programs, no other home directory and no
-# localhost service (scripts/ci-runner-hardening.conf). A job already
+# with no sudo, no Windows drives or programs, no other home directory, no
+# localhost service and no home-network address
+# (scripts/ci-runner-hardening.conf). A job already
 # queued for the PC when it goes to sleep waits for it; cancel the run and
 # re-run ALL jobs (re-running only the failed ones reuses this pick).
 jobs:
