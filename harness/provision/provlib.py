@@ -15,6 +15,7 @@ ASCII only; stdlib only.
 from __future__ import annotations
 
 import posixpath
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -1636,6 +1637,43 @@ def ksp_data_entry_is_junction(name: str) -> bool:
     """True if an entry directly under the KSP data dir is junctioned (the bulk
     read-only ``StreamingAssets`` asset tree) rather than copied (design CLONE)."""
     return name == STREAMINGASSETS
+
+
+# Unity's read-only serialized asset files directly under the KSP data dir
+# (KSP 1.12.5: ~3.7 GB of the ~3.8 GB data dir). The game only ever reads them,
+# so CLONE hard-links them from the dev install instead of copying (design CLONE,
+# "Shared asset files"). Managed/, Plugins/, Resources/, boot.config and
+# app.info stay real copies.
+_SHARED_ASSET_FILE_RE = re.compile(
+    r"^(?:level\d+(?:\.resS)?"
+    r"|sharedassets\d+\.(?:assets|assets\.resS|resource)"
+    r"|resources\.(?:assets|assets\.resS|resource)"
+    r"|globalgamemanagers(?:\.assets)?)$",
+    re.IGNORECASE)
+
+
+def ksp_data_file_is_shared_asset(name: str) -> bool:
+    """True if a FILE directly under the KSP data dir is a read-only Unity asset
+    file that CLONE hard-links from the dev install rather than copies. Only a
+    bare top-level name qualifies (a path with a separator never does)."""
+    if not name or "/" in name or "\\" in name:
+        return False
+    return _SHARED_ASSET_FILE_RE.match(name) is not None
+
+
+def decide_shared_asset_relink(same_file: bool, size_equal: bool, hash_equal: Optional[bool]) -> str:
+    """Decide what the CLONE relink pass does with one instance asset file whose
+    dev-install twin exists. Returns one of:
+      - ``already-linked``: the two names are one file; nothing to do.
+      - ``differs``: the content differs (size or hash); leave the copy alone,
+        VERIFY / a KSP version change owns that case.
+      - ``link``: identical content in two files; replace the copy with a link.
+    ``hash_equal`` is None when the sizes already differ (no hash computed)."""
+    if same_file:
+        return "already-linked"
+    if not size_equal or hash_equal is not True:
+        return "differs"
+    return "link"
 
 
 def to_extended_length_path(path: str) -> str:

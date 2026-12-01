@@ -162,6 +162,12 @@ class FakeRuntime(run.Runtime):
     def ksp_running(self, instance_dir):
         return None  # no zombie in the fake environment
 
+    # The fake environment never reads the real disk: None passes the floor.
+    disk_free = None
+
+    def disk_free_bytes(self, path):
+        return self.disk_free
+
     def port_accepts(self, host, port):
         return port in self.busy_ports
 
@@ -2707,6 +2713,9 @@ class _MiniMissionRuntime(run.Runtime):
     MISSION-OK result is present at expiry (NIT 7). now() advances a virtual clock
     so the budget elapses in a fixed number of polls without real waiting."""
 
+    def disk_free_bytes(self, path):
+        return None  # never read the real disk in a test
+
     def __init__(self, write_result_verdict=None):
         self._t = 0.0
         self._write_verdict = write_result_verdict
@@ -4846,6 +4855,9 @@ class DryRunPlanVerifierEnumerationTests(unittest.TestCase):
 class _LockRuntime(run.Runtime):
     """Clock + liveness under test control. Nothing else is stubbed: the lockfile
     I/O under test is the REAL os.open/os.remove path."""
+
+    def disk_free_bytes(self, path):
+        return None  # never read the real disk in a test
 
     def __init__(self, now=1000.0, alive=True):
         self._now = now

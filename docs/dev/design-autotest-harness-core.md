@@ -1221,7 +1221,11 @@ shell `harness/tools/unity_prefs.py`; a failure is one Warn.
 **INVALID subkinds.** `port-busy`, `runner-token`, `slot-locked`,
 `slot-profile-mismatch`, `lease-invalid` and `lease-exclusive`
 (`hlib.PARALLEL_RUN_INVALID_SUBKINDS`) are pre-boot refusals about the
-machine: not retryable, and in `FLAKE_EXEMPT_INVALID_SUBKINDS`.
+machine: not retryable, and in `FLAKE_EXEMPT_INVALID_SUBKINDS`. So is
+`disk-floor` (2026-12-02, every run mode): each attempt's preflight, after the
+zombie check and before staging, refuses when the instance's disk has less free
+space than `hlib.disk_floor_bytes` (15 GB, `PARSEK_HARNESS_DISK_FLOOR_GB`
+overrides, `0` turns it off); an unreadable free space passes.
 
 #### Copy leases (AMENDED 2026-11-27)
 
