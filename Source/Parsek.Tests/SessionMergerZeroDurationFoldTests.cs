@@ -55,11 +55,12 @@ namespace Parsek.Tests
             TrackSectionSource source = TrackSectionSource.Active,
             ReferenceFrame referenceFrame = ReferenceFrame.Absolute,
             string anchorRecordingId = null,
-            List<TrajectoryPoint> bodyFixedFrames = null)
+            List<TrajectoryPoint> bodyFixedFrames = null,
+            SegmentEnvironment environment = SegmentEnvironment.ExoBallistic)
         {
             return new TrackSection
             {
-                environment = SegmentEnvironment.ExoBallistic,
+                environment = environment,
                 referenceFrame = referenceFrame,
                 startUT = startUT,
                 endUT = endUT,
@@ -278,6 +279,152 @@ namespace Parsek.Tests
             TrackSection only = Assert.Single(result);
             Assert.Equal(2, only.frames.Count);
             Assert.Contains(logLines, l => l.Contains("skipping zero-duration section at ut=130.00 source=Background"));
+        }
+
+        // Each of the next five cells differs from the folding shape in ONE field, so only
+        // the guard that reads that field stops the fold.
+        private void AssertNotFolded(List<TrackSection> result)
+        {
+            TrackSection only = Assert.Single(result);
+            Assert.Equal(2, only.frames.Count);
+            Assert.Equal(129.74, only.frames[1].ut);
+            Assert.DoesNotContain(logLines, l => l.Contains("folded zero-duration section"));
+            Assert.Contains(logLines, l => l.Contains("skipping zero-duration section at ut=130.00"));
+        }
+
+        [Fact]
+        public void ResolveOverlaps_ZeroDurationFrameOnAnotherBody_NotFolded()
+        {
+            var p129 = Point(129.74, 70300);
+            var sections = new List<TrackSection>
+            {
+                Section(100.0, 130.0, new List<TrajectoryPoint> { Point(100.0, 70000), p129 }),
+                Section(130.0, 130.0, new List<TrajectoryPoint> { p129, Point(130.0, 70310, body: "Mun") }),
+            };
+
+            AssertNotFolded(SessionMerger.ResolveOverlaps(sections));
+        }
+
+        [Fact]
+        public void ResolveOverlaps_ZeroDurationSectionInAnotherEnvironment_NotFolded()
+        {
+            var p129 = Point(129.74, 70300);
+            var sections = new List<TrackSection>
+            {
+                Section(100.0, 130.0, new List<TrajectoryPoint> { Point(100.0, 70000), p129 }),
+                Section(130.0, 130.0, new List<TrajectoryPoint> { p129, Point(130.0, 70310) },
+                    environment: SegmentEnvironment.Atmospheric),
+            };
+
+            AssertNotFolded(SessionMerger.ResolveOverlaps(sections));
+        }
+
+        [Fact]
+        public void ResolveOverlaps_ZeroDurationSectionOfAnotherSource_NotFolded()
+        {
+            var p129 = Point(129.74, 70300);
+            var sections = new List<TrackSection>
+            {
+                Section(100.0, 130.0, new List<TrajectoryPoint> { Point(100.0, 70000), p129 }),
+                Section(130.0, 130.0, new List<TrajectoryPoint> { p129, Point(130.0, 70310) },
+                    source: TrackSectionSource.Background),
+            };
+
+            AssertNotFolded(SessionMerger.ResolveOverlaps(sections));
+        }
+
+        [Fact]
+        public void ResolveOverlaps_ZeroDurationFramePastTheTargetEnd_NotFolded()
+        {
+            var p129 = Point(129.74, 70300);
+            var sections = new List<TrackSection>
+            {
+                Section(100.0, 130.0, new List<TrajectoryPoint> { Point(100.0, 70000), p129 }),
+                Section(130.0, 130.0, new List<TrajectoryPoint> { p129, Point(130.5, 70310) }),
+            };
+
+            AssertNotFolded(SessionMerger.ResolveOverlaps(sections));
+        }
+
+        [Fact]
+        public void ResolveOverlaps_ZeroDurationSectionInAnotherReferenceFrame_NotFolded()
+        {
+            var p129 = Point(129.74, 70300);
+            var sections = new List<TrackSection>
+            {
+                Section(100.0, 130.0, new List<TrajectoryPoint> { Point(100.0, 70000), p129 }),
+                Section(130.0, 130.0, new List<TrajectoryPoint> { p129, Point(130.0, 70310) },
+                    referenceFrame: ReferenceFrame.Relative),
+            };
+
+            AssertNotFolded(SessionMerger.ResolveOverlaps(sections));
+        }
+
+        // A Background tail, a Background zero-duration section holding the sample at 130,
+        // and an Active section starting at 130. The Background -> Active boundary is an
+        // unrecorded gap that MergeTree heals with one seam point at 130; folding the
+        // Background sample would leave two samples at 130 and a frame-mismatch boundary
+        // the heal skips. The fold is refused, so the heal runs as before.
+        [Fact]
+        public void MergeTree_ZeroDurationSectionWhereAnotherSourceStarts_NotFolded_HealStillRuns()
+        {
+            var b90 = Point(90.0, 70000);
+            var b129 = Point(129.8, 70000);
+            b129.velocity = new Vector3(100f, 0f, 0f);
+            var b130 = Point(130.0, 70010);
+            var a130 = Point(130.0, 70020);
+            var a160 = Point(160.0, 70500);
+            var src = new Recording
+            {
+                RecordingId = "rec-bg-active-seam",
+                VesselName = "Seam Vessel",
+                TreeId = "test-tree",
+                VesselPersistentId = 4343,
+                TrackSections = new List<TrackSection>
+                {
+                    Section(90.0, 130.0, new List<TrajectoryPoint> { b90, b129 },
+                        source: TrackSectionSource.Background),
+                    Section(130.0, 130.0, new List<TrajectoryPoint> { b129, b130 },
+                        source: TrackSectionSource.Background),
+                    Section(130.0, 160.0, new List<TrajectoryPoint> { a130, a160 }),
+                },
+                Points = new List<TrajectoryPoint> { b90, b129, b130, a130, a160 },
+                PartEvents = new List<PartEvent>()
+            };
+
+            Recording rec = SessionMerger.MergeTree(TreeOf(src))[src.RecordingId];
+
+            Assert.Equal(2, rec.TrackSections.Count);
+            Assert.Single(rec.Points, p => p.ut == 130.0);
+            Assert.Contains(logLines, l => l.Contains("[Merger]")
+                && l.Contains("healed unrecorded-gap") && l.Contains("cause=unrecorded-gap"));
+            Assert.Contains(logLines, l => l.Contains("[Merger]")
+                && l.Contains("skipping zero-duration section at ut=130.00 source=Background")
+                && l.Contains("reason=other-source-section-starts-here"));
+            Assert.DoesNotContain(logLines, l => l.Contains("folded zero-duration section"));
+        }
+
+        // The mirror: an Active zero-duration section at the UT a Background section
+        // starts. No heal runs in this direction, but the Background section's first
+        // sample covers the instant, so the fold is refused the same way.
+        [Fact]
+        public void ResolveOverlaps_ActiveZeroDurationWhereBackgroundStarts_NotFolded()
+        {
+            var p129 = Point(129.74, 70300);
+            var sections = new List<TrackSection>
+            {
+                Section(100.0, 130.0, new List<TrajectoryPoint> { Point(100.0, 70000), p129 }),
+                Section(130.0, 130.0, new List<TrajectoryPoint> { p129, Point(130.0, 70310) }),
+                Section(130.0, 160.0, new List<TrajectoryPoint> { Point(130.0, 70320), Point(160.0, 70500) },
+                    source: TrackSectionSource.Background),
+            };
+
+            List<TrackSection> result = SessionMerger.ResolveOverlaps(sections);
+
+            Assert.Equal(2, result.Count);
+            Assert.Equal(2, result[0].frames.Count);
+            Assert.Contains(logLines, l => l.Contains("skipping zero-duration section at ut=130.00 source=Active")
+                && l.Contains("reason=other-source-section-starts-here"));
         }
     }
 }

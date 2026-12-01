@@ -804,6 +804,18 @@ namespace Parsek
                 // dropping them would leave the sample only in the flat list.
                 if (current.endUT <= current.startUT)
                 {
+                    // A section of another source starting at this UT already covers the
+                    // instant, and its boundary has its own measurement and heal
+                    // (HealBackgroundActiveUnrecordedGapBoundaries): folding would put a
+                    // second sample at the same UT on the other side of that boundary.
+                    if (HasOtherSourceSectionStartingAt(sorted, i))
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"ResolveOverlaps: skipping zero-duration section at ut={current.startUT.ToString("F2", ic)} " +
+                            $"source={current.source} reason=other-source-section-starts-here");
+                        continue;
+                    }
+
                     if (TryFoldZeroDurationSectionFrames(
                             output, current,
                             out int foldTargetIndex, out int foldedFrames, out int foldedBodyFixedFrames))
@@ -1039,6 +1051,45 @@ namespace Parsek
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// True when a section of a different source with a positive span starts at the
+        /// start UT of <c>sorted[index]</c> (within <see cref="BoundaryPointUtTolerance"/>).
+        /// The list is sorted by start UT and, at equal start, by source, so such a section
+        /// can sit on either side of the index; the scan stops at the first start outside
+        /// the tolerance in each direction.
+        /// </summary>
+        internal static bool HasOtherSourceSectionStartingAt(List<TrackSection> sorted, int index)
+        {
+            if (sorted == null || index < 0 || index >= sorted.Count)
+                return false;
+
+            TrackSection current = sorted[index];
+            for (int k = index - 1; k >= 0; k--)
+            {
+                if (sorted[k].startUT < current.startUT - BoundaryPointUtTolerance)
+                    break;
+                if (IsOtherSourceSectionStart(sorted[k], current))
+                    return true;
+            }
+
+            for (int k = index + 1; k < sorted.Count; k++)
+            {
+                if (sorted[k].startUT > current.startUT + BoundaryPointUtTolerance)
+                    break;
+                if (IsOtherSourceSectionStart(sorted[k], current))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsOtherSourceSectionStart(TrackSection candidate, TrackSection zeroDuration)
+        {
+            return candidate.source != zeroDuration.source
+                && candidate.endUT > candidate.startUT
+                && Math.Abs(candidate.startUT - zeroDuration.startUT) <= BoundaryPointUtTolerance;
         }
 
         private static List<TrajectoryPoint> CollectContinuingFrames(
