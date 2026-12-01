@@ -44,6 +44,27 @@ namespace Parsek
             EmitSummary(ctx, drawn);
             foreach (MissionProfileLine l in profile.Lines)
                 EmitLineTree(ctx, l, 0, null);
+            AddGameTimeToHovers(ctx);
+        }
+
+        // Every timed row's hover leads with the game date and time it happened at, so the
+        // calendar time of a touchdown reads off the hover instead of the Timeline.
+        private static void AddGameTimeToHovers(ProfileRowContext ctx)
+        {
+            Func<double, string> date = ctx.Request.GameTimeFormatter;
+            if (date == null) return;
+            foreach (MissionProfileRow row in ctx.Profile.Rows)
+            {
+                if (double.IsNaN(row.UT) || double.IsInfinity(row.UT)) continue;
+                if (row.Kind != MissionProfileRowKind.Line && row.Kind != MissionProfileRowKind.Phase
+                    && row.Kind != MissionProfileRowKind.Event)
+                    continue;
+                string when;
+                try { when = date(row.UT); }
+                catch (Exception) { when = null; }
+                row.Hover = StructureTimeFormatter.GameTimeHover(when,
+                    string.IsNullOrEmpty(row.Hover) ? row.Element : row.Hover);
+            }
         }
 
         // A drawn line, or (for a line the Profile does not draw: a partner, a collapsed EVA, a
@@ -137,7 +158,16 @@ namespace Parsek
                 if (s < p.SubPhases.Count && subUT <= eventUT && subUT <= otherUT)
                     EmitPhase(ctx, line, p.SubPhases[s++], depth, key);
                 else if (e < p.Events.Count && eventUT <= otherUT)
-                    EmitEvent(ctx, line, p.Events[e++], p, depth, key);
+                {
+                    int run = BurnRunLength(p.Events, e, subUT, otherUT);
+                    if (run > 1)
+                    {
+                        EmitBurnGroup(ctx, line, p, p.Events.GetRange(e, run), depth, key);
+                        e += run;
+                    }
+                    else
+                        EmitEvent(ctx, line, p.Events[e++], p, depth, key);
+                }
                 else
                     EmitOtherMissionDock(ctx, line, others[o++], depth, key);
             }
@@ -147,6 +177,91 @@ namespace Parsek
             foreach (ProfileOtherMissionDock d in line.OtherMissionDocks)
                 if (ctx.OtherDockPhase.TryGetValue(d, out ProfilePhase owner) && owner == null)
                     EmitOtherMissionDock(ctx, line, d, depth, key);
+        }
+
+        /// <summary>
+        /// How many burns from <paramref name="start"/> read as one group row: burns of the
+        /// same kind (and both in space or both at ground level) that follow each other with
+        /// at most <see cref="MissionStructureListBuilder.EngineRunGroupGapSeconds"/> of coast
+        /// between one's end and the next one's start, with no other row of the phase between
+        /// them. 1 when the event is not such a burn. Pure.
+        /// </summary>
+        internal static int BurnRunLength(List<ProfileEvent> events, int start, double nextSubPhaseUT,
+            double nextOtherRowUT)
+        {
+            if (events == null || start < 0 || start >= events.Count) return 0;
+            ProfileEvent first = events[start];
+            if (first.Kind != ProfileEventKind.Burn) return 1;
+            int n = 1;
+            double end = BurnEnd(first);
+            for (int j = start + 1; j < events.Count; j++)
+            {
+                ProfileEvent b = events[j];
+                if (b.Kind != ProfileEventKind.Burn || b.BurnKind != first.BurnKind || b.FloorBurn != first.FloorBurn)
+                    break;
+                if (b.UT >= nextSubPhaseUT || b.UT > nextOtherRowUT) break;
+                if (b.UT - end > MissionStructureListBuilder.EngineRunGroupGapSeconds) break;
+                n++;
+                end = Math.Max(end, BurnEnd(b));
+            }
+            return n;
+        }
+
+        private static double BurnEnd(ProfileEvent e)
+        {
+            if (!double.IsNaN(e.EndUT)) return e.EndUT;
+            return e.UT + (double.IsNaN(e.BurnSeconds) ? 0 : e.BurnSeconds);
+        }
+
+        // A group of burns: one row with the burns' summed engine time and fuel and the last
+        // burn's result, its caret closed; each burn's own row under it.
+        private static void EmitBurnGroup(ProfileRowContext ctx, MissionProfileLine line, ProfilePhase p,
+            List<ProfileEvent> burns, int depth, string parentKey)
+        {
+            ProfileEvent first = burns[0];
+            ProfileEvent last = burns[burns.Count - 1];
+            int count = 0;
+            double seconds = 0, spent = 0;
+            bool spentKnown = true, spentEstimated = false, gap = false, inferred = false;
+            foreach (ProfileEvent b in burns)
+            {
+                count += Math.Max(1, b.MergedBurns);
+                if (!double.IsNaN(b.BurnSeconds)) seconds += b.BurnSeconds;
+                if (!double.IsNaN(b.SpentRecorded)) spent += b.SpentRecorded;
+                else if (!double.IsNaN(b.SpentEstimate)) { spent += b.SpentEstimate; spentEstimated = true; }
+                else spentKnown = false;
+                if (!b.FloorBurn && !b.After.IsKnown) gap = true;
+                if (b.After.Tier == ProfileEvidenceTier.Inferred || b.Before.Tier == ProfileEvidenceTier.Inferred)
+                    inferred = true;
+            }
+            string label = ProfileLabels.BurnGroupLabel(first.BurnKind, count);
+            string key = UniqueKey(ctx, "burns:" + line.LineId + ":" + first.BurnKind + ":" + first.UT.ToString("F2", Ic));
+            var row = new MissionProfileRow
+            {
+                Kind = MissionProfileRowKind.Event, Depth = depth, Key = key, ParentKey = parentKey,
+                HasCaret = true, StartsCollapsed = true, LineId = line.LineId, UT = first.UT,
+                EventKind = ProfileEventKind.Burn, BurnKind = first.BurnKind,
+                Time = TimeCell(ctx, first.UT),
+                Element = label,
+                Location = EventLocation(first, p),
+                Duration = ProfileLabels.Duration(seconds),
+                Result = EventResult(line, last),
+                IsInferred = inferred,
+                HasDataGap = gap || !spentKnown,
+            };
+            if (spentKnown)
+            {
+                row.Spent = (spentEstimated ? ProfileLabels.EstimateMark : "") + ProfileLabels.DeltaV(spent);
+                row.SpentIsEstimate = spentEstimated;
+                row.HasSpent = true;
+            }
+            else
+                row.Spent = ProfileLabels.Missing;
+            if (!double.IsNaN(last.LeftRecorded)) row.Left = ProfileLabels.DeltaV(last.LeftRecorded);
+            row.Hover = ProfileLabels.BurnGroupHover(label, count, seconds, BurnEnd(last) - first.UT,
+                spentKnown ? row.Spent : null);
+            ctx.Profile.Rows.Add(row);
+            foreach (ProfileEvent b in burns) EmitEvent(ctx, line, b, p, depth + 1, key);
         }
 
         private static ProfilePhase LastTopPhase(PhasePlan plan)

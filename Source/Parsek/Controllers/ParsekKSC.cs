@@ -286,6 +286,11 @@ namespace Parsek
             if (PauseMenuGate.IsPauseMenuOpen())
                 return;
 
+            // A Parsek dialog (uGUI) would sit behind the windows (IMGUI): they step aside
+            // while it stands. See ParsekDialogGate.
+            if (ParsekDialogGate.IsParsekDialogOpen())
+                return;
+
             using (ParsekUiScale.BeginHost("KSC"))
                 DrawKscWindows();
         }

@@ -216,8 +216,12 @@ namespace Parsek.Tests
 
             List<StructureStep> rows = Actions(Build(Tree(r)));
 
-            Assert.Equal(new[] { 100.0, 200.0, 800.0, 801.5 }, rows.Select(s => s.UT).ToArray());
-            Assert.Contains(logLines, l => l.Contains("engineGaps=1") && l.Contains("engineBlips=1"));
+            // One row per burn, at its start, with how long it ran: 100..200 and 800..801.5.
+            Assert.Equal(new[] { 100.0, 800.0 }, rows.Select(s => s.UT).ToArray());
+            Assert.Equal(new[] { "Engine running 1m 40s (liquidEngine)", "Engine running 1s (liquidEngine)" },
+                rows.Select(s => s.Label).ToArray());
+            Assert.Contains(logLines, l => l.Contains("engineGaps=1") && l.Contains("engineBlips=1")
+                                           && l.Contains("engineFirings=2") && l.Contains("engineRunRows=2"));
         }
 
         [Fact]
@@ -232,7 +236,152 @@ namespace Parsek.Tests
 
             List<StructureStep> rows = Actions(Build(Tree(r)));
 
-            Assert.Equal(3, rows.Count);
+            // Module 0 burned 100..300; module 1 is still burning when the recording ends.
+            Assert.Equal(new[] { "Engine running 3m 20s (rapier)", "Engine on (rapier)" },
+                rows.Select(s => s.Label).ToArray());
+        }
+
+        // catches: a player's orbit trim (many short burns of one engine, a few seconds to
+        // a minute apart) flooding the Log with on / off rows instead of one row whose
+        // expander lists each burn, and a long coast not starting a new row.
+        [Fact]
+        public void BurnsOfOneEngine_LessThanTwoMinutesApart_AreOneRowWithAnExpander()
+        {
+            var r = Rec("r", 0, 5000);
+            void Burn(double on, double off)
+            {
+                r.PartEvents.Add(Ev(on, PartEventType.EngineIgnited, 5, "liquidEngine"));
+                r.PartEvents.Add(Ev(off, PartEventType.EngineShutdown, 5, "liquidEngine"));
+            }
+            Burn(1000, 1045);   // 45 s
+            Burn(1060, 1065);   // 15 s coast, 5 s
+            Burn(1112, 1113.4); // 47 s coast, 1.4 s
+            Burn(1229, 1232);   // 115.6 s coast: still the same row, 3 s
+            Burn(1400, 1420);   // 168 s coast: a new row
+            List<StructureStep> rows = Actions(Build(Tree(r)));
+
+            Assert.Equal(new[] { "Engine running 54s in 4 burns (liquidEngine)", "Engine running 20s (liquidEngine)" },
+                rows.Select(s => s.Label).ToArray());
+            Assert.Equal(1000, rows[0].UT);
+            Assert.Equal(new[] { 1000.0, 1060.0, 1112.0, 1229.0 }, rows[0].SubSteps.Select(b => b.UT).ToArray());
+            Assert.Equal(new[] { "Burn 45s", "Burn 5s", "Burn 1s", "Burn 3s" },
+                rows[0].SubSteps.Select(b => b.Label).ToArray());
+            Assert.Null(rows[1].SubSteps);
+            Assert.Contains(logLines, l => l.Contains("[Mission]") && l.Contains("engineFirings=5")
+                                           && l.Contains("engineRunRows=2") && l.Contains("engineRunGrouped=1"));
+        }
+
+        // catches: engines lit and cut together (one action group, a cluster) reading as one
+        // row per engine, and a cluster grouping with a different engine's burns.
+        [Fact]
+        public void EnginesFiredTogether_AreOneRow_OtherEnginesKeepTheirOwn()
+        {
+            var r = Rec("r", 0, 5000);
+            for (uint pid = 1; pid <= 4; pid++)
+            {
+                r.PartEvents.Add(Ev(100 + pid * 0.02, PartEventType.EngineIgnited, pid, "liquidEngine"));
+                r.PartEvents.Add(Ev(160 + pid * 0.02, PartEventType.EngineShutdown, pid, "liquidEngine"));
+            }
+            r.PartEvents.Add(Ev(200, PartEventType.EngineIgnited, 9, "nuke"));
+            r.PartEvents.Add(Ev(230, PartEventType.EngineShutdown, 9, "nuke"));
+            List<StructureStep> rows = Actions(Build(Tree(r)));
+
+            Assert.Equal(new[] { "Engine running 1m 0s (liquidEngine x4)", "Engine running 30s (nuke)" },
+                rows.Select(s => s.Label).ToArray());
+            Assert.All(rows, s => Assert.Null(s.SubSteps));
+        }
+
+        // catches: a burn that crosses a chain cut (the recorder closes the engine out at the
+        // cut and re-seeds it on the next segment) reading as a lone "Engine on" on one
+        // segment and a lone "Engine off" on the next.
+        [Fact]
+        public void BurnAcrossAChainCut_IsOneRow_OnTheSegmentItStarted()
+        {
+            var a = Rec("a", 0, 500);
+            a.ChainId = "c";
+            a.ChainIndex = 0;
+            var b = Rec("b", 500, 2000);
+            b.ChainId = "c";
+            b.ChainIndex = 1;
+            a.PartEvents.Add(Ev(400, PartEventType.EngineIgnited, 5, "liquidEngine"));
+            a.PartEvents.Add(Ev(500, PartEventType.EngineShutdown, 5, "liquidEngine"));
+            b.PartEvents.Add(Ev(500, PartEventType.EngineIgnited, 5, "liquidEngine"));
+            b.PartEvents.Add(Ev(560, PartEventType.EngineShutdown, 5, "liquidEngine"));
+            List<StructureStep> rows = Actions(Build(Tree(a, b)));
+
+            Assert.Equal(new[] { "Engine running 2m 40s (liquidEngine)" }, rows.Select(s => s.Label).ToArray());
+            Assert.Equal("a", rows[0].RecordingId);
+            Assert.Equal(400, rows[0].UT);
+            Assert.Contains(logLines, l => l.Contains("engineFiringsAcross=1"));
+        }
+
+        // catches: a burn that crosses a chain cut and is still burning when the next
+        // segment ends (no "off" anywhere, only the recorder's close-outs) timed to the first
+        // cut instead of to the close-out where it stopped.
+        [Fact]
+        public void BurnAcrossAChainCut_EndingInTheNextSegmentsCloseOut_RunsToThatCloseOut()
+        {
+            var a = Rec("a", 0, 500);
+            a.ChainId = "c";
+            a.ChainIndex = 0;
+            var b = Rec("b", 500, 2000);
+            b.ChainId = "c";
+            b.ChainIndex = 1;
+            a.PartEvents.Add(Ev(400, PartEventType.EngineIgnited, 5, "liquidEngine"));
+            a.PartEvents.Add(Ev(500, PartEventType.EngineShutdown, 5, "liquidEngine"));
+            b.PartEvents.Add(Ev(500, PartEventType.EngineIgnited, 5, "liquidEngine"));
+            b.PartEvents.Add(Ev(2000, PartEventType.EngineShutdown, 5, "liquidEngine"));
+            List<StructureStep> rows = Actions(Build(Tree(a, b)));
+
+            Assert.Equal(new[] { "Engine running 26m 40s (liquidEngine)" }, rows.Select(s => s.Label).ToArray());
+            Assert.Equal("a", rows[0].RecordingId);
+        }
+
+        // catches: two expander rows starting together on one recording sharing one open
+        // state (a click on one caret opening both).
+        [Fact]
+        public void ExpanderKey_TellsApartTwoRowsStartingTogether()
+        {
+            var x = new StructureStep { RecordingId = "r", UT = 100, SortPid = 1, Label = "Engine running 9s in 2 burns (a)" };
+            var y = new StructureStep { RecordingId = "r", UT = 100, SortPid = 2, Label = "Engine running 4s in 2 burns (b)" };
+            Assert.NotEqual(StructureListWindowUI.ExpanderKey(x), StructureListWindowUI.ExpanderKey(y));
+            Assert.Equal(StructureListWindowUI.ExpanderKey(x), StructureListWindowUI.ExpanderKey(x));
+        }
+
+        [Fact]
+        public void EngineRunHead_ReadsTheBurnTime_AndTheBurnCount()
+        {
+            Assert.Equal("Engine running 34s", MissionStructureListBuilder.EngineRunHead(34.9, 1));
+            Assert.Equal("Engine running 1m 5s in 5 burns", MissionStructureListBuilder.EngineRunHead(65, 5));
+            Assert.Equal("<1s", MissionStructureListBuilder.BurnDuration(0.6));
+            Assert.Equal("2m 6s", MissionStructureListBuilder.BurnDuration(126));
+        }
+
+        // catches: the expander lines counting their T+ from somewhere other than the Log's
+        // first row, and the hover losing its game date.
+        [Fact]
+        public void SubStepTimes_CountFromTheFirstRow_AndTheHoverLeadsWithTheGameTime()
+        {
+            var steps = new List<StructureStep>
+            {
+                new StructureStep { UT = 100, Label = "Launch" },
+                new StructureStep
+                {
+                    UT = 200, Label = "Engine running 9s in 2 burns (x)",
+                    SubSteps = new List<StructureSubStep>
+                    {
+                        new StructureSubStep { UT = 200, Label = "Burn 4s" },
+                        new StructureSubStep { UT = 3800, Label = "Burn 5s" },
+                    },
+                },
+            };
+            string[][] cells = StructureTimeFormatter.FormatSubStepTimes(steps);
+            Assert.Null(cells[0]);
+            Assert.Equal(new[] { "T+0:01:40", "T+1:01:40" }, cells[1]);
+            Assert.Equal("Y1, D2, 01:00:00 - Touchdown",
+                StructureTimeFormatter.GameTimeHover("Y1, D2, 01:00:00", "Touchdown"));
+            Assert.Equal("Touchdown", StructureTimeFormatter.GameTimeHover("", "Touchdown"));
+            Assert.Equal("Y1, D2", StructureTimeFormatter.GameTimeHover("Y1, D2", null));
         }
 
         [Fact]
@@ -250,8 +399,9 @@ namespace Parsek.Tests
             List<StructureStep> rows = Actions(Build(Tree(r)));
             Assert.Equal(new[] { "Parachute deployed (parachuteSingle)" }, rows.Select(x => x.Label).ToArray());
 
+            // The engine burned until the recording ended: one row, timed to the end.
             rows = Actions(Build(Tree(s)));
-            Assert.Equal(new[] { "Engine on (liquidEngine)" }, rows.Select(x => x.Label).ToArray());
+            Assert.Equal(new[] { "Engine running 31m 40s (liquidEngine)" }, rows.Select(x => x.Label).ToArray());
         }
 
         [Fact]
@@ -276,7 +426,8 @@ namespace Parsek.Tests
 
             List<StructureStep> rows = Actions(Build(tree));
 
-            Assert.Equal(new[] { "Engine on (solidBooster)" }, rows.Select(x => x.Label).ToArray());
+            // The close-out is no "Engine off" row, but it is where the booster's burn ended.
+            Assert.Equal(new[] { "Engine running 1m 30s (solidBooster)" }, rows.Select(x => x.Label).ToArray());
         }
 
         [Fact]

@@ -149,7 +149,10 @@ InvariantCulture (a unit test reads them).
 ### 2.4 Hover text
 
 Every row carries a one-line tooltip shown in the strip: the full sentence behind the clipped cells
-and, for an interpreted element, the rule and evidence that named it, for example
+and, for an interpreted element, the rule and evidence that named it. Every timed row's hover starts
+with the game date and time the row happened at, to the second (`Y1, D32, 03:22:15 - Touchdown...`;
+owner request 2026-12-01: the calendar time of a touchdown should not need the Timeline). The Log's
+hover does the same. Examples (date prefix left out):
 
 - burn: `Transfer burn: 29 s at 82 km on the LV-T45, 862 m/s spent, 1,022 m/s left. Orbit after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter.`
 - phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`
@@ -165,9 +168,37 @@ and, for an interpreted element, the rule and evidence that named it, for exampl
 
 ### 2.5 Collapse
 
-Phase rows and vessel-line headers have a caret; events have none. Collapse state lives in the window
-for the session (keyed by mission id and element key), is not saved, and survives a rebuild when the
-element key still exists. Everything is expanded on open (owner decision 2026-11-22).
+Phase rows and vessel-line headers have a caret; events have none, except a burn group (2.6). Collapse
+state lives in the window for the session (keyed by mission id and element key), is not saved, and
+survives a rebuild when the element key still exists. Everything is expanded on open (owner decision
+2026-11-22) except burn groups, which open closed (owner request 2026-12-01): the window keeps the
+carets the player flipped, and a row is collapsed when it was flipped XOR it starts closed.
+
+### 2.6 Engine burns: one row per burn, close burns grouped (owner request 2026-12-01)
+
+Players switch engines on and off a lot (an orbit trim is a dozen taps), and both windows used to list
+every switch. The rule, in player terms:
+
+- **Log.** An engine switched on and later off is ONE row, `Engine running 34s (LV-303 'Pug' Liquid
+  Fuel Engine)`, at the time it was switched on, with how long it burned. Engines lit and cut together
+  (a cluster, one action group) are one row (`(LV-T30 x4)`). An engine that was still burning when its
+  stage dropped away or its recording ended burned until then. A burn that crosses a recording cut
+  (the vessel's flight continued in a new segment) is still one row, on the segment it started in.
+- **Grouping.** Burns of the same engines with less than two minutes of coast between one's end and
+  the next one's start are one row: `Engine running 1m 5s in 5 burns (Pug)`, the engine time summed.
+  Its caret, closed when the Log opens, lists each burn as its start time and length (`Burn 45s`).
+- **Profile.** Burns of the same kind in the same phase (two landing burns, two unnamed burns) with less
+  than two minutes of coast between them and no other row of the phase between them are one closed
+  group row, `Landing burns (4)`: its time is the first burn's, its Duration the summed engine time,
+  its Spent the summed delta-v (marked `~` if any part is an estimate, `-` if any is unknown), its
+  Left and Result those of the last burn. Opening it shows each burn row as before. Approach burns keep
+  their own 10-minute collapse (`Approach burns (3)`), which counts as that many burns in a group.
+- **Unchanged.** An "on" with no "off" (the engine still burning at the end with no close-out) keeps
+  its `Engine on` row, a lone "off" its `Engine off` row. The recorded part events and every save are
+  untouched; this is how the two windows read them. Constants:
+  `MissionStructureListBuilder.EngineRunGroupGapSeconds` (120 s, both windows) and
+  `EngineClusterMomentSeconds` (0.5 s); code: `MissionStructureList.EngineRuns.cs`,
+  `MissionProfileBuilder.Rows.cs` (`BurnRunLength`, `EmitBurnGroup`).
 
 ## 3. The profile model
 
