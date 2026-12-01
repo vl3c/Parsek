@@ -2034,6 +2034,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: is a map vessel kept for a pending terminal real spawn
+        /// (<see cref="ShouldRetainMapPresenceForTerminalRealSpawn"/>) parked on its end orbit?
+        /// Only once the clock is past the recording's end: a warp-deferred or blocked end spawn
+        /// holds the ghost on its end orbit, and a map vessel still carrying its recorded segment
+        /// bounds hid its line and icon past them, so the map drew nothing for the vessel until
+        /// the spawn ran at the warp end (todo FAR-WATCH-PENDING-END-SPAWN-NO-MAP-LINE, V's Mun
+        /// watch: 394 s at high warp with no line). A loop replay never parks.
+        /// </summary>
+        internal static bool DecidePendingEndSpawnMapPark(bool retainedForTerminalSpawn, bool loopReplay,
+            double effUT, double endUT)
+        {
+            if (!retainedForTerminalSpawn || loopReplay)
+                return false;
+            if (double.IsNaN(effUT) || double.IsNaN(endUT))
+                return false;
+            return effUT >= endUT;
+        }
+
+        /// <summary>
         /// Pure: does an orbiting tip whose end spawn a later recording of the same vessel owns
         /// keep its flight map vessel through the gap before that recording takes over? The
         /// terminal-real-spawn retention above refuses a superseded spawn, so the map vessel was

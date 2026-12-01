@@ -26,6 +26,8 @@ Not released yet.
 
 ### Fixed
 
+- **A ghost waiting at warp to turn real keeps its map orbit line and icon;** the vessel it
+  becomes shows its map icon at once, no map toggle. (SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH)
 - **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
   keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
 - **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"

@@ -1109,8 +1109,15 @@ namespace Parsek
                 && string.Equals(last.Source, "Segment", StringComparison.Ordinal);
         }
 
+        /// <summary>Park context: held through a continuation gap until a later recording takes over.</summary>
+        internal const string ParkContextContinuationGap = "through the continuation gap";
+
+        /// <summary>Park context: held past the recording's end while its own end spawn waits.</summary>
+        internal const string ParkContextPendingEndSpawn = "while its end spawn waits";
+
         internal static void ParkRetainedGhostOnTerminalOrbit(int recordingIndex, Recording rec,
-            OrbitSegment terminalSegment, string orbitSource, double takeoverUT, string carrierId, double effUT)
+            OrbitSegment terminalSegment, string orbitSource, double takeoverUT, string carrierId, double effUT,
+            string context)
         {
             if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel) || vessel == null)
                 return;
@@ -1126,11 +1133,12 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(pid);
             ghostIconDrivePropagation.Remove(pid);
             ParsekLog.Info(Tag, string.Format(ic,
-                "Map vessel parked on its terminal orbit through the continuation gap: rec={0} idx={1} pid={2} " +
+                "Map vessel parked on its terminal orbit {11}: rec={0} idx={1} pid={2} " +
                 "body={3} sma={4:F0} ecc={5:F4} effUT={6:F2} endUT={7:F2} takeoverUT={8:F2} takeover={9} orbit={10}",
                 rec != null ? rec.RecordingId : "(null)", recordingIndex, pid, terminalSegment.bodyName ?? "(none)",
                 terminalSegment.semiMajorAxis, terminalSegment.eccentricity, effUT,
-                rec != null ? rec.EndUT : double.NaN, takeoverUT, carrierId ?? "(null)", orbitSource ?? "(none)"));
+                rec != null ? rec.EndUT : double.NaN, takeoverUT, carrierId ?? "(null)", orbitSource ?? "(none)",
+                context ?? ParkContextContinuationGap));
         }
 
         internal static void UpdateGhostOrbitForRecording(

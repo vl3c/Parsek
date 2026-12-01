@@ -936,6 +936,15 @@ or `TracedPathTreatment`.
 - The marker rides the line via `GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline`
   when a leg drew, else the trajectory head. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
   disjunct is the KEPT PERMANENT no-conic / suppressed-icon fallback (see the polyline entry).
+- A flight map vessel the no-segment arm keeps past its recorded segments is parked on its
+  end orbit (`ParkRetainedGhostOnTerminalOrbit`: the end spawn's orbit applied, every segment
+  bound dropped, so the line takes the `terminal-visible` branch with the full icon set) in two
+  cases: through a continuation gap until the later recording takes over
+  (`ShouldRetainMapPresenceForContinuationHold`), and past the recording's end while its own
+  terminal real spawn waits, a warp-deferred or blocked spawn
+  (`DecidePendingEndSpawnMapPark`, decided before the terminal fallback). Kept with its bounds,
+  such a vessel hid its line (`past-body-frame-end`) and icon (`past-window`) for the whole
+  wait (todo FAR-WATCH-PENDING-END-SPAWN-NO-MAP-LINE).
 
 ### `Patches/GhostOrbitLinePatch.cs`: the icon is placed before it is shown (2026-11-24)
 
