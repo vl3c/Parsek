@@ -185,7 +185,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RewindToLaunch_KeepsThePodInTheSave_AndTheOnLoadMatchLeavesItToTheHold()
+        public void RewindToLaunch_ThePreLoadStripKeepsThePodInTheSave()
         {
             var shape = BuildShape();
             string sfs = Path.Combine(tempDir, "parsek_rw_rsq5.sfs");
@@ -206,6 +206,10 @@ namespace Parsek.Tests
             Assert.Contains(PodPid.ToString(), pids);
             Assert.DoesNotContain(FleaPid.ToString(), pids);
 
+            // The OnLoad launch-identity strip runs after the playback reset has zeroed the tip's
+            // stamp, so it does not match the pod there; the pod survives that strip through the
+            // rewind-quicksave whitelist, as for transfers and docks. The exclusion below only
+            // pins that the switch segment and its tip are foreign-adoption members.
             var candidates = ForeignInventoryTransfer.ExcludeForeignAdoptions(
                 RecordingStore.CollectAllCommittedRecordings(), MemberIds(), out int excluded);
             Assert.True(excluded >= 2);
@@ -265,12 +269,25 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TipSpawnClaim_IsReleasedForThePodTheHoldTakes()
+        public void TipSpawnClaim_IsResetByThePlaybackReset_BeforeTheHoldRuns()
         {
-            var shape = BuildShape(commit: false);
-            Assert.True(VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(shape.podTip, PodPid, "rewind-hold"));
+            // The plain rewind's OnLoad order: the playback reset (keeping only the holders the
+            // strip scope kept as history) runs before ApplyRewindVesselHolds. The pod's tip is a
+            // foreign-adopted holder, not kept history, so the reset frees its claim and the
+            // hold's own release finds nothing to release ("kept", spawnedPid=0): one pod, the
+            // tip's end spawn, with the real one held out of the world.
+            var shape = BuildShape();
+            var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
+                RecordingStore.CollectAllCommittedRecordings(), AdjustedUT, MemberIds());
+            Assert.DoesNotContain(shape.podTip.RecordingId, scope.KeptHolderRecordingIds);
+
+            RewindLauncher.ResetAllPlaybackState(scope.KeptHolderRecordingIds);
             Assert.Equal(0u, shape.podTip.SpawnedVesselPersistentId);
             Assert.False(shape.podTip.VesselSpawned);
+
+            Assert.False(VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(shape.podTip, PodPid, "rewind-hold"));
+            Assert.Contains(logLines, l => l.Contains("Chain tip spawn claim kept: rec=" + shape.podTip.RecordingId)
+                && l.Contains("spawnedPid=0 ghostedPid=" + PodPid) && l.Contains("(rewind-hold)"));
         }
     }
 }

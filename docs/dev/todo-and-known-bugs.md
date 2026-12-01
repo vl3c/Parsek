@@ -2836,8 +2836,10 @@ vessel the tree adopted by inventory transfer or a board, so the strip leaves it
 no earlier recording of that pid in the tree; a third member kind of
 `CollectForeignAdoptedVesselMemberRecordingIds`, logged `foreignSwitchSegments=N`, and the strip's
 `leave spawned pid=... a foreign vessel its tree adopted by inventory transfer, a board / dock or a
-switch (member=<segment>)`). The hold then holds it with evidence `flies` from the segment's start and
-releases the tip's spawn claim (`Chain tip spawn claim released: ... (rewind-hold)`), so the segment's
+switch (member=<segment>)`). The hold then holds it with evidence `flies` from the segment's start; the
+tip's spawn claim is already free, because the playback reset clears a foreign-adopted holder's stamp
+before the hold runs (`Chain tip spawn claim kept: ... spawnedPid=0 ... (rewind-hold)`,
+`spawnClaimsReleased=0`, as the 2026-12-01_0024 flight shows), so the segment's
 ghost plays the pod and the tip's end spawn brings it back as the empty derelict where its recording
 ends (owner ruling Q4), in the flight scene for an orbital tip. A rescue claim never takes over a
 survivor a committed recording flies after the rewind (`ReFlyInvokeHold.Classify`), so the rescue

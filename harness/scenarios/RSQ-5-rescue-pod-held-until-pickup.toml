@@ -18,8 +18,10 @@ id = "RSQ-5-rescue-pod-held-until-pickup"
 # tree adopted by inventory transfer, a board / dock or a switch (member=<seg>)`; the first flight
 # stripped it `via holder-replays`), the hold holds it for its segment (`Rewind held vessel for its
 # committed future: ... evidence=flies`; the rescue claim never takes over a vessel a committed
-# recording flies, so `rescueClaims=1` and no `Rescue pod released` line ever) and releases the tip's
-# spawn claim, so the segment's ghost and the tip's end spawn bring the pod back empty (an orbital end
+# recording flies, so `rescueClaims=1` and no `Rescue pod released` line ever); the tip's spawn claim
+# is already free (the playback reset clears a foreign-adopted holder's stamp before the hold runs, so
+# the hold logs `Chain tip spawn claim kept: ... spawnedPid=0 ... (rewind-hold)` and
+# `spawnClaimsReleased=0`), so the segment's ghost and the tip's end spawn bring the pod back empty (an orbital end
 # spawn waits for the flight scene: `orbital vessel deferred to flight scene`). #2931: Rayvan stays the
 # stranded kerbal until the flight that rescued him ends (`Rescued kerbal hold: ... no slot or
 # stand-in`), then joins the roster (`Committed rescue applied: ... Unowned -> Crew`), aboard no vessel
@@ -44,7 +46,7 @@ id = "RSQ-5-rescue-pod-held-until-pickup"
 #   commit     1x to pr.ut+60, stop, CommitTree, stop (RC-6).
 #   rewind     InvokeRewindToLaunch tree=latest: the clock is before the switch; the pod stays in
 #              the rewind save and is held for its segment (evidence=flies), its tip's spawn claim
-#              released; Rayvan is the stranded kerbal with no slot.
+#              already free from the playback reset; Rayvan is the stranded kerbal with no slot.
 #   held save  SaveGame rsq5-held, then MissionMark rsq5-held-saved.
 #   warp 1     at the Space Center to pr.ut+200: the pod's ghosts play, its tip's end spawn waits for
 #              the flight scene (orbital); past F's end Rayvan becomes Crew, aboard no vessel.
@@ -69,8 +71,8 @@ id = "RSQ-5-rescue-pod-held-until-pickup"
 #     flying= snapshot=                          Rewind/RewindVesselHold.cs FormatHeldLine
 #   Rewind vessel hold: survivors= held= ... spawnClaimsReleased= ... rescueClaims= rescueRowsSkipped=
 #     rescueHoldsCarried= cutoffUT= source=      Controllers/ParsekScenario.RewindVesselHold.cs
-#   Chain tip spawn claim released: rec= vessel= pid= priorSpawned= - the chain ghosted the vessel
-#     the claim named (rewind-hold)              Ghost/VesselGhoster.cs
+#   Chain tip spawn claim kept: rec= spawnedPid= ghostedPid= (rewind-hold)
+#                                                Ghost/VesselGhoster.cs (Verbose)
 #   Rescued kerbal hold: '' stranded until the flight that rescued him ends (...) - no slot or
 #     stand-in                                   Crew/KerbalsModule.Walk.cs (Verbose)
 #   Spawn not needed for #N "": orbital vessel deferred to flight scene   Controllers/ParsekKSC.cs
@@ -98,7 +100,7 @@ id = "RSQ-5-rescue-pod-held-until-pickup"
 # a boarding-time rescue (re-pinned to the switch-time shape). Re-flight owed.
 # =====================================================================================
 tier = "operator"
-description = "Rescue pod held for the switch segment that flies it (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER and REWOUND-RESCUE-POD-STAYS-LIVE): on cs-career-mun4 the rescue of Rayvan Kerman (RecoverAsset e8ba5ea6) is accepted, an empty Jumping Flea is put beside his pod in orbit with the new PlaceBeside seam verb and recorded, and the Switch-To onto the pod completes the rescue (the pod becomes a standalone switch segment of the Flea's tree); Rayvan boards the Flea. After commit and Rewind-to-Launch the pod stays in the rewind save and is held with evidence flies for its segment, its tip's spawn claim released, no rescue release ever spawns it, Rayvan is the stranded kerbal with no slot or stand-in until the flight ends and then Crew aboard no vessel at the Space Center, and an in-session load of a save written while held keeps the hold."
+description = "Rescue pod held for the switch segment that flies it (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER and REWOUND-RESCUE-POD-STAYS-LIVE): on cs-career-mun4 the rescue of Rayvan Kerman (RecoverAsset e8ba5ea6) is accepted, an empty Jumping Flea is put beside his pod in orbit with the new PlaceBeside seam verb and recorded, and the Switch-To onto the pod completes the rescue (the pod becomes a standalone switch segment of the Flea's tree); Rayvan boards the Flea. After commit and Rewind-to-Launch the pod stays in the rewind save and is held with evidence flies for its segment, its tip's spawn claim already free from the playback reset, no rescue release ever spawns it, Rayvan is the stranded kerbal with no slot or stand-in until the flight ends and then Crew aboard no vessel at the Space Center, and an in-session load of a save written while held keeps the hold."
 instanceProfile = "stock-tree"
 tags = ["RSQ-5", "career", "ledger", "rewind", "rewind-to-launch", "rewind-hold", "contracts",
         "contract-accept", "rescue", "eva", "board", "foreign-vessel", "reading-run", "editor",
@@ -207,8 +209,8 @@ required = [
   # ---- the rewind: the pod left in the save and held for its segment, Rayvan stranded ----
   "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Rewind strip scope: leave spawned pid=[0-9]+ of 'Rayvan's Shipwreck' \\(id=[0-9a-f-]+\\) in the rewind save: a foreign vessel its tree adopted by inventory transfer, a board / dock or a switch \\(member=[0-9a-f-]+\\)",
   "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=[0-9]+ name='Rayvan's Shipwreck' guid=\\S+ rec=\\S+ firstClaimUT=[0-9]+\\.[0-9] evidence=flies flying=[1-9][0-9]* snapshot=yes",
-  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Rewind vessel hold: survivors=[0-9]+ held=[1-9][0-9]* [^\\r\\n]*spawnClaimsReleased=[1-9][0-9]* [^\\r\\n]*rescueClaims=1 rescueRowsSkipped=0 rescueHoldsCarried=0 ",
-  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Chain tip spawn claim released: rec=[0-9a-f-]+ vessel=Rayvan's Shipwreck pid=[0-9]+ [^\\r\\n]*\\(rewind-hold\\)",
+  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Rewind vessel hold: survivors=[0-9]+ held=[1-9][0-9]* [^\\r\\n]*spawnClaimsReleased=0 [^\\r\\n]*rescueClaims=1 rescueRowsSkipped=0 rescueHoldsCarried=0 ",
+  "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-rewound )[\\s\\S])*?Chain tip spawn claim kept: rec=[0-9a-f-]+ spawnedPid=0 ghostedPid=[0-9]+ \\(rewind-hold\\)",
   "MISSIONMARK label=rsq5-committed ut=(?:(?!MISSIONMARK label=rsq5-released )[\\s\\S])*?Rescued kerbal hold: 'Rayvan Kerman' stranded until the flight that rescued him ends \\([^\\r\\n]*\\) - no slot or stand-in",
 
   # ---- warp 1: the pod's tip spawn waits for the flight scene, Rayvan joins the roster ----
