@@ -200,6 +200,17 @@ namespace Parsek
         void OnApplicationQuit()
         {
             ParsekProcess.MarkApplicationQuitting("OnApplicationQuit");
+            // A running Mission Rewatch puts the save back before the game closes
+            // (design-mission-rewatch.md 6.1 Quit); stock saves nothing on quit.
+            try
+            {
+                RewatchHooks.CallApplicationQuit();
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn("Rewatch", "quit restore threw " + ex.GetType().Name + ": " + ex.Message
+                    + "; the next start puts the save back");
+            }
             // While the scene is intact: the OnDestroy-time ghost removal that follows stands
             // down, and stock must not retarget off a dying ghost into a torn-down KnowledgeBase.
             GhostMapPresence.RetargetPlanetariumCameraOffGhostMapVessels("application-quit");

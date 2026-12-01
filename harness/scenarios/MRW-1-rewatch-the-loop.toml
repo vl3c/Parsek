@@ -138,6 +138,10 @@ required = [
   "\\[Rewatch\\] Countdown startUT=[0-9.]+ holdFrom=[0-9.]+",
   "\\[Engine\\] Pre-start hold: ghost #[0-9]+ ",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # Step 3's overlay (design-mission-rewatch.md 11.17): the Watching box reads Rewatching once
+  # the entry curtain lifts.
+  "\\[Rewatch\\] Overlay mission=\"[^\"\\n]*\" launchUT=[0-9.]+",
+  "\\[Rewatch\\] overlay mode=Show boxHidden=False ",
   # The first view (design-mission-rewatch.md 11 item 16): the curtain covers the drone's parking
   # orbit, the pad framing is stock's (30 m, 0.2 rad, 0.3 rad in SRF_NORTH), stock placed it
   # (the check, under 10 deg), then the curtain lifts; the stationary ghost faces north.

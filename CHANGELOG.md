@@ -203,6 +203,9 @@ Not released yet.
 - **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
   it from a pad countdown; at its end, or on [ ] or W*, a 5 s countdown returns you to your save.
 - **A rewatch opens on stock's own pad view,** with no glimpse of the camera drone's orbit first.
+- **A rewatch shows what you watch:** the top box reads "Rewatching: mission, vessel, T+time".
+- **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
+  then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
 - **The watch camera's horizon turns ease over a second;** a ghost standing still faces north.
 - **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map too,
   while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)

@@ -221,6 +221,9 @@ namespace Parsek
             curtainDrawn = RewatchEntryView.IsDrawn(action);
         }
 
+        /// <summary>The entry curtain is up this frame (the Watching box waits under it).</summary>
+        internal bool IsRewatchCurtainDrawn => curtainDrawn;
+
         /// <summary>ParsekFlight.OnGUI: the curtain, a black screen over the 3D view, while it is up.</summary>
         internal void DrawRewatchCurtain()
         {

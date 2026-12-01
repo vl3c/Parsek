@@ -60,6 +60,8 @@ namespace Parsek.TestCommands
                         return;
                     }
                     ParsekLog.Warn(Tag, "rewatch abandon: OK, then the game quits mid-rewatch (test-only)");
+                    // The quit's own restore (6.1 Quit) must not run: the next start's recovery is under test.
+                    RewatchSession.ArmAbandonQuit();
                     pendingQuit = true;
                     quitId = cmd.Id;
                     SetExecResult("OK", BuildRewatchStatusPayload(), null);

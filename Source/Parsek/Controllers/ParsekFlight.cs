@@ -1238,6 +1238,8 @@ namespace Parsek
             Log("Parsek Flight loaded.");
 
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
+            GameEvents.onHideUI.Add(OnHideUIForRewatchOverlay);
+            GameEvents.onShowUI.Add(OnShowUIForRewatchOverlay);
             GameEvents.onFlightReady.Add(OnFlightReady);
             GameEvents.onVesselWillDestroy.Add(OnVesselWillDestroy);
             GameEvents.onVesselSituationChange.Add(OnVesselSituationChange);
@@ -1570,10 +1572,24 @@ namespace Parsek
             // (ParsekDialogGate). Markers and ghost labels stay, as world-anchored marks.
             bool parsekDialogOpen = ParsekDialogGate.IsParsekDialogOpen();
 
+            // Mission Rewatch (design-mission-rewatch.md 2, step 3): the Watching box reads
+            // "Rewatching: ..." while Watching; it stays hidden under the entry curtain, during the
+            // end countdown and the leave, and while F2 hides the game's UI.
+            RewatchOverlayMode rewatchOverlay = RewatchHooks.CallOverlayFacts().Mode;
+            bool rewatchBoxHidden = RewatchOverlayHidden(rewatchOverlay,
+                farWatch != null && farWatch.IsRewatchCurtainDrawn, uiHiddenByF2);
+            NoteRewatchOverlay(rewatchOverlay, rewatchBoxHidden);
             if (watchMode.IsWatchingGhost && !parsekDialogOpen)
             {
-                using (ParsekUiScale.BeginHost("WatchOverlay"))
-                    watchMode.DrawWatchModeOverlay();
+                if (rewatchBoxHidden)
+                {
+                    watchMode.ReleaseWatchOverlayInput("rewatch-overlay-hidden");
+                }
+                else
+                {
+                    using (ParsekUiScale.BeginHost("WatchOverlay"))
+                        watchMode.DrawWatchModeOverlay();
+                }
             }
             else if (parsekDialogOpen)
             {
@@ -1757,6 +1773,8 @@ namespace Parsek
         private void UnregisterGameEvents()
         {
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneChangeRequested);
+            GameEvents.onHideUI.Remove(OnHideUIForRewatchOverlay);
+            GameEvents.onShowUI.Remove(OnShowUIForRewatchOverlay);
             GameEvents.onFlightReady.Remove(OnFlightReady);
             GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroy);
             GameEvents.onVesselSwitching.Remove(OnVesselSwitchingForFarWatch);
@@ -3073,6 +3091,63 @@ namespace Parsek
             SceneExitInterceptor.s_AllowNextLoadScene = true;
             SceneExitInterceptor.s_AllowNextLoadSceneDestination = GameScenes.SPACECENTER;
             HighLogic.LoadScene(GameScenes.SPACECENTER);
+        }
+
+        /// <summary>
+        /// Loads <paramref name="destination"/> past the scene-exit interceptor the same way
+        /// (Mission Rewatch's return to the main menu after a pause-menu Main Menu, design 6.1).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void LoadScenePastTheSceneExitInterceptor(GameScenes destination, string reason)
+        {
+            ParsekLog.Info("Flight", "Scene load past the scene-exit interceptor dest=" + destination
+                + " reason=" + (reason ?? "(none)"));
+            SceneExitInterceptor.s_AllowNextLoadScene = true;
+            SceneExitInterceptor.s_AllowNextLoadSceneDestination = destination;
+            HighLogic.LoadScene(destination);
+        }
+
+        // F2 (stock's onHideUI / onShowUI): the rewatch overlay hides with the game's UI.
+        private bool uiHiddenByF2;
+        private RewatchOverlayMode lastRewatchOverlayMode = RewatchOverlayMode.None;
+        private bool lastRewatchBoxHidden;
+
+        private void OnHideUIForRewatchOverlay()
+        {
+            uiHiddenByF2 = true;
+            if (RewatchHooks.CallIsRunning())
+                ParsekLog.Verbose(RewatchDecisions.Tag, "overlay: F2 hid the game's UI; the Rewatching box hides with it");
+        }
+
+        private void OnShowUIForRewatchOverlay()
+        {
+            uiHiddenByF2 = false;
+            if (RewatchHooks.CallIsRunning())
+                ParsekLog.Verbose(RewatchDecisions.Tag, "overlay: F2 showed the game's UI again");
+        }
+
+        /// <summary>
+        /// Pure: the Watching box is held back in a rewatch when the session hides it (the entry,
+        /// the countdown, a leave), while the entry curtain is drawn, or while F2 hides the UI.
+        /// Outside a rewatch it is never held back here.
+        /// </summary>
+        internal static bool RewatchOverlayHidden(RewatchOverlayMode mode, bool curtainDrawn, bool uiHidden)
+        {
+            if (mode == RewatchOverlayMode.None)
+                return false;
+            return mode == RewatchOverlayMode.Hidden || curtainDrawn || uiHidden;
+        }
+
+        // One line per change of what the rewatch overlay does (OnGUI runs several times a frame).
+        private void NoteRewatchOverlay(RewatchOverlayMode mode, bool hidden)
+        {
+            if (mode == lastRewatchOverlayMode && hidden == lastRewatchBoxHidden)
+                return;
+            if (mode != RewatchOverlayMode.None || lastRewatchOverlayMode != RewatchOverlayMode.None)
+                ParsekLog.Info(RewatchDecisions.Tag, "overlay mode=" + mode + " boxHidden=" + hidden
+                    + " (curtain=" + (farWatch != null && farWatch.IsRewatchCurtainDrawn) + " f2=" + uiHiddenByF2 + ")");
+            lastRewatchOverlayMode = mode;
+            lastRewatchBoxHidden = hidden;
         }
 
         /// <summary>The far watch has adopted a rewatch drone (the seam's start completion reads it).</summary>

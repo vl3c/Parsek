@@ -1175,8 +1175,17 @@ namespace Parsek
                 ? " [Horizon]" : " [Free]";
             const float boxW = WatchOverlayBox.BoxWidth;
             GUIStyle titleStyle = watchOverlayStyle;
-            string[] titleLines = BuildWatchOverlayTitleLines(vesselName, distText, modeLabel,
-                text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding);
+            // Mission Rewatch (design-mission-rewatch.md 2, step 3): the same box reads
+            // "Rewatching: <mission>, <vessel>, T+<time>" (no ship, so no distance) and its hint
+            // names the leave; ParsekFlight.OnGUI does not draw it at all while it is hidden.
+            RewatchOverlayFacts rewatchFacts = RewatchHooks.CallOverlayFacts();
+            bool rewatchTitle = rewatchFacts.Mode == RewatchOverlayMode.Show;
+            string[] titleLines = rewatchTitle
+                ? RewatchDecisions.BuildOverlayTitleLines(rewatchFacts.MissionName, vesselName,
+                    RewatchDecisions.FormatMissionClock(rewatchFacts.ElapsedSeconds, ParsekTimeFormat.SecsPerDay),
+                    text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding)
+                : BuildWatchOverlayTitleLines(vesselName, distText, modeLabel,
+                    text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding);
             float titleH = 22f * titleLines.Length;
             float boxH = titleH + 28f + (string.IsNullOrEmpty(farClause) ? 0f : 18f);
             // The player can drag the box; the stored or default spot is clamped so the
@@ -1192,7 +1201,9 @@ namespace Parsek
             for (int i = 0; i < titleLines.Length; i++)
                 GUI.Label(new Rect(x, y + 5 + 22f * i, boxW, 22f), titleLines[i], watchOverlayStyle);
             float hintY = y + 5 + titleH;
-            GUI.Label(new Rect(x, hintY, boxW, 18f), "[ ] return  |  V camera  |  W cycle", watchOverlayHintStyle);
+            GUI.Label(new Rect(x, hintY, boxW, 18f),
+                rewatchTitle ? RewatchDecisions.OverlayHintText : "[ ] return  |  V camera  |  W cycle",
+                watchOverlayHintStyle);
             if (!string.IsNullOrEmpty(farClause))
                 GUI.Label(new Rect(x, hintY + 18f, boxW, 18f), farClause, watchOverlayHintStyle);
         }

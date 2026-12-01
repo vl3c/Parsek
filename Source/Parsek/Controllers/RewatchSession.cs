@@ -84,6 +84,13 @@ namespace Parsek
         private static int tickCount;
         // The return point a verified restore left for the cold return's load to delete (6.2).
         private static string pendingDiscardDir;
+        // Where the leave goes after the restore (6.1): the main menu after a pause-menu Main
+        // Menu, else the Space Center at the time Rewatch was pressed.
+        private static bool returnToMainMenu;
+        // The mission's display name, read once at the adoption for the overlay (design 2).
+        private static string missionDisplayName;
+        // The seam's abandon quits on purpose without the quit's restore (the two-boot recovery).
+        private static bool abandonQuitArmed;
 
         /// <summary>Ticks a queued restore waits: the message's frame has rendered by the second.</summary>
         internal const int RestoreQueueTicks = 2;
@@ -113,6 +120,10 @@ namespace Parsek
         internal static Action WarpTo1xForTesting;
         /// <summary>Test seam: the game is paused (null = the game's).</summary>
         internal static Func<bool> PausedForTesting;
+        /// <summary>Test seam: the main-menu return's load (null = the game's).</summary>
+        internal static Action MainMenuReturnForTesting;
+        /// <summary>Test seam: the game clock the overlay reads (null = the game's).</summary>
+        internal static Func<double> UniversalTimeForTesting;
 
         // The far watch and the Missions window reach the session through RewatchHooks.
         static RewatchSession()
@@ -127,6 +138,8 @@ namespace Parsek
                 AllowSceneLoad, () => IsActive,
                 () => RewatchDecisions.IsMainMenuExitOpen(state, restoreHeld, failedLeaves),
                 () => RewatchDecisions.BlocksRealSpawns(state, restoreQueued));
+            RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
+                ReadOverlayFacts);
         }
 
         internal static RewatchState State => state;
@@ -142,6 +155,7 @@ namespace Parsek
         internal static bool LastVerified => lastVerified;
         internal static bool LastReturnColdLoaded => lastReturnColdLoaded;
         internal static RewatchLeaveReason LastLeaveReason => lastLeaveReason;
+        internal static bool ReturnToMainMenu => returnToMainMenu;
 
         // A Rewatch press, run from the next Update (never inside the button's GUI draw).
         private static string pendingStartTreeId;
@@ -194,6 +208,27 @@ namespace Parsek
                     pendingLeaveReason = reason;
                     return;
             }
+        }
+
+        /// <summary>
+        /// A pause-menu exit in the visit (design 6.1, step 3): Space Center and Tracking
+        /// Station come back to the Space Center at the time Rewatch was pressed, Main Menu (and
+        /// a scenario's Quit) to the main menu, both after the restore. The same end request as
+        /// [ or ]: in Watching it starts the countdown, in Ending it skips the rest. The
+        /// destination is taken only by a request the session acts on.
+        /// </summary>
+        internal static void RequestPauseMenuExit(bool toMainMenu)
+        {
+            string dest = toMainMenu ? "MAINMENU" : "SPACECENTER";
+            bool leaving = restoreQueued || pendingLeave;
+            RewatchEndRequestStep step = leaving ? RewatchEndRequestStep.Ignore
+                : RewatchDecisions.DecideEndRequest(state, RewatchLeaveReason.PauseMenuExit);
+            if (step != RewatchEndRequestStep.Ignore)
+                returnToMainMenu = toMainMenu;
+            ParsekLog.Info(Tag, "Pause menu exit dest=" + dest + " state=" + state + " step=" + step
+                + (leaving ? " (a leave is already under way)" : "") + "; return after the restore to "
+                + (ReturnToMainMenu ? "the main menu" : "the Space Center"));
+            RequestEnd(RewatchLeaveReason.PauseMenuExit);
         }
 
         /// <summary>A Rewatch press: the start runs from the next <see cref="Tick"/>.</summary>
@@ -617,7 +652,7 @@ namespace Parsek
                     break;
                 case RewatchEndingStep.Show:
                     endingShown = number;
-                    ShowVisitMessage(RewatchDecisions.EndCountdownText(number), 2f);
+                    ShowVisitMessage(RewatchDecisions.EndCountdownText(number, returnToMainMenu), 2f);
                     ParsekLog.Info(Tag, string.Format(ic, "Ending countdown {0} ({1:F1} s counted at 1x)",
                         number, endingCountedSeconds));
                     break;
@@ -969,6 +1004,9 @@ namespace Parsek
             }
             SetState(RewatchState.Watching, "adopted");
             ParsekLog.Info(Tag, string.Format(ic, "Adopted drone={0} member={1}", dronePid, rootRecordingId));
+            missionDisplayName = ResolveMissionDisplayName(missionTreeId);
+            ParsekLog.Info(Tag, "Overlay mission=\"" + (missionDisplayName ?? "") + "\" launchUT="
+                + RewatchDecisions.FormatUT(rootStartUT) + ": the Watching box reads Rewatching while Watching");
             double now = ReadUniversalTimeCore();
             ParsekLog.Info(Tag, string.Format(ic, "Countdown startUT={0} holdFrom={1}",
                 RewatchDecisions.FormatUT(rootStartUT), RewatchDecisions.FormatUT(now)));
@@ -1121,7 +1159,10 @@ namespace Parsek
             if (RestoreFolder(true))
             {
                 SetState(RewatchState.Returning, "restored");
-                ArmColdReturnAndLoad();
+                if (returnToMainMenu)
+                    ReturnToMainMenuAfterRestore();
+                else
+                    ArmColdReturnAndLoad();
                 return;
             }
             // 6.2 / 6.4: a mixed folder is never loaded. The visit goes on; the copy and the
@@ -1209,6 +1250,130 @@ namespace Parsek
         {
             ParsekScenario.ArmColdReturnForRewatch();
             ParsekFlight.LoadSpaceCenterPastTheSceneExitInterceptor("rewatch-return");
+        }
+
+        /// <summary>
+        /// A pause-menu Main Menu's return (6.1): the folder is put back, then the main menu
+        /// loads past the scene-exit interceptor (no merge dialog, no persistent write). The
+        /// main-menu transition resets every session store; a save loaded from there is Cold.
+        /// The session ends at the main menu (<see cref="OnMainMenuLoaded"/>).
+        /// </summary>
+        private static void ReturnToMainMenuAfterRestore()
+        {
+            ParsekLog.Info(Tag, "Return to the main menu after the restore (pause-menu Main Menu)");
+            if (MainMenuReturnForTesting != null)
+            {
+                MainMenuReturnForTesting();
+                return;
+            }
+            ReturnToMainMenuCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ReturnToMainMenuCore()
+        {
+            ParsekFlight.LoadScenePastTheSceneExitInterceptor(GameScenes.MAINMENU, "rewatch-return-main-menu");
+        }
+
+        /// <summary>
+        /// The main menu is up (<c>RewatchRecoveryAddon.Awake</c>, before its recovery pass):
+        /// a return to the main menu ends the session here (the return point is deleted now, so
+        /// the recovery pass finds nothing of it). A held failed restore stays held: no save may
+        /// load until the game restarts. True when a return ended here.
+        /// </summary>
+        internal static bool OnMainMenuLoaded()
+        {
+            if (state == RewatchState.Returning)
+            {
+                ParsekLog.Info(Tag, "Returned scene=MAINMENU coldReason=(none): the restored save loads Cold from here");
+                DiscardPendingReturnPoint("restored");
+                SetState(RewatchState.Idle, "returned-main-menu");
+                ClearVisit();
+                return true;
+            }
+            if (IsActive)
+                ParsekLog.Info(Tag, "main menu up with the rewatch in state=" + state
+                    + (restoreHeld ? " (holding: the save could not be put back; quit the game)" : ""));
+            return false;
+        }
+
+        /// <summary>
+        /// The game is closing (Unity's OnApplicationQuit, design 6.1 Quit): a running rewatch
+        /// puts the save back now, with no return load; stock saves nothing on quit, so the
+        /// folder stays the restored one. A failed restore keeps the copy and the marker for the
+        /// next start's recovery. The seam's abandon skips this on purpose (the crash recovery's
+        /// test). Preparing has no complete copy (its marker reads Copying, swept at the next
+        /// start); Returning was already put back.
+        /// </summary>
+        internal static void OnApplicationQuit()
+        {
+            RewatchQuitStep step = RewatchDecisions.DecideQuit(state, abandonQuitArmed);
+            switch (step)
+            {
+                case RewatchQuitStep.Nothing:
+                    return;
+                case RewatchQuitStep.KeepForRecovery:
+                    ParsekLog.Warn(Tag, "Quit state=" + state
+                        + ": the seam's abandon keeps the return point for the next start's recovery");
+                    return;
+                case RewatchQuitStep.AlreadyRestored:
+                    ParsekLog.Info(Tag, "Quit state=" + state + ": the save was already put back");
+                    DiscardPendingReturnPoint("quit");
+                    return;
+                case RewatchQuitStep.NoCopy:
+                    ParsekLog.Info(Tag, "Quit state=" + state
+                        + ": the copy is not complete; the save holds at most the entry save, the next start sweeps it");
+                    return;
+            }
+            ParsekLog.Info(Tag, "Leave reason=" + RewatchLeaveReason.Quit + " state=" + state
+                + ": the save is put back before the game closes (no return load)");
+            lastLeaveReason = RewatchLeaveReason.Quit;
+            restoreQueued = false;
+            pendingLeave = false;
+            deferredLeave = false;
+            SetState(RewatchState.Restoring, "quit");
+            if (RestoreFolder(false))
+            {
+                ParsekLog.Info(Tag, "Quit restore done verified=" + lastVerified + "; the game closes");
+                SetState(RewatchState.Idle, "quit");
+                ClearVisit();
+                return;
+            }
+            restoreHeld = true;
+            ParsekLog.Error(Tag, "Quit restore failed after " + RewatchDecisions.RestoreAttemptsPerLeave.ToString(ic)
+                + " attempts; the return point is kept for the next start's recovery");
+        }
+
+        /// <summary>The seam's abandon: the next quit leaves the return point for the next start (test-only).</summary>
+        internal static void ArmAbandonQuit()
+        {
+            abandonQuitArmed = true;
+            ParsekLog.Warn(Tag, "abandon armed: the quit skips the restore and keeps the return point (test-only)");
+        }
+
+        /// <summary>The overlay's live facts (the Watching box reads them each draw).</summary>
+        internal static RewatchOverlayFacts ReadOverlayFacts()
+        {
+            var facts = new RewatchOverlayFacts();
+            facts.Mode = RewatchDecisions.DecideOverlay(state, restoreQueued || pendingLeave);
+            if (facts.Mode != RewatchOverlayMode.Show)
+                return facts;
+            facts.MissionName = missionDisplayName;
+            double now = UniversalTimeForTesting != null ? UniversalTimeForTesting() : ReadUniversalTimeCore();
+            facts.ElapsedSeconds = double.IsNaN(rootStartUT) ? double.NaN : now - rootStartUT;
+            return facts;
+        }
+
+        /// <summary>The mission's name as the Missions window shows it, from its committed tree.</summary>
+        private static string ResolveMissionDisplayName(string treeId)
+        {
+            if (string.IsNullOrEmpty(treeId))
+                return null;
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            for (int i = 0; trees != null && i < trees.Count; i++)
+                if (trees[i] != null && string.Equals(trees[i].Id, treeId, StringComparison.Ordinal))
+                    return MissionStore.DisplayNameForTree(trees[i]);
+            return null;
         }
 
         /// <summary>The cold return's arm only: a load already under way (stock's own) is the return.</summary>
@@ -1315,6 +1480,8 @@ namespace Parsek
             restoreQueuedAbortWhy = null;
             restoreQueuedReason = RewatchLeaveReason.Aborted;
             restoreQueuedTick = 0;
+            returnToMainMenu = false;
+            missionDisplayName = null;
         }
 
         /// <summary>
@@ -1340,6 +1507,7 @@ namespace Parsek
         {
             DiscardPendingReturnPoint("cold-load");
             pendingStartTreeId = null;
+            abandonQuitArmed = false;
             tickCount = 0;
             pendingLeave = false;
             pendingLeaveReason = RewatchLeaveReason.Aborted;
@@ -1421,6 +1589,9 @@ namespace Parsek
             WarpRateForTesting = null;
             WarpTo1xForTesting = null;
             PausedForTesting = null;
+            MainMenuReturnForTesting = null;
+            UniversalTimeForTesting = null;
+            abandonQuitArmed = false;
             pendingDiscardDir = null;
         }
 
@@ -1430,6 +1601,13 @@ namespace Parsek
             state = s;
             missionTreeId = treeId;
             rootRecordingId = rootId;
+        }
+
+        /// <summary>Test seam: the overlay's mission name and the root's launch UT.</summary>
+        internal static void SetOverlayFactsForTesting(string missionName, double launchUT)
+        {
+            missionDisplayName = missionName;
+            rootStartUT = launchUT;
         }
 
         /// <summary>Test seam: the rewatch's own next scene load (null clears it).</summary>
