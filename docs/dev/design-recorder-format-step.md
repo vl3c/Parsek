@@ -3,12 +3,16 @@
 *Smaller recording files for every flight recorded from this step on, and compressed
 Rewind-to-Launch saves and Re-Fly points, without touching a file an earlier build wrote.*
 
-**Status:** DESIGN, revision 2 after owner review (todo `RECORDER-FORMAT-STEP`). No production
-code yet. Code citations are `path:line` in the tree this document was written against (main at
-1dddb9ef2, 1.0.4 unreleased); `v1.0.3` was checked where the downgrade story depends on it.
+**Status:** DESIGN, revision 3, every owner question answered (todo `RECORDER-FORMAT-STEP`).
+No production code yet. **Held for 1.0.5 (R11):** every PR of this step is finished, reviewed and
+lane-proven, then stays an open draft until 1.0.4 is released (section 11). Code citations are
+`path:line` in the tree this document was written against (main at 1dddb9ef2, 1.0.4
+unreleased); `v1.0.3` was checked where the downgrade story depends on it.
 Revision 2 (2026-12-01) adds rulings R6 to R9 (questions Q1, Q2 and Q4 answered, Q3 superseded
 by R8), rewrites the optimizer rule (section 4), traces and compresses the Re-Fly points
-(section 8.6) and specifies the damaged-save message (sections 8.5, 8.6.7).
+(section 8.6) and specifies the damaged-save message (sections 8.5, 8.6.7). Revision 3 (the same
+day) settles Q5 as R10 (the plain-point predicate, 8.6.3), settles Q6 into R9 (the Re-Fly
+message ships) and adds R11 (the step is held for 1.0.5).
 
 **Settled (owner rulings, 2026-12-01):**
 
@@ -36,11 +40,17 @@ by R8), rewrites the optimizer rule (section 4), traces and compresses the Re-Fl
   break anything related to Mission Profile etc." The optimizer's decisions never read the
   layout: merge, split, role re-read and the fixed point are identical whatever the layouts. A
   merge writes the newer layout of its inputs; a split keeps the parent's (section 4).
-- R9 (was Q4, option A). A damaged compressed Rewind-to-Launch save shows ONE on-screen message
-  on that click: a one-shot `ParsekLog.ScreenMessage`, no new UI surface (section 8.5). The same
-  message at the Re-Fly click for a damaged compressed Re-Fly point is designed in section 8.6.7
-  and marked proposed: same rule as the launch save, the owner has not ruled on Re-Fly points
-  (question Q6).
+- R9 (was Q4, option A, and Q6, option A). A damaged compressed Rewind-to-Launch save shows ONE
+  on-screen message on that click: a one-shot `ParsekLog.ScreenMessage`, no new UI surface
+  (section 8.5). A damaged compressed Re-Fly point shows the same kind of message on the Re-Fly
+  click: "Cannot Re-Fly: the saved game for this separation is damaged" (section 8.6.7).
+- R10 (was Q5, option B). A Re-Fly point is written plain when any of its slots names a
+  recording in the old layout; otherwise it is compressed (section 8.6.3). The loud flag of
+  section 8 explains why.
+- R11 (2026-12-01). The whole step is held for 1.0.5. "Because of higher risk of new bugs, I
+  would like to postpone merging this work on main so it goes in the next 1.0.5 release ... we
+  can finish up and leave the PRs open till then." Every PR is finished, reviewed and
+  lane-proven, then stays an open draft until 1.0.4 is released (section 11).
 
 ---
 
@@ -74,12 +84,12 @@ by R8), rewrites the optimizer rule (section 4), traces and compresses the Re-Fl
 7. **New Re-Fly points are about a tenth of their old size** (8.7% measured over six real
    flight-harvested points, section 12). Older Re-Fly points stay plain and keep working (R7).
    An older Parsek cannot Re-Fly a separation saved after the update; in practice the mission
-   is hidden there (rule 5). One older-build path does more than that and is flagged at the top
-   of section 8 (question Q5).
+   is hidden there (rule 5). A point taken in a flight that began before the update stays plain,
+   so an older build keeps it as it does today (R10, section 8).
 8. **A damaged new file is detected, never half-read.** Each new file carries a checksum; a
    recording file that fails it is treated like any other unreadable recording file today. A
-   damaged compressed Rewind-to-Launch save shows one on-screen message when the player clicks
-   Rewind (R9).
+   damaged compressed Rewind-to-Launch save or Re-Fly point shows one on-screen message when the
+   player clicks Rewind or Re-Fly (R9).
 
 ## 2. Scope and non-goals
 
@@ -91,7 +101,7 @@ In scope:
 - A compressed container for new Rewind-to-Launch saves (`Parsek/Saves/parsek_rw_*`) and new
   Re-Fly points (`Parsek/RewindPoints/<rpId>`), one container and one resolver family for both
   (section 8).
-- The damaged-save message (R9) and the proposed Re-Fly variant (section 8.6.7).
+- The damaged-file messages for launch saves and Re-Fly points (R9, sections 8.5, 8.6.7).
 
 Non-goals:
 
@@ -728,19 +738,19 @@ bytes, became 12,313). Decided, not an open question.
 
 ## 8. Rewind file compression
 
-> **LOUD FLAG, older build, Re-Fly points (section 8.6.4, question Q5).** v1.0.3 concludes an
-> OLD recording for good and deletes the record of a compressed Re-Fly point taken in a flight
-> that began before the update, when that flight is saved mid-flight on the new build, opened
-> in v1.0.3 and committed there. Path: `Source/Parsek/Rewind/LoadTimeSweep.cs:301-410`
+> **LOUD FLAG, older build, Re-Fly points: why R10 exists (sections 8.6.3, 8.6.4).** Without R10,
+> v1.0.3 would conclude an OLD recording for good and delete the record of a compressed Re-Fly
+> point taken in a flight that began before the update, when that flight is saved mid-flight on
+> the new build, opened in v1.0.3 and committed there. Path: `Source/Parsek/Rewind/LoadTimeSweep.cs:301-410`
 > (`SweepMissingRewindPointQuicksaves`, identical at v1.0.3): the existence check at
 > `:316-319` finds no `<rpId>.sfs`, the seal at `:353-369` sets the slot tip recording to
 > `Immutable`, and `RewindPointReaper.ReapOrphanedRPs` (`:384` ->
 > `Rewind/RewindPointReaper.cs:77-187`) removes the point. The slot tip is the old (v1) parent
 > recording of a breakup (`Controllers/ParsekFlightSplitBrancher.cs:2180-2182`). A plain point
 > would stay open on v1.0.3. It is inside R6 (a mid-flight save opened in an older build) but
-> adds a durable change to an old recording that survives the update back. Safest option:
-> write a Re-Fly point plain when any of its slots names an old-layout recording (Q5, option B,
-> recommended). Every other older-build path for compressed rewind files hides the point or
+> adds a durable change to an old recording that survives the update back. R10 (settled) closes
+> it: a Re-Fly point whose slots name an old-layout recording is written plain, so v1.0.3 keeps
+> it open exactly as today (8.6.4 re-traces the case). Every other older-build path for compressed rewind files hides the point or
 > leaves it inert; none deletes a committed recording, a supersede row or a file (8.4, 8.6.4).
 
 ### 8.1 Rewind-to-Launch saves today
@@ -931,13 +941,13 @@ the file missing and marks nothing (8.6.4). No new record field and no save-form
 
 | Site | Decision | Why |
 |---|---|---|
-| Writer `RewindPointAuthor.ExecuteDeferredBody` (`RewindPointAuthor.cs:489`, `:518`, `:528-534`, `:540`, `:550-552`) | **writes compressed**: `SaveGame` to the root temp as today; `TryWriteCompressedFromPlain(root temp, Parsek/RewindPoints/<id>.sfs)` (Q5 option B, if ruled: plain when a slot names an old-layout recording); delete the root temp and `.loadmeta`. On false: Warn `Rewind point compression failed (<reason>); kept plain` and today's `SafeMove`; if that also fails, today's `RollbackBegin` | R7; the fallback keeps the point re-flyable on every build |
+| Writer `RewindPointAuthor.ExecuteDeferredBody` (`RewindPointAuthor.cs:489`, `:518`, `:528-534`, `:540`, `:550-552`) | **writes compressed unless R10 says plain** (the predicate below): `SaveGame` to the root temp as today; then, when `RewindPointPlainRule.MustWritePlain` is true, today's `SafeMove` of the plain file with Info `Rewind point kept plain: rp=<id> reason=<old-layout-slot|unresolved-slot> slot=<i> rec=<id>`; otherwise `TryWriteCompressedFromPlain(root temp, Parsek/RewindPoints/<id>.sfs)`; delete the root temp and `.loadmeta`. On false: Warn `Rewind point compression failed (<reason>); kept plain` and today's `SafeMove`; if that also fails, today's `RollbackBegin` | R7; the fallback keeps the point re-flyable on every build |
 | Its log line (`:550-552`) | `Wrote rp=<id> path=<the file written> bytes=<stored> raw=<plain> ms=<n>` | the path names the real file; ST-2 and STR-3 pin it (10.4) |
 | Record `RewindPointAuthor.cs:153`, `RewindPoint.cs:90`, `:147` | **unchanged** (logical `.sfs` name) | 8.6.2 |
 | Gate existence `RewindInvoker.Gate.cs:96-101` | **reads through the resolver** | otherwise every compressed point reads "Quicksave file missing on disk" |
 | Gate deep parse `PartLoaderPrecondition.Check` (`:136-147`, `:487-530`, `ConfigNode.Load` at `:503`) | **reads through the helper**: `ReadPlainBytes`, then `ConfigNode.Parse` on the text if open point P6 confirms it parses like `ConfigNode.Load`, else expand to a root temp, `ConfigNode.Load` it, delete it. A container failure fails the check with `Quicksave file is damaged (<reason>)` and marks the point corrupted, as a parse failure does today. Cached per point (`PreconditionCache`, `:136-147`), so the inflate runs once per point per session, not per frame | `ConfigNode.Load` on gzip bytes fails and `MarkCorrupted` persists: a healthy point disabled for good |
 | Copy to save root `RewindInvoker.CopyQuicksaveToSaveRoot` (`RewindInvoker.QuicksaveScrub.cs:33-68`, `File.Exists` `:41`, `File.Copy` `:63`) | **expands**: `ExpandTo` the resolved file into `Parsek_Rewind_<sess>.sfs`; the scrub (`:132`) works on that temp unchanged | the temp KSP loads must be plain |
-| `RewindInvoker.StartInvoke` staging catch (`RewindInvoker.cs:196-209`) | a `RewindFileDamagedException` posts the proposed message (8.6.7); other exceptions keep "Rewind failed: could not stage quicksave (...)" | Q6 |
+| `RewindInvoker.StartInvoke` staging catch (`RewindInvoker.cs:196-209`) | a `RewindFileDamagedException` posts the R9 Re-Fly message (8.6.7); other exceptions keep "Rewind failed: could not stage quicksave (...)" | R9 |
 | `HandleQuicksaveMissing` (`RewindInvoker.cs:370-382`), reached from the staging catch and a null `LoadGame` (`:240-252`) | **reads through the resolver** | otherwise any staging error on a compressed point clears `QuicksaveFilename` and marks the point corrupted, because the plain file never exists |
 | Invoke temp delete (`RewindInvoker.cs:338-340`) | unchanged | plain temp |
 | Discard Re-fly `RevertInterceptor.QuicksaveExists` (`Rewind/RevertInterceptor.cs:662-690`, step 8 at `:486-497`) | **reads through the resolver** | steps 3-7 (`:425-484`: prune, promote the origin point, end the session) run before this check, so a missed resolver would end every Discard Re-fly session of a compressed point and then refuse the load ("Discard Re-fly failed: rewind point quicksave missing") |
@@ -964,6 +974,39 @@ the file missing and marks nothing (8.6.4). No new record field and no save-form
 | Harness `read_rewind_point_listing` (`harness/run.py:3360-3370`), `harness/tools/mutation_check.py:430-439` | unchanged (they list names and share the reader) | |
 | `saveparse.with_rewind_point_files` / `unlisted_rewind_point_files` (`harness/lib/saveparse.py:1101-1131`; facets `:1633-1636`) | count `.sfs` and `.sfs.gz`; the unlisted test strips either suffix | STR-3 pins `rewindPointFiles = 0` and `unlistedRewindPointFiles = 0`: a reader blind to `.gz` would pass that gate vacuously if the revert stopped deleting the file. A blinded gate, not a red one |
 | Stale root temp `Parsek_TempRP_<id>.sfs` (+ `.loadmeta`) after a crash between `SaveGame` and the final delete | **swept**: the first-load sweep (`ParsekScenario.LoadSteps.cs:224-246`) extends from `parsek_rw_*.sfs` to `Parsek_TempRP_*.sfs` and its `.loadmeta` | not swept today; the compressed write lengthens the window by the gzip time; a root `.sfs` may show in the stock in-folder load list (P1) and counts as a collector referrer |
+
+**The R10 predicate, exact.** `RewindPointPlainRule.MustWritePlain(rp, slotLayoutOf)` (new, pure,
+in `Rewind/`) returns true, and the point is written plain, when any of the point's
+`ChildSlots` (every slot, a disabled one included) has an empty `OriginChildRecordingId`, or an
+id `slotLayoutOf` cannot resolve, or an id whose layout is below
+`RecordingSchema.CurrentRecordingFormatVersion`; otherwise it returns false and the point is
+compressed. Unresolvable reads plain on purpose: a plain point works on every build, so the
+safe side costs bytes, never a point.
+
+- **Which recording it reads:** the slot's ORIGIN recording (`ChildSlot.OriginChildRecordingId`,
+  `Rewind/ChildSlot.cs:22`), the recording the split handed the slot. At the write, one frame
+  after the split, that is also the slot's effective tip, so no chain or supersede walk is
+  needed; and a slot's layout only rises along its later walk (an optimizer split keeps the
+  layout, a Re-Fly fork and a switch continuation are new v2 recordings, a merge lifts), so a
+  point written compressed never later gains an old-layout tip that v1.0.3 could seal.
+- **Through which resolver:** the same pattern the point's pid resolver already uses. Both
+  authoring sites build the slots from the `(vessel, rec)` pairs they hold and capture a
+  `recId -> pid` map for the deferred write (`ParsekFlightSplitBrancher.cs:866-907`,
+  `BackgroundRecorder.SplitDetection.cs:530-557`). Each site also captures
+  `recIdToLayout[rec.RecordingId] = rec.RecordingFormatVersion` in the same loop and passes it as
+  a new `RewindPointAuthorContext.SlotRecordingLayoutResolver` (`Func<string, int?>`, beside
+  `RecordingResolver`, `RewindPointAuthor.cs:891`). The deferred write
+  (`ExecuteDeferredBody`, `RewindPointAuthor.cs:392+`, after `SaveGame` and before the move)
+  calls `MustWritePlain(rp, ctx.SlotRecordingLayoutResolver)`. Nothing is looked up in a tree at
+  write time, so the answer cannot depend on what the active tree or the committed list hold in
+  that frame.
+- **When the resolver is missing:** a context without `SlotRecordingLayoutResolver` (the unit
+  tests that call `Begin` with no context, `RewindPointAuthorTests.cs:167` and others; any future
+  caller that forgets it) resolves nothing, so every point it authors is plain: the safe side,
+  and today's behaviour.
+- **What it costs:** only points of flights that began before the update (the breakup case,
+  slot 0 the parent's own v1 recording, `ParsekFlightSplitBrancher.cs:2180-2182`) stay plain;
+  every point of a flight recorded on the new build has only v2 slots and is compressed.
 
 #### 8.6.4 What v1.0.3 does with a compressed Re-Fly point (traced)
 
@@ -992,10 +1035,10 @@ commit-time promotion of session-provisional points (`TreeCommitService.cs:655` 
   `:114-150`); the provisional is v2, so the session ends at load and v1.0.3's Discard Re-fly
   is never reached for it. That is R6 (any version difference behaves so today), plain or
   compressed.
-- **In-flight tree (R6): the loud case.** (1) A flight saved mid-flight before the update (its
-  active recording is v1, 4.3) is loaded by the new build and continued; a breakup splits it.
-  The point's slot 0 is the parent's v1 recording, the other slots new v2 recordings; the point
-  is written `.sfs.gz`. (2) The player saves mid-flight and opens the save in v1.0.3: the active
+- **In-flight tree (R6): the loud case, as it would go without R10.** (1) A flight saved
+  mid-flight before the update (its active recording is v1, 4.3) is loaded by the new build and
+  continued; a breakup splits it. The point's slot 0 is the parent's v1 recording, the other
+  slots new v2 recordings; without R10 the point would be written `.sfs.gz`. (2) The player saves mid-flight and opens the save in v1.0.3: the active
   tree loads without its v2 recordings (9.1); the point is session-provisional, so the sweep and
   the reaper skip it. (3) v1.0.3 commits the flight: the commit promotes the point
   (`SessionProvisional = false`, `TreeCommitService.cs:655` at v1.0.3) and the v1 parent is
@@ -1005,6 +1048,17 @@ commit-time promotion of session-provisional points (`TreeCommitService.cs:655` 
   back-reference, contract snapshots). (5) Back on the new build the Unfinished Flight is
   concluded for good and the point is gone; the collector then deletes the orphaned `.gz`. With
   a plain point, v1.0.3 keeps it: the v1 tip reads open (`IsReapEligible`, `:238-242`).
+- **The same case with R10 (what ships).** (1) At the breakup the authoring site captures slot
+  0's layout as 1, so `MustWritePlain` is true and the point is written `<rpId>.sfs` (Info `Rewind
+  point kept plain: ... reason=old-layout-slot slot=0`). (2) Opened in v1.0.3 mid-flight: as
+  above, the point is session-provisional and skipped. (3) v1.0.3 commits the flight and
+  promotes the point. (4) The next load on v1.0.3: the sweep finds `<rpId>.sfs` and does nothing
+  (`:316-319`); the reaper reads slot 0's v1 tip as open (`CommittedProvisional`, `:238-242`), so
+  the point is kept; the v2 slots read closed (their recordings were dropped, R6). The player can
+  Re-Fly slot 0 on v1.0.3 exactly as with any plain point today. (5) Back on the new build the
+  point and the v1 recording are as v1.0.3 left them: nothing durable happened that a plain
+  point would not have caused. The only loss left is R6's own (the v2 recordings of that
+  flight).
 - **Not caused by compression, for the record:** in the same in-flight case, a point whose
   slots are ALL v2 is reaped by v1.0.3's reaper whether plain or compressed (its slot recordings
   were dropped, not held inert, so every slot reads closed, `:226-235`). That is R6.
@@ -1014,7 +1068,8 @@ commit-time promotion of session-provisional points (`TreeCommitService.cs:655` 
 When a point's tree is inert on the older build, the point is kept whether plain or compressed
 (the reaper's inert guard); compression changes nothing there. A point whose tree is NOT inert
 on the older build exists only in the in-flight case of R6 (an in-flight tree is never held
-inert, 9.1); that is the loud case of 8.6.4. A committed tree with a compressed point and no v2
+inert, 9.1); that is the loud case of 8.6.4, which R10 closes by writing such a point plain
+whenever one of its slots is an old-layout recording. A committed tree with a compressed point and no v2
 recording cannot be produced (every point has a new slot recording, and a lifted merge only
 raises numbers).
 
@@ -1032,11 +1087,11 @@ raises numbers).
 - **Damaged `.gz` found by the gate:** the button greys with `Quicksave file is damaged
   (<reason>)` and the point is marked corrupted (as a parse failure is today); the file is kept.
 - **Damaged `.gz` found at the click** (the gate's cached check passed earlier this session):
-  the proposed message (8.6.7); the record is kept (the resolver finds the file).
+  the R9 Re-Fly message (8.6.7); the record is kept (the resolver finds the file).
 - **Disk full on expand:** an I/O exception into the existing staging catch ("Rewind failed:
   could not stage quicksave (...)"); `HandleQuicksaveMissing` keeps the record.
 
-#### 8.6.7 The Re-Fly damaged-point message (proposed, same rule as the launch save, owner has not ruled on Re-Fly points)
+#### 8.6.7 The Re-Fly damaged-point message (R9)
 
 Wording: `Cannot Re-Fly: the saved game for this separation is damaged`. Call site: the staging
 catch of `RewindInvoker.StartInvoke` (`Rewind/RewindInvoker.cs:196-209`), when the exception is
@@ -1049,8 +1104,8 @@ not a new surface); the message covers a file damaged after the cached check. Te
 `RewindPointContainerTests.DamagedPoint_AtClick_PostsOneMessage_AndKeepsTheRecord` (sink
 installed, cached gate result passing, `.gz` corrupted, one message equal to the constant,
 `QuicksaveFilename` unchanged, file byte-identical). Discard Re-fly needs nothing new: its
-staging failure already posts one message. If the owner says no, the damaged case keeps the
-generic staging message.
+staging failure already posts one message. The GUI inventory counts it in the Re-Fly point PR
+(91 -> 92 screen messages, on top of the launch-save PR's 90 -> 91).
 
 #### 8.6.8 Scenarios, traced
 
@@ -1174,15 +1229,15 @@ owner (R6); there is no path that keeps a flight in the old layout until its com
 still being flown that were v1 before the update stay v1 (4.3), so they are kept.
 
 **The CHANGELOG line of the bump PR** (build step 3; at most 100 characters a line,
-`ChangelogEntryLengthTests`):
+`ChangelogEntryLengthTests`; under the 1.0.5 section, R11):
 
 ```
 - **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
   them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
 ```
 
-The Re-Fly point part of the same rule (a point taken in that flight) is the loud flag of
-section 8 and question Q5.
+A Re-Fly point taken in that flight is written plain when a slot names an old-layout recording
+(R10), so the older build keeps it; the loud flag of section 8 shows what R10 prevents.
 
 ## 10. Risks and tests
 
@@ -1260,8 +1315,16 @@ section 8 and question Q5.
   nothing for a compressed point and seals as today for a missing one;
   `DeleteRewindPointFilesDroppedByRevert` deletes both names; the collector keeps a referenced
   `.gz`, deletes an unreferenced one, deletes a `.sfs.gz.tmp`; the extended first-load sweep
-  deletes a root `Parsek_TempRP_*.sfs`; the proposed Re-Fly message cell (8.6.7); and, if Q5 is
-  ruled B, a point with an old-layout slot is written plain.
+  deletes a root `Parsek_TempRP_*.sfs`; the R9 Re-Fly message cell (8.6.7).
+- `RewindPointPlainRuleTests` (R10): `MustWritePlain` is false when every slot resolves to the
+  current layout; true when any slot (first, middle, last, a disabled one) resolves to 1; true
+  for an empty origin id, for an id the resolver does not know, and for a null resolver. Wiring
+  cells: `ExecuteDeferredBody` with a context mapping slot 0 to 1 writes `<id>.sfs` (byte-equal
+  to the root temp) and logs `Rewind point kept plain: ... reason=old-layout-slot`; with every
+  slot at 2 it writes `<id>.sfs.gz`; the breakup authoring site's context maps the parent's own
+  recording to its real layout (a v1 parent gives a plain point). A replay of the 8.6.4 case
+  headless: the plain point survives `SweepMissingRewindPointQuicksaves` and `ReapOrphanedRPs`
+  with slot 0's v1 tip `CommittedProvisional`, and the tip's MergeState is unchanged.
 - `FormatGoldenV2Tests` + the gate: the v2 folder loads, decodes to the generator's points
   bit for bit, and the v1 folder still loads.
 - INV10 extended to both layouts.
@@ -1290,6 +1353,10 @@ section 8 and question Q5.
 12. Point collector `.sfs`-only, or the revert delete `.sfs`-only -> the collector / revert cells
     red.
 13. `saveparse` counting `.sfs` only -> the Python cell red.
+14. `MustWritePlain` reduced to `false` (always compress) -> the old-layout-slot cell and the
+    8.6.4 replay cell red; the unresolved branch returning false (compress on an unknown id) ->
+    the unresolved-slot and null-resolver cells red; `<=` / `<` swapped so the current layout
+    reads old -> the all-current cell red.
 
 ### 10.4 Harness lanes
 
@@ -1349,6 +1416,31 @@ save timing the run index already records and the `ms=` of the `Wrote rp=` line.
 
 ## 11. Build order (each PR leaves main shippable)
 
+**Held for 1.0.5 (R11).** Every PR below is finished, reviewed (one clean-context review per PR)
+and lane-proven on its branch, then stays an open DRAFT; none is merged before 1.0.4 is
+released. Stacked PRs target the branch they build on, as today. CHANGELOG entries go under the
+1.0.5 section once it exists; until then each PR carries its entry under the current section
+with a line in the PR body saying it moves to 1.0.5 at the rebase. When the PRs are finally
+rebased onto a later main, re-check before merging:
+
+- every `path:line` citation in this doc and in the code comments the PRs add, against the new
+  main (a moved site is re-traced, not re-numbered by guess);
+- the frozen copies of the rule A / rule B rebuilds (5.5) against any change on main to
+  `TrajectoryTextSidecarCodec` (`RebuildPointsFromTrackSections`,
+  `RebuildOrbitSegmentsFromTrackSections`, `TryBuildBodyFixedPrimaryFlatPointsForRelativeSections`
+  and its dedupe): a change there is deliberately NOT carried into the frozen copies, but the
+  v1-versus-v2 lossless cells must still pass, and the source gate's pinned bodies stay as they
+  are;
+- that main has added no recording creation site, chain producer, combine site or Re-Fly point
+  reader / writer that section 4.2, 8.6.3 or the R-6 grep gate does not cover;
+- the GUI inventory's screen-message count (`docs/dev/design-gui-inventory.md`, 90 today): add
+  this step's two messages to whatever main counts then;
+- lane pins: the `Wrote rp=` regexes (ST-2, STR-3), the `version=` pins (RL-1, LT-2), QR-1's
+  collection line, the saveparse facets, and every lane main added since that pins a `.prec`
+  header, a point file name or a recording format number;
+- `SaveFormat` rows and the golden folders: if main bumped another format, the v2 golden folder
+  is regenerated on the rebased tree before it is frozen.
+
 1. **Codec, unreachable data path.** The shared `Crc32` helper (PSN0 switches to it; its golden
    bytes unchanged), the column codec, the v2 writer and reader behind a dispatch on
    `rec.RecordingFormatVersion == 2`, which no recording has yet. Unit tests, mutation checks
@@ -1371,8 +1463,8 @@ save timing the run index already records and the `ms=` of the `Wrote rp=` line.
    (RECORDER-FORMAT-STEP)`. Independent of 1-3; may land before them.
 5. **Re-Fly points, in their own PR after 4.** Reuses 4's helper family; adds the point resolver,
    the writer, every site of 8.6.3, the extended stale-temp sweep, the grep gate of R-6, the
-   harness `saveparse` / `run.py` changes, the Q5 rule if ruled B, the Q6 message if accepted,
-   tests, mutation checks 9-13 and the lanes ST-2, RF-13R, RF-14, QL-5, STR-3, QL-16. CHANGELOG:
+   harness `saveparse` / `run.py` changes, the R10 plain-point predicate, the R9 Re-Fly message
+   and its GUI inventory count, tests, mutation checks 9-14 and the lanes ST-2, RF-13R, RF-14, QL-5, STR-3, QL-16. CHANGELOG:
    `- **Re-Fly points saved from now on take about a tenth of the space.** An older Parsek cannot`
    / `  Re-Fly a separation saved after the update. (RECORDER-FORMAT-STEP)`. Why its own PR: it
    touches the Re-Fly bookkeeping (the sweep, the gate's corrupted mark, Discard Re-fly, the
@@ -1380,6 +1472,9 @@ save timing the run index already records and the `ms=` of the `Wrote rp=` line.
    needs its own review and its own lane set, while PR 4 stays small. It does not depend on
    1-3.
 6. **DG-1** once the harness can fly two DLLs in one lane.
+
+The order is the merge order once 1.0.4 is out; the drafts can be built and reviewed in any
+order that respects the dependencies (5 after 4, 2 after 1, 3 after 2).
 
 ## 12. Expected results
 
@@ -1437,29 +1532,13 @@ the old `_versions/` copies age out on their own 14-day clock (R4).
   anyway: no flight in progress at the update becomes two rows (3.2 item 9).
 - **Q4** (damaged compressed Rewind-to-Launch save) -> **R9**, option A: one message on that
   click (8.5).
+- **Q5** (a Re-Fly point of a flight that began before the update, downgraded mid-flight) ->
+  **R10**, option B: such a point is written plain (8.6.3, re-traced in 8.6.4).
+- **Q6** (the Re-Fly damaged-point message) -> folded into **R9**, option A: it ships (8.6.7).
+- **Hold** -> **R11**: the step is held for 1.0.5; its PRs stay open drafts until 1.0.4 is
+  released (section 11).
 
-### Open (owner)
-
-**Q5. A Re-Fly point taken in a flight that began before the update, saved mid-flight and
-opened in an older Parsek, is lost there, and the old part of that flight can no longer be
-re-flown even after updating back.** (The loud flag of section 8; 8.6.4.) It needs all of: a
-flight saved mid-flight before the update, continued on the new build, a breakup during it, a
-save made before landing, that save opened in an older Parsek and the flight committed there.
-- A. Accept it as part of R6 (the mid-flight downgrade already loses the new part of that
-  flight). Nothing to build.
-- B. Write a Re-Fly point plain when any of its slots names a recording in the old layout. Only
-  points taken in flights that began before the update stay plain; the older build then keeps
-  the point open as it does today. One predicate at the write site and one test.
-- Recommendation: B. It is cheap and removes the only older-build path in this step that
-  durably changes an old recording.
-
-**Q6. Confirm the Re-Fly damaged-point message** (8.6.7): `Cannot Re-Fly: the saved game for
-this separation is damaged`, one per click, the same rule as R9.
-- A. Yes, ship it with the Re-Fly point PR.
-- B. No; a damaged point keeps the generic "Rewind failed: could not stage quicksave (...)"
-  message (the button is usually greyed with the reason before any click).
-- Recommendation: A (the same event rule as the launch save, and a clearer text than the
-  generic one).
+No owner question is open.
 
 ### Open points (engineering, not owner questions)
 
