@@ -25,6 +25,7 @@ SAVES = os.path.join(HARNESS_ROOT, "fixtures", "saves")
 SCENARIOS = os.path.join(HARNESS_ROOT, "scenarios")
 FW3 = os.path.join(SCENARIOS, "FW-3-far-watch-refused-in-air.toml")
 FW4 = os.path.join(SCENARIOS, "FW-4-far-watch-forced-return.toml")
+FW25 = os.path.join(SCENARIOS, "FW-25-far-watch-snap-back-unsafe-ship.toml")
 PARENT_RECORDING = os.path.join(SAVES, "kerbin-splashdown-recorded", "Parsek", "Recordings",
                                 "28b6e543d67c4d1c9e4763b451c01df5.prec.txt")
 TREE_ID = "c05c834cd2754892b4588e7ce9220c3f"
@@ -37,6 +38,10 @@ REFUSE_DANGER_WITHIN = 600.0
 DANGER_LEAD = 300.0
 HAND_BACK_METERS = 250000.0
 NEAR_WATCH_METERS = 300000.0
+# Since V's 2026-11-30 200 km near range: the takeover at 190 km, the near watch's exit cutoff at
+# 205 km (WatchModeController.WatchExitCutoffMeters; 200 km is the entry range).
+TAKEOVER_METERS = 190000.0
+NEAR_CUTOFF_METERS = 205000.0
 ATMOSPHERE_TOP = 70000.0
 
 
@@ -142,6 +147,8 @@ class FarWatchPodFixtureDriftTests(unittest.TestCase):
                                   "lastUT", "sit"],
             self.builder.SUBORBITAL: ["ECC", "EPH", "LPE", "MNA", "SMA", "UT", "alt", "hgt",
                                       "landed", "lastUT", "lat", "lon", "sit"],
+            self.builder.SNAPBACK: ["ECC", "EPH", "LPE", "MNA", "SMA", "UT", "alt", "hgt",
+                                    "landed", "lastUT", "lat", "lon", "sit"],
         }
         for leaf, keys in expected.items():
             derived = _text(leaf).split("\n")
@@ -175,7 +182,8 @@ class FarWatchPodFixtureClockTests(unittest.TestCase):
     def test_both_lanes_enable_the_loop_before_any_clock_moving_step(self):
         # MissionStore stamps the loop anchor with the enable UT: a step that moves the clock
         # past 21583.965 before MissionConfig would push the anchor a Kerbin day out.
-        for path, leaf in ((FW3, self.builder.IN_AIR), (FW4, self.builder.SUBORBITAL)):
+        for path, leaf in ((FW3, self.builder.IN_AIR), (FW4, self.builder.SUBORBITAL),
+                           (FW25, self.builder.SNAPBACK)):
             spec = _spec(path)
             self.assertEqual("fixtures/saves/" + leaf, spec["fixture"]["saveTemplate"])
             steps = _steps(spec)
@@ -314,6 +322,58 @@ class FarWatchPodSuborbitalTests(unittest.TestCase):
             ut += 5.0
         self.assertGreater(nearest, 4.0 * HAND_BACK_METERS)
         self.assertGreater(nearest, NEAR_WATCH_METERS)
+
+
+
+
+class FarWatchPodSnapBackTests(unittest.TestCase):
+    """FW-25's host: the near watch starts inside 190 km, then the ghost draws away past 190 km
+    (the takeover, refused: h_safe within 600 s) and 200 km (the cutoff) while the capsule
+    stays above the air."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.builder = _load_builder()
+        cls.vessel = _vessel(_text(cls.builder.SNAPBACK), cls.builder)
+        cls.orbit = _orbit(cls.vessel)
+        cls.steps = _steps(_spec(FW25))
+        watch = _index(cls.steps, lambda s: s["cmd"] == "EnterWatchMode")
+        cls.start_ut = float([s for s in cls.steps[:watch] if s["cmd"] == "WarpToUT"][-1]["args"]["ut"])
+        cls.end_ut = float([s for s in cls.steps[watch:] if s["cmd"] == "WarpToUT"][-1]["args"]["ut"])
+
+    def _distance(self, ut):
+        b = self.builder
+        lat, lon, alt = _ghost_body_fixed(_ghost_points(), ut - LOOP_OFFSET)
+        ghost = _cartesian(lat, lon + b.rotation_angle(ut), b.KERBIN_RADIUS + alt)
+        cap, cap_alt = _pod_inertial(b, self.orbit, ut)
+        return math.dist(ghost, cap), cap_alt
+
+    def test_the_watch_starts_on_the_live_ascent_inside_the_takeover_range(self):
+        loop_ut = self.start_ut - LOOP_OFFSET
+        self.assertTrue(ASCENT_WINDOW[0] < loop_ut < ASCENT_WINDOW[1], loop_ut)
+        d, _ = self._distance(self.start_ut)
+        self.assertLess(d, TAKEOVER_METERS - 50000.0)
+
+    def test_the_ghost_passes_the_takeover_and_the_cutoff_inside_the_leg_above_the_air(self):
+        b = self.builder
+        takeover = cutoff = None
+        ut = self.start_ut
+        while ut <= self.end_ut:
+            d, cap_alt = self._distance(ut)
+            self.assertGreater(cap_alt, b.KERBIN_SAFE_ALTITUDE, "capsule above h_safe at %r" % ut)
+            if takeover is None and d > TAKEOVER_METERS:
+                takeover = ut
+            if cutoff is None and d > NEAR_CUTOFF_METERS:
+                cutoff = ut
+            ut += 1.0
+        self.assertIsNotNone(takeover)
+        self.assertIsNotNone(cutoff)
+        # Seam latency and the 3-frame cutoff debounce inside the leg.
+        self.assertGreater(self.end_ut - cutoff, 15.0)
+        # The takeover is refused: the fall through h_safe is inside the 600 s refusal, with margin.
+        danger = b.SNAPBACK_CROSSING_UT
+        self.assertGreater(danger - takeover, 120.0)
+        self.assertLess(danger - takeover, REFUSE_DANGER_WITHIN - 100.0)
 
 
 if __name__ == "__main__":
