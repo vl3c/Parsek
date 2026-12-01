@@ -69,7 +69,7 @@ tier = "nightly"
 # DERIVED COUNTS: five files per set (.prec, .prec.txt, .pann, _vessel.craft,
 # _ghost.craft). The load-time restore moves all five of R2's back (5). The collector deletes
 # a readable `.prec.txt` mirror at once and never holds it (owner ruling 2026-12-01, re-pinned
-# by code read, not yet re-flown), so headsQuarantined / quarantinePurged / quarantineDated /
+# by code read and re-flown green `2026-12-01_2047`), so headsQuarantined / quarantinePurged / quarantineDated /
 # waiting are 4 each and mirrorsDeleted=3 (O1, O2, O3; 3 x 8,006 = mirrorBytes=24018);
 # bytesFreed = O2's five files (22,498) + O4 (6,240) + the O1 and O3 mirrors (16,012) =
 # 44,750 (TryDelete sums the deleted lengths). Resolution summary: R1 prec has no hash (1 noHash), vessel +
