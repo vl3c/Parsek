@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
+  not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
 - **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
   while one is open and come back when it closes. (PARSEK-DIALOG-BEHIND-WINDOWS)
 - **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
