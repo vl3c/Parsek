@@ -1578,7 +1578,10 @@ namespace Parsek
                     invalidStreak = 0;
                     return true;
                 default:
-                    ParsekLog.Warn(Tag, string.Format(ic,
+                    // A rewatch's end countdown keeps the far watch in place for seconds after its
+                    // target is gone and this branch then repeats every frame: one line per target.
+                    ParsekLog.WarnRateLimited(Tag, "follow-lost-target-" + (ghostRecordingId ?? "null"),
+                        string.Format(ic,
                         "follow watch lost its watch-mode target rec=#{0} id={1}; ending the watch",
                         ghostIndex, ghostRecordingId ?? "(null)"));
                     RequestEnd(FarWatchEndReason.WatchExit);
