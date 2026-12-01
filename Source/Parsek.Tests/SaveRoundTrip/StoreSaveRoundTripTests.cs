@@ -227,6 +227,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 Spec = () => new FieldSpec(typeof(GameStateStore))
                     .Derived("once-per-folder load guard; the load itself sets it", "initialLoadDone", "lastSaveFolder")
                     .Derived("test-only logging switch", "SuppressLogging")
+                    .NotPersisted("what this process last wrote to each mirror file; a write-skip cache, cleared by a Cold load", "lastMirrorWrites")
                     .Fill("unreadableEventNodes", () => new List<ConfigNode> { UnreadableEventNode("a"), UnreadableEventNode("b") })
                     .Compare("baselines", CompareBaselines),
                 NestedSpecs = ScenarioRecordSaveRoundTripTests.Specs,
