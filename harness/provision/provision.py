@@ -977,6 +977,7 @@ def phase_clone(ctx: ProvisionContext):
     if _clone_surface_skips(ctx, junctions):
         log(ctx, "Info", "Clone",
             "SF9 skip mutable-surface copy + junctions (hash-match; prior complete instance)")
+        _relink_shared_assets(ctx)
     else:
         if not _precheck_free_space(ctx):
             return junctions, dev_status
@@ -1935,10 +1936,36 @@ def _find_ksp_data_dir(dev_install: str) -> str:
     return "KSP_x64_Data"
 
 
+def _unlink_existing_file(dst: str) -> None:
+    """Remove an existing FILE at ``dst`` before it is rewritten. A copy that
+    opened ``dst`` for writing would write THROUGH a hard link into every name
+    sharing that file (the dev install's shared asset files included, design
+    CLONE "Shared asset files"), and shutil.copyfile refuses outright when the
+    two names are one file; unlinking first drops only this name."""
+    ldst = _long(dst)
+    if os.path.lexists(ldst) and not os.path.isdir(ldst):
+        os.unlink(ldst)
+
+
 def _copy_one(src: str, dst: str) -> None:
     import shutil
     os.makedirs(_long(os.path.dirname(dst)), exist_ok=True)
+    _unlink_existing_file(dst)
     shutil.copyfile(_long(src), _long(dst))
+
+
+def _link_or_copy(src: str, dst: str) -> bool:
+    """Hard-link ``dst`` to ``src`` (design CLONE "Shared asset files"), or copy
+    when no link can be made (another volume, a filesystem without hard links,
+    the per-file link limit). Returns True when linked."""
+    os.makedirs(_long(os.path.dirname(dst)), exist_ok=True)
+    _unlink_existing_file(dst)
+    try:
+        os.link(_long(src), _long(dst))
+        return True
+    except OSError:
+        _copy_one(src, dst)
+        return False
 
 
 def _is_reparse_point(path: str) -> bool:
@@ -1976,12 +2003,17 @@ def _prune_reparse_dirs(ctx: Optional[ProvisionContext], root: str, dirs: List[s
     dirs[:] = keep
 
 
-def _copy_dir(ctx: ProvisionContext, src: str, dst: str, skip_top=None):
+def _copy_dir(ctx: ProvisionContext, src: str, dst: str, skip_top=None, link_top_file=None):
     """Recursive tree copy honoring extended-length paths, optionally skipping
     top-level child names (used to junction StreamingAssets instead of copying
-    it) and always skipping reparse-point subdirs (SF6b). Returns (files, bytes)."""
+    it), optionally hard-linking the top-level FILES a predicate names instead
+    of copying them (the KSP data dir's shared asset files, design CLONE), and
+    always skipping reparse-point subdirs (SF6b). Returns (files, bytes) of what
+    was copied; linked files are counted in their own log line."""
     files = 0
     total = 0
+    linked = 0
+    linked_bytes = 0
     for root, dirs, names in os.walk(src):
         rel = os.path.relpath(root, src)
         if rel == "." and skip_top is not None:
@@ -1990,12 +2022,20 @@ def _copy_dir(ctx: ProvisionContext, src: str, dst: str, skip_top=None):
         target_root = dst if rel == "." else os.path.join(dst, rel)
         os.makedirs(_long(target_root), exist_ok=True)
         for n in names:
-            _copy_one(os.path.join(root, n), os.path.join(target_root, n))
+            s_path = os.path.join(root, n)
+            size = _safe_size(s_path)
+            if rel == "." and link_top_file is not None and link_top_file(n):
+                if _link_or_copy(s_path, os.path.join(target_root, n)):
+                    linked += 1
+                    linked_bytes += size
+                    continue
+            else:
+                _copy_one(s_path, os.path.join(target_root, n))
             files += 1
-            try:
-                total += os.path.getsize(os.path.join(root, n))
-            except OSError:
-                pass
+            total += size
+    if link_top_file is not None:
+        log(ctx, "Info", "Clone", "shared asset files hard-linked=%d bytes=%d under %s"
+            % (linked, linked_bytes, dst))
     return files, total
 
 
@@ -2025,6 +2065,8 @@ def _measure_copy_bytes(ctx: ProvisionContext, copy_mods: List[str]) -> int:
         src = os.path.join(dev, name)
         if disp == "copy-tree-except-junction":
             total += _dir_bytes(src, skip_top=provlib.ksp_data_entry_is_junction, ctx=ctx)
+            # Shared asset files are hard-linked, not copied (design CLONE).
+            total -= _shared_asset_bytes(src)
         elif disp == "copy":
             total += _dir_bytes(src, ctx=ctx) if os.path.isdir(src) else _safe_size(src)
     for name in copy_mods:
@@ -2034,6 +2076,74 @@ def _measure_copy_bytes(ctx: ProvisionContext, copy_mods: List[str]) -> int:
         elif os.path.isfile(src):
             total += _safe_size(src)
     return total
+
+
+def _shared_asset_bytes(ksp_data_dir: str) -> int:
+    total = 0
+    try:
+        names = os.listdir(ksp_data_dir)
+    except OSError:
+        return 0
+    for n in names:
+        p = os.path.join(ksp_data_dir, n)
+        if provlib.ksp_data_file_is_shared_asset(n) and os.path.isfile(p):
+            total += _safe_size(p)
+    return total
+
+
+def _relink_shared_assets(ctx: ProvisionContext) -> Dict[str, int]:
+    """Turn an instance's copied shared asset files into hard links to the dev
+    install's (design CLONE "Shared asset files"). Runs when SF9 skips the bulk
+    copy, so a copy cloned before the links existed converts on its next
+    provision. A file becomes a link only when it is byte-identical to the dev
+    file (sha256); the link is made under a temporary name and then replaces
+    the copy, so a failure leaves the copy as it was."""
+    ksp_data = _find_ksp_data_dir(ctx.dev_install)
+    dev_dir = os.path.join(ctx.dev_install, ksp_data)
+    inst_dir = os.path.join(ctx.instance_dir, ksp_data)
+    counts = {"already-linked": 0, "differs": 0, "link": 0, "missing": 0, "failed": 0,
+              "bytes-freed": 0}
+    try:
+        names = sorted(os.listdir(dev_dir))
+    except OSError as exc:
+        log(ctx, "Warn", "Clone", "shared asset relink skipped: cannot list %s: %s" % (dev_dir, exc))
+        return counts
+    for n in names:
+        if not provlib.ksp_data_file_is_shared_asset(n):
+            continue
+        src = os.path.join(dev_dir, n)
+        dst = os.path.join(inst_dir, n)
+        if not os.path.isfile(src):
+            continue
+        if not os.path.isfile(_long(dst)):
+            counts["missing"] += 1
+            continue
+        tmp = dst + ".parsek-link-tmp"
+        try:
+            same = os.path.samefile(_long(src), _long(dst))
+            size_equal = same or _safe_size(src) == _safe_size(_long(dst))
+            hash_equal = None
+            if not same and size_equal:
+                hash_equal = sha256_file(_long(src)) == sha256_file(_long(dst))
+            decision = provlib.decide_shared_asset_relink(same, size_equal, hash_equal)
+            if decision == "link":
+                _unlink_existing_file(tmp)
+                os.link(_long(src), _long(tmp))
+                os.replace(_long(tmp), _long(dst))
+                counts["bytes-freed"] += _safe_size(src)
+            counts[decision] += 1
+        except OSError as exc:
+            counts["failed"] += 1
+            log(ctx, "Warn", "Clone", "shared asset relink failed for %s: %s" % (n, exc))
+            try:
+                _unlink_existing_file(tmp)
+            except OSError:
+                pass
+    log(ctx, "Info", "Clone",
+        "shared asset relink: linked=%d already=%d differs=%d missing=%d failed=%d bytes-freed=%d"
+        % (counts["link"], counts["already-linked"], counts["differs"], counts["missing"],
+           counts["failed"], counts["bytes-freed"]))
+    return counts
 
 
 def _safe_size(path: str) -> int:
@@ -2081,7 +2191,8 @@ def _clone_mutable_surface(ctx: ProvisionContext) -> None:
         src = os.path.join(dev, name)
         dst = os.path.join(inst, name)
         if disp == "copy-tree-except-junction":
-            f, b = _copy_dir(ctx, src, dst, skip_top=provlib.ksp_data_entry_is_junction)
+            f, b = _copy_dir(ctx, src, dst, skip_top=provlib.ksp_data_entry_is_junction,
+                             link_top_file=provlib.ksp_data_file_is_shared_asset)
         elif os.path.isdir(src):
             f, b = _copy_dir(ctx, src, dst)
         else:
