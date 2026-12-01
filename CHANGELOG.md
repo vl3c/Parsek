@@ -38,6 +38,8 @@ Not released yet.
 
 ### Fixed
 
+- **Saving is faster in a career with many recordings:** a save no longer re-reads every unchanged
+  recording file, so scene changes and quicksaves stop stalling. (SAVE-CLEAN-RECORDINGS-RECHECKED)
 - **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
   clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
 - **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it
