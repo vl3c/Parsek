@@ -30,6 +30,7 @@ members = [
 "Parsek.FlightRecorder::ResolveResumeVessel(bool)" = "H5: the false-alarm resume target; the recorded vessel whenever the drone is active"
 
 [sites.ActiveVessel]
+"Parsek.Patches.FarWatchRendezvousFencePatch::ActiveIsGhostMapVesselCore()" = { count = 1, codes = ["CAMERA-OK"], audit = "todo GHOST-MAP-RENDEZVOUS-PAYS: the Rendezvous reference stock pairs a loaded vessel with is the active vessel; read only to ask whether it is a ghost map vessel, so a drone here is neither a ghost nor a pay target" }
 "Parsek.BackgroundRecorder::ComputeDistanceToFocusedVessel(Vessel)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Recording/BackgroundRecorder.Sampling.cs:681" }
 "Parsek.CameraDrone::Destroy(Vessel,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone teardown picks RemoveVessel for an active drone, Die otherwise" }
 "Parsek.CameraDrone::IsActiveCore()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone-is-active predicate the fences read" }
@@ -174,6 +175,7 @@ members = [
 "Parsek.WatchModeController::TryResolveWatchEntryState(int32,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,Parsek.Recording&,Parsek.GhostPlaybackState&)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1833,1839" }
 
 [sites.IsGhostMapVessel]
+"Parsek.Patches.FarWatchRendezvousFencePatch::IsGhostMapVesselCore(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "todo GHOST-MAP-RENDEZVOUS-PAYS: stock Rendezvous refuses a ghost map vessel on either side of the pair at any time; the drone has its own Rendezvous fence (10.2)" }
 "Parsek.ChainTipStaleVessel::FindLiveVessel(uint32,Vessel&,ProtoVessel&)" = { count = 2, codes = ["DRONE-NA"], audit = "C Recording/ChainTipStaleVessel.cs:1036; C Recording/ChainTipStaleVessel.cs:1051" }
 "Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:169" }
 "Parsek.ClaimedVesselDisposalGate::IsHeldLive(uint32,string,string,Parsek.GhostChain&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:96" }
