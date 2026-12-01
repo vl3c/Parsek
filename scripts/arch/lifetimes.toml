@@ -823,6 +823,11 @@ default = "scene"
 reason = "the far-watch award stamp, read only in the frame it was taken, so a stale one is inert; the far-watch teardown and abort and the test runner's between-run reset clear it"
 
 [[type]]
+name = "Parsek.RecordReachCaptureCache"
+default = "process"
+reason = "the unpaid world-record reach capture's reflection fields and validated seed index (REPLAY-RECORD-UNPAID-REACH-LOST); every read re-checks a slot against GameStateStore and rescans on a miss, so it carries nothing across a load"
+
+[[type]]
 name = "Parsek.FarWatchWarpLimitPatch"
 reason = "the warp-limit patch; only the static below is tagged"
 [type.fields]

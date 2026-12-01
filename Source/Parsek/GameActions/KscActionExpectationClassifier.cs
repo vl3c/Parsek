@@ -336,6 +336,8 @@ namespace Parsek
                 case GameActionType.ResourceScanUnlocked:
                 // A milestone completion kind moves no pool.
                 case GameActionType.MilestoneKindAchieved:
+                // An unpaid world record reach moves no pool.
+                case GameActionType.MilestoneRecordReached:
                 case GameActionType.FacilityDestruction:
                 case GameActionType.StrategyDeactivate:
                 case GameActionType.FundsInitial:

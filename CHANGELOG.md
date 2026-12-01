@@ -38,6 +38,8 @@ Not released yet.
 
 ### Fixed
 
+- **A world record you set without pay, such as a short dive, survives a rewind and fast-forward**
+  with its value and date. (REPLAY-RECORD-UNPAID-REACH-LOST)
 - **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
   clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
 - **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it

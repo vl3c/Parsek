@@ -463,6 +463,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Replaces the event at <paramref name="index"/> with <paramref name="replacement"/> when
+        /// that slot still holds <paramref name="target"/> (<see cref="EventIdentityMatches"/>).
+        /// Returns false, changing nothing, when it does not. Writes no log line: the unpaid
+        /// world-record reach (todo REPLAY-RECORD-UNPAID-REACH-LOST) calls it on record
+        /// improvement frames and logs rate-limited itself.
+        /// </summary>
+        internal static bool TryReplaceEventAt(int index, GameStateEvent target, GameStateEvent replacement)
+        {
+            if (index < 0 || index >= events.Count || !EventIdentityMatches(events[index], target))
+                return false;
+            events[index] = replacement;
+            return true;
+        }
+
+        /// <summary>
         /// Rewrites the <c>recordingId</c> of the first event matching the target's identity
         /// (ut/eventType/key/recordingId). Returns true when an entry was found and updated.
         /// Used by the deployed-science capture to untag the ScienceChanged event that stock

@@ -481,6 +481,7 @@ namespace Parsek
                 // here only so a direct caller gets no unknown-type WARN.
                 case GameActionType.StockPoolAdjustment:  return TimelineEntryType.LegacyEvent;
                 case GameActionType.MilestoneKindAchieved: return TimelineEntryType.LegacyEvent;
+                case GameActionType.MilestoneRecordReached: return TimelineEntryType.LegacyEvent;
 
                 default:
                     ParsekLog.Warn("Timeline",
