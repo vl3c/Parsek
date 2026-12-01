@@ -555,6 +555,7 @@ namespace Parsek
                 // ---- Other ----
                 NoEffect(GameActionType.ResourceScanUnlocked, "body + biome").WithStock(MirrorScan, false),
                 NoEffect(GameActionType.MilestoneKindAchieved, "progress node id + kind"),
+                NoEffect(GameActionType.MilestoneRecordReached, "world record id + owner recording"),
                 Enforced(GameActionType.StockPoolAdjustment, null, "pool + patch UT",
                     LedgerIdentityRule.AsRecorded,
                     "StockPoolReference (an older save's pool difference, or an earning under a reason a channel names "
