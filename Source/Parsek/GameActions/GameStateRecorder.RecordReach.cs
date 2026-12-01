@@ -147,6 +147,17 @@ namespace Parsek
             double threshold = interval == 1 ? ReadStockNextRecordThreshold(node) : double.NaN;
             RecordReachDecision decision = DecideRecordReach(true, false, node.IsComplete,
                 interval, record, threshold);
+            if (decision == RecordReachDecision.ThresholdPaid || decision == RecordReachDecision.Complete)
+            {
+                // The steady state of every record past its first band, on every improvement
+                // frame: constant strings, nothing built per frame.
+                ParsekLog.VerboseRateLimited("GameStateRecorder",
+                    decision == RecordReachDecision.Complete ? "record-reach-skip-complete" : "record-reach-skip-paid",
+                    decision == RecordReachDecision.Complete
+                        ? "MilestoneRecordReached skipped: the record node is complete"
+                        : "MilestoneRecordReached skipped: the record node has paid a threshold (not an unpaid reach)");
+                return false;
+            }
             if (decision != RecordReachDecision.Capture)
             {
                 ParsekLog.VerboseRateLimited("GameStateRecorder",
@@ -229,6 +240,17 @@ namespace Parsek
                     record, ut, hasCutoff, cutoffUT);
             }
 
+            // Under a restore attempt the commit reads only the scope's events after the cutoff,
+            // and the seed search skips the rest: a seed at or before it would be history at
+            // once, and every later improvement frame would emit another.
+            if (hasCutoff && !(ut > cutoffUT))
+            {
+                ParsekLog.VerboseRateLimited("GameStateRecorder", "record-reach-before-cutoff-" + scopeKey,
+                    $"MilestoneRecordReached '{milestoneId}' (scope='{scopeTag}') at ut={ut.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"is at or before the restore attempt's cutoff {cutoffUT.ToString("R", CultureInfo.InvariantCulture)} - not recorded");
+                return false;
+            }
+
             var evt = BuildRecordReachEvent(ut, milestoneId, record);
             Emit(ref evt, "MilestoneRecordReached");
             ParsekLog.Info("GameStateRecorder",
@@ -298,7 +320,18 @@ namespace Parsek
             {
                 GameAction row = Ledger.Actions[rowIndex];
                 row.MilestoneRecordReach = record;
-                row.UT = updated.ut;
+                if (!double.IsNaN(row.CapturedUT) && !double.IsInfinity(row.CapturedUT))
+                {
+                    // A row LedgerHeldWindow.StampKscOriginRow dated at the held-through UT keeps
+                    // that dating: the capture moment moves, the ledger date never falls back.
+                    row.CapturedUT = updated.ut;
+                    row.UT = Math.Max(row.UT,
+                        LedgerHeldWindow.ResolveKscRowUT(updated.ut, LedgerHeldWindow.HeldThroughUT));
+                }
+                else
+                {
+                    row.UT = updated.ut;
+                }
             }
             CacheRecordReachSeed(scopeKey, seedIndex, rowIndex);
             ParsekLog.VerboseRateLimited("GameStateRecorder", "record-reach-raise-" + scopeKey,
@@ -377,8 +410,8 @@ namespace Parsek
                 && a.Type == GameActionType.MilestoneRecordReached
                 && string.Equals(a.MilestoneId, milestoneId, StringComparison.Ordinal)
                 && string.Equals(a.RecordingId ?? "", scopeTag, StringComparison.Ordinal)
-                && (!hasCutoff || a.UT > cutoffUT)
-                && Math.Abs(a.UT - seedUT) <= 0.1;
+                && (!hasCutoff || LedgerHeldWindow.CaptureMomentUT(a) > cutoffUT)
+                && Math.Abs(LedgerHeldWindow.CaptureMomentUT(a) - seedUT) <= 0.1;
         }
 
         private static int FindRecordReachRowIndex(string milestoneId, string scopeTag, double seedUT,

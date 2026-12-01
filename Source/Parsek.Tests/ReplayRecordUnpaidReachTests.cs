@@ -228,7 +228,7 @@ namespace Parsek.Tests
             var paid = DivingNode(DiveRecord);
             SetPrivate(paid, "rewardInterval", 2);
             Assert.False(GameStateRecorder.CaptureRecordReach(paid, DiveUT));
-            Assert.Contains(logLines, l => l.Contains("MilestoneRecordReached skipped for 'RecordsDepth': ThresholdPaid"));
+            Assert.Contains(logLines, l => l.Contains("MilestoneRecordReached skipped: the record node has paid a threshold"));
 
             // The frame that reaches the first threshold is the award's.
             var crossing = DivingNode(DiveRecord);
@@ -352,6 +352,69 @@ namespace Parsek.Tests
             Assert.Equal(2, events.Count);
             Assert.Equal("record=0.9", events.Single(e => e.ut == 1059.0).detail);
             Assert.Equal("record=0.95", events.Single(e => e.ut == 1150.0).detail);
+        }
+
+        // Review of PR #2973: a cutoff ahead of the clock (a non-resumed recording of the armed
+        // tree, its committed end still ahead) must not turn every improvement frame into a
+        // new event: the commit reads only events after the cutoff, so none is recorded.
+        [Fact]
+        public void RestoreAttempt_ACutoffAheadOfTheClock_RecordsNothing_NotOneEventPerFrame()
+        {
+            const string tail = "rec-tail";
+            var rec = new Recording
+            {
+                RecordingId = tail, TreeId = "tree-x", VesselName = "Diver",
+                ExplicitStartUT = 1000.0, ExplicitEndUT = 1100.0,
+            };
+            var tree = new RecordingTree { Id = "tree-x", TreeName = "Diver" };
+            tree.AddOrReplaceRecording(rec);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(tree, "test-arm");
+            FlyRecording(tail);
+            logLines.Clear();
+
+            Assert.False(GameStateRecorder.RegisterRecordReach(Depth, 0.5, 1060.0));
+            Assert.False(GameStateRecorder.RegisterRecordReach(Depth, 0.6, 1061.0));
+            Assert.False(GameStateRecorder.RegisterRecordReach(Depth, 0.7, 1062.0));
+
+            Assert.Empty(ReachEvents());
+            Assert.DoesNotContain(logLines, l => l.Contains("Game state: MilestoneRecordReached"));
+            Assert.Contains(logLines, l => l.Contains("is at or before the restore attempt's cutoff 1100 - not recorded"));
+
+            // Past the cutoff the scope records one seed and raises it in place.
+            Assert.True(GameStateRecorder.RegisterRecordReach(Depth, 0.8, 1150.0));
+            Assert.True(GameStateRecorder.RegisterRecordReach(Depth, 0.9, 1151.0));
+            GameStateEvent seed = Assert.Single(ReachEvents());
+            Assert.Equal("record=0.9", seed.detail);
+        }
+
+        // Review of PR #2973: a direct row the held window dated at the held-through UT is still
+        // the scope's row (matched by its capture moment) and keeps that dating when raised.
+        [Fact]
+        public void PreRecordingDive_InsideTheHeldWindow_RaisesItsHeldDatedRow()
+        {
+            LedgerOrchestrator.Initialize();
+            LedgerHeldWindow.SetForTesting(2000.0);
+            try
+            {
+                FlyKsc();
+                GameStateRecorder.RegisterRecordReach(Depth, 0.3, 1050.0);
+                GameAction row = Assert.Single(Ledger.Actions, a => a.Type == GameActionType.MilestoneRecordReached);
+                Assert.Equal(2000.0, row.UT);
+                Assert.Equal(1050.0, row.CapturedUT);
+
+                GameStateRecorder.RegisterRecordReach(Depth, DiveRecord, DiveUT);
+
+                GameAction after = Assert.Single(Ledger.Actions, a => a.Type == GameActionType.MilestoneRecordReached);
+                Assert.Same(row, after);
+                Assert.Equal(DiveRecord, after.MilestoneRecordReach);
+                Assert.Equal(DiveUT, after.CapturedUT);
+                Assert.Equal(2000.0, after.UT);
+                Assert.Contains(logLines, l => l.Contains("raised in place") && l.Contains("ledgerRow=updated"));
+            }
+            finally
+            {
+                LedgerHeldWindow.ResetForTesting();
+            }
         }
 
         [Fact]
