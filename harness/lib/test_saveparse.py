@@ -4484,16 +4484,16 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # lib/test_far_watch_pod_fixtures.py), so they pin their source's payload.
     RECORDED_FIXTURES["kerbin-splashdown-pod-in-air"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     RECORDED_FIXTURES["kerbin-splashdown-pod-suborbital"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-30's host, built by harness/tools/build_kerbin_splashdown_overlap_loop.py: the source with
+    # W1's Kerbal X loopPlayback / loopIntervalSeconds values set to a 600 s overlap loop; every
+    # other byte and every recording sidecar stay the source's (gated by
+    # lib/test_kerbin_splashdown_overlap_loop.py), so it pins its source's payload.
+    RECORDED_FIXTURES["kerbin-splashdown-overlap-loop"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     # FW-15's host, built by harness/tools/build_refly_a_recorded_replay_scope.py: the source
     # plus one PLAYBACK_REPLAY_SCOPE latch node in the ParsekScenario node; every other byte and
     # every recording sidecar stay the source's (gated by lib/test_refly_a_recorded_replay_scope.py),
     # so it pins its source's payload.
     RECORDED_FIXTURES["refly-a-recorded-replay-scope"] = RECORDED_FIXTURES["refly-a-recorded"]
-    # FW-30's host, built by harness/tools/build_refly_a_recorded_overlap_loop.py: the source with
-    # the pod tip's loopPlayback / loopIntervalSeconds values set to a 600 s overlap loop; every
-    # other byte and every recording sidecar stay the source's (gated by
-    # lib/test_refly_a_recorded_overlap_loop.py), so it pins its source's payload.
-    RECORDED_FIXTURES["refly-a-recorded-overlap-loop"] = RECORDED_FIXTURES["refly-a-recorded"]
     # FW-16's host, built by harness/tools/build_refly_a_recorded_end_spawn.py: the source with
     # the probe recording's spawnedPid line and its spawned vessel dropped, plus the replay-scope
     # latch on the probe; every recording sidecar stays the source's (gated by

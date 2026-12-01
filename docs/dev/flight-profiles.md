@@ -308,6 +308,7 @@ The host is the leaf of `fixture.saveTemplate`. 161 hosts serve 764 lanes.
 | jool-vall-recorded | 1 | V 1 |
 | k2-held-kerbal-pad | 1 | KB 1 |
 | kerbin-escape-probe-stack | 1 | ASR 1 |
+| kerbin-splashdown-overlap-loop | 1 | FW 1 |
 | kerbin-splashdown-pod-in-air | 1 | FW 1 |
 | kerbin-splashdown-pod-suborbital | 1 | FW 1 |
 | lab-lko-relay | 1 | LAB 1 |
@@ -330,7 +331,6 @@ The host is the leaf of `fixture.saveTemplate`. 161 hosts serve 764 lanes.
 | preparsek-untouched-career | 1 | PPB 1 |
 | recording-quarantine-ksc | 1 | QR 1 |
 | refly-a-recorded-end-spawn | 1 | FW 1 |
-| refly-a-recorded-overlap-loop | 1 | FW 1 |
 | refly-midsession-saved | 1 | RFP 1 |
 | rover-crash-watched | 1 | RVC 1 |
 | srv-hinge-rover | 1 | SRV 1 |
@@ -672,7 +672,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SaveGame | 327 | RW 25, QL 23, V 21, RVR 15, LAB 14, RF 14, CS 13, EVA 12, MINE 12 +77 |
 | DiscardTree | 293 | V 65, FW 21, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 12, SPW 9 +53 |
 | RecordingState | 289 | RF 28, V 21, QL 17, LAB 14, FW 13, MINE 12, VN 12, CS 11, EVA 11 +65 |
-| MissionMark | 252 | RW 25, LAB 17, EVA 14, MINE 12, SPW 11, CS 10, QL 9, IR 7, L 6 +76 |
+| MissionMark | 253 | RW 25, LAB 17, EVA 14, MINE 12, SPW 11, CS 10, QL 9, IR 7, FW 6 +76 |
 | RunTests | 241 | H 71, RW 25, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +51 |
 | StartRecording | 238 | B 23, RW 23, EVA 15, LAB 14, MINE 12, SPW 9, VN 8, S 7, FAR 6 +61 |
 | CommitTree | 216 | RW 24, EVA 15, MINE 11, QL 10, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +58 |
@@ -1302,7 +1302,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-23-far-watch-predicted-tail-rendered | operator | refly-a-recorded-replay-scope | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-30 |
 | FW-24-watch-coasts-to-switch-child | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +2 | - | LIVE-PROVEN 2026-11-30 |
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
-| FW-30-far-watch-w-overlap-copies | operator | refly-a-recorded-overlap-loop | seam | Kerbin | warp | - | stock-minimal; pending-flight |
+| FW-30-far-watch-w-overlap-copies | operator | kerbin-splashdown-overlap-loop | seam | Kerbin | warp | - | stock-minimal; pending-flight |
 | FW-31-far-watch-w-mission-copies | operator | eva2-lko-crewed | seam | Kerbin | warp | - | stock-minimal; pending-flight |
 | FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |

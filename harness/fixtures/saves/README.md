@@ -1319,18 +1319,21 @@ stays historical as in the source. Built and drift-gated by
 `harness/tools/build_refly_a_recorded_replay_scope.py` (`--check`) and
 `harness/lib/test_refly_a_recorded_replay_scope.py`. Host of `FW-15-far-watch-ghost-ends-no-loop`.
 
-### refly-a-recorded-overlap-loop (GAME Mode = SANDBOX, derived from refly-a-recorded)
+### kerbin-splashdown-overlap-loop (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 
-`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/`, the loadmeta and every
-other line of `persistent.sfs`) with two values of the Kerbal X pod tip's RECORDING node
-(`8da7c2c2a6d84505b4bc121fdb9f528f`, UT [191.04, 2348.55], Destroyed) changed:
-`loopPlayback = False` -> `True` and `loopIntervalSeconds = 10` -> `600` (no `loopTimeUnit`,
-so seconds). The pod tip loops on its own every 600 s, shorter than its 2157.5 s, so it is a
-plain one-recording overlap loop: copy k launches at 191.04 + 600 k and up to four copies fly
-at once; a looping recording renders without the replay-scope latch. The mission stays
-unlooped (no loop unit). No committed host had an overlapping loop (design-far-watch.md 13,
-"Loop lanes"). Built and drift-gated by `harness/tools/build_refly_a_recorded_overlap_loop.py`
-(`--check`) and `harness/lib/test_refly_a_recorded_overlap_loop.py`. Host of
+`kerbin-splashdown-recorded` byte for byte (every recording sidecar, `AddOns/`, the loadmeta and
+every other line of `persistent.sfs`) with two values of W1's Kerbal X RECORDING node
+(`28b6e543d67c4d1c9e4763b451c01df5`, UT [34.54, 1274.68], launched from the pad, about
+1,200 km downrange at its end) changed: `loopPlayback = False` -> `True` and
+`loopIntervalSeconds = 10` -> `600` (no `loopTimeUnit`, so seconds). The recording loops on
+its own every 600 s, shorter than its 1240.1 s, so it is a plain one-recording overlap loop:
+copy k launches at 34.54 + 600 k and up to three copies fly at once. It is loopable (it names
+a launch site), so the load sweep `SanitizeNonLoopableLoopPlayback` keeps the flag (a pure
+orbital coast loses it: the first FW-30 host, `refly-a-recorded` with the pod tip looped, was
+un-looped at load). No mission is looped (the save has no MISSION node). The ship is the pad
+debris (pid 1013365558), beside every copy's launch. Built and drift-gated by
+`harness/tools/build_kerbin_splashdown_overlap_loop.py` (`--check`) and
+`harness/lib/test_kerbin_splashdown_overlap_loop.py`. Host of
 `FW-30-far-watch-w-overlap-copies`.
 
 ### refly-a-recorded-end-spawn (GAME Mode = SANDBOX, derived from refly-a-recorded)
