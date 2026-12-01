@@ -12,6 +12,8 @@ Not released yet.
 
 - **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
   not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
+- **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
+  while one is open and come back when it closes. (PARSEK-DIALOG-BEHIND-WINDOWS)
 - **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
   reaches it, like Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes
@@ -31,6 +33,8 @@ Not released yet.
 - **The Missions window opens twice as tall,** kept on screen; a window you resized keeps its size.
 - **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
   (TIMELINE-OPEN-SCROLLS-TO-NOW)
+- **Mission Log and Profile show one row per engine burn,** with its length; close burns fold
+  under one row you can open. Hovering a row shows its game date and time. (LOG-ENGINE-BURN-ROWS)
 
 ### Fixed
 

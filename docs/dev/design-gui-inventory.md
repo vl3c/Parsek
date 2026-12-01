@@ -1174,7 +1174,8 @@ column is this mission's own ship and its label the other side, also when KSP ke
 pair under the other mission's identity (`Undocked (Depot (mission 'Kerbal X #3'))` on
 `Deliverer Mun 1`). Between them, one row per player part action
 (`MissionStructureList.PartActions.cs`): `Deployed` / `Retracted` / `Broken`, `Gear deployed`,
-`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine on` / `off`, `Started` /
+`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine running <time>` (one row per burn, close
+burns of one engine grouped under a caret, `design-mission-profile.md` 2.6), `Started` /
 `Stopped` (converters, drills), `Jetpack out`, `Wheel broken` / `repaired`, each `(<part title>
 xK)` for the parts that changed in the same moment; `Experiment: <title> (<situation>)` for each
 experiment run (recorded from 1.0.4 on, part event `ScienceExperimentRun`); and `Science
@@ -1441,6 +1442,12 @@ test runner's `Parsek Test Isolation` dialog (`ParsekTestRestoreDegraded`, one `
 `InGameTests/InGameTestRunner.cs`). `Confirm: Re-Fly` pins an explicit 420 px width
 (`RewindInvoker.AdvisoryDialogWidth`); the no-width constructor inherits KSP's 300 px default;
 the three cursor-anchored ghost menus size themselves.
+
+Draw order (2026-12-01, todo PARSEK-DIALOG-BEHIND-WINDOWS): IMGUI always paints over uGUI, so
+a Parsek window overlapping one of these dialogs used to hide it. While a Parsek-named dialog
+stands, the Parsek windows and the Watching box are not drawn (`Controllers/ParsekDialogGate.cs`,
+read by `ParsekFlight.OnGUI` and `ParsekKSC.OnGUI`); they stay open and return when it closes.
+The three cursor ghost menus are exempt and leave the windows drawn.
 
 | dialog title | popup name | spawn site | trigger | buttons |
 |---|---|---|---|---|

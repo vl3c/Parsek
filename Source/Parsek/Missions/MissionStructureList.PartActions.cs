@@ -155,6 +155,9 @@ namespace Parsek
                 }
 
             var shown = new List<ActionEvent>();
+            // The recorder's close-out of an engine still burning when its stage left or its
+            // recording ended: never a row, but where that engine's burn ended.
+            var engineCloseOuts = new List<ActionEvent>();
             var seen = new Dictionary<long, List<KeyValuePair<string, double>>>();
             var orderedRecs = new List<Recording>(ctx.Tree.Recordings.Values);
             orderedRecs.Sort((a, b) => string.CompareOrdinal(a?.RecordingId, b?.RecordingId));
@@ -176,6 +179,8 @@ namespace Parsek
                     if (IsCloseOut(ctx, rec, pe, splits))
                     {
                         ctx.SkippedCloseOutActions++;
+                        if (pe.eventType == PartEventType.EngineShutdown)
+                            engineCloseOuts.Add(new ActionEvent { Rec = rec, Event = pe, Head = head });
                         continue;
                     }
                     if (IsDockCoupling(mergeBps, rec, pe))
@@ -222,6 +227,9 @@ namespace Parsek
 
             shown = MergeEngineGaps(ctx, shown);
             ctx.ActionEvents = shown.Count;
+            // Each engine's on / off pairs become "Engine running" rows; what stays unpaired
+            // (an engine still burning when its recording ended) keeps its own row below.
+            shown = AddEngineRunSteps(steps, ctx, shown, engineCloseOuts);
 
             // One row per recording, head and physics moment: an action group that deploys
             // four panels at once is one "Deployed (Solar Panel x4)" row.

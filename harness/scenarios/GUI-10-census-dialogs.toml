@@ -27,10 +27,12 @@ tier = "operator"
 # THE DUMP IS NOT THE EVIDENCE HERE, THE PNG IS, and that is a structural fact rather than
 # a shortcoming of this lane: every Parsek modal is a stock `PopupDialog`, which is uGUI,
 # and `GuiTreeRecorder` patches `GUI.DoWindow` - the IMGUI funnel. A dialog therefore
-# CANNOT appear in a `.gui.json` at all. Each `DumpGuiTree` beside a capture describes the
-# IMGUI windows BEHIND the modal, which is worth having (it pins what the frame contained)
-# but says nothing about the dialog. The machine-readable half of the dialog is the
-# `op=dialog` step and the raise's own response: name, title and the ordered button labels.
+# CANNOT appear in a `.gui.json` at all. And since 2026-12-01 (ParsekDialogGate) the
+# Parsek windows step aside while a Parsek dialog stands, because IMGUI always painted over
+# the uGUI dialog: a frame with a modal up draws no Parsek IMGUI at all, so a dump there
+# would give up (`armed-no-repaint`). The lane dumps only the baseline and teardown frames.
+# The machine-readable half of the dialog is the `op=dialog` step and the raise's own
+# response: name, title and the ordered button labels.
 #
 # NOTHING IS PRESSED THAT WOULD CHANGE THE SAVE. Two of the four carry a confirm button
 # that mutates - `Seal Permanently` is a permanent merge plus an RP reap, `Fast-Forward`
@@ -59,7 +61,7 @@ tier = "operator"
 # recordings once staged (a MEASURED number - run `2026-09-15_1524` - not a count of the
 # committed directory, because staging is not a copy), which is what the two
 # recording-shaped raises need, and the same host GUI-4
-# photographs so the windows behind the modals are already a known picture. `scene =
+# photographs, so the baseline and teardown frames are already a known picture. `scene =
 # "spacecenter"` is REQUIRED - this fixture's activeVessel is focusable, so the default
 # LoadGame route would boot into FLIGHT.
 #
@@ -99,10 +101,11 @@ steps = [
   # A recorder would write a tree into the produced save between the captures.
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
 
-  # The main window is opened and placed so the frames behind the modals are the census's
-  # own known picture rather than bare scenery. It is NOT required by the ops - a
-  # PopupDialog is uGUI and stands whether or not any Parsek surface is drawn - which is
-  # why neither op is in SettleChecksHostShowUi.
+  # The main window is opened and placed so the baseline and teardown frames are the
+  # census's own known picture rather than bare scenery; it steps aside while each modal
+  # stands (ParsekDialogGate). It is NOT required by the ops - a PopupDialog is uGUI and
+  # stands whether or not any Parsek surface is drawn - which is why neither op is in
+  # SettleChecksHostShowUi.
   { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "rect", window = "main", x = "8", y = "8", w = "250", h = "700" }, expect = "OK" },
@@ -115,11 +118,10 @@ steps = [
 
   # --- 1. Action Blocked. The one dialog in the set with no state behind it at all, and
   # one of the two with no mutating button - so this is where the press half of op=dismiss
-  # is flown. Raise -> report -> photograph -> dump -> press OK.
+  # is flown. Raise -> report -> photograph -> press OK.
   { cmd = "UiAction", args = { op = "raise", popup = "actionblocked" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "dialog" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "dlg-actionblocked" }, expect = "OK" },
-  { cmd = "DumpGuiTree", args = { label = "dlg-actionblocked" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
   # And the modal really went down, which is what makes the next raise's
   # `dialog-already-open` guard a statement about a clean screen.
@@ -130,7 +132,6 @@ steps = [
   { cmd = "UiAction", args = { op = "raise", popup = "savefailed" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "dialog" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "dlg-savefailed" }, expect = "OK" },
-  { cmd = "DumpGuiTree", args = { label = "dlg-savefailed" }, expect = "OK" },
   # THE ONE-AT-A-TIME GUARD, flown while a modal is up rather than asserted in a unit
   # test: a second raise must be REJECTED, or the following op=dialog would report an
   # arbitrary one of two live popups.
@@ -145,7 +146,6 @@ steps = [
   { cmd = "UiAction", args = { op = "raise", popup = "fastforward" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "dialog" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "dlg-fastforward" }, expect = "OK" },
-  { cmd = "DumpGuiTree", args = { label = "dlg-fastforward" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "dismiss", popup = "fastforward" }, expect = "OK" },
 
   # --- 4. Confirm: Rewind is REJECTED on this host, and the refusal is the reading. The
@@ -162,7 +162,6 @@ steps = [
   { cmd = "UiAction", args = { op = "raise", popup = "seal" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "dialog" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "dlg-seal" }, expect = "OK" },
-  { cmd = "DumpGuiTree", args = { label = "dlg-seal" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "dismiss", popup = "seal" }, expect = "OK" },
 
   # The screen is clean again, which is also the assertion that nothing this lane raised
@@ -233,13 +232,9 @@ required = [
   "\\[Parsek\\]\\[WARN\\]\\[TestCommands\\] uiaction rejected reason=dialog-target-unavailable popup=rewind detail=no-rewind-owner-among=[0-9]+",
 
   # --- every dump, each pinning the arm-time funnel reading for its own frame. The dumps
-  # describe the IMGUI windows BEHIND each modal - a PopupDialog is uGUI and cannot appear
+  # describe the IMGUI windows of the two modal-free frames - a PopupDialog is uGUI and cannot appear
   # in a .gui.json at all - which is why the PNG is this lane's evidence of the dialog.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=dlg-baseline-no-modal .*patched=17/17",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=dlg-actionblocked .*patched=17/17",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=dlg-savefailed .*patched=17/17",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=dlg-fastforward .*patched=17/17",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=dlg-seal .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=dlg-teardown-no-modal .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=dlg-seal",
 ]
