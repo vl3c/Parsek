@@ -31,8 +31,10 @@ id = "FW-28-far-watch-orbit-contract-fence"
 # milestone is paid on this host, so the Satellite contract's own requirement holds.
 #
 # WHAT IT PROVES:
-#   1. The contract exists, is Active and the drone is on its orbit by stock's own test
-#      (`farwatch orbitcontract created ... state=Active accepted=True atOrbit=True`).
+#   1. The contract exists, is Active, its goal has the orbit renderer its OnUpdate reads
+#      (stock builds it only for a goal loaded into an Active contract in flight, so the seam
+#      builds it with the goal's own `SetupRenderer`), and the drone is on that orbit by the
+#      exact test the goal runs (`... state=Active accepted=True renderer=True atOrbit=True`).
 #   2. The fence skipped the goal's update while the drone was active
 #      (`fenced SpecificOrbitParameter.OnUpdate ... droneActive=True`).
 #   3. Inside the drone window (the switch to the drone to the hand-back's start) no contract
@@ -103,7 +105,7 @@ required = [
   "startloopplayback initiated:",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
   "farwatch start complete ",
-  "farwatch orbitcontract created contract=[0-9a-f-]+ type=SatelliteContract body=Kerbin sma=[0-9]+ ecc=[0-9.]+ inc=[0-9.]+ state=Active accepted=True atOrbit=True ",
+  "farwatch orbitcontract created contract=[0-9a-f-]+ type=SatelliteContract body=Kerbin sma=[0-9]+ ecc=[0-9.]+ inc=[0-9.]+ state=Active accepted=True renderer=True atOrbit=True ",
   "AddEvent: ContractAccepted key='[0-9a-f-]+'",
   "\\[FarWatchFence\\] fenced SpecificOrbitParameter.OnUpdate vessel=0 droneActive=True",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle ",

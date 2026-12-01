@@ -69,13 +69,31 @@ namespace Parsek.TestCommands
                 RejectFarWatch(TestCommandFarWatch.NoOrbitContractReason, "accept threw " + ex.GetType().Name + ": " + ex.Message);
                 return;
             }
+            // Stock builds the goal's orbit renderer only when the parameter loads into an Active
+            // contract in flight; this one loaded Offered, so it is built here. Without it the
+            // goal's OnUpdate reads "not at orbit" whatever the vessel does, and the lane would
+            // prove nothing.
+            bool renderer = false;
             bool atOrbit = false;
-            try { atOrbit = FinePrint.Utilities.VesselUtilities.VesselAtOrbit(o, TestCommandFarWatch.OrbitContractDeviation, drone); }
-            catch (Exception ex) { ParsekLog.Warn(Tag, "farwatch orbitcontract VesselAtOrbit threw " + ex.GetType().Name); }
+            try
+            {
+                var goal = c.GetParameter<FinePrint.Contracts.Parameters.SpecificOrbitParameter>();
+                if (goal != null)
+                {
+                    goal.SetupRenderer();
+                    renderer = goal.orbitRenderer != null && goal.orbitRenderer.driver != null
+                        && goal.orbitRenderer.driver.orbit != null;
+                    // The positive control: the exact test the goal's OnUpdate runs, on the drone.
+                    if (renderer)
+                        atOrbit = FinePrint.Utilities.VesselUtilities.VesselAtOrbit(
+                            goal.orbitRenderer.driver.orbit, goal.deviationWindow, drone);
+                }
+            }
+            catch (Exception ex) { ParsekLog.Warn(Tag, "farwatch orbitcontract goal check threw " + ex.GetType().Name + ": " + ex.Message); }
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "farwatch orbitcontract created contract={0} type=SatelliteContract body={1} sma={2:F0} ecc={3:F4} inc={4:F3} state={5} accepted={6} atOrbit={7} droneSit={8}",
+                "farwatch orbitcontract created contract={0} type=SatelliteContract body={1} sma={2:F0} ecc={3:F4} inc={4:F3} state={5} accepted={6} renderer={7} atOrbit={8} droneSit={9}",
                 c.ContractGuid, o.referenceBody.bodyName, o.semiMajorAxis, o.eccentricity, o.inclination,
-                c.ContractState, accepted, atOrbit, drone.situation));
+                c.ContractState, accepted, renderer, atOrbit, drone.situation));
             if (!accepted)
             {
                 RejectFarWatch(TestCommandFarWatch.NoOrbitContractReason, "state=" + c.ContractState);
