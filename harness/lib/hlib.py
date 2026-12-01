@@ -5326,6 +5326,190 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
                       % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
     return errors
 
+
+# ---------------------------------------------------------------------------
+# Two-boot lanes (the relaunch, design-autotest-harness-core.md "Two-boot lanes"; first
+# user: lane MRW-4, design-mission-rewatch.md 6.4). A seam step may carry the step-level
+# key `relaunchAfter`, which ends the current KSP boot once the step answered its expect:
+#   "exit" - the step itself makes the game quit (FlushAndQuit, Rewatch op=abandon); run.py
+#            waits for the process to exit (bounded, RELAUNCH_EXIT_WAIT_SECONDS, then KILLED
+#            scope relaunch-exit: a quit that never came).
+#   "kill" - any other seam step; run.py kills the process tree once it answered (a crash,
+#            nothing in the game runs after the answer).
+# Then run.py moves the boot's KSP.log / Player.log aside, launches KSP again on the SAME
+# install with NO re-staging (the save, the channel files and GameData/Parsek/PluginData/
+# stay as the boot left them) and drives the next step, which must be the next boot's
+# LoadGame of the staged save. Once KSP is down for good the set-aside logs are stitched
+# back in front of the last boot's (one marker line per later boot), so every reader after
+# the drive reads one KSP.log covering every boot of the attempt.
+# ---------------------------------------------------------------------------
+
+RELAUNCH_AFTER_KEY = "relaunchAfter"
+RELAUNCH_EXIT = "exit"
+RELAUNCH_KILL = "kill"
+RELAUNCH_VALUES: Tuple[str, ...] = (RELAUNCH_EXIT, RELAUNCH_KILL)
+# How long a boot may take to exit after its quitting step answered. KSP's own
+# Application.Quit teardown is seconds; past this the attempt is KILLED (scope
+# relaunch-exit): the seam answered OK for a quit that never came.
+RELAUNCH_EXIT_WAIT_SECONDS = 120.0
+RELAUNCH_KILL_SCOPE = "relaunch-exit"
+# The two per-boot logs KSP / Unity rewrite at every boot (Player.log is the instance's
+# own, slotrun.ksp_launch_args' -logFile).
+RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
+# One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
+# so the C# log validator never parses it as a Parsek line; a logContract may pin it to
+# order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
+RELAUNCH_STITCH_PREFIX = "[harness] ---- relaunch: boot "
+RELAUNCH_STITCH_MARKER = RELAUNCH_STITCH_PREFIX + "%d of this attempt starts here ----"
+
+
+def step_quits_the_game(step: Dict) -> bool:
+    """True when a seam step's OK means the game then quits on its own: FlushAndQuit, and
+    Rewatch op=abandon (test-only: OK, then Application.Quit without leaving the rewatch)."""
+    if not isinstance(step, dict):
+        return False
+    cmd = step.get("cmd")
+    if cmd == "FlushAndQuit":
+        return True
+    if cmd == REWATCH_VERB:
+        return str((step.get("args", {}) or {}).get(REWATCH_OP_KEY)) == REWATCH_ABANDON_OP
+    return False
+
+
+def step_relaunch_mode(step: Dict) -> Optional[str]:
+    """The step's relaunch mode ("exit" / "kill"), or None for a step that ends no boot.
+    Read only after validate_relaunch_steps accepted the spec."""
+    if not isinstance(step, dict):
+        return None
+    value = step.get(RELAUNCH_AFTER_KEY)
+    return value if value in RELAUNCH_VALUES else None
+
+
+def spec_boot_count(spec: Dict) -> int:
+    """How many KSP boots the spec's drive runs: one plus one per relaunch step."""
+    steps = ((spec or {}).get("driver", {}) or {}).get("steps", []) or []
+    return 1 + sum(1 for s in steps if step_relaunch_mode(s) is not None)
+
+
+def split_steps_into_boots(steps: Sequence[Dict]) -> List[List[int]]:
+    """The step indices of each boot, in boot order: a relaunch step is the LAST step of
+    its boot. A spec with no relaunch is one boot holding every index."""
+    boots: List[List[int]] = [[]]
+    for i, step in enumerate(steps or []):
+        boots[-1].append(i)
+        if step_relaunch_mode(step) is not None and i + 1 < len(steps):
+            boots.append([])
+    return boots
+
+
+def spec_expects_live_recording_in_last_boot(spec: Dict) -> bool:
+    """``spec_expects_live_recording`` over the LAST boot's steps only, the session the C#
+    log validator reads (ParsekKspLogParser.SelectLatestSession picks the last
+    `SessionStart`, and every boot prints one). Identical to ``spec_expects_live_recording``
+    for a one-boot spec. A two-boot lane whose recording happens in boot 1 (MRW-4) has
+    nothing to record in boot 2, so REC-001 / REC-003 are suppressed there; boot 1's lines
+    are read by the logContract (required / forbidden run over the stitched log)."""
+    driver = (spec or {}).get("driver", {}) or {}
+    steps = driver.get("steps", []) or []
+    boots = split_steps_into_boots(steps)
+    if len(boots) <= 1:
+        return spec_expects_live_recording(spec)
+    last = [steps[i] for i in boots[-1]]
+    sub = dict(spec)
+    sub["driver"] = dict(driver)
+    sub["driver"]["steps"] = last
+    return spec_expects_live_recording(sub)
+
+
+def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
+                            run_save_name: Optional[str] = None) -> List[str]:
+    """The `relaunchAfter` rules: one of "exit" / "kill"; never on a mission-phase step;
+    expect OK (a refused step ends no boot); "exit" only on a step that quits the game
+    (FlushAndQuit, Rewatch op=abandon), "kill" never on one (the game is already going);
+    never the last step; the next step is the next boot's LoadGame of the staged save (KSP
+    boots to the main menu, where LoadGame is the boot handshake); and no autorun driver
+    (its env hook would fire a batch at every boot)."""
+    errors: List[str] = []
+    steps = [s for s in (steps or []) if isinstance(s, dict)]
+    any_relaunch = False
+    for i, step in enumerate(steps):
+        if RELAUNCH_AFTER_KEY not in step:
+            continue
+        where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
+        value = step.get(RELAUNCH_AFTER_KEY)
+        if isinstance(value, bool) or value not in RELAUNCH_VALUES:
+            errors.append("%s: %r must be one of %s (or absent)"
+                          % (where, value, ", ".join('"%s"' % v for v in RELAUNCH_VALUES)))
+            continue
+        any_relaunch = True
+        if step.get("phase") == "mission":
+            errors.append("%s: a mission-phase step writes nothing to the seam and cannot "
+                          "end a boot" % where)
+            continue
+        quits = step_quits_the_game(step)
+        if value == RELAUNCH_EXIT and not quits:
+            errors.append("%s: \"exit\" only follows a step that quits the game (FlushAndQuit, "
+                          "Rewatch op=%s); %r would leave KSP running and the relaunch would "
+                          "wait out its exit window (use \"kill\" for a crash)"
+                          % (where, REWATCH_ABANDON_OP, step.get("cmd")))
+        if value == RELAUNCH_KILL and quits:
+            errors.append("%s: \"kill\" on a step that quits the game races the game's own "
+                          "exit; use \"exit\"" % where)
+        if step.get("expect", "OK") != "OK":
+            errors.append("%s: the step must expect OK (a refused step ends no boot, so there "
+                          "is nothing to relaunch after)" % where)
+        if i + 1 >= len(steps):
+            errors.append("%s: the last step cannot relaunch (no step drives the next boot)"
+                          % where)
+            continue
+        nxt = steps[i + 1]
+        if nxt.get("cmd") != "LoadGame":
+            errors.append("driver.steps[%d]: the step after a relaunch must be the next "
+                          "boot's LoadGame, got %r" % (i + 1, nxt.get("cmd") or nxt.get("phase")))
+        else:
+            save_arg = (nxt.get("args", {}) or {}).get("save")
+            if save_arg not in (RUN_SAVE_TOKEN, run_save_name):
+                errors.append("driver.steps[%d] LoadGame save=%r: the next boot loads the "
+                              "staged save ('%s'; nothing is re-staged between boots)"
+                              % (i + 1, save_arg, RUN_SAVE_TOKEN))
+    if any_relaunch and (driver or {}).get("autorun"):
+        errors.append("driver.autorun: a two-boot lane (%s) cannot use autorun: its env hook "
+                      "would fire the batch again at every boot" % RELAUNCH_AFTER_KEY)
+    return errors
+
+
+def relaunch_set_aside_name(log_name: str, boot_number: int) -> str:
+    """The instance-root file a finished boot's log is moved to before the next launch:
+    ``KSP.log`` of boot 1 -> ``KSP.boot1.log``."""
+    stem, dot, ext = log_name.rpartition(".")
+    if not dot:
+        return "%s.boot%d" % (log_name, boot_number)
+    return "%s.boot%d.%s" % (stem, boot_number, ext)
+
+
+def is_relaunch_set_aside_name(name: str) -> bool:
+    """True for a set-aside boot log (``KSP.boot<N>.log`` / ``Player.boot<N>.log``), which
+    staging removes so a lane killed between its boots leaves nothing for the next lane."""
+    for log_name in RELAUNCH_BOOT_LOGS:
+        stem, _, ext = log_name.rpartition(".")
+        if re.match(r"^%s\.boot[0-9]+\.%s$" % (re.escape(stem), re.escape(ext)), name or ""):
+            return True
+    return False
+
+
+def stitch_boot_logs(boot_texts: Sequence[str]) -> str:
+    """One log text from the boots' texts in boot order, a marker line in front of every
+    boot after the first. A boot text that does not end in a newline gets one."""
+    out: List[str] = []
+    for n, text in enumerate(boot_texts, start=1):
+        if n > 1:
+            out.append(RELAUNCH_STITCH_MARKER % n + "\n")
+        out.append(text)
+        if text and not text.endswith("\n"):
+            out.append("\n")
+    return "".join(out)
+
+
 def validate_eva_seat_step(index: int, cmd: str, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``EvaSeatBoard`` / ``EvaSeatLeave`` step: neither verb
     reads an arg, so any key would be sent and silently ignored."""
@@ -9740,6 +9924,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # rejection, never an item that evaluates as a silent no-op after the flight.
     if FORWARDED_SEEDS_KEY in log_contracts:
         errors.extend(validate_forwarded_seeds_spec(log_contracts.get(FORWARDED_SEEDS_KEY)))
+
+    # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
+    errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
 
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)

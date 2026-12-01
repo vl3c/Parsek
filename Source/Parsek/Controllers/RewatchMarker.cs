@@ -333,8 +333,44 @@ namespace Parsek
         KeepUnreadable,
     }
 
+    /// <summary>One frame of the recovery's screen message at the main menu (6.4).</summary>
+    internal enum RecoveryMessageStep
+    {
+        /// <summary>No message is pending.</summary>
+        Nothing,
+        /// <summary>Stock took the post: log it and stop.</summary>
+        Posted,
+        /// <summary>Stock refused the post (the scene load is still in progress): try next frame.</summary>
+        KeepWaiting,
+        /// <summary>Refused for the whole bound: log the give-up and stop.</summary>
+        GiveUp,
+    }
+
     internal static class RewatchRecovery
     {
+        /// <summary>
+        /// How many main-menu frames the recovery's screen message is retried. The recovery
+        /// runs in the addon's Awake, which KSP's AddonLoader calls synchronously from
+        /// SceneManager.sceneLoaded; stock's ScreenMessages refuses every post while its
+        /// sceneLoadInProgress flag is set (from the scene request until
+        /// GameEvents.onLevelWasLoaded, which HighLogic fires one frame later), so the post
+        /// has to wait for a later frame. 600 frames is about 10 s at 60 fps.
+        /// </summary>
+        internal const int RecoveryMessageMaxFrames = 600;
+
+        /// <summary>
+        /// Pure (6.4): after the <paramref name="framesTried"/>-th attempt to post the
+        /// recovery's message, whether it was posted, is retried next frame, or is given up.
+        /// </summary>
+        internal static RecoveryMessageStep DecideRecoveryMessage(bool pending, bool posted, int framesTried)
+        {
+            if (!pending)
+                return RecoveryMessageStep.Nothing;
+            if (posted)
+                return RecoveryMessageStep.Posted;
+            return framesTried >= RecoveryMessageMaxFrames ? RecoveryMessageStep.GiveUp : RecoveryMessageStep.KeepWaiting;
+        }
+
         /// <summary>Pure (6.4): the action for one marker directory.</summary>
         internal static RewatchRecoveryAction Decide(bool markerPresent, RewatchMarkerPhase phase,
             string markerProcessSessionId, string thisProcessSessionId, bool sessionActiveInProcess,

@@ -626,12 +626,56 @@ namespace Parsek.Tests
             };
             Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, null));
             File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 5 }");
+            var restoredFolders = new List<string>();
             int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false,
-                f => Path.Combine(tempDir, "saves", f));
+                f => Path.Combine(tempDir, "saves", f), restoredFolders);
             Assert.Equal(1, restored);
+            Assert.Equal(new[] { "c4" }, restoredFolders.ToArray());
             Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovered unfinished rewatch folder=c4 restored=1 deleted=0"));
-            Assert.Contains(screenMessages, m => m.Contains("Your save was put back"));
+            // The pass itself posts nothing: in Awake stock refuses every post (its scene load
+            // is still in progress), so the addon posts from a later main-menu frame.
+            Assert.DoesNotContain(screenMessages, m => m.Contains("Your save was put back"));
+            Assert.Equal(RecoveryMessageStep.Posted, RewatchRecoveryAddon.TickRecoveryMessage("c4", 2));
+            Assert.Contains(screenMessages, m => m == RewatchRecoveryAddon.RecoveryMessage);
+            // The message is logged with its posted flag (lane MRW-4 pins it).
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovery message shown folder=c4 posted=True frames=2"));
+        }
+
+        // catches: the recovery's screen message posted from the addon's Awake, where stock's
+        // ScreenMessages refuses it (sceneLoadInProgress until onLevelWasLoaded, a frame later),
+        // so the player never saw it (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN, lane MRW-4).
+        [Fact]
+        public void Recovery_MessageWaitsForAFrameStockTakesAndGivesUpAtTheBound()
+        {
+            Assert.Equal(RecoveryMessageStep.Nothing, RewatchRecovery.DecideRecoveryMessage(false, false, 1));
+            Assert.Equal(RecoveryMessageStep.Posted, RewatchRecovery.DecideRecoveryMessage(true, true, 1));
+            Assert.Equal(RecoveryMessageStep.KeepWaiting, RewatchRecovery.DecideRecoveryMessage(true, false, 1));
+            Assert.Equal(RecoveryMessageStep.KeepWaiting,
+                RewatchRecovery.DecideRecoveryMessage(true, false, RewatchRecovery.RecoveryMessageMaxFrames - 1));
+            Assert.Equal(RecoveryMessageStep.GiveUp,
+                RewatchRecovery.DecideRecoveryMessage(true, false, RewatchRecovery.RecoveryMessageMaxFrames));
+            Assert.Equal(RecoveryMessageStep.Posted,
+                RewatchRecovery.DecideRecoveryMessage(true, true, RewatchRecovery.RecoveryMessageMaxFrames));
+            // No folder: nothing is posted and nothing is logged.
+            Assert.Equal(RecoveryMessageStep.Nothing, RewatchRecoveryAddon.TickRecoveryMessage(null, 1));
+            Assert.Empty(screenMessages);
+            Assert.DoesNotContain(logLines, l => l.Contains("Recovery message shown"));
+        }
+
+        // catches: the post moving back into Awake (the restore must stay there, the message
+        // must not).
+        [Fact]
+        public void Wiring_TheRecoveryMessageIsPostedFromUpdateNotAwake()
+        {
+            string addon = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "RewatchRecoveryAddon.cs"));
+            string awake = FarWatchSource.Body(addon, "public void Awake()");
+            string update = FarWatchSource.Body(addon, "public void Update()");
+            Assert.Contains("RunRecovery(", awake);
+            Assert.DoesNotContain("ScreenMessage", awake);
+            Assert.Contains("TickRecoveryMessage(", update);
+            string run = FarWatchSource.Body(addon, "internal static int RunRecovery(");
+            Assert.DoesNotContain("ScreenMessage", run);
         }
 
         [Fact]

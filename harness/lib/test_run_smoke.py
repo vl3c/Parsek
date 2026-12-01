@@ -8990,3 +8990,202 @@ class PartParityHarvestSmokeTests(unittest.TestCase):
         with mock.patch("sys.stdout", buf):
             run.print_dry_run_plan([spec], lambda _p: "C:/instance", self.logger)
         self.assertIn("parts armed -> PARSEK-FAIL(part-parity)", buf.getvalue())
+
+
+class _BootSwitchRuntime(FakeRuntime):
+    """A fake runtime whose LATER boots run another fake mode (``later_mode``): a second
+    boot that crashes, or any per-boot difference a leg needs."""
+
+    def __init__(self, mode, later_mode=None, **kwargs):
+        super().__init__(mode, **kwargs)
+        self.later_mode = later_mode
+        self.boot_modes = []
+
+    def launch(self, exe, args, env, cwd):
+        if self.launch_count >= 1 and self.later_mode is not None:
+            self.mode = self.later_mode
+        self.boot_modes.append(self.mode)
+        return super().launch(exe, args, env, cwd)
+
+
+class TwoBootSmokeTests(unittest.TestCase):
+    """Two-boot lanes (`relaunchAfter`, design-autotest-harness-core.md "Two-boot lanes",
+    lane MRW-4) and the staging clear of the rewatch return points, over the REAL run
+    loop: the fake game answers the Rewatch verb, quits on `op=abandon` with its return
+    point marker left, and at its next boot recovers any marker another process left,
+    which makes the relaunch and the staging clear observable without a game."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="parsek-harness-twoboot-")
+        self.instance = os.path.join(self.tmp, "instance")
+        os.makedirs(self.instance, exist_ok=True)
+        _write_manifest(self.instance, "stock-minimal")
+        self.template = os.path.join(self.tmp, "fresh-career")
+        os.makedirs(self.template, exist_ok=True)
+        with open(os.path.join(self.template, "persistent.sfs"), "w") as fh:
+            fh.write("GAME { }\n")
+        self._orig_results = run.RESULTS_DIR
+        run.RESULTS_DIR = os.path.join(self.tmp, "results")
+        self.logger = run.HarnessLogger(os.path.join(run.RESULTS_DIR, "twoboot_harness.log"))
+        self.rewatch_root = os.path.join(self.instance, *hlib.REWATCH_RETURN_POINT_SEGMENTS)
+
+    def tearDown(self):
+        run.RESULTS_DIR = self._orig_results
+        self.logger.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    LOAD = {"cmd": "LoadGame", "args": {"save": "${runSave}", "name": "persistent",
+                                        "scene": "spacecenter"}, "expect": "OK", "budget": 30}
+    START = {"cmd": "Rewatch", "args": {"op": "start", "tree": "latest"}, "expect": "OK"}
+
+    def _spec(self, steps, required=(), forbidden=()):
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-twoboot"
+        spec["driver"]["steps"] = steps
+        spec["expectations"]["logContracts"]["required"] = list(required)
+        spec["expectations"]["logContracts"]["forbidden"] = (
+            ["\\[Parsek\\]\\[ERROR\\]"] + list(forbidden))
+        # Validated as a committed spec would be (the smoke template is an absolute temp
+        # path, which only a committed spec may not use).
+        vspec = copy.deepcopy(spec)
+        vspec["fixture"]["saveTemplate"] = "fixtures/saves/fresh-career"
+        res = hlib.validate_spec(vspec, run.load_registry())
+        self.assertTrue(res.ok, res.errors)
+        return spec
+
+    def _two_boot_spec(self, mode="exit"):
+        last = ({"cmd": "Rewatch", "args": {"op": "abandon"}, "expect": "OK"}
+                if mode == "exit" else
+                {"cmd": "Rewatch", "args": {"op": "status"}, "expect": "OK"})
+        last = dict(last, relaunchAfter=mode)
+        return self._spec(
+            [self.LOAD, self.START, last, self.LOAD, {"cmd": "FlushAndQuit", "expect": "OK"}],
+            required=[
+                "\\[Rewatch\\] Adopted drone=4242 member=rec_fake0",
+                "\\[Rewatch\\] Recovered unfinished rewatch folder=fresh-career restored=1 "
+                "deleted=0 unchanged=3 verified=True",
+                "\\[Rewatch\\] Recovery message shown folder=fresh-career posted=True",
+                "(?s)Adopted drone=.*?\\[harness\\] ---- relaunch: boot 2 .*?"
+                "Recovered unfinished rewatch",
+            ],
+            forbidden=["\\[Rewatch\\] Leave reason="])
+
+    def _run(self, spec, rt):
+        return run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                               prior_boot_crashed=False, logger=self.logger)
+
+    def _harness_log(self):
+        with open(self.logger.log_path, "r", encoding="utf-8") as fh:
+            return fh.read()
+
+    def _assert_two_boot_pass(self, result, rt, mode):
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"],
+                         "expected PASS, got %s (%s)" % (result["verdict"],
+                                                         result.get("subkind")))
+        self.assertEqual(2, rt.launch_count)
+        self.assertTrue(all(s["met"] for s in result["driver"]["steps"]))
+        self.assertEqual(5, len(result["driver"]["steps"]))
+        self.assertEqual(2, result["kspExit"]["boots"])
+        row = result["kspExit"]["relaunches"][0]
+        self.assertEqual(hlib.step_id_for_index(2), row["afterStep"])
+        self.assertEqual(mode, row["mode"])
+        self.assertEqual(2, row["boot"])
+        self.assertIn("KSP.boot1.log", row["setAside"])
+        # The stitch put boot 1 back in front of boot 2 and removed the set-aside file.
+        self.assertFalse(os.path.exists(os.path.join(self.instance, "KSP.boot1.log")))
+        with open(os.path.join(self.instance, "KSP.log"), "r", encoding="utf-8") as fh:
+            log = fh.read()
+        marker = hlib.RELAUNCH_STITCH_MARKER % 2
+        self.assertLess(log.index("Adopted drone="), log.index(marker))
+        self.assertLess(log.index(marker), log.index("Recovered unfinished rewatch"))
+        self.assertEqual(2, log.count("SessionStart runUtc="))
+        # Boot 2 replayed the journal: no id was answered twice.
+        with open(os.path.join(self.instance, "parsek-test-responses.txt"), "r",
+                  encoding="utf-8") as fh:
+            ids = [l.split()[0] for l in fh if l.strip()]
+        self.assertEqual(len(ids), len(set(ids)), ids)
+        # No re-staging between the boots: one stage line in the attempt.
+        self.assertEqual(1, self._harness_log().count("[Stage] stage save="))
+        # Boot 2's recovery consumed the marker boot 1 left.
+        self.assertFalse(os.path.isdir(os.path.join(self.rewatch_root, "fresh-career")))
+
+    def test_an_exit_relaunch_waits_for_the_quit_and_reads_one_log(self):
+        rt = FakeRuntime("pass")
+        result = self._run(self._two_boot_spec("exit"), rt)
+        self._assert_two_boot_pass(result, rt, "exit")
+        self.assertEqual(0, result["kspExit"]["relaunches"][0]["exitCode"])
+
+    def test_a_kill_relaunch_crashes_the_first_boot_and_recovers_in_the_second(self):
+        rt = FakeRuntime("pass")
+        result = self._run(self._two_boot_spec("kill"), rt)
+        self._assert_two_boot_pass(result, rt, "kill")
+        self.assertIn("killing KSP (pid=", self._harness_log())
+
+    def test_without_the_relaunch_the_lane_reads_as_a_crash(self):
+        # Negative control: the same steps with no relaunchAfter. Boot 1 quits after the
+        # abandon and the next LoadGame finds no game: the batch crash it really is.
+        spec = self._two_boot_spec("exit")
+        del spec["driver"]["steps"][2]["relaunchAfter"]
+        rt = FakeRuntime("pass")
+        result = self._run(spec, rt)
+        self.assertNotEqual(hlib.VERDICT_PASS, result["verdict"])
+        self.assertEqual(1, rt.launch_count)
+        self.assertNotIn("boots", result["kspExit"])
+
+    def test_an_abandon_that_never_quits_is_killed_at_the_exit_window(self):
+        rt = FakeRuntime("rewatch-abandon-hang")
+        with mock.patch.object(hlib, "RELAUNCH_EXIT_WAIT_SECONDS", 1.0):
+            result = self._run(self._two_boot_spec("exit"), rt)
+        self.assertEqual(hlib.VERDICT_KILLED, result["verdict"], result.get("subkind"))
+        self.assertEqual(1, rt.launch_count)
+        self.assertIn("scope=%s" % hlib.RELAUNCH_KILL_SCOPE, self._harness_log())
+
+    def test_a_second_boot_that_dies_before_answering_is_a_boot_crash(self):
+        rt = _BootSwitchRuntime("pass", later_mode="bootcrash")
+        result = self._run(self._two_boot_spec("exit"), rt)
+        self.assertEqual(["pass", "bootcrash"], rt.boot_modes)
+        self.assertEqual(hlib.VERDICT_INVALID, result["verdict"])
+        self.assertEqual("boot-crash", result["subkind"])
+        # The crashed attempt still stitched its two boots.
+        with open(os.path.join(self.instance, "KSP.log"), "r", encoding="utf-8") as fh:
+            self.assertIn(hlib.RELAUNCH_STITCH_MARKER % 2, fh.read())
+
+    def test_staging_clears_a_return_point_and_boot_logs_another_lane_left(self):
+        # A lane killed mid-rewatch left its marker (from another process) and a set-aside
+        # boot log. Staging the next lane removes both, so this lane's boot recovers
+        # nothing (the fake recovers any foreign marker at boot: the forbidden line).
+        mdir = os.path.join(self.rewatch_root, "fresh-career")
+        os.makedirs(os.path.join(mdir, "copy"), exist_ok=True)
+        with open(os.path.join(mdir, "rewatch-marker.cfg"), "w") as fh:
+            fh.write("phase = Ready\nsession = another\n")
+        with open(os.path.join(self.instance, "KSP.boot1.log"), "w") as fh:
+            fh.write("another lane's boot\n")
+        spec = self._spec([self.LOAD, {"cmd": "FlushAndQuit", "expect": "OK"}],
+                          forbidden=["Recovered unfinished rewatch"])
+        result = self._run(spec, FakeRuntime("pass"))
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("subkind"))
+        self.assertEqual([], os.listdir(self.rewatch_root))
+        self.assertFalse(os.path.exists(os.path.join(self.instance, "KSP.boot1.log")))
+        self.assertIn("rewatch return points cleared: 1 entry", self._harness_log())
+        self.assertIn("removed 1 set-aside boot log(s)", self._harness_log())
+        self.assertNotIn("boots", result["kspExit"])
+
+    def test_set_aside_and_stitch_on_disk(self):
+        with open(os.path.join(self.instance, "KSP.log"), "w", newline="") as fh:
+            fh.write("boot one\r\n")
+        with open(os.path.join(self.instance, "Player.log"), "w", newline="") as fh:
+            fh.write("unity one\n")
+        moved = run.set_aside_boot_logs(self.instance, 1, self.logger)
+        self.assertEqual(["KSP.boot1.log", "Player.boot1.log"], moved)
+        with open(os.path.join(self.instance, "KSP.log"), "w", newline="") as fh:
+            fh.write("boot two\r\n")
+        # Player.log of boot 2 never written: the stitch still keeps boot 1's.
+        run.stitch_boot_logs(self.instance, 2, self.logger)
+        with open(os.path.join(self.instance, "KSP.log"), "r", newline="") as fh:
+            self.assertEqual("boot one\r\n" + hlib.RELAUNCH_STITCH_MARKER % 2
+                             + "\nboot two\r\n", fh.read())
+        with open(os.path.join(self.instance, "Player.log"), "r", newline="") as fh:
+            self.assertEqual("unity one\n" + hlib.RELAUNCH_STITCH_MARKER % 2 + "\n",
+                             fh.read())
+        self.assertEqual([], [n for n in os.listdir(self.instance)
+                              if hlib.is_relaunch_set_aside_name(n)])

@@ -11351,6 +11351,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
+        "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "MV-1-map-view-switch-keeps-icon.toml": "tier=operator by the calibration discipline, NOT debt: todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH on QL-2b's host `career-gs1-two-stage-pad` (a level-0 Tracking Station career), an EVA and a board with map view on; each switch's new active vessel keeps its map icon (`Map view switch: active vessel map state ... action=Restore ... drawNodes=False->True`). Seam-only, no mouse, no focus; operator until measured.",
         "FW-21-marker-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-11-29, tag `flown`), NOT debt; todo MAP-MARKER-GHOST-MENU (branch far-watch-marker-menu) on FW-9's host `refly-a-recorded` looped: in map view the seam's markermenu op clicks the ascent ghost's marker through its own click handler, the menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHTS 2026-11-29 (`2026-11-29_1602`, `_1604`); owed: the ordinary promotion call",
@@ -14987,6 +14988,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-2-rewatch-ends-by-itself",
         # Mission Rewatch step 2: the mission-only refusals leave the save as it was.
         "MRW-3-rewatch-mission-only",
+        # Mission Rewatch crash recovery: boot 2 puts the save back as it was.
+        "MRW-4-rewatch-crash-recovery",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -30633,3 +30636,118 @@ class IdsFileSelectionTests(unittest.TestCase):
         self.assertTrue(line.startswith(hlib.STOP_HONOURED_MARKER))
         self.assertIn("after 3 scenario(s)", line)
         self.assertIn("dropped=9", line)
+
+
+class RelaunchStepTests(unittest.TestCase):
+    """Two-boot lanes: the `relaunchAfter` step key's validation, the boot split, the
+    last-boot log-validation profile and the stitch helpers (pure halves of run.py's
+    relaunch; the real-loop legs are test_run_smoke.TwoBootSmokeTests)."""
+
+    LOAD = {"cmd": "LoadGame", "args": {"save": "${runSave}", "name": "persistent"},
+            "expect": "OK"}
+    QUIT = {"cmd": "FlushAndQuit", "expect": "OK"}
+
+    def _abandon(self, mode="exit", **extra):
+        step = {"cmd": "Rewatch", "args": {"op": "abandon"}, "expect": "OK",
+                "relaunchAfter": mode}
+        step.update(extra)
+        return step
+
+    def _errors(self, steps, driver=None):
+        return hlib.validate_relaunch_steps(steps, driver or {}, "b1-pad-craft")
+
+    def test_the_two_shapes_validate(self):
+        self.assertEqual([], self._errors([self.LOAD, self._abandon("exit"), self.LOAD,
+                                           self.QUIT]))
+        status = {"cmd": "Rewatch", "args": {"op": "status"}, "expect": "OK",
+                  "relaunchAfter": "kill"}
+        self.assertEqual([], self._errors([self.LOAD, status, self.LOAD, self.QUIT]))
+        quit_then = dict(self.QUIT, relaunchAfter="exit")
+        self.assertEqual([], self._errors([self.LOAD, quit_then, self.LOAD, self.QUIT]))
+
+    def test_a_bool_or_unknown_value_is_refused(self):
+        for bad in (True, "yes", 1):
+            errs = self._errors([self.LOAD, self._abandon(bad), self.LOAD, self.QUIT])
+            self.assertTrue(any("must be one of" in e for e in errs), (bad, errs))
+
+    def test_exit_needs_a_quitting_step_and_kill_refuses_one(self):
+        status = {"cmd": "Rewatch", "args": {"op": "status"}, "expect": "OK",
+                  "relaunchAfter": "exit"}
+        errs = self._errors([self.LOAD, status, self.LOAD, self.QUIT])
+        self.assertTrue(any("only follows a step that quits" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon("kill"), self.LOAD, self.QUIT])
+        self.assertTrue(any("races the game's own exit" in e for e in errs), errs)
+
+    def test_expect_ok_not_last_and_the_next_step_is_the_staged_loadgame(self):
+        errs = self._errors([self.LOAD, self._abandon(expect="ERROR"), self.LOAD, self.QUIT])
+        self.assertTrue(any("must expect OK" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon()])
+        self.assertTrue(any("the last step cannot relaunch" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon(), self.QUIT])
+        self.assertTrue(any("must be the next boot's LoadGame" in e for e in errs), errs)
+        other = {"cmd": "LoadGame", "args": {"save": "elsewhere", "name": "persistent"},
+                 "expect": "OK"}
+        errs = self._errors([self.LOAD, self._abandon(), other, self.QUIT])
+        self.assertTrue(any("loads the staged save" in e for e in errs), errs)
+        literal = {"cmd": "LoadGame", "args": {"save": "b1-pad-craft", "name": "persistent"},
+                   "expect": "OK"}
+        self.assertEqual([], self._errors([self.LOAD, self._abandon(), literal, self.QUIT]))
+
+    def test_mission_steps_and_autorun_are_refused(self):
+        mission = {"phase": "mission", "expect": "MISSION-OK", "relaunchAfter": "kill"}
+        errs = self._errors([self.LOAD, mission, self.LOAD, self.QUIT])
+        self.assertTrue(any("mission-phase step" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon(), self.LOAD, self.QUIT],
+                            driver={"autorun": {"tests": "X"}})
+        self.assertTrue(any("cannot use autorun" in e for e in errs), errs)
+
+    def test_the_committed_two_boot_lane_validates_and_a_bad_value_reds_it(self):
+        spec = load_spec("MRW-4-rewatch-crash-recovery.toml")
+        res = hlib.validate_spec(spec, load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(2, hlib.spec_boot_count(spec))
+        steps = spec["driver"]["steps"]
+        idx = [i for i, s in enumerate(steps) if "relaunchAfter" in s]
+        self.assertEqual(1, len(idx))
+        steps[idx[0]]["relaunchAfter"] = True
+        res = hlib.validate_spec(spec, load_registry())
+        self.assertTrue(any("relaunchAfter" in e for e in res.errors), res.errors)
+
+    def test_boot_split_and_count(self):
+        steps = [self.LOAD, self._abandon(), self.LOAD,
+                 {"cmd": "SaveGame", "args": {"name": "x"}, "expect": "OK"}, self.QUIT]
+        self.assertEqual([[0, 1], [2, 3, 4]], hlib.split_steps_into_boots(steps))
+        self.assertEqual(2, hlib.spec_boot_count({"driver": {"steps": steps}}))
+        self.assertEqual([[0, 1]], hlib.split_steps_into_boots([self.LOAD, self.QUIT]))
+        self.assertEqual(1, hlib.spec_boot_count({"driver": {"steps": [self.LOAD, self.QUIT]}}))
+        self.assertIsNone(hlib.step_relaunch_mode(self.QUIT))
+        self.assertEqual("exit", hlib.step_relaunch_mode(self._abandon()))
+
+    def test_the_log_validation_profile_reads_the_last_boot(self):
+        auto = {"cmd": "SetSetting", "args": {"name": "autoRecordOnLaunch", "value": "true"},
+                "expect": "OK"}
+        one_boot = {"driver": {"steps": [self.LOAD, auto, self.QUIT]}}
+        self.assertTrue(hlib.spec_expects_live_recording_in_last_boot(one_boot))
+        two_boot = {"driver": {"steps": [self.LOAD, auto, self._abandon(), self.LOAD,
+                                         self.QUIT]}}
+        # The spec records in boot 1; the validator reads boot 2's session, which records
+        # nothing, so REC-001 / REC-003 are suppressed there.
+        self.assertTrue(hlib.spec_expects_live_recording(two_boot))
+        self.assertFalse(hlib.spec_expects_live_recording_in_last_boot(two_boot))
+        late = {"driver": {"steps": [self.LOAD, self._abandon(), self.LOAD, auto,
+                                     self.QUIT]}}
+        self.assertTrue(hlib.spec_expects_live_recording_in_last_boot(late))
+
+    def test_set_aside_names_and_stitch(self):
+        self.assertEqual("KSP.boot1.log", hlib.relaunch_set_aside_name("KSP.log", 1))
+        self.assertEqual("Player.boot2.log", hlib.relaunch_set_aside_name("Player.log", 2))
+        self.assertTrue(hlib.is_relaunch_set_aside_name("KSP.boot1.log"))
+        self.assertTrue(hlib.is_relaunch_set_aside_name("Player.boot12.log"))
+        for name in ("KSP.log", "KSP.bootx.log", "Other.boot1.log", "KSP.boot1.log.bak", ""):
+            self.assertFalse(hlib.is_relaunch_set_aside_name(name), name)
+        text = hlib.stitch_boot_logs(["a\r\n", "b", "c\n"])
+        self.assertEqual("a\r\n" + hlib.RELAUNCH_STITCH_MARKER % 2 + "\nb\n"
+                         + hlib.RELAUNCH_STITCH_MARKER % 3 + "\nc\n", text)
+        self.assertNotIn("[Parsek]", hlib.RELAUNCH_STITCH_MARKER)
+        self.assertTrue((hlib.RELAUNCH_STITCH_MARKER % 2).startswith(
+            hlib.RELAUNCH_STITCH_PREFIX + "2 "))
