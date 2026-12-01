@@ -2701,17 +2701,16 @@ Fix:
 - Ownerless rescue: `GameStateRecorder.RecordKerbalRescued` forwards a KerbalRescued with no live
   recorder and no tag straight to the ledger through `OnKscSpending`, the CrewHired / CrewDismissed
   pattern.
-- The usual rescue is NOT ownerless (found authoring lane RSQ-5): the player switches to the stranded
-  pod (the recording craft goes to the background, `ActiveRecordingId` null, no live recorder; the
-  pod is outside the tree, so its kerbal's EVA is not recorded either: the deferred EVA auto-record
-  refuses `active-recording-id-missing`), the kerbal steps out and boards the craft, and stock flips
-  his type inside `KerbalEVA.proceedAndBoard`'s `onCrewBoardVessel` (decompiled: the kerbal is already
-  in the target part, the focus has not moved). With no live tag, `OnKerbalTypeChange` now files the
-  event under the recording of the loaded vessel that carries him when it is a background member of
-  the active tree (`ResolveRescueCarrierRecordingIdLive` -> `ParsekFlight.GetBackgroundRecordingIdForTagging`,
+- The usual rescue is NOT ownerless. RSQ-5's first flight (2026-11-30_2335) showed stock completes
+  the rescue at the map Switch-To onto the stranded pod (`stock: Contract '...' complete` right after
+  the switch, 16 s before the boarding): the switch starts a standalone switch segment of the pod in
+  the live tree, its recorder is live, so the KerbalRescued event is tagged to that segment
+  (`recordingId='<segment>' directToLedger=False`). A fallback stays for a flip with no live tag
+  (the decompile also shows `onCrewBoardVessel` inside `KerbalEVA.proceedAndBoard`): `OnKerbalTypeChange`
+  files the event under the recording of the loaded vessel that carries him when it is a background
+  member of the active tree (`ResolveRescueCarrierRecordingIdLive` -> `ParsekFlight.GetBackgroundRecordingIdForTagging`,
   pure `SelectRescueCarrierTag`; a live tag always wins), logged `... directToLedger=False
-  owner=boarded-background-member`; before, that rescue went to the ledger as an ownerless row, so
-  it promoted him at the boarding and claimed no pod.
+  owner=boarded-background-member`; with neither, the rescue goes to the ledger as an ownerless row.
   A plain discard of that recording (the merge dialog's Discard, a scoped or no-op switch-segment
   discard) reloads no quicksave and leaves him crew aboard, so `KerbalRescued` is one of the
   irreversible live events `PreserveIrreversibleLiveGameplayOnDiscard` re-homes as an untagged row.
