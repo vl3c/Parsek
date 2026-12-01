@@ -10,13 +10,17 @@ namespace Parsek
         /// rendered through the in-range path with the clock pinned at its activation start, so
         /// the ghost stands at its first recorded point (the pad pose) with no visual effects,
         /// instead of being destroyed as before its start. False (nothing done) for every other
-        /// slot, or outside the hold window; the caller then runs the before-start branch.
+        /// slot, at or past its activation start, or outside the hold window; the caller then
+        /// runs the before-start branch (or, past the start, the in-range path).
         /// </summary>
         private bool TryRenderPreStartHold(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
             FrameContext ctx, double activationStartUT,
             bool hasPointData, bool hasInterpolatedPoints, bool hasSurfaceData, bool hasOrbitData,
             ref GhostPlaybackState state, ref bool ghostActive)
         {
+            // Only before the activation start; at or past it the caller renders as usual.
+            if (ctx.currentUT >= activationStartUT)
+                return false;
             bool held = IsPreStartHeld != null && IsPreStartHeld(i);
             if (!GhostPlaybackLogic.IsInPreStartHoldWindow(held, ctx.currentUT, activationStartUT))
             {

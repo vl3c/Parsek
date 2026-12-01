@@ -608,8 +608,7 @@ namespace Parsek
             // then let the loop render as usual.
             TryQueueLoopFirstRunSpawn(i, traj, f, ctx, activationStartUT, hasPointData);
 
-            if (ctx.currentUT < activationStartUT
-                && TryRenderPreStartHold(i, traj, f, ctx, activationStartUT,
+            if (TryRenderPreStartHold(i, traj, f, ctx, activationStartUT,
                     hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
                     ref state, ref ghostActive))
                 return;
