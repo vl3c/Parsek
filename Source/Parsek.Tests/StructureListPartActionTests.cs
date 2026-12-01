@@ -315,6 +315,39 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("engineFiringsAcross=1"));
         }
 
+        // catches: a burn that crosses a chain cut and is still burning when the next
+        // segment ends (no "off" anywhere, only the recorder's close-outs) timed to the first
+        // cut instead of to the close-out where it stopped.
+        [Fact]
+        public void BurnAcrossAChainCut_EndingInTheNextSegmentsCloseOut_RunsToThatCloseOut()
+        {
+            var a = Rec("a", 0, 500);
+            a.ChainId = "c";
+            a.ChainIndex = 0;
+            var b = Rec("b", 500, 2000);
+            b.ChainId = "c";
+            b.ChainIndex = 1;
+            a.PartEvents.Add(Ev(400, PartEventType.EngineIgnited, 5, "liquidEngine"));
+            a.PartEvents.Add(Ev(500, PartEventType.EngineShutdown, 5, "liquidEngine"));
+            b.PartEvents.Add(Ev(500, PartEventType.EngineIgnited, 5, "liquidEngine"));
+            b.PartEvents.Add(Ev(2000, PartEventType.EngineShutdown, 5, "liquidEngine"));
+            List<StructureStep> rows = Actions(Build(Tree(a, b)));
+
+            Assert.Equal(new[] { "Engine running 26m 40s (liquidEngine)" }, rows.Select(s => s.Label).ToArray());
+            Assert.Equal("a", rows[0].RecordingId);
+        }
+
+        // catches: two expander rows starting together on one recording sharing one open
+        // state (a click on one caret opening both).
+        [Fact]
+        public void ExpanderKey_TellsApartTwoRowsStartingTogether()
+        {
+            var x = new StructureStep { RecordingId = "r", UT = 100, SortPid = 1, Label = "Engine running 9s in 2 burns (a)" };
+            var y = new StructureStep { RecordingId = "r", UT = 100, SortPid = 2, Label = "Engine running 4s in 2 burns (b)" };
+            Assert.NotEqual(StructureListWindowUI.ExpanderKey(x), StructureListWindowUI.ExpanderKey(y));
+            Assert.Equal(StructureListWindowUI.ExpanderKey(x), StructureListWindowUI.ExpanderKey(x));
+        }
+
         [Fact]
         public void EngineRunHead_ReadsTheBurnTime_AndTheBurnCount()
         {

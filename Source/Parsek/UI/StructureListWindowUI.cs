@@ -336,9 +336,11 @@ namespace Parsek
             }
         }
 
-        /// <summary>The key a row's expander state is kept under: its recording and start. Pure.</summary>
+        /// <summary>The key a row's expander state is kept under: its recording, start, first
+        /// part and label, so two groups starting together on one recording stay apart. Pure.</summary>
         internal static string ExpanderKey(StructureStep step)
-            => (step.RecordingId ?? "") + "|" + step.UT.ToString("R", CultureInfo.InvariantCulture);
+            => (step.RecordingId ?? "") + "|" + step.UT.ToString("R", CultureInfo.InvariantCulture)
+               + "|" + step.SortPid.ToString(CultureInfo.InvariantCulture) + "|" + (step.Label ?? "");
 
         /// <summary>Opens or closes one row's expander, as its caret click does. Returns the new
         /// open state.</summary>

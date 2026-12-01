@@ -141,24 +141,40 @@ namespace Parsek
             }
         }
 
-        // An "on" still unpaired burned until the recorder closed the engine out on its own
-        // recording: its stage left, or the recording ended with it burning.
+        // An "on" still unpaired burned until the recorder closed the engine out: its stage
+        // left, or its recording ended with it burning. When that close-out is the recorder's
+        // cut at its recording's end and a recording continuing this one carries the same
+        // engine on (re-seeded, never switched there) to a close-out of its own, the burn went
+        // on into it: the walk follows the continuation to the close-out where it stopped.
         private static void PairWithCloseOuts(BuildContext ctx, List<ActionEvent> shown, bool[] consumed,
             List<EngineFiring> firings, List<int> unpairedOn, List<ActionEvent> closeOuts)
         {
             if (closeOuts == null || closeOuts.Count == 0) return;
             var claimed = new bool[closeOuts.Count];
+            Dictionary<string, List<string>> successors = SuccessorsOf(ctx);
             foreach (int o in unpairedOn)
             {
                 if (consumed[o]) continue;
                 ActionEvent on = shown[o];
                 long key = ActionKey(7, on.Event);
-                int best = -1;
-                for (int c = 0; c < closeOuts.Count; c++)
+                int best = EarliestCloseOut(closeOuts, claimed, on.Rec, key, on.Event.ut);
+                var visited = new HashSet<string>(StringComparer.Ordinal) { on.Rec.RecordingId ?? "" };
+                while (best >= 0 && IsAtRecordingEnd(closeOuts[best]))
                 {
-                    if (claimed[c] || !ReferenceEquals(closeOuts[c].Rec, on.Rec)) continue;
-                    if (ActionKey(7, closeOuts[c].Event) != key || closeOuts[c].Event.ut < on.Event.ut) continue;
-                    if (best < 0 || closeOuts[c].Event.ut < closeOuts[best].Event.ut) best = c;
+                    int next = -1;
+                    if (successors.TryGetValue(closeOuts[best].Rec.RecordingId ?? "", out List<string> succ))
+                    {
+                        foreach (string id in succ)
+                        {
+                            Recording r = ctx.Rec(id);
+                            if (r == null || !visited.Add(id) || HasShownEngineEvent(shown, r, key)) continue;
+                            int c = EarliestCloseOut(closeOuts, claimed, r, key, closeOuts[best].Event.ut);
+                            if (c >= 0) { next = c; break; }
+                        }
+                    }
+                    if (next < 0) break;
+                    best = next;
+                    ctx.EngineFiringsAcrossRecordings++;
                 }
                 if (best < 0) continue;
                 claimed[best] = true;
@@ -166,6 +182,51 @@ namespace Parsek
                 firings.Add(NewFiring(on, key, closeOuts[best].Event.ut));
                 ctx.EngineFiringsToCloseOut++;
             }
+        }
+
+        private static int EarliestCloseOut(List<ActionEvent> closeOuts, bool[] claimed, Recording rec,
+            long key, double fromUT)
+        {
+            int best = -1;
+            for (int c = 0; c < closeOuts.Count; c++)
+            {
+                if (claimed[c] || !ReferenceEquals(closeOuts[c].Rec, rec)) continue;
+                if (ActionKey(7, closeOuts[c].Event) != key || closeOuts[c].Event.ut < fromUT) continue;
+                if (best < 0 || closeOuts[c].Event.ut < closeOuts[best].Event.ut) best = c;
+            }
+            return best;
+        }
+
+        private static bool IsAtRecordingEnd(ActionEvent closeOut)
+            => Math.Abs(closeOut.Event.ut - closeOut.Rec.EndUT) <= ContinuationSeedEpsilonSeconds;
+
+        private static bool HasShownEngineEvent(List<ActionEvent> shown, Recording rec, long key)
+        {
+            for (int i = 0; i < shown.Count; i++)
+                if (ReferenceEquals(shown[i].Rec, rec) && ActionFamily(shown[i].Event.eventType) == 7
+                    && ActionKey(7, shown[i].Event) == key)
+                    return true;
+            return false;
+        }
+
+        // recording id -> the recordings that continue it (the reverse of Predecessors).
+        private static Dictionary<string, List<string>> SuccessorsOf(BuildContext ctx)
+        {
+            var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var children = new List<string>(ctx.Predecessors.Keys);
+            children.Sort(StringComparer.Ordinal);
+            foreach (string child in children)
+                foreach (string parent in ctx.Predecessors[child])
+                {
+                    if (parent == null) continue;
+                    if (!result.TryGetValue(parent, out List<string> list))
+                    {
+                        list = new List<string>();
+                        result[parent] = list;
+                    }
+                    list.Add(child);
+                }
+            return result;
         }
 
         private static HashSet<string> AncestorsOf(BuildContext ctx, string recordingId)
