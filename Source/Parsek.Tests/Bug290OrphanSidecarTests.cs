@@ -339,16 +339,15 @@ namespace Parsek.Tests
             Assert.False(File.Exists(transientBak));
             Assert.False(File.Exists(transientTmp));
             Assert.False(File.Exists(transientReadableTmp));
-            // Orphan recording sidecar is moved out of the active set but preserved in
-            // quarantine (data-loss fix), not deleted. Transient/legacy artifacts above are
-            // still hard-deleted.
+            // An orphan readable mirror is derived data: deleted at once, never quarantined
+            // (owner ruling 2026-12-01). Transient artifacts above are hard-deleted too.
             Assert.False(File.Exists(orphanReadable));
-            Assert.True(File.Exists(Path.Combine(
+            Assert.False(File.Exists(Path.Combine(
                 ParsekFileCollector.TodayQuarantineDirectory(recordingsDir), "orphan-readable.prec.txt")));
             Assert.True(File.Exists(readme));
             Assert.Contains(logLines, l =>
-                l.Contains("[FileCollector]") && l.Contains("headsQuarantined=1")
-                && l.Contains("transientDeleted=4"));
+                l.Contains("[FileCollector]") && l.Contains("headsQuarantined=0")
+                && l.Contains("mirrorsDeleted=1") && l.Contains("transientDeleted=4"));
         }
 
         private string CreateRecordingsDir(string label)

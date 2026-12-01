@@ -1405,6 +1405,9 @@ namespace Parsek.Tests
             Assert.False(File.Exists(readablePrecPath));
             Assert.False(File.Exists(readableVesselPath));
             Assert.False(File.Exists(readableGhostPath));
+            // Deleted outright: no backup, version or quarantine copy of a mirror is kept anywhere.
+            Assert.Equal(new[] { precPath, vesselPath, ghostPath }.OrderBy(p => p, StringComparer.Ordinal),
+                Directory.GetFiles(dir, "*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal));
             Assert.Equal(authoritativePrecWriteUtc, File.GetLastWriteTimeUtc(precPath));
             Assert.Equal(authoritativeVesselWriteUtc, File.GetLastWriteTimeUtc(vesselPath));
             Assert.Equal(authoritativeGhostWriteUtc, File.GetLastWriteTimeUtc(ghostPath));

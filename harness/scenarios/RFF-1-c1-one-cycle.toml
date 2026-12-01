@@ -49,8 +49,10 @@ id = "RFF-1-c1-one-cycle"
 #            right after the jump holds those ships as pending spawns, not as vessels. V
 #            visited the Tracking Station before saving too.
 #
-# KNOWN DIVERGENCE: kerbals' career-log flight counters (todo
-# REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, low) - listed under `known`, reported, not gating.
+# KNOWN DIVERGENCE: kerbals' career-log entry ORDER (todo
+# REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, low; the counters and the recover-only flights are fixed,
+# the replayed entries come back grouped by flight in another order) - listed under `known`,
+# reported, not gating.
 #
 # ANALYZER: report-only. The offline recording analyzer reads the operator's whole
 # months-old recording set, whose findings this lane neither causes nor observes (the
