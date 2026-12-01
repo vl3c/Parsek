@@ -217,6 +217,7 @@ namespace Parsek
             int recovered = 0;
             int terminated = 0;
             int stockDeleted = 0;
+            int debrisGone = 0;
             int skippedTimelineInactive = 0;
             int staleStampOtherLaunch = 0;
 
@@ -295,6 +296,21 @@ namespace Parsek
                     continue;
                 }
 
+                // A debris piece Parsek spawned at its recording's end and that is now gone
+                // left through stock's own debris handling (the Max Persistent Debris limit at
+                // a save, the KSC clean-up), a crash, or the player's clean-up: debris is the
+                // player's to clear, so it is never put back (todo
+                // REPLAY-ORBITING-DEBRIS-NOT-RESTORED). Settled with no vessel, no death.
+                if (TrySettleGoneSpawnedDebris(rec, out uint debrisOldPid))
+                {
+                    debrisGone++;
+                    ParsekLog.Info("Policy",
+                        $"Spawned debris gone: #{i} \"{rec.VesselName}\" pid={debrisOldPid} " +
+                        "- debris is the player's to clear (stock debris limit, clean-up or crash), " +
+                        "no spawn death counted, no respawn");
+                    continue;
+                }
+
                 // The persisted death count already reached the cap (an abandon from an
                 // earlier scene, restored with the count): keep it abandoned without
                 // counting the same loss again.
@@ -366,11 +382,13 @@ namespace Parsek
                 }
             }
 
-            if (detected > 0 || recovered > 0 || terminated > 0 || abandoned > 0 || stockDeleted > 0)
+            if (detected > 0 || recovered > 0 || terminated > 0 || abandoned > 0 || stockDeleted > 0
+                || debrisGone > 0)
                 ParsekLog.Info("Policy",
                     $"RunSpawnDeathChecks: {detected} death(s) detected, {abandoned} abandoned, " +
                     $"{recovered} recovered, {terminated} terminated by the player, " +
                     $"{stockDeleted} deleted by stock (predicted touchdown), " +
+                    $"{debrisGone} spawned debris gone, " +
                     $"{staleStampOtherLaunch} adoption stamp(s) held by another launch");
             if (skippedTimelineInactive > 0)
                 ParsekLog.VerboseRateLimited("Policy", "spawn-death-skip-timeline-inactive",
@@ -497,6 +515,25 @@ namespace Parsek
                 return false;
             rec.VesselSpawned = false;
             rec.SpawnedVesselPersistentId = 0;
+            return true;
+        }
+
+        /// <summary>
+        /// The debris half of <see cref="RunSpawnDeathChecks"/>: when the recording is debris
+        /// (<see cref="Recording.IsDebris"/>) and the vessel it spawned is gone, settles it as
+        /// spawned with no vessel (<see cref="Recording.MarkSpawnedDebrisGone"/>) without
+        /// counting a death, so no re-spawn follows. The settle is persisted
+        /// (<c>spawnedDebrisGone</c>), so a scene change or a load keeps it; a rewind, or a
+        /// load of a save from before the piece went, resets it, so the piece comes back on
+        /// the next replay. Returns false (nothing touched) for a
+        /// non-debris recording. <paramref name="priorSpawnedPid"/> is the pid on entry.
+        /// </summary>
+        internal static bool TrySettleGoneSpawnedDebris(Recording rec, out uint priorSpawnedPid)
+        {
+            priorSpawnedPid = rec != null ? rec.SpawnedVesselPersistentId : 0u;
+            if (rec == null || !rec.IsDebris)
+                return false;
+            rec.MarkSpawnedDebrisGone();
             return true;
         }
 
