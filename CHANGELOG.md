@@ -21,6 +21,8 @@ Not released yet.
   rate was during the watch. (WATCH-END-WARP-TO-1X)
 - **A watched ghost that ends under time warp now drops warp to 1x and becomes real at once,**
   instead of waiting for you to stop warping. (WATCH-END-SPAWN-WAITS-FOR-WARP)
+- **No "vessel is close" notice during a watch or rewatch:** Real Spawn Control's nearby check
+  waits until the watch ends. (WATCH-PROXIMITY-TOAST)
 - **A watch that reaches the end of its recording counts down 5 s at 1x** before the camera returns
   to your ship; a ghost turns real at the start, [ or ] skips it. (WATCH-END-COUNTDOWN)
 - **A watch at high warp now moves on to the next part of the flight** at each recording seam

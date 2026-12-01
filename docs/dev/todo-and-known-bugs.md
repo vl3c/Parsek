@@ -20,6 +20,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~WATCH-PROXIMITY-TOAST~~: a "vessel is close" notice appeared at the end of a watch or rewatch [FILED 2026-12-01 from the owner's request (20:10Z, V: "towards the end of the rewatch / far-watch, the toast text appeared announcing that a vessel is close for Warp-to-Real, probably triggered by the real vessel that was about to spawn? anyway, that should not appear in watch mode - that feature should not be enabled during watch / rewatch"); FIXED 2026-12-01, branch `watch-spawn-exits-warp` (1.0.4); xUnit `WatchProximityStandDownTests`; watch mode, Real Spawn Control, low]
+
+What the player saw: near the end of a far watch his Steam log (`logs/2026-12-01_1904_steam-rewatch-test/KSP.log` line 90943) printed `[Flight] Proximity notification: 'Minmus III - SPL' recording #112 distance=18m` and the "a vessel is close" notice showed. Cause: the nearby-spawn proximity scan (`ParsekFlightSpawnHost.UpdateProximityCheck`, Real Spawn Control's candidates and its notice) measures from the active vessel, which during a far watch (and so a rewatch) is the camera drone parked on the watched ghost, 18 m from its own end spawn.
+
+Fix: while any watch runs (a near watch, or a far watch's camera drone; pure `ParsekFlightSpawnHost.ShouldSkipProximityForWatch`) the scan stands down after clearing its candidate list: no notice, no Real Spawn Control candidates, the velocity samples dropped. One Info line when it stands down (`Proximity check skipped while a watch runs (watching=<b> drone=<b>) ...`) and one when it resumes (`Proximity check resumed: the watch ended`). The lanes that pin `Proximity check` / `Proximity notification` lines (RSC-1/2/3, CI-6/7/9/10) watch nothing; GUI-6 (operator-local) reads its unordered `Proximity check` line from the scan before its watch starts.
+
 ## ~~WATCH-END-COUNTDOWN~~: a watch that reaches the end of its recording counts down before it hands back [FILED 2026-12-01 from the owner's request (18:06Z, V: "the countdown text should appear for regular watch also at the end of the recording, but in that case we can exit directly when pressing [ or ]"); BUILT 2026-12-01, branch `watch-spawn-exits-warp` (1.0.4); xUnit `WatchEndCountdownTests`, `ContinuationCoastTests`, `WarpHeldWatchHandoffTests`; lanes below; watch mode, far watch, low]
 
 What the player saw: a watch that reached the end of its recording handed the camera back after a silent 3 s (5 s for a crash) hold, or at once when the ghost became a real vessel.
