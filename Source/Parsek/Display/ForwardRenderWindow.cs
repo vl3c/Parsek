@@ -376,6 +376,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The UT the run is DRAWN from (owner ruling 2026-12-01): the later of the run start and the
+        /// head. The map line shows the element the ghost is on and the elements after it, never the
+        /// ones it has already passed (the 2026-06-09 rule that kept the past of the run on screen is
+        /// retired: a ghost on an escape still dragged its earlier parking orbits along). A NaN head
+        /// leaves the run start unchanged. Pure; xUnit-testable.
+        /// </summary>
+        internal static double ResolveDrawFromUT(double runStartUT, double headUT)
+        {
+            if (double.IsNaN(headUT)) return runStartUT;
+            return headUT > runStartUT ? headUT : runStartUT;
+        }
+
+        /// <summary>
         /// Index of the element bracketing <paramref name="currentUT"/>
         /// (<c>startUT &lt;= currentUT &lt; endUT</c>), or — if the UT falls in a gap —
         /// the first element whose startUT is at/after currentUT (the ghost is just

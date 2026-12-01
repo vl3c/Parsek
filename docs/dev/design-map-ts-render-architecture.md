@@ -1032,6 +1032,25 @@ what its tooltip said.
   interval), and a RecordingId carries no prefix - 32 bare hex characters, unlike a
   RewindPoint's `rp_`.
 
+### The forward pass draws from the icon to the next orbit (owner rulings 2026-12-01)
+
+Player rule: a ghost's map line shows the orbit or path it is on now and the climb, burn or
+descent that comes right after it. It never shows what the ghost already left, and a later
+orbit or transfer appears only once the ghost is on it (stock shows non-active vessels the same
+way). Todos MAP-PASSED-SEGMENTS-DRAWN and MAP-FUTURE-ORBITS-DRAWN.
+
+The forward pass still computes the render run (`ForwardRenderWindow.ComputeForwardWindow`:
+stop at the next full-revolution orbit or SOI change, start at the previous one), but it draws
+the run from `ForwardRenderWindow.ResolveDrawFromUT(runStart, head)` to
+`GhostTrajectoryPolylineRenderer.ResolveDrawStopUT` (the start of the first new orbit after the
+head; a conic heading for the ground, recorded or predicted, and a continuation of the orbit the
+head is on do not stop it): no leg or arc outside that window draws, and `DecideSeamBridges` skips a conic outside it
+(`IsBridgeConicOutsideDrawWindow`). The current element is unchanged: stock draws the arc the
+head is on, the head-gated pass draws the leg it is on in full, and a crash coast with no map
+vessel still forward-draws its current arc. The `Render run:` line logs `drawFrom=` and
+`drawStop=`.
+Lane `FRM-2-map-draws-no-passed-segments`.
+
 ### The supply route overview line - RETIRED 2026-11-12
 
 Owner ruling 2026-11-12 (todo ROUTE-LINE-DETACHED-SEGMENTS): a supply route's ship renders

@@ -282,9 +282,13 @@ count = { min = 10, max = 10 }
 #       fully built and cached. The leg census on the same run read `runLegs+=2` on all
 #       three of the pod chain's render runs, so the anti-vacuity job belongs there - and
 #       it is a stronger statement anyway, because it names the recording.
+#       2026-12-01 (todo MAP-FUTURE-ORBITS-DRAWN, owner ruling: a ghost's line stops at its
+#       next orbit): the pod's predicted coast heads for the ground (periapsis below the
+#       surface), so it is no new orbit and the line still runs through it to the descent;
+#       the run logs no draw stop (`drawStop=Infinity`) and the descent leg still draws.
 required = [
   "Polyline build: rec=8da7c2c2a6d84505b4bc121fdb9f528f",
-  "Render run: rec=32ca55469ac1400da66fcebb3c791d65 .* runLegs\\+=[1-9]",
+  "Render run: rec=32ca55469ac1400da66fcebb3c791d65 [^\\n]* runLegs\\+=[1-9][^\\n]*drawStop=Infinity",
   "excluded 2 below-surface orbit segments from cover rec=8da7c2c2a6d84505b4bc121fdb9f528f",
   "Polyline legs: rec=8da7c2c2a6d84505b4bc121fdb9f528f count=2 ",
   "1:\\[2186\\.[0-9]-2348\\.[0-9] [0-9]+s Kerbin pts=[1-9][0-9]* alt=70000\\.\\.0\\]",

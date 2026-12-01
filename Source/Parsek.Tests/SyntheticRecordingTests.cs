@@ -8713,6 +8713,151 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- passed-segments-map: a ghost that leaves its parking orbit for a high orbit -----
+        //
+        // The subject of FRM-2-map-draws-no-passed-segments (todo MAP-PASSED-SEGMENTS-DRAWN, the
+        // owner's Steam playtest 2026-12-01: "Minmus III - SPL" on its transfer still drew the
+        // parking-orbit arcs it had left). ONE committed, NON-looped single-recording tree opening
+        // PassedSegmentsMapStartOffsetSeconds after the host save's clock: a short KSC ascent
+        // (one polyline leg), two PARTIAL parking-orbit arcs, the long transfer arc and one more
+        // partial arc after it, all Kerbin, contiguous and none a full revolution, so nothing
+        // bounds the render run behind the icon. With the ghost on the transfer arc the map must
+        // draw that arc (stock) and the one ahead of it, never the two parking arcs behind it.
+        // One ControllerChange SegmentEvent at the end keeps the load-time tail trim off.
+
+        internal const string PassedSegmentsMapVesselName = "FRM Passed Orbits";
+        internal const string PassedSegmentsMapRecordingId = "frm-passed-orbits";
+        internal const double PassedSegmentsMapStartOffsetSeconds = 60.0;
+        internal const double PassedSegmentsMapAscentSeconds = 200.0;
+        /// <summary>Each parking arc lasts this long (well under the ~1960 s LKO period).</summary>
+        internal const double PassedSegmentsMapParkingArcSeconds = 300.0;
+        /// <summary>The transfer arc and the arc after it last this long each.</summary>
+        internal const double PassedSegmentsMapHighArcSeconds = 900.0;
+
+        internal static RecordingBuilder PassedSegmentsMapRecording(double baseUT)
+        {
+            string id = PassedSegmentsMapRecordingId;
+            string name = PassedSegmentsMapVesselName;
+            double t = baseUT + PassedSegmentsMapStartOffsetSeconds;
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            double lat = -0.0972;
+            double lon = -74.5575;
+            b.AddPoint(t,       lat,         lon,         77,    rotZ: 0f,     rotW: 1f);
+            b.AddPoint(t + 40,  lat,         lon + 0.005, 8000,  rotZ: 0.131f, rotW: 0.991f);
+            b.AddPoint(t + 80,  lat + 0.005, lon + 0.03,  25000, rotZ: 0.259f, rotW: 0.966f);
+            b.AddPoint(t + 120, lat + 0.01,  lon + 0.08,  45000, rotZ: 0.500f, rotW: 0.866f);
+            b.AddPoint(t + 160, lat + 0.02,  lon + 0.20,  65000, rotZ: 0.643f, rotW: 0.766f);
+            b.AddPoint(t + PassedSegmentsMapAscentSeconds,
+                lat + 0.03, lon + 0.35, 80000, rotZ: 0.707f, rotW: 0.707f);
+
+            double a0 = t + PassedSegmentsMapAscentSeconds;
+            double a1 = a0 + PassedSegmentsMapParkingArcSeconds;
+            double a2 = a1 + PassedSegmentsMapParkingArcSeconds;
+            double a3 = a2 + PassedSegmentsMapHighArcSeconds;
+            double a4 = a3 + PassedSegmentsMapHighArcSeconds;
+            b.AddOrbitSegment(a0, a1, inc: 28.5, ecc: 0.001, sma: 700000,
+                lan: 90, argPe: 45, mna: 0, epoch: a0, body: "Kerbin", ofrY: 1f);
+            b.AddOrbitSegment(a1, a2, inc: 28.5, ecc: 0.02, sma: 720000,
+                lan: 90, argPe: 60, mna: 1.0, epoch: a1, body: "Kerbin", ofrY: 1f);
+            b.AddOrbitSegment(a2, a3, inc: 28.5, ecc: 0.9, sma: 8000000,
+                lan: 90, argPe: 80, mna: 0, epoch: a2, body: "Kerbin", ofrY: 1f);
+            b.AddOrbitSegment(a3, a4, inc: 28.5, ecc: 0.88, sma: 8200000,
+                lan: 90, argPe: 80, mna: 0.4, epoch: a3, body: "Kerbin", ofrY: 1f);
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, a4, "frm2-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", 8200000, 0.88, 28.5, 90, 80, 0.4, a3);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            b.WithGhostVisualSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 8200000, ecc: 0.88, inc: 28.5,
+                        lan: 90, argPe: 80, mna: 0.4, epoch: a3));
+            b.WithVesselSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 8200000, ecc: 0.88, inc: 28.5,
+                        lan: 90, argPe: 80, mna: 0.4, epoch: a3));
+            return b;
+        }
+
+        // The preset's shape is what the lane reads: after a load, four conics and one ascent leg
+        // survive, no conic is a full revolution (so the run reaches back to -inf), and with the
+        // head on the transfer arc the draw window selects no arc: the parking arcs are behind it
+        // and the arc after it is a future orbit, drawn once the ghost is on it.
+        [Fact]
+        public void PassedSegmentsMap_HeadOnTransfer_DrawsNoOtherArc()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                const double saveUT = 21.16;
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    PassedSegmentsMapRecording(saveUT), PassedSegmentsMapRecordingId);
+                Assert.False(rec.LoopPlayback);
+                Assert.Equal(4, rec.OrbitSegments.Count);
+
+                OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(
+                    rec, markDirty: false);
+                double endBefore = rec.EndUT;
+                Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+                Assert.Equal(endBefore, rec.EndUT, 6);
+                Assert.Equal(4, rec.OrbitSegments.Count);
+
+                var legs = Parsek.Display.GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec);
+                Assert.Single(legs);
+
+                List<OrbitSegment> segs = TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
+                Assert.Equal(4, segs.Count);
+                double headUT = segs[2].startUT + 300.0; // on the transfer arc
+                var window = Parsek.ForwardRenderWindow.ComputeForwardWindow(
+                    segs, headUT, muByBody: _ => 3.5316e12,
+                    dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
+                Assert.True(window.HasForwardRange);
+                Assert.Equal(2, window.CurrentIndex);
+                Assert.Equal(double.NegativeInfinity, window.RunStartUT);
+                Assert.Equal(double.PositiveInfinity, window.StopUT);
+
+                double drawFrom = Parsek.ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+                double drawStop = Parsek.Display.GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                    segs, headUT, window.StopUT, surface: null);
+                Assert.Equal(segs[3].startUT, drawStop, 6);
+                List<int> arcs = Parsek.Display.GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                    segs, drawFrom, drawStop, headUT, surface: null);
+                Assert.Empty(arcs);
+                Assert.False(Parsek.Display.GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                    legs[0].startUT, legs[0].endUT, drawFrom, drawStop, headUT));
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>passed-segments-map</c> preset behind
+        /// <c>FRM-2-map-draws-no-passed-segments</c>: <see cref="PassedSegmentsMapRecording"/> as
+        /// one committed single-recording tree, no RewindPoint sidecar. The clock is read off the
+        /// target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("passed-segments-map-fixture")]
+        public void InjectPassedSegmentsMap()
+        {
+            InjectSingleSubjectPreset("passed-segments-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(PassedSegmentsMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + PassedSegmentsMapVesselName, content);
+                    Assert.Contains(PassedSegmentsMapRecordingId, content);
+                });
+        }
+
         // ----- ghost-commnet-relay: three copies of one relay craft on a synchronous orbit -----
         //
         // The subject of lanes CN-1 (FLIGHT) and CN-1T (TRACKSTATION), which prove the ghost

@@ -878,6 +878,15 @@ namespace Parsek.Tests
 
         // A clean Duna segment whose periapsis is ~58 km, above BOTH the surface
         // and the atmosphere top: orbit-owned, never excluded.
+        // A clean Duna segment on a distinct orbit (a raised semi-major axis), so neighbouring
+        // segments read as different orbits rather than one continuing orbit.
+        private static OrbitSegment RaisedDunaSegment(double startUT, double endUT, double smaRaise)
+        {
+            OrbitSegment seg = CleanDunaSegment(startUT, endUT);
+            seg.semiMajorAxis += smaRaise;
+            return seg;
+        }
+
         private static OrbitSegment CleanDunaSegment(double startUT, double endUT)
         {
             return new OrbitSegment
@@ -2774,22 +2783,133 @@ namespace Parsek.Tests
                 prevEnd, prevEnd, travelDir));
         }
 
-        // The past/future visibility rule (playtest 7): only PAST body-fixed legs hide; future
-        // body-fixed legs (the Duna landing descent) and all anchorable legs draw.
+        // Only conics the run draws are bridgeable (owner ruling 2026-12-01): a passed conic and a
+        // future orbit at or past the draw stop are not drawn, the conic the ghost is on is.
         [Fact]
-        public void ShouldHideBodyFixedRunLeg_OnlyPastNonAnchorable()
+        public void IsBridgeConicOutsideDrawWindow_PassedAndBeyondTheStop()
         {
-            // Past + body-fixed: hidden (would rotate-sweep behind the icon).
-            Assert.True(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: false, legEndUT: 100.0, headUT: 200.0));
-            // FUTURE body-fixed (the landing descent): draws.
-            Assert.False(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: false, legEndUT: 300.0, headUT: 200.0));
-            // Anchorable legs never hide, past or future.
-            Assert.False(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: true, legEndUT: 100.0, headUT: 200.0));
-            Assert.False(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: true, legEndUT: 300.0, headUT: 200.0));
+            // Passed: ends at or behind the head.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(0.0, 100.0, 200.0, 500.0));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(0.0, 200.0, 200.0, 500.0));
+            // The conic the ghost is on.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(150.0, 250.0, 200.0, 500.0));
+            // A future orbit starting at the draw stop is not drawn.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(500.0, 900.0, 200.0, 500.0));
+            // Unbounded stop / no head: only the other rule applies.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                500.0, 900.0, 200.0, double.PositiveInfinity));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                0.0, 100.0, double.NaN, double.NaN));
+        }
+
+        // The draw stop (owner ruling 2026-12-01, option B): the start of the next orbit arc after
+        // the head; a below-surface descent conic (drawn as a leg) does not stop the line.
+        [Fact]
+        public void ResolveDrawStopUT_NextOrbitAfterTheHead()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                CleanDunaSegment(100.0, 400.0),
+                RaisedDunaSegment(500.0, 900.0, 20000.0),
+                DegenerateDunaSegment(950.0, 1000.0),
+            };
+            // Head on the first orbit: stop where the next orbit starts.
+            Assert.Equal(500.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 200.0, double.PositiveInfinity, DunaSurface()));
+            // Head in the gap before the second orbit: that orbit stops the line.
+            Assert.Equal(500.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 450.0, double.PositiveInfinity, DunaSurface()));
+            // Head on the last orbit: only a below-surface conic follows, so the run stop stands.
+            Assert.Equal(double.PositiveInfinity, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 600.0, double.PositiveInfinity, DunaSurface()));
+            // An earlier run stop wins.
+            Assert.Equal(300.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 200.0, 300.0, DunaSurface()));
+            // No head or no list: the run stop.
+            Assert.Equal(700.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, double.NaN, 700.0, DunaSurface()));
+            Assert.Equal(700.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                null, 200.0, 700.0, DunaSurface()));
+        }
+
+        // Review finding B1: a PREDICTED suborbital coast (orbit-owned for drawing, periapsis below
+        // the surface) is the way to the ground, not a new orbit: from the ascent the line runs on
+        // through it and the descent, like the recorded shape.
+        [Fact]
+        public void ResolveDrawStopUT_PredictedSuborbitalCoast_DoesNotStopTheLine()
+        {
+            var coast = DegenerateDunaSegment(500.0, 900.0);
+            coast.isPredicted = true;
+            var segs = new List<OrbitSegment> { coast };
+            Assert.Equal(double.PositiveInfinity, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 300.0, double.PositiveInfinity, DunaSurface()));
+        }
+
+        // Review finding B2: a predicted continuation of the orbit the ghost is on (same elements,
+        // kept apart from the recorded fragment) is the same line, not a later orbit; a different
+        // orbit after it still stops the line.
+        [Fact]
+        public void ResolveDrawStopUT_PredictedContinuationOfTheCurrentOrbit_DoesNotStopTheLine()
+        {
+            var recorded = CleanDunaSegment(100.0, 500.0);
+            var predicted = CleanDunaSegment(500.0, 800.0);
+            predicted.isPredicted = true;
+            var other = CleanDunaSegment(900.0, 1200.0);
+            other.semiMajorAxis += 50000.0;
+            var segs = new List<OrbitSegment> { recorded, predicted, other };
+            Assert.Equal(900.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 300.0, double.PositiveInfinity, DunaSurface()));
+        }
+
+        // Playtest 2026-12-01 (Minmus III - SPL): a ghost that left its parking orbit for an escape
+        // still drew the parking arcs it had passed, because the run reached back to -inf (no full
+        // revolution bounded it). The draw window now starts at the head and stops at the next
+        // orbit: the passed parking arcs and the ascent leg drop out, the arc the ghost is on stays
+        // with stock, the future arc does not draw until the ghost is on it, and a leg between the
+        // current arc and the next orbit (a burn) still draws.
+        [Fact]
+        public void RunDrawWindow_GhostOnEscape_DropsPassedParkingArcsKeepsFuture()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                CleanDunaSegment(1000.0, 1700.0), // parking arc 1 (partial, not a full loop)
+                RaisedDunaSegment(1720.0, 1740.0, 10000.0), // parking arc 2
+                RaisedDunaSegment(1800.0, 3000.0, 30000.0), // the escape coast the icon is on
+                RaisedDunaSegment(3000.0, 4000.0, 40000.0), // the next arc ahead
+            };
+            double headUT = 2000.0;
+            Func<string, double> mu = body => double.NaN; // no full loop can be proven
+            var window = ForwardRenderWindow.ComputeForwardWindow(segs, headUT, mu);
+            Assert.True(window.HasForwardRange);
+            Assert.Equal(double.NegativeInfinity, window.RunStartUT); // nothing bounds the run behind
+
+            double drawFrom = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+            Assert.Equal(headUT, drawFrom);
+            double drawStop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, headUT, window.StopUT, DunaSurface());
+            Assert.Equal(3000.0, drawStop);
+
+            List<int> arcs = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, drawFrom, drawStop, headUT, DunaSurface());
+            Assert.Empty(arcs);
+
+            // Before the fix the same selection from the run start painted both parking arcs.
+            List<int> oldArcs = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, window.RunStartUT, window.StopUT, headUT, DunaSurface());
+            Assert.Equal(new List<int> { 0, 1, 3 }, oldArcs);
+
+            // The ascent leg before the parking orbit is passed too, and a leg past the next orbit
+            // waits; with the ghost on parking arc 1 the burn leg before arc 2 draws.
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                500.0, 1000.0, drawFrom, drawStop, headUT));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                4000.0, 4200.0, drawFrom, drawStop, headUT));
+            double parkingHead = 1500.0;
+            double parkingStop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, parkingHead, double.PositiveInfinity, DunaSurface());
+            Assert.Equal(1720.0, parkingStop);
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                1700.0, 1720.0, parkingHead, parkingStop, parkingHead));
         }
 
         // The on-demand bridge sample span (playtest-8 star fix): duration/3 for short conics, but
@@ -2813,35 +2933,6 @@ namespace Parsek.Tests
                 100.0, 100.0, 5000.0));
             Assert.Equal(1.0, GhostTrajectoryPolylineRenderer.ComputeBridgeSampleSpanSeconds(
                 100.0, 101.5, 5000.0));
-        }
-
-        // Terminal-leg exception input (playtest 11): the past-hide rule applies only when an
-        // ABOVE-SURFACE conic follows the leg within the run - the Duna landing trail (nothing after
-        // it) stays visible; below-surface conics never count (they are not drawn).
-        [Fact]
-        public void AnyAboveSurfaceConicStartsAtOrAfter_TerminalVsFollowed()
-        {
-            var followed = new List<OrbitSegment>
-            {
-                CleanDunaSegment(100.0, 400.0),
-                CleanDunaSegment(500.0, 900.0),
-            };
-            // Leg ending at 480: the conic at 500 follows within the window -> hide applies.
-            Assert.True(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                followed, ut: 480.0, windowStopUT: 1000.0, surface: DunaSurface()));
-            // Window stops before the follower -> nothing follows IN THE RUN.
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                followed, 480.0, windowStopUT: 500.0, surface: DunaSurface()));
-            // Terminal landing trail: every conic starts before the leg end -> keep visible.
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                followed, ut: 950.0, windowStopUT: double.PositiveInfinity, surface: DunaSurface()));
-            // A BELOW-SURFACE follower does not count (never drawn).
-            var belowOnly = new List<OrbitSegment> { DegenerateDunaSegment(500.0, 900.0) };
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                belowOnly, 480.0, double.PositiveInfinity, DunaSurface()));
-            // Null list tolerated.
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                null, 480.0, double.PositiveInfinity, DunaSurface()));
         }
 
         // Chord-deviation diagnostic (playtest-11 straightness instrumentation): a circular arc
