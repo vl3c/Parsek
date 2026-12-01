@@ -20,6 +20,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## MISSION-REWATCH: watch a committed mission again from its launch or a Profile row, as ghosts only, then come back to where you were [DESIGNED 2026-12-01 (far watch plan step 5), design `docs/dev/design-mission-rewatch.md` rev 2 after two clean reviews; steps 6a (session core), 6b (player surface) and 7 (watch lanes) not built; four owner questions in the design's 17.1, each built on its recommended default until answered; feature]
+
+The design keeps the save safe three ways: the return is a Cold load (memory rebuilt from disk), every stock and Parsek write into the save folder is refused during the visit, and a byte copy of the folder taken at entry is compared and put back on leaving and at the next start after a crash. Lanes MRW-1 to MRW-5 (design 14.4) prove it, MRW-4 with a new two-boot lane shape.
+
 ## ~~GHOST-MARKER-PART-DRAWN~~: a ghost watched near the Mun showed a second pressure sensor (PresMat barometer) just in front of the craft [FILED 2026-12-01 from the owner's Steam playtest (career "Parsek C1", build main 7fd69c236, far watch of recording #43 `6127b08a` "P1"; logs `logs/steam-presmat-dup-2026-12-01`: `Ghost vessel made physics-inert on load: vessel='Ghost: P1' pid=242917326 parts=1 collidersDisabled=1 for Vessel.Load` while the camera drone followed the ghost, then `[FlightIntegrator]: Reloaded drag cube for zeroed cube root part sensorBarometer (Ghost: P1)`); FIXED 2026-12-01, branch `ghost-map-vessel-hidden` (1.0.4); xUnit `GhostVesselLoadPatchTests.LogGhostVesselMadeInert_NamesVesselPidAndCounts`; lanes `FW-5-far-watch-mun-from-the-map` (the far watch near the Mun, as reported) and `GC-4-vessel-cycle-skips-ghost-marker` pin `renderersDisabled=[1-9]` on the loaded marker, `2026-12-01_0041` and `_0043` PASS attempt 1 (automation DLL from ac4cc7eec, every marker load `renderersDisabled=1`); visual, medium]
 
 What the player saw: watching the ghost, a lone barometer part floated just ahead of it, and stayed with it.
