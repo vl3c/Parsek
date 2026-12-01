@@ -299,6 +299,8 @@ namespace Parsek.Tests
             // The save 5 shape: committed by an older build, spawn snapshot dropped at
             // commit and no _vessel.craft, only the ghost snapshot.
             var rec = Debris(TerminalState.Orbiting);
+            rec.TerminalOrbitBody = "Kerbin";
+            rec.TerminalOrbitSemiMajorAxis = 809000.0;
             rec.GhostVisualSnapshot = rec.VesselSnapshot;
             rec.VesselSnapshot = null;
 
@@ -310,6 +312,26 @@ namespace Parsek.Tests
             Assert.Equal((true, ""), GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false));
             Assert.NotNull(rec.VesselSnapshot);
             Assert.NotSame(rec.GhostVisualSnapshot, rec.VesselSnapshot);
+        }
+
+        [Fact]
+        public void DebrisCommittedGhostOnly_LandedOrNoOrbit_DoesNotSpawnFromItsGhostSnapshot()
+        {
+            // The ghost snapshot is the separation-time vessel: a surface ending would be
+            // placed where the piece separated, so only a recorded orbit places it.
+            var landed = Debris(TerminalState.Landed);
+            landed.GhostVisualSnapshot = landed.VesselSnapshot;
+            landed.VesselSnapshot = null;
+            landed.VesselSnapshotHydrationFailed = true;
+            Assert.False(RecordingSidecarStore.TryUseGhostSnapshotForDebrisSpawn(landed));
+            Assert.Equal((false, "no vessel snapshot"),
+                GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(landed, false));
+
+            var orbitUnknown = Debris(TerminalState.Orbiting);
+            orbitUnknown.GhostVisualSnapshot = orbitUnknown.VesselSnapshot;
+            orbitUnknown.VesselSnapshot = null;
+            orbitUnknown.VesselSnapshotHydrationFailed = true;
+            Assert.False(RecordingSidecarStore.TryUseGhostSnapshotForDebrisSpawn(orbitUnknown));
         }
 
         [Fact]
