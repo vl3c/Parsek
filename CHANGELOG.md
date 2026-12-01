@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **Flying next to a ghost no longer pays the Rendezvous world-first.** Only a real vessel counts.
+  (GHOST-MAP-RENDEZVOUS-PAYS)
 - **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
   not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
 - **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside

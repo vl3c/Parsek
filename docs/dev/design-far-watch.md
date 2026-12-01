@@ -582,6 +582,7 @@ The drone is unowned (discovery None from its first frame; the proof read discov
   - start: the drone loads beside the ship while the SHIP is active, matched velocity, in orbit -> tracker drone vs ship -> Rendezvous complete. The `v is drone` test stops it.
   - end: the ship reloads beside the returned drone while the DRONE is active -> tracker ship vs drone. The `active is drone` test stops it. The fence stays up until after `Die` returns and the identity clears; a tracker whose reference was the drone ends when the reference is destroyed.
 - `CelestialBodyReturn.OnVesselSituationChange`: skip when the host is the drone (belt; the drone is never landed).
+- The same Rendezvous prefix also refuses, at any time and with no drone, a pair whose loaded or active vessel is a ghost map vessel: a ghost's map ProtoVessel is Owned and loads in physics range, so stock would pay the ship's Rendezvous from a ghost (todo GHOST-MAP-RENDEZVOUS-PAYS, 2026-12-01).
 
 ### 10.3 Ledger
 
