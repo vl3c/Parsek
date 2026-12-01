@@ -20,7 +20,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~PARSEK-DIALOG-BEHIND-WINDOWS~~: Parsek confirm dialogs drew behind the Parsek windows [FILED 2026-12-01 (owner report with a screenshot: "Confirm: Rewind" drawn behind the Timeline window; "confirmation dialog windows should appear in front of the parsek UI, not behind"); FIXED 2026-12-01, branch `claude/project-thread-6t9frg` (1.0.4); xUnit `ParsekDialogGateTests`; in-game `EscClose` cell `ParsekDialog_WindowsStepAsideUntilItCloses` on lane `ESC-1-esc-closes-windows`; UI, medium]
+## ~~PARSEK-DIALOG-BEHIND-WINDOWS~~: Parsek confirm dialogs drew behind the Parsek windows [FILED 2026-12-01 (owner report with a screenshot: "Confirm: Rewind" drawn behind the Timeline window; "confirmation dialog windows should appear in front of the parsek UI, not behind"); FIXED 2026-12-01, branch `claude/project-thread-6t9frg` (1.0.4); xUnit `ParsekDialogGateTests`; in-game `EscClose` cell `ParsekDialog_WindowsStepAsideUntilItCloses` on lane `ESC-1-esc-closes-windows`, LIVE-PROVEN 2026-12-01 by `2026-12-01_1630` PASS (`total=3 passed=3`, both gate lines for the probe dialog); UI, medium]
 
 Every Parsek dialog (all 20 in `design-gui-inventory.md` section 3.12) is a stock `PopupDialog`, which lives on KSP's uGUI canvas, and every Parsek window is IMGUI, which Unity draws after the canvas. So any Parsek window overlapping a dialog painted over it, whichever dialog it was; no draw order can put the dialog in front.
 
