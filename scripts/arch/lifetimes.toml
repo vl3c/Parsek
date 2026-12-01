@@ -177,6 +177,8 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 CrashReconcileInProgress = "load-transition: batch crash-reconcile marker that spans the cold load it triggers"
 cachedAutoMerge = "process: settings cache"
 coldLoadsThisProcess = "process: count of cold loads this process (names the boot load)"
+SidecarGateCalls = "process: monotonic count of save-gate sidecar checks; each save logs its own delta"
+SidecarGatePasses = "process: monotonic count of save-gate sidecar passes; each save logs its own delta"
 prelaunchEntryLedgerActionIds = "process: Revert-to-editor target rows; mirrors stock FlightDriver.PreLaunchState, which survives an F9"
 lastWrittenSaveStamp = "process: the stamp the last OnSave of the process wrote"
 CurrentTimelineUTProviderForTesting = "test-hook"
@@ -227,6 +229,17 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 launchIdentityHydrateRuleInstalled = "process: write-once marker of the type initialiser"
 SkipSidecarCurrencyCheckForTesting = "test-hook"
 WriteReadableSidecarMirrorsOverrideForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.SidecarVerifiedStamps"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the save gate's verified stamps, also cleared by a save-folder change"
+[type.fields]
+DeepChecks = "process: monotonic count of deep sidecar checks; each save logs its own delta"
+StampHits = "process: monotonic count of checks answered by a stamp; each save logs its own delta"
+PayloadReads = "process: monotonic count of full sidecar payload reads by the save gate; each save logs its own delta"
+RacyWindowOverrideForTesting = "test-hook"
+UtcNowProviderForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.RecordingFileJanitor"

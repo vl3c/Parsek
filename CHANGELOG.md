@@ -12,6 +12,8 @@ Not released yet.
 
 - **Flying next to a ghost no longer pays the Rendezvous world-first.** Only a real vessel counts.
   (GHOST-MAP-RENDEZVOUS-PAYS)
+- **Watching a far ghost no longer starts a rescue or tracks an asteroid it passes.** Only your own
+  ship can. (FAR-WATCH-DRONE-LOAD-BUBBLE-CHANGES-DISCOVERY)
 - **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
   not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
 - **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
@@ -37,9 +39,15 @@ Not released yet.
   (TIMELINE-OPEN-SCROLLS-TO-NOW)
 - **Mission Log and Profile show one row per engine burn,** with its length; close burns fold
   under one row you can open. Hovering a row shows its game date and time. (LOG-ENGINE-BURN-ROWS)
+- **Replaced readable .txt recording copies are deleted at once,** not kept 14 days like the real
+  recording files; only saves with that debug setting on have them. (DEBUG-MIRRORS-HELD)
 
 ### Fixed
 
+- **A watched ship no longer snaps its orientation when its replay switches to orbit or to its
+  next recording;** in orbit it points along its path and turns smoothly. (GHOST-ATTITUDE-SEAMS)
+- **Saving is faster in a career with many recordings:** a save no longer re-reads every unchanged
+  recording file, so scene changes and quicksaves stop stalling. (SAVE-CLEAN-RECORDINGS-RECHECKED)
 - **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
   clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
 - **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it
@@ -70,7 +78,7 @@ Not released yet.
   no longer cuts straight across the coast. (COMMITTED-RESTORE-RESUMES-ACROSS-GAP)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
-- **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
+- **After a rewind and fast-forward, kerbals' flight counts and pad-only flights are restored**;
   XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
   (FAR-WATCH-PREDICTED-COAST-MAP-LINE)

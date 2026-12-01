@@ -176,8 +176,11 @@ namespace Parsek
             Vector3d velocity = orbit.getOrbitalVelocityAtUT(playbackUT);
             bool hasOfr = TrajectoryMath.HasOrbitalFrameRotation(segment);
             bool spinning = TrajectoryMath.IsSpinning(segment);
+            // A controllable ghost shows the aligned attitude (display copy, no spin).
+            bool attitudeAligned = TryApplyAlignedAttitude(
+                ghost, segment, ref hasOfr, ref spinning, out OrbitSegment attitudeSegment);
             var (ghostRot, _) = ParsekFlight.ComputeOrbitalRotation(
-                segment,
+                attitudeSegment,
                 orbit,
                 playbackUT,
                 velocity,
@@ -235,12 +238,13 @@ namespace Parsek
                 interpolatedRot = pointRot,
                 orbitCacheKey = cacheKey,
                 orbitUT = playbackUT,
-                orbitFrameRot = segment.orbitalFrameRotation,
+                orbitFrameRot = attitudeSegment.orbitalFrameRotation,
                 hasOrbitFrameRot = hasOfr,
                 orbitBody = orbitBody,
-                orbitAngularVelocity = segment.angularVelocity,
+                orbitAngularVelocity = attitudeSegment.angularVelocity,
                 isSpinning = spinning,
                 orbitSegmentStartUT = segment.startUT,
+                attitudeAligned = attitudeAligned,
                 // §7.7 anchor lookup keys for LateUpdate re-application.
                 // Without these, the LateUpdate FloatingOrigin shift
                 // would replay the bare lerp position and the rendered
