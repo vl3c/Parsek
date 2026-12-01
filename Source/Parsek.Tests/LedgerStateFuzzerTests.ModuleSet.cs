@@ -22,7 +22,7 @@ namespace Parsek.Tests
         // difference between runtimes cannot move it). Recompute by reading the failure
         // message; a change here is a change to a ledger result.
         private const string WalkDigestPin =
-            "0570bb76fb459a97ccbb66f4f0e42aff826e8e94474dcf6213e99f13fccef368";
+            "66af7f86ab7d6b102e741cfed33cf8fad20232eec01b2fd770a8351016f56c1a";
         private const int DigestIterations = 120;
         private const int MirrorIterations = 40;
 

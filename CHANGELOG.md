@@ -26,6 +26,8 @@ Not released yet.
 
 ### Fixed
 
+- **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
+  before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
 - **A watched ghost no longer shows a stray pressure sensor beside it;** Parsek's hidden map
   marker for the ghost stays hidden up close. (GHOST-MARKER-PART-DRAWN)
 - **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle

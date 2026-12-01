@@ -110,6 +110,16 @@ namespace Parsek
             return !string.IsNullOrEmpty(kerbalName) && touristPassengers.Contains(kerbalName);
         }
 
+        /// <summary>
+        /// Per kerbal name whose latest roster-creating row (walk order) is a
+        /// <see cref="GameActionType.KerbalRescue"/>: that row's recording id (empty for an
+        /// ownerless rescue). Rebuilt every walk (cleared in <see cref="Reset"/>); read by
+        /// <see cref="PostWalk"/> so the hold of the flight that rescued him demands no
+        /// stand-in.
+        /// </summary>
+        private readonly Dictionary<string, string> rescueRecordingByKerbal =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
         // ── Derived state (recomputed on every recalculation walk) ──
         private Dictionary<string, KerbalReservation> reservations
             = new Dictionary<string, KerbalReservation>();
@@ -412,6 +422,14 @@ namespace Parsek
             /// </summary>
             public double DeathRespawnUT = double.NaN;
             /// <summary>
+            /// Derived by <see cref="PostWalk"/>: the end of the flight that rescued this
+            /// kerbal (<see cref="IsStrandedByRescueFlight"/>), or NaN when he is not a
+            /// committed rescue or the end is unknown. The stranded -> ordinary flip there
+            /// (a later flight's hold gets its slot and stand-in) is a transition the clock
+            /// must trigger, so <see cref="ComputeNextReleaseUT"/> counts it.
+            /// </summary>
+            public double RescueFlightEndUT = double.NaN;
+            /// <summary>
             /// The earliest start UT among this kerbal's OPEN-ENDED non-death rows (an
             /// un-closed Aboard / Unknown row), or NaN
             /// when none. <see cref="ResolveOpenEndedRespawnDeaths"/> compares it with
@@ -434,6 +452,14 @@ namespace Parsek
             /// <see cref="PostWalk"/> creates no slot and demands no stand-in for him.
             /// </summary>
             public bool IsTouristPassenger;
+            /// <summary>
+            /// The tree ids of the recordings whose rows are behind this hold (a recording
+            /// with no tree adds nothing), each with the latest EndUT of those recordings.
+            /// <see cref="PostWalk"/> reads it for the end of the flight that rescued the
+            /// kerbal (<see cref="IsStrandedByRescueFlight"/>).
+            /// </summary>
+            public Dictionary<string, double> RowTreeEndUT =
+                new Dictionary<string, double>(StringComparer.Ordinal);
             /// <summary>
             /// The latest recording StartUT among the rows behind this hold, or NaN when
             /// none is known. The #615 rescue guard compares it with the rescue's UT: a
@@ -575,6 +601,7 @@ namespace Parsek
             dockClaims.Clear();
             rowKerbalsByRecording.Clear();
             touristPassengers.Clear();
+            rescueRecordingByKerbal.Clear();
         }
 
         /// <summary>
@@ -786,6 +813,7 @@ namespace Parsek
             loopingChainIds.Clear();
             careerEntriesByKerbal.Clear();
             touristPassengers.Clear();
+            rescueRecordingByKerbal.Clear();
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;
             nextReservationReleaseUT = double.PositiveInfinity;

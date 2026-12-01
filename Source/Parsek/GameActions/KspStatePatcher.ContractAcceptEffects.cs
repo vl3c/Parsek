@@ -780,6 +780,17 @@ namespace Parsek
             return index;
         }
 
+        /// <summary>
+        /// The names aboard every saved (<c>flightState.protoVessels</c>) and live
+        /// (<c>FlightGlobals.Vessels</c>) vessel now, read through the accept-side world index.
+        /// The reached-rescue pass reads it to tell a kerbal stranded aboard a vessel from one
+        /// aboard none (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER).
+        /// </summary>
+        internal static HashSet<string> ReadCrewAboardAnyVessel()
+        {
+            return BuildContractAcceptWorldIndex().CrewAboard;
+        }
+
         /// <summary>Every saved and live vessel object now, for the regeneration witness.</summary>
         private static HashSet<object> CaptureWorldVesselKeys()
         {

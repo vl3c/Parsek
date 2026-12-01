@@ -2689,7 +2689,7 @@ Flown 2026-11-23 (runner runs `b4-first` / `b4-refly1` / `b4-refly2`): IR-6T `_2
 `_2125` (5 / 0) green on the first flight, both batches pinned whole. CPR-1 `_2138` red on the count alone (4 rows,
 each hop split at its landing; pinned 4), `_2218` PASS. SSC-1 see SEAL-SPLIT-CHAIN-LANE-OWED.
 
-## REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER: after a rewind past a committed rescue, the rescued kerbal never becomes crew when the clock reaches the rescue [FILED 2026-11-23 by code reading (test-gap list batch 4, branch `b4-career`); no red test, no flight; medium (a kerbal the committed timeline rescued stays Unowned, stranded or unlisted, for good)]
+## ~~REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER~~: after a rewind past a committed rescue, the rescued kerbal never becomes crew when the clock reaches the rescue [FILED 2026-11-23 by code reading (test-gap list batch 4, branch `b4-career`); FIXED 2026-11-30, branch `claude/85awjp-rescue-roster` (1.0.4), reworked the same day to the owner ruling below; xUnit `RescuedKerbalRosterTests`; in-game `RescuedKerbalFlipBooksAKerbalRescueRow` (H48) extended, not yet flown; the stranded pod itself is the follow-up on `claude/85awjp-rescue-pod-claim`; medium (a kerbal the committed timeline rescued stays Unowned, stranded or unlisted, for good)]
 
 What the design says: "Rescued kerbals exist from the recovery UT of the recording that rescued
 them" (parsek-game-actions-and-resources-recorder-design.md, the kerbals section).
@@ -2709,11 +2709,92 @@ Second gap seen on the way, also unproven: KerbalRescued is never forwarded to t
 recorder claims the event (filed untagged, e.g. a recovery from the Tracking Station) reaches no
 ledger row at all.
 
-Fix (not narrow, owner questions first): promote a reached KerbalRescue row's kerbal to Crew the
-way reached hires are promoted, and decide what happens to the stranded copy (the Unowned kerbal
-aboard the regenerated stranded vessel, todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS): remove
-him from that vessel, or keep the vessel and treat it as the committed flight's ghost target. A
-lane would be the full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5.
+Correction to the above (decompiled `RecoverAsset.OnParameterStateChange`): stock flips the type
+when AcquireCrew completes, i.e. when the kerbal is taken aboard the player's vessel, mid-flight,
+and again (a no-op) when RecoverKerbal completes at recovery; so the KerbalRescue row is dated at
+the boarding, usually tagged to the live rescue recording.
+
+Owner ruling (Vlad, 2026-11-30): "if I interact with a mission vessel or kerbal, then mission gets
+committed, then I rewind - the mission vessel and kerbal are ghosts, because they're fate is sealed
+on the timeline". For the rescued kerbal (interview answers Q5 and B4): after a rewind he is unusable
+until the committed rescue flight ENDS (held, no stand-in, not a free hire), then he is crew where
+that flight left him (aboard its end-spawned vessel, or Available at the Astronaut Complex when it
+was recovered); a rescued kerbal missing from the roster (the offer is later than the loaded save)
+is created as crew at that moment.
+
+Fix:
+- Promotion at the rescue flight's end, not at the boarding row. `LedgerOrchestrator.ApplyReachedCommittedRescues`
+  runs in every applied patch pass, after the reached hires and before the reached dismissals, on the
+  dismissal pass's clock and skips (rewind UT adjustment pending, clock not ready, held floor).
+  `ResolveCommittedRescuesToMake`: per kerbal name, the latest committed roster row at or before now (the
+  rows the dismissal pass reads; a later dismissal, hire or stand-in of the name hides it, since stock can
+  give an expired applicant's name to a new Unowned contract kerbal) names him once
+  `ResolveRescueFlightEndUT` is reached: the latest end among the rescue row's recording and every
+  committed KerbalAssignment row naming him in that recording's tree (an ownerless rescue ends at its row).
+- `KerbalsModule.PromoteReachedCommittedRescues`, under the crew suppression: Unowned -> Crew; Assigned and
+  aboard no saved or live vessel -> also Available (what stock's `KerbalRoster.ValidateAssignments` does
+  at every load); missing from the roster -> created as Crew with the recorded trait, Available (Q5);
+  already not Unowned, or Dead / Missing in the loaded world -> left alone (rate-limited lines).
+  Idempotent by state.
+- No stand-in, by time (review follow-up): while the walk clock is before the rescue flight's end
+  (`KerbalsModule.IsStrandedByRescueFlight`: that end is the latest EndUT of the rescue row's recording
+  and his rows' recordings in the rescue tree), `KerbalsModule.PostWalk` gives his hold no slot and no
+  stand-in, as for a tourist, even when a later mission's rows are part of the same hold; from that end
+  on, ordinary rules. A walk with no readable clock falls back to the tree rule (`IsRescueFlightHold`:
+  every row from the rescue tree). Known gap: a cutoff walk whose cutoff lies between the rescue
+  flight's start and the boarding does not see the rescue row yet, so it treats him as ordinary crew;
+  the next full walk drops the stand-in. The rescue flight's end is kept on the reservation
+  (`RescueFlightEndUT`) and `ComputeNextReleaseUT` counts it while the clock is before it, as it does a
+  death's respawn instant, so the stand-in flip of a hold a later mission extends recalculates when the
+  clock crosses that end, not at the next walk.
+- Ownerless rescue: `GameStateRecorder.RecordKerbalRescued` forwards a KerbalRescued with no live
+  recorder and no tag straight to the ledger through `OnKscSpending`, the CrewHired / CrewDismissed
+  pattern.
+- The usual rescue is NOT ownerless. RSQ-5's first flight (2026-11-30_2335) showed stock completes
+  the rescue at the map Switch-To onto the stranded pod (`stock: Contract '...' complete` right after
+  the switch, 16 s before the boarding): the switch starts a standalone switch segment of the pod in
+  the live tree, its recorder is live, so the KerbalRescued event is tagged to that segment
+  (`recordingId='<segment>' directToLedger=False`). A fallback stays for a flip with no live tag
+  (the decompile also shows `onCrewBoardVessel` inside `KerbalEVA.proceedAndBoard`): `OnKerbalTypeChange`
+  files the event under the recording of the loaded vessel that carries him when it is a background
+  member of the active tree (`ResolveRescueCarrierRecordingIdLive` -> `ParsekFlight.GetBackgroundRecordingIdForTagging`,
+  pure `SelectRescueCarrierTag`; a live tag always wins), logged `... directToLedger=False
+  owner=boarded-background-member`; with neither, the rescue goes to the ledger as an ownerless row.
+  A plain discard of that recording (the merge dialog's Discard, a scoped or no-op switch-segment
+  discard) reloads no quicksave and leaves him crew aboard, so `KerbalRescued` is one of the
+  irreversible live events `PreserveIrreversibleLiveGameplayOnDiscard` re-homes as an untagged row.
+
+Lines: `Committed rescue of '<name>' ... waits for the flight that rescued him to end at ut=`,
+`Committed rescue applied: '<name>' Unowned -> Crew as the clock reached the end of the flight that
+rescued him (...)`, `... created as Crew (trait=...)`, `PromoteReachedCommittedRescues: rows= promoted=
+freed= created= notUnowned= notAlive= failed=`, `Rescued kerbal hold: '<name>' ... no slot or stand-in`,
+PostWalk summary `rescueHolds=N`, `Game state: KerbalRescued '<name>' ... directToLedger=<bool>`.
+
+Known gap, left open (review nit 2026-11-30): the walk's rescue rule keys on the kerbal's NAME
+(`rescueRecordingByKerbal`), so a different kerbal who later carries the rescued kerbal's name (stock can
+give an expired applicant's name to a new contract kerbal) would read as the rescued one in the
+no-stand-in rule; the promotion pass already hides the rescue behind a later roster row of the name.
+
+No duplicate kerbal: the promotion changes the type of the one roster entry and the creation runs only
+when no entry of the name exists; the end spawn drops a kerbal another live vessel holds
+(`VesselSpawner.RemoveDuplicateCrewFromSnapshotCore`).
+
+The stranded pod (left to the follow-up branch `claude/85awjp-rescue-pod-claim`). From the code:
+taking a kerbal out of a pre-existing vessel is not a claim on it today. Only Dock / Board branch
+points name a target vessel (`ReFlyInvokeHold.CollectChangeClaims`, `GhostChainWalker`), and the
+plain rewind's hold (`ApplyRewindVesselHolds` -> `ReFlyInvokeHold.Classify`) holds the pod only when a
+committed recording of the pod's own launch flies it after the rewind UT. In the usual rescue
+(switch to the pod, EVA the kerbal) nothing records the pod: the switch arms only the outsider
+post-switch watch, which starts a pod recording only if the player changes the pod itself (engines,
+attitude, orbit, part state) before the EVA, and `OnCrewOnEva` branches only from the recording vessel
+or a background tree member. So after a rewind past an accept that predates the load, the pod stays
+live with him aboard (Assigned, Unowned) and is not ghosted; at the rescue flight's end he becomes
+Crew aboard it, and the end spawn leaves his seat on the rescue vessel empty. Only when a pod recording
+exists does the hold remove the pod, and `RescueOrphanedCrew` then frees him (Unowned, Available).
+When the accept is after the load the rebuild never regenerates the pod (`CommittedResolution`).
+
+A lane would be the full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5, or a rewind
+lane over the RSQ fixtures.
 
 ## TEST-GAPS-BATCH3-FLIGHTS-2026-11-21: the batch 3 re-flights, every owed lane green, 14 report-only save blocks armed [FILED 2026-11-21, branch `test-gaps-batch3`; one seam fix (C#, automation-only `PartAction`); OPEN: nothing; the operator / nightly promotion calls of the new lanes are the ordinary ones]
 

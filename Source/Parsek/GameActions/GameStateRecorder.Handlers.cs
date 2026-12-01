@@ -1209,17 +1209,87 @@ namespace Parsek
 
             string name = pcm?.name ?? "";
             string trait = pcm?.experienceTrait?.TypeName ?? "Pilot";
+            RecordKerbalRescued(name, trait, Planetarium.GetUniversalTime(),
+                ResolveRescueCarrierRecordingIdLive(pcm));
+        }
 
+        /// <summary>
+        /// The recording of the vessel that now carries <paramref name="pcm"/>, when that vessel
+        /// is a background member of the active tree: the fallback for a type flip with no live
+        /// tag. A map Switch-To onto the stranded pod completes the usual rescue and starts a
+        /// switch segment whose recorder tags it (RSQ-5); a flip inside
+        /// <c>KerbalEVA.proceedAndBoard</c>'s <c>onCrewBoardVessel</c> (decompiled: the kerbal is
+        /// already in the target part, the focus has not moved yet) can come with no live recorder.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static string ResolveRescueCarrierRecordingIdLive(ProtoCrewMember pcm)
+        {
+            if (pcm == null || HighLogic.LoadedScene != GameScenes.FLIGHT) return null;
+            List<Vessel> loaded = FlightGlobals.VesselsLoaded;
+            for (int i = 0; loaded != null && i < loaded.Count; i++)
+            {
+                Vessel v = loaded[i];
+                if (v == null || v.isEVA || GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                List<ProtoCrewMember> crew = v.GetVesselCrew();
+                for (int c = 0; crew != null && c < crew.Count; c++)
+                {
+                    if (ReferenceEquals(crew[c], pcm)
+                        || (crew[c] != null && string.Equals(crew[c].name, pcm.name, StringComparison.Ordinal)))
+                        return ParsekFlight.GetBackgroundRecordingIdForTagging(v.persistentId);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: the recording a rescue is filed under when no live recording tags it: the
+        /// background tree member that carries the kerbal (<paramref name="carrierRecordingId"/>).
+        /// A live tag always wins; no carrier leaves the event untagged.
+        /// </summary>
+        internal static string SelectRescueCarrierTag(string liveTag, string carrierRecordingId)
+        {
+            return string.IsNullOrEmpty(liveTag) && !string.IsNullOrEmpty(carrierRecordingId)
+                ? carrierRecordingId
+                : null;
+        }
+
+        /// <summary>
+        /// The capture half of <see cref="OnKerbalTypeChange"/> for one rescue, with the clock
+        /// passed in so a test drives it without KSP: emits the KerbalRescued event (tagged to
+        /// the live recording when one owns it) and writes a rescue no recording owns (no live
+        /// recorder, no tag) to the ledger at once, like a hire or a dismissal: the commit
+        /// converter books only events tagged to the committing recording, so an untagged one
+        /// would never become a KerbalRescue row (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER).
+        /// With no live tag, a rescue aboard a background member of the active tree
+        /// (<paramref name="carrierRecordingId"/>, the kerbal boarded the craft from his pod) is
+        /// filed under that member's recording, so the tree's commit books it.
+        /// Returns true when the event was written to the ledger directly.
+        /// </summary>
+        internal static bool RecordKerbalRescued(string name, string trait, double ut,
+            string carrierRecordingId = null)
+        {
             var evt = new GameStateEvent
             {
-                ut = Planetarium.GetUniversalTime(),
+                ut = ut,
                 eventType = GameStateEventType.KerbalRescued,
-                key = name,
-                detail = $"trait={trait}"
+                key = name ?? "",
+                detail = $"trait={trait ?? ""}"
             };
+            string carrierTag = InClockCauseScope
+                ? null
+                : SelectRescueCarrierTag(ResolveCurrentRecordingTag(), carrierRecordingId);
+            if (carrierTag != null)
+                evt.recordingId = carrierTag;
             Emit(ref evt, "KerbalRescued");
 
-            ParsekLog.Info("GameStateRecorder", $"Game state: KerbalRescued '{name}' (trait={trait})");
+            bool forward = ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder());
+            ParsekLog.Info("GameStateRecorder",
+                $"Game state: KerbalRescued '{evt.key}' (trait={trait}) recordingId='{evt.recordingId ?? ""}' " +
+                $"directToLedger={forward}" +
+                (carrierTag != null ? " owner=boarded-background-member" : ""));
+            if (forward)
+                LedgerOrchestrator.OnKscSpending(evt);
+            return forward;
         }
 
         #endregion
