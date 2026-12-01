@@ -69,8 +69,12 @@ namespace Parsek
         // Indices into `rows` of the rows no collapsed ancestor hides, re-derived when the
         // rows or the collapse set change.
         private List<int> visibleRows = new List<int>();
-        // Collapse state for the session, keyed by mission id + element key (design 2.5).
+        // The carets the player flipped from their starting state, for the session, keyed by
+        // mission id + element key (design 2.5): a row is collapsed when it is listed here
+        // XOR it starts collapsed (a burn group, MissionProfileRow.StartsCollapsed).
         private readonly HashSet<string> collapsedKeys = new HashSet<string>(StringComparer.Ordinal);
+        // The keys of the current rows whose caret starts closed.
+        private HashSet<string> startsCollapsedKeys = new HashSet<string>(StringComparer.Ordinal);
 
         private readonly TooltipEchoBox tooltipEcho =
             new TooltipEchoBox(TooltipEchoBox.DefaultSpacing, TooltipEchoBox.SingleLine);
@@ -134,7 +138,7 @@ namespace Parsek
 
         /// <summary>
         /// Opens the Profile on one Mission (the Missions tab's Profile button and the seam's
-        /// <c>op=target window=profile</c>). Retargets an open window; everything starts
+        /// <c>op=target window=profile</c>). Retargets an open window; everything but a burn group starts
         /// expanded (design 2.5).
         /// </summary>
         public void OpenForMission(string targetTreeId, string targetMissionId, string displayTitle)
@@ -164,6 +168,7 @@ namespace Parsek
         {
             profile = built;
             rows = built != null ? built.Rows : new List<MissionProfileRow>();
+            startsCollapsedKeys = StartsCollapsedKeysOf(rows);
             RecomputeVisibleRows();
         }
 
@@ -310,12 +315,30 @@ namespace Parsek
             collapsedKeys.RemoveWhere(k => k.StartsWith(prefix, StringComparison.Ordinal));
         }
 
+        /// <summary>The keys of the rows whose caret starts closed. Pure.</summary>
+        internal static HashSet<string> StartsCollapsedKeysOf(IList<MissionProfileRow> all)
+        {
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            if (all == null) return keys;
+            foreach (MissionProfileRow r in all)
+                if (r != null && r.StartsCollapsed && !string.IsNullOrEmpty(r.Key)) keys.Add(r.Key);
+            return keys;
+        }
+
+        /// <summary>A row's caret state: its starting state, flipped by each click. Pure.</summary>
+        internal static bool IsCollapsed(bool flipped, bool startsCollapsed) => flipped != startsCollapsed;
+
+        private bool IsRowCollapsed(string forMission, string rowKey)
+            => IsCollapsed(collapsedKeys.Contains(CollapseKey(forMission, rowKey)),
+                startsCollapsedKeys.Contains(rowKey ?? ""));
+
         /// <summary>Flips one row's caret, as its click does. Returns the new collapsed state.</summary>
         internal bool ToggleCollapsed(string rowKey)
         {
             string key = CollapseKey(missionId, rowKey);
-            bool nowCollapsed = !collapsedKeys.Remove(key);
-            if (nowCollapsed) collapsedKeys.Add(key);
+            bool flipped = !collapsedKeys.Remove(key);
+            if (flipped) collapsedKeys.Add(key);
+            bool nowCollapsed = IsCollapsed(flipped, startsCollapsedKeys.Contains(rowKey ?? ""));
             RecomputeVisibleRows();
             ParsekLog.Verbose("UI",
                 $"Profile window caret: mission={missionId ?? "<none>"} key={rowKey} " +
@@ -326,7 +349,7 @@ namespace Parsek
         private void RecomputeVisibleRows()
         {
             string forMission = missionId;
-            visibleRows = VisibleRowIndices(rows, key => collapsedKeys.Contains(CollapseKey(forMission, key)));
+            visibleRows = VisibleRowIndices(rows, key => IsRowCollapsed(forMission, key));
         }
 
         /// <summary>
@@ -565,7 +588,7 @@ namespace Parsek
                 GUILayout.Space(CaretSlotWidth);
                 return;
             }
-            bool collapsed = collapsedKeys.Contains(CollapseKey(missionId, row.Key));
+            bool collapsed = IsRowCollapsed(missionId, row.Key);
             var caret = new GUIContent(collapsed ? CaretRight : CaretDown,
                 collapsed ? CaretCollapsedTooltip : CaretExpandedTooltip);
             if (GUILayout.Button(caret, caretStyle, GUILayout.Width(CaretSlotWidth)))

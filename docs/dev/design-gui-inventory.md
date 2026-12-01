@@ -1174,7 +1174,8 @@ column is this mission's own ship and its label the other side, also when KSP ke
 pair under the other mission's identity (`Undocked (Depot (mission 'Kerbal X #3'))` on
 `Deliverer Mun 1`). Between them, one row per player part action
 (`MissionStructureList.PartActions.cs`): `Deployed` / `Retracted` / `Broken`, `Gear deployed`,
-`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine on` / `off`, `Started` /
+`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine running <time>` (one row per burn, close
+burns of one engine grouped under a caret, `design-mission-profile.md` 2.6), `Started` /
 `Stopped` (converters, drills), `Jetpack out`, `Wheel broken` / `repaired`, each `(<part title>
 xK)` for the parts that changed in the same moment; `Experiment: <title> (<situation>)` for each
 experiment run (recorded from 1.0.4 on, part event `ScienceExperimentRun`); and `Science

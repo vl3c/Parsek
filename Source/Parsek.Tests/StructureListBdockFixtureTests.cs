@@ -148,21 +148,21 @@ namespace Parsek.Tests
             Assert.Single(actions, s => s.Label == "Deployed (mediumDishAntenna)" && Math.Abs(s.UT - 571.75) < 0.01);
             Assert.DoesNotContain(actions, s => Math.Abs(s.UT - 539.25) < 0.1);
             Assert.All(actions, s => Assert.True(
-                s.Label.StartsWith("Engine on", StringComparison.Ordinal)
-                || s.Label.StartsWith("Engine off", StringComparison.Ordinal)
+                s.Label.StartsWith("Engine running", StringComparison.Ordinal)
                 || s.Label.StartsWith("Deployed", StringComparison.Ordinal), s.Label));
-            // Every burn that starts also ends: on and off alternate per engine.
-            foreach (var engine in actions.Where(s => s.Label.StartsWith("Engine", StringComparison.Ordinal))
-                         .GroupBy(s => s.Label.Substring(s.Label.IndexOf('('))))
-            {
-                string last = null;
-                foreach (StructureStep s in engine)
-                {
-                    string head = s.Label.StartsWith("Engine on", StringComparison.Ordinal) ? "on" : "off";
-                    Assert.NotEqual(last, head);
-                    last = head;
-                }
-            }
+            // Every burn reads as one row with its length: the Mainsail's ascent burn, the
+            // three asparagus booster pairs that each burned until they staged away, and the
+            // three short trims of the docking approach under one expander.
+            Assert.Single(actions, s => s.Label == "Engine running 2m 0s (liquidEngineMainsail.v2)");
+            Assert.Equal(new[] { "Engine running 13s (liquidEngine2 x2)", "Engine running 28s (liquidEngine2 x2)",
+                    "Engine running 47s (liquidEngine2 x2)" },
+                actions.Where(s => s.Label.Contains("(liquidEngine2 x2)")).Select(s => s.Label).OrderBy(l => l.Length)
+                    .ThenBy(l => l, StringComparer.Ordinal).ToArray());
+            StructureStep trims = actions.Single(s => s.Label == "Engine running 20s in 3 burns (liquidEngine2-2.v2)");
+            Assert.Equal(3, trims.SubSteps.Count);
+            Assert.Equal(trims.UT, trims.SubSteps[0].UT);
+            Assert.All(trims.SubSteps, b => Assert.StartsWith("Burn ", b.Label));
+            Assert.All(actions.Where(s => s.Label != trims.Label), s => Assert.Null(s.SubSteps));
         }
 
         // catches: the in-game shape of this fixture. On load the optimizer splits the
