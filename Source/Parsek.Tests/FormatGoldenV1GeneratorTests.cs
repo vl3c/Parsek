@@ -231,7 +231,7 @@ namespace Parsek.Tests
                 ConfigNode baselineNode = GameStateStore.BuildBaselineNode(baseline);
                 if (baselineNode == null)
                     continue;
-                GameStateStore.WriteBaselineNode(baseline, baselineNode);
+                GameStateStore.WriteBaselineNode(baseline, baselineNode, out _);
                 baselinesNode.AddNode(baselineNode);
             }
 

@@ -230,7 +230,7 @@ namespace Parsek.TestCommands
                 PartParityMotionTransformProgress t = scoutSide.Transforms[i];
                 PartParityMotionTrack track = scoutTracks[i];
                 PartParityMotionPose pose = renderPoses[i];
-                if (t?.Channel == null || track?.Poses == null || pose == null || track.Poses.Count == 0) continue;
+                if (t?.Channel == null || t.Excluded || track?.Poses == null || pose == null || track.Poses.Count == 0) continue;
                 int n = track.Poses.Count;
                 var d = new double[n];
                 int best = 0;
@@ -283,8 +283,9 @@ namespace Parsek.TestCommands
             List<string> channels, out PartParityMotionSideProgress realSide, out PartParityMotionSideProgress scoutSide)
         {
             int nReal = realS?.Count ?? 0, nScout = scoutS?.Count ?? 0;
-            realSide = PartParityMotionRules.SideProgress(realTracks, nReal);
-            scoutSide = PartParityMotionRules.SideProgress(scoutTracks, nScout);
+            List<bool> aliased = AliasedTransforms(realS, realTracks, scoutS, scoutTracks);
+            realSide = PartParityMotionRules.SideProgress(realTracks, nReal, aliased);
+            scoutSide = PartParityMotionRules.SideProgress(scoutTracks, nScout, aliased);
             var s = new PartParityMotionSeries
             {
                 RealS = ToArray(realS), RealProgress = realSide.Progress,
@@ -320,6 +321,29 @@ namespace Parsek.TestCommands
                 s.Transforms.Add(tr);
             }
             return s;
+        }
+
+        /// <summary>Per transform pair (by index), whether its rotation is aliased on the real
+        /// frames (<see cref="PartParityMotionRules.AliasedOnRealFrames"/>); null when none is,
+        /// or when leaving them out would leave no moving transform on the real side (the case
+        /// then keeps the old reading rather than a flat zero progress).</summary>
+        internal static List<bool> AliasedTransforms(IList<double> realS, IList<PartParityMotionTrack> realTracks,
+            IList<double> scoutS, IList<PartParityMotionTrack> scoutTracks)
+        {
+            int pairs = Math.Min(realTracks?.Count ?? 0, scoutTracks?.Count ?? 0);
+            List<bool> aliased = null;
+            bool anotherMoves = false;
+            for (int i = 0; i < pairs; i++)
+            {
+                if (!PartParityMotionRules.AliasedOnRealFrames(realS, realTracks[i], scoutS, scoutTracks[i]))
+                {
+                    if (PartParityMotionRules.TransformProgress(realTracks[i]).Channel != null) anotherMoves = true;
+                    continue;
+                }
+                if (aliased == null) aliased = new List<bool>(new bool[pairs]);
+                aliased[i] = true;
+            }
+            return anotherMoves ? aliased : null;
         }
 
         private static double[] ToArray(IList<double> v)

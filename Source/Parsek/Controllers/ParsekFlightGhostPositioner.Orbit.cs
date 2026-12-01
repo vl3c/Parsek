@@ -218,8 +218,11 @@ namespace Parsek
             state.ghost.transform.rotation = Quaternion.Slerp(
                 startRot, endRot, (float)GhostPlaybackLogic.SmoothStep01(fraction));
             // Replace the tail-start Orbit entry: the LateUpdate re-apply must hold the slide
-            // pose, not snap the ghost back to the tail start.
-            RegisterBodyFixedPoseEntry(state.ghost, body, worldPos, traj.RecordingId, ut);
+            // pose, not snap the ghost back to the tail start. The slide eases its own attitude
+            // toward the tail's (aligned for a controllable ghost), so it is marked with the
+            // tail's source: the seam ease then sees no jump at either end of the slide.
+            RegisterBodyFixedPoseEntry(state.ghost, body, worldPos, traj.RecordingId, ut,
+                host.PlaybackHost.AttitudeSeams.TryGetAlignedFrameRotation(state.ghost, out _));
 
             // Body and altitude for the FX readers, and no velocity: the slide is not a flight
             // path, so re-entry flames fade instead of burning on the last point's velocity.
@@ -454,13 +457,16 @@ namespace Parsek
             if (!ParsekFlight.IsFiniteVector3d(velocity))
                 velocity = Vector3d.zero;
 
-            // Orbital rotation: 3-way branch
+            // Orbital rotation: 3-way branch. A controllable ghost decodes the aligned display
+            // copy instead (nose along velocity, no spin); the conic itself is the recorded one.
             bool hasOfr = TrajectoryMath.HasOrbitalFrameRotation(segment);
             bool spinning = TrajectoryMath.IsSpinning(segment);
+            bool attitudeAligned = TryApplyAlignedAttitude(
+                ghost, segment, ref hasOfr, ref spinning, out OrbitSegment attitudeSegment);
 
             // The attitude is decoded in the conic's own (unturned) frame, then turned with it.
             var (ghostRot, boundaryWorldRot) = ParsekFlight.ComputeOrbitalRotation(
-                segment, orbit, ut, velocity, planetTurn.Unapply(body.position, worldPos), body.position,
+                attitudeSegment, orbit, ut, velocity, planetTurn.Unapply(body.position, worldPos), body.position,
                 planetTurn.Active
                     ? TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(planetTurn.Rotation), ghost.transform.rotation)
                     : ghost.transform.rotation,
@@ -492,14 +498,16 @@ namespace Parsek
                     + " orbitAlt=" + orbitAlt.ToString("F2", CultureInfo.InvariantCulture)
                     + " final=" + GhostRenderTrace.FormatVector3d(ghost.transform.position)
                     + " rot=" + GhostRenderTrace.FormatQuaternion(ghost.transform.rotation)
-                    + " rotationMode=" + (spinning ? "spin-forward" : hasOfr ? "orbital-frame" : "prograde"));
+                    + " rotationMode=" + (attitudeAligned ? "aligned" : spinning ? "spin-forward" : hasOfr ? "orbital-frame" : "prograde"));
             }
 
             // First-activation logging (once per segment)
             if (!host.loggedOrbitRotationSegments.Contains(cacheKey))
             {
                 host.loggedOrbitRotationSegments.Add(cacheKey);
-                if (spinning)
+                if (attitudeAligned)
+                    ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: aligned attitude (controllable ghost, nose along velocity)");
+                else if (spinning)
                     ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: spin-forward (|angVel|={segment.angularVelocity.magnitude:F4})");
                 else if (hasOfr)
                     ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: orbital-frame rotation");
@@ -512,7 +520,7 @@ namespace Parsek
             {
                 // The Orbit re-apply re-evaluates the unturned conic; hold the turned pose in the
                 // body-fixed frame instead (same frame, so a floating-origin shift is exact).
-                RegisterBodyFixedPoseEntry(ghost, body, worldPos, recordingId, ut);
+                RegisterBodyFixedPoseEntry(ghost, body, worldPos, recordingId, ut, attitudeAligned);
                 return;
             }
 
@@ -524,13 +532,14 @@ namespace Parsek
                 recordingId = recordingId,
                 orbitCacheKey = cacheKey,
                 orbitUT = ut,
-                orbitFrameRot = segment.orbitalFrameRotation,
+                orbitFrameRot = attitudeSegment.orbitalFrameRotation,
                 hasOrbitFrameRot = hasOfr,
                 orbitBody = body,
-                orbitAngularVelocity = segment.angularVelocity,
+                orbitAngularVelocity = attitudeSegment.angularVelocity,
                 isSpinning = spinning,
                 orbitSegmentStartUT = segment.startUT,
                 boundaryWorldRot = boundaryWorldRot,
+                attitudeAligned = attitudeAligned,
                 orbitContinuityOffset = rawOrbitContinuityOffset,
                 hasOrbitContinuityOffset = hasOrbitContinuityOffset,
                 orbitContinuityAnchorUT = orbitContinuityAnchorUT,
@@ -548,7 +557,8 @@ namespace Parsek
         /// the predicted-tail slide and a planet-turned tail.
         /// </summary>
         private void RegisterBodyFixedPoseEntry(
-            GameObject ghost, CelestialBody body, Vector3d worldPos, string recordingId, double pointUT)
+            GameObject ghost, CelestialBody body, Vector3d worldPos, string recordingId, double pointUT,
+            bool attitudeAligned)
         {
             if (ghost == null || body == null || body.bodyTransform == null)
                 return;
@@ -563,7 +573,72 @@ namespace Parsek
                 altBefore = body.GetAltitude(worldPos),
                 pointUT = pointUT,
                 interpolatedRot = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation,
+                attitudeAligned = attitudeAligned,
             });
+        }
+
+        /// <summary>
+        /// The aligned attitude rule (design-ghost-attitude-seams.md): for a controllable ghost,
+        /// <paramref name="attitudeSegment"/> is a display copy of <paramref name="segment"/>
+        /// carrying the ghost's aligned orbital-frame rotation, and the two flags are set to
+        /// match; a spinning segment keeps its recorded spin-forward replay; otherwise it is the segment itself and the flags are untouched. Display
+        /// only: anchor poses (<c>TryComputeOrbitalCheckpointAnchorPose</c>) never come here.
+        /// </summary>
+        internal bool TryApplyAlignedAttitude(
+            GameObject ghost, OrbitSegment segment, ref bool hasOfr, ref bool spinning,
+            out OrbitSegment attitudeSegment)
+        {
+            attitudeSegment = segment;
+            // A spinning segment keeps its recorded spin (real motion, e.g. PersistentRotation).
+            if (TrajectoryMath.IsSpinning(segment))
+                return false;
+            if (!host.PlaybackHost.AttitudeSeams.TryGetAlignedFrameRotation(ghost, out Quaternion alignedOfr))
+                return false;
+            attitudeSegment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
+            return true;
+        }
+
+        /// <summary>
+        /// LateUpdate start of the attitude seam ease: hands the watched ghost (the watched
+        /// recording's primary copy) to <see cref="GhostAttitudeSeams"/>.
+        /// </summary>
+        internal void BeginAttitudeFrame()
+        {
+            GameObject watched = null;
+            WatchModeController watch = host.WatchMode;
+            if (watch != null && watch.IsWatchingGhost && host.Engine != null
+                && host.Engine.TryGetGhostState(watch.WatchedRecordingIndex, out GhostPlaybackState ws)
+                && ws != null)
+            {
+                watched = ws.ghost;
+            }
+            host.PlaybackHost.AttitudeSeams.BeginLiveFrame(watched);
+        }
+
+        /// <summary>
+        /// The final writer's attitude for one re-apply entry (design-ghost-attitude-seams.md):
+        /// the target, eased across a Recorded / Aligned seam for a controllable ghost.
+        /// </summary>
+        internal Quaternion ResolveFinalAttitude(
+            ParsekFlight.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation)
+        {
+            CelestialBody body = entry.mode == ParsekFlight.GhostPosMode.Orbit
+                ? entry.orbitBody
+                : entry.mode == ParsekFlight.GhostPosMode.CheckpointPoint
+                    ? (entry.orbitBody ?? entry.bodyBefore)
+                    : entry.bodyBefore;
+            bool hasBody = body != null && body.bodyTransform != null;
+            var frame = new GhostAttitudeFrame
+            {
+                RecordingId = ParsekFlightPlaybackHost.ResolveGhostPosEntryRecordingId(entry),
+                Aligned = entry.attitudeAligned,
+                Target = targetRotation,
+                BodyRotation = hasBody ? body.bodyTransform.rotation : Quaternion.identity,
+                BodyName = hasBody ? body.bodyName : null,
+                BodyRelativePosition = hasBody ? targetPosition - body.position : targetPosition,
+                PlaybackUT = entry.mode == ParsekFlight.GhostPosMode.Orbit ? entry.orbitUT : entry.pointUT,
+            };
+            return host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame);
         }
 
         internal static Vector3d ResolveOrbitContinuityOffset(ParsekFlight.GhostPosEntry entry, double playbackUT)
