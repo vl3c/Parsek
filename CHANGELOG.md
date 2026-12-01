@@ -35,6 +35,8 @@ Not released yet.
   (TIMELINE-OPEN-SCROLLS-TO-NOW)
 - **Mission Log and Profile show one row per engine burn,** with its length; close burns fold
   under one row you can open. Hovering a row shows its game date and time. (LOG-ENGINE-BURN-ROWS)
+- **Replaced readable .txt recording copies are deleted at once,** not kept 14 days like the real
+  recording files; only saves with that debug setting on have them. (DEBUG-MIRRORS-HELD)
 
 ### Fixed
 
