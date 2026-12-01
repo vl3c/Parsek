@@ -1,4 +1,5 @@
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -117,7 +118,119 @@ namespace Parsek
                 "rewatch entered watch mode rec=#{0} id={1}", idx, ghostRecordingId ?? "(null)"));
             host.RequestWatchMapFocusForFarWatch();
             RestoreSwitchCamera();
+            ApplyRewatchPadFraming();
             return true;
+        }
+
+        /// <summary>
+        /// The rewatch's first view (design-mission-rewatch.md 11.16): stock's own pad framing
+        /// (<see cref="RewatchEntryView"/>: FlightCamera's start distance, pitch and heading in the
+        /// surface-north frame it gives a landed vessel) around the root's ghost, written in the
+        /// frame stock reads for the drone with stock's frame blend skipped (the drone's AUTO mode
+        /// changed from ORBITAL on its parking orbit to FREE at the pad). The curtain lifts a few
+        /// frames after this write; a check line reads back the view stock placed.
+        /// </summary>
+        private void ApplyRewatchPadFraming()
+        {
+            rewatchPadFramed = true;
+            rewatchPadFramedFrame = ReadFrameCountCore();
+            FlightCamera cam = FlightCamera.fetch;
+            if (cam == null)
+            {
+                ParsekLog.Warn(CameraTag, "rewatch pad framing skipped: no flight camera");
+                return;
+            }
+            Vector3 horizonDir = RewatchEntryView.StockPadHorizonDirection();
+            float beforePitch = cam.camPitch, beforeHdg = cam.camHdg;
+            Transform pivot = cam.GetPivot();
+            FarWatchCameraFrame frame = FarWatchCameraFrame.Unsupported;
+            string autoMode = "none";
+            float p = 0f, h = 0f, d = 0f;
+            bool applied = false;
+            Vector3 up, north, east;
+            if (pivot != null && drone != null && TryHorizonAt(pivot.position, out up, out north, out east))
+            {
+                Vector3 offset = FarWatchCameraCarry.FromHorizon(horizonDir, up, north, east)
+                    * RewatchEntryView.StockPadDistanceMeters;
+                applied = TryWriteCarriedView(cam, drone, offset, out frame, out autoMode, out p, out h, out d);
+            }
+            float hp, hh;
+            FarWatchCameraCarry.HorizonAngles(horizonDir, out hp, out hh);
+            ParsekLog.Info(CameraTag, FarWatchCameraCarry.FormatCarryLine("rewatch-pad", cam.mode.ToString(), autoMode,
+                frame, host.WatchCameraModeNameForFarWatch, beforePitch, beforeHdg, p, h,
+                applied ? d : RewatchEntryView.StockPadDistanceMeters, hp, hh, applied)
+                + " stockPadPitchRad=0.2 stockPadHdgRad=0.3");
+            if (applied)
+                ArmCameraCheck("rewatch-pad", horizonDir);
+        }
+
+        // ------------------------------------------------------------------ entry curtain
+
+        // Per flight scene (one controller per ParsekFlight): up from the visit's first frame
+        // until the pad framing is on screen, never raised again once lifted.
+        private bool curtainRaised;
+        private bool curtainLifted;
+        private bool curtainDrawn;
+        private float curtainRaisedRealTime;
+        private bool rewatchPadFramed;
+        private int rewatchPadFramedFrame;
+
+        /// <summary>
+        /// Every frame, ahead of the far watch's own update: raises the curtain on the visit's
+        /// flight scene, lifts it once the pad framing is on screen (or the visit ended, or the
+        /// bound passed). Lifted once, it stays down for the rest of the scene.
+        /// </summary>
+        private void UpdateRewatchCurtain()
+        {
+            if (curtainLifted)
+            {
+                curtainDrawn = false;
+                return;
+            }
+            bool visit = RewatchEntryView.IsVisitFlightState(RewatchSession.State);
+            if (!curtainRaised && !visit)
+            {
+                curtainDrawn = false;
+                return;
+            }
+            float now = Time.realtimeSinceStartup;
+            int framesSinceFramed = rewatchPadFramed ? ReadFrameCountCore() - rewatchPadFramedFrame : 0;
+            double secondsRaised = curtainRaised ? now - curtainRaisedRealTime : 0.0;
+            RewatchCurtainAction action = RewatchEntryView.Decide(curtainRaised, curtainLifted, visit,
+                rewatchPadFramed, framesSinceFramed, secondsRaised);
+            switch (action)
+            {
+                case RewatchCurtainAction.Raise:
+                    curtainRaised = true;
+                    curtainRaisedRealTime = now;
+                    ParsekLog.Info(Tag, "rewatch entry curtain raised state=" + RewatchSession.State
+                        + ": the view stays black until the pad framing is on screen");
+                    break;
+                case RewatchCurtainAction.LiftFramed:
+                case RewatchCurtainAction.LiftLeft:
+                case RewatchCurtainAction.LiftTimeout:
+                    curtainRaised = false;
+                    curtainLifted = true;
+                    string line = RewatchEntryView.FormatLiftLine(action, secondsRaised, framesSinceFramed);
+                    if (action == RewatchCurtainAction.LiftTimeout)
+                        ParsekLog.Warn(Tag, line);
+                    else
+                        ParsekLog.Info(Tag, line);
+                    break;
+            }
+            curtainDrawn = RewatchEntryView.IsDrawn(action);
+        }
+
+        /// <summary>ParsekFlight.OnGUI: the curtain, a black screen over the 3D view, while it is up.</summary>
+        internal void DrawRewatchCurtain()
+        {
+            if (!curtainDrawn)
+                return;
+            Event e = Event.current;
+            if (e == null || e.type != EventType.Repaint)
+                return;
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.blackTexture,
+                ScaleMode.StretchToFill, false);
         }
 
         /// <summary>

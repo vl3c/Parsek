@@ -15,7 +15,9 @@ namespace Parsek
     {
         ProjectedVelocity,
         LastForwardFallback,
-        ArbitraryPerpendicularFallback
+        ArbitraryPerpendicularFallback,
+        /// <summary>No usable velocity and no last forward: stock's surface north (FoRModes.SRF_NORTH).</summary>
+        StationaryNorth
     }
 
     internal enum OverlapBridgeRetargetState
@@ -138,6 +140,12 @@ namespace Parsek
         private string lastLoggedWatchTargetMismatch;
         private string lastLoggedWatchFocusKey;
         private string lastLoggedHorizonVectorKey;
+        // The horizon proxy's shown forward and its eased turn (WatchHorizonEase), with the ghost
+        // state and camera mode it belongs to: another of either snaps instead of easing.
+        private WatchHorizonEaseState horizonEase;
+        private GhostPlaybackState horizonEaseOwner;
+        private WatchCameraMode horizonEaseMode;
+        private HorizonForwardSource horizonEaseLastSource;
         private bool lastMapViewEnabled;
         private bool pendingMapFocusRestore;
         internal bool ensureGhostOrbitRenderersAttempted;
@@ -2248,6 +2256,7 @@ namespace Parsek
             currentCameraMode = WatchCameraMode.Free; // auto-detect will set this on first frame
             ClearRememberedWatchCameraStates();
             lastLoggedHorizonVectorKey = null;
+            ResetHorizonEase();
             // Reset the one-shot EnsureGhostOrbitRenderers latch on every watch
             // session start. Entering watch while map view is already open primes
             // pendingMapFocusRestore to true without an off→on transition, so
@@ -2320,6 +2329,7 @@ namespace Parsek
             lastLoggedWatchTargetMismatch = null;
             lastLoggedWatchFocusKey = null;
             lastLoggedHorizonVectorKey = null;
+            ResetHorizonEase();
             lastMapViewEnabled = false;
             pendingMapFocusRestore = false;
             ensureGhostOrbitRenderersAttempted = false;
@@ -2922,6 +2932,9 @@ namespace Parsek
             // Only the inertial heading above the surface-heading band adds this term; it is never
             // subtracted from the recorded vector (see ResolveWatchHeadingVelocity).
             Vector3 bodyFrameVelocity = (Vector3)body.getRFrmVel(ghostPos);
+            // Stock frames a landed vessel facing surface north (FoRModes.SRF_NORTH), so a
+            // stationary ghost's basis faces north along the spin axis too.
+            Vector3 northAxis = body.bodyTransform != null ? body.bodyTransform.up : Vector3.up;
             var (forward, horizonVelocity, headingVelocity,
                 headingFrame, source) =
                 ComputeWatchHorizonBasis(
@@ -2930,11 +2943,82 @@ namespace Parsek
                     up, state.lastInterpolatedSurfaceVelocity,
                     state.lastInterpolatedSurfaceVelocitySource,
                     state.lastInterpolatedVelocity, bodyFrameVelocity,
-                    state.lastValidHorizonForward);
-            state.horizonProxy.rotation = Quaternion.LookRotation(forward, up);
+                    state.lastValidHorizonForward, northAxis);
+            Vector3 shown = StepHorizonEase(state, forward, up, source);
+            state.horizonProxy.rotation = Quaternion.LookRotation(shown, up);
             state.lastValidHorizonForward = forward;
             LogHorizonForwardState(state, up, forward, horizonVelocity,
                 headingVelocity, bodyFrameVelocity, headingFrame, source);
+        }
+
+        private void ResetHorizonEase()
+        {
+            horizonEase = default(WatchHorizonEaseState);
+            horizonEaseOwner = null;
+        }
+
+        /// <summary>
+        /// The forward the horizon proxy shows this frame: the basis forward, reached over
+        /// <see cref="WatchHorizonEase.DurationSeconds"/> of real time when it turned by more than
+        /// <see cref="WatchHorizonEase.MinAngleDeg"/>; at once for another ghost or camera mode.
+        /// </summary>
+        private Vector3 StepHorizonEase(GhostPlaybackState state, Vector3 forward, Vector3 up,
+            HorizonForwardSource source)
+        {
+            bool immediate = !ReferenceEquals(horizonEaseOwner, state) || horizonEaseMode != currentCameraMode;
+            horizonEaseOwner = state;
+            horizonEaseMode = currentCameraMode;
+            HorizonForwardSource fromSource = horizonEaseLastSource;
+            horizonEaseLastSource = source;
+            Vector3 shown = WatchHorizonEase.Step(ref horizonEase, forward, up, ReadUnscaledDeltaTimeCore(),
+                immediate, out WatchHorizonEaseEvent ev);
+            if (ev == WatchHorizonEaseEvent.Started)
+            {
+                ParsekLog.Info("CameraFollow", WatchHorizonEase.FormatStartLine(watchedRecordingIndex,
+                    watchedRecordingId, fromSource.ToString(), source.ToString(), horizonEase.AngleDeg,
+                    ReadCameraViewHeadingToken()));
+            }
+            else if (ev == WatchHorizonEaseEvent.Finished)
+            {
+                ParsekLog.Info("CameraFollow", WatchHorizonEase.FormatEndLine(watchedRecordingIndex,
+                    watchedRecordingId, horizonEase.ElapsedSeconds, ReadCameraViewHeadingToken()));
+            }
+            return shown;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadUnscaledDeltaTimeCore() => Time.unscaledDeltaTime;
+
+        /// <summary>
+        /// The camera's heading around its pivot relative to the ghost's north, in degrees, read
+        /// from where stock placed it (<c>?</c> when unreadable): the ease's start and end lines
+        /// carry it, so a log shows whether the view turned with the basis.
+        /// </summary>
+        private static string ReadCameraViewHeadingToken()
+        {
+            try
+            {
+                FlightCamera cam = FlightCamera.fetch;
+                Transform pivot = cam != null ? cam.GetPivot() : null;
+                if (pivot == null)
+                    return "?";
+                Vector3 pivotPos = pivot.position;
+                Vector3 offset = cam.transform.position - pivotPos;
+                CelestialBody body = FlightGlobals.getMainBody((Vector3d)pivotPos);
+                if (body == null || body.bodyTransform == null || offset.sqrMagnitude < 1e-6f)
+                    return "?";
+                if (!FarWatchCameraCarry.TryHorizonBasis(pivotPos, (Vector3)body.position, body.bodyTransform.up,
+                        out Vector3 hUp, out Vector3 hNorth, out Vector3 hEast))
+                    return "?";
+                FarWatchCameraCarry.HorizonAngles(
+                    FarWatchCameraCarry.ToHorizon(offset.normalized, hUp, hNorth, hEast),
+                    out float _, out float hdg);
+                return hdg.ToString("F1", CultureInfo.InvariantCulture);
+            }
+            catch (Exception)
+            {
+                return "?";
+            }
         }
 
         /// <summary>

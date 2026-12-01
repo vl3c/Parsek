@@ -726,6 +726,7 @@ namespace Parsek
         /// <summary>Per-frame progress of the frame-counted waits, and the camera net (7.5).</summary>
         internal void Update()
         {
+            UpdateRewatchCurtain();
             if (!IsRunning)
             {
                 RunPostTeardown();
