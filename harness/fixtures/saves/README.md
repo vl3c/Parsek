@@ -1319,6 +1319,20 @@ stays historical as in the source. Built and drift-gated by
 `harness/tools/build_refly_a_recorded_replay_scope.py` (`--check`) and
 `harness/lib/test_refly_a_recorded_replay_scope.py`. Host of `FW-15-far-watch-ghost-ends-no-loop`.
 
+### refly-a-recorded-overlap-loop (GAME Mode = SANDBOX, derived from refly-a-recorded)
+
+`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/`, the loadmeta and every
+other line of `persistent.sfs`) with two values of the Kerbal X pod tip's RECORDING node
+(`8da7c2c2a6d84505b4bc121fdb9f528f`, UT [191.04, 2348.55], Destroyed) changed:
+`loopPlayback = False` -> `True` and `loopIntervalSeconds = 10` -> `600` (no `loopTimeUnit`,
+so seconds). The pod tip loops on its own every 600 s, shorter than its 2157.5 s, so it is a
+plain one-recording overlap loop: copy k launches at 191.04 + 600 k and up to four copies fly
+at once; a looping recording renders without the replay-scope latch. The mission stays
+unlooped (no loop unit). No committed host had an overlapping loop (design-far-watch.md 13,
+"Loop lanes"). Built and drift-gated by `harness/tools/build_refly_a_recorded_overlap_loop.py`
+(`--check`) and `harness/lib/test_refly_a_recorded_overlap_loop.py`. Host of
+`FW-30-far-watch-w-overlap-copies`.
+
 ### refly-a-recorded-end-spawn (GAME Mode = SANDBOX, derived from refly-a-recorded)
 
 `refly-a-recorded` byte for byte (every recording sidecar, `AddOns/` and every other line)

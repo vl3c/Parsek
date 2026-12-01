@@ -19,6 +19,8 @@ Not released yet.
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes
   every Parsek window. (ESC-CLOSES-WINDOWS)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
+- **In a far watch, W reaches the newer copy of a recording that loops with overlapping copies,**
+  near your ship through the near watch. (FAR-WATCH-W-OVERLAP-COPIES)
 - **Time warp goes to 1x when a watch ends** and the camera comes back to your ship, whatever the
   rate was during the watch. (WATCH-END-WARP-TO-1X)
 - **A watched ghost that becomes a real vessel no longer switches you to it.** The camera returns

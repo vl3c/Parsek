@@ -3239,6 +3239,33 @@ namespace Parsek
             worldRotation = Quaternion.identity;
             return watchMode != null && watchMode.TryGetWatchedGhostRootPose(out worldPosition, out worldRotation);
         }
+        /// <summary>
+        /// W in a far watch to a newer copy of the watched recording (design-far-watch.md 13 #30):
+        /// the W buttons' decision for the slot's copy, which is not the watched copy. The range
+        /// is read from the ship (<see cref="GhostDistanceToShipForFarWatch"/>).
+        /// </summary>
+        internal FarWatchWatchRequest DecideFarWatchRequestForLoopCopy(int index, out double distanceToShip,
+            out bool onShipBody)
+        {
+            distanceToShip = double.NaN;
+            onShipBody = false;
+            if (farWatch == null)
+                return FarWatchWatchRequest.RefusedNoReading;
+            var committed = RecordingStore.CommittedRecordings;
+            bool resolvable = index >= 0 && index < committed.Count && committed[index] != null
+                && engine != null && engine.ghostStates.ContainsKey(index);
+            onShipBody = resolvable && IsGhostOnShipBody(index);
+            distanceToShip = resolvable ? GhostDistanceToShipForFarWatch(index) : double.NaN;
+            return farWatch.DecideWatchRequest(index, resolvable, false, onShipBody, distanceToShip,
+                "w-loop-copy", false, out _);
+        }
+
+        /// <summary>Carries out a far-watch-owned W decision for a loop copy (the hand-back).</summary>
+        internal bool ActOnFarWatchRequestForLoopCopy(FarWatchWatchRequest d, int index, string recordingId)
+        {
+            return farWatch != null && farWatch.ActOnWatchRequest(d, index, recordingId);
+        }
+
         /// <summary>The loop cycle the engine slot of <paramref name="index"/> draws, or -1.</summary>
         internal long SlotLoopCycleForFarWatch(int index)
         {

@@ -2582,6 +2582,8 @@ namespace Parsek
                 return;
             if (TryCycleToNewerMissionCopyInFarWatch())
                 return;
+            if (TryCycleToNewerOverlapCopyInFarWatch(RecordingStore.CommittedRecordings))
+                return;
 
             var committed = RecordingStore.CommittedRecordings;
             Func<int, bool> isEligible = idx =>
