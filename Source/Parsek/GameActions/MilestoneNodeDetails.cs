@@ -71,17 +71,21 @@ namespace Parsek
             internal int RecordDates;
             internal int KindsObserved;
             internal int KindsUpgraded;
+            /// <summary>Unpaid world records dated from their reach row (todo
+            /// REPLAY-RECORD-UNPAID-REACH-LOST).</summary>
+            internal int RecordReachDates;
 
             internal bool Any => DatesRestored > 0 || DetailsRestored > 0 || RowsRead > 0
-                || ParentDates > 0 || RecordDates > 0 || KindsObserved > 0 || KindsUpgraded > 0;
+                || ParentDates > 0 || RecordDates > 0 || KindsObserved > 0 || KindsUpgraded > 0
+                || RecordReachDates > 0;
 
             internal string Describe()
             {
                 return string.Format(IC,
                     "datesRestored={0} detailsRestored={1} rowsRead={2} parentDates={3} recordDates={4} " +
-                    "kindsObserved={5} kindsUpgraded={6}",
+                    "kindsObserved={5} kindsUpgraded={6} recordReachDates={7}",
                     DatesRestored, DetailsRestored, RowsRead, ParentDates, RecordDates,
-                    KindsObserved, KindsUpgraded);
+                    KindsObserved, KindsUpgraded, RecordReachDates);
             }
         }
 
@@ -612,6 +616,31 @@ namespace Parsek
             ParsekLog.Verbose(Tag,
                 $"PatchMilestones: set date of record '{qualifiedId}' ut={lastCreditUT.ToString("R", IC)} " +
                 $"(the last ledger row that credited a threshold; bandMoved={(bandMoved ? "true" : "false")})");
+            return true;
+        }
+
+        /// <summary>
+        /// An unpaid world record (todo REPLAY-RECORD-UNPAID-REACH-LOST) holding a committed
+        /// reach row's value gets that row's UT, the last improvement stock dated it with: set
+        /// when the patch moved the record (<paramref name="bandMoved"/>) or the reached node has
+        /// no date. A live improvement the patch kept keeps its own date.
+        /// </summary>
+        internal static bool SyncRecordReachDate(ProgressNode node, double reachUT, bool bandMoved,
+            string qualifiedId, Counts counts)
+        {
+            if (node == null || !node.IsReached || node.IsComplete || !IsRealDate(reachUT))
+                return false;
+            TryReadAchieveDate(node, out double current);
+            if (!bandMoved && IsRealDate(current))
+                return false;
+            if (IsSameDate(current, reachUT))
+                return false;
+            TrySetAchieveDate(node, reachUT);
+            if (counts != null)
+                counts.RecordReachDates++;
+            ParsekLog.Verbose(Tag,
+                $"PatchMilestones: set date of unpaid record '{qualifiedId}' ut={reachUT.ToString("R", IC)} " +
+                $"(the committed reach row it holds; bandMoved={(bandMoved ? "true" : "false")})");
             return true;
         }
     }
