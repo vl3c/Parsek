@@ -1,17 +1,21 @@
 # Recorder Format Step - Design Document
 
 *Smaller recording files for every flight recorded from this step on, and compressed
-Rewind-to-Launch saves, without touching a single file an earlier build wrote.*
+Rewind-to-Launch saves and Re-Fly points, without touching a file an earlier build wrote.*
 
-**Status:** DESIGN, awaiting owner review (todo `RECORDER-FORMAT-STEP`). No production code
-yet. Code citations are `path:line` in the tree this document was written against (main at
+**Status:** DESIGN, revision 2 after owner review (todo `RECORDER-FORMAT-STEP`). No production
+code yet. Code citations are `path:line` in the tree this document was written against (main at
 1dddb9ef2, 1.0.4 unreleased); `v1.0.3` was checked where the downgrade story depends on it.
+Revision 2 (2026-12-01) adds rulings R6 to R9 (questions Q1, Q2 and Q4 answered, Q3 superseded
+by R8), rewrites the optimizer rule (section 4), traces and compresses the Re-Fly points
+(section 8.6) and specifies the damaged-save message (sections 8.5, 8.6.7).
 
-**Settled before review (owner rulings, 2026-12-01):**
+**Settled (owner rulings, 2026-12-01):**
 
-- R1. "We have to be backwards compatible and old recordings are immutable." No existing
-  recording is ever converted or rewritten into the new layout, not opt-in, not one time; it
-  stays readable by every later build.
+- R1. "We have to be backwards compatible and old recordings are immutable." An untouched
+  recording is never converted or rewritten into the new layout, not opt-in, not one time; a
+  segment the optimizer rebuilds by merging with a new-layout piece is written in the new layout
+  (R8). Every recording stays readable by every later build.
 - R2. An older Parsek build hides (keeps inert, never deletes) missions recorded in the new
   trajectory layout; they come back when the player updates.
 - R3. New Rewind-to-Launch saves are compressed. Existing plain ones stay as they are and keep
@@ -21,6 +25,22 @@ yet. Code citations are `path:line` in the tree this document was written agains
   shortening, no size cap. Retention is out of scope.
 - R5. Recording fewer points for spinning vessels is a later, separate step (new recordings
   only, tolerance 0.25 m and 0.5 degree, proven by a lane first). This design stays lossless.
+- R6 (was Q1, option A). A save made mid-flight on the new build and opened in an older Parsek
+  loses the new-layout part of that unfinished flight. The CHANGELOG entry of the bump PR says
+  so (section 9.1). There is no "old layout until commit" path.
+- R7 (was Q2, option B). New Re-Fly points (`Parsek/RewindPoints/<rpId>.sfs`) are compressed
+  too. Existing plain ones stay and keep working. The career-start snapshot stays plain.
+  Accepted cost: an older Parsek cannot Re-Fly a separation saved after the update.
+- R8 (replaces Q3). "Can't we regenerate (like the optimizer does) recording segments in the
+  new format by using the old data? We have to keep optimizer logical compatibility so we don't
+  break anything related to Mission Profile etc." The optimizer's decisions never read the
+  layout: merge, split, role re-read and the fixed point are identical whatever the layouts. A
+  merge writes the newer layout of its inputs; a split keeps the parent's (section 4).
+- R9 (was Q4, option A). A damaged compressed Rewind-to-Launch save shows ONE on-screen message
+  on that click: a one-shot `ParsekLog.ScreenMessage`, no new UI surface (section 8.5). The same
+  message at the Re-Fly click for a damaged compressed Re-Fly point is designed in section 8.6.7
+  and marked proposed: same rule as the launch save, the owner has not ruled on Re-Fly points
+  (question Q6).
 
 ---
 
@@ -31,32 +51,47 @@ yet. Code citations are `path:line` in the tree this document was written agains
    12). Nothing about how it plays back changes: every recorded number comes back bit for bit.
 2. **Everything recorded before the update stays exactly as it is on disk** (R1). The update
    never rewrites an old recording to make it smaller. Existing saves therefore do not shrink;
-   only new flights are smaller.
+   only new flights are smaller. The one exception is the optimizer joining an old piece of a
+   flight with a new piece: the joined recording is written in the new layout, losslessly, and
+   the replaced file is kept in `_versions/` for 14 days (R4, R8). No ordinary play produces
+   such a pair today (section 4.2).
 3. **A save mixes old and new recordings freely.** A mission recorded before the update and one
    recorded after it load, play, Re-Fly, rewind and save side by side.
-4. **Opening a save in an older Parsek build** hides every committed mission that holds a new
+4. **The optimizer behaves exactly as before** (R8). Which recordings are joined, where they
+   are cut, the role each row shows and the Mission Profile are the same whatever layout each
+   recording is in.
+5. **Opening a save in an older Parsek build** hides every committed mission that holds a new
    recording, with the existing load notice ("1 recorded mission was made by a different Parsek
    version. It is kept unchanged in this save but not loaded."); the mission is written back
    unchanged on every save and comes back after updating (R2). Missions recorded entirely
    before the update stay fully usable in the older build.
-   **Exception, flagged (section 9.1, question Q1):** an unfinished flight inside a save made
-   mid-flight by the new build is not kept by an older build; that is today's rule for any
-   Parsek version difference, and the older build cannot be changed.
-5. **New Rewind-to-Launch saves are about a tenth of their old size** (10.7% measured on the
+   **Exception, accepted (R6, section 9.1):** an unfinished flight inside a save made mid-flight
+   by the new build loses its new-layout part in an older build. The CHANGELOG says so.
+6. **New Rewind-to-Launch saves are about a tenth of their old size** (10.7% measured on the
    largest one, 1,350,819 -> 145,180 bytes). Older Rewind-to-Launch saves stay plain and keep
    working (R3). An older Parsek build shows the Rewind button of a launch saved after the
-   update greyed out; in practice the whole mission is already hidden there (rule 4).
-6. **A damaged new-layout file is detected, never half-read.** Each new file carries a
-   checksum; a file that fails it is treated like any other unreadable recording file today.
+   update greyed out; in practice the whole mission is already hidden there (rule 5).
+7. **New Re-Fly points are about a tenth of their old size** (8.7% measured over six real
+   flight-harvested points, section 12). Older Re-Fly points stay plain and keep working (R7).
+   An older Parsek cannot Re-Fly a separation saved after the update; in practice the mission
+   is hidden there (rule 5). One older-build path does more than that and is flagged at the top
+   of section 8 (question Q5).
+8. **A damaged new file is detected, never half-read.** Each new file carries a checksum; a
+   recording file that fails it is treated like any other unreadable recording file today. A
+   damaged compressed Rewind-to-Launch save shows one on-screen message when the player clicks
+   Rewind (R9).
 
 ## 2. Scope and non-goals
 
 In scope:
 
 - A second trajectory sidecar layout (`.prec`, PSK0 format version 2) used for every recording
-  created by the new build, and the rules that keep each recording in the layout it was born
-  in.
-- A compressed container for new Rewind-to-Launch saves (`Parsek/Saves/parsek_rw_*`).
+  created by the new build, and the rules that keep each recording in its own layout (section 4),
+  including the one place a layout changes: an optimizer merge with a new-layout piece (R8).
+- A compressed container for new Rewind-to-Launch saves (`Parsek/Saves/parsek_rw_*`) and new
+  Re-Fly points (`Parsek/RewindPoints/<rpId>`), one container and one resolver family for both
+  (section 8).
+- The damaged-save message (R9) and the proposed Re-Fly variant (section 8.6.7).
 
 Non-goals:
 
@@ -64,14 +99,12 @@ Non-goals:
   for spinning vessels (R5) is a separate tested step; the new layout assumes no sampling
   density (section 5.6) so that step needs no layout change.
 - **Old files untouched** (R1): no converter, no background re-encode, no "compact my save"
-  action.
+  action. The optimizer merge of section 4.1 is the only write of old samples in the new layout.
 - **Snapshot sidecars unchanged.** `_vessel.craft` / `_ghost.craft` are already Deflate + CRC32
   (PSN0, `Source/Parsek/Recording/SnapshotSidecarCodec.cs:33-45`, `:187-210`).
 - **Retention unchanged** (R4): the `_versions/` hold, its quarantine and the collector rules
   are not touched.
-- **Rewind-to-Separation quicksaves** (`Parsek/RewindPoints/<rp>.sfs`) and the career-start
-  snapshot (`Parsek/Saves/parsek_career_start.sfs`) stay plain in this step (R3 names launch
-  saves only; question Q2).
+- **The career-start snapshot** (`Parsek/Saves/parsek_career_start.sfs`) stays plain (R7).
 - The `.pann` annotation cache, the readable `.txt` mirrors and the `.sfs` metadata are not
   re-encoded.
 
@@ -163,30 +196,182 @@ carry a nonzero flags byte.
    `ApplyPersistenceArtifactsFrom` to a deep clone (`Source/Parsek/Recording/Recording.cs:1253`).
    The per-recording rule (section 4) therefore needs no new plumbing on those paths; it needs
    the three overwrites of item 2 removed.
+8. **No decision reads the format number** (the basis of R8). Every read of
+   `RecordingFormatVersion` in `Source/Parsek` outside persistence and the route proof is log
+   text: the ghost positioner (`ParsekFlightGhostPositioner.RecordedRelative.cs:41`, `:54`;
+   `.Loop.cs:338-343`; `.WorldPosition.cs:110`), `ParsekFlight.GhostPositioning.cs:717`,
+   `:725`, `ParsekKSC.Playback.cs:770`, `GhostMapPresence.StateVectors.cs:922`, `:1122-1126`,
+   `RecordingTree.cs:742`. The optimizer touches it once, the split copy (`:1882`);
+   `CanAutoMerge`, `WouldSplitRulesCutJoin` (`RecordingOptimizer.SplitRules.cs:620`), the split
+   candidate search, `CommittedListOptimizer.ReReadRowRoles` and
+   `MissionProfileBuilder.BuildProfile` (`Missions/MissionProfileBuilder.cs:79`) do not read
+   it. The recorders' Relative-anchor log lines print `RecordingStore.CurrentRecordingFormatVersion`,
+   not the recording's own number (`FlightRecorder.RelativeAnchors.cs:695`, `:759`;
+   `BackgroundRecorder.RelativeAnchors.cs:717`, `:809`); `SessionMerger` passes Current into two
+   boundary helpers (`SessionMerger.cs:762`, `:945`) whose version parameter reaches only log
+   text. Section 7 switches the log lines to the recording's own number.
+9. **A chain holds one layout today, so the "two rows" question (old Q3) had a wrong premise.**
+   A chain is made by exactly four producers: the optimizer split (chain stamped at
+   `CommittedListOptimizer.cs:620-621`, halves inherit the layout at `:1882`), the Re-Fly
+   splitter (`SplitAtUT`, `RecordingOptimizer.cs:2260`, same copy), the hydration-repair
+   predecessor join (`ParsekScenario.HydrationRepair.cs:211-245`, which sets an existing
+   recording's chain id and index from its successor), and the live-copy chain carry
+   (`TreeCommitService.LiveFlownCopy.cs:436-452`, the same recording id taking its committed
+   copy's chain id). `CanAutoMerge` merges only consecutive members of one chain on branch 0
+   with no child branch point after the first (`RecordingOptimizer.cs:95-101`). A flight "in the
+   air at the update" is an active tree in a save written before the update (updating Parsek
+   means quitting KSP). Its active recording is v1 and keeps growing as v1: the recorder appends
+   into the existing tree recording (`ParsekFlight.RecorderSession.cs:20-55`) and a split
+   recorder's capture is appended by `AppendCapturedDataToRecording`
+   (`ParsekFlight.SplitBranching.cs:259`), neither of which touches the target's number. A new
+   v2 recording appears only behind a branch point (a split child, a switch continuation, an EVA)
+   and is never a chain neighbour of the v1 one. So no flight in progress at the update ever
+   became two rows. The only path to a v1 + v2 consecutive chain pair is the hydration-repair
+   join (or a future chain producer); had the refusal of revision 1 shipped, such a pair would
+   have stayed two member rows under one chain block of the Recordings table
+   (`UI/RecordingsTableUI.TableRows.cs:896`, `DrawChainBlock`) where today's build shows one.
+   R8 removes the refusal, so the pair merges exactly as today.
 
-## 4. The rule that makes R1 hold: the layout follows the recording
+## 4. The rule that makes R1 and R8 hold: the layout follows the recording
+
+### 4.1 The rule
 
 - `Recording.RecordingFormatVersion` stops meaning "the build that last saved this" and means
-  "the layout this recording is written in". It is set once, when the recording is created,
-  and never changed.
-- A recording created by the new build gets 2 (the field initializer, `Recording.cs:12`, and
-  the three creation sites that stamp it explicitly: `ParsekFlight.RecorderSession.cs:1300`,
-  `ParsekFlightPostSwitchAutoRecord.cs:1060`, `SwitchSegmentBuilder.cs:598`).
+  "the layout this recording is written in". It is set when the recording is created and
+  changes in exactly one place: an optimizer merge with a newer-layout piece (below).
+- A recording created by the new build gets 2: the field initializer (`Recording.cs:12`), the
+  three creation sites that stamp it explicitly (`ParsekFlight.RecorderSession.cs:1300`,
+  `ParsekFlightPostSwitchAutoRecord.cs:1060`, `SwitchSegmentBuilder.cs:598`), the transient
+  capture recording (`FlightRecorder.StopAndFinalize.cs:28-31`) and
+  `RecordingStore.CreateRecordingFromFlightData` when its caller names no number
+  (`RecordingStore.cs:378`).
 - A recording loaded from a save keeps the number the save gives it (1 or 2).
 - Every write of a recording, for any reason, writes its own layout: v1 recordings are written
   by today's v1 writer, byte for byte as today; v2 recordings by the v2 writer.
-- A recording derived from another one inherits its layout (item 7 above): an optimizer split,
-  a Re-Fly HEAD/TIP split, a session merge, a deep clone.
-- Two recordings of different layouts are never merged into one (section 7, question Q3).
+- A recording derived from another one inherits its layout (3.2, item 7): an optimizer split, a
+  Re-Fly HEAD/TIP split, a session merge, a deep clone.
+- Samples appended to a live recording take that recording's layout (4.3).
+- **Merge (R8):** `RecordingOptimizer.MergeInto(target, absorbed)` (`RecordingOptimizer.cs:1315`)
+  leaves the target at the newer layout of its two inputs: v1 + v1 -> v1, v1 + v2 -> v2,
+  v2 + v1 -> v2, v2 + v2 -> v2. One assignment after the refusals at the top of `MergeInto`
+  (a refused merge returns null and changes nothing): `target.RecordingFormatVersion =
+  Math.Max(target.RecordingFormatVersion, absorbed.RecordingFormatVersion)`. The pass already
+  marks the target dirty (`CommittedListOptimizer.cs:184`), so the next sidecar write encodes
+  the target's old samples in v2, losslessly (the contract of 5.5: every value the v1 writer
+  would store, bit for bit), and the commit batch moves the replaced v1 head to `_versions/`,
+  where GC-15 keeps it (R4). Verbose when the number moves:
+  `MergeInto: layout lifted 1 -> 2 for '<target>' (absorbed '<absorbed>' is 2)`. This is the one
+  place old data is written in the new layout.
+- A split (`SplitAtSection`, `:1882`) keeps the parent's layout, unchanged.
 
 Why rewriting a v1 recording for its own reasons does not break R1: the paths that rewrite a
-recording today (the optimizer's split, the Re-Fly splitter, the quickload-resume trim, the
-merge of a session, the hydration repairs) keep doing exactly what they do today in exactly the
-v1 encoding today's build uses. No recorded value is re-encoded into another layout, and the
-point rows a cut keeps are byte-identical to the rows it read. R1 forbids a layout conversion;
-it does not freeze a recording against the player's own Re-Fly or against the commit-time
-optimizer, which have always rewritten files and keep the replaced file in `_versions/` (R4,
-unchanged).
+recording today (the optimizer's split and trim, the Re-Fly splitter, the quickload-resume trim,
+the merge of a session, the hydration repairs, an optimizer merge of two v1 pieces) keep doing
+exactly what they do today in exactly the v1 encoding today's build uses. No recorded value is
+re-encoded into another layout, and the point rows a cut keeps are byte-identical to the rows it
+read. The only re-encode is the merge with a v2 piece, which R1 as reworded names; its old
+samples come back bit for bit, and the file they were in is kept for 14 days (R4).
+
+### 4.2 Every place data is combined or moved between recordings
+
+| Site | What moves | Resulting layout |
+|---|---|---|
+| Optimizer merge `MergeInto` (`RecordingOptimizer.cs:1315`; pass `CommittedListOptimizer.cs:147-200`, call `:173`) | absorbed points, events, sections, orbit segments appended to the target | newer of the two (4.1) |
+| Optimizer split `SplitAtSection` (`RecordingOptimizer.cs:1647`, copy `:1882`) | tail sections to a new recording | parent's |
+| Re-Fly HEAD / TIP `SplitAtUT` (`:2260`, from `RecordingTreeSplitter`) | same cut | origin's (HEAD is the original object, TIP the copy) |
+| Optimizer tail trim (`TrimBoringTailsForOptimization`, `CommittedListOptimizer.cs:652`, call `:81`) | in place | own |
+| Session merge (`SessionMerger.cs:95-135`, `:125`) | one source recording re-sectioned | source's |
+| Recorder flush (`FlushRecorderToTreeRecording`, `ParsekFlight.RecorderSession.cs:20-55`) | live samples appended to the tree recording | target's |
+| Split-recorder capture (`AppendCapturedDataToRecording`, `ParsekFlight.SplitBranching.cs:259`; callers `:493`, `:1453`, `ParsekFlightSplitBrancher.cs:308`) | a transient capture (stamped Current, `FlightRecorder.StopAndFinalize.cs:28-31`) appended to the target | target's; the transient's number is dropped with it and must stay so (test, 10.2) |
+| Re-Fly provisional and in-place fork (`RewindInvoker.BuildProvisionalRecording`, `RewindInvoker.MarkerWrite.cs:605-627`) | new recording; copies the origin's pre-rewind anchor tail as new data | 2 |
+| Fork migration (`MergeJournalOrchestrator.MigrateActiveReFlyForkIntoCommittedTree`, `Rewind/MergeJournalOrchestrator.cs:1203`, `AddOrReplaceRecording` of the same object) | the object moves between trees | fork's own (2) |
+| Live flown copy (`RecordingTree.DeepClone`, `RecordingTree.cs:60-90`, from `ParsekFlight.TreeRestore.cs:2400` and `ParsekScenario.VesselLifecycle.cs:485`) and its commit union with the chain carry (`TreeCommitService.LiveFlownCopy.cs:436-452`) | per-recording clone, later a same-id replace | each recording's own |
+| `Recording.DeepClone` / `ApplyPersistenceArtifactsFrom` (`Recording.cs:1237-1253`, `:1441-1446`; hydration repairs `ParsekScenario.HydrationRepair.cs:66`, `:419`, `:808-809`, `:995-996`; INV10 `Analyzer/Rules/Inv10CodecRoundtrip.cs:61`) | full copy | source's |
+| Hydration-repair chain join (`ParsekScenario.HydrationRepair.cs:211-245`) | chain id and index only, no samples | each keeps its own; a later merge of the pair follows 4.1 |
+| Quickload-resume trim (`ParsekScenario.TrimForQuickloadResume`) | in place | own |
+| Pre-Re-Fly anchor snapshot (`Recording.cs:1667-1680`; `PRE_REFLY_ANCHOR`, `RecordingTreeRecordCodec.cs:1115-1130`) | detached copy, stored as text in the `.sfs` | own number; the node is text, layout-neutral |
+
+### 4.3 A v1 recording still being flown keeps growing as v1 (recommendation)
+
+The append paths of 4.2 (recorder flush, split-recorder capture) add samples to the existing
+recording object and leave its number alone, so a v1 recording loaded from a mid-flight save
+keeps recording in v1 until the flight ends. **Recommended: keep that.** It needs no code (only a
+test that pins it), it is R1 (the untouched part is never re-encoded), and it shrinks the R6
+loss: a save made mid-flight on the new build and opened in an older one keeps that recording,
+because it is v1, and loses only the recordings created after the update. The cost is that the
+continuation samples of a flight saved mid-flight across the update are stored v1 (larger).
+Lifting it at a flush would mean a re-encode at an arbitrary frame and would move a recording
+the older build could otherwise keep into the part R6 loses.
+
+### 4.4 What a lifted merge costs an older build: nothing beyond the absorbed piece
+
+- Both members of a merge pair are in one tree: a chain id is minted by a split of one recording
+  (or carried within one tree by the repair and the live-copy union, 3.2 item 9). `CanAutoMerge`
+  does not compare `TreeId` itself; nothing in this design relies on more than the producers.
+- Before the merge that tree holds the v2 piece, so v1.0.3 holds the whole tree inert (6.4).
+  After the merge it holds the v2 target: the same tree, the same hold. No mission becomes
+  hidden that was not hidden already.
+- Every reference to the absorbed id is handled by today's pass, unchanged and layout-blind:
+  ledger rows retagged to the target (`RetagLedgerActionsAfterOptimizationMerge`,
+  `CommittedListOptimizer.cs:788`), the awaiting stock payout moved
+  (`InFlightRecoveryRequest.MoveAwaitingStockPayout`, `:188-189`), tree state
+  (`UpdateTreeStateAfterOptimizationMerge`, `:1054`), anchors repointed
+  (`RepointAnchorsAfterOptimizationMerge`, `:270`), the committed-list removal through
+  `RemoveCommittedAt` (the index seam), the chain re-index and the absorbed files deleted.
+  Supersede rows: `CanAutoMerge` refuses a recording on the old side of any row and any pair a
+  live Re-Fly session or merge journal holds (`RecordingOptimizer.cs:66-92`). The lift adds no
+  id, row or reference that v1.0.3 could act on.
+- On v1.0.3 the target is a recording of an inert tree, so its id counts as known (6.4 step 5)
+  and the collector keeps its files; ledger rows tagged to it are treated as rows of any inert
+  recording (`Ledger.cs:961`, a comment, read by lane DG-1).
+- Route proof: a route source is never merged (4.5).
+- `.pann`: the absorbed recording's cache is deleted with its files; the target's cache key
+  carries the source format version (`PannotationsSidecarBinary.cs:22`, `:515`), so a lifted
+  target's cache is invalidated once and rebuilt (`SmoothingPipeline.cs:569-577`), the cost of
+  a cold miss.
+- A quicksave written before the merge names the target at format 1 with the v1 head's hash;
+  loading it resolves that hash to the retained v1 file (`design-load-restores-the-save.md` 4.4)
+  and the stamps agree (6.3). A save written after names format 2 and the v2 hash. Both are
+  consistent.
+
+### 4.5 Supply routes are never lifted
+
+`RunOptimizationPass` collects every route source id and holds live copies
+(`CommittedListOptimizer.cs:59-70`); `ChooseMergeCandidateIndex` (`:311-330`) skips any pair
+that touches one; the split and trim passes take the same set (`:81`, `:128-129`). A Re-Fly of a
+flight a route names is refused at the gate (owner ruling Q17, `RewindInvoker.Gate.cs:110-120`).
+So no optimizer merge moves a route source's number, `RouteStore.FirstDifferingField`
+(`RouteStore.cs:2229-2257`) never sees a format drift from it, and no route pauses. No fix is
+needed; a test pins it (10.2).
+
+### 4.6 The fixed point is unchanged
+
+- No decision reads the layout (3.2 item 8), so `RunMergeSplitToFixedPoint`
+  (`CommittedListOptimizer.cs:118-131`) takes the same merges, splits and role re-reads, in the
+  same order, for any assignment of layouts; only the numbers stamped on rows differ.
+- The lift is monotone (`max`) and idempotent; a split copies the parent's number. The number
+  never feeds back into a decision, so it cannot start a re-glue / re-cut loop.
+  `WouldSplitRulesCutJoin` (`RecordingOptimizer.SplitRules.cs:620`) is not touched.
+- After a reload the v2 decode returns the same lists bit for bit (5.5), so the decisions taken
+  on the reloaded save equal the decisions taken in memory.
+- A later split of a lifted row gives two v2 halves, including samples that were v1 before the
+  merge; they are the same values, written losslessly.
+
+### 4.7 The rule the owner may prefer instead
+
+The coordinator chose "the newer layout only when a new-layout piece is part of the merge". The
+alternative is "every segment the optimizer rebuilds goes to the current layout": any merge, any
+split and any trim writes v2. What it would change:
+
+- Old missions the optimizer touches (a v1 + v1 merge, a split or tail trim of a v1 row on a cold
+  load or a commit, the Re-Fly HEAD / TIP of an old recording) would be re-encoded, so an older
+  build would hide them (6.4), where under the chosen rule it hides only missions that already
+  hold a v2 recording.
+- More of the save shrinks over time (old rows rewritten as the player plays).
+- Splits would stop copying the parent's number, so a split of a v1 row gives two v2 rows; the
+  decisions and rows stay the same (4.6), only the files differ.
+- R1's wording would have to say "a segment the optimizer rewrites", not "merges with a
+  new-layout piece".
 
 ## 5. The new trajectory layout (PSK0 format version 2)
 
@@ -351,7 +536,8 @@ writer's own choices: bit 0 = `ShouldWriteSectionAuthoritativeTrajectory(rec)`
 (`TrajectoryTextSidecarCodec.cs:397-401`), the flat list `L` = `null` when bit 0 is set, else
 `GetFlatFallbackPointsForWrite(rec)` (`:751-757`), the orbit list `O` = `null` when bit 0 is
 set, else `rec.OrbitSegments` (`TrajectorySidecarBinary.cs:234-260`). It then elides a list
-only when the reader can rebuild it exactly.
+only when the reader can rebuild it exactly. The same contract is what makes the lifted merge
+of 4.1 lossless for the old samples it re-encodes.
 
 Both rebuilds are frozen copies inside the v2 codec, not calls into the shared
 `TrajectoryTextSidecarCodec` helpers, so a later change to playback or to the v1 helpers cannot
@@ -434,10 +620,11 @@ PSN0 (0) do not move: no node shape and no snapshot changes.
 - **Policy amendment (owner review):** `design-save-format-policy.md` section 2 rule 4 says an
   Upgradable item "loads and writes current on the next save". For these two rows it must read:
   "A recording at an older registered layout is read through its decode branch and keeps that
-  layout for life: it is written back in its own layout, never upgraded (owner ruling
-  2026-12-01, old recordings are immutable)." Section 1's table gains a note that
-  `recordingFormatVersion` is the recording's own layout. The amendment ships in the same PR as
-  the bump.
+  layout: it is written back in its own layout, never upgraded, except that an optimizer merge
+  with a newer-layout recording writes the merged recording in the newer layout (owner rulings
+  2026-12-01: old recordings are immutable; optimizer logical compatibility)." Section 1's table
+  gains a note that `recordingFormatVersion` is the recording's own layout. The amendment ships
+  in the same PR as the bump.
 - **Golden folder:** `Source/Parsek.Tests/Fixtures/FormatGolden/v2/`, written once by a new
   `FormatGoldenV2GeneratorTests.WriteV2` (`PARSEK_WRITE_FORMAT_GOLDEN=v2`): the v1 golden save
   loaded and saved by the new build, plus one new committed tree recorded through the
@@ -458,10 +645,10 @@ PSN0 (0) do not move: no node shape and no snapshot changes.
 | missing / 0 | any | PreBaseline, as today | as today |
 
 The disagreeing pairs cannot be produced by a correct writer (a recording is only ever written
-in its own layout). Today's `SidecarStampsAgreeWithMetadata` accepts "metadata Current,
-sidecar Upgradable" (`RecordingSidecarStore.cs:551-560`); under the new rule it requires
-equality, because accepting a v1 file under a v2 recording would silently convert it on the
-next write.
+in its own layout; a lifted merge writes the number and the file together at the next save).
+Today's `SidecarStampsAgreeWithMetadata` accepts "metadata Current, sidecar Upgradable"
+(`RecordingSidecarStore.cs:551-560`); under the new rule it requires equality, because
+accepting a v1 file under a v2 recording would silently convert it on the next write.
 
 ### 6.4 How v1.0.3 treats a new-layout recording (traced; R2)
 
@@ -502,7 +689,7 @@ DG-1 (10.4) reads it.
 
 **Consequence worth stating:** a mission recorded before the update and then Re-Flown, or
 continued into a new segment, on the new build now holds a v2 recording, so the older build
-hides that whole old mission too.
+hides that whole old mission too. A lifted merge (4.1) hides nothing new (4.4).
 
 ### 6.5 All writes, no threshold
 
@@ -524,22 +711,39 @@ bytes, became 12,313). Decided, not an open question.
 | Content hashes, retained versions (`design-load-restores-the-save.md` 4.4) | hash of the raw file bytes, layout-neutral; a v2 head hashes its compressed bytes | unchanged (R4) |
 | A future save-time validation cache (another thread's work; not in this tree) | must key on the file's hash and length, so a layout cannot change under a cached "valid" | interface note only |
 | Readable `.txt` mirror (`WriteReadableTrajectoryMirror`, `:1850-1862`) | text from memory, `version` = the recording's own number | layout-neutral; harness readers (`samplingq`, `endingsq`) read no version |
-| `.pann` cache | key includes `SourceRecordingFormatVersion` = the recording's own number | old `.pann` stay valid (3.2, item 4) |
-| Route proof of source (`RouteStore.cs:2245`) | unchanged | old numbers never move, so no route pauses |
+| `.pann` cache | key includes `SourceRecordingFormatVersion` = the recording's own number | old `.pann` stay valid (3.2, item 4); a lifted merge target's is rebuilt once (4.4) |
+| Route proof of source (`RouteStore.cs:2245`) | unchanged | old numbers never move, and route sources are never merged (4.5), so no route pauses |
 | Optimizer split (`SplitAtSection`, `RecordingOptimizer.cs:1647-1890`) | both halves keep the parent's layout (`:1882`) | a v1 recording cut stays v1, rows byte-identical |
-| Optimizer merge (`CanAutoMerge`, `:26`) | new refusal: different `RecordingFormatVersion` -> no merge, Verbose `rejecting merge ... - layouts v1/v2` (next to `SplitRulesKeepApart`, `RecordingOptimizer.SplitRules.cs:108-134`) | a v2 recording's points are never folded into a v1 file and no v1 file is folded into a v2 one (question Q3) |
+| Optimizer merge (`MergeInto`, `:1315`) | the target takes the newer layout of the pair (4.1); `CanAutoMerge` (`:26`) is unchanged and reads no layout | v1 + v1 stays v1; only a merge with a v2 piece writes the old samples in v2, losslessly, the replaced head retained (R4, R8) |
+| Append into a live recording (`FlushRecorderToTreeRecording`, `AppendCapturedDataToRecording`) | the target's own layout | a v1 recording still being flown stays v1 (4.3) |
 | Re-Fly split (`RecordingTreeSplitter` -> `SplitAtUT`) | HEAD and TIP keep the origin's layout; the provisional / fork is a new recording, v2 | the origin's samples keep their v1 bytes |
 | Re-Fly provisional (`RewindInvoker.BuildProvisionalRecording`, `RewindInvoker.MarkerWrite.cs:605-627`) | new recording, v2; it copies the origin's pre-rewind anchor tail as new data | the origin's file is not written |
 | Quickload-resume trim (`ParsekScenario.TrimForQuickloadResume`) | trims in place, writes in the recording's own layout on the next save | in-flight recordings only; layout kept |
 | Session merge (`SessionMerger.cs:119-125`) | merged result keeps the source's layout | as today |
 | Hydration repairs (`ParsekScenario.HydrationRepair.cs:809`, `:996`) | `ApplyPersistenceArtifactsFrom` copies the layout | as today |
+| Recorder Relative-anchor log lines (`FlightRecorder.RelativeAnchors.cs:695`, `:759`; `BackgroundRecorder.RelativeAnchors.cs:717`, `:809`) | print the recording's own number instead of Current (3.2 item 8) | log text only; lanes RL-1 and LT-2 re-pinned (10.4) |
 | Analyzer INV10 (`Analyzer/Rules/Inv10CodecRoundtrip.cs:108-125`) | round-trips each recording in its own layout | extended to assert `PointBitsEqual` on both layouts |
 | Fixture builder `harness/tools/build_duna_one_recorded.py` (`:475-495`, a Python PSK0 v1 walker) | must refuse a format-2 file by name | its committed inputs are v1 |
 | In-game cells `RuntimeTests.cs:8432`, `:8457` | read "format == Current" | change to "a supported layout" |
 
-## 8. Rewind-to-Launch save compression
+## 8. Rewind file compression
 
-### 8.1 Today
+> **LOUD FLAG, older build, Re-Fly points (section 8.6.4, question Q5).** v1.0.3 concludes an
+> OLD recording for good and deletes the record of a compressed Re-Fly point taken in a flight
+> that began before the update, when that flight is saved mid-flight on the new build, opened
+> in v1.0.3 and committed there. Path: `Source/Parsek/Rewind/LoadTimeSweep.cs:301-410`
+> (`SweepMissingRewindPointQuicksaves`, identical at v1.0.3): the existence check at
+> `:316-319` finds no `<rpId>.sfs`, the seal at `:353-369` sets the slot tip recording to
+> `Immutable`, and `RewindPointReaper.ReapOrphanedRPs` (`:384` ->
+> `Rewind/RewindPointReaper.cs:77-187`) removes the point. The slot tip is the old (v1) parent
+> recording of a breakup (`Controllers/ParsekFlightSplitBrancher.cs:2180-2182`). A plain point
+> would stay open on v1.0.3. It is inside R6 (a mid-flight save opened in an older build) but
+> adds a durable change to an old recording that survives the update back. Safest option:
+> write a Re-Fly point plain when any of its slots names an old-layout recording (Q5, option B,
+> recommended). Every other older-build path for compressed rewind files hides the point or
+> leaves it inert; none deletes a committed recording, a supersede row or a file (8.4, 8.6.4).
+
+### 8.1 Rewind-to-Launch saves today
 
 - Written by `FlightRecorder.CaptureRewindSave` (`Source/Parsek/Recording/FlightRecorder.StartRecording.cs:35-93`):
   `GamePersistence.SaveGame` writes `saves/<save>/parsek_rw_<6hex>.sfs` at the save root
@@ -552,7 +756,8 @@ bytes, became 12,313). Decided, not an open question.
   `RewindLauncher.ExecuteRewindSaveLoad` (`:562-694`: `File.Copy` to the root temp
   `<name>.sfs`, `:585`; `PreProcessRewindSave`, `:603`; `GamePersistence.LoadGame`, `:611`;
   temp deleted, `:614`; a null game logs an Error and returns false, `:616-624`; an exception
-  resets the flags, deletes the temp and returns false, `:681-693`).
+  resets the flags, deletes the temp and returns false, `:681-693`). The same method serves
+  Warp to game start from the career-start snapshot (its `messageLabel`).
 - Collected by `ParsekFileCollector.CollectRewindSaves` (`Source/Parsek/Recording/ParsekFileCollector.cs:1246-1266`):
   only names that start `parsek_rw_` and end `.sfs` (`IsCollectableRewindSaveName`,
   `:1237-1243`), unreferenced by any save.
@@ -560,7 +765,8 @@ bytes, became 12,313). Decided, not an open question.
   (`ParsekScenario.LoadExternalFiles`, `Controllers/ParsekScenario.LoadSteps.cs:224-246`:
   `parsek_rw_*.sfs` at the save root only).
 - The offline analyzer's INV9 (`Analyzer/Rules/Inv9RewindPoint.cs:100-135`, `:176`, `:205-213`)
-  checks existence and parses the file as a ConfigNode.
+  checks existence and parses the file as a ConfigNode. It reads launch saves only, never
+  Re-Fly point files.
 - `PreParsekBackup` copies only `persistent.sfs`, its `.loadmeta` and `Ships` /
   `Subassemblies` (`LogIO/PreParsekBackup.cs:51-53`, `:171`), and runs only for a save without
   a Parsek footprint, so it never meets a rewind save. The test-batch baseline copies the whole
@@ -572,8 +778,9 @@ bytes, became 12,313). Decided, not an open question.
 
 ### 8.2 The container: gzip
 
-New Rewind-to-Launch saves are written as `Parsek/Saves/<name>.sfs.gz`: a standard gzip file
-(RFC 1952) holding the exact bytes KSP's `SaveGame` wrote.
+New Rewind-to-Launch saves are written as `Parsek/Saves/<name>.sfs.gz`, and new Re-Fly points as
+`Parsek/RewindPoints/<rpId>.sfs.gz` (8.6): a standard gzip file (RFC 1952) holding the exact
+bytes KSP's `SaveGame` wrote.
 
 - Header written: `1f 8b 08 00` + mtime 0 + XFL 0 + OS 255 (10 bytes, no optional fields);
   body: one raw Deflate stream (`DeflateStream`, Optimal); trailer: CRC-32 of the plain bytes,
@@ -585,10 +792,31 @@ New Rewind-to-Launch saves are written as `Parsek/Saves/<name>.sfs.gz`: a standa
 - Why gzip and not a PSN0-style container: same compression, same CRC, but any tool opens it.
   A player stuck on an older build, or a developer reading a bug report, can `gunzip` the file
   to the plain `.sfs` that build reads (the base name does not change).
-- Why the double extension: the old collector and the old existence check look for names ending
-  `.sfs`; `.sfs.gz` ends `.gz`, so an older build never treats it as a rewind save (8.4). An
-  extension starting `sfs` (`.sfsz`) is avoided on purpose: Windows' three-character extension
-  match lets `*.sfs` match it.
+- Why the double extension: the old collector and the old existence checks look for names
+  ending `.sfs`; `.sfs.gz` ends `.gz`, so an older build never treats it as a rewind file (8.4,
+  8.6.4). An extension starting `sfs` (`.sfsz`) is avoided on purpose: Windows' three-character
+  extension match lets `*.sfs` match it.
+
+**One helper family serves both directories.** `RewindFileContainer` (new, pure over byte
+arrays plus one thin file shell) works on a plain path and its `.gz` sibling and knows nothing
+about which directory it is in:
+
+- `ResolveExisting(plainPath)`: `plainPath + ".gz"` if it exists, else `plainPath` if it
+  exists, else null.
+- `TryWriteCompressedFromPlain(plainSource, plainDestination, out stats)`: reads the plain
+  source, gzips it, `FileIOUtils.SafeWriteBytes` (`LogIO/FileIOUtils.cs:317-343`, `.tmp` then
+  rename) to `plainDestination + ".gz"`; any exception before the rename returns false with the
+  reason and leaves the destination untouched.
+- `ExpandTo(storedPath, plainTarget)`: a plain stored file is copied as today; a `.gz` is
+  inflated and verified fully in memory, then the plain bytes are written to the target.
+  Throws `RewindFileDamagedException(reason)` on a container failure, so callers can tell
+  damage from an I/O error.
+- `ReadPlainBytes(storedPath)`: the same verify, returning the bytes (for the Re-Fly gate's
+  deep parse, 8.6.3).
+
+`RecordingPaths.ResolveRewindSavePath(name)` (8.3) and
+`RecordingPaths.ResolveRewindPointQuicksavePath(rp)` (8.6.2) are one-line wrappers that build
+the plain path and call `ResolveExisting`. Nothing else in the tree names the `.gz` extension.
 
 **Versioning:** gzip carries no Parsek version; the extension names the container and the
 payload is a stock KSP `.sfs`, whose shape is KSP's, not Parsek's. So no `SaveFormat` row is
@@ -597,31 +825,29 @@ doc gains one sentence saying so (same PR). The rejected alternative and its cos
 PSN0-style header with a registered `rewind-save-container` row gives a version field and loses
 tool readability.
 
-### 8.3 Write and expand sites
+### 8.3 Rewind-to-Launch write and expand sites
 
-- **Resolver** `RecordingPaths.ResolveRewindSavePath(name)`: `<name>.sfs.gz` if it exists, else
-  `<name>.sfs`, else null. `CanRewind`, `TimelineWindowUI.DoesRewindSaveExistUncached`,
-  `ExecuteRewindSaveLoad` and INV9 all call it; nothing else names the extension.
-- **Write** (`CaptureRewindSave`, replacing the `File.Move` at `:75`): read the root `.sfs`
-  bytes, gzip them, `FileIOUtils.SafeWriteBytes` (`LogIO/FileIOUtils.cs:317-343`, temp +
-  rename) to `Parsek/Saves/<name>.sfs.gz`, then delete the root `.sfs` and `.loadmeta`. Info
-  `Rewind save written compressed: name=<n> raw=<bytes> stored=<bytes>`. Any exception before
-  the rename: Warn `Rewind save compression failed (<type>: <msg>); kept plain` and fall back to
-  today's `File.Move` of the plain file, so the launch stays rewindable on every build.
-- **Expand** (`ExecuteRewindSaveLoad`, replacing the `File.Copy` at `:585`): when the resolver
-  returns the `.gz`, inflate and verify it fully in memory, then write the plain bytes to the
-  same root temp path today's copy uses (`BuildRewindTempSavePath`, `:791-794`); everything
-  after (`PreProcessRewindSave`, `LoadGame`, temp delete) is unchanged. Info
-  `Rewind save expanded: name=<n> stored=<bytes> raw=<bytes> crc=ok`. A plain file takes
-  today's `File.Copy`.
+- **Resolver** `RecordingPaths.ResolveRewindSavePath(name)`. `CanRewind`,
+  `TimelineWindowUI.DoesRewindSaveExistUncached`, `ExecuteRewindSaveLoad` and INV9 all call it.
+- **Write** (`CaptureRewindSave`, replacing the `File.Move` at `:75`):
+  `TryWriteCompressedFromPlain` from the root `.sfs` to `Parsek/Saves/<name>.sfs`, then delete
+  the root `.sfs` and `.loadmeta`. Info
+  `Rewind save written compressed: name=<n> raw=<bytes> stored=<bytes>`. On false: Warn
+  `Rewind save compression failed (<reason>); kept plain` and today's `File.Move` of the plain
+  file, so the launch stays rewindable on every build.
+- **Expand** (`ExecuteRewindSaveLoad`, replacing the `File.Copy` at `:585`): `ExpandTo` the
+  resolved file into the same root temp path today's copy uses (`BuildRewindTempSavePath`,
+  `:791-794`); everything after (`PreProcessRewindSave`, `LoadGame`, temp delete) is
+  unchanged. Info `Rewind save expanded: name=<n> stored=<bytes> raw=<bytes> crc=ok`. A plain
+  file takes today's copy.
 - **Collector:** `IsCollectableRewindSaveName` accepts `parsek_rw_*.sfs` and
   `parsek_rw_*.sfs.gz`; the stem strips whichever suffix matched, so the reference check
-  (`:1254-1256`) is unchanged.
-- **Not compressed:** `CareerStartSnapshot` (`Harness/CareerStartSnapshot.cs:75-86`) and
-  `RewindPointAuthor` (`Rewind/RewindPointAuthor.cs:528-534`) keep writing plain `.sfs`
-  (section 2; question Q2).
+  (`:1254-1256`) is unchanged. A `parsek_rw_*.sfs.gz.tmp` left by a crash is deleted as
+  transient.
+- **Not compressed:** `CareerStartSnapshot` (`Harness/CareerStartSnapshot.cs:75-86`) keeps
+  writing plain `.sfs` (R7). Re-Fly points are compressed (8.6).
 
-### 8.4 What an older build does with a compressed rewind save (traced; R3)
+### 8.4 What an older build does with a compressed Rewind-to-Launch save (traced; R3)
 
 - **The mission is normally hidden already.** A `.sfs.gz` rewind save is only ever captured for
   a recording the new build created, which is v2, so its tree is held inert by v1.0.3 (6.4);
@@ -638,20 +864,219 @@ tool readability.
   for the new build.
 - Verdict: not worse than "rewind unavailable for that mission". No loud flag needed here.
 
-### 8.5 Failure handling
+### 8.5 Rewind-to-Launch failure handling and the damaged-save message (R9)
 
-- **Damaged or truncated `.sfs.gz`** (bad header, inflate error, CRC or length mismatch): no
-  temp file is written, `ExecuteRewindSaveLoad` resets the rewind flags as its catch does today,
-  logs Error `Rewind save damaged: name=<n> reason=<crc-mismatch|...>` and returns false. The
-  file is not deleted (the collector deletes only unreferenced names). Today a failed load shows
-  the player nothing (Error log only); question Q4 proposes one screen message.
+- **Damaged or truncated `.sfs.gz`** (bad header, inflate error, CRC or length mismatch):
+  `ExpandTo` throws `RewindFileDamagedException` before any temp file is written.
+  `ExecuteRewindSaveLoad` catches it ahead of its general catch, resets the rewind flags as that
+  catch does today, logs Error `Rewind save damaged: name=<n> reason=<crc-mismatch|...>`, posts
+  the R9 message and returns false. The file is not deleted (the collector deletes only
+  unreferenced names).
+- **The R9 message, specified.** Wording: `Cannot rewind: the saved game for this launch is
+  damaged`. Call site: the new `RewindFileDamagedException` catch in
+  `RewindLauncher.ExecuteRewindSaveLoad` (`Rewind/RewindLauncher.cs:562-694`), as
+  `ParsekLog.ScreenMessage(RewindSaveDamagedMessage, 5f)` (`LogIO/ParsekLog.cs:822-850`; it
+  prefixes `[Parsek] ` like every Parsek screen message). One message per click: the method
+  runs once per click and returns false, and nothing retries it. It fires for an event the
+  player caused (a click that changed nothing it was asked to), never for a standing condition:
+  the Rewind button itself stays as it is (enabled while the file exists), because telling
+  damage apart would mean inflating every compressed rewind save while the table draws. Only a
+  `.gz` file can raise it; a plain save that fails to load keeps today's log-only behaviour.
+  Test: `RewindSaveContainerTests.DamagedSave_PostsOneMessage_AndKeepsTheFile` installs
+  `ParsekLog.ScreenMessageSinkForTesting`, points a recording at a `.sfs.gz` with a flipped CRC
+  byte, calls the load, and asserts exactly one message equal to the constant, the Error line,
+  a false return, reset flags, no root temp and the `.gz` byte-identical. The GUI inventory
+  (`docs/dev/design-gui-inventory.md`) counts the new message (90 -> 91 screen messages) in the
+  same PR.
 - **Disk full on write:** `SafeWriteBytes` leaves the destination untouched and throws; the
-  fallback keeps the plain file (8.3). Disk full on expand: the temp write throws, the existing
-  catch deletes the partial temp, the rewind does not start.
+  fallback keeps the plain file (8.3). Disk full on expand: the temp write throws an I/O
+  exception (not the damaged one), the existing catch deletes the partial temp, the rewind does
+  not start, no R9 message.
 - **Crash after the compressed write, before deleting the root `.sfs`:** the root
   `parsek_rw_*.sfs` is swept on the next session's first load (`LoadSteps.cs:224-246`), as a
   crashed rewind temp is today.
 - **Crash during a rewind** leaves the root temp, swept the same way.
+
+### 8.6 Re-Fly points (R7)
+
+#### 8.6.1 Today
+
+- **Writer.** A split authors a point (`RewindPointAuthor.Begin`, callers
+  `Controllers/ParsekFlightSplitBrancher.cs:907` and `Recording/BackgroundRecorder.SplitDetection.cs:557`;
+  breakup `TryAuthorRewindPointForBreakup`, `ParsekFlightSplitBrancher.cs:916-941`, called at
+  `:2264`). The record stores `quicksaveFilename = Parsek/RewindPoints/<rpId>.sfs`
+  (`Rewind/RewindPointAuthor.cs:147-160`, at `:153`; persisted by `Rewind/RewindPoint.cs:90`,
+  `:147`). One frame later (`RunDeferred`, `:358-363`) `ExecuteDeferredBody` (`:392+`) saves the
+  game to the root temp `Parsek_TempRP_<rpId>` (`:489`, `RunSideSaveKeepingSaveStamp`), ensures
+  the directory (`RecordingPaths.EnsureRewindPointsDirectory`, `Recording/RecordingPaths.cs:174-191`,
+  via `:518`), moves the file with `FileIOUtils.SafeMove` (`:528-534`), deletes the root
+  `.loadmeta` (`:540`) and logs `[RewindSave] Wrote rp=<id> path=Parsek/RewindPoints/<id>.sfs
+  bytes=<n> ms=<n>` (`:550-552`). A failure rolls the point back (`RollbackBegin`, `:650`).
+- **Path helpers.** `RecordingPaths.BuildRewindPointRelativePath` (`:160-165`),
+  `RewindPointsSubdir` (`:167`).
+- Every reader of the file is listed with its decision in 8.6.3.
+
+#### 8.6.2 The record keeps the logical `.sfs` name
+
+The record's `quicksaveFilename` stays `Parsek/RewindPoints/<rpId>.sfs` even when the file on
+disk is `<rpId>.sfs.gz`; every reader resolves it through
+`RecordingPaths.ResolveRewindPointQuicksavePath(rp)` (8.2). Why: writing `.sfs.gz` into the
+record would let v1.0.3 pass its existence check (`RewindInvoker.Gate.cs:84-93` at v1.0.3),
+run the deep parse on gzip bytes (`ConfigNode.Load`, v1.0.3 `:451`), fail it, and persist
+`corrupted = True` (`MarkCorrupted`, today `RewindInvoker.Gate.cs:568-574`, read at `:75`),
+which disables the point for good, after the update too. With the logical name v1.0.3 reports
+the file missing and marks nothing (8.6.4). No new record field and no save-format change.
+
+#### 8.6.3 Every reader and writer, decided
+
+| Site | Decision | Why |
+|---|---|---|
+| Writer `RewindPointAuthor.ExecuteDeferredBody` (`RewindPointAuthor.cs:489`, `:518`, `:528-534`, `:540`, `:550-552`) | **writes compressed**: `SaveGame` to the root temp as today; `TryWriteCompressedFromPlain(root temp, Parsek/RewindPoints/<id>.sfs)` (Q5 option B, if ruled: plain when a slot names an old-layout recording); delete the root temp and `.loadmeta`. On false: Warn `Rewind point compression failed (<reason>); kept plain` and today's `SafeMove`; if that also fails, today's `RollbackBegin` | R7; the fallback keeps the point re-flyable on every build |
+| Its log line (`:550-552`) | `Wrote rp=<id> path=<the file written> bytes=<stored> raw=<plain> ms=<n>` | the path names the real file; ST-2 and STR-3 pin it (10.4) |
+| Record `RewindPointAuthor.cs:153`, `RewindPoint.cs:90`, `:147` | **unchanged** (logical `.sfs` name) | 8.6.2 |
+| Gate existence `RewindInvoker.Gate.cs:96-101` | **reads through the resolver** | otherwise every compressed point reads "Quicksave file missing on disk" |
+| Gate deep parse `PartLoaderPrecondition.Check` (`:136-147`, `:487-530`, `ConfigNode.Load` at `:503`) | **reads through the helper**: `ReadPlainBytes`, then `ConfigNode.Parse` on the text if open point P6 confirms it parses like `ConfigNode.Load`, else expand to a root temp, `ConfigNode.Load` it, delete it. A container failure fails the check with `Quicksave file is damaged (<reason>)` and marks the point corrupted, as a parse failure does today. Cached per point (`PreconditionCache`, `:136-147`), so the inflate runs once per point per session, not per frame | `ConfigNode.Load` on gzip bytes fails and `MarkCorrupted` persists: a healthy point disabled for good |
+| Copy to save root `RewindInvoker.CopyQuicksaveToSaveRoot` (`RewindInvoker.QuicksaveScrub.cs:33-68`, `File.Exists` `:41`, `File.Copy` `:63`) | **expands**: `ExpandTo` the resolved file into `Parsek_Rewind_<sess>.sfs`; the scrub (`:132`) works on that temp unchanged | the temp KSP loads must be plain |
+| `RewindInvoker.StartInvoke` staging catch (`RewindInvoker.cs:196-209`) | a `RewindFileDamagedException` posts the proposed message (8.6.7); other exceptions keep "Rewind failed: could not stage quicksave (...)" | Q6 |
+| `HandleQuicksaveMissing` (`RewindInvoker.cs:370-382`), reached from the staging catch and a null `LoadGame` (`:240-252`) | **reads through the resolver** | otherwise any staging error on a compressed point clears `QuicksaveFilename` and marks the point corrupted, because the plain file never exists |
+| Invoke temp delete (`RewindInvoker.cs:338-340`) | unchanged | plain temp |
+| Discard Re-fly `RevertInterceptor.QuicksaveExists` (`Rewind/RevertInterceptor.cs:662-690`, step 8 at `:486-497`) | **reads through the resolver** | steps 3-7 (`:425-484`: prune, promote the origin point, end the session) run before this check, so a missed resolver would end every Discard Re-fly session of a compressed point and then refuse the load ("Discard Re-fly failed: rewind point quicksave missing") |
+| Discard Re-fly staging (step 9, `:517-546`, `CopyQuicksaveToSaveRoot`) | **expands** (same method as above); a damaged file throws into the existing catch: "Discard Re-fly failed: could not stage rewind point" | already one message per click |
+| `RevertInterceptor.WriteRewindPointGameAsPersistent` (`:570`, `:781`) | unchanged | writes persistent.sfs from the loaded `Game`, never from the point file |
+| Discard Re-fly unresolvable point, prune, promote (`:397-462`), `TryDeletePriorSessionTemp` (`:692-718`) | unchanged | record and plain temps only |
+| Load sweep `LoadTimeSweep.SweepMissingRewindPointQuicksaves` (`Rewind/LoadTimeSweep.cs:301-410`, call `:258`, existence `:316-319` on `RewindPointReaper.ResolveQuicksaveAbsolutePath`) | **reads through the resolver** | otherwise the new build itself seals every slot of every compressed point Immutable and reaps the point on the next load: the worst new-build defect available in this step |
+| Reaper `RewindPointReaper.ReapOrphanedRPs` (`Rewind/RewindPointReaper.cs:77-187`), `IsReapEligible` (`:205-247`), `ReleaseQuicksaveFile` (`:292-314`) | unchanged | record only; the file is left to the collector |
+| `RewindPointReaper.ResolveQuicksaveAbsolutePath` (`:316-333`) | kept (plain path); a resolving sibling is added beside it and the sweep calls the sibling | other callers want the logical path |
+| Stock revert: `ParsekScenario.DeleteRevertedFlightRewindPointFiles` -> `ParsekFileCollector.DeleteRewindPointFilesDroppedByRevert` (`Recording/ParsekFileCollector.cs:1165-1232`, paths `:1216-1217`) | **deletes both names** (`<id>.sfs`, `<id>.sfs.gz`, and a `<id>.sfs.gz.tmp`) for a dropped point no save names; the referrer check by point id (`SaveReferenceScanner`, `:96`, `:234`, `:253-254`) unchanged | owner ruling 2026-11-21; a `.sfs`-only delete would leave the compressed file on disk until the next cold collection |
+| Collector `CollectRewindPointFiles` (`:1135-1153`, `GetFiles("*.sfs")` + `EndsWith`) | **accepts both**: lists all files, a name ending `.sfs` or `.sfs.gz` yields the point id with the matched suffix stripped, the reference check by id unchanged (`rewindPointFilesDeleted` counts either); `<id>.sfs.gz.tmp` deleted as transient (`transientDeleted`) | otherwise unreferenced compressed points are never collected |
+| Collector referrers `ListReferrers` / `AddSfsFiles` (`:281-300`), memory refs (`:415`) | unchanged | they read saves at the root and in `Backup`, and point ids, never point files |
+| `TreeDiscardPurge.PurgeRewindPoints` (`Recording/TreeDiscardPurge.cs:323-360`) | unchanged | releases the record, no file touch |
+| `RewindPointDiskUsage` (`Rewind/RewindPointDiskUsage.cs:182`) | unchanged | sums every file's size; it now reports the stored size |
+| `DiscardSidecarReap` | unchanged | excludes `RewindPoints` |
+| INV9 (`Analyzer/Rules/Inv9RewindPoint.cs:19`, `:176`) | unchanged for points | it checks launch saves only (8.3 covers those) |
+| Re-Fly button (`UI/RecordingsTableUI.RewindColumns.cs:559`), seam verb (`TestCommands/ParsekTestCommandAddon.cs:2976`) | unchanged | both go through `CanInvoke` |
+| Unfinished Flights (`UnfinishedFlightClassifier`) | unchanged | no file I/O |
+| Test-batch baseline (`InGameTests/InGameTestRunner.cs:2062-2077`, `:3297-3333`) | unchanged | byte copy of the whole `Parsek/` tree |
+| In-session handoff (`InSessionStagedStateHandoff.MergeRewindPointsByOwner`) | unchanged | records only, files untouched (owner ruling OQ-3); the stock-revert exception is the collector row above |
+| Generators `ScenarioWriter.BuildRewindPointQuicksave` (`Source/Parsek.Tests/Generators/ScenarioWriter.cs:934`, `:954`), `RewindB9Fixture.cs:101` and the committed fixtures with points (`harness/fixtures/saves/*/Parsek/RewindPoints/`, the FormatGolden folders) | **stay plain**; one new generator option writes `.sfs.gz` for the compressed cells | they are pre-update files (R7: existing plain points keep working), so they keep testing the plain path |
+| In-game tests `StorageRuntimeTests.cs:86`, `:217`, `IncompleteBallisticRuntimeTests.cs:864`, `ReFlyRecoveryBundleRuntimeTest.cs:269` | **read through the resolver** | they build the plain path today and would fail on a compressed point |
+| Harness fixture check `harness/run.py:2002-2006` | accepts `<id>.sfs` or `<id>.sfs.gz` | fixtures are plain today; future harvested fixtures may not be |
+| Harness `read_rewind_point_listing` (`harness/run.py:3360-3370`), `harness/tools/mutation_check.py:430-439` | unchanged (they list names and share the reader) | |
+| `saveparse.with_rewind_point_files` / `unlisted_rewind_point_files` (`harness/lib/saveparse.py:1101-1131`; facets `:1633-1636`) | count `.sfs` and `.sfs.gz`; the unlisted test strips either suffix | STR-3 pins `rewindPointFiles = 0` and `unlistedRewindPointFiles = 0`: a reader blind to `.gz` would pass that gate vacuously if the revert stopped deleting the file. A blinded gate, not a red one |
+| Stale root temp `Parsek_TempRP_<id>.sfs` (+ `.loadmeta`) after a crash between `SaveGame` and the final delete | **swept**: the first-load sweep (`ParsekScenario.LoadSteps.cs:224-246`) extends from `parsek_rw_*.sfs` to `Parsek_TempRP_*.sfs` and its `.loadmeta` | not swept today; the compressed write lengthens the window by the gzip time; a root `.sfs` may show in the stock in-folder load list (P1) and counts as a collector referrer |
+
+#### 8.6.4 What v1.0.3 does with a compressed Re-Fly point (traced)
+
+The relevant v1.0.3 code is identical to main: `LoadTimeSweep.cs`, `RewindPointReaper.cs`, the
+collector's point paths (`ParsekFileCollector.cs:1139-1143`, `:1216-1217` at v1.0.3) and the
+commit-time promotion of session-provisional points (`TreeCommitService.cs:655` at v1.0.3).
+
+- **Committed tree (the normal case): kept, inert.** Every point the new build authors has at
+  least two slots, and at least one is a recording created at that split, so v2 (a breakup's
+  slot 0 can be the parent's own recording, `ParsekFlightSplitBrancher.cs:2180-2182`; the other
+  slots are new). Its committed tree is therefore inert on v1.0.3 (6.4): no row, no Re-Fly
+  button. The sweep finds no `<rpId>.sfs`, but the point is neither the marker's nor
+  session-provisional, so it tries the seal: the slot tips are not loaded (inert), so nothing is
+  sealed; `ReapOrphanedRPs` -> `IsReapEligible` returns false on a tip held inert
+  (`RewindPointReaper.cs:226-231`), so the point is kept and saved back. Back on the new build
+  it is re-flyable.
+- **If a row were shown anyway:** `CanInvoke` stops at "Quicksave file missing on disk:
+  Parsek/RewindPoints/<id>.sfs" (v1.0.3 `RewindInvoker.Gate.cs:84-93`), before the deep parse,
+  so no `corrupted` mark; `HandleQuicksaveMissing` is not reachable.
+- **Collector:** `GetFiles("*.sfs")` plus `EndsWith(".sfs")` never matches `.sfs.gz`, so the
+  file is never collected. A stock revert on v1.0.3 that drops a compressed point deletes only
+  `<id>.sfs` (`:1216-1217`), so the `.gz` stays on disk until the new build collects it as
+  unreferenced: disk only, no record or recording touched.
+- **A save made during a Re-Fly on the new build:** v1.0.3's `MarkerValidator` invalidates a
+  marker whose active or origin recording is not loaded (`Rewind/MarkerValidator.cs`, about
+  `:114-150`); the provisional is v2, so the session ends at load and v1.0.3's Discard Re-fly
+  is never reached for it. That is R6 (any version difference behaves so today), plain or
+  compressed.
+- **In-flight tree (R6): the loud case.** (1) A flight saved mid-flight before the update (its
+  active recording is v1, 4.3) is loaded by the new build and continued; a breakup splits it.
+  The point's slot 0 is the parent's v1 recording, the other slots new v2 recordings; the point
+  is written `.sfs.gz`. (2) The player saves mid-flight and opens the save in v1.0.3: the active
+  tree loads without its v2 recordings (9.1); the point is session-provisional, so the sweep and
+  the reaper skip it. (3) v1.0.3 commits the flight: the commit promotes the point
+  (`SessionProvisional = false`, `TreeCommitService.cs:655` at v1.0.3) and the v1 parent is
+  committed, an Unfinished Flight while its tip is `CommittedProvisional`. (4) The next load on
+  v1.0.3: the sweep finds no `<rpId>.sfs`, sets the v1 tip to `Immutable` (`:353-369`, Verbose
+  `Missing rewind-point quicksave concluded slot=...`) and reaps the point (record, branch-point
+  back-reference, contract snapshots). (5) Back on the new build the Unfinished Flight is
+  concluded for good and the point is gone; the collector then deletes the orphaned `.gz`. With
+  a plain point, v1.0.3 keeps it: the v1 tip reads open (`IsReapEligible`, `:238-242`).
+- **Not caused by compression, for the record:** in the same in-flight case, a point whose
+  slots are ALL v2 is reaped by v1.0.3's reaper whether plain or compressed (its slot recordings
+  were dropped, not held inert, so every slot reads closed, `:226-235`). That is R6.
+
+#### 8.6.5 Interaction with R2
+
+When a point's tree is inert on the older build, the point is kept whether plain or compressed
+(the reaper's inert guard); compression changes nothing there. A point whose tree is NOT inert
+on the older build exists only in the in-flight case of R6 (an in-flight tree is never held
+inert, 9.1); that is the loud case of 8.6.4. A committed tree with a compressed point and no v2
+recording cannot be produced (every point has a new slot recording, and a lifted merge only
+raises numbers).
+
+#### 8.6.6 Failure handling and crash windows
+
+- **Write failure** (exception before the rename, disk full): plain fallback, Warn; if the
+  fallback also fails, today's rollback (`RollbackBegin`).
+- **Crash before `SaveGame` finished:** as today (the record, if a save captured it, names a
+  missing file; the next load's sweep concludes and reaps it, today's behaviour).
+- **Crash after `SaveGame`, before the rename:** root `Parsek_TempRP_<id>.sfs` left (swept by
+  the extended first-load sweep), possibly `<id>.sfs.gz.tmp` in `RewindPoints` (deleted as
+  transient); no point file, so as above.
+- **Crash after the rename, before deleting the root temp:** the point is complete; the root
+  temp is swept.
+- **Damaged `.gz` found by the gate:** the button greys with `Quicksave file is damaged
+  (<reason>)` and the point is marked corrupted (as a parse failure is today); the file is kept.
+- **Damaged `.gz` found at the click** (the gate's cached check passed earlier this session):
+  the proposed message (8.6.7); the record is kept (the resolver finds the file).
+- **Disk full on expand:** an I/O exception into the existing staging catch ("Rewind failed:
+  could not stage quicksave (...)"); `HandleQuicksaveMissing` keeps the record.
+
+#### 8.6.7 The Re-Fly damaged-point message (proposed, same rule as the launch save, owner has not ruled on Re-Fly points)
+
+Wording: `Cannot Re-Fly: the saved game for this separation is damaged`. Call site: the staging
+catch of `RewindInvoker.StartInvoke` (`Rewind/RewindInvoker.cs:196-209`), when the exception is
+`RewindFileDamagedException`, instead of the generic "Rewind failed: could not stage quicksave
+(...)" text; posted through `ParsekLog.ScreenMessage(..., 5f)`, not `ShowUserError`, because
+`ShowUserError` calls `ScreenMessages.PostScreenMessage` directly (`RewindInvoker.cs:355-367`)
+and has no test sink. One per click. In most sessions the gate's deep parse finds the damage
+first and the button is already greyed with the reason as its tooltip (a stock-control state,
+not a new surface); the message covers a file damaged after the cached check. Test:
+`RewindPointContainerTests.DamagedPoint_AtClick_PostsOneMessage_AndKeepsTheRecord` (sink
+installed, cached gate result passing, `.gz` corrupted, one message equal to the constant,
+`QuicksaveFilename` unchanged, file byte-identical). Discard Re-fly needs nothing new: its
+staging failure already posts one message. If the owner says no, the damaged case keeps the
+generic staging message.
+
+#### 8.6.8 Scenarios, traced
+
+- **Re-Fly from a compressed point.** The table row draws: `CanInvoke` -> the resolver finds
+  `<id>.sfs.gz` -> the deep parse inflates, verifies and parses once (cached) -> enabled. Click
+  -> `StartInvoke` re-runs `CanInvoke` (`:152`) -> `CopyQuicksaveToSaveRoot` expands into
+  `Parsek_Rewind_<sess>.sfs` -> scrub -> `LoadGame` -> temp deleted (`:338-340`) -> post-load
+  as today. On disk afterwards: the `.gz` unchanged, no root temp.
+- **Discard Re-fly of a compressed point.** Steps 1-7 as today; step 8 `QuicksaveExists` ->
+  resolver -> true; step 9 expands into a temp, `LoadGame`; `WriteRewindPointGameAsPersistent`
+  writes persistent.sfs from the loaded game as today; temp deleted; the `.gz` unchanged.
+- **Stock revert dropping points.** `DeleteRevertedFlightRewindPointFiles` -> for each dropped
+  point no save names, both names deleted; one Info count as today.
+- **Cold-load sweep.** `SweepMissingRewindPointQuicksaves` resolves the `.gz`, finds it,
+  concludes nothing; the collector keeps referenced `.gz` files, deletes unreferenced ones and
+  any `.sfs.gz.tmp`.
+- **An old plain point on the new build.** The resolver finds `<id>.sfs`; every path is today's;
+  the file is never rewritten.
+
+#### 8.6.9 Measured
+
+The playtest save holds no Re-Fly points (no `RewindPoints` folder; its KSP.log reads
+`RewindPoints saved: 0`), so the ratio was measured on the committed flight-harvested point
+quicksaves under `harness/fixtures/saves/` (gzip level 6, Python zlib; section 12): six real points, 2,747,507 -> 239,478
+bytes, 8.7% (8.4% to 9.4% per file). Two synthetic points compress worse (12.8%, 17.6%) and are
+not used for the projection.
 
 ## 9. Scenarios, traced
 
@@ -665,19 +1090,21 @@ does not touch it; `SaveExistingRecordingMetadata` writes `recordingFormatVersio
 old recordings and `2` for the new. One summary Info per save:
 `Recording layouts: v1=<n> v2=<n> rewritten=<n>`. On disk: every pre-update `.prec`,
 `.craft`, `.pann` byte-identical; new `.prec` files v2; a new launch's rewind save is
-`parsek_rw_<6hex>.sfs.gz`.
+`parsek_rw_<6hex>.sfs.gz`; a new separation's Re-Fly point is `<rpId>.sfs.gz`.
 
 **(b) That save loaded again by 1.0.3.** Trees made only of v1 recordings load as before. Trees
 holding a v2 recording are held inert (6.4), one load notice, written back verbatim on every
-save, files kept. The compressed rewind save of the new launch is ignored (8.4). If the save
-was written while a flight recorded on the new build was in progress: section 9.1, question Q1.
+save, files kept. The compressed rewind save of the new launch is ignored (8.4); the compressed
+Re-Fly points of the new flight are kept with their inert tree (8.6.4). If the save was written
+while a flight recorded on the new build was in progress: section 9.1 (R6) and the loud flag of
+section 8.
 
 **(c) A flight recorded and committed on the new build.** `FlightRecorder` builds recordings at
-2; splits create children at 2 (the creation sites in section 4); the commit-time optimizer pass
-splits within v2 and refuses any merge with a v1 neighbour; `SaveRecordingFiles` writes each
-`.prec` through the v2 writer (staged write, `SidecarFileCommitBatch` replace, the replaced head
-retained in `_versions/` per R4). Verbose per file:
-`WriteBinaryTrajectoryFile: ... layout=2 raw=<bytes> stored=<bytes> flatRule=<none|A|B>`.
+2; splits create children at 2 (the creation sites in section 4.1); the commit-time optimizer
+pass takes exactly today's decisions (R8, 4.6), and every row it produces from v2 pieces is v2;
+`SaveRecordingFiles` writes each `.prec` through the v2 writer (staged write,
+`SidecarFileCommitBatch` replace, the replaced head retained in `_versions/` per R4). Verbose per
+file: `WriteBinaryTrajectoryFile: ... layout=2 raw=<bytes> stored=<bytes> flatRule=<none|A|B>`.
 
 **(d) F5 mid-flight, then F9.** F5: `ParsekScenario.OnSave` writes the in-flight tree as
 `isActive=True`, each recording in its own layout; the quicksave names their hashes. F9: an
@@ -685,22 +1112,24 @@ in-session `QuickloadFlight` load keeps memory's recordings; `TryRestoreActiveTr
 restores the active tree from the quicksave node; `TrimForQuickloadResume` cuts the
 trajectories at the resume UT in memory; the next save writes each trimmed recording in its own
 layout. A flight that started before the update and was F5-saved on the new build keeps its old
-recordings at v1 and its new segments at v2.
+recordings at v1 (still growing as v1, 4.3) and its new segments at v2.
 
 **(e) Rewind-to-Launch from a compressed rewind save.** `CanRewind` -> resolver finds
 `<name>.sfs.gz` -> button enabled. Click -> `InitiateRewind` -> `ExecuteRewindSaveLoad`:
 inflate + verify in memory, write the plain bytes to the root temp `<name>.sfs`,
 `PreProcessRewindSave` strips the owner and winds the clock back, `LoadGame`, temp deleted,
 Space Center loads. On disk afterwards: `.sfs.gz` unchanged, no root temp. An old plain
-`<name>.sfs` takes today's path unchanged.
+`<name>.sfs` takes today's path unchanged. A damaged `.gz`: one R9 message, nothing else
+changes (8.5).
 
-**(f) A Re-Fly that splits an old-layout recording.** `RewindInvoker` loads the rewind point;
-`BuildProvisionalRecording` creates the provisional at 2. At merge, `RecordingTreeSplitter`
-cuts the origin at the rewind UT through `SplitAtUT` -> `SplitAtSection`: HEAD (the original
-object) and TIP (`second`, `:1882`) both stay 1 and are written by the v1 writer; the replaced
-origin file is retained in `_versions/` (R4). The fork is v2. The tree is now mixed; v1.0.3 would
-hide it whole (6.4). `CanAutoMerge` already refuses HEAD + TIP (supersede guard, `:26-90`);
-the layout guard would refuse a v1 + v2 pair too.
+**(f) A Re-Fly that splits an old-layout recording.** `RewindInvoker` loads the Re-Fly point
+(plain if it predates the update, compressed otherwise, 8.6.8); `BuildProvisionalRecording`
+creates the provisional at 2. At merge, `RecordingTreeSplitter` cuts the origin at the rewind
+UT through `SplitAtUT` -> `SplitAtSection`: HEAD (the original object) and TIP (`second`,
+`:1882`) both stay 1 and are written by the v1 writer; the replaced origin file is retained in
+`_versions/` (R4). The fork is v2. The tree is now mixed; v1.0.3 would hide it whole (6.4).
+`CanAutoMerge` refuses HEAD + TIP through the supersede guard (`:26-90`), as today; the fork is
+not in their chain, so no merge lifts HEAD.
 
 **(g) Power loss while a new-layout `.prec` is being written.** The bytes go through
 `SafeWriteBytes` (temp file, then rename; no flush-to-disk call) inside the commit batch, which
@@ -721,7 +1150,16 @@ recording from its tree for this load (its whole tree when it is the root), exac
 unreadable v1 file today. What v2 changes, as a risk (R-2 below): a single flipped bit anywhere
 in a v2 body fails the whole file, where in v1 it changed one value or one count.
 
-### 9.1 The in-flight downgrade (flagged)
+**(i) The optimizer meets a v1 and a v2 neighbour of one chain** (today only after a
+hydration-repair join, 3.2 item 9). `FindMergeCandidates` offers the pair exactly as it would
+for two v1 pieces; `MergeInto` appends the v2 piece's samples to the v1 target and lifts the
+target to 2 (Verbose `layout lifted 1 -> 2`); the pass retags, repoints and removes the absorbed
+recording as today. At the next save the target is written v2: its old samples re-encoded
+losslessly, the replaced v1 head moved to `_versions/` (R4). The split pass then sees the same
+row it would have seen with two v1 pieces and takes the same decision; roles and the Mission
+Profile are unchanged.
+
+### 9.1 The in-flight downgrade (accepted, R6)
 
 `LoadRecordingTrees` never holds an active or pending tree inert: it logs
 `is an uncommitted flight from a different Parsek version and is not kept (only committed trees
@@ -731,16 +1169,28 @@ are kept inert)` and skips the node (`InertRecordingTrees.NoteDroppedParkedNode`
 rejected v2 recordings and prunes references to them (`RecordingTree.cs:292-317`); if none is
 left it abandons the tree (`ParsekScenario.TreeRestore.cs:216-223`, `:388-396`), otherwise it
 resumes the flight without them. So a save made mid-flight on the new build and opened in
-v1.0.3 loses the new-layout part of the unfinished flight once v1.0.3 saves. This is today's
-rule for any version difference, and v1.0.3 cannot be changed, but it is worse than "hidden"
-and outside the letter of R2 ("never deletes"). Question Q1.
+v1.0.3 loses the new-layout part of the unfinished flight once v1.0.3 saves. Accepted by the
+owner (R6); there is no path that keeps a flight in the old layout until its commit. Recordings
+still being flown that were v1 before the update stay v1 (4.3), so they are kept.
+
+**The CHANGELOG line of the bump PR** (build step 3; at most 100 characters a line,
+`ChangelogEntryLengthTests`):
+
+```
+- **Flights recorded from now on take about a third of the disk space.** An older Parsek hides
+  them, and loses the new part of a flight saved mid-flight. (RECORDER-FORMAT-STEP)
+```
+
+The Re-Fly point part of the same rule (a point taken in that flight) is the loud flag of
+section 8 and question Q5.
 
 ## 10. Risks and tests
 
 ### 10.1 Risks
 
 - **R-1, a v1 file relabelled or rewritten.** The three overwrites (3.2, item 2) and the
-  currency check (item 3) are the only routes; each gets a test that fails if it returns.
+  currency check (item 3) are the only routes; each gets a test that fails if it returns. The
+  lift of 4.1 is the one intended move, pinned by its own cell.
 - **R-2, error amplification.** One flipped bit loses a whole v2 recording on that load (and
   today's failure route forgets it on the next save). Mitigation inside this design: none beyond
   the hash resolve to a retained copy. A follow-up todo is proposed: keep a recording whose
@@ -754,6 +1204,17 @@ and outside the letter of R2 ("never deletes"). Question Q1.
 - **R-5, frozen rebuild drift.** If someone edits the frozen rule A / rule B rebuilds inside the
   codec, existing v2 files decode differently. A golden pin (the v2 folder) and a source gate on
   the frozen functions' bodies guard it.
+- **R-6, a Re-Fly point reader left on the plain path.** The table in 8.6.3 names the sites
+  whose miss costs data on the new build itself (the sweep seals and reaps, the gate marks
+  corrupted, `HandleQuicksaveMissing` clears the record, Discard Re-fly ends a session and then
+  refuses). Each gets a cell and a mutation check (10.3), and a grep gate
+  (`scripts/grep-audit-rewind-file-paths.ps1`, run by `GrepAuditTests`, comment-stripped) reds
+  a `File.Exists` / `File.Copy` / `ConfigNode.Load` in `Source/Parsek` on a path built from
+  `BuildRewindPointRelativePath`, `RewindPointsSubdir`, `QuicksaveFilename` or
+  `BuildRewindSaveRelativePath` outside `RewindFileContainer` and an allowlist.
+- **R-7, the lifted re-encode.** A merge with a v2 piece writes old samples through the v2
+  writer; a defect there changes old data. Guarded by the lossless contract cells (5.5) and the
+  merge cell (10.2), which compare the decoded points bit for bit with the v1 concatenation.
 
 ### 10.2 Unit tests (xUnit)
 
@@ -766,16 +1227,46 @@ and outside the letter of R2 ("never deletes"). Question Q1.
   recording whose flat list differs from the rebuild by one clearance bit stores the list); every
   integrity reason in 5.3 produced by a crafted file; 256 MiB cap; trailing bytes.
 - `RecordingLayoutKeptTests`: load a v1 tree, save three times: every `.prec` byte-identical,
-  `recordingFormatVersion = 1` in every save; a new recording in the same tree is 2; a split
-  of a v1 recording gives two v1 recordings; `CanAutoMerge` refuses v1 + v2.
+  `recordingFormatVersion = 1` in every save; a new recording in the same tree is 2; a split of
+  a v1 recording gives two v1 recordings; `FlushRecorderToTreeRecording` and
+  `AppendCapturedDataToRecording` into a v1 target (the capture stamped 2) leave the target at 1
+  (4.3).
+- `OptimizerLayoutEquivalenceTests` (R8): one generator tree run through
+  `RunMergeSplitToFixedPoint` twice, once with every recording at 1 and once with a mixed
+  assignment (every second recording at 2, and the reverse); asserts the same row count, the
+  same row boundaries (start / end UT per row), the same `SegmentRole`, `SegmentPhase` and
+  `SplitRuleVersion` per row, the same chain ids and indices, and an equal
+  `MissionProfileBuilder.BuildProfile` (phase, burn and event lists compared field by field).
+  The tree includes a merge pair, a version-3 burn cut and a version-2 graze so every pass acts.
+- `MergeLayoutLiftTests` (R8): `MergeInto` v1 + v2 -> target 2, and the decoded points of the
+  written v2 file are bit-identical (`PointBitsEqual`) to the in-memory concatenation the v1 + v1
+  merge of the same two pieces produces (written v1, read back); v2 + v1 -> 2; v1 + v1 -> 1 with
+  the file written by the v1 writer byte for byte as today; v2 + v2 -> 2; a refused merge (target
+  destroyed) leaves both numbers unchanged; a route-source pair (v1 source + v2 neighbour) is
+  never merged by `RunOptimizationPass` and the source keeps format 1 and an unchanged
+  `RouteSourceRef` comparison (4.5).
 - `SaveFormatTests`: registry pins (Current 2, one step each), Classify table 6.3,
   `SidecarStampsAgreeWithMetadata` equality.
 - `RewindSaveContainerTests`: gzip round trip; `gunzip`-compatible bytes (the test decodes with
   `GZipStream` as an independent reader); resolver order; damaged-file reasons; fallback to
-  plain on a write failure; collector recognises both suffixes and keeps referenced ones.
+  plain on a write failure; collector recognises both suffixes, keeps referenced ones and deletes
+  a `.sfs.gz.tmp`; the R9 message cell of 8.5.
+- `RewindPointContainerTests`: the writer stores `.sfs.gz` with the record still naming `.sfs`
+  and falls back to plain on a forced failure; `CanInvoke` passes for a compressed point and
+  fails with `Quicksave file is damaged (crc-mismatch)` for a flipped one (and marks it
+  corrupted, as a parse failure does); `CopyQuicksaveToSaveRoot` expands byte-identically;
+  `HandleQuicksaveMissing` keeps the record of a present compressed point;
+  `RevertInterceptor`'s existence check finds a compressed point; the load sweep concludes
+  nothing for a compressed point and seals as today for a missing one;
+  `DeleteRewindPointFilesDroppedByRevert` deletes both names; the collector keeps a referenced
+  `.gz`, deletes an unreferenced one, deletes a `.sfs.gz.tmp`; the extended first-load sweep
+  deletes a root `Parsek_TempRP_*.sfs`; the proposed Re-Fly message cell (8.6.7); and, if Q5 is
+  ruled B, a point with an old-layout slot is written plain.
 - `FormatGoldenV2Tests` + the gate: the v2 folder loads, decodes to the generator's points
   bit for bit, and the v1 folder still loads.
 - INV10 extended to both layouts.
+- Harness (Python): `test_saveparse` cells for `rewindPointFiles` / `unlistedRewindPointFiles`
+  over a listing with `.sfs.gz` names; `run.py` fixture check accepting either name.
 
 ### 10.3 Mutation checks (each must turn a named test red)
 
@@ -783,14 +1274,28 @@ and outside the letter of R2 ("never deletes"). Question Q1.
 2. CRC comparison removed -> the bit-flip cell red.
 3. `= Current` restored in `SaveExistingRecordingMetadata` -> `RecordingLayoutKeptTests` red.
 4. Currency check back to `== Current` -> byte-identity cell red (the file is rewritten).
-5. Layout guard dropped from `CanAutoMerge` -> merge cell red.
-6. Resolver plain-only -> compressed rewind cell red; collector `.sfs`-only -> orphan cell red.
+5. Lift removed from `MergeInto` (or `Math.Min` in place of `Math.Max`) -> `MergeLayoutLiftTests`
+   red.
+6. Any layout comparison added to `CanAutoMerge` (the refusal of revision 1) ->
+   `OptimizerLayoutEquivalenceTests` red.
+7. The append paths stamping the source's number on the target -> the append cell of
+   `RecordingLayoutKeptTests` red.
+8. Launch-save resolver plain-only -> compressed rewind cell red; launch collector `.sfs`-only ->
+   orphan cell red.
+9. Load sweep on the plain path -> the sweep cell of `RewindPointContainerTests` red (a compressed
+   point sealed and reaped).
+10. Gate existence or deep parse on the plain path -> the `CanInvoke` cell red (missing, or
+    marked corrupted).
+11. `HandleQuicksaveMissing` on the plain path -> the record cell red.
+12. Point collector `.sfs`-only, or the revert delete `.sfs`-only -> the collector / revert cells
+    red.
+13. `saveparse` counting `.sfs` only -> the Python cell red.
 
 ### 10.4 Harness lanes
 
-Every committed fixture save under `harness/fixtures/saves/` carries v1 recordings, so after the
-bump every lane that loads one and records a flight is a mixed-layout lane by construction.
-Named lanes and what each adds:
+Every committed fixture save under `harness/fixtures/saves/` carries v1 recordings and plain
+Re-Fly points, so after the bump every lane that loads one and records a flight is a
+mixed-layout lane by construction. Named lanes and what each adds:
 
 - `RFF-3-c1-rewind-to-launch` (owner career fixture): logContract on
   `Rewind save written compressed:` and `Rewind save expanded: ... crc=ok`; the rewind still
@@ -798,27 +1303,49 @@ Named lanes and what each adds:
 - `RW-3-save-reload-takeback`, `QL-13-resumed-flight-survives-f5-f9`,
   `QL-4c-quickload-after-in-flight-save`: save / F5 / F9 / reload round trips with v2
   recordings; logContract on `Recording layouts: v1=` and zero `trajectory-invalid`.
-- `RF-13R-split-merge-cold-reload`, `RF-14-rtl-refly-load-sweep`: Re-Fly split of a fixture
-  (v1) recording plus a cold reload; logContract on `layouts v1/v2` only where a merge is
-  attempted.
+- `RF-13R-split-merge-cold-reload`: Re-Fly from a point the lane itself authors (compressed) and
+  a cold reload; logContract on `Wrote rp=\S+ path=Parsek/RewindPoints[\\/]rp_[0-9a-f]{32}\.sfs\.gz`,
+  `Rewind point expanded: rp=\S+ stored=[0-9]+ raw=[0-9]+ crc=ok` and zero
+  `Missing rewind-point quicksave concluded` after the reload. This is the Re-Fly lane named for
+  the compressed-point contract.
+- `RF-14-rtl-refly-load-sweep`: the load sweep over a compressed point; zero
+  `Missing rewind-point quicksave concluded`.
+- `QL-5-discard-refly-keeps-unfinished-flight`: Discard Re-fly of a compressed point; logContract
+  on the expand line and its existing gates.
+- `ST-2-rewind-point-quicksave`: its `Wrote rp=` regex (`:89`) re-pinned to `\.sfs\.gz` with a
+  `raw=` token (this lane proves compression happens); its `Storage` in-game cells read through
+  the resolver.
+- `STR-3-revert-takes-back-strategy-share`: its `Wrote rp=` regex (`:157`) re-pinned to
+  `\.sfs(\.gz)?`; its `rewindPointFiles = 0` / `unlistedRewindPointFiles = 0` facets now see
+  `.gz` names (8.6.3). `QL-16-f5-in-refly-discard-then-f9` reads the same facets. ASR-8, ASR-8b,
+  EVA-3 and GS-1 pin only the `Wrote rp=` prefix or a comment: unchanged.
+- `RL-1-relative-loop-live-anchor` (`:115-118`) and `LT-2-long-tail-spacecenter` (`:274`) pin
+  `version=1` in Relative playback lines; a recording created at Current (a runtime probe, a
+  synthetic injection) reads `version=2` after the bump, so both re-pin to `version=[12]` in the
+  bump PR.
+- `QR-1-recording-quarantine-grace-and-expiry` pins `bytesFreed=28738` and `transientDeleted=0`
+  in its collection line (`:154`); if any purged file is written by the new build the byte count
+  moves; re-derive it from the first flight after the bump.
 - `B1-pad-hop`: smallest fresh flight; `WriteBinaryTrajectoryFile: ... layout=2`.
 - New report-only `saveParse` facet `[expectations.recordings.layout]`: counts heads by header
   version and lists any fixture `.prec` whose header changed version (must be none).
 - New operator lane `DG-1-older-build-holds-new-missions`: provision the `v1.0.3` release DLL
   (`provision.py --parsek-dll`) on a save the new build produced, assert the load notice and
   `some-recordings-format-version-mismatch`, save, then re-provision the new build and assert
-  the missions are back. Needs a two-DLL lane shape the harness does not have yet (open point P2).
+  the missions and their compressed Re-Fly points are back. Needs a two-DLL lane shape the
+  harness does not have yet (open point P2).
 
 ### 10.5 Performance
 
 Measured (Mono 6.8 in this cloud container, C# micro-benchmark over the 30 heads, mean of 20
 iterations, two rounds): v1 decode 21.8 ms per full set; v2 decode (inflate + CRC + unshuffle +
 predictor inverse) 25.3 ms; v2 Deflate Optimal of the 30 bodies 35.5 ms. Neither number includes
-building `Recording` objects or the rule A/B rebuild. Not measured: allocations, and anything
-under Unity's Mono. The PR adds a report-only xUnit perf cell (time and
+building `Recording` objects or the rule A/B rebuild. Not measured: allocations, anything under
+Unity's Mono, and the time to gzip a Re-Fly point at split time (one frame after the split, on
+the main thread). The PR adds a report-only xUnit perf cell (time and
 `GC.GetAllocatedBytesForCurrentThread` where the runtime has it, else total memory delta) over
 the v2 golden and a synthetic 100,000-point recording, and the first in-game flight reads the
-save timing the run index already records.
+save timing the run index already records and the `ms=` of the `Wrote rp=` line.
 
 ## 11. Build order (each PR leaves main shippable)
 
@@ -828,15 +1355,31 @@ save timing the run index already records.
    1-2, perf cell. The dispatch keeps the code reachable for the IL code-facts ratchet.
 2. **Layout follows the recording, at Current 1.** Remove the three `= Current` overwrites,
    compare the currency check and the stamp agreement with the recording's own number, add the
-   `CanAutoMerge` layout guard, fix the two in-game cells, the Python fixture walker's refusal.
-   No behaviour change while every recording is 1; tests 3-5.
+   `MergeInto` lift (a no-op while every recording is 1; its cells construct in-memory
+   recordings stamped 2), switch the recorder log lines to the recording's own number, fix the
+   two in-game cells, the Python fixture walker's refusal. No behaviour change while every
+   recording is 1; tests and mutation checks 3-7, including the equivalence cell.
 3. **The bump.** Current 2, two registered steps, the v2 golden folder and generator, the
-   policy amendment, INV10, CHANGELOG, the save-format paragraph of `.claude/CLAUDE.md` (recording
-   format 2, PSK0 trajectory 2, the kept layout; then `AGENTS.md`), the lanes in 10.4 (except
-   DG-1). This is the only PR a player notices.
-4. **Rewind-to-Launch container.** Resolver, write, expand, collector, Timeline, INV9, tests,
-   the `RFF-3` contract. Independent of 1-3; may land before them.
-5. **DG-1** once the harness can fly two DLLs in one lane.
+   policy amendment, INV10, the save-format paragraph of `.claude/CLAUDE.md` (recording format
+   2, PSK0 trajectory 2, the kept layout and the merge lift; then `AGENTS.md`), the lanes in
+   10.4 that concern recordings (RL-1 / LT-2 re-pin included; DG-1 excepted), and the CHANGELOG
+   entry of 9.1, which states the R6 loss. This is the PR a player notices.
+4. **Rewind-to-Launch container.** `RewindFileContainer`, the launch resolver, write, expand,
+   collector, Timeline, INV9, the R9 message and the GUI inventory count, tests, mutation check
+   8, the `RFF-3` contract. CHANGELOG: `- **Rewind-to-Launch saves made from now on take about a
+   tenth of the space.** An older Parsek` / `  cannot rewind to a launch saved after the update.
+   (RECORDER-FORMAT-STEP)`. Independent of 1-3; may land before them.
+5. **Re-Fly points, in their own PR after 4.** Reuses 4's helper family; adds the point resolver,
+   the writer, every site of 8.6.3, the extended stale-temp sweep, the grep gate of R-6, the
+   harness `saveparse` / `run.py` changes, the Q5 rule if ruled B, the Q6 message if accepted,
+   tests, mutation checks 9-13 and the lanes ST-2, RF-13R, RF-14, QL-5, STR-3, QL-16. CHANGELOG:
+   `- **Re-Fly points saved from now on take about a tenth of the space.** An older Parsek cannot`
+   / `  Re-Fly a separation saved after the update. (RECORDER-FORMAT-STEP)`. Why its own PR: it
+   touches the Re-Fly bookkeeping (the sweep, the gate's corrupted mark, Discard Re-fly, the
+   revert deletes), where one missed site seals or disables points on the new build itself; it
+   needs its own review and its own lane set, while PR 4 stays small. It does not depend on
+   1-3.
+6. **DG-1** once the harness can fly two DLLs in one lane.
 
 ## 12. Expected results
 
@@ -853,54 +1396,76 @@ the Mono 6.8 `DeflateStream` gave the same body total, 567,185 bytes, plus 30 he
 | `parsek_career_start.sfs` | 53,686 | unchanged (kept plain) | 100% |
 | round trip | 22,134 stored points, 13,135 in versions | bit-exact | |
 
+**Measured, Re-Fly points** (the playtest save has none; the committed flight-harvested point
+quicksaves under `harness/fixtures/saves/*/Parsek/RewindPoints/`, gzip level 6, gzip framing included):
+
+| Point quicksave (fixture) | Before | After | Ratio |
+|---|---|---|---|
+| bdock `rp_1df6...` | 556,079 | 47,479 | 8.5% |
+| bdock `rp_72eb...` | 274,263 | 25,758 | 9.4% |
+| bdock `rp_f4ed...` | 540,826 | 45,506 | 8.4% |
+| bdock-second `rp_91b2...` | 785,775 | 66,494 | 8.5% |
+| refly-autopilot `rp_404e...` | 295,324 | 27,175 | 9.2% |
+| refly-split-crewed `rp_4788...` | 295,240 | 27,066 | 9.2% |
+| **six real points** | **2,747,507** | **239,478** | **8.7%** |
+| synthetic `rp_b9_root` / FormatGolden `rp_c30a...` | 62,007 / 127,849 | 7,930 / 22,481 | 12.8% / 17.6% |
+
+The same `SaveGame` writer's output on the owner's career compresses to 11.4% (`quicksave.sfs`,
+1,293,055 -> 146,872) and 11.3% (`persistent.sfs`, 1,303,713 -> 147,964), so a Re-Fly point taken
+in that career would land near 11%, not 8.7%; that is a proxy, not a measured point.
+
 **Projected**, not measured: the same play recorded on the new build, using the playtest save's
 own composition (4,391,316 bytes in `Parsek/`: heads 37.1%, `_versions/` 21.7%, rewind saves
 34.7%, game state 4.6%, `.craft` and `.pann` 2.0%) and the measured ratios per kind: 1,470,668
-bytes, 33.5%. Scaled to the 34 MB default-player folder the brief names, **if** it has the same
-composition: about 11.4 MB. Its real composition is not known here (open point P3). An existing
-folder shrinks by nothing on update (R1, R3, R4); only what is recorded afterwards is smaller,
-and the old `_versions/` copies age out on their own 14-day clock (R4).
+bytes, 33.5%. The playtest save holds no Re-Fly points, so this projection includes none; a
+career that keeps points would add about 8.7% to 11% of their plain size instead of 100%.
+Scaled to the 34 MB default-player folder the brief names, **if** it has the same composition:
+about 11.4 MB. Its real composition is not known here (open point P3). An existing folder
+shrinks by nothing on update (R1, R3, R4, R7); only what is recorded afterwards is smaller, and
+the old `_versions/` copies age out on their own 14-day clock (R4).
 
-## 13. Open questions (owner)
+## 13. Questions
 
-**Q1. A save made mid-flight on the new build, opened in an older Parsek build, loses the
-new-recorded part of that unfinished flight.** (9.1; committed missions are safe.)
-- A. Accept and say so in the CHANGELOG entry ("open a save made during a flight in an older
-  Parsek only after landing or returning to the Space Center"). Nothing to build.
-- B. While a flight is unfinished, write its new recordings in the old layout and switch them
-  to the new layout when the mission is committed (a one-time re-encode of a recording no older
-  build ever committed). The older build then keeps the unfinished flight; costs a second code
-  path at commit, the riskiest moment.
-- Recommendation: A. Downgrading a mid-flight save is rare, the rule already applies to every
-  version difference, and B puts a conversion inside the commit.
+### Settled
 
-**Q2. Which other rewind files are compressed?**
-- A. Launch saves only (R3), Re-Fly points and the career-start snapshot stay plain.
-- B. Also the Re-Fly points (`Parsek/RewindPoints/`): smaller saves for players who separate
-  often; an older build then cannot Re-Fly a separation saved after the update.
-- C. Also the career-start snapshot: saves about 45 KB once per career; an older build loses
-  Warp to game start for careers started after the update.
-- Recommendation: A for this step.
+- **Q1** (mid-flight save opened in an older build) -> **R6**, option A: accepted, said in the
+  bump PR's CHANGELOG entry (9.1); no "old layout until commit" path.
+- **Q2** (which other rewind files are compressed) -> **R7**, option B: Re-Fly points too, the
+  career-start snapshot stays plain (8.6).
+- **Q3** (two rows for a flight in progress at the update) -> **superseded by R8**. The
+  optimizer reads no layout and a merge takes the newer one (section 4). The premise was wrong
+  anyway: no flight in progress at the update becomes two rows (3.2 item 9).
+- **Q4** (damaged compressed Rewind-to-Launch save) -> **R9**, option A: one message on that
+  click (8.5).
 
-**Q3. A flight that was in the air when the player updated may show as two rows** in the
-Recordings table, because the part recorded before the update and the part recorded after it
-are never merged into one.
-- A. Accept: the split is rare (only flights in progress at the update) and both rows play.
-- B. Merge them into the old recording's layout (lossless; the new part is stored the old way).
-- Recommendation: A. B is lossless but writes new data into an old file's layout forever, and
-  any merge into an old recording edges toward what R1 forbids.
+### Open (owner)
 
-**Q4. Rewinding to a launch whose compressed save is damaged:** today a failed rewind load
-shows the player nothing.
-- A. One screen message on that click ("The rewind save for this launch is damaged; it cannot
-  be loaded"), as Warp to time already does for its refusals.
-- B. Log only, as today.
-- Recommendation: A (an event the player caused, shown once).
+**Q5. A Re-Fly point taken in a flight that began before the update, saved mid-flight and
+opened in an older Parsek, is lost there, and the old part of that flight can no longer be
+re-flown even after updating back.** (The loud flag of section 8; 8.6.4.) It needs all of: a
+flight saved mid-flight before the update, continued on the new build, a breakup during it, a
+save made before landing, that save opened in an older Parsek and the flight committed there.
+- A. Accept it as part of R6 (the mid-flight downgrade already loses the new part of that
+  flight). Nothing to build.
+- B. Write a Re-Fly point plain when any of its slots names a recording in the old layout. Only
+  points taken in flights that began before the update stay plain; the older build then keeps
+  the point open as it does today. One predicate at the write site and one test.
+- Recommendation: B. It is cheap and removes the only older-build path in this step that
+  durably changes an old recording.
+
+**Q6. Confirm the Re-Fly damaged-point message** (8.6.7): `Cannot Re-Fly: the saved game for
+this separation is damaged`, one per click, the same rule as R9.
+- A. Yes, ship it with the Re-Fly point PR.
+- B. No; a damaged point keeps the generic "Rewind failed: could not stage quicksave (...)"
+  message (the button is usually greyed with the reason before any click).
+- Recommendation: A (the same event rule as the launch save, and a clearer text than the
+  generic one).
 
 ### Open points (engineering, not owner questions)
 
-- P1. Confirm by decompiling `SaveGame` / the load dialog that KSP lists no subdirectory files
-  (the plain and compressed rewind saves stay out of the Load menu).
+- P1. Confirm by decompiling `SaveGame` / the load dialogs that KSP lists no subdirectory files
+  (the plain and compressed rewind files stay out of the Load menu), and whether the in-folder
+  load list shows a root `Parsek_TempRP_*.sfs` left by a crash (8.6.3).
 - P2. A harness lane shape that provisions two Parsek DLLs in sequence (DG-1).
 - P3. The composition of the 34 MB default-player folder, to turn the projection into a
   measurement.
@@ -909,3 +1474,10 @@ shows the player nothing.
   blind to clearance and flags) ever dropped a differing value from a real file: a one-off scan
   of the committed fixtures and the playtest save. v2 keeps the decision as v1 makes it either
   way (5.5); a fix, if one is needed, would be a separate change for new recordings.
+- P6. Whether `ConfigNode.Parse(string)` (present in KSP's Assembly-CSharp) parses a full
+  quicksave exactly as `ConfigNode.Load(path)` does, for the gate's deep parse (8.6.3); until
+  it is shown, the gate expands to a temp file and uses `ConfigNode.Load`.
+- P7. Discard Re-fly ends the session (steps 3-7) before it checks that the point file exists
+  (step 8, `RevertInterceptor.cs:486-497`). That order is today's and not changed here; a
+  missing or unreadable point therefore leaves the session ended without the load. Worth a
+  separate todo if the owner wants the check first.
