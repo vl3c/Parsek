@@ -282,8 +282,8 @@ namespace Parsek
         /// <para>The whole transient spawn set is cleared
         /// (<see cref="Recording.ClearTransientSpawnState"/>), the abandon family included, so
         /// the in-session load leaves a recording exactly as a cold load of the same save
-        /// would; the restore loop then puts back the persisted spawn pid, death count and
-        /// terminal-orbit refusal.</para>
+        /// would; the restore loop then puts back the persisted spawn pid, death count,
+        /// terminal-orbit refusal and spawned-debris-gone settle.</para>
         ///
         /// Returns the number of tree recordings reset.
         /// </summary>

@@ -521,11 +521,11 @@ namespace Parsek
         /// <summary>
         /// The debris half of <see cref="RunSpawnDeathChecks"/>: when the recording is debris
         /// (<see cref="Recording.IsDebris"/>) and the vessel it spawned is gone, settles it as
-        /// spawned with no vessel (<see cref="Recording.VesselSpawned"/> and
-        /// <see cref="Recording.SpawnAbandoned"/> true, the spawned pid 0, the state a KSC
-        /// retirement leaves) without counting a death, so no re-spawn follows. A rewind or a
-        /// revert resets the state (<see cref="Recording.ClearTransientSpawnState"/>), so the
-        /// piece comes back on the next replay. Returns false (nothing touched) for a
+        /// spawned with no vessel (<see cref="Recording.MarkSpawnedDebrisGone"/>) without
+        /// counting a death, so no re-spawn follows. The settle is persisted
+        /// (<c>spawnedDebrisGone</c>), so a scene change or a load keeps it; a rewind, or a
+        /// load of a save from before the piece went, resets it, so the piece comes back on
+        /// the next replay. Returns false (nothing touched) for a
         /// non-debris recording. <paramref name="priorSpawnedPid"/> is the pid on entry.
         /// </summary>
         internal static bool TrySettleGoneSpawnedDebris(Recording rec, out uint priorSpawnedPid)
@@ -533,9 +533,7 @@ namespace Parsek
             priorSpawnedPid = rec != null ? rec.SpawnedVesselPersistentId : 0u;
             if (rec == null || !rec.IsDebris)
                 return false;
-            rec.VesselSpawned = true;
-            rec.SpawnedVesselPersistentId = 0;
-            rec.SpawnAbandoned = true;
+            rec.MarkSpawnedDebrisGone();
             return true;
         }
 

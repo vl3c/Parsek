@@ -226,14 +226,104 @@ namespace Parsek.Tests
             Assert.True(rec.SpawnAbandoned);
             Assert.Equal(0u, rec.SpawnedVesselPersistentId);
             Assert.Equal(0, rec.SpawnDeathCount);
+            Assert.True(rec.SpawnedDebrisGone);
             // The death check no longer watches it, and the gate refuses a second spawn.
             Assert.False(GhostPlaybackLogic.ShouldCheckForSpawnDeath(
                 rec.VesselSpawned, rec.SpawnedVesselPersistentId, rec.SpawnAbandoned));
-            Assert.False(GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false).needsSpawn);
+            Assert.Equal((false, GhostPlaybackLogic.SpawnedDebrisGoneReason),
+                GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false));
 
             // A rewind resets the spawn state, so the next replay spawns it again.
-            rec.ClearTransientSpawnState();
+            RewindLauncher.ClearSpawnState(rec);
+            Assert.False(rec.SpawnedDebrisGone);
             Assert.True(GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false).needsSpawn);
+        }
+
+        [Fact]
+        public void GoneSpawnedDebris_StaysGoneAcrossColdLoad()
+        {
+            var rec = Debris(TerminalState.Orbiting);
+            rec.VesselSpawned = true;
+            rec.SpawnedVesselPersistentId = 31337u;
+            Assert.True(ParsekPlaybackPolicy.TrySettleGoneSpawnedDebris(rec, out _));
+
+            var node = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingResourceAndState(node, rec);
+            Assert.Equal("True", node.GetValue("spawnedDebrisGone"));
+            Assert.Null(node.GetValue("spawnedPid"));
+
+            var loaded = Debris(TerminalState.Orbiting);
+            RecordingTreeRecordCodec.LoadRecordingResourceAndState(node, loaded);
+            Assert.True(loaded.SpawnedDebrisGone);
+            Assert.Equal((false, GhostPlaybackLogic.SpawnedDebrisGoneReason),
+                GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(loaded, false));
+
+            // A save from before the piece went has no key: it spawns.
+            var fresh = Debris(TerminalState.Orbiting);
+            RecordingTreeRecordCodec.LoadRecordingResourceAndState(new ConfigNode("RECORDING"), fresh);
+            Assert.False(fresh.SpawnedDebrisGone);
+            Assert.True(GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(fresh, false).needsSpawn);
+        }
+
+        [Fact]
+        public void GoneSpawnedDebris_StaysGoneAcrossInSessionLoad()
+        {
+            var rec = Debris(TerminalState.Landed);
+            rec.TreeId = "tree-gone";
+            rec.VesselSpawned = true;
+            rec.SpawnedVesselPersistentId = 31337u;
+            Assert.True(ParsekPlaybackPolicy.TrySettleGoneSpawnedDebris(rec, out _));
+            var saved = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingResourceAndState(saved, rec);
+
+            // The in-session load resets the spawn state, then restores the saved subset.
+            ParsekScenario.ResetTreeRecordingMutableStateForLoad(new List<Recording> { rec });
+            Assert.False(rec.SpawnedDebrisGone);
+            ParsekScenario.RestorePersistedSpawnedDebrisGone(rec, saved);
+
+            Assert.True(rec.SpawnedDebrisGone);
+            Assert.False(GhostPlaybackLogic.ShouldCheckForSpawnDeath(
+                rec.VesselSpawned, rec.SpawnedVesselPersistentId, rec.SpawnAbandoned));
+            Assert.Equal((false, GhostPlaybackLogic.SpawnedDebrisGoneReason),
+                GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false));
+
+            // A quickload to a save from before the piece went brings it back.
+            ParsekScenario.ResetTreeRecordingMutableStateForLoad(new List<Recording> { rec });
+            ParsekScenario.RestorePersistedSpawnedDebrisGone(rec, new ConfigNode("RECORDING"));
+            Assert.True(GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false).needsSpawn);
+        }
+
+        [Fact]
+        public void DebrisCommittedGhostOnly_SpawnsFromItsGhostSnapshot()
+        {
+            // The save 5 shape: committed by an older build, spawn snapshot dropped at
+            // commit and no _vessel.craft, only the ghost snapshot.
+            var rec = Debris(TerminalState.Orbiting);
+            rec.GhostVisualSnapshot = rec.VesselSnapshot;
+            rec.VesselSnapshot = null;
+
+            // Not before the sidecar read has failed: a present sidecar always wins.
+            Assert.False(RecordingSidecarStore.TryUseGhostSnapshotForDebrisSpawn(rec));
+            Assert.Null(rec.VesselSnapshot);
+
+            rec.VesselSnapshotHydrationFailed = true;
+            Assert.Equal((true, ""), GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false));
+            Assert.NotNull(rec.VesselSnapshot);
+            Assert.NotSame(rec.GhostVisualSnapshot, rec.VesselSnapshot);
+        }
+
+        [Fact]
+        public void GhostOnlyShip_DoesNotSpawnFromItsGhostSnapshot()
+        {
+            var ship = Debris(TerminalState.Orbiting);
+            ship.IsDebris = false;
+            ship.GhostVisualSnapshot = ship.VesselSnapshot;
+            ship.VesselSnapshot = null;
+            ship.VesselSnapshotHydrationFailed = true;
+
+            Assert.False(RecordingSidecarStore.TryUseGhostSnapshotForDebrisSpawn(ship));
+            Assert.Equal((false, "no vessel snapshot"),
+                GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(ship, false));
         }
 
         [Fact]

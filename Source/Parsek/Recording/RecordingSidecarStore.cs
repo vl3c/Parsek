@@ -797,7 +797,35 @@ namespace Parsek
 
             string vesselPath = RecordingPaths.ResolveSaveScopedPath(
                 RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
-            return TryHydrateVesselSnapshotFromPath(rec, vesselPath);
+            if (TryHydrateVesselSnapshotFromPath(rec, vesselPath))
+                return true;
+            return TryUseGhostSnapshotForDebrisSpawn(rec);
+        }
+
+        /// <summary>
+        /// A debris recording committed by a build before todo
+        /// REPLAY-ORBITING-DEBRIS-NOT-RESTORED had its spawn snapshot dropped at commit (debris
+        /// was ghost-only then), so it never got a <c>_vessel.craft</c>. Its ghost snapshot is
+        /// the same vessel (the commit copied the spawn snapshot into it, or it was captured at
+        /// the separation), and the spawn places it from the recording's own terminal orbit or
+        /// position, so the ghost snapshot spawns it. Only once the sidecar is confirmed
+        /// missing or unusable (<see cref="Recording.VesselSnapshotHydrationFailed"/>), so a
+        /// present sidecar always wins. Debris only: a vessel the player chose to keep as a
+        /// ghost stays one. Returns true when a spawn snapshot is present afterwards.
+        /// </summary>
+        internal static bool TryUseGhostSnapshotForDebrisSpawn(Recording rec)
+        {
+            if (rec == null) return false;
+            if (rec.VesselSnapshot != null) return true;
+            if (!rec.IsDebris || rec.GhostVisualSnapshot == null
+                || !rec.VesselSnapshotHydrationFailed)
+                return false;
+            rec.VesselSnapshot = rec.GhostVisualSnapshot.CreateCopy();
+            if (!RecordingStore.SuppressLogging)
+                ParsekLog.Info("RecordingStore",
+                    $"Debris spawn snapshot taken from the ghost snapshot {FormatSidecarContext(rec)} " +
+                    "(no _vessel.craft: committed while debris was ghost-only)");
+            return true;
         }
 
         /// <summary>

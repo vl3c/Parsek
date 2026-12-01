@@ -366,6 +366,14 @@ namespace Parsek
                 return true;
             }
 
+            // A spawned debris piece that has since left the world stays gone until a
+            // rewind (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED): debris is the player's to clear.
+            if (rec.SpawnedDebrisGone)
+            {
+                reason = SpawnedDebrisGoneReason;
+                return true;
+            }
+
             // Preserve the existing "already spawned" precedence, but make destroyed
             // recordings win over the generic missing-snapshot diagnostic.
             if (rec.VesselSpawned)
@@ -513,6 +521,9 @@ namespace Parsek
             reason = DebrisNotKeptByStockSettingReason;
             return true;
         }
+
+        internal const string SpawnedDebrisGoneReason =
+            "spawned debris gone (the player's to clear; comes back only after a rewind)";
 
         internal const string DebrisNotKeptByStockSettingReason =
             "debris recording, stock Max Persistent Debris is 0 (the game keeps no debris)";
