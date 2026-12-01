@@ -11352,6 +11352,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
         "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
+        "FW-28-far-watch-orbit-contract-fence.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; owner ruling 2026-12-01 20:27Z (todo FAR-WATCH-FENCE-PROOF-FIXTURE) on FW-7's host `cs-career-mun2`: the seam's op=orbitcontract accepts a stock Satellite contract whose goal is the orbit the far-watch drone is on (stock's own orbit test reads atOrbit=True), and the fence keeps the goal, the contract and every milestone from completing while the drone is active; owed: the first flight, then the ordinary promotion call",
         "MV-1-map-view-switch-keeps-icon.toml": "tier=operator by the calibration discipline, NOT debt: todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH on QL-2b's host `career-gs1-two-stage-pad` (a level-0 Tracking Station career), an EVA and a board with map view on; each switch's new active vessel keeps its map icon (`Map view switch: active vessel map state ... action=Restore ... drawNodes=False->True`). Seam-only, no mouse, no focus; operator until measured.",
         "FW-21-marker-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-11-29, tag `flown`), NOT debt; todo MAP-MARKER-GHOST-MENU (branch far-watch-marker-menu) on FW-9's host `refly-a-recorded` looped: in map view the seam's markermenu op clicks the ascent ghost's marker through its own click handler, the menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHTS 2026-11-29 (`2026-11-29_1602`, `_1604`); owed: the ordinary promotion call",
         "FW-20-far-watch-ingame-category.toml":"tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.3 on WL-1's host `refly-a-recorded`: the FarWatch in-game category (drone focus, hold, presence, save strip, camera net and retire, warp, navball, contract fences) with the Kerbal X ascent ghost past 300 km; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_1742`); owed: the first flight, the measured tally split, then the ordinary promotion call",
@@ -19816,6 +19817,16 @@ class FarWatchSourceSyncTests(unittest.TestCase):
             errs = v(2, args)
             self.assertEqual(1, len(errs), (args, errs))
             self.assertIn(reason, errs[0])
+
+    def test_the_orbitcontract_op(self):
+        # FW-28 (the fence proof's contract): orbitcontract reads no key but op.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "orbitcontract"}))
+        errs = v(2, {"op": "orbitcontract", "index": 1})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("loseship-arg-unread", errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn('case "orbitcontract": args.Op = FarWatchOp.OrbitContract;', text)
 
     def test_the_loseship_op(self):
         # FW-27 (design 7.6, the ship-lost screen): loseship destroys the running watch's own

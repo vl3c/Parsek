@@ -128,6 +128,12 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.OrbitContract)
+            {
+                FarWatchOrbitContract(fw);
+                return;
+            }
+
             if (args.Op == FarWatchOp.MarkerWatch)
             {
                 FarWatchPressMarkerWatch(flight, fw);

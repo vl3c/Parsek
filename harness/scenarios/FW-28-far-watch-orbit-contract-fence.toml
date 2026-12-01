@@ -1,0 +1,131 @@
+schema = 1
+id = "FW-28-far-watch-orbit-contract-fence"
+# =====================================================================================
+# FAR WATCH: THE FENCE PROOF. A STOCK ORBIT CONTRACT WHOSE GOAL IS THE ORBIT THE DRONE IS ON
+# STAYS INCOMPLETE FOR THE WHOLE FAR WATCH, AND NOTHING IS PAID.
+#
+# AUTHORED 2026-12-01 (branch `far-watch-fence-lanes`, owner ruling 2026-12-01 20:27Z, todo
+# FAR-WATCH-FENCE-PROOF-FIXTURE, design `docs/dev/design-far-watch.md` 10.1 / 17.4). Every
+# token below is read from the code, none from a flight.
+#
+# WHY. FW-7 proves no fence: nothing on its host is due to anyone. Here the goal IS due: a
+# stock Satellite contract whose one goal (`FinePrint.Contracts.Parameters.SpecificOrbitParameter`)
+# is the very orbit the drone is on. That goal is one of the 18 polled classes: its OnUpdate
+# reads the active vessel (`VesselUtilities.VesselAtOrbit`), which during a far watch is the
+# drone, and completes after five passing updates in a row. Only the far-watch fence
+# (`FarWatchPolledParameterFencePatch`, the OnUpdate prefix that skips while the drone is
+# active) stands between the drone and a completed, paid goal.
+#
+# THE CONTRACT. The seam's `FarWatch op=orbitcontract` (xUnit `FarWatchLaneSeamTests`, hlib
+# `test_the_orbitcontract_op`) builds it while the far watch follows: the drone's current orbit
+# (the watched ghost's) goes into the goal, the contract is loaded Offered and accepted through
+# stock's own `Contract.Accept`, so Parsek books the accept as for any contract
+# (`AddEvent: ContractAccepted`). The positive control is stock's own test run once on the
+# drone at that moment: `atOrbit=True`.
+#
+# HOST AND GEOMETRY: FW-7's (`cs-career-mun2`, Career, a Jumping Flea launched unrecorded on
+# the pad, the looped `CS Mun Flyby` tree). Its upper stage recording 9304afa7 holds Kerbin
+# parking-orbit segments (sma 679911 m, ecc 0.0044, about 80 km) from recorded UT 1733.65 to
+# 3139.47, relaunch + 337 to + 1743 with the tree start 1396.82 (COMPUTED); at relaunch + 600
+# the ghost is about 850 km from the pad, so the far start is direct. Kerbin's Orbit
+# milestone is paid on this host, so the Satellite contract's own requirement holds.
+#
+# WHAT IT PROVES:
+#   1. The contract exists, is Active and the drone is on its orbit by stock's own test
+#      (`farwatch orbitcontract created ... state=Active accepted=True atOrbit=True`).
+#   2. The fence skipped the goal's update while the drone was active
+#      (`fenced SpecificOrbitParameter.OnUpdate ... droneActive=True`).
+#   3. Inside the drone window (the switch to the drone to the hand-back's start) no contract
+#      goal or contract completes and no milestone is achieved (FW-7's windowed forbids).
+#   4. The watch stops cleanly back to the ship.
+#
+# NOT COVERED: a ledger oracle read of the contract after the quit (the contract stays Active
+# and unpaid; the Flea on the pad does not match its orbit).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-7's host, editor route and loop; no new flight.
+#   2 no idle waits: one TimeJump and one 30 s 1x leg.
+#   3 minimal dwells: 30 s (stock completes such a goal within a fraction of a second).
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: recordings count is CS-6b's measured 21 (nothing records here).
+#   8 tier: operator until measured.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far-watch fence proof on FW-7's career host cs-career-mun2: while a Jumping Flea's far watch follows the looped CS Mun Flyby ghost in its Kerbin parking orbit, a stock Satellite contract whose one goal is the orbit the drone is on is accepted (stock's own orbit test reads the drone as on it); the fence skips the goal's update and no goal, contract or milestone completes while the drone is active."
+instanceProfile = "stock-tree"
+tags = ["FW-28", "far-watch", "career", "contracts", "loop-playback", "watch-mode", "kerbin", "editor"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-mun2"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },    expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                         expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                           expect = "OK" },
+  { cmd = "MissionConfig",    args = { tree = "e0e9ddeca43b4b1aad109acd37894cee", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "e0e9ddeca43b4b1aad109acd37894cee" }, label = "slp", expect = "OK", budget = 300 },
+  # The ghost's Kerbin parking orbit (computed: relaunch + 337 .. + 1743, 850 km from the pad here).
+  { cmd = "TimeJump",         args = { ut = "${slp.relaunchUt+600}" },              expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                           expect = "OK" },
+  { cmd = "FarWatch",         args = { op = "start", tree = "e0e9ddeca43b4b1aad109acd37894cee", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",         args = { op = "status" },                               expect = "OK" },
+  # The fence proof's contract: a stock orbit goal on the orbit the drone is on now.
+  { cmd = "FarWatch",         args = { op = "orbitcontract" },                        expect = "OK" },
+  # 1x: stock's goal completes after five passing updates in a row, a fraction of a second.
+  { cmd = "WarpToUT",         args = { ut = "${slp.relaunchUt+630}", maxRate = "1" },  expect = "OK", budget = 120 },
+  { cmd = "FarWatch",         args = { op = "status" },                               expect = "OK" },
+  { cmd = "FarWatch",         args = { op = "stop" },                                 expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                           expect = "OK" },
+  { cmd = "FlushAndQuit",                                                             expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "career"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 21, max = 21 }
+
+[expectations.logContracts]
+required = [
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "startloopplayback initiated:",
+  "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
+  "farwatch start complete ",
+  "farwatch orbitcontract created contract=[0-9a-f-]+ type=SatelliteContract body=Kerbin sma=[0-9]+ ecc=[0-9.]+ inc=[0-9.]+ state=Active accepted=True atOrbit=True ",
+  "AddEvent: ContractAccepted key='[0-9a-f-]+'",
+  "\\[FarWatchFence\\] fenced SpecificOrbitParameter.OnUpdate vessel=0 droneActive=True",
+  "\\[FarWatch\\] FarWatch transition from=\\S+ to=Idle ",
+  "farwatch stop complete ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  # The drone window (FW-7's): from the switch to the drone to the hand-back's start.
+  "(?s)\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True(?:(?!\\[FarWatch\\] FarWatch transition from=\\S+ to=HandoverBack ).)*?Game state: ContractParameterCompleted",
+  "(?s)\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True(?:(?!\\[FarWatch\\] FarWatch transition from=\\S+ to=HandoverBack ).)*?Game state: ContractCompleted ",
+  "(?s)\\[FarWatch\\] ForceSetActiveVessel target=drone [^\\r\\n]*result=True(?:(?!\\[FarWatch\\] FarWatch transition from=\\S+ to=HandoverBack ).)*?Game state: MilestoneAchieved",
+  "Now tracking .*Parsek Camera Drone",
+  "farwatch rejected reason=",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -31,6 +31,57 @@ namespace Parsek.Tests
             Assert.Equal(expected, TestCommandFarWatch.IsButtonPressDuringFarWatch(parsed, via, running));
         }
 
+        // FW-28: orbitcontract accepts a stock orbit contract on the drone's orbit; no other key.
+        [Fact]
+        public void Parse_OrbitContract_ReadsNoOtherKey()
+        {
+            Assert.Null(TestCommandFarWatch.TryParseArgs("orbitcontract", null, null, null, null, null, null, out TestCommandFarWatch.Args a));
+            Assert.Equal("OrbitContract", a.Op.ToString());
+            Assert.Contains("orbitcontract", TestCommandFarWatch.OpValues);
+            Assert.Equal(TestCommandFarWatch.LoseShipArgUnreadReason,
+                TestCommandFarWatch.TryParseArgs("orbitcontract", "1", null, null, null, null, null, out TestCommandFarWatch.Args _));
+        }
+
+        [Theory]
+        [InlineData(0.0, 700000.0, true)]
+        [InlineData(0.3, 520000.0, true)]
+        [InlineData(0.99, 9e6, true)]
+        [InlineData(1.0, 700000.0, false)]
+        [InlineData(6.8, -267171.0, false)]
+        [InlineData(-0.1, 700000.0, false)]
+        [InlineData(double.NaN, 700000.0, false)]
+        [InlineData(0.1, double.NaN, false)]
+        [InlineData(0.1, 0.0, false)]
+        public void OrbitContractShape_OnlyAClosedOrbit(double ecc, double sma, bool expected)
+        {
+            Assert.Equal(expected, TestCommandFarWatch.IsOrbitContractShape(ecc, sma));
+        }
+
+        [Fact]
+        public void OrbitContractNode_CarriesTheKeysStockLoads()
+        {
+            ConfigNode node = TestCommandFarWatch.BuildOrbitContractNode("g", "Agency", 1,
+                0.087, 0.0044, 679911.5, 12.5, 30.25, 1.5, 21000.0);
+            Assert.Equal("SatelliteContract", node.GetValue("type"));
+            Assert.Equal("Offered", node.GetValue("state"));
+            Assert.Equal("None", node.GetValue("deadlineType"));
+            Assert.Equal("None", node.GetValue("expiryType"));
+            Assert.Equal(12, node.GetValue("values").Split(',').Length);
+            Assert.Equal("1", node.GetValue("targetBody"));
+            ConfigNode[] ps = node.GetNodes("PARAM");
+            Assert.Single(ps);
+            ConfigNode p = ps[0];
+            Assert.Equal("SpecificOrbitParameter", p.GetValue("name"));
+            Assert.Equal(5, p.GetValue("values").Split(',').Length);
+            Assert.Equal("1", p.GetValue("TargetBody"));
+            Assert.Equal("679911.5", p.GetValue("sma"));
+            Assert.Equal("0.0044", p.GetValue("eccentricity"));
+            Assert.Equal("21000", p.GetValue("epoch"));
+            foreach (string k in new[] { "deviationWindow", "orbitType", "inclination", "lan",
+                "argumentOfPeriapsis", "meanAnomalyAtEpoch" })
+                Assert.True(p.HasValue(k), k);
+        }
+
         // FW-27: loseship destroys the running watch's own ship and reads no other key.
         [Fact]
         public void Parse_LoseShip_ReadsNoOtherKey()

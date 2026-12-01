@@ -5121,7 +5121,8 @@ FARWATCH_REC_KEY = "rec"
 FARWATCH_DT_KEY = "dt"
 FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt")
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
-                                 "markermenu", "markerwatch", "loseship")
+                                 "markermenu", "markerwatch", "loseship",
+                                 "orbitcontract")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5134,8 +5135,10 @@ FARWATCH_MAX_DT_SECONDS = 21600.0
 # markerwatch names no target (the seam would refuse marker-arg-unread).
 FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch")
 FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
-# op=loseship destroys the running watch's own ship and reads no other key.
+# op=loseship destroys the running watch's own ship and reads no other key; op=orbitcontract
+# (FW-28) accepts a stock orbit contract on the drone's orbit and reads no other key either.
 FARWATCH_LOSESHIP_OP = "loseship"
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
 
 
@@ -5192,11 +5195,11 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
         elif via == "missions" and FARWATCH_TREE_KEY not in step_args:
             errors.append("%s.%s: the Missions Watch button takes a tree (the seam would refuse "
                           "via-missions-needs-tree)" % (where, FARWATCH_VIA_KEY))
-    if str(op) == FARWATCH_LOSESHIP_OP:
+    if str(op) in FARWATCH_NO_ARG_OPS:
         unread = sorted(str(k) for k in step_args if k != FARWATCH_OP_KEY)
         if unread:
-            errors.append("%s: op=loseship does not read %s (the seam would refuse %s)"
-                          % (where, ", ".join(unread), FARWATCH_LOSESHIP_ARG_UNREAD_REASON))
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(unread), FARWATCH_LOSESHIP_ARG_UNREAD_REASON))
         return errors
     if str(op) in FARWATCH_MARKER_OPS:
         # dt is reported once by the dt rule above.
