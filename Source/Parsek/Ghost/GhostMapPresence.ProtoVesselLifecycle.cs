@@ -2160,15 +2160,19 @@ namespace Parsek
 
         /// <summary>
         /// Called when KSP loads a ghost map vessel's parts (<c>Vessel.Load</c> postfix):
-        /// hardens the now-real parts and disables every collider under them, so the
-        /// render-only marker can neither explode nor collide with a real vessel that
-        /// shares its position inside physics range.
+        /// hardens the now-real parts and disables every collider and every renderer under
+        /// them, so the marker can neither explode nor collide with a real vessel that shares
+        /// its position inside physics range, and its placeholder part is never drawn: the
+        /// ghost's visible mesh is the playback ghost, and a drawn marker showed as a stray
+        /// barometer beside it (far watch puts the camera drone, the active vessel, on the
+        /// ghost, so the marker loads; todo GHOST-MARKER-PART-DRAWN).
         /// </summary>
         internal static void MakeLoadedGhostVesselPhysicsInert(Vessel v, string logContext)
         {
             if (v == null) return;
             int parts = HardenGhostVesselPartPhysics(v, logContext);
             int colliders = 0;
+            int renderers = 0;
             if (v.parts != null)
             {
                 for (int i = 0; i < v.parts.Count; i++)
@@ -2182,17 +2186,24 @@ namespace Parsek
                         cs[c].enabled = false;
                         colliders++;
                     }
+                    Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
+                    for (int r = 0; r < rs.Length; r++)
+                    {
+                        if (rs[r] == null || !rs[r].enabled) continue;
+                        rs[r].enabled = false;
+                        renderers++;
+                    }
                 }
             }
-            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, logContext);
+            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, renderers, logContext);
         }
 
         internal static void LogGhostVesselMadeInert(
-            uint pid, string vesselName, int parts, int colliders, string logContext)
+            uint pid, string vesselName, int parts, int colliders, int renderers, string logContext)
         {
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Ghost vessel made physics-inert on load: vessel='{0}' pid={1} parts={2} collidersDisabled={3} for {4}",
-                vesselName ?? "(null)", pid, parts, colliders, logContext));
+                "Ghost vessel made physics-inert on load: vessel='{0}' pid={1} parts={2} collidersDisabled={3} renderersDisabled={4} for {5}",
+                vesselName ?? "(null)", pid, parts, colliders, renderers, logContext));
         }
 
         private static void RemoveGhostProtoVessel(ProtoVessel pv, bool nullSafeFlightState)
