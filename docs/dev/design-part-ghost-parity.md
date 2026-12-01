@@ -4292,7 +4292,7 @@ there). Definitions, which `partparity.py` transcribes (`burst_measure_bin`, `bu
   at each side's own peak bin, the means over the bins paired by the onset delta. Changed
   2026-12-01: the peak colour and brightness are pooled over each side's peak plateau
   (`PooledPlateau`: chromaticity and luminance as envelope-weighted means, the hue histograms
-  summed).
+  summed); the radius ratio, read at the real `peakBin`, is now read at the real plateau's centre.
 - Presence is read over the WINDOW, not bin by bin (a G.3 wording changed): one side's largest
   core at `PresenceMinPx` (`SmokeMinPx` on the smoke layer) and the other side drawing no core
   in any bin is `burst-missing` / `burst-extra` (`smoke-missing` / `smoke-extra`). The per-bin
