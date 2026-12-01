@@ -20,7 +20,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## MISSION-REWATCH: watch a committed mission again from its launch or a Profile row, as ghosts only, then come back to where you were [DESIGNED 2026-12-01 (far watch plan step 5), design `docs/dev/design-mission-rewatch.md` rev 2 after two clean reviews; steps 6a (session core), 6b (player surface) and 7 (watch lanes) not built; four owner questions in the design's 17.1, each built on its recommended default until answered; feature]
+## MISSION-REWATCH: watch a committed mission again from its launch or a Profile row, as ghosts only, then come back to where you were [DESIGNED 2026-12-01 (far watch plan step 5), design `docs/dev/design-mission-rewatch.md` rev 3 (two clean reviews, then the owner's answers of 2026-12-01: launch start only, greyed while stock Revert is offered, leaves by itself 10 s after the mission ends, Quit restores the save); steps 6a (session core), 6b (player surface) and 7 (watch lanes) not built; feature]
 
 The design keeps the save safe three ways: the return is a Cold load (memory rebuilt from disk), every stock and Parsek write into the save folder is refused during the visit, and a byte copy of the folder taken at entry is compared and put back on leaving and at the next start after a crash. Lanes MRW-1 to MRW-5 (design 14.4) prove it, MRW-4 with a new two-boot lane shape.
 
