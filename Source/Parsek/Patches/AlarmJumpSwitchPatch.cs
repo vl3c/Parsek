@@ -248,18 +248,28 @@ namespace Parsek.Patches
             AlarmTypeBase alarm = AlarmJumpSwitchPatch.ReadAlarm(__result);
             if (alarm == null || alarm.vesselId == 0u) return;
 
-            var decision = AlarmJumpSwitchPatch.DecideLive(alarm.vesselId, alarm.Vessel,
-                HighLogic.LoadedSceneIsFlight, false, out _);
-            if (decision == AlarmJumpSwitchPatch.JumpDecision.LeaveToStock) return;
+            // Mission Rewatch (design-mission-rewatch.md 2): a Jump switches vessels, which a
+            // rewatch never does, so it is hidden for every alarm (the press is refused too).
+            bool rewatch = RewatchMissionOnly.GreysAlarmSwitch(RewatchMapFocusGate.VisitTreeId() != null, true);
+            var decision = rewatch
+                ? AlarmJumpSwitchPatch.JumpDecision.LeaveToStock
+                : AlarmJumpSwitchPatch.DecideLive(alarm.vesselId, alarm.Vessel,
+                    HighLogic.LoadedSceneIsFlight, false, out _);
+            if (!rewatch && decision == AlarmJumpSwitchPatch.JumpDecision.LeaveToStock) return;
 
             try
             {
                 Component button = Traverse.Create(__result).Field("jumpButton").GetValue<Component>();
                 if (button != null)
                     button.gameObject.SetActive(false);
-                ParsekLog.Info(AlarmJumpSwitchPatch.Tag,
-                    $"Jump button hidden: decision={decision} alarmVesselPid={alarm.vesselId} " +
-                    $"buttonFound={button != null}");
+                if (rewatch)
+                    ParsekLog.Info(RewatchDecisions.Tag,
+                        $"Alarm Jump hidden alarmVesselPid={alarm.vesselId} buttonFound={button != null}: " +
+                        "no vessel switch in a rewatch");
+                else
+                    ParsekLog.Info(AlarmJumpSwitchPatch.Tag,
+                        $"Jump button hidden: decision={decision} alarmVesselPid={alarm.vesselId} " +
+                        $"buttonFound={button != null}");
             }
             catch (Exception ex)
             {
@@ -394,6 +404,23 @@ namespace Parsek.Patches
             if (__instance == null) return;
             Button button = __instance.switchToAlarmButton;
             if (button == null) return;
+
+            // Mission Rewatch (design-mission-rewatch.md 2): Switch To switches vessels, which a
+            // rewatch never does; greyed for every alarm with a vessel, the reason on its tooltip.
+            if (RewatchMapFocusGate.VisitTreeId() != null)
+            {
+                AlarmTypeBase selected = AlarmAppSwitchTo.ReadSelectedAlarm(__instance);
+                bool grey = RewatchMissionOnly.GreysAlarmSwitch(true, selected != null && selected.vesselId != 0u);
+                if (grey)
+                {
+                    button.interactable = false;
+                    ParsekLog.VerboseRateLimited(RewatchDecisions.Tag, "alarm-app-switch-greyed",
+                        $"{AlarmAppSwitchTo.Label} greyed alarmVesselPid={selected.vesselId}: no vessel switch in a rewatch", 5.0);
+                }
+                StockUiReasonTooltip.Sync(button, grey, grey ? CameraDroneIdentity.NotWhileRewatchingText : null,
+                    __instance, AlarmAppSwitchTo.Surface);
+                return;
+            }
 
             AlarmTypeBase alarm = HighLogic.LoadedSceneIsFlight ? null : AlarmAppSwitchTo.ReadSelectedAlarm(__instance);
             if (alarm == null || alarm.vesselId == 0u)

@@ -21,6 +21,58 @@ namespace Parsek
 
         internal bool IsRewatch => rewatch;
 
+        /// <summary>
+        /// The mission-only rule (design-mission-rewatch.md 2, owner ruling 2026-12-01 15:53Z):
+        /// in a rewatch only a recording of the rewatched mission can be watched; outside one
+        /// every recording passes.
+        /// </summary>
+        internal bool IsRewatchMemberIndex(int index)
+        {
+            if (!rewatch)
+                return true;
+            var committed = RecordingStore.CommittedRecordings;
+            Recording rec = index >= 0 && index < committed.Count ? committed[index] : null;
+            return RewatchMissionOnly.IsMember(RewatchHooks.CallVisitMissionTreeId(), rec != null ? rec.TreeId : null);
+        }
+
+        /// <summary>The drone's body in a rewatch (the drone stands at the watched ghost), else null.</summary>
+        internal CelestialBody RewatchDroneBody => rewatch && drone != null ? drone.mainBody : null;
+
+        // Stock's map Tab / Shift-Tab focus cycling (PlanetariumCamera.TabSwitchTargets) is off for
+        // the visit (owner ruling 2026-12-01 18:14Z): W is the rewatch's cycle. Restored at the end.
+        private bool tabSwitchSaved;
+        private bool tabSwitchSavedValue;
+
+        private void DisableMapTabCycling()
+        {
+            PlanetariumCamera cam = PlanetariumCamera.fetch;
+            if (cam == null)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "Map Tab cycling not turned off: no map camera");
+                return;
+            }
+            if (!tabSwitchSaved)
+            {
+                tabSwitchSaved = true;
+                tabSwitchSavedValue = cam.TabSwitchTargets;
+            }
+            cam.TabSwitchTargets = false;
+            ParsekLog.Info(RewatchDecisions.Tag, "Map Tab focus cycling off for the visit (was "
+                + (tabSwitchSavedValue ? "on" : "off") + "): W steps between the mission's vessels");
+        }
+
+        private void RestoreMapTabCycling()
+        {
+            if (!tabSwitchSaved)
+                return;
+            tabSwitchSaved = false;
+            PlanetariumCamera cam = PlanetariumCamera.fetch;
+            if (cam != null)
+                cam.TabSwitchTargets = tabSwitchSavedValue;
+            ParsekLog.Verbose(RewatchDecisions.Tag, "Map Tab focus cycling restored to "
+                + (tabSwitchSavedValue ? "on" : "off") + (cam == null ? " (no map camera left)" : ""));
+        }
+
         /// <summary>The slot is the rewatched root (its ghost is held at its first point before its start).</summary>
         internal bool IsRewatchRootIndex(int index)
         {
@@ -85,6 +137,7 @@ namespace Parsek
                 ParsekLog.Warn(DroneTag, "DetachPatchedConicsSolver threw " + ex.GetType().Name);
             }
             CameraDrone.MakeInert(droneVessel, "rewatch-adopt");
+            DisableMapTabCycling();
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "rewatch drone adopted pid={0} rec=#{1} id={2}", droneVessel.persistentId, rootIndex,
                 ghostRecordingId ?? "(null)"));
@@ -271,6 +324,7 @@ namespace Parsek
         /// <summary>The scene exit and the controller's teardown end the rewatch role with the watch.</summary>
         private void ClearRewatch()
         {
+            RestoreMapTabCycling();
             rewatch = false;
             rewatchRootIndex = -1;
         }

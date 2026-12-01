@@ -66,15 +66,70 @@ namespace Parsek
         /// <summary>The rewatch flight is ending: no real vessel may be spawned into it.</summary>
         internal static Func<bool> BlocksRealSpawns;
 
-        /// <summary>The hover of a Parsek action greyed while a rewatch runs (design 2).</summary>
-        internal const string NotWhileRewatchingText = "Not available while rewatching";
+        /// <summary>
+        /// The rewatched mission's tree id while the visit is in its flight (Entering, Watching,
+        /// Ending), else null: the mission-only rule (design 2) reads it at every watch, map
+        /// focus and switch entry.
+        /// </summary>
+        internal static Func<string> VisitMissionTreeId;
+        /// <summary>
+        /// A ghost map vessel's committed recording index by its persistent id:
+        /// <see cref="NotAGhostMapVessel"/> for a vessel that is no ghost, -1 for a ghost with no
+        /// recording (the map rule reads it; the patches reach the ghost registry only through here).
+        /// </summary>
+        internal static Func<uint, int> GhostRecordingIndexForPid;
+        /// <summary>The tree id of the committed recording at an index, or null.</summary>
+        internal static Func<int, string> RecordingTreeIdAt;
+        /// <summary>The name of the body the watched ghost (and the drone) is in, or null.</summary>
+        internal static Func<string> WatchedBodyName;
 
-        /// <summary>The session installs its entry points (its static initialiser, once).</summary>
+        /// <summary>The answer of <see cref="GhostRecordingIndexForPid"/> for a vessel that is no ghost.</summary>
+        internal const int NotAGhostMapVessel = -2;
+
+        internal static int CallGhostRecordingIndexForPid(uint pid)
+        {
+            return GhostRecordingIndexForPid != null ? GhostRecordingIndexForPid(pid) : NotAGhostMapVessel;
+        }
+
+        internal static string CallRecordingTreeIdAt(int index)
+        {
+            return RecordingTreeIdAt != null ? RecordingTreeIdAt(index) : null;
+        }
+
+        internal static string CallWatchedBodyName()
+        {
+            return WatchedBodyName != null ? WatchedBodyName() : null;
+        }
+
+        /// <summary>The visit's mission tree id, or null outside the visit's flight (and until the session installs it).</summary>
+        internal static string CallVisitMissionTreeId()
+        {
+            return VisitMissionTreeId != null ? VisitMissionTreeId() : null;
+        }
+
+        /// <summary>The visit is in its flight (the mission-only rule applies).</summary>
+        internal static bool CallIsInVisitFlight()
+        {
+            return CallVisitMissionTreeId() != null;
+        }
+
+        /// <summary>The hover of a Parsek action greyed while a rewatch runs (design 2).</summary>
+        internal const string NotWhileRewatchingText = CameraDroneIdentity.NotWhileRewatchingText;
+
+        /// <summary>
+        /// The session installs its entry points (its static initialiser, once), the
+        /// mission-only rule's reads included (step 2).
+        /// </summary>
         internal static void Install(Action<RewatchLeaveReason> leave, Action<RewatchLeaveReason> requestLeave,
             Action<string> requestStart, Func<string, RewatchEntryVerdict> evaluateEntry,
             Func<string, bool> isWatchingMission, Func<string, bool> allowSceneLoad, Func<bool> isRunning,
-            Func<bool> mainMenuExitOpen, Func<bool> blocksRealSpawns)
+            Func<bool> mainMenuExitOpen, Func<bool> blocksRealSpawns, Func<string> visitMissionTreeId,
+            Func<uint, int> ghostRecordingIndexForPid, Func<int, string> recordingTreeIdAt, Func<string> watchedBodyName)
         {
+            VisitMissionTreeId = visitMissionTreeId;
+            GhostRecordingIndexForPid = ghostRecordingIndexForPid;
+            RecordingTreeIdAt = recordingTreeIdAt;
+            WatchedBodyName = watchedBodyName;
             Leave = leave;
             RequestLeave = requestLeave;
             RequestStart = requestStart;
@@ -89,11 +144,6 @@ namespace Parsek
         internal static void CallLeave(RewatchLeaveReason reason)
         {
             Leave?.Invoke(reason);
-        }
-
-        internal static void CallRequestLeave(RewatchLeaveReason reason)
-        {
-            RequestLeave?.Invoke(reason);
         }
 
         internal static void CallRequestStart(string treeId)

@@ -326,9 +326,16 @@ namespace Parsek
                     testRunner.RunCategory(category);
                     ParsekLog.Verbose("UI", $"Test runner: Run category '{category}'");
                 }
-                if (GUILayout.Button(new GUIContent("Run+",
+                // Mission Rewatch (design-mission-rewatch.md 2): an isolated run writes its
+                // baseline into the save and reverts it with a real load, which the rewatch
+                // would turn into its leave.
+                bool rewatchingRow = RewatchHooks.CallIsRunning();
+                GUI.enabled = !testRunner.IsRunning && !rewatchingRow;
+                bool runPlusClicked = GUILayout.Button(new GUIContent("Run+",
                     "Runs this category plus any [isolated] FLIGHT tests by restoring a temporary baseline between destructive tests."),
-                    GUILayout.Width(44)))
+                    GUILayout.Width(44));
+                DisabledHoverEcho.CarryLastControl(!rewatchingRow, rewatchingRow ? RewatchHooks.NotWhileRewatchingText : null);
+                if (runPlusClicked)
                 {
                     testRunner.ResetCategory(category);
                     testRunner.RunCategoryIncludingFlightRestore(category);
@@ -444,15 +451,23 @@ namespace Parsek
                 testRunner.RunAll();
                 ParsekLog.Info("UI", "Test runner: Run All clicked");
             }
-            if (GUILayout.Button(new GUIContent("Run All + Isolated",
-                "Runs batch-safe plus [isolated] FLIGHT tests, quickloading a baseline after each destructive test.")))
+            // Mission Rewatch (design-mission-rewatch.md 2): the isolated run's baseline save and
+            // revert load, and Reset's history wipe, are greyed while a rewatch runs.
+            bool rewatching = RewatchHooks.CallIsRunning();
+            GUI.enabled = !testRunner.IsRunning && !rewatching;
+            bool isolatedClicked = GUILayout.Button(new GUIContent("Run All + Isolated",
+                "Runs batch-safe plus [isolated] FLIGHT tests, quickloading a baseline after each destructive test."));
+            DisabledHoverEcho.CarryLastControl(!rewatching, rewatching ? RewatchHooks.NotWhileRewatchingText : null);
+            if (isolatedClicked)
             {
                 testRunner.ResetResults();
                 testRunner.RunAllIncludingFlightRestore();
                 ParsekLog.Info("UI", "Test runner: Run All + Isolated clicked");
             }
-            if (GUILayout.Button(new GUIContent("Reset",
-                "Clears the table AND per-scene history used by the auto-exported results file.")))
+            bool resetClicked = GUILayout.Button(new GUIContent("Reset",
+                "Clears the table AND per-scene history used by the auto-exported results file."));
+            DisabledHoverEcho.CarryLastControl(!rewatching, rewatching ? RewatchHooks.NotWhileRewatchingText : null);
+            if (resetClicked)
             {
                 // Explicit Reset wipes per-scene history so the auto-export on the
                 // next run produces a clean report. The implicit pre-run ResetResults

@@ -2491,6 +2491,17 @@ namespace Parsek
         internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false,
             string endReason = null)
         {
+            // Mission Rewatch (owner ruling 2026-12-01 15:34Z): only [ ] leave a rewatch, so a
+            // player's watch exit (Stop Watching, a W* toggle, Watch on the watched ghost) is
+            // refused; the far watch's own exits carry other reasons and pass.
+            if (watchedRecordingIndex >= 0 && RewatchMissionOnly.RefusesWatchExit(
+                    host != null && host.IsRewatchForWatch && RewatchHooks.CallIsInVisitFlight(),
+                    string.Equals(endReason, WatchEndWarp.ReasonPlayerStop, StringComparison.Ordinal)))
+            {
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Watch exit refused rec=#{0}: only [ or ] leave a rewatch", watchedRecordingIndex));
+                return;
+            }
             // The Watching box stops drawing with watch mode: free its click block and drop
             // any drag before anything else, even when no ghost is watched.
             ReleaseWatchOverlayInput("watch-exit");
@@ -2594,6 +2605,15 @@ namespace Parsek
                 return;
 
             var committed = RecordingStore.CommittedRecordings;
+            // Mission Rewatch (design-mission-rewatch.md 2, owner ruling 2026-12-01 15:53Z): W
+            // steps between the rewatched mission's vessels and EVA kerbals only (debris
+            // skipped), at any body and range (the far watch follows a member anywhere).
+            string rewatchTreeId = host != null && host.IsRewatchForWatch ? RewatchHooks.CallVisitMissionTreeId() : null;
+            if (rewatchTreeId != null)
+            {
+                CycleToNextRewatchMember(committed, rewatchTreeId);
+                return;
+            }
             Func<int, bool> isEligible = idx =>
             {
                 if (idx < 0 || idx >= committed.Count) return false;
@@ -2661,6 +2681,38 @@ namespace Parsek
                 return;
             }
             EnterWatchMode(resolution.NextIndex);
+        }
+
+        /// <summary>
+        /// W in a Mission Rewatch (design-mission-rewatch.md 2): the next flying vessel or EVA
+        /// kerbal of the rewatched mission, in committed order (debris skipped, any body, any
+        /// range: the far watch moves the drone to it); a no-op, logged, when there is no other.
+        /// </summary>
+        private void CycleToNextRewatchMember(IReadOnlyList<Recording> committed, string rewatchTreeId)
+        {
+            Func<int, bool> isEligible = idx =>
+            {
+                if (idx < 0 || idx >= committed.Count) return false;
+                var r = committed[idx];
+                if (r == null) return false;
+                bool member = RewatchMissionOnly.IsMember(rewatchTreeId, r.TreeId);
+                return RewatchMissionOnly.IsCycleCandidate(member, r.IsDebris,
+                    member && HasActiveGhost(idx), member && IsGhostCoverageRetired(idx));
+            };
+            CycleResolution resolution = ResolveCycleTarget(
+                committed, isEligible, watchedRecordingIndex, watchCycleCursorRecordingId);
+            if (!resolution.HasTarget)
+            {
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "W: no other vessel of the mission is flying (from rec=#{0}, flying={1})",
+                    watchedRecordingIndex, resolution.TotalEligible));
+                return;
+            }
+            watchCycleCursorRecordingId = resolution.NextRecordingId;
+            ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Step from=#{0} to=#{1} via=W (pos={2}/{3})", watchedRecordingIndex, resolution.NextIndex,
+                resolution.Position, resolution.TotalEligible));
+            host.EnterWatchMode(resolution.NextIndex);
         }
 
         /// <summary>

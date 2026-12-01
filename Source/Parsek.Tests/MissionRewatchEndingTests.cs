@@ -217,7 +217,7 @@ namespace Parsek.Tests
             RewatchSession.Tick();
             Assert.Equal(0, restoreCalls);
 
-            RewatchHooks.CallRequestLeave(RewatchLeaveReason.MissionButton);
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionButton);
             Assert.Contains(logLines, l => l.Contains("[Rewatch]")
                 && l.Contains("End request reason=MissionButton state=Ending: the countdown is skipped"));
             Assert.Equal(0, restoreCalls);

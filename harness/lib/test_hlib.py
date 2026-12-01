@@ -11349,6 +11349,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-23-far-watch-predicted-tail-rendered.toml": "tier=operator by the calibration discipline, NOT debt: V's 2026-11-30 request (a far watch through the scene-exit finalizer's predicted tail, the ghost rendered throughout) on FW-15's host `refly-a-recorded-replay-scope`, a direct far start on the Kerbal X pod tip before its last recorded point through both predicted segments to the impact, map view over the predicted span; AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1802`); owed: the ordinary promotion call",
         "FW-22-watch-coasts-to-later-recording.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-END-CONTINUATION-COAST on SPW-4's host `eva2-lko-crewed`, which the lane builds into two recordings of Kerbal X with a gap (A ends in orbit, B's commit supersedes A's end spawn), rewinds and reloads four times (near watch, far watch, nobody watching, a far watch left mid-gap then 100x); AUTHORED 2026-11-29, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1109`, its third flight); owed: the ordinary promotion call",
         "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
+        "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "MV-1-map-view-switch-keeps-icon.toml": "tier=operator by the calibration discipline, NOT debt: todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH on QL-2b's host `career-gs1-two-stage-pad` (a level-0 Tracking Station career), an EVA and a board with map view on; each switch's new active vessel keeps its map icon (`Map view switch: active vessel map state ... action=Restore ... drawNodes=False->True`). Seam-only, no mouse, no focus; operator until measured.",
         "FW-21-marker-menu-watch.toml": "tier=operator by the calibration discipline (authored 2026-11-29, tag `flown`), NOT debt; todo MAP-MARKER-GHOST-MENU (branch far-watch-marker-menu) on FW-9's host `refly-a-recorded` looped: in map view the seam's markermenu op clicks the ascent ghost's marker through its own click handler, the menu's enabled Watch starts the near watch and the reopened menu's Stop Watching ends it; FIRST GREEN FLIGHTS 2026-11-29 (`2026-11-29_1602`, `_1604`); owed: the ordinary promotion call",
@@ -14981,6 +14982,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     CAREERCMP_ARMED_SPECS = {
         # Mission Rewatch step 1: the save after the return equals the save before the entry.
         "MRW-1-rewatch-the-loop",
+        # Mission Rewatch step 2: the mission-only refusals leave the save as it was.
+        "MRW-3-rewatch-mission-only",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19862,8 +19865,24 @@ class RewatchSourceSyncTests(unittest.TestCase):
         text = self._source("TestCommands", "TestCommandRewatch.cs")
         arr = StockScreenSourceSyncTests._cs_string_array
         self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
-        self.assertEqual(list(hlib.REWATCH_ARG_KEYS), ["op", "tree"])
+        self.assertEqual(list(hlib.REWATCH_ARG_KEYS), ["op", "tree", "check", "target"])
         self.assertIn('internal const string OpKey = "%s";' % hlib.REWATCH_OP_KEY, text)
+        self.assertIn('internal const string CheckKey = "%s";' % hlib.REWATCH_CHECK_KEY, text)
+        self.assertIn('internal const string TargetKey = "%s";' % hlib.REWATCH_TARGET_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_PROBE_CHECKS), arr(text, "CheckValues"))
+        self.assertIn('CheckMissingReason = "%s";' % hlib.REWATCH_CHECK_MISSING_REASON, text)
+        self.assertIn('CheckInvalidReason = "%s";' % hlib.REWATCH_CHECK_INVALID_REASON, text)
+        self.assertIn('TargetMissingReason = "%s";' % hlib.REWATCH_TARGET_MISSING_REASON, text)
+        for check in hlib.REWATCH_PROBE_CHECKS:
+            self.assertIn('case "%s":' % check, text)
+        # The checks that name a target, as CheckNeedsTarget lists them.
+        needs = text[text.index("internal static bool CheckNeedsTarget("):]
+        needs = needs[:needs.index("}")]
+        named = {"mapfocus": "MapFocus", "mapmenu": "MapMenu", "switch": "Switch", "cycle": "Cycle",
+                 "exitwatch": "ExitWatch", "gates": "Gates"}
+        for check, member in named.items():
+            self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
+                             "RewatchProbeCheck.%s" % member in needs, check)
         self.assertIn('internal const string TreeKey = "%s";' % hlib.REWATCH_TREE_KEY, text)
         self.assertEqual(list(hlib.REWATCH_OPS), arr(text, "OpValues"))
         self.assertIn('OpMissingReason = "%s";' % hlib.REWATCH_OP_MISSING_REASON, text)
@@ -19916,7 +19935,17 @@ class RewatchSourceSyncTests(unittest.TestCase):
             ({"op": "start", "tree": True}, "tree-missing"),
             ({"op": "stop", "tree": "a"}, "arg-unread"),
             ({"op": "start", "tree": "a", "at": "launch"}, "silently ignored"),
+            ({"op": "probe"}, "check-missing"),
+            ({"op": "probe", "check": "warp"}, "check-invalid"),
+            ({"op": "probe", "check": "mapfocus"}, "target-missing"),
+            ({"op": "probe", "check": "switch", "target": ""}, "target-missing"),
+            ({"op": "probe", "check": "cycle", "target": "Mun"}, "arg-unread"),
+            ({"op": "status", "check": "cycle"}, "arg-unread"),
         ]
+        self.assertEqual([], v(0, {"op": "probe", "check": "cycle"}))
+        self.assertEqual([], v(0, {"op": "probe", "check": "gates"}))
+        self.assertEqual([], v(0, {"op": "probe", "check": "mapfocus", "target": "Mun"}))
+        self.assertEqual([], v(0, {"op": "probe", "check": "switch", "target": "${st.otherVesselPid}"}))
         for args, reason in bad:
             errs = v(2, args)
             self.assertEqual(1, len(errs), (args, errs))
@@ -21472,6 +21501,10 @@ class AlarmJumpSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"vessel": "WP Orbital Station", "jump": "always"}))
         self.assertEqual([], v(0, {"pid": "4242"}))
         self.assertEqual([], v(0, {"pid": 4242, "jump": "never"}))
+        # A pid an earlier step answered (MRW-3: Rewatch op=status otherVesselPid) is checked
+        # when it resolves; a malformed reference is still refused.
+        self.assertEqual([], v(0, {"pid": "${st.otherVesselPid}", "jump": "always"}))
+        self.assertEqual(1, len(v(0, {"pid": "${st.otherVesselPid"})))
         for args, token in (({}, "alarmjump-target-arg-missing"),
                             ({"vessel": "A", "pid": "1"}, "alarmjump-target-arg-conflict"),
                             ({"pid": "0"}, "alarmjump-pid-arg-invalid"),

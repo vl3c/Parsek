@@ -126,7 +126,31 @@ namespace Parsek
                 treeId => EvaluateEntryForTree(treeId, out Recording _), IsWatchingMission,
                 AllowSceneLoad, () => IsActive,
                 () => RewatchDecisions.IsMainMenuExitOpen(state, restoreHeld, failedLeaves),
-                () => RewatchDecisions.BlocksRealSpawns(state, restoreQueued));
+                () => RewatchDecisions.BlocksRealSpawns(state, restoreQueued),
+                () => IsInVisitFlight && !string.IsNullOrEmpty(missionTreeId) ? missionTreeId : null,
+                GhostRecordingIndexForPid, RecordingTreeIdAt, WatchedBodyName);
+        }
+
+        // The mission-only rule's reads (design 12), for the map patches through RewatchHooks.
+        private static int GhostRecordingIndexForPid(uint pid)
+        {
+            if (!GhostMapPresence.IsGhostOrDroneVessel(pid) || pid == CameraDroneIdentity.DronePid)
+                return RewatchHooks.NotAGhostMapVessel;
+            return GhostMapPresence.FindRecordingIndexByVesselPid(pid);
+        }
+
+        private static string RecordingTreeIdAt(int index)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            Recording rec = index >= 0 && index < committed.Count ? committed[index] : null;
+            return rec != null ? rec.TreeId : null;
+        }
+
+        private static string WatchedBodyName()
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            CelestialBody body = flight != null && flight.FarWatch != null ? flight.FarWatch.RewatchDroneBody : null;
+            return body != null ? body.bodyName : null;
         }
 
         internal static RewatchState State => state;

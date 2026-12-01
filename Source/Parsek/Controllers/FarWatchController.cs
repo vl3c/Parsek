@@ -459,7 +459,7 @@ namespace Parsek
                 && IsFiniteD(distanceToShip) && !FarWatchDecisions.IsWithinNearWatch(ghostOnShipBody, distanceToShip);
             FarWatchStartCheck check = farStart ? EvaluateFarStart(recordingIndex, true, trigger, useCache) : default(FarWatchStartCheck);
             FarWatchWatchRequest d = FarWatchDecisions.DecideWatchRequest(state, followGhost, ghostResolvable, isWatchedIndex,
-                ghostOnShipBody, distanceToShip, farStart && check.IsAllowed, rewatch);
+                ghostOnShipBody, distanceToShip, farStart && check.IsAllowed, rewatch, IsRewatchMemberIndex(recordingIndex));
             hover = FarWatchDecisions.WatchRequestHover(d, check.Hover);
             return d;
         }
