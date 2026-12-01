@@ -19823,12 +19823,14 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         v = hlib.validate_far_watch_step
         self.assertEqual([], v(0, {"op": "loseship"}))
         for extra in ({"index": 1}, {"tree": "t"}, {"rec": "r"}, {"mode": "follow"},
-                      {"via": "seam"}, {"dt": 5}):
+                      {"via": "seam"}):
             args = dict({"op": "loseship"}, **extra)
             errs = v(2, args)
             self.assertEqual(1, len(errs), (args, errs))
             self.assertIn("loseship-arg-unread", errs[0])
         text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        # dt is also reported by the dt rule, so it reads two errors.
+        self.assertTrue(any("loseship-arg-unread" in e for e in v(2, {"op": "loseship", "dt": 5})))
         self.assertIn('LoseShipArgUnreadReason = "%s";' % hlib.FARWATCH_LOSESHIP_ARG_UNREAD_REASON, text)
         self.assertIn('case "%s": args.Op = FarWatchOp.LoseShip;' % hlib.FARWATCH_LOSESHIP_OP, text)
 
