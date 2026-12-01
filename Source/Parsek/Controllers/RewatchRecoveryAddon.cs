@@ -19,6 +19,9 @@ namespace Parsek
         {
             try
             {
+                // A return to the main menu (a pause-menu Main Menu, design 6.1) ends here, its
+                // return point deleted first, so the pass below finds nothing of it.
+                RewatchSession.OnMainMenuLoaded();
                 RunRecovery(RewatchReturnPoint.ReturnPointsRoot(), ParsekProcess.ProcessSessionId.ToString("N"),
                     RewatchSession.IsActive, RewatchReturnPoint.SaveDirFor);
             }

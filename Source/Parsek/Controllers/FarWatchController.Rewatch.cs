@@ -176,7 +176,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The rewatch's first view (design-mission-rewatch.md 11.16): stock's own pad framing
+        /// The rewatch's first view (design-mission-rewatch.md 11.18): stock's own pad framing
         /// (<see cref="RewatchEntryView"/>: FlightCamera's start distance, pitch and heading in the
         /// surface-north frame it gives a landed vessel) around the root's ghost, written in the
         /// frame stock reads for the drone with stock's frame blend skipped (the drone's AUTO mode
@@ -273,6 +273,9 @@ namespace Parsek
             }
             curtainDrawn = RewatchEntryView.IsDrawn(action);
         }
+
+        /// <summary>The entry curtain is up this frame (the Watching box waits under it).</summary>
+        internal bool IsRewatchCurtainDrawn => curtainDrawn;
 
         /// <summary>ParsekFlight.OnGUI: the curtain, a black screen over the 3D view, while it is up.</summary>
         internal void DrawRewatchCurtain()

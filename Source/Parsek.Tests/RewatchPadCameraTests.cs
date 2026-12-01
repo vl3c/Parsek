@@ -5,7 +5,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The Mission Rewatch pad camera (design-mission-rewatch.md 11.16; owner approval 2026-12-01
+    /// The Mission Rewatch pad camera (design-mission-rewatch.md 11.18; owner approval 2026-12-01
     /// 17:14Z after V's Steam rewatch log 2026-12-01_1904): the entry curtain, stock's pad framing,
     /// the stationary ghost's surface-north horizon basis and the eased basis turns.
     /// </summary>

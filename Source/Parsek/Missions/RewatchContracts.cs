@@ -16,6 +16,26 @@ namespace Parsek
         SceneChange,
     }
 
+    /// <summary>What the Watching box does in a rewatch (design 2, step 3).</summary>
+    internal enum RewatchOverlayMode
+    {
+        /// <summary>No rewatch: the ordinary Watching box.</summary>
+        None,
+        /// <summary>A rewatch with nothing to show now (the entry, the countdown, a leave under way).</summary>
+        Hidden,
+        /// <summary>"Rewatching: mission, vessel, T+time".</summary>
+        Show,
+    }
+
+    /// <summary>The rewatch overlay's live facts, read by the Watching box each draw.</summary>
+    internal struct RewatchOverlayFacts
+    {
+        internal RewatchOverlayMode Mode;
+        internal string MissionName;
+        /// <summary>Game seconds since the root's launch (negative during the pad countdown).</summary>
+        internal double ElapsedSeconds;
+    }
+
     /// <summary>The entry gate's answer: a machine token and the hover text, both null when allowed.</summary>
     internal struct RewatchEntryVerdict
     {
@@ -82,6 +102,17 @@ namespace Parsek
         internal static Func<int, string> RecordingTreeIdAt;
         /// <summary>The name of the body the watched ghost (and the drone) is in, or null.</summary>
         internal static Func<string> WatchedBodyName;
+        /// <summary>The visit is in its flight (Entering, Watching, Ending): the pause menu's exits leave the rewatch.</summary>
+        internal static Func<bool> IsInVisitFlight;
+        /// <summary>
+        /// A pause-menu exit in the visit (design 6.1): the same end request as [ or ], with the
+        /// destination after the restore (the main menu for Main Menu / Quit, else the Space Center).
+        /// </summary>
+        internal static Action<bool> RequestPauseMenuExit;
+        /// <summary>The game is closing (Unity's OnApplicationQuit): a running rewatch puts the save back first.</summary>
+        internal static Action ApplicationQuit;
+        /// <summary>What the Watching box shows in a rewatch (design 2, step 3).</summary>
+        internal static Func<RewatchOverlayFacts> OverlayFacts;
 
         /// <summary>The answer of <see cref="GhostRecordingIndexForPid"/> for a vessel that is no ghost.</summary>
         internal const int NotAGhostMapVessel = -2;
@@ -105,12 +136,6 @@ namespace Parsek
         internal static string CallVisitMissionTreeId()
         {
             return VisitMissionTreeId != null ? VisitMissionTreeId() : null;
-        }
-
-        /// <summary>The visit is in its flight (the mission-only rule applies).</summary>
-        internal static bool CallIsInVisitFlight()
-        {
-            return CallVisitMissionTreeId() != null;
         }
 
         /// <summary>The hover of a Parsek action greyed while a rewatch runs (design 2).</summary>
@@ -139,6 +164,37 @@ namespace Parsek
             IsRunning = isRunning;
             MainMenuExitOpen = mainMenuExitOpen;
             BlocksRealSpawns = blocksRealSpawns;
+        }
+
+        /// <summary>The session installs its step-3 entry points (the pause menu, the quit, the overlay).</summary>
+        internal static void InstallFinish(Func<bool> isInVisitFlight, Action<bool> requestPauseMenuExit,
+            Action applicationQuit, Func<RewatchOverlayFacts> overlayFacts)
+        {
+            IsInVisitFlight = isInVisitFlight;
+            RequestPauseMenuExit = requestPauseMenuExit;
+            ApplicationQuit = applicationQuit;
+            OverlayFacts = overlayFacts;
+        }
+
+        internal static bool CallIsInVisitFlight()
+        {
+            return IsInVisitFlight != null && IsInVisitFlight();
+        }
+
+        internal static void CallRequestPauseMenuExit(bool toMainMenu)
+        {
+            RequestPauseMenuExit?.Invoke(toMainMenu);
+        }
+
+        internal static void CallApplicationQuit()
+        {
+            ApplicationQuit?.Invoke();
+        }
+
+        /// <summary>The overlay facts, or <see cref="RewatchOverlayMode.None"/> until the session installs them.</summary>
+        internal static RewatchOverlayFacts CallOverlayFacts()
+        {
+            return OverlayFacts != null ? OverlayFacts() : default(RewatchOverlayFacts);
         }
 
         internal static void CallLeave(RewatchLeaveReason reason)

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Parsek
 {
-    /// <summary>What the rewatch entry curtain does this frame (design-mission-rewatch.md 11.16).</summary>
+    /// <summary>What the rewatch entry curtain does this frame (design-mission-rewatch.md 11.18).</summary>
     internal enum RewatchCurtainAction
     {
         /// <summary>Not drawn: no rewatch visit, or the curtain already lifted in this flight scene.</summary>
@@ -22,7 +22,7 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The first view of a Mission Rewatch (design-mission-rewatch.md 11.16, owner approval
+    /// The first view of a Mission Rewatch (design-mission-rewatch.md 11.18, owner approval
     /// 2026-12-01 17:14Z). The visit's flight starts focused on the camera drone parked on its
     /// orbit; until the far watch stood the drone at the root's ghost and the watch camera framed
     /// it, the player would see the empty orbit and then the drone at the pad with stock's framing.

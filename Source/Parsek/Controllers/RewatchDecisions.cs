@@ -115,6 +115,21 @@ namespace Parsek
         AbortTimeout,
     }
 
+    /// <summary>What the game's quit does with a running rewatch (design 6.1 Quit).</summary>
+    internal enum RewatchQuitStep
+    {
+        /// <summary>No rewatch.</summary>
+        Nothing,
+        /// <summary>Put the save back now; no return load.</summary>
+        Restore,
+        /// <summary>The seam's abandon: keep the return point for the next start's recovery.</summary>
+        KeepForRecovery,
+        /// <summary>Returning: the folder was put back already.</summary>
+        AlreadyRestored,
+        /// <summary>Preparing: the copy is not complete (its marker reads Copying).</summary>
+        NoCopy,
+    }
+
     /// <summary>
     /// The pure Mission Rewatch decisions (design 4, 5.1, 5.3, 5.4, 6.1). No Unity or KSP calls;
     /// <see cref="RewatchSession"/> and the seam feed them plain values.
@@ -422,8 +437,7 @@ namespace Parsek
         {
             if (!IsInVisitFlight(state))
                 return RewatchEndRequestStep.Ignore;
-            bool countdownReason = reason == RewatchLeaveReason.MissionEnded
-                || reason == RewatchLeaveReason.PlayerStop || reason == RewatchLeaveReason.MissionButton;
+            bool countdownReason = IsCountdownReason(reason);
             switch (state)
             {
                 case RewatchState.Watching:
@@ -434,6 +448,17 @@ namespace Parsek
                 default:
                     return RewatchEndRequestStep.LeaveNow;
             }
+        }
+
+        /// <summary>
+        /// The reasons that count down in Watching (design 4, 6.1): the mission's end, [ or ],
+        /// the W* button and a pause-menu exit (step 3: the pause menu's Space Center, Tracking
+        /// Station and Main Menu take the same path as [ or ], a second press skips the count).
+        /// </summary>
+        internal static bool IsCountdownReason(RewatchLeaveReason reason)
+        {
+            return reason == RewatchLeaveReason.MissionEnded || reason == RewatchLeaveReason.PlayerStop
+                || reason == RewatchLeaveReason.MissionButton || reason == RewatchLeaveReason.PauseMenuExit;
         }
 
         /// <summary>Time warp is at 1x: rate index 0 and the rate itself back at 1x (no change under way).</summary>
@@ -467,10 +492,108 @@ namespace Parsek
             return number == lastShown ? RewatchEndingStep.Hold : RewatchEndingStep.Show;
         }
 
-        /// <summary>The countdown's on-screen text (one message, replaced each second).</summary>
-        internal static string EndCountdownText(int number)
+        /// <summary>
+        /// The countdown's on-screen text (one message, replaced each second), naming where the
+        /// leave goes (the main menu after a pause-menu Main Menu).
+        /// </summary>
+        internal static string EndCountdownText(int number, bool toMainMenu = false)
         {
-            return "Rewatch ending: back to the Space Center in " + number.ToString(CultureInfo.InvariantCulture);
+            return "Rewatch ending: back to the " + (toMainMenu ? "main menu" : "Space Center") + " in "
+                + number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // ------------------------------------------------------------------ step 3
+
+        /// <summary>
+        /// The game's quit (design 6.1 Quit): every state from the rewind to the leave puts the
+        /// save back before the game closes; Preparing has no complete copy yet, Returning was
+        /// put back already, and the seam's abandon keeps the return point on purpose.
+        /// </summary>
+        internal static RewatchQuitStep DecideQuit(RewatchState state, bool abandonArmed)
+        {
+            switch (state)
+            {
+                case RewatchState.Idle:
+                    return RewatchQuitStep.Nothing;
+                case RewatchState.Preparing:
+                    return RewatchQuitStep.NoCopy;
+                case RewatchState.Returning:
+                    return RewatchQuitStep.AlreadyRestored;
+                default:
+                    return abandonArmed ? RewatchQuitStep.KeepForRecovery : RewatchQuitStep.Restore;
+            }
+        }
+
+        /// <summary>
+        /// The Watching box in a rewatch (design 2, step 3): shown only while Watching with no
+        /// leave under way. The entry (Entering: the curtain is up), the end countdown (Ending:
+        /// its message says what happens next, and the box would sit under it) and the leave
+        /// (Restoring, Returning, a queued restore) hide it.
+        /// </summary>
+        internal static RewatchOverlayMode DecideOverlay(RewatchState state, bool leaveUnderWay)
+        {
+            if (!IsActive(state))
+                return RewatchOverlayMode.None;
+            if (state == RewatchState.Watching && !leaveUnderWay)
+                return RewatchOverlayMode.Show;
+            return RewatchOverlayMode.Hidden;
+        }
+
+        /// <summary>The hint line under the rewatch title.</summary>
+        internal const string OverlayHintText = "[ ] leave the rewatch  |  V camera  |  W next vessel";
+
+        /// <summary>
+        /// The mission clock from the root's launch: <c>T-0:10</c> on the pad, <c>T+1:23</c>,
+        /// <c>T+1:02:03</c>, <c>T+3d 1:02:03</c> (days of <paramref name="secondsPerDay"/>, the
+        /// player's Kerbin or Earth calendar). Whole seconds; the last second before the launch
+        /// reads T-0:01, the launch T+0:00.
+        /// </summary>
+        internal static string FormatMissionClock(double elapsedSeconds, int secondsPerDay)
+        {
+            if (double.IsNaN(elapsedSeconds) || double.IsInfinity(elapsedSeconds))
+                return "T+?";
+            bool before = elapsedSeconds < 0.0;
+            double mag = before ? Math.Ceiling(-elapsedSeconds) : Math.Floor(elapsedSeconds);
+            if (mag > 1e15)
+                mag = 1e15;
+            long s = (long)mag;
+            if (s == 0)
+                before = false;
+            long day = secondsPerDay > 0 ? secondsPerDay : 21600;
+            long days = s / day;
+            long rem = s % day;
+            long h = rem / 3600;
+            long m = (rem % 3600) / 60;
+            long sec = rem % 60;
+            var ic = CultureInfo.InvariantCulture;
+            string body;
+            if (days > 0)
+                body = days.ToString(ic) + "d " + h.ToString(ic) + ":" + m.ToString("00", ic) + ":" + sec.ToString("00", ic);
+            else if (h > 0)
+                body = h.ToString(ic) + ":" + m.ToString("00", ic) + ":" + sec.ToString("00", ic);
+            else
+                body = m.ToString(ic) + ":" + sec.ToString("00", ic);
+            return (before ? "T-" : "T+") + body;
+        }
+
+        /// <summary>
+        /// The rewatch title (design 2): <c>Rewatching: &lt;mission&gt;, &lt;vessel&gt;, T+&lt;time&gt;</c>
+        /// on one line when it fits <paramref name="availableWidth"/>, else the mission on the
+        /// first line and the vessel with the clock on the second. An empty mission or vessel
+        /// name is left out with its comma. <paramref name="measure"/> is the label style's width
+        /// (GUIStyle.CalcSize at draw time; a fake in tests).
+        /// </summary>
+        internal static string[] BuildOverlayTitleLines(string missionName, string vesselName, string clock,
+            Func<string, float> measure, float availableWidth)
+        {
+            string head = "Rewatching: " + (missionName ?? "");
+            string tail = string.IsNullOrEmpty(vesselName) ? (clock ?? "") : vesselName + ", " + (clock ?? "");
+            string oneLine = string.IsNullOrEmpty(missionName)
+                ? "Rewatching: " + tail
+                : head + ", " + tail;
+            if (string.IsNullOrEmpty(missionName) || measure == null || measure(oneLine) <= availableWidth)
+                return new[] { oneLine };
+            return new[] { head, tail };
         }
 
         /// <summary>The message on screen while the save is put back (every leave, any reason).</summary>
