@@ -1672,6 +1672,8 @@ Stock's four world-record nodes (`RecordsAltitude`, `RecordsDepth`, `RecordsSpee
 
 A record id's effective count is the seed N plus the counted crossings (a derived row's positions each count once; a re-payment adds nothing), and `KspStatePatcher.PatchRepeatableRecordNode` rebuilds the node's band from that count, so a flight that crossed every threshold leaves the node complete, a re-crossing never doubles a band, and on one timeline the count is never below the band stock holds, so the patch never lowers it (an older build folded re-payments into its count, the one way it can read above the band). Rows and events written before the threshold count existed read as one threshold each. A coalesced row sits at its first fold's UT, so a rewind to a UT inside the folded span keeps all of that row's thresholds and reward on the pre-rewind side.
 
+**A record reached without pay (built 2026-12-01, owner ruling the same day, todo REPLAY-RECORD-UNPAID-REACH-LOST).** A record improved while it stands below the first threshold pays nothing, so no `MilestoneAchievement` row holds it, and before this a rewind and a fast-forward lost it (a dive under 1 m left `RecordsDepth { reached, record = 0.987 }` in the save and nothing in the ledger). Stock's record nodes fire `OnProgressReached` (a new record holder) or `OnProgressAchieved` on every improvement, before the award check; `GameStateRecorder` (`GameStateRecorder.RecordReach.cs`) records one zero-money `MilestoneRecordReached` event (type 29, detail `record=<value>`) per (record, recording) scope while the node has paid nothing (`rewardInterval` 1), is not complete and its record is strictly below the next threshold, outside the action replay and never for a camera drone. Later improvements raise that event's value and move its UT to the improvement (stock's date for the node) in place, like the award fold above: no new event, row or recalculation per frame. The commit converts it to a `MilestoneRecordReached` row (`GameActionType` 44, `milestoneId` + `milestoneRecordReach`): no pool, never a strict block, retired with its flight by a Re-Fly supersede, no Timeline entry. `MilestonesModule` keeps each record's highest walked reach and that row's UT; the record patch uses it only while the record's effective count is 0 and only strictly inside the unpaid first band (stock derives its next threshold from `record` on load, so a value at or past an unpaid threshold would stop stock paying it): an authoritative (rewind) patch takes it as the record, a same-branch patch the larger of it and the live record, and the node holding it gets the row's UT as its date. The add-only pass of 7.9 does the same at the clock for an unreached or lower unpaid node, never lowering a record or touching a paid band. A reach made before this build has no row and stays lost; a paid record's date still follows its last paying row.
+
 Accepted limits: two older rows that both lack a capture number keep walk order and both pay (no evidence says which crossing came first). An older row partly overlapped by another older row earns an even share rather than the exact rewards of the thresholds it keeps. After a rewind whose mirror failed, a re-crossing in a `-` row captured after the committed crossing is not recognised (its derived positions sit above the committed band), so it pays.
 
 ### 7.9 A world-first the committed timeline already credits
@@ -2185,6 +2187,14 @@ ResourceScanUnlocked (ledger action written when a resource scan unlocks a body 
   scanBiome:      string - the biome a surface scanner unlocked; absent for a whole-body survey
   effect:         the state patcher unlocks the body / biome in ResourceMap once the clock
                   reaches ut, add-only; moves no pool
+
+MilestoneRecordReached (ledger action written when a world record is first reached without pay; owner ruling 2026-12-01)
+  ut:                   double - the last improvement of the unpaid record in its recording (stock's date)
+  recordingId:          string - the live recording; empty for a pre-recording reach
+  milestoneId:          string - RecordsAltitude | RecordsDepth | RecordsSpeed | RecordsDistance
+  milestoneRecordReach: double - the unpaid record value, below the first reward threshold
+  effect:               the replay restores the record node reached with that value and date
+                        while no threshold of it is credited; moves no pool
 
 ScienceLabEarning (ledger action written when the science lab pays out stored science)
   ut:             double - the payout instant

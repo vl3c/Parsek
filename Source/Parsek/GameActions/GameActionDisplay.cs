@@ -159,6 +159,12 @@ namespace Parsek
                     return "Milestone " + (action.MilestoneKind ?? "unknown") + ": " +
                         (action.MilestoneId ?? "unknown");
 
+                case GameActionType.MilestoneRecordReached:
+                    return "Record reached: " + (action.MilestoneId ?? "unknown") + " " +
+                        (double.IsNaN(action.MilestoneRecordReach)
+                            ? "unknown"
+                            : action.MilestoneRecordReach.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+
                 case GameActionType.ResourceScanUnlocked:
                     return string.IsNullOrEmpty(action.ScanBiomeName)
                         ? "Resource scan: " + (action.ScanBodyName ?? "unknown")

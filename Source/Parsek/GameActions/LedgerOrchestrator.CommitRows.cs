@@ -579,6 +579,10 @@ namespace Parsek
                 // a crewed repeat on another node can share a UT.
                 case GameActionType.MilestoneKindAchieved:
                     return (a.MilestoneId ?? "") + "|" + (a.MilestoneKind ?? "");
+                // MilestoneRecordReached: per (record, owner recording), the scope its event
+                // holds; two records reached in one instant keep both rows.
+                case GameActionType.MilestoneRecordReached:
+                    return (a.MilestoneId ?? "") + "|" + (a.RecordingId ?? "");
                 default: return "";
             }
         }

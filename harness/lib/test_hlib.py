@@ -8860,6 +8860,29 @@ class ClassifyVerdictMatrixTests(unittest.TestCase):
         d, v = _clean_pass_facts()
         self.assertEqual("PASS", self._classify(d, v).verdict)
 
+    def test_disk_floor_is_flake_exempt(self):
+        self.assertEqual("disk-floor", hlib.DISK_FLOOR_SUBKIND)
+        self.assertTrue(hlib.flake_entry_is_exempt(
+            {"outcome": "INVALID", "subkind": hlib.DISK_FLOOR_SUBKIND}))
+
+    def test_disk_floor_bytes_reads_the_override(self):
+        gib = 1024 ** 3
+        self.assertEqual(15 * gib, hlib.disk_floor_bytes(None))
+        self.assertEqual(15 * gib, hlib.disk_floor_bytes(""))
+        self.assertEqual(15 * gib, hlib.disk_floor_bytes("lots"))
+        self.assertEqual(15 * gib, hlib.disk_floor_bytes("-3"))
+        self.assertEqual(0, hlib.disk_floor_bytes("0"))
+        self.assertEqual(int(2.5 * gib), hlib.disk_floor_bytes(" 2.5 "))
+
+    def test_decide_disk_floor(self):
+        gib = 1024 ** 3
+        self.assertEqual((True, "ok"), hlib.decide_disk_floor(15 * gib, 15 * gib))
+        ok, reason = hlib.decide_disk_floor(15 * gib - 1, 15 * gib)
+        self.assertFalse(ok)
+        self.assertEqual("free 15.0 GB is under the 15.0 GB floor", reason)
+        self.assertEqual((True, "free-unknown"), hlib.decide_disk_floor(None, 15 * gib))
+        self.assertEqual((True, "floor-off"), hlib.decide_disk_floor(0, 0))
+
     def test_parallel_run_subkinds_are_flake_exempt(self):
         self.assertEqual(("port-busy", "runner-token", "slot-locked", "slot-profile-mismatch",
                           "lease-invalid", "lease-exclusive"),
