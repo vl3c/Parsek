@@ -180,6 +180,7 @@ namespace Parsek
                     }
                     else
                     {
+                        AccumulateAttitudeAxisContribution(build.attitudeAxes, partNode, ap.partPrefab);
                         int meshCount = 0;
                         ParachuteGhostInfo parachuteInfo;
                         JettisonGhostInfo jettisonInfo;
@@ -342,6 +343,7 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
+            AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
             {

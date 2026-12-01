@@ -68,8 +68,13 @@ namespace Parsek
         private readonly Dictionary<string, int> spawnSuppressedReasonScratch =
             new Dictionary<string, int>(StringComparer.Ordinal);
 
+        // The attitude seam ease the final writer applies (design-ghost-attitude-seams.md).
+        internal readonly GhostAttitudeSeams AttitudeSeams = new GhostAttitudeSeams();
+
         internal void ApplyGhostPosEntries(ParsekFlight.GhostPositionReapplyPhase phase)
         {
+            if (ParsekFlight.ShouldProcessGhostPositionReapply(phase))
+                host.Positioner.BeginAttitudeFrame();
             int skippedNonReFlyPreCull = 0;
             for (int i = 0; i < host.ghostPosEntries.Count; i++)
             {
@@ -491,7 +496,8 @@ namespace Parsek
                 return;
 
             entry.ghost.transform.position = targetPosition;
-            entry.ghost.transform.rotation = targetRotation;
+            entry.ghost.transform.rotation =
+                host.Positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation);
         }
 
         internal static string ResolveGhostPosEntryRecordingId(ParsekFlight.GhostPosEntry entry)
