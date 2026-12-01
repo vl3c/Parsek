@@ -129,19 +129,6 @@ namespace Parsek.Tests
             Assert.Equal((FarWatchOverlapCopyStep)want, FarWatchOverlapCopyW.MapRoutedDecision(d, true));
         }
 
-        [Theory]
-        [InlineData((int)FarWatchOverlapCopyStep.HandBack, true)]
-        [InlineData((int)FarWatchOverlapCopyStep.Follow, true)]
-        [InlineData((int)FarWatchOverlapCopyStep.Refused, true)]
-        [InlineData((int)FarWatchOverlapCopyStep.NoNewerCopy, false)]
-        [InlineData((int)FarWatchOverlapCopyStep.NotFollowing, false)]
-        [InlineData((int)FarWatchOverlapCopyStep.MissionUnit, false)]
-        [InlineData((int)FarWatchOverlapCopyStep.NoWatchedCycle, false)]
-        public void ConsumesW_OnlyWhenACopyWasFound(int step, bool want)
-        {
-            Assert.Equal(want, FarWatchOverlapCopyW.ConsumesW((FarWatchOverlapCopyStep)step));
-        }
-
         // catches: the line the lane FW-30 reads reworded or culture-formatted.
         [Fact]
         public void StepLine_IsInvariantAndNamesTheDecision()

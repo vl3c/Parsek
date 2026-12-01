@@ -140,13 +140,6 @@ namespace Parsek
             }
         }
 
-        /// <summary>Whether W is taken by this step (true) or walks today's list (false).</summary>
-        internal static bool ConsumesW(FarWatchOverlapCopyStep step)
-        {
-            return step == FarWatchOverlapCopyStep.HandBack || step == FarWatchOverlapCopyStep.Follow
-                || step == FarWatchOverlapCopyStep.Refused;
-        }
-
         /// <summary>The one Info line of a W that found a newer copy.</summary>
         internal static string FormatStepLine(FarWatchOverlapCopyStep step, FarWatchWatchRequest routed, int index,
             string recordingId, long watchedCycle, long newerCycle, int liveCopies, double distanceToShipMeters,
