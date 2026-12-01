@@ -5759,14 +5759,17 @@ readings (todo FXC1-FIRST-FLIGHT-READINGS, fixed 2026-12-01 on branch `fx-instru
   (A1 ... A8 0.02 s apart at about 20 ms a frame); the ghost leg's frames took about 33 ms, so
   Unity ran two fixed steps in many of them and the ghost's burst drifted 0.02 s a shot. Fix: the
   ghost leg caps `Time.maximumDeltaTime` at the fixed step while it shoots a mark (one step per
-  frame, the game clock waits for the frame; `ghost frame step locked` / `restored` lines), so
-  each ghost shot lands on its real UT.
+  frame, the game clock waits for the frame; `ghost frame step locked` / `restored` lines) and
+  waits only for a shot still ahead (an empty nested wait cost each shot a frame), so each ghost
+  shot lands on its real UT: `2026-12-01_2024` read `late=0`, every ghost shot within 0.02 s.
 - `ctl-aero-cold` at `above` read aero 5570 against noiseMax 4199: read from the kept frames, A8
   against B differs by 0 px (B is two frames after A8), and plain frames two apart differ by up to
   129 px; A1 - B is nine frames of the background's own motion. Fix: the cold control compares B
   with A8 against the two-frame noise (`AeroColdVerdict(near, noise2)`, `TwoFrameNoise`), and
-  every mark's layer line also logs `near(A8-B)` and `noise2(Ak-Ak+2)` on both sides. The aero
-  layer (A1 - B) and `ctl-aero-hot` are unchanged.
+  every mark's layer line also logs `near(A8-B)` and `noise2(Ak-Ak+2)` on both sides.
+  `ctl-aero-hot` takes the same near-frame rule (`2026-12-01_2004` read the old A1 rule `bad`,
+  5534 against 8095 of mostly background motion; `_2024` reads 7673 against 5547, ok). The aero
+  layer picture (A1 - B) is unchanged.
 - The sheet's "ghost flame dimmer at Mach 3.75" (todo FXC1-MACH375-FLAME-DIMMER): one frame of a
   flicker. Over the eight plain frames of each mark the flame regions agree (red summed in
   thousands, real against ghost: m6 784 / 786, m375 628 / 627, m3 27 / 29; lit pixels 9328 /
@@ -5774,7 +5777,10 @@ readings (todo FXC1-FIRST-FLIGHT-READINGS, fixed 2026-12-01 on branch `fx-instru
   real against 544 ghost at m375, both sides swinging by a factor of two frame to frame; the
   ghost's `intensity` 0.823 against stock's FxScalar 0.836. No playback change. Each mark now
   logs `mark <m> <side> flame mean(A1..A8) luminance= lit=` (`FlameMean`, inside the probe rect
-  grown 160 px), so the next sheet can read the mean beside the A1 picture.
+  grown 160 px), so the next sheet can read the mean beside the A1 picture. Its first two
+  readings (luminance, real / ghost): m375 281582 / 303617 (`_2004`) and 250498 / 202643
+  (`_2024`), m6 355159 / 296202 and 346984 / 351722: the ghost within 20 % either way, no steady
+  dimming.
 
 ### G.8 Found by reading (not flown; each to be confirmed by the first capture)
 

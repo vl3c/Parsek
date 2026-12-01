@@ -1336,16 +1336,6 @@
         "2026-12-01T12:23:51Z": 309.0
       }
     },
-    "FXC-1-reentry-splash-stock": {
-      "last": 935.0,
-      "lastVsP50": 1.0,
-      "n": 1,
-      "p50": 935.0,
-      "p95": 935.0,
-      "samples": {
-        "2026-12-01T20:20:18Z": 935.0
-      }
-    },
     "GM-1-scenario-saves-inert": {
       "last": 60.0,
       "lastVsP50": 1.0,
