@@ -650,10 +650,13 @@ Steps run in this order; each is idempotent and logged.
   skips the bulk copy the relink pass (`_relink_shared_assets`) turns a copy
   cloned before this change into links, one file at a time and only when it is
   byte-identical (sha256) to the dev file, through a temporary name so a
-  failure (KSP holding the file) leaves the copy. Every write into an install
-  copy unlinks the old name first (`_unlink_existing_file`), so no copy ever
+  failure (KSP holding the file) leaves the copy. Every CLONE copy or link into
+  an install copy unlinks the old name first (`_unlink_existing_file`, which
+  clears a read-only attribute when the unlink is refused), so no copy ever
   writes through a link into the dev install or another copy, and removing a
-  copy drops only its names. Managed DLLs, `boot.config`, `app.info`,
+  copy drops only its names. The other writers (DEPLOY, zip extraction,
+  settings) only write under GameData and the settings files, never a linked
+  name. Managed DLLs, `boot.config`, `app.info`,
   `Plugins` and `Resources` stay real copies (the SF9 Managed stat gate reads
   them). KSP never writes these asset files; a KSP version change on the dev
   install moves `buildID64`, which re-runs the full CLONE.

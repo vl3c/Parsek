@@ -110,6 +110,18 @@ class SharedAssetShellTests(unittest.TestCase):
         self.assertEqual(_read(os.path.join(self.dev_data, "sharedassets0.assets")), b"A" * 64)
         self.assertEqual(_read(os.path.join(self.inst_data, "sharedassets0.assets")), b"Z" * 8)
 
+    def test_a_read_only_linked_name_is_still_replaced(self):
+        import stat
+        self._clone()
+        linked = os.path.join(self.inst_data, "level0")
+        os.chmod(linked, stat.S_IREAD)
+        try:
+            self._clone()
+            self.assertTrue(self._same("level0"))
+            self.assertEqual(_read(os.path.join(self.dev_data, "level0")), b"L" * 32)
+        finally:
+            os.chmod(os.path.join(self.dev_data, "level0"), stat.S_IWRITE | stat.S_IREAD)
+
     def test_link_failure_falls_back_to_a_copy(self):
         with mock.patch.object(provision.os, "link", side_effect=OSError("cross-device")):
             self._clone()

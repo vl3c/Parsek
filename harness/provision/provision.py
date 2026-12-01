@@ -1942,9 +1942,16 @@ def _unlink_existing_file(dst: str) -> None:
     sharing that file (the dev install's shared asset files included, design
     CLONE "Shared asset files"), and shutil.copyfile refuses outright when the
     two names are one file; unlinking first drops only this name."""
+    import stat as _stat
     ldst = _long(dst)
     if os.path.lexists(ldst) and not os.path.isdir(ldst):
-        os.unlink(ldst)
+        try:
+            os.unlink(ldst)
+        except PermissionError:
+            # A read-only attribute is shared by every name of a hard-linked
+            # file; clear it and retry (a file held open still refuses).
+            os.chmod(ldst, _stat.S_IWRITE | _stat.S_IREAD)
+            os.unlink(ldst)
 
 
 def _copy_one(src: str, dst: str) -> None:
