@@ -18,10 +18,26 @@ namespace Parsek.Patches
     {
         internal const string Tag = "FarWatchFence";
 
-        /// <summary>The rescue target is discovered only when the drone is not the active vessel.</summary>
-        internal static bool ShouldSkipRescueDiscovery(bool droneActive)
+        /// <summary>
+        /// Within this distance of the player's ship a vessel would load for the ship itself
+        /// (stock's 2.25 km load range plus a margin), so the drone being active then (the
+        /// hand-back waits beside the ship with the drone still active) is not a reason to hold.
+        /// </summary>
+        internal const double NearShipMeters = 2500.0;
+
+        /// <summary>
+        /// The rescue target is discovered only when the drone is not the active vessel, or when
+        /// it is near the player's ship (it would have loaded for the ship).
+        /// </summary>
+        internal static bool ShouldSkipRescueDiscovery(bool droneActive, bool nearShip)
         {
-            return droneActive;
+            return droneActive && !nearShip;
+        }
+
+        /// <summary>The ship is near when its distance is known and inside <see cref="NearShipMeters"/>.</summary>
+        internal static bool IsNearShip(double distanceToShipMeters)
+        {
+            return !double.IsNaN(distanceToShipMeters) && distanceToShipMeters <= NearShipMeters;
         }
 
         /// <summary>
@@ -29,9 +45,9 @@ namespace Parsek.Patches
         /// knowledge it does not have yet (a lowering, or the same level, goes through).
         /// </summary>
         internal static bool ShouldHoldSpaceObjectDiscovery(bool droneActive, bool hostIsSpaceObject,
-            bool hostIsDrone, int currentLevel, int newLevel)
+            bool hostIsDrone, bool nearShip, int currentLevel, int newLevel)
         {
-            if (!droneActive || !hostIsSpaceObject || hostIsDrone)
+            if (!droneActive || !hostIsSpaceObject || hostIsDrone || nearShip)
                 return false;
             return (newLevel & ~currentLevel) != 0;
         }
@@ -48,6 +64,31 @@ namespace Parsek.Patches
             return string.Format(CultureInfo.InvariantCulture,
                 "skipped rescue target discovery while the drone is active vessel='{0}' pid={1}",
                 vesselName ?? "?", pid);
+        }
+
+        /// <summary>
+        /// The vessel's distance from the far watch's player ship when the ship is loaded, else
+        /// NaN (an unloaded ship has no position to compare). Kept out of the prefixes so they
+        /// stay free of Unity reads.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static double ReadDistanceToShipCore(Vessel v)
+        {
+            try
+            {
+                uint shipPid = CameraDroneIdentity.ShipPid;
+                var loaded = FlightGlobals.VesselsLoaded;
+                if (v == null || shipPid == 0 || loaded == null)
+                    return double.NaN;
+                for (int i = 0; i < loaded.Count; i++)
+                {
+                    Vessel s = loaded[i];
+                    if (s != null && s.persistentId == shipPid)
+                        return (v.GetWorldPos3D() - s.GetWorldPos3D()).magnitude;
+                }
+            }
+            catch (Exception) { }
+            return double.NaN;
         }
 
         internal static MethodBase Resolve(Type t, string method, Type[] args)
@@ -83,7 +124,11 @@ namespace Parsek.Patches
             if (ParsekGameModeGate.CheckInert("FarWatchRescueDiscoveryFencePatch.Prefix")) return true; // S9 game-mode gate
             if (!CameraDroneIdentity.Exists)
                 return true;
-            if (!FarWatchDiscoveryFencePolicy.ShouldSkipRescueDiscovery(CameraDrone.IsActive()))
+            bool droneActive = CameraDrone.IsActive();
+            if (!droneActive)
+                return true;
+            bool nearShip = FarWatchDiscoveryFencePolicy.IsNearShip(FarWatchDiscoveryFencePolicy.ReadDistanceToShipCore(__0));
+            if (!FarWatchDiscoveryFencePolicy.ShouldSkipRescueDiscovery(droneActive, nearShip))
                 return true;
             uint pid = 0;
             string name = null;
@@ -130,8 +175,12 @@ namespace Parsek.Patches
             }
             int current = (int)__instance.Level;
             int asked = (int)__0;
-            if (!FarWatchDiscoveryFencePolicy.ShouldHoldSpaceObjectDiscovery(CameraDrone.IsActive(), spaceObject,
-                    isDrone, current, asked))
+            bool droneActive = CameraDrone.IsActive();
+            if (!droneActive || !spaceObject || isDrone)
+                return true;
+            bool nearShip = FarWatchDiscoveryFencePolicy.IsNearShip(FarWatchDiscoveryFencePolicy.ReadDistanceToShipCore(v));
+            if (!FarWatchDiscoveryFencePolicy.ShouldHoldSpaceObjectDiscovery(droneActive, spaceObject,
+                    isDrone, nearShip, current, asked))
                 return true;
             uint pid = 0;
             string name = null;

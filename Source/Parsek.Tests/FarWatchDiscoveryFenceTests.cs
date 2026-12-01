@@ -14,29 +14,44 @@ namespace Parsek.Tests
         private const int Tracked = 1 | 8 | 16; // Presence | StateVectors | Appearance, what PostInit adds
 
         [Theory]
-        [InlineData(true, true)]
-        [InlineData(false, false)]
-        public void RescueDiscovery_SkippedOnlyWhileTheDroneIsActive(bool droneActive, bool expected)
+        [InlineData(true, false, true)]
+        [InlineData(false, false, false)]
+        // The hand-back waits beside the ship with the drone still active: a target near the
+        // ship would have loaded for the ship, so it is discovered.
+        [InlineData(true, true, false)]
+        public void RescueDiscovery_SkippedOnlyWhileTheDroneIsActiveAwayFromTheShip(bool droneActive, bool nearShip, bool expected)
         {
-            Assert.Equal(expected, FarWatchDiscoveryFencePolicy.ShouldSkipRescueDiscovery(droneActive));
+            Assert.Equal(expected, FarWatchDiscoveryFencePolicy.ShouldSkipRescueDiscovery(droneActive, nearShip));
+        }
+
+        [Theory]
+        [InlineData(0.0, true)]
+        [InlineData(2500.0, true)]
+        [InlineData(2500.1, false)]
+        [InlineData(double.NaN, false)]
+        public void NearShip_InsideTheLoadRangeMargin(double distance, bool expected)
+        {
+            Assert.Equal(expected, FarWatchDiscoveryFencePolicy.IsNearShip(distance));
         }
 
         [Theory]
         // The raise of a loaded rock while the drone is active is held.
-        [InlineData(true, true, false, Presence, Tracked, true)]
+        [InlineData(true, true, false, false, Presence, Tracked, true)]
         // No drone active: stock's own raise goes through.
-        [InlineData(false, true, false, Presence, Tracked, false)]
+        [InlineData(false, true, false, false, Presence, Tracked, false)]
         // Not a space object (a ship, a ghost map vessel, the drone itself).
-        [InlineData(true, false, false, Presence, Tracked, false)]
-        [InlineData(true, true, true, Presence, Tracked, false)]
+        [InlineData(true, false, false, false, Presence, Tracked, false)]
+        [InlineData(true, true, true, false, Presence, Tracked, false)]
+        // Near the player's ship: it would have loaded for the ship.
+        [InlineData(true, true, false, true, Presence, Tracked, false)]
         // Nothing new: the same level, or a lowering (the untracked decay) goes through.
-        [InlineData(true, true, false, Tracked, Tracked, false)]
-        [InlineData(true, true, false, Tracked, Presence, false)]
+        [InlineData(true, true, false, false, Tracked, Tracked, false)]
+        [InlineData(true, true, false, false, Tracked, Presence, false)]
         public void SpaceObjectDiscovery_HeldOnlyForARaiseWhileTheDroneIsActive(bool droneActive, bool spaceObject,
-            bool isDrone, int current, int asked, bool expected)
+            bool isDrone, bool nearShip, int current, int asked, bool expected)
         {
             Assert.Equal(expected, FarWatchDiscoveryFencePolicy.ShouldHoldSpaceObjectDiscovery(
-                droneActive, spaceObject, isDrone, current, asked));
+                droneActive, spaceObject, isDrone, nearShip, current, asked));
         }
 
         [Fact]
