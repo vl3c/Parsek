@@ -443,6 +443,14 @@ class Runtime:
                     procs.append((-1, None))
         return procs or [(-1, None)]
 
+    def disk_free_bytes(self, path: str) -> Optional[int]:
+        """Free bytes on the disk holding ``path`` (the disk-floor preflight), or
+        None when it cannot be read."""
+        try:
+            return shutil.disk_usage(path).free
+        except OSError:
+            return None
+
     def port_accepts(self, host: str, port: int) -> bool:
         """True when something accepts a TCP connection on host:port."""
         try:
@@ -5220,6 +5228,25 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                                         "a live KSP is bound to the instance"),
                            admission_rec)
         logger.info("Preflight", "zombie-check instance=%s result=CLEAR" % profile)
+
+        # ---- DISK FLOOR --------------------------------------------------
+        # A disk that fills mid-flight truncates the save and the logs the
+        # verifiers read, so a lane refuses before staging or booting KSP when
+        # the instance's disk is under the floor (hlib.DISK_FLOOR_DEFAULT_GB).
+        floor_bytes = hlib.disk_floor_bytes(os.environ.get(hlib.DISK_FLOOR_ENV))
+        free_bytes = runtime.disk_free_bytes(instance_dir)
+        disk_ok, disk_reason = hlib.decide_disk_floor(free_bytes, floor_bytes)
+        if not disk_ok:
+            logger.warn("Preflight", "disk-floor: %s on the disk of %s; refusing before "
+                                     "staging (INVALID %s). Free space, or set %s."
+                        % (disk_reason, instance_dir, hlib.DISK_FLOOR_SUBKIND,
+                           hlib.DISK_FLOOR_ENV))
+            return _refuse(hlib.Verdict(hlib.VERDICT_INVALID, hlib.DISK_FLOOR_SUBKIND, False,
+                                        disk_reason),
+                           admission_rec)
+        logger.info("Preflight", "disk-floor free=%s floor=%d result=%s"
+                    % ("unknown" if free_bytes is None else str(free_bytes), floor_bytes,
+                       disk_reason))
 
         # ---- KRPC PORTS --------------------------------------------------
         # Stamp the instance's kRPC server with its slot's ports and refuse when
