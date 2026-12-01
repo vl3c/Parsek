@@ -14,13 +14,13 @@ id = "RFF-6-c1-stock-warp-forward"
 # Stage the host first (gitignored, operator-local):
 #
 #   python harness/tools/stage_local_fixture.py \
-#       --from "C:/Users/vlad3/Documents/Code/logs/saves-copy/parsek-c1-2026-11-29" \
+#       --from "C:/Users/vlad3/Documents/Code/logs/saves-copy/parsek-c1-2026-12-01" \
 #       --as parsek-c1
 #
 # STATUS: AUTHORED 2026-11-30, NEVER FLOWN.
 # =====================================================================================
 tier = "operator"
-description = "One rewind / stock time warp cycle on V's career Parsek C1: load save 3, save a reference at Y1 D7 5:59, Warp to time back to the start of the game and plain stock time warp forward to the same date, save again and compare the two saves (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after the cycle equals the count before it."
+description = "One rewind / stock time warp cycle on V's career Parsek C1: load save 5, save a reference at Y1 D55 4:35, Warp to time back to the start of the game and plain stock time warp forward to the same date, save again and compare the two saves (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after the cycle equals the count before it."
 instanceProfile = "c1-career"
 tags = ["RFF-6", "career", "rewind", "career-start", "fast-forward", "timeline", "warp-to-time", "stock-warp",
         "milestones", "tracking-station", "ghost-map", "save-compare", "operator-local-fixture",
@@ -38,7 +38,7 @@ kind = "seam"
 # SaveGame + 300 reset settle + 600 forward jump across the whole career = 2040; runtime
 # 2600 adds the inert steps, the UiAction steps and FlushAndQuit.
 steps = [
-  { cmd = "LoadGame",       args = { save = "${runSave}", name = "3", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "5", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
@@ -49,7 +49,7 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rff6-in-ts-ref" },                           expect = "OK" },
   { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
   # ---- the reference save at the cycle's target date ----
-  { cmd = "WarpToUT",       args = { ut = "151140", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1182900", maxRate = "100" },                     expect = "OK", budget = 120 },
   { cmd = "SaveGame",       args = { name = "rff6-ref" },                                  expect = "OK", budget = 120 },
   # ---- press 1: Warp to time, Y1 D1 0:00 (the career-start reset) ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
@@ -61,7 +61,7 @@ steps = [
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   # ---- forward with plain stock time warp (no Warp to time): V's own 2026-11-29 path ----
   { cmd = "MissionMark",    args = { label = "rff6-before-forward" },                      expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "151140", maxRate = "100000" },                  expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",       args = { ut = "1182900", maxRate = "100000" },                  expect = "OK", budget = 540 },
   { cmd = "MissionMark",    args = { label = "rff6-forward" },                             expect = "OK", budget = 120 },
   # ---- the cycle's Tracking Station visit ----
   { cmd = "MissionMark",    args = { label = "rff6-before-ts-cycle1" },                    expect = "OK" },
@@ -92,10 +92,14 @@ known = [
   # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
   # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
   { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  # Orbiting debris the player left behind (a stage on a 55 x 363 km Kerbin orbit in save 5)
+  # stays a real vessel in the live game, but a debris recording never spawns at its end,
+  # so the replay has no such vessel (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED, awaiting V).
+  { facet = "vessels", key = "Minmus I - SPO Debris/Debris", todo = "REPLAY-ORBITING-DEBRIS-NOT-RESTORED" },
 ]
-# Floors measured off save 3 (V's own file): it carries the Kerbin and Mun body nodes with
-# their children, 11 techs, 3 vessels. A lower count means the comparer read nothing.
-minCompared = { milestones = 10, "milestones.details" = 3, techs = 5, vessels = 3, kerbals = 4 }
+# Floors measured off save 5 (V's own file, 2026-12-01): it carries the Kerbin and Mun body nodes with
+# their children (Minmus too), 12 techs, 7 vessels. A lower count means the comparer read nothing.
+minCompared = { milestones = 15, "milestones.details" = 5, techs = 6, vessels = 7, kerbals = 4 }
 
 [expectations.logContracts]
 required = [
@@ -107,7 +111,7 @@ required = [
   "MISSIONMARK label=rff6-reset ut=[0-9]{1,2}\\.",
 
   # ---- the stock warp forward: many small clock-crossings, never one jump ----
-  "MISSIONMARK label=rff6-before-forward ut=[0-9]{1,2}\\.[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff6-forward ut=1511",
+  "MISSIONMARK label=rff6-before-forward ut=[0-9]{1,2}\\.[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff6-forward ut=1182(?:89|90)",
 
   # ---- #2903: the Tracking Station ghost count after the cycle equals the count before ----
   # The LAST settled lifecycle summary of each visit (the create pass can briefly draw an

@@ -7,17 +7,17 @@ id = "RFF-2-c1-three-cycles"
 # RFF-1's cycle, repeated three times without reloading in between, so drift that builds
 # up over cycles shows: each cycle's save is compared against the ONE reference made
 # before the first cycle (a cycle-to-cycle drift reads as a growing mismatch list). The
-# host, the reference, the date (Y1 D7 5:59 = 151140), the Tracking Station check (after every
+# host, the reference, the date (Y1 D55 4:35 = 1182900), the Tracking Station check (after every
 # cycle, before its save) and the known divergences are RFF-1's; read its header for why.
 #
 # Stage the host first (gitignored, operator-local):
 #
-#   python harness/tools/stage_local_fixture.py #       --from "C:/Users/vlad3/Documents/Code/logs/saves-copy/parsek-c1-2026-11-29" #       --as parsek-c1
+#   python harness/tools/stage_local_fixture.py #       --from "C:/Users/vlad3/Documents/Code/logs/saves-copy/parsek-c1-2026-12-01" #       --as parsek-c1
 #
 # STATUS: AUTHORED 2026-11-30, NEVER FLOWN.
 # =====================================================================================
 tier = "operator"
-description = "Three rewind / fast-forward cycles in a row on V's career Parsek C1: load save 3, save a reference at Y1 D7 5:59, Warp to time back to the start of the game and forward to the same date, save after each cycle and compare each save with the reference (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after every cycle equals the count before the first."
+description = "Three rewind / fast-forward cycles in a row on V's career Parsek C1: load save 5, save a reference at Y1 D55 4:35, Warp to time back to the start of the game and forward to the same date, save after each cycle and compare each save with the reference (pools, techs, facilities, contracts, planet / moon milestones, kerbals, real ships); the Tracking Station ghost count after every cycle equals the count before the first."
 instanceProfile = "c1-career"
 tags = ["RFF-2", "career", "rewind", "career-start", "fast-forward", "timeline", "warp-to-time",
         "milestones", "tracking-station", "ghost-map", "save-compare", "operator-local-fixture",
@@ -35,7 +35,7 @@ kind = "seam"
 # SaveGame + 300 reset settle + 600 forward jump across the whole career = 2040; runtime
 # 2600 adds the inert steps, the UiAction steps and FlushAndQuit.
 steps = [
-  { cmd = "LoadGame",       args = { save = "${runSave}", name = "3", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "5", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
@@ -46,7 +46,7 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rff2-in-ts-ref" },                           expect = "OK" },
   { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
   # ---- the reference save at the cycle's target date ----
-  { cmd = "WarpToUT",       args = { ut = "151140", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1182900", maxRate = "100" },                     expect = "OK", budget = 120 },
   { cmd = "SaveGame",       args = { name = "rff2-ref" },                                  expect = "OK", budget = 120 },
   # ---- cycle 1, press 1: Warp to time, Y1 D1 0:00 (the career-start reset) ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
@@ -56,11 +56,11 @@ steps = [
   # The reset's Space Center load holds this step at the safe point until it settles.
   { cmd = "MissionMark",    args = { label = "rff2-reset1" },                               expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
-  # ---- cycle 1, press 2: Warp to time, forward to Y1 D7 5:59 across every committed row ----
+  # ---- cycle 1, press 2: Warp to time, forward to Y1 D55 4:35 across every committed row ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
   { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-before-forward1" },                      expect = "OK" },
-  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "55", hour = "4", minute = "35", confirm = "warp" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-forward1" },                             expect = "OK", budget = 600 },
   # ---- cycle 1's Tracking Station visit, then its save ----
   { cmd = "MissionMark",    args = { label = "rff2-before-ts-cycle1" },                    expect = "OK" },
@@ -76,11 +76,11 @@ steps = [
   # The reset's Space Center load holds this step at the safe point until it settles.
   { cmd = "MissionMark",    args = { label = "rff2-reset2" },                               expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
-  # ---- cycle 2, press 2: Warp to time, forward to Y1 D7 5:59 across every committed row ----
+  # ---- cycle 2, press 2: Warp to time, forward to Y1 D55 4:35 across every committed row ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
   { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-before-forward2" },                      expect = "OK" },
-  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "55", hour = "4", minute = "35", confirm = "warp" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-forward2" },                             expect = "OK", budget = 600 },
   # ---- cycle 2's Tracking Station visit, then its save ----
   { cmd = "MissionMark",    args = { label = "rff2-before-ts-cycle2" },                    expect = "OK" },
@@ -96,11 +96,11 @@ steps = [
   # The reset's Space Center load holds this step at the safe point until it settles.
   { cmd = "MissionMark",    args = { label = "rff2-reset3" },                               expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
-  # ---- cycle 3, press 2: Warp to time, forward to Y1 D7 5:59 across every committed row ----
+  # ---- cycle 3, press 2: Warp to time, forward to Y1 D55 4:35 across every committed row ----
   { cmd = "UiAction",       args = { op = "open", window = "main" },                       expect = "OK" },
   { cmd = "UiAction",       args = { op = "open", window = "timeline" },                   expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-before-forward3" },                      expect = "OK" },
-  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "7", hour = "5", minute = "59", confirm = "warp" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "warp", window = "timeline", year = "1", day = "55", hour = "4", minute = "35", confirm = "warp" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rff2-forward3" },                             expect = "OK", budget = 600 },
   # ---- cycle 3's Tracking Station visit, then its save ----
   { cmd = "MissionMark",    args = { label = "rff2-before-ts-cycle3" },                    expect = "OK" },
@@ -135,10 +135,14 @@ known = [
   # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
   # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
   { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  # Orbiting debris the player left behind (a stage on a 55 x 363 km Kerbin orbit in save 5)
+  # stays a real vessel in the live game, but a debris recording never spawns at its end,
+  # so the replay has no such vessel (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED, awaiting V).
+  { facet = "vessels", key = "Minmus I - SPO Debris/Debris", todo = "REPLAY-ORBITING-DEBRIS-NOT-RESTORED" },
 ]
-# Floors measured off save 3 (V's own file): it carries the Kerbin and Mun body nodes with
-# their children, 11 techs, 3 vessels. A lower count means the comparer read nothing.
-minCompared = { milestones = 10, "milestones.details" = 3, techs = 5, vessels = 3, kerbals = 4 }
+# Floors measured off save 5 (V's own file, 2026-12-01): it carries the Kerbin and Mun body nodes with
+# their children (Minmus too), 12 techs, 7 vessels. A lower count means the comparer read nothing.
+minCompared = { milestones = 15, "milestones.details" = 5, techs = 6, vessels = 7, kerbals = 4 }
 
 [expectations.logContracts]
 required = [
@@ -151,12 +155,12 @@ required = [
   "MISSIONMARK label=rff2-reset2 ut=[0-9]{1,2}\\.",
   "MISSIONMARK label=rff2-reset3 ut=[0-9]{1,2}\\.",
 
-  # ---- the forward jump to Y1 D7 5:59 ----
-  "uiaction warp pressed window=timeline date=Y1 D7 5:59 targetUT=151140\\.0 plan=forward ",
-  "User confirmed warp: plan=ForwardOnly targetUT=151140\\.0 ",
-  "MISSIONMARK label=rff2-before-forward1 ut=[\\s\\S]*Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff2-forward1 ut=1511",
-  "MISSIONMARK label=rff2-before-forward2 ut=[\\s\\S]*Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff2-forward2 ut=1511",
-  "MISSIONMARK label=rff2-before-forward3 ut=[\\s\\S]*Forward warp: jumping to targetUT=151140\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff2-forward3 ut=1511",
+  # ---- the forward jump to Y1 D55 4:35 ----
+  "uiaction warp pressed window=timeline date=Y1 D55 4:35 targetUT=1182900\\.0 plan=forward ",
+  "User confirmed warp: plan=ForwardOnly targetUT=1182900\\.0 ",
+  "MISSIONMARK label=rff2-before-forward1 ut=[\\s\\S]*Forward warp: jumping to targetUT=1182900\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff2-forward1 ut=1182(?:89|90)",
+  "MISSIONMARK label=rff2-before-forward2 ut=[\\s\\S]*Forward warp: jumping to targetUT=1182900\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff2-forward2 ut=1182(?:89|90)",
+  "MISSIONMARK label=rff2-before-forward3 ut=[\\s\\S]*Forward warp: jumping to targetUT=1182900\\.0[\\s\\S]*Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* [\\s\\S]*MISSIONMARK label=rff2-forward3 ut=1182(?:89|90)",
 
   # ---- #2903: the Tracking Station ghost count after the cycle equals the count before ----
   # The LAST settled lifecycle summary of each visit (the create pass can briefly draw an
