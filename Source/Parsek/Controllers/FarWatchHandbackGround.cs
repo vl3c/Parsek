@@ -22,6 +22,25 @@ namespace Parsek
         TooFar,
     }
 
+    /// <summary>The hand-back's backstop decision for a ship that was PRELAUNCH when the watch began.</summary>
+    internal enum FarWatchPrelaunchRestore
+    {
+        /// <summary>The ship was not PRELAUNCH at the watch start: nothing to keep.</summary>
+        NotPrelaunchAtStart,
+        /// <summary>No ship.</summary>
+        NoShip,
+        /// <summary>The ship is still PRELAUNCH (the guard held it).</summary>
+        StillPrelaunch,
+        /// <summary>The ship is not LANDED now, or is splashed: a real change, left alone.</summary>
+        NotLanded,
+        /// <summary>No spot was captured at the watch start, or the ship is on another body.</summary>
+        NoSpot,
+        /// <summary>The ship left its spot: a real move, left alone.</summary>
+        Moved,
+        /// <summary>LANDED on the same spot: PRELAUNCH is put back.</summary>
+        Restore,
+    }
+
     internal struct FarWatchGroundPlacementDecision
     {
         internal FarWatchGroundPlacement Kind;
@@ -62,6 +81,63 @@ namespace Parsek
             if (alreadyArmed || !prelaunch || !landed || splashed)
                 return false;
             return !loaded || packed;
+        }
+
+        /// <summary>
+        /// Whether the far watch arms the PRELAUNCH guard at its start, before the switch to the
+        /// drone (todo FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP): a PRELAUNCH ship that is
+        /// landed and not splashed, loaded or not. Stock's <c>Vessel.updateSituation</c> runs for
+        /// every vessel every LateUpdate and turns PRELAUNCH into LANDED at a surface speed over
+        /// 2.5 m/s unless the spawn flag is set, and an unloaded vessel's surface speed is read
+        /// in the active vessel's primary frame (<c>Orbit.GetVel</c> subtracts the frame velocity
+        /// of <c>FlightGlobals.ActiveVessel.orbitDriver.referenceBody</c>), so once the drone is
+        /// in another body's sphere of influence the pad ship reads hundreds of m/s and flips.
+        /// The guard therefore holds for the whole watch, not only for the hand-back's reload.
+        /// </summary>
+        internal static bool ShouldArmPrelaunchGuardAtWatchStart(bool prelaunch, bool landed, bool splashed,
+            bool alreadyArmed)
+        {
+            return !alreadyArmed && prelaunch && landed && !splashed;
+        }
+
+        /// <summary>
+        /// Whether a tick of the watch sets the spawn flag again: stock's <c>GoOffRails</c> clears
+        /// it when the ship unpacks during the watch (the drone came within physics range), and
+        /// the ship is packed or unloaded again and still PRELAUNCH.
+        /// </summary>
+        internal static bool ShouldRearmPrelaunchGuard(bool armedForShip, bool prelaunch, bool flagNow,
+            bool loaded, bool packed)
+        {
+            if (!armedForShip || !prelaunch || flagNow)
+                return false;
+            return !loaded || packed;
+        }
+
+        /// <summary>The largest surface drift a ship may show and still count as not moved (the reload offsets are centimetres).</summary>
+        internal const double PrelaunchRestoreMaxDriftMeters = 2.0;
+
+        /// <summary>
+        /// The hand-back's backstop for a ship that was PRELAUNCH at the watch start and is
+        /// LANDED now: put PRELAUNCH back when it has not moved (stock's own packed-frame flip,
+        /// not a real move), never for a ship that left its spot, is no longer landed, or is
+        /// splashed.
+        /// </summary>
+        internal static FarWatchPrelaunchRestore DecidePrelaunchRestore(bool prelaunchAtStart, bool alive,
+            bool prelaunchNow, bool landedSituationNow, bool landed, bool splashed, double driftMeters)
+        {
+            if (!prelaunchAtStart)
+                return FarWatchPrelaunchRestore.NotPrelaunchAtStart;
+            if (!alive)
+                return FarWatchPrelaunchRestore.NoShip;
+            if (prelaunchNow)
+                return FarWatchPrelaunchRestore.StillPrelaunch;
+            if (!landedSituationNow || !landed || splashed)
+                return FarWatchPrelaunchRestore.NotLanded;
+            if (double.IsNaN(driftMeters) || double.IsInfinity(driftMeters))
+                return FarWatchPrelaunchRestore.NoSpot;
+            if (driftMeters > PrelaunchRestoreMaxDriftMeters)
+                return FarWatchPrelaunchRestore.Moved;
+            return FarWatchPrelaunchRestore.Restore;
         }
 
         /// <summary>

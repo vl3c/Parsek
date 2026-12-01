@@ -29,6 +29,7 @@ namespace Parsek
         public float ReachedTakeoverRealTime = float.NaN;
         public bool PositionFailureLogged;
         public bool UnloadedVisualsLogged;
+        public bool PastTakeoverEndLogged;
     }
 
     /// <summary>One frame's decision for a coasting ghost.</summary>
@@ -85,6 +86,8 @@ namespace Parsek
         internal Func<int, Recording, int> FindNextWatchTargetOverrideForTesting;
         internal Action<ContinuationCoast, bool> ApplyContinuationCoastVisibilityOverrideForTesting;
         internal Func<float> WarpRateOverrideForTesting;
+        internal Func<int, bool> TakeoverCompletionFiredOverrideForTesting;
+        internal Action<int, double> PlaceTakeoverPastItsEndOverrideForTesting;
         internal Action<float, double, float> StartEndWatchHoldOverrideForTesting;
 
         /// <summary>The chain / tree auto-follow target of a watched completion (-1 when none).</summary>
@@ -328,15 +331,20 @@ namespace Parsek
         /// Pure: one frame of a coast. The ghost or its slot is gone: release. The clock is back
         /// inside the recording (a jump back): release and let playback draw it. The later
         /// recording's ghost is drawn: hand over. Before the takeover UT: hold. Past the later
-        /// recording's own end, or after the build wait at the takeover UT: the takeover was
-        /// missed, release to today's end behaviour. The later recording is no longer a takeover
-        /// candidate (toggled off, superseded, retired, suppressed by a Re-Fly session, or gone
-        /// from the committed list): the takeover is lost, release to today's end behaviour.
+        /// recording's own end with its completion already fired (its end played out without the
+        /// coast), or after the build wait at the takeover UT: the takeover was missed, release
+        /// to today's end behaviour. Past its end with no completion yet (warp or a time jump
+        /// skipped its whole window), the engine builds its ghost at its end and holds its
+        /// completion, so the coast keeps holding through the build wait and hands over there
+        /// (todo FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP). The later recording is no longer a
+        /// takeover candidate (toggled off, superseded, retired, suppressed by a Re-Fly session,
+        /// or gone from the committed list): the takeover is lost, release to today's end
+        /// behaviour.
         /// </summary>
         internal static ContinuationCoastStep DecideContinuationCoastStep(
             double currentUT, double endUT, double takeoverUT, double takeoverEndUT,
             bool ghostIntact, bool takeoverStillCandidate, bool takeoverGhostDrawn,
-            float waitedAtTakeoverRealSeconds, float maxWaitRealSeconds)
+            float waitedAtTakeoverRealSeconds, float maxWaitRealSeconds, bool takeoverCompletionFired)
         {
             if (!ghostIntact)
                 return ContinuationCoastStep.ReleaseGhostLost;
@@ -350,11 +358,83 @@ namespace Parsek
                 return ContinuationCoastStep.HandOver;
             if (currentUT < takeoverUT)
                 return ContinuationCoastStep.Hold;
-            if (!double.IsNaN(takeoverEndUT) && currentUT > takeoverEndUT)
+            if (!double.IsNaN(takeoverEndUT) && currentUT > takeoverEndUT && takeoverCompletionFired)
                 return ContinuationCoastStep.ReleaseTakeoverMissed;
             if (!float.IsNaN(waitedAtTakeoverRealSeconds) && waitedAtTakeoverRealSeconds >= maxWaitRealSeconds)
                 return ContinuationCoastStep.ReleaseTakeoverMissed;
             return ContinuationCoastStep.Hold;
+        }
+
+        /// <summary>
+        /// Pure: does a coast's takeover slot need the engine's help this frame (exempt from the
+        /// warp mesh hide, and past its end built at its end with its completion held)? Only
+        /// once the clock has reached the takeover UT; before it the slot has nothing to draw.
+        /// </summary>
+        internal static bool IsCoastTakeoverDue(double currentUT, double takeoverUT)
+        {
+            return !double.IsNaN(currentUT) && !double.IsNaN(takeoverUT) && currentUT >= takeoverUT;
+        }
+
+        /// <summary>
+        /// Pure: a completion of the recording a waiting coast hands its vessel to, delivered
+        /// before the hand-over (the frame the coast began, when one jump passed both ends), is
+        /// taken back so the engine builds that recording's ghost at its end first. A completion
+        /// with a ghost (built by the engine for the hand-over, or played in range) and a loop's
+        /// first-run spawn are never held.
+        /// </summary>
+        internal static bool ShouldHoldCompletionForCoast(bool coastWaitsOnIt, bool takeoverDue,
+            bool ghostWasActive, bool loopFirstRun)
+        {
+            return coastWaitsOnIt && takeoverDue && !ghostWasActive && !loopFirstRun;
+        }
+
+        /// <summary>The engine's question: is this slot the takeover a coast waits on, with its start reached?</summary>
+        private bool IsContinuationCoastTakeoverSlot(int index, double currentUT)
+        {
+            if (continuationCoasts.Count == 0)
+                return false;
+            var committed = RecordingStore.CommittedRecordings;
+            if (index < 0 || index >= committed.Count || committed[index] == null)
+                return false;
+            ContinuationCoast coast = FindCoastWaitingOn(committed[index].RecordingId);
+            return coast != null && IsCoastTakeoverDue(currentUT, coast.TakeoverUT);
+        }
+
+        private ContinuationCoast FindCoastWaitingOn(string takeoverRecordingId)
+        {
+            if (string.IsNullOrEmpty(takeoverRecordingId))
+                return null;
+            foreach (var kvp in continuationCoasts)
+                if (string.Equals(kvp.Value.TakeoverRecordingId, takeoverRecordingId, StringComparison.Ordinal))
+                    return kvp.Value;
+            return null;
+        }
+
+        /// <summary>
+        /// A completion of a waiting coast's takeover that the policy must not act on yet: the
+        /// engine takes it back and, next frame, builds that recording's ghost at its end so the
+        /// coast hands the vessel (and the watch) to it first.
+        /// </summary>
+        private bool TryHoldCompletionForContinuationCoast(PlaybackCompletedEvent evt)
+        {
+            if (evt == null || continuationCoasts.Count == 0)
+                return false;
+            var committed = RecordingStore.CommittedRecordings;
+            if (evt.Index < 0 || evt.Index >= committed.Count || committed[evt.Index] == null)
+                return false;
+            ContinuationCoast coast = FindCoastWaitingOn(committed[evt.Index].RecordingId);
+            if (!ShouldHoldCompletionForCoast(coast != null,
+                    coast != null && IsCoastTakeoverDue(evt.CurrentUT, coast.TakeoverUT),
+                    evt.GhostWasActive, evt.LoopFirstRun))
+                return false;
+            bool reopened = engine.ReopenPastEndCompletion(evt.Index);
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Continuation coast takeover completion held: #{0} \"{1}\" id={2} ut={3:F1} endUT={4:F1} " +
+                "coast=#{5} id={6} reopened={7} - its ghost is built at its end for the hand-over first",
+                evt.Index, committed[evt.Index].VesselName, committed[evt.Index].RecordingId, evt.CurrentUT,
+                committed[evt.Index].EndUT, FindCommittedIndexById(committed, coast.RecordingId), coast.RecordingId,
+                reopened));
+            return true;
         }
 
         /// <summary>The engine's held test for a coasting slot.</summary>
@@ -597,9 +677,13 @@ namespace Parsek
                 if (!double.IsNaN(currentUT) && currentUT >= coast.TakeoverUT && float.IsNaN(coast.ReachedTakeoverRealTime))
                     coast.ReachedTakeoverRealTime = now;
                 float waited = float.IsNaN(coast.ReachedTakeoverRealTime) ? float.NaN : now - coast.ReachedTakeoverRealTime;
+                bool takeoverCompleted = takeoverIndex >= 0 && (TakeoverCompletionFiredOverrideForTesting != null
+                    ? TakeoverCompletionFiredOverrideForTesting(takeoverIndex)
+                    : engine.HasPastEndCompletionFired(takeoverIndex));
                 ContinuationCoastStep step = DecideContinuationCoastStep(currentUT, coast.EndUT, coast.TakeoverUT,
                     coast.TakeoverEndUT, intact, takeoverCandidate, takeoverDrawn, waited,
-                    ContinuationCoastTakeoverWaitSeconds);
+                    ContinuationCoastTakeoverWaitSeconds, takeoverCompleted);
+                LogCoastPastTakeoverEnd(coast, index, takeoverIndex, currentUT, takeoverCompleted, takeoverDrawn);
                 if (step == ContinuationCoastStep.Hold)
                 {
                     PositionContinuationCoast(coast, index, currentUT);
@@ -621,6 +705,29 @@ namespace Parsek
                     FindCommittedIndexById(committed, coast.TakeoverRecordingId),
                     index >= 0 && index == watchedIndex, currentUT, now);
             }
+        }
+
+        /// <summary>
+        /// Once per coast: the clock passed the later recording's own end before its ghost was
+        /// drawn (high warp or a time jump skipped its window). Names what happens next: its
+        /// ghost is built at its end for the hand-over, or (its end already played out) the
+        /// takeover is missed.
+        /// </summary>
+        private static void LogCoastPastTakeoverEnd(ContinuationCoast coast, int index, int takeoverIndex,
+            double currentUT, bool takeoverCompleted, bool takeoverDrawn)
+        {
+            if (coast.PastTakeoverEndLogged || takeoverDrawn || double.IsNaN(currentUT)
+                || double.IsNaN(coast.TakeoverEndUT) || currentUT <= coast.TakeoverEndUT)
+                return;
+            coast.PastTakeoverEndLogged = true;
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Continuation coast passed the later recording's end: #{0} id={1} takeover=#{2} id={3} ut={4:F1} " +
+                "takeoverStart={5:F1} takeoverEnd={6:F1} completed={7} - {8}",
+                index, coast.RecordingId, takeoverIndex, coast.TakeoverRecordingId, currentUT, coast.TakeoverUT,
+                coast.TakeoverEndUT, takeoverCompleted,
+                takeoverCompleted
+                    ? "its end already played out, the takeover is missed"
+                    : "its ghost is built at its end and takes the vessel over there"));
         }
 
         /// <summary>
@@ -708,6 +815,16 @@ namespace Parsek
             switch (step)
             {
                 case ContinuationCoastStep.HandOver:
+                    if (!double.IsNaN(currentUT) && !double.IsNaN(coast.TakeoverEndUT)
+                        && currentUT > coast.TakeoverEndUT)
+                        ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                            "Continuation coast hands over at the later recording's end: #{0} id={1} takeover=#{2} id={3} " +
+                            "ut={4:F1} takeoverEnd={5:F1} watched={6} - its own past-end state follows",
+                            index, coast.RecordingId, takeoverIndex, coast.TakeoverRecordingId, currentUT,
+                            coast.TakeoverEndUT, watched));
+                    if (!double.IsNaN(currentUT) && !double.IsNaN(coast.TakeoverEndUT)
+                        && currentUT > coast.TakeoverEndUT)
+                        PlaceTakeoverPastItsEnd(takeoverIndex, currentUT);
                     if (watched && !TransferWatchForCoast(takeoverIndex))
                     {
                         ParsekLog.Info("Policy", line + " - watch transfer refused, falling back to the end hold");
@@ -739,6 +856,42 @@ namespace Parsek
                     ParsekLog.Info("Policy", line);
                     return;
             }
+        }
+
+        /// <summary>
+        /// The takeover's ghost was built posed at its own end, which the clock passed: before the
+        /// watch moves to it, an orbiting end goes onto its end orbit at the current UT (the orbit
+        /// its end spawn and its own coast use), so the camera does not land on a stale pose for
+        /// the hand-over frame. Any other end keeps its end pose (on or near the ground).
+        /// </summary>
+        private void PlaceTakeoverPastItsEnd(int takeoverIndex, double currentUT)
+        {
+            if (PlaceTakeoverPastItsEndOverrideForTesting != null)
+            {
+                PlaceTakeoverPastItsEndOverrideForTesting(takeoverIndex, currentUT);
+                return;
+            }
+            var committed = RecordingStore.CommittedRecordings;
+            if (takeoverIndex < 0 || takeoverIndex >= committed.Count || committed[takeoverIndex] == null)
+                return;
+            Recording rec = committed[takeoverIndex];
+            if (!engine.TryGetGhostState(takeoverIndex, out GhostPlaybackState st) || st == null
+                || st.ghost == null || !GhostPlaybackEngine.HasLoadedGhostVisuals(st))
+                return;
+            if (!TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(currentUT, rec.EndUT),
+                    out OrbitSegment segment, out bool encode, out string source))
+            {
+                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Takeover ghost kept at its end pose for the hand-over: #{0} id={1} ut={2:F1} reason={3}",
+                    takeoverIndex, rec.RecordingId, currentUT, source ?? "(none)"));
+                return;
+            }
+            continuationCoastSerial++;
+            bool placed = host.Positioner.TryPositionContinuationCoast(st.ghost, ref segment, encode, currentUT,
+                ContinuationCoastOrbitCacheKeyBase - continuationCoastSerial, rec.RecordingId, st);
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Takeover ghost placed on its end orbit for the hand-over: #{0} id={1} ut={2:F1} orbit={3} body={4} placed={5}",
+                takeoverIndex, rec.RecordingId, currentUT, source, segment.bodyName ?? "(none)", placed));
         }
 
         private static IPlaybackTrajectory RecordingAt(int index)

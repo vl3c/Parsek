@@ -40,6 +40,24 @@ id = "FW-24-watch-coasts-to-switch-child"
 #   to 1205 crosses A's end (470) and B's start (1190).
 # ACT 2, FAR WATCH, from the pad debris (A's ghost 500 to 1100 km away, FW-22 act 2): a far
 #   start by id at 440, the same leg, `op=stop` before B's end.
+# ACT 3, FAR WATCH PAST B's END (added 2026-12-01, branch `far-watch-warp-skip`, todo
+#   FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP): the far start of act 2, then one leg to UT 1360
+#   at up to 1000x (the ladder grants 50x with 125 s left, so B's window and end go by at the
+#   far watch's ceiling, up to 50x), then 10 s at 1x for the switch to settle. The leg stops
+#   140 s past B's end so the ghost never comes within the 150 km hand-back of the pad. The watch must follow the mission line: the coast
+#   hands A to B (in B's window, or at B's end when the window went by before B's ghost was
+#   built), the far follow re-keys to B, and B's own past-end state follows: its end spawn of
+#   Kerbal X and the switch from the drone to it (design item 17; at warp the watch stays on
+#   B's held ghost until the leg drops to 1x). Steam shape: the owner's 1000x Mun watch of
+#   2026-12-01 passed #45's window in one frame and fell to #43's end hold.
+# ACT 4, UNWATCHED COAST AT 1000x (same todo): the far start, a short 5x leg to 490 and
+#   `op=stop` (FW-22 act 4's road: A's ghost coasts on, unwatched), then one leg from the pad
+#   to UT 4000 at up to 1000x (a landed active vessel lifts stock's altitude ceiling, so the
+#   rate at B's start is 1000x: 2.5 real s at the rung need 2500 s left). Above 50x the engine
+#   hid every moving ghost before building it, so before the fix B's ghost never existed and
+#   the coast logged `ReleaseTakeoverMissed` and dropped A's ghost at 1220. Gated: the warp
+#   hide exemption for B, the unwatched hand-over A -> B, then B completing with its ghost
+#   once the leg ends and spawning Kerbal X.
 #
 # WHAT IS GATED: the shape (A alone, the Fly's clone route naming A as the segment's parent,
 # the supersede mark naming A and B); in both acts the ownership leaf line for A (the new
@@ -49,7 +67,8 @@ id = "FW-24-watch-coasts-to-switch-child"
 # `Watch hold started`, hold expiry, watch exit or far-watch end between the coast and the
 # hand-over; in act 2 the far start, the re-key from A to B and the SeamStop hand-back.
 # Everywhere: no `No continuation coast` for a watched Kerbal X, no CommNet `terminal spawn
-# not owned by a continuation` for A, no release or fallback line, no Kerbal X spawn.
+# not owned by a continuation` for A, no release or fallback line, no Kerbal X spawn before
+# act 3 (acts 3 and 4 run past B's end on purpose).
 #
 # FIRST FLIGHT `2026-11-30_2137` PARSEK-FAIL (a real defect, fixed with this lane, todo
 # COMMITTED-RESTORE-RESUMES-ACROSS-GAP): the restore resumed A IN PLACE at the Fly, so A's next
@@ -165,6 +184,39 @@ steps = [
   { cmd = "FarWatch",   args = { op = "stop" },                              expect = "OK", budget = 120 },
   { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw24-far-done" },                 expect = "OK" },
+  # ---- ACT 3: far watch from the pad, one leg far past B's end at up to 1000x ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw24-rewound", focusPid = "1365670035" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "start", rec = "${ca.rec0}", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw24-skip-far-start" },           expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1360", maxRate = "1000" },              expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "1370", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw24-skip-far-done" },            expect = "OK" },
+  # ---- ACT 4: the coast left unwatched, one leg from the pad at 1000x past B's end ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw24-rewound", focusPid = "1365670035" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "start", rec = "${ca.rec0}", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "5" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw24-skip-un-stop" },             expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "stop" },                              expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "500", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw24-skip-un-coasting" },         expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "4000", maxRate = "1000" },              expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "4010", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw24-skip-un-done" },             expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -201,6 +253,15 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop ",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
   "farwatch status state=Idle ",
+  # ---- act 3: far watch far past B's end (todo FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP) ----
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-far-start .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-skip-far-done ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-far-start .*?\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
+  "(?s)MISSIONMARK label=fw24-skip-far-start .*?PlaybackCompleted index=[0-9]+ vessel=Kerbal X ghostWasActive=True pastEffectiveEnd=True needsSpawn=True [^\\r\\n]*watched=True .*?MISSIONMARK label=fw24-skip-far-done ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-far-start .*?\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=\\2;",
+  "(?s)MISSIONMARK label=fw24-skip-far-start .*?\\[FarWatch\\] ForceSetActiveVessel target=spawned [^\\r\\n]*result=True.*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=EndSpawnSwitch .*?MISSIONMARK label=fw24-skip-far-done ",
+  # ---- act 4: the unwatched coast at 1000x ----
+  "(?s)MISSIONMARK label=fw24-skip-un-coasting .*?\\[Engine\\] warp hide: continuation coast takeover stays built #[0-9]+ \"Kerbal X\" warp=(?:[6-9][0-9]|[1-9][0-9]{2,})x .*?MISSIONMARK label=fw24-skip-un-done ",
+  "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-un-coasting .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=False.*?PlaybackCompleted index=[0-9]+ vessel=Kerbal X ghostWasActive=True pastEffectiveEnd=True needsSpawn=True .*?[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\).*?MISSIONMARK label=fw24-skip-un-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -232,9 +293,11 @@ forbidden = [
   # CommNet's gap hold reads the same ownership rule as the coast.
   "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?Continuation hold: key=\\1 [^\\r\\n]*none \\(terminal spawn not owned by a continuation\\)",
   # No watch exit, and no far-watch end, between a coast start and its hand-over.
-  "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver)[\\s\\S])*?(?:Exiting watch mode for recording|FarWatch transition from=Following to=HandoverBack)",
-  # A's end spawn is superseded, and B's end (1220) is never reached in the acts.
-  "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
+  "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver|MISSIONMARK label=fw24-skip-un-stop )[\\s\\S])*?(?:Exiting watch mode for recording|FarWatch transition from=Following to=HandoverBack)",
+  # A's end spawn is superseded, and B's end (1220) is never reached in acts 1 and 2.
+  "(?s)[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\).*?MISSIONMARK label=fw24-skip-far-start ",
+  # Acts 3 and 4: the clock passes B's end, and the takeover is still never missed.
+  "Continuation coast passed the later recording's end: [^\\r\\n]*completed=True",
   # The restore never resumes A across the gap, nor flushes a recorder into it there.
   "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f]{32} ",
   "drone follow target jumped",

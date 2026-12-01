@@ -26,6 +26,10 @@ Not released yet.
 
 ### Fixed
 
+- **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it
+  follows on to it and to its end. (FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP)
+- **The ship on the pad stays ready to launch after a far watch to the Mun;** it no longer turns
+  merely landed. (FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP)
 - **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
 - **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
