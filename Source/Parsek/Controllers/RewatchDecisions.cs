@@ -67,6 +67,15 @@ namespace Parsek
         RefuseAndLeave,
         /// <summary>The save could not be put back: no scene may load the folder.</summary>
         Refuse,
+        /// <summary>A load during the rewind wait that is not the rewind's own: refused, and the rewatch aborts (restore, cold return).</summary>
+        RefuseAndAbort,
+        /// <summary>
+        /// Stock's flight start gave up before its first save (FlightDriver.Start's fallback
+        /// LoadScene): the folder is put back now and this load becomes the cold return.
+        /// </summary>
+        AllowAsAbortReturn,
+        /// <summary>A restore failed: the main menu (which loads no save) is let through and the session holds.</summary>
+        AllowMainMenuAndHold,
     }
 
     /// <summary>What the Rewinding wait does at the rewound Space Center (design 5.3).</summary>
@@ -92,6 +101,8 @@ namespace Parsek
         /// </summary>
         internal const double CountdownSeconds = 10.0;
         internal const double EnteringTimeoutSeconds = 60.0;
+        /// <summary>The Entering bound when the visit's flight never loads, counted from Entering's start.</summary>
+        internal const double EnteringOuterTimeoutSeconds = 300.0;
         internal const double RewindTimeoutSeconds = 120.0;
         /// <summary>Frames the rewound Space Center runs before the flight start is requested.</summary>
         internal const int RewoundSceneSettleFrames = 10;
@@ -228,15 +239,19 @@ namespace Parsek
         /// The Entering watchdog (4): a scene other than FLIGHT loaded after the flight start was
         /// requested, or the drone was not adopted within <see cref="EnteringTimeoutSeconds"/>
         /// of real time counted from the flight's own load (its OnLoad), so the loading screen
-        /// never counts. Before the flight has loaded there is nothing to time.
+        /// never counts; a flight that never loads is bounded by
+        /// <see cref="EnteringOuterTimeoutSeconds"/> from Entering's start. Either timeout means
+        /// the flight start's first save is long past or never coming, so its abort restores
+        /// at once (it overrides a deferred leave).
         /// </summary>
         internal static RewatchEnteringCheck DecideEntering(bool otherSceneLoaded, bool flightLoaded,
-            double secondsSinceFlightLoad)
+            double secondsSinceFlightLoad, double secondsSinceEnteringStart)
         {
             if (otherSceneLoaded)
                 return RewatchEnteringCheck.AbortScene;
             if (!flightLoaded)
-                return RewatchEnteringCheck.Wait;
+                return secondsSinceEnteringStart >= EnteringOuterTimeoutSeconds
+                    ? RewatchEnteringCheck.AbortTimeout : RewatchEnteringCheck.Wait;
             if (secondsSinceFlightLoad >= EnteringTimeoutSeconds)
                 return RewatchEnteringCheck.AbortTimeout;
             return RewatchEnteringCheck.Wait;
@@ -264,21 +279,51 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The scene-load gate (6.1): the rewatch's own loads pass (the flight start, and the
-        /// cold return, which runs in Returning); any other load in the visit becomes the leave
-        /// (the folder is put back first, then the cold return loads it); while the save could
-        /// not be put back (Restoring) nothing loads; every other state lets the load through
-        /// (the rewind's own loads run in Rewinding).
+        /// The scene-load gate (6.1). The rewatch's own loads pass (the rewind's Space Center
+        /// load and the flight start by a one-shot token, the cold return because it runs in
+        /// Returning). During the rewind wait any other load aborts the rewatch (no flight, so no
+        /// flight first save, can be pending there). In Entering, stock's flight start giving up
+        /// before it started its first save (<paramref name="flightStartGaveUp"/>) becomes the
+        /// abort's cold return. Any other load in the visit becomes the leave. After a failed
+        /// restore (<paramref name="mainMenuOpen"/>) the main menu, which loads no save, is let
+        /// through so the game can be quit, and the session holds; in the hold (Restoring)
+        /// nothing else loads. Idle, Preparing and Returning let every load through.
         /// </summary>
-        internal static RewatchSceneLoadVerdict DecideSceneLoad(RewatchState state, bool ownLoad)
+        internal static RewatchSceneLoadVerdict DecideSceneLoad(RewatchState state, bool ownLoad,
+            bool destinationIsMainMenu, bool mainMenuOpen, bool flightStartGaveUp)
         {
             if (ownLoad)
                 return RewatchSceneLoadVerdict.Allow;
-            if (IsInVisitFlight(state))
-                return RewatchSceneLoadVerdict.RefuseAndLeave;
+            switch (state)
+            {
+                case RewatchState.Rewinding:
+                    return RewatchSceneLoadVerdict.RefuseAndAbort;
+                case RewatchState.Entering:
+                case RewatchState.Watching:
+                case RewatchState.Ending:
+                    if (state == RewatchState.Entering && flightStartGaveUp)
+                        return RewatchSceneLoadVerdict.AllowAsAbortReturn;
+                    if (destinationIsMainMenu && mainMenuOpen)
+                        return RewatchSceneLoadVerdict.AllowMainMenuAndHold;
+                    return RewatchSceneLoadVerdict.RefuseAndLeave;
+                case RewatchState.Restoring:
+                    return destinationIsMainMenu && mainMenuOpen
+                        ? RewatchSceneLoadVerdict.Allow : RewatchSceneLoadVerdict.Refuse;
+                default:
+                    return RewatchSceneLoadVerdict.Allow;
+            }
+        }
+
+        /// <summary>
+        /// The main menu is open as a way out once the save could not be put back: the session
+        /// holds after a failed restore, or a leave in the visit failed (the game must be quit
+        /// for the next start to put the save back).
+        /// </summary>
+        internal static bool IsMainMenuExitOpen(RewatchState state, bool restoreHeld, int failedLeaves)
+        {
             if (state == RewatchState.Restoring)
-                return RewatchSceneLoadVerdict.Refuse;
-            return RewatchSceneLoadVerdict.Allow;
+                return restoreHeld;
+            return IsInVisitFlight(state) && failedLeaves > 0;
         }
 
         /// <summary>

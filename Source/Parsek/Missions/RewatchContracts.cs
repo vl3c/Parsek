@@ -57,6 +57,8 @@ namespace Parsek
         internal static Func<string, bool> AllowSceneLoad;
         /// <summary>A rewatch owns the game (any state but Idle): Parsek's own time and scene actions are greyed.</summary>
         internal static Func<bool> IsRunning;
+        /// <summary>The save could not be put back: the main menu is the way out (the pause menu's Main Menu and Quit stay open).</summary>
+        internal static Func<bool> MainMenuExitOpen;
 
         /// <summary>The hover of a Parsek action greyed while a rewatch runs (design 2).</summary>
         internal const string NotWhileRewatchingText = "Not available while rewatching";
@@ -64,7 +66,8 @@ namespace Parsek
         /// <summary>The session installs its entry points (its static initialiser, once).</summary>
         internal static void Install(Action<RewatchLeaveReason> leave, Action<RewatchLeaveReason> requestLeave,
             Action<string> requestStart, Func<string, RewatchEntryVerdict> evaluateEntry,
-            Func<string, bool> isWatchingMission, Func<string, bool> allowSceneLoad, Func<bool> isRunning)
+            Func<string, bool> isWatchingMission, Func<string, bool> allowSceneLoad, Func<bool> isRunning,
+            Func<bool> mainMenuExitOpen)
         {
             Leave = leave;
             RequestLeave = requestLeave;
@@ -73,6 +76,7 @@ namespace Parsek
             IsWatchingMission = isWatchingMission;
             AllowSceneLoad = allowSceneLoad;
             IsRunning = isRunning;
+            MainMenuExitOpen = mainMenuExitOpen;
         }
 
         internal static void CallLeave(RewatchLeaveReason reason)
@@ -111,6 +115,11 @@ namespace Parsek
         internal static bool CallIsRunning()
         {
             return IsRunning != null && IsRunning();
+        }
+
+        internal static bool CallMainMenuExitOpen()
+        {
+            return MainMenuExitOpen != null && MainMenuExitOpen();
         }
     }
 }

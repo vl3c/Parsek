@@ -69,9 +69,11 @@ namespace Parsek
                 Func<bool> original = button.OptionInteractableCondition;
                 string originalTip = button.tooltipText;
                 DialogGUIButton b = button;
+                bool menuExit = IsMainMenuExitLabel(button.OptionText, labels);
                 button.OptionInteractableCondition = () =>
                 {
-                    bool blocked = FarWatchHoldsTheFlightExits();
+                    bool blocked = ExitStaysBlocked(FarWatchHoldsTheFlightExits(), menuExit,
+                        RewatchHooks.CallMainMenuExitOpen());
                     b.tooltipText = blocked ? FarWatchShipSafety.StopWatchingFirstHoverText : originalTip;
                     return !blocked && (original == null || original());
                 };
@@ -97,6 +99,25 @@ namespace Parsek
                     return true;
             }
             return false;
+        }
+
+        /// <summary>Pure: the label is Quit or Main Menu (the last two blocked keys), the ways to the main menu.</summary>
+        internal static bool IsMainMenuExitLabel(string optionText, string[] labels)
+        {
+            if (labels == null || labels.Length < 2)
+                return false;
+            return IsBlockedLabel(optionText, new[] { labels[labels.Length - 2], labels[labels.Length - 1] });
+        }
+
+        /// <summary>
+        /// Pure: a blocked exit stays greyed while the far watch holds the flight exits, except
+        /// Quit and Main Menu once a Mission Rewatch could not put the save back
+        /// (design-mission-rewatch.md 11.14): the main menu loads no save, and quitting the game
+        /// there is how the next start puts the save back.
+        /// </summary>
+        internal static bool ExitStaysBlocked(bool farWatchHoldsExits, bool isMainMenuExit, bool rewatchMainMenuOpen)
+        {
+            return farWatchHoldsExits && !(isMainMenuExit && rewatchMainMenuOpen);
         }
 
         private static bool FarWatchHoldsTheFlightExits()
