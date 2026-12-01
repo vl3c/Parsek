@@ -497,6 +497,10 @@ namespace Parsek
             public string anchorRecordingId;
             public int anchorSectionIndex;
 
+            // True when the placement showed a controllable ghost's ALIGNED attitude (nose along
+            // the orbital velocity); false for the recorded attitude. Set by each placement site,
+            // read only by the final writer's seam ease (GhostAttitudeSeams).
+            public bool attitudeAligned;
         }
 
         internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();

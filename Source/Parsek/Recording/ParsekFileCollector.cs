@@ -19,7 +19,9 @@ namespace Parsek
     /// first and then judged the same way; a head of an id nothing names is moved to
     /// <c>_quarantine/&lt;yyyy-MM-dd&gt;</c> and deleted from there only once
     /// <see cref="QuarantineGraceDays"/> have passed with nothing naming it again (a file a save
-    /// names again is moved back); a <c>Parsek/RewindPoints/&lt;rp&gt;.sfs</c> goes when no
+    /// names again is moved back); a readable <c>.txt</c> mirror is derived and never held: an
+    /// unnamed one, and any one found in <c>_quarantine</c>, is deleted at once (owner ruling
+    /// 2026-12-01); a <c>Parsek/RewindPoints/&lt;rp&gt;.sfs</c> goes when no
     /// <c>REWIND_POINTS</c> lists it; a <c>Parsek/Saves/parsek_rw_*.sfs</c> goes when nothing names
     /// it as <c>rewindSave</c> / <c>resumeRewindSave</c>; any other <c>Parsek/Saves</c> file
     /// (<c>parsek_career_start.sfs</c>, unknown names) is never collected.</para>
@@ -76,6 +78,8 @@ namespace Parsek
             public int QuarantineRestored;
             public int QuarantinePurged;
             public int QuarantineDated;
+            public int MirrorsDeleted;
+            public long MirrorBytesFreed;
             public int TransientDeleted;
             public int RewindPointFilesDeleted;
             public int RewindSavesDeleted;
@@ -245,6 +249,7 @@ namespace Parsek
                 $"versionsPurged={result.VersionsPurged} " +
                 $"headsQuarantined={result.HeadsQuarantined} quarantineRestored={result.QuarantineRestored} " +
                 $"quarantinePurged={result.QuarantinePurged} quarantineDated={result.QuarantineDated} " +
+                $"mirrorsDeleted={result.MirrorsDeleted} mirrorBytes={result.MirrorBytesFreed} " +
                 $"transientDeleted={result.TransientDeleted} " +
                 $"rewindPointFilesDeleted={result.RewindPointFilesDeleted} " +
                 $"rewindSavesDeleted={result.RewindSavesDeleted} failures={result.Failures} " +
@@ -716,6 +721,8 @@ namespace Parsek
                 return;
             string[] files = Directory.GetFiles(recordingsDir);
             int skippedUnrecognized = 0;
+            int mirrorsDeleted = 0;
+            long mirrorBytes = 0;
             for (int i = 0; i < files.Length; i++)
             {
                 string fileName = Path.GetFileName(files[i]);
@@ -738,11 +745,37 @@ namespace Parsek
 
                 if (references.RecordingIds.Contains(id))
                     continue;
+                // Owner ruling 2026-12-01: a readable mirror is derived from its head and never
+                // read back, so an unnamed one is deleted at once instead of held in quarantine.
+                if (RecordingSidecarStore.IsReadableMirrorFileName(fileName))
+                {
+                    if (TryDeleteMirror(files[i], result, ref mirrorBytes))
+                        mirrorsDeleted++;
+                    continue;
+                }
                 if (QuarantineOrphanRecordingFile(files[i], recordingsDir, fileName, id, result))
                     result.HeadsQuarantined++;
             }
             if (skippedUnrecognized > 0)
                 ParsekLog.Verbose(Tag, $"Recordings: skipped {skippedUnrecognized} unrecognized file(s)");
+            if (mirrorsDeleted > 0)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"Recordings: deleted {mirrorsDeleted} unnamed readable mirror(s) bytes={mirrorBytes} (not quarantined)");
+            }
+        }
+
+        /// <summary>Deletes one readable mirror and counts it on <paramref name="result"/>.</summary>
+        private static bool TryDeleteMirror(string path, Result result, ref long mirrorBytes)
+        {
+            long before = result.BytesFreed;
+            if (!TryDelete(path, result))
+                return false;
+            long freed = result.BytesFreed - before;
+            mirrorBytes += freed;
+            result.MirrorsDeleted++;
+            result.MirrorBytesFreed += freed;
+            return true;
         }
 
         /// <summary>
@@ -958,7 +991,8 @@ namespace Parsek
         /// Collection step after the heads: a quarantined file some save or memory names again
         /// goes back to its head position; a flat (undated) one is filed into today's folder so
         /// its grace period starts now; a file in a folder older than
-        /// <see cref="QuarantineGraceDays"/> that nothing names is deleted; empty dated folders go.
+        /// <see cref="QuarantineGraceDays"/> that nothing names is deleted; a readable mirror left
+        /// after the restore is deleted at once; empty dated folders go.
         /// </summary>
         private static void SweepQuarantine(string recordingsDir, SaveReferences references, Result result)
         {
@@ -970,6 +1004,8 @@ namespace Parsek
             int keptWaiting = 0;
             int keptNamed = 0;
             int unrecognized = 0;
+            int mirrorsDeleted = 0;
+            long mirrorBytes = 0;
             RestoreNamedQuarantinedFiles(recordingsDir, ListQuarantinedFiles(quarantineDir), references,
                 "named-by-save-or-memory", out int restored, out _);
             result.QuarantineRestored += restored;
@@ -984,6 +1020,16 @@ namespace Parsek
                 if (id == null)
                 {
                     unrecognized++;
+                    continue;
+                }
+
+                // A readable mirror still in quarantine after the restore step (put there before
+                // the 2026-12-01 ruling, or a named copy whose head mirror exists) is a derived
+                // copy away from its head: deleted at once, named or not, whatever its age.
+                if (RecordingSidecarStore.IsReadableMirrorFileName(headName))
+                {
+                    if (TryDeleteMirror(path, result, ref mirrorBytes))
+                        mirrorsDeleted++;
                     continue;
                 }
 
@@ -1029,7 +1075,7 @@ namespace Parsek
             ParsekLog.Verbose(Tag,
                 $"Quarantine judged: restored={result.QuarantineRestored} purged={result.QuarantinePurged} " +
                 $"dated={result.QuarantineDated} waiting={keptWaiting} namedKept={keptNamed} " +
-                $"unrecognized={unrecognized}");
+                $"unrecognized={unrecognized} mirrorsDeleted={mirrorsDeleted} mirrorBytes={mirrorBytes}");
         }
 
         private static void RemoveEmptyQuarantineFolders(string quarantineDir)

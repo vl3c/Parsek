@@ -594,6 +594,7 @@ namespace Parsek
             recordingMeta.Clear();
             loopingChainIds.Clear();
             careerEntriesByKerbal.Clear();
+            untaggedRecoveryFundsUTs.Clear();
             recoveryClosures.Clear();
             splitHandoffs.Clear();
             splitBranchPointsByParent.Clear();
@@ -812,6 +813,7 @@ namespace Parsek
             recordingMeta.Clear();
             loopingChainIds.Clear();
             careerEntriesByKerbal.Clear();
+            untaggedRecoveryFundsUTs.Clear();
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
             ReFlySessionActiveOverrideForTesting = null;
