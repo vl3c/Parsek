@@ -523,6 +523,8 @@ namespace Parsek.Patches
     /// tolerances and live colliders. <see cref="GhostVesselLoadPatch"/> keeps it packed,
     /// but a packed part still collides, so a real vessel unpacking into the marker's
     /// position was damaged (EX-2 reading 2026-09-23_2103: a probe broke into 7 debris).
+    /// The part's renderers are disabled too: a loaded marker was drawn as a stray barometer
+    /// beside the ghost it stands for (todo GHOST-MARKER-PART-DRAWN).
     /// </summary>
     [HarmonyPatch(typeof(Vessel), nameof(Vessel.Load))]
     internal static class GhostVesselLoadedInertPatch
