@@ -261,7 +261,7 @@ required = [
   "(?s)MISSIONMARK label=mine6-rewound-reloaded .*?apply family=ConverterDeactivated surface=converter-loop rec=[0-9]+ pid=[0-9]+ applied=[1-9][0-9]* ",
   "(?s)MISSIONMARK label=mine6-rewound-reloaded .*?apply family=DeployableRetracted surface=deployable rec=[0-9]+ pid=[0-9]+ applied=[1-9][0-9]* ",
   # The end spawn while watched ends the watch (owner ruling 2026-12-01 11:29Z, todo
-  # WATCH-END-SPAWN-RETURNS; re-pinned, not flown with this shape): the camera stays on the
+  # WATCH-END-SPAWN-RETURNS; re-pinned, flown green 2026-12-01_1211): the camera stays on the
   # watcher and one screen message names the spawned rover, which the store reads back as the
   # spawn. Until 2026-12-01 the watch switched the active vessel to the rover, whose resume
   # continued in a new segment; nothing makes the rover active now, so no segment is recorded.

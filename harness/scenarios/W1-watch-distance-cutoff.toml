@@ -408,7 +408,7 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  # PROBE C (todo WATCH-END-WARP-TO-1X, owner ruling 2026-12-01, not flown): warp past the
+  # PROBE C (todo WATCH-END-WARP-TO-1X, owner ruling 2026-12-01; flown green 2026-12-01_1227): warp past the
   # descent member's end (loopUT 1276.42 = UT 22825.85) with the near watch on it. The
   # mission has no other copy flying then (one copy per loop period), so the watch ends
   # with the camera back on the pod while the leg runs above 1x, and the watch end sets
@@ -488,7 +488,7 @@ required  = [
   # -- PROBE B: entry ACCEPTED at 0.46 km, both halves [MEASURED run 2, alt 583m] ---
   "Entering watch mode for recording #2 \"Kerbal X\"",
   "enterwatchmode complete: index=2",
-  # -- PROBE C (todo WATCH-END-WARP-TO-1X, not flown): the near watch ends during the warp
+  # -- PROBE C (todo WATCH-END-WARP-TO-1X, flown green 2026-12-01_1227): the near watch ends during the warp
   # -- leg with the camera back on the pod, and time warp goes from the leg's rate (above
   # -- 1x) to 1x on stock's rails mode.
   "\\[WatchWarp\\] watch end: time warp set to 1x reason=\\S+ at=near-exit fromRate=[0-9.]+ fromIndex=[1-9][0-9]* (rails|physics) beforeRate=[0-9.]+ toRate=1 toMode=rails ",

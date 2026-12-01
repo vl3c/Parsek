@@ -5,7 +5,7 @@ id = "FW-16-far-watch-end-spawn-switch"
 # OTHER WATCH END: THE NORMAL HAND-BACK TO THE SHIP, AT 1x, WITH ONE SCREEN MESSAGE.
 #
 # RE-PINNED 2026-12-01 (branch `watch-end-warp-1x`, todos WATCH-END-SPAWN-RETURNS and
-# WATCH-END-WARP-TO-1X), NOT FLOWN WITH THIS SHAPE: owner ruling 2026-12-01 11:29Z (V: "i agree
+# WATCH-END-WARP-TO-1X), FLOWN GREEN `2026-12-01_1158`: owner ruling 2026-12-01 11:29Z (V: "i agree
 # with fable and you; 2") replaces the 2026-11-28 17:38Z switch to the spawned vessel. Both
 # acts now require: the hold for the spawn as before, then `[WatchEnd] watch end: the watched
 # ghost is now a real vessel ... sit=ORBITING body=Kerbin watch=far focus=ReturnToShip
@@ -143,7 +143,7 @@ id = "FW-16-far-watch-end-spawn-switch"
 #   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2128`, 128 s).
 # =====================================================================================
 tier = "operator"
-description = "Far watch on a ghost whose recording ends as a real vessel, on refly-a-recorded-end-spawn (refly-a-recorded with the probe recording put back to not yet spawned and latched into replay scope): a direct far start by recording id on the probe past 450 km from the Jumping Flea, followed to its Orbiting end at 10x in map view and at 1x; since the owner ruling of 2026-12-01 11:29Z the end spawn ends the far watch with the normal hand-back to the ship (reason GhostSpawned), one screen message naming the new vessel, the spawned vessel left in orbit with its map icon, and time warp at 1x. RE-PINNED 2026-12-01, not flown with this shape (the earlier switch to the spawned vessel was LIVE-PROVEN 2026-11-28, 2026-11-28_2128)."
+description = "Far watch on a ghost whose recording ends as a real vessel, on refly-a-recorded-end-spawn (refly-a-recorded with the probe recording put back to not yet spawned and latched into replay scope): a direct far start by recording id on the probe past 450 km from the Jumping Flea, followed to its Orbiting end at 10x in map view and at 1x; since the owner ruling of 2026-12-01 11:29Z the end spawn ends the far watch with the normal hand-back to the ship (reason GhostSpawned), one screen message naming the new vessel, the spawned vessel left in orbit with its map icon, and time warp at 1x. RE-PINNED AND LIVE-PROVEN 2026-12-01 (2026-12-01_1158; the earlier switch to the spawned vessel was LIVE-PROVEN 2026-11-28, 2026-11-28_2128)."
 instanceProfile = "stock-minimal"
 tags = ["FW-16", "far-watch", "watch-mode", "warp", "kerbin", "spawn", "flown"]
 
