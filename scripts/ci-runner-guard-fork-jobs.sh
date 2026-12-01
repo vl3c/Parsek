@@ -6,7 +6,12 @@
 #
 # Installed root-owned as /usr/local/lib/parsek-ci/guard-fork-jobs.sh and named
 # by ACTIONS_RUNNER_HOOK_JOB_STARTED in the runner units' drop-in
-# (scripts/ci-runner-hardening.conf), so job code cannot edit either.
+# (scripts/ci-runner-hardening.conf). It is the second gate, behind the
+# repository's approval rule for outside contributors, and it is not
+# tamper-proof: the runner's own directory (.env, binaries, registration)
+# belongs to the runner account, because the runner updates itself there, so
+# a job from a vl3c/Parsek branch could switch the hook off for later jobs.
+# Such a job already runs inside the confinement a fork's job would get.
 set -u
 repo="${GITHUB_REPOSITORY:-}"
 if [ "$repo" != "vl3c/Parsek" ]; then echo "parsek-pc guard: refusing job for repository '$repo'"; exit 1; fi
