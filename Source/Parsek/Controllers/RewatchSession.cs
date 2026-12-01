@@ -53,13 +53,24 @@ namespace Parsek
         /// <summary>Test seam: the real-time clock (null = Unity's).</summary>
         internal static Func<float> RealtimeForTesting;
 
+        // The far watch and the Missions window reach the session through RewatchHooks.
+        static RewatchSession()
+        {
+            InstallHooks();
+        }
+
+        internal static void InstallHooks()
+        {
+            RewatchHooks.Install(Leave, RequestLeave, RequestStart,
+                treeId => EvaluateEntryForTree(treeId, out Recording _), IsWatchingMission);
+        }
+
         internal static RewatchState State => state;
         internal static bool IsActive => RewatchDecisions.IsActive(state);
         internal static bool IsInVisitFlight => RewatchDecisions.IsInVisitFlight(state);
         internal static string MissionTreeId => missionTreeId;
         internal static string RootRecordingId => rootRecordingId;
         internal static uint DronePid => dronePid;
-        internal static double CountdownStartUT => countdownUT;
         internal static double RootStartUT => rootStartUT;
         internal static bool HasLastReturn => hasLastReturn;
         internal static int LastRestored => lastRestored;
@@ -610,17 +621,6 @@ namespace Parsek
         {
             ParsekScenario.ArmColdReturnForRewatch();
             ParsekFlight.LoadSpaceCenterPastTheSceneExitInterceptor("rewatch-return");
-        }
-
-        /// <summary>
-        /// The seam's test-only quit without leaving (lane shapes of step 3): the process ends
-        /// with the marker in place, for the next start's recovery.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void AbandonAndQuit()
-        {
-            ParsekLog.Warn(Tag, "abandon: quitting mid-rewatch without leaving state=" + state + " (test-only)");
-            UnityEngine.Application.Quit();
         }
 
         // ------------------------------------------------------------------ helpers

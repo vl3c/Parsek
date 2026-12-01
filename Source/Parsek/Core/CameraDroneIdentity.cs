@@ -55,9 +55,6 @@ namespace Parsek
 
         internal static bool Exists => DronePid != 0;
 
-        /// <summary>The drone exists and no player ship stands behind it (a Mission Rewatch flight).</summary>
-        internal static bool ExistsWithoutShip => Exists && ShipPid == 0;
-
         internal static void SetDrone(uint pid, Guid guid)
         {
             DronePid = pid;

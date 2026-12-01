@@ -132,18 +132,12 @@ namespace Parsek
         /// A vessel left behind by a far watch: the drone's signature, or the drone's own pid while
         /// the identity still names it (a nonzero pid).
         /// </summary>
-        internal static bool IsLeftDrone(string vesselName, VesselType type, uint vesselPid, uint dronePid)
-        {
-            return IsLeftDrone(vesselName, type, vesselPid, dronePid, 0u);
-        }
-
-        /// <summary>
-        /// <see cref="IsLeftDrone(string, VesselType, uint, uint)"/>, skipping the drone a Mission
-        /// Rewatch flight start loaded on purpose (<paramref name="expectedDronePid"/>,
-        /// design-mission-rewatch.md 5.3).
-        /// </summary>
+        /// <remarks>
+        /// <paramref name="expectedDronePid"/> is the drone a Mission Rewatch flight start loaded
+        /// on purpose (design-mission-rewatch.md 5.3), which is never a leftover.
+        /// </remarks>
         internal static bool IsLeftDrone(string vesselName, VesselType type, uint vesselPid, uint dronePid,
-            uint expectedDronePid)
+            uint expectedDronePid = 0u)
         {
             if (expectedDronePid != 0 && vesselPid == expectedDronePid)
                 return false;

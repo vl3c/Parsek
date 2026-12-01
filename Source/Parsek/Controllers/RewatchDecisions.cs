@@ -16,18 +16,6 @@ namespace Parsek
         Returning,
     }
 
-    /// <summary>Why a rewatch is left (design 6.1).</summary>
-    internal enum RewatchLeaveReason
-    {
-        PlayerStop,
-        MissionButton,
-        PauseMenuExit,
-        MissionEnded,
-        Quit,
-        Aborted,
-        Seam,
-    }
-
     /// <summary>The live facts the entry gate reads (design 5.1). Plain values so the gate is pure.</summary>
     internal struct RewatchEntryInputs
     {
@@ -43,19 +31,6 @@ namespace Parsek
         /// <summary>Free bytes on the volume, or -1 when unknown (the check is then skipped).</summary>
         internal long FreeDiskBytes;
         internal long FolderBytes;
-    }
-
-    /// <summary>The entry gate's answer: a machine token and the hover text, both null when allowed.</summary>
-    internal struct RewatchEntryVerdict
-    {
-        internal string Token;
-        internal string Hover;
-        internal bool Allowed => Token == null;
-
-        internal static RewatchEntryVerdict Refuse(string token, string hover)
-        {
-            return new RewatchEntryVerdict { Token = token, Hover = hover };
-        }
     }
 
     /// <summary>What the Entering watchdog does (design 4).</summary>

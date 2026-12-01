@@ -293,7 +293,7 @@ namespace Parsek.Tests
             var guid = Guid.NewGuid();
             CameraDroneIdentity.SetRewatchDrone(4242u, guid);
             Assert.True(CameraDroneIdentity.Exists);
-            Assert.True(CameraDroneIdentity.ExistsWithoutShip);
+            Assert.True(FarWatchPlayerVessel.ResolveIsShipless(CameraDroneIdentity.Exists, CameraDroneIdentity.ShipPid));
             Assert.True(CameraDroneIdentity.RewatchNoShip);
             Assert.True(CameraDroneIdentity.SaveMayProceedWithoutShip);
             Assert.False(CameraDroneIdentity.TryGetPlayerShip(out uint _, out Guid _));
@@ -583,6 +583,56 @@ namespace Parsek.Tests
             RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
             Assert.Equal(RewatchState.Idle, RewatchSession.State);
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Leave ignored reason=PlayerStop"));
+        }
+
+        [Fact]
+        public void Session_TheColdReturnLogsReturnedAndEndsTheVisit()
+        {
+            RewatchSession.RealtimeForTesting = () => 0f;
+            RewatchSession.SetStateForTesting(RewatchState.Returning, "t1", "r1");
+            RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER, LoadReconcilePolicy.ColdReasonRewatchReturn);
+            Assert.Equal(RewatchState.Idle, RewatchSession.State);
+            Assert.True(RewatchSession.LastReturnColdLoaded);
+            Assert.Null(RewatchSession.MissionTreeId);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]")
+                && l.Contains("Returned scene=SPACECENTER coldReason=rewatch-return"));
+        }
+
+        [Fact]
+        public void Session_AnotherColdLoadMidVisitClearsItWithAnAbortLine()
+        {
+            RewatchSession.RealtimeForTesting = () => 0f;
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER, LoadReconcilePolicy.ColdReasonMainMenu);
+            Assert.Equal(RewatchState.Idle, RewatchSession.State);
+            Assert.Null(RewatchSession.MissionTreeId);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Aborted phase=Watching reason=cold-load:main-menu"));
+        }
+
+        [Fact]
+        public void Session_EnteringSeesAnotherSceneAsTheWatchdogsAbort()
+        {
+            RewatchSession.RealtimeForTesting = () => 0f;
+            RewatchSession.SetStateForTesting(RewatchState.Entering, "t1", "r1");
+            RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER, null);
+            Assert.Equal(RewatchState.Entering, RewatchSession.State);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Entering: scene SPACECENTER loaded instead of the flight"));
+            // The identity is set again only by the visit's own flight start, with a drone built.
+            Assert.False(RewatchSession.ReapplyDroneIdentityOnLoad(GameScenes.FLIGHT));
+            Assert.False(CameraDroneIdentity.Exists);
+        }
+
+        [Fact]
+        public void Hooks_TheSessionInstallsItsEntryPoints()
+        {
+            RewatchSession.InstallHooks();
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t9", "r9");
+            Assert.True(RewatchHooks.CallIsWatchingMission("t9"));
+            Assert.False(RewatchHooks.CallIsWatchingMission("t8"));
+            ParsekLog.VerboseOverrideForTesting = true;
+            RewatchSession.SetStateForTesting(RewatchState.Idle, null, null);
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionButton);
+            Assert.Contains(logLines, l => l.Contains("Leave ignored reason=MissionButton"));
         }
 
         // ------------------------------------------------------------------ seam (pure)

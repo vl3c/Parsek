@@ -1945,7 +1945,7 @@ namespace Parsek
             if (rewatch)
             {
                 ParsekLog.Warn(Tag, "rewatch far watch aborted reason=" + endReason + "; leaving the rewatch");
-                RewatchSession.Leave(RewatchLeaveReason.Aborted);
+                RewatchHooks.CallLeave(RewatchLeaveReason.Aborted);
                 return;
             }
             Vessel active = FlightGlobals.ActiveVessel;

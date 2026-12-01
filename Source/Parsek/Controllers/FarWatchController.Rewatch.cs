@@ -6,7 +6,7 @@ namespace Parsek
     /// Mission Rewatch on the far watch (docs/dev/design-mission-rewatch.md 5.4): the rewatch
     /// flight starts with the camera drone as the active vessel and no player ship, so the far
     /// watch adopts it straight into Following, never hands back, and every end request leaves
-    /// the rewatch (<see cref="RewatchSession.Leave"/>) instead.
+    /// the rewatch (through <see cref="RewatchHooks"/>) instead.
     /// </summary>
     // [ERS-exempt] The rewatched root is adopted by its committed-list index, the index space
     // WatchModeController and the playback engine key on (as FarWatchController.cs).
@@ -17,11 +17,8 @@ namespace Parsek
         // the drone's first follow write moved it to the ghost) watch mode is entered by the
         // per-frame retry in UpdateRewatchFollowingEntry.
         private int rewatchRootIndex = -1;
-        private bool rewatchEntered;
 
         internal bool IsRewatch => rewatch;
-        internal string FollowedRecordingId => ghostRecordingId;
-        internal bool RewatchEntered => rewatchEntered;
 
         /// <summary>The slot is the rewatched root (its ghost is held at its first point before its start).</summary>
         internal bool IsRewatchRootIndex(int index)
@@ -70,7 +67,6 @@ namespace Parsek
             endReason = FarWatchEndReason.None;
             rewatch = true;
             rewatchRootIndex = rootIndex;
-            rewatchEntered = false;
             switchedOut = true;
             surfaceHeld = false;
             holdBody = droneVessel.mainBody;
@@ -117,7 +113,6 @@ namespace Parsek
             }
             pendingWatchEntryIndex = -1;
             pendingWatchEntryReady = false;
-            rewatchEntered = true;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "rewatch entered watch mode rec=#{0} id={1}", idx, ghostRecordingId ?? "(null)"));
             host.RequestWatchMapFocusForFarWatch();
@@ -149,7 +144,7 @@ namespace Parsek
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "rewatch far watch end reason={0} rec={1}: leaving the rewatch ({2})",
                 reason, ghostRecordingId ?? "(null)", leave));
-            RewatchSession.Leave(leave);
+            RewatchHooks.CallLeave(leave);
         }
 
         /// <summary>The scene exit and the controller's teardown end the rewatch role with the watch.</summary>
@@ -157,7 +152,6 @@ namespace Parsek
         {
             rewatch = false;
             rewatchRootIndex = -1;
-            rewatchEntered = false;
         }
     }
 }

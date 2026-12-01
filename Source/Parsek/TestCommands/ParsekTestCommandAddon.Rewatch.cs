@@ -153,6 +153,9 @@ namespace Parsek.TestCommands
                         double.IsNaN(RewatchSession.RootStartUT) ? string.Empty
                             : RewatchSession.RootStartUT.ToString("R", CultureInfo.InvariantCulture)));
                 ParsekLog.Info(Tag, "rewatch " + opName + " complete " + TestCommandRewatch.FormatPayload(payload)
+                    + (op == RewatchOp.Stop
+                        ? " leave=" + RewatchSession.LastLeaveReason + " coldReturn=" + RewatchSession.LastReturnColdLoaded
+                        : string.Empty)
                     + " elapsed=" + elapsedText + "s");
                 EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
                 return;

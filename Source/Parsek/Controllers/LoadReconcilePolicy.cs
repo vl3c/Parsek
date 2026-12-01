@@ -376,23 +376,16 @@ namespace Parsek
         /// (<c>DetectSaveFolderChange</c>); anything else re-armed the cold path in process (the
         /// in-game test batch's baseline restore or crash reconcile).
         /// </summary>
+        /// <remarks>
+        /// <paramref name="rewatchReturnArmed"/> is Mission Rewatch's armed cold return
+        /// (design-mission-rewatch.md 6.3): a Cold load the rewatch armed is
+        /// <see cref="ColdReasonRewatchReturn"/> (its arm resets initialLoadDone and the previous
+        /// folder, which would otherwise read main-menu).
+        /// </remarks>
         internal static string ResolveColdReason(
             EarlyLoadKind early, bool initialLoadDoneAtClassify,
-            int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder)
-        {
-            return ResolveColdReason(early, initialLoadDoneAtClassify, coldLoadsBefore,
-                saveFolderBeforeDetect, currentSaveFolder, rewatchReturnArmed: false);
-        }
-
-        /// <summary>
-        /// <see cref="ResolveColdReason(EarlyLoadKind, bool, int, string, string)"/> with Mission
-        /// Rewatch's armed cold return (design-mission-rewatch.md 6.3): a Cold load the rewatch
-        /// armed is <see cref="ColdReasonRewatchReturn"/> (its arm resets initialLoadDone and the
-        /// previous folder, which would otherwise read main-menu).
-        /// </summary>
-        internal static string ResolveColdReason(
-            EarlyLoadKind early, bool initialLoadDoneAtClassify,
-            int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder, bool rewatchReturnArmed)
+            int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder,
+            bool rewatchReturnArmed = false)
         {
             if (early != EarlyLoadKind.Cold)
                 return null;

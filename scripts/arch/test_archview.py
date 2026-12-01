@@ -4144,9 +4144,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Mission Rewatch step 1: RewatchSession (called by the scenario module, the flight
         # controller, the far watch and the Missions window, and calling the stores, the
         # rewind launcher and the load policy back) joins: 452. Its pure decisions, the return
-        # point and the seam verb's pure half stay out (they reference no knot member back),
-        # and it reaches the far watch and the scene-exit interceptor only through the flight
-        # controller, so the first cut still drops them.
+        # point, its hooks and the seam verb's pure half stay out (they reference no knot member
+        # back); it reaches the far watch and the scene-exit interceptor only through the flight
+        # controller, so the first cut still drops them, and the far watch and the Missions
+        # window reach it only through RewatchHooks, so the scenario cut drops it.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.

@@ -832,6 +832,11 @@ diskFreeBytes = "process: the entry gate's disk cache (free bytes)"
 diskFolderBytes = "process: the entry gate's disk cache (folder bytes)"
 
 [[type]]
+name = "Parsek.RewatchHooks"
+default = "process"
+reason = "the Mission Rewatch session's entry points for the far watch and the Missions window, installed once by the session's static initialiser and never changed"
+
+[[type]]
 name = "Parsek.RewatchReturnPoint"
 reason = "the Mission Rewatch return point I/O; only the static below is tagged"
 [type.fields]

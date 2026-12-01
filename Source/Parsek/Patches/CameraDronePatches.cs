@@ -56,21 +56,14 @@ namespace Parsek
         /// Pure: refuse a switch while a live far watch owns the drone, unless Parsek holds the
         /// token, or the target is the player ship and the drone is no longer live.
         /// </summary>
-        internal static bool ShouldRefuseSwitch(
-            bool droneExists, bool stripPending, bool tokenHeld, bool targetIsShip, bool droneLive)
-        {
-            return ShouldRefuseSwitch(droneExists, stripPending, tokenHeld, targetIsShip, droneLive,
-                targetIsRewatchDrone: false);
-        }
-
-        /// <summary>
-        /// <see cref="ShouldRefuseSwitch(bool, bool, bool, bool, bool)"/>, also letting the
-        /// Mission Rewatch flight start focus its own drone (design-mission-rewatch.md 5.3:
-        /// stock's flight start sets the focused vessel active, and the drone is that vessel).
-        /// </summary>
+        /// <remarks>
+        /// <paramref name="targetIsRewatchDrone"/> lets the Mission Rewatch flight start focus its
+        /// own drone (design-mission-rewatch.md 5.3: stock's flight start sets the focused vessel
+        /// active, and the drone is that vessel).
+        /// </remarks>
         internal static bool ShouldRefuseSwitch(
             bool droneExists, bool stripPending, bool tokenHeld, bool targetIsShip, bool droneLive,
-            bool targetIsRewatchDrone)
+            bool targetIsRewatchDrone = false)
         {
             if (!droneExists || stripPending || tokenHeld || targetIsRewatchDrone)
                 return false;
