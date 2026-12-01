@@ -14,8 +14,10 @@ id = "MRW-1-rewatch-the-loop"
 # verified=True`, `Returned scene=SPACECENTER coldReason=rewatch-return`, careerCompare
 # clean (kerbals 5, vessels 1, milestones 6 compared). The save-safety fixes of branch
 # `rewatch-step1-fix` (design 11.12-11.14: the deferred leave, the scene-load gate, no load
-# after a failed restore) change the session after that flight: a re-flight on that build
-# is owed (none of their new lines may appear in this visit; see `forbidden`).
+# after a failed restore, no strand after a deferred leave) changed the session after that
+# flight; RE-FLOWN GREEN on them: `2026-12-01_1245` PASS on f393b236f and `2026-12-01_1312`
+# PASS attempt 1 (457 s wall) on edd297fe3, the same return lines, careerCompare clean,
+# none of their new guard lines in the visit (see `forbidden`).
 #
 # HOST: `b1-pad-craft` (B1's host, SANDBOX), the stock Jumping Flea on the pad. No
 # committed fixture carries a Rewind-to-Launch save (harness/fixtures/saves/README.md:
@@ -58,7 +60,7 @@ id = "MRW-1-rewatch-the-loop"
 #   9 flight_efficiency.py owed (the re-flight on the fix build is the one to read).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch step 1 on b1-pad-craft: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start saves the return point, runs Rewind-to-Launch, starts the flight on the camera drone at the 10 s countdown with the root ghost drawn on the pad, the far watch adopts it with no ship; 1x past liftoff; op=stop restores the folder (verified) and returns cold to the Space Center; the save after equals the save before (careerCompare). First flown green 2026-12-01 (`2026-12-01_1159`, on 698570a02); a re-flight on the save-safety fix build is owed."
+description = "Mission Rewatch step 1 on b1-pad-craft: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start saves the return point, runs Rewind-to-Launch, starts the flight on the camera drone at the 10 s countdown with the root ghost drawn on the pad, the far watch adopts it with no ship; 1x past liftoff; op=stop restores the folder (verified) and returns cold to the Space Center; the save after equals the save before (careerCompare). First flown green 2026-12-01 (`2026-12-01_1159`, on 698570a02); re-flown green on the save-safety fix builds (`2026-12-01_1245` on f393b236f, `2026-12-01_1312` on edd297fe3)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-1", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "flown"]
 
