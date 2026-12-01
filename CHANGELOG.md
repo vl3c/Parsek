@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **A ghost's map line shows only the orbit it is on and the ones ahead,** not the parking orbits
+  and ascent it already left, in the map and Tracking Station. (MAP-PASSED-SEGMENTS-DRAWN)
 - **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
   reaches it, like Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes

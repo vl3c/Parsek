@@ -1019,6 +1019,16 @@
         "2026-11-23T21:00:07Z": 69.0
       }
     },
+    "FRM-2-map-draws-no-passed-segments": {
+      "last": 164.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 164.0,
+      "p95": 164.0,
+      "samples": {
+        "2026-12-01T16:54:49Z": 164.0
+      }
+    },
     "FW-1-far-watch-drone-swap": {
       "last": 66.0,
       "lastVsP50": 1.031,

@@ -19,6 +19,13 @@ shared boundaries — today they are merely drawn separately, one at a time),
 covering the whole **run** the icon is in, with two hard boundary conditions so
 we never clutter the map:
 
+> **RETIRED 2026-12-01 (owner ruling, todo MAP-PASSED-SEGMENTS-DRAWN):** the line shows the
+> element the ghost is on and the elements after it, never the ones it has already passed.
+> A ghost on a transfer kept drawing the partial parking orbits it had left, which read as
+> clutter. The run below still bounds the line (its stop and its full-loop / SOI rules are
+> unchanged), but it is drawn from the head forward (`ForwardRenderWindow.ResolveDrawFromUT`),
+> so rule 1's past half and the body-fixed past-leg exception no longer apply.
+
 1. **Past PERSISTS within the run (revised 2026-06-09 after playtest).** Draw the
    whole run the icon sits in — past + current + future elements — and keep it on
    screen as the icon advances element-to-element. The trailing part dropping off
