@@ -24,11 +24,15 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
             KerbalsModule.ReFlySessionActiveOverrideForTesting = false;
+            MilestoneStore.ResetForTesting();
+            GameStateStore.ResetForTesting();
         }
 
         public void Dispose()
         {
             KerbalsModule.ReFlySessionActiveOverrideForTesting = null;
+            MilestoneStore.ResetForTesting();
+            GameStateStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -300,6 +304,235 @@ namespace Parsek.Tests
             Assert.DoesNotContain("AddEntry", body);
             Assert.DoesNotContain("UpdateExperience", body);
             Assert.DoesNotContain("ArchiveFlightLog", body);
+        }
+
+        // ================================================================
+        // Recover-only flights (launched and recovered with no recording owning the
+        // recovery): no KerbalExperience row exists for them, so the re-assert restores
+        // them from the untagged ExperienceGained event, proven by the untagged recovery
+        // funds row at the same UT.
+        // ================================================================
+
+        private static GameStateEvent XpEvent(string kerbal, double ut, string recordingId,
+            params KerbalCareerLogEntry[] entries)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.ExperienceGained,
+                key = kerbal,
+                recordingId = recordingId ?? "",
+                detail = "flight=" + entries[0].Flight.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + ";entries=" + KerbalCareerLogEntry.FormatSet(new List<KerbalCareerLogEntry>(entries))
+                    + ";trait=Pilot",
+            };
+        }
+
+        private static GameAction RecoveryFunds(double ut, string recordingId = null)
+        {
+            return new GameAction
+            {
+                ActionId = "act_" + Guid.NewGuid().ToString("N"),
+                UT = ut,
+                Type = GameActionType.FundsEarning,
+                FundsSource = FundsEarningSource.Recovery,
+                FundsAwarded = 12696.1f,
+                RecordingId = recordingId,
+            };
+        }
+
+        private static void AddCommittedMilestone(params GameStateEvent[] events)
+        {
+            MilestoneStore.AddMilestoneForTesting(new Milestone
+            {
+                MilestoneId = Guid.NewGuid().ToString("N"),
+                RecordingId = "",
+                Committed = true,
+                Events = new List<GameStateEvent>(events),
+            });
+        }
+
+        [Fact]
+        public void RecoverOnlyEntrySet_OnlyEmptyTargetRecoverEntries()
+        {
+            Assert.True(KerbalsModule.IsRecoverOnlyEntrySet(
+                new List<KerbalCareerLogEntry> { E(4, "Recover") }));
+            Assert.False(KerbalsModule.IsRecoverOnlyEntrySet(
+                new List<KerbalCareerLogEntry> { E(4, "Recover", "Kerbin") }));
+            Assert.False(KerbalsModule.IsRecoverOnlyEntrySet(
+                new List<KerbalCareerLogEntry> { E(4, "Flight", "Kerbin"), E(4, "Recover") }));
+            Assert.False(KerbalsModule.IsRecoverOnlyEntrySet(new List<KerbalCareerLogEntry>()));
+            Assert.False(KerbalsModule.IsRecoverOnlyEntrySet(null));
+        }
+
+        [Fact]
+        public void ResolveRecoverOnlyFlights_NeedsAnUntaggedRecoveryFundsRowAtTheSameUt()
+        {
+            var events = new List<GameStateEvent>
+            {
+                XpEvent("Jebediah Kerman", 4746.3347119191558, null, E(4, "Recover")),
+                // the same event once more (live list and milestone): collapses
+                XpEvent("Jebediah Kerman", 4746.3347119191558, null, E(4, "Recover")),
+                // a recording owned it (tagged): the ledger owns it
+                XpEvent("Jebediah Kerman", 5000.0, "rec-1", E(5, "Recover")),
+                // a whole flight: its XP belongs to the ledger, never to this path
+                XpEvent("Jebediah Kerman", 6000.0, null, E(6, "Flight", "Kerbin"), E(6, "Recover")),
+                // recover-only but no untagged funds row at its UT (a Re-Fly attempt's
+                // recovery, whose funds row went with the discarded attempt)
+                XpEvent("Valentina Kerman", 7000.0, null, E(2, "Recover")),
+            };
+            var fundsUTs = new List<double> { 4746.3347119191558, 6000.0 };
+
+            KerbalsModule.RecoverOnlyScan scan;
+            var result = KerbalsModule.ResolveRecoverOnlyFlights(events, fundsUTs, out scan);
+
+            Assert.Single(result);
+            Assert.Equal(new List<KerbalCareerLogEntry> { E(4, "Recover") }, result["Jebediah Kerman"]);
+            Assert.Equal(3, scan.RecoverOnlyEvents);
+            Assert.Equal(1, scan.Unmatched);
+        }
+
+        [Fact]
+        public void ResolveRecoverOnlyAppends_SkipsPresentEntriesAndTakenFlightNumbers()
+        {
+            // Flight 3 already in the roster as is; flight 5 reused after a rewind by a flight
+            // that ended in Die (appending there would cancel the death reset); flight 6 used
+            // by a ledger row; flight 8 free.
+            var recoverOnly = new List<KerbalCareerLogEntry>
+            {
+                E(3, "Recover"), E(5, "Recover"), E(6, "Recover"), E(8, "Recover"),
+            };
+            var roster = new List<KerbalCareerLogEntry>
+            {
+                E(3, "Recover"), E(5, "Flight", "Kerbin"), E(5, "Die"),
+            };
+            var ledger = new KerbalCareerEntries();
+            ledger.UnionWith(new[] { E(6, "Orbit", "Kerbin") });
+
+            int taken;
+            var appends = KerbalsModule.ResolveRecoverOnlyAppends(recoverOnly, roster, ledger, out taken);
+
+            Assert.Equal(new List<KerbalCareerLogEntry> { E(8, "Recover") }, appends);
+            Assert.Equal(2, taken);
+        }
+
+        [Fact]
+        public void Reassert_AfterACareerStartRewind_RestoresTheRecoverOnlyFlights()
+        {
+            // The playtest shape (`3.sfs` vs `3 - after rewind.sfs`): Jeb's flights 4, 5 and 8
+            // and Val's flight 0 were launched and recovered on the pad with no recording; each
+            // left an untagged ExperienceGained event in a committed milestone and an untagged
+            // recovery funds row. Before the fix they stayed lost and Jeb's counter read 8.
+            var module = new KerbalsModule();
+            module.ProcessAction(XpAction("Jebediah Kerman",
+                E(0, "Flight", "Kerbin"), E(0, "Recover"),
+                E(1, "Flight", "Kerbin"), E(2, "Flight", "Kerbin"), E(3, "Orbit", "Kerbin"),
+                E(6, "Orbit", "Kerbin"), E(7, "Orbit", "Kerbin"), E(7, "Recover")));
+            module.ProcessAction(XpAction("Valentina Kerman",
+                E(1, "Flight", "Kerbin"), E(4, "Flyby", "Mun"), E(4, "Recover")));
+            module.ProcessAction(RecoveryFunds(4746.3347119191558));
+            module.ProcessAction(RecoveryFunds(4843.3147119212726));
+            module.ProcessAction(RecoveryFunds(23938.461352596558));
+            module.ProcessAction(RecoveryFunds(151129.79709179507));
+            AddCommittedMilestone(
+                XpEvent("Jebediah Kerman", 4746.3347119191558, null, E(4, "Recover")),
+                XpEvent("Valentina Kerman", 4843.3147119212726, null, E(0, "Recover")));
+            AddCommittedMilestone(
+                XpEvent("Jebediah Kerman", 23938.461352596558, null, E(5, "Recover")));
+            AddCommittedMilestone(
+                XpEvent("Jebediah Kerman", 151129.79709179507, null, E(8, "Recover")));
+
+            var roster = new CounterRosterFacade();
+            roster.Add("Jebediah Kerman");
+            roster.Add("Valentina Kerman");
+
+            module.ApplyToRoster(roster);
+
+            var jeb = roster.Kerbals["Jebediah Kerman"].Career;
+            Assert.Contains(E(4, "Recover"), jeb);
+            Assert.Contains(E(5, "Recover"), jeb);
+            Assert.Contains(E(8, "Recover"), jeb);
+            Assert.Contains(E(0, "Recover"), roster.Kerbals["Valentina Kerman"].Career);
+            Assert.Equal(9, roster.Kerbals["Jebediah Kerman"].CareerFlight);
+            Assert.Equal(9, roster.Kerbals["Jebediah Kerman"].FlightLogFlight);
+            Assert.Equal(5, roster.Kerbals["Valentina Kerman"].CareerFlight);
+            Assert.Contains(logLines, l => l.Contains("[KerbalsModule]")
+                && l.Contains("Career-log re-assert: kerbals=2")
+                && l.Contains("recoverOnlyAppended=4")
+                && l.Contains("recoverOnlyEvents=4")
+                && l.Contains("recoverOnlyUnmatched=0"));
+            Assert.Contains(logLines, l => l.Contains("[KerbalsModule]")
+                && l.Contains("'Jebediah Kerman' recover-only flights restored: [4,5,8]"));
+
+            // A second pass is idempotent: nothing appended again.
+            logLines.Clear();
+            int appendsBefore = roster.AppendAttempts.Count;
+            module.ApplyToRoster(roster);
+            Assert.Equal(appendsBefore, roster.AppendAttempts.Count);
+            Assert.Equal(1, jeb.FindAll(e => e.Equals(E(4, "Recover"))).Count);
+        }
+
+        [Fact]
+        public void Reassert_RecoverOnlyFlightWithoutUntaggedRecoveryFunds_IsNotRestored()
+        {
+            // The recovery's funds row is tagged (a recording owned the recovery, e.g. a Re-Fly
+            // attempt whose rows a Discard later removes) or the clock has not reached it (the
+            // walk stops at its cutoff, so the row is not walked): the event alone proves
+            // nothing and the entry stays out. Fails if the funds-row match is dropped.
+            var module = new KerbalsModule();
+            module.ProcessAction(XpAction("Jebediah Kerman", E(0, "Flight", "Kerbin"), E(0, "Recover")));
+            module.ProcessAction(RecoveryFunds(4746.3347119191558, "rec-attempt"));
+            // An unrelated recover-only recovery at another UT keeps the scan running.
+            module.ProcessAction(RecoveryFunds(1000.0));
+            AddCommittedMilestone(
+                XpEvent("Jebediah Kerman", 4746.3347119191558, null, E(4, "Recover")),
+                XpEvent("Jebediah Kerman", 151129.79709179507, null, E(8, "Recover")));
+
+            var roster = new CounterRosterFacade();
+            roster.Add("Jebediah Kerman");
+
+            module.ApplyToRoster(roster);
+
+            Assert.DoesNotContain(E(4, "Recover"), roster.Kerbals["Jebediah Kerman"].Career);
+            Assert.DoesNotContain(E(8, "Recover"), roster.Kerbals["Jebediah Kerman"].Career);
+            Assert.Equal(1, roster.Kerbals["Jebediah Kerman"].CareerFlight);
+        }
+
+        [Fact]
+        public void Reassert_RecoverOnlyWithNoLedgerXp_StillRestoresAndRaisesTheCounter()
+        {
+            // A kerbal whose only flights were recover-only has no KerbalExperience row at all.
+            var module = new KerbalsModule();
+            module.ProcessAction(RecoveryFunds(4843.3147119212726));
+            AddCommittedMilestone(
+                XpEvent("Valentina Kerman", 4843.3147119212726, null, E(0, "Recover")));
+            var roster = new CounterRosterFacade();
+            roster.Add("Valentina Kerman");
+
+            module.ApplyToRoster(roster);
+
+            Assert.Equal(new List<KerbalCareerLogEntry> { E(0, "Recover") },
+                roster.Kerbals["Valentina Kerman"].Career);
+            Assert.Equal(1, roster.Kerbals["Valentina Kerman"].CareerFlight);
+            Assert.Contains(logLines, l => l.Contains("Career-log re-assert: kerbals=1")
+                && l.Contains("recoverOnlyAppended=1"));
+        }
+
+        [Fact]
+        public void Reassert_ReFlySessionActive_RestoresNoRecoverOnlyFlight()
+        {
+            var module = new KerbalsModule();
+            module.ProcessAction(RecoveryFunds(4843.3147119212726));
+            AddCommittedMilestone(
+                XpEvent("Valentina Kerman", 4843.3147119212726, null, E(0, "Recover")));
+            var roster = new CounterRosterFacade();
+            roster.Add("Valentina Kerman");
+
+            KerbalsModule.ReFlySessionActiveOverrideForTesting = true;
+            module.ApplyToRoster(roster);
+
+            Assert.Empty(roster.AppendAttempts);
+            Assert.Empty(roster.Kerbals["Valentina Kerman"].Career);
         }
 
         /// <summary>

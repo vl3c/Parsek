@@ -1401,7 +1401,9 @@ namespace Parsek
         /// </summary>
         private void ReassertCareerLogEntries(IKerbalRosterFacade roster)
         {
-            if (roster == null || careerEntriesByKerbal.Count == 0)
+            if (roster == null)
+                return;
+            if (careerEntriesByKerbal.Count == 0 && untaggedRecoveryFundsUTs.Count == 0)
                 return;
 
             // THE deferral gate, and it is the whole correctness argument for an
@@ -1426,6 +1428,28 @@ namespace Parsek
                 return;
             }
 
+            // Todo REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET, recover-only flights: proven from
+            // the untagged ExperienceGained events and this walk's untagged recovery funds rows.
+            RecoverOnlyScan recoverOnlyScan;
+            var recoverOnlyByKerbal = CollectRecoverOnlyFlights(out recoverOnlyScan);
+            var kerbalNames = new List<string>(careerEntriesByKerbal.Keys);
+            foreach (var name in recoverOnlyByKerbal.Keys)
+            {
+                if (!careerEntriesByKerbal.ContainsKey(name))
+                    kerbalNames.Add(name);
+            }
+            if (kerbalNames.Count == 0)
+            {
+                if (recoverOnlyScan.RecoverOnlyEvents > 0)
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"Career-log re-assert: no ledger entries and no proven recover-only flight " +
+                        $"(recoverOnlyEvents={recoverOnlyScan.RecoverOnlyEvents} " +
+                        $"recoverOnlyUnmatched={recoverOnlyScan.Unmatched})");
+                }
+                return;
+            }
+
             int kerbalsPatched = 0;
             int entriesAppended = 0;
             int alreadyComplete = 0;
@@ -1433,23 +1457,45 @@ namespace Parsek
             int countersAdvanced = 0;
             int countersDeferred = 0;
             int countersImplausible = 0;
-            foreach (var kvp in careerEntriesByKerbal)
+            int recoverOnlyAppended = 0;
+            int recoverOnlyFlightTaken = 0;
+            for (int n = 0; n < kerbalNames.Count; n++)
             {
-                var rosterEntries = roster.GetCareerLogEntries(kvp.Key);
+                string kerbalName = kerbalNames[n];
+                KerbalCareerEntries ledgerEntries;
+                careerEntriesByKerbal.TryGetValue(kerbalName, out ledgerEntries);
+                var rosterEntries = roster.GetCareerLogEntries(kerbalName);
                 if (rosterEntries == null)
                 {
                     absentKerbals++;
                     continue;
                 }
 
-                var missing = ResolveMissingCareerEntries(kvp.Value, rosterEntries);
+                var missing = ResolveMissingCareerEntries(ledgerEntries, rosterEntries);
+                List<KerbalCareerLogEntry> recoverOnlyAppends = null;
+                List<KerbalCareerLogEntry> recoverOnlyEntries;
+                if (recoverOnlyByKerbal.TryGetValue(kerbalName, out recoverOnlyEntries))
+                {
+                    int taken;
+                    recoverOnlyAppends = ResolveRecoverOnlyAppends(
+                        recoverOnlyEntries, rosterEntries, ledgerEntries, out taken);
+                    recoverOnlyFlightTaken += taken;
+                    if (taken > 0)
+                    {
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kerbalName}' {taken} recover-only flight(s) " +
+                            $"skipped - their flight number is already used by another flight");
+                    }
+                    missing.AddRange(recoverOnlyAppends);
+                }
+
                 if (missing.Count == 0)
                 {
                     alreadyComplete++;
                 }
                 else
                 {
-                    int appended = roster.AppendCareerLogEntries(kvp.Key, missing);
+                    int appended = roster.AppendCareerLogEntries(kerbalName, missing);
                     if (appended < 0)
                     {
                         absentKerbals++;
@@ -1457,6 +1503,13 @@ namespace Parsek
                     }
                     kerbalsPatched++;
                     entriesAppended += appended;
+                    if (recoverOnlyAppends != null && recoverOnlyAppends.Count > 0)
+                    {
+                        recoverOnlyAppended += recoverOnlyAppends.Count;
+                        ParsekLog.Verbose(Tag,
+                            $"Career-log re-assert: '{kerbalName}' recover-only flights restored: " +
+                            $"[{FormatFlightNumbers(recoverOnlyAppends)}]");
+                    }
                 }
 
                 // Todo REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET: the append re-stores entries
@@ -1467,26 +1520,26 @@ namespace Parsek
                 int nextFlight = ResolveNextFlightNumber(rosterEntries, missing);
                 int careerBefore, flightLogBefore;
                 var advance = roster.AdvanceFlightCounters(
-                    kvp.Key, nextFlight, out careerBefore, out flightLogBefore);
+                    kerbalName, nextFlight, out careerBefore, out flightLogBefore);
                 switch (advance)
                 {
                     case FlightCounterAdvance.Advanced:
                         countersAdvanced++;
                         ParsekLog.Verbose(Tag,
-                            $"Career-log re-assert: '{kvp.Key}' flight counters raised to " +
+                            $"Career-log re-assert: '{kerbalName}' flight counters raised to " +
                             $"{nextFlight} (career was {careerBefore}, flightLog was {flightLogBefore})");
                         break;
                     case FlightCounterAdvance.DeferredOpenFlight:
                         countersDeferred++;
                         ParsekLog.Verbose(Tag,
-                            $"Career-log re-assert: '{kvp.Key}' flight counters left at " +
+                            $"Career-log re-assert: '{kerbalName}' flight counters left at " +
                             $"career={careerBefore} flightLog={flightLogBefore} (target {nextFlight}) - " +
                             $"the open flight log holds entries");
                         break;
                     case FlightCounterAdvance.Implausible:
                         countersImplausible++;
                         ParsekLog.Warn(Tag,
-                            $"Career-log re-assert: '{kvp.Key}' flight counter target {nextFlight} is " +
+                            $"Career-log re-assert: '{kerbalName}' flight counter target {nextFlight} is " +
                             $"implausible (career={careerBefore} flightLog={flightLogBefore}) - left unchanged");
                         break;
                 }
@@ -1496,17 +1549,23 @@ namespace Parsek
                 || countersDeferred > 0 || countersImplausible > 0)
             {
                 ParsekLog.Info(Tag,
-                    $"Career-log re-assert: kerbals={careerEntriesByKerbal.Count} " +
+                    $"Career-log re-assert: kerbals={kerbalNames.Count} " +
                     $"patched={kerbalsPatched} entriesAppended={entriesAppended} " +
                     $"alreadyComplete={alreadyComplete} absent={absentKerbals} " +
                     $"countersAdvanced={countersAdvanced} countersDeferred={countersDeferred} " +
-                    $"countersImplausible={countersImplausible}");
+                    $"countersImplausible={countersImplausible} " +
+                    $"recoverOnlyAppended={recoverOnlyAppended} " +
+                    $"recoverOnlyFlightTaken={recoverOnlyFlightTaken} " +
+                    $"recoverOnlyEvents={recoverOnlyScan.RecoverOnlyEvents} " +
+                    $"recoverOnlyUnmatched={recoverOnlyScan.Unmatched}");
             }
             else
             {
                 ParsekLog.Verbose(Tag,
-                    $"Career-log re-assert: kerbals={careerEntriesByKerbal.Count} " +
-                    $"all already complete");
+                    $"Career-log re-assert: kerbals={kerbalNames.Count} " +
+                    $"all already complete (recoverOnlyEvents={recoverOnlyScan.RecoverOnlyEvents} " +
+                    $"recoverOnlyUnmatched={recoverOnlyScan.Unmatched} " +
+                    $"recoverOnlyFlightTaken={recoverOnlyFlightTaken})");
             }
         }
 
