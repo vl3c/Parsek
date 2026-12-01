@@ -756,5 +756,21 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Playback]")
                 && l.Contains("Ghost camera pre-cull skipped non-Re-Fly reapply entries: count=4"));
         }
+
+        // --- the loop-unit watch exit ---
+
+        [Theory]
+        [InlineData(true, false, false, false)]   // a mission loop member: the watch stays
+        [InlineData(true, true, true, false)]
+        [InlineData(false, true, false, false)]   // looping on its own Loop toggle, never a member: stays
+        [InlineData(false, false, false, true)]   // no loop at all: exit
+        [InlineData(false, false, true, true)]    // dropped from the mission loop: exit
+        [InlineData(false, true, true, true)]     // dropped from the mission loop, own toggle on: exit
+        public void ShouldExitWatchForLeftLoopUnit_KeepsAPlainLoopWatch(
+            bool isUnitMember, bool loopsOnItsOwn, bool wasUnitMember, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPlaybackHost.ShouldExitWatchForLeftLoopUnit(
+                isUnitMember, loopsOnItsOwn, wasUnitMember));
+        }
     }
 }
