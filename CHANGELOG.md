@@ -38,6 +38,8 @@ Not released yet.
 
 ### Fixed
 
+- **A rescue pod comes back at its pickup after a second rewind** to a launch made while it was a
+  ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
 - **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
   clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
 - **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it

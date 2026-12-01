@@ -293,6 +293,56 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>
+        /// Pure: the rescue pickup holds of <paramref name="parsekNode"/>'s
+        /// <see cref="NodeName"/> (a landed save's own Parsek node), one per pid; empty when none.
+        /// </summary>
+        internal static List<Hold> ReadRescueHolds(ConfigNode parsekNode)
+        {
+            var result = new List<Hold>();
+            var pids = new HashSet<uint>();
+            List<Hold> all = LoadFrom(parsekNode);
+            for (int i = 0; i < all.Count; i++)
+                if (IsRescueHold(all[i]) && all[i].Entry.Pid != 0u && pids.Add(all[i].Entry.Pid))
+                    result.Add(all[i]);
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: adds to <paramref name="parsekNode"/>'s <see cref="NodeName"/> every
+        /// <paramref name="landedRescueHolds"/> hold whose pid the node does not hold yet, and
+        /// returns how many it added. A plain rewind's and a Discard Re-fly's OnLoad node is the
+        /// session's node spliced around the landed world
+        /// (<c>RevertInterceptor.SpliceLiveParsekScenarioNode</c>); a rescue pod released in the
+        /// session is gone from that node, so the landed save's own rescue holds (a launch or a
+        /// rewind point written while the pod was held) are what tells the load's carry
+        /// (<see cref="CarryRescueHolds"/>) that the landed world still owes the pod. The carry
+        /// keeps only a hold whose pickup is ahead of the landed clock and whose pod the landed
+        /// world lacks (todo REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD).
+        /// </summary>
+        internal static int AddLandedRescueHolds(ConfigNode parsekNode, IList<Hold> landedRescueHolds)
+        {
+            if (parsekNode == null || landedRescueHolds == null || landedRescueHolds.Count == 0)
+                return 0;
+            var pids = new HashSet<uint>();
+            List<Hold> present = LoadFrom(parsekNode);
+            for (int i = 0; i < present.Count; i++)
+                pids.Add(present[i].Entry.Pid);
+            ConfigNode root = parsekNode.GetNode(NodeName);
+            int added = 0;
+            for (int i = 0; i < landedRescueHolds.Count; i++)
+            {
+                Hold h = landedRescueHolds[i];
+                if (!IsRescueHold(h) || h.Entry.Pid == 0u || !pids.Add(h.Entry.Pid))
+                    continue;
+                if (root == null)
+                    root = parsekNode.AddNode(NodeName);
+                WriteHoldNode(root, h);
+                added++;
+            }
+            return added;
+        }
+
         // A carried hold needs its pickup still ahead of the landed clock and its pod absent
         // from the landed world (a pod the world has is left to the recompute, or stays live).
         private static bool IsCarriedRescueHold(
