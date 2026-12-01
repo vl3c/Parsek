@@ -1532,7 +1532,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (90 producers)
+### 3.14 Screen messages (91 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1546,7 +1546,10 @@ table's Gloops class. One has joined (88, 2026-10-24): the Real Spawn Control Wa
 (P4). Two have joined (90, 2026-12-01, owner ruling 11:29Z): the watched ghost's end-spawn
 notice `<vessel> is now a real vessel in <body> orbit` (and its other situations), one site per
 watch kind (`ParsekFlight.AnnounceSpawnedVesselAfterNearWatch`, `FarWatchController.TryEndForGhostSpawned`);
-one event posts one message.
+one event posts one message. One has joined (91, 2026-12-01, owner request 18:06Z, todo
+WATCH-END-COUNTDOWN): the watch-end countdown `Watch ending: back to <ship> in N`
+(`WatchModeController.TickEndCountdown`), one message a second for N = 5..1, each lasting a
+second, while a watch ends at the end of its recording.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1556,7 +1559,7 @@ one event posts one message.
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
-| Watch mode | 5 (`WatchModeController` 3, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01) |
+| Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |

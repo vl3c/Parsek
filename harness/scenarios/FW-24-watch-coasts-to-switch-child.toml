@@ -250,6 +250,8 @@ count = { min = 2, max = 2 }
 
 [expectations.logContracts]
 required = [
+  # Act 3: B's end spawn runs the watch-end countdown (todo WATCH-END-COUNTDOWN).
+  "(?s)MISSIONMARK label=fw24-skip-far-start .*?\\[WatchEnd\\] watch end countdown: start reason=ghost-spawned rec=#([0-9]+) id=[0-9a-f-]+ ship='[^'\\r\\n]+' seconds=5 spawnedPid=([0-9]+).*?\\[Policy\\] End spawn countdown: #\\1 \\\"[^\\\"\\r\\n]*\\\" id=[0-9a-f-]+ pid=\\2 .*?watch end countdown: tick 1 reason=ghost-spawned rec=#\\1.*?watch end countdown: end reason=ghost-spawned rec=#\\1 elapsed=[4-6]\\.[0-9]s.*?\\[Policy\\] End spawn countdown complete: #\\1 id=[0-9a-f-]+ pid=\\2 .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=\\2 .*?MISSIONMARK label=fw24-skip-far-done ",
   # ---- the shape ----
   "MISSIONMARK label=fw24-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-count-1-end ",
   "switchclick fly pressed site=ts targetPid=3620499050 ",
@@ -289,6 +291,9 @@ required = [
   "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-un-coasting .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=False.*?PlaybackCompleted index=[0-9]+ vessel=Kerbal X ghostWasActive=\\S+ pastEffectiveEnd=True needsSpawn=True .*?[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\).*?MISSIONMARK label=fw24-skip-un-done ",
 ]
 forbidden = [
+  "watch end countdown: start [^\\r\\n]*ship='#",
+  "watch end countdown: start [^\\r\\n]*ship='\\(none\\)'",
+  "watch end countdown: interrupted by=",
   "\\[Parsek\\]\\[ERROR\\]",
   "switchclick refused",
   "switchclick failed",

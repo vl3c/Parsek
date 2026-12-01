@@ -2,6 +2,8 @@ using System;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 
+// [ERS-exempt] The counted-down recording is found by id in the raw committed list, the
+// space of the engine's index-keyed ghost slots (as ParsekPlaybackPolicy.cs).
 namespace Parsek
 {
     /// <summary>
@@ -81,6 +83,102 @@ namespace Parsek
                     $"\"{evt.Trajectory?.VesselName}\" id={evt.Flags.recordingId} - the spawn waits for the warp end");
             }
             return stillWarp;
+        }
+
+        /// <summary>Test seam for the countdown start (reason, index, recording id, spawned pid).</summary>
+        internal Action<string, int, string, uint> StartEndCountdownOverrideForTesting;
+
+        /// <summary>
+        /// The watch-end countdown of a watched ghost that ended with no spawn and no
+        /// continuation (todo WATCH-END-COUNTDOWN): warp to 1x first, then the countdown rides
+        /// the hold the caller just started.
+        /// </summary>
+        private void StartEndHoldCountdown(PlaybackCompletedEvent evt)
+        {
+            DropWarpForEndCountdown(evt.Index, evt.Trajectory?.VesselName, evt.Flags.recordingId);
+            StartEndCountdown(WatchEndCountdown.ReasonGhostEnded, evt.Index, evt.Flags.recordingId, 0u);
+        }
+
+        /// <summary>
+        /// A watched completion whose vessel spawned: the camera holds and the countdown runs
+        /// (warp is already 1x: the drop above runs before any spawn under warp), the ghost stays
+        /// until the real vessel is drawn, and the hand-off waits for the countdown's end
+        /// (<see cref="CompleteEndSpawnCountdown"/>). False when nothing spawned or no ghost was
+        /// there to hold.
+        /// </summary>
+        private bool TryStartEndSpawnCountdown(PlaybackCompletedEvent evt, Recording rec, bool spawned)
+        {
+            uint pid = rec != null ? rec.SpawnedVesselPersistentId : 0u;
+            // No ghost to hold the camera on: the hand-off runs at once, as before.
+            if (!spawned || pid == 0 || !evt.GhostWasActive)
+                return false;
+            float now = CurrentHoldRealTime();
+            StartEndWatchHold(now + WatchEndCountdown.Seconds, double.NaN, now + WatchEndCountdown.Seconds);
+            StartEndCountdown(WatchEndCountdown.ReasonGhostSpawned, evt.Index, rec.RecordingId, pid);
+            ParsekLog.Info("Policy",
+                $"End spawn countdown: #{evt.Index} \"{rec.VesselName}\" id={rec.RecordingId} pid={pid} " +
+                "- the vessel is real now, the watch hands it over when the countdown ends");
+            return true;
+        }
+
+        /// <summary>
+        /// The end spawn's countdown ended (ran out, or [ / ]): the hand-off the 1x path made at
+        /// once before the countdown existed, in its order: arm the far watch's end spawn, leave
+        /// the watch, announce the vessel, then drop the held ghost.
+        /// </summary>
+        internal void CompleteEndSpawnCountdown(string recordingId, uint spawnedPid)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            int index = -1;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                if (committed[i] != null && string.Equals(committed[i].RecordingId, recordingId, StringComparison.Ordinal))
+                {
+                    index = i;
+                    break;
+                }
+            }
+            ParsekLog.Info("Policy",
+                $"End spawn countdown complete: #{index} id={recordingId} pid={spawnedPid} - handing the vessel over");
+            if (index >= 0)
+                ArmFarWatchEndSpawnSwitch(index, committed[index]);
+            ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
+            NotifyWatchedGhostSpawned(spawnedPid);
+            if (index < 0)
+                return;
+            if (DestroyGhostOverrideForTesting != null)
+                DestroyGhostOverrideForTesting(index, "end spawn countdown");
+            else
+                engine.DestroyGhost(index, committed[index], default(TrajectoryPlaybackFlags), reason: "end spawn countdown");
+        }
+
+        private void StartEndCountdown(string reason, int index, string recordingId, uint spawnedPid)
+        {
+            if (StartEndCountdownOverrideForTesting != null)
+                StartEndCountdownOverrideForTesting(reason, index, recordingId, spawnedPid);
+            else
+                host.StartEndCountdownFromPolicy(reason, index, recordingId, spawnedPid);
+        }
+
+        /// <summary>
+        /// The countdown runs at 1x: a watched end with no spawn drops warp first (the end spawn
+        /// dropped it before its spawn). One Info line when a drop was needed.
+        /// </summary>
+        private void DropWarpForEndCountdown(int index, string vesselName, string recordingId)
+        {
+            bool warp = IsWarpActiveOverrideForTesting != null
+                ? IsWarpActiveOverrideForTesting()
+                : IsAnyWarpActiveFromGlobalsCore();
+            if (!warp)
+                return;
+            FarWatchWarpSnapshot from = DropWarpForWatchedEndSpawnOverrideForTesting != null
+                ? DropWarpForWatchedEndSpawnOverrideForTesting()
+                : DropWarpTo1xCore();
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info("Policy", string.Format(ic,
+                "Watch end countdown: time warp dropped to 1x: #{0} \"{1}\" id={2} fromRate={3} fromIndex={4} {5}",
+                index.ToString(ic), vesselName, recordingId, from.Rate.ToString("0.##", ic),
+                from.RateIndex.ToString(ic), FarWatchWarpCarry.ModeToken(from.Physics)));
         }
 
         /// <summary>

@@ -412,7 +412,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WatchedEnd_NoLaterRecording_KeepsTheThreeSecondHold()
+        public void WatchedEnd_NoLaterRecording_HoldsForTheFiveSecondCountdown()
         {
             Recording only = Ended("only", 100, 200);
             RecordingStore.AddRecordingWithTreeForTesting(only);
@@ -428,9 +428,11 @@ namespace Parsek.Tests
             Assert.Empty(policy.continuationCoasts);
             Assert.Contains(logLines, l => l.Contains("No continuation coast for #" + oi)
                 && l.Contains("watched=True") && l.Contains("end behaviour unchanged"));
-            // Today's end hold: 3 real seconds from now (10), and the ghost kept for it.
-            Assert.Contains("endhold:13.0", calls);
-            Assert.Contains(logLines, l => l.Contains("Watch hold started for #" + oi + ": 3s"));
+            // The end hold is the watch-end countdown: 5 real seconds from now (10), where it
+            // was 3 before (todo WATCH-END-COUNTDOWN), and the ghost kept for it.
+            Assert.Contains("endhold:15.0", calls);
+            Assert.Contains("countdown:ghost-ended", calls);
+            Assert.Contains(logLines, l => l.Contains("Watch hold started for #" + oi + ": 5s"));
             Assert.True(engine.HasGhost(oi));
         }
 
@@ -917,6 +919,7 @@ namespace Parsek.Tests
                 WarpRateOverrideForTesting = () => 1f,
                 StartEndWatchHoldOverrideForTesting = (until, pending, max) => calls.Add(
                     "endhold:" + until.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)),
+                StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown:" + reason),
                 ApplyContinuationCoastVisibilityOverrideForTesting = (coast, visible) => calls.Add(
                     "visible:" + coast.RecordingId + "=" + visible),
                 CurrentUTOverrideForTesting = ut,

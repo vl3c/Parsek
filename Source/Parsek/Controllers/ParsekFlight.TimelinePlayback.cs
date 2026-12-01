@@ -307,6 +307,10 @@ namespace Parsek
             float holdMaxRealTime = -1f) =>
             watchMode.StartWatchHold(holdUntilRealTime, pendingActivationUT, holdMaxRealTime);
 
+        /// <summary>Called by policy to start the watch-end countdown on the hold it just started.</summary>
+        internal void StartEndCountdownFromPolicy(string reason, int index, string recordingId, uint spawnedPid) =>
+            watchMode.StartEndCountdown(reason, index, recordingId, spawnedPid);
+
         private static float GetCurrentWarpRateSafe()
         {
             try

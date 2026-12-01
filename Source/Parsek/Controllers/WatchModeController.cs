@@ -2143,6 +2143,7 @@ namespace Parsek
 
         private void ResetWatchEntryTransientState()
         {
+            InterruptEndCountdown("watch-entry");
             // Reset entry-time hold and diagnostic state.
             watchEndHoldUntilRealTime = -1;
             watchEndHoldMaxRealTime = -1;
@@ -2485,6 +2486,7 @@ namespace Parsek
             // any drag before anything else, even when no ghost is watched.
             ReleaseWatchOverlayInput("watch-exit");
             if (watchedRecordingIndex < 0) return;
+            InterruptEndCountdown(WatchEndWarp.NearReasonToken(endReason));
             // While the camera drone is the active vessel the normal restore would go to the drone
             // or a ghost transform: skip it and re-target the drone in this same frame below; the
             // ship's camera comes back at the far-watch hand-back (design 7.5). While the drone
@@ -3450,6 +3452,7 @@ namespace Parsek
             if (watchEndHoldUntilRealTime <= 0 && double.IsNaN(watchEndHoldPendingActivationUT))
                 return false;
 
+            TickEndCountdown();
             int idx = watchedRecordingIndex;
             var committed = RecordingStore.CommittedRecordings;
             var ghostStates = host.Engine.ghostStates;
@@ -3465,6 +3468,7 @@ namespace Parsek
                     {
                         ParsekLog.Info("CameraFollow",
                             $"Watch hold auto-follow: #{idx} \u2192 #{nextTarget} (during hold period)");
+                        InterruptEndCountdown(WatchEndCountdown.InterruptedAutoFollow);
                         watchEndHoldUntilRealTime = -1;
                         GhostPlaybackState held;
                         if (ghostStates.TryGetValue(idx, out held) && held != null)
@@ -3514,6 +3518,12 @@ namespace Parsek
             // Hold expired -- no continuation found, destroy and exit
             if (RealtimeNow() >= watchEndHoldUntilRealTime)
             {
+                // An end spawn's countdown hands the spawned vessel over through the policy.
+                if (FinishEndCountdownAtHoldExpiry())
+                {
+                    watchEndHoldUntilRealTime = -1;
+                    return true;
+                }
                 ParsekLog.Info("CameraFollow",
                     $"Watch hold expired for #{idx} at t={watchEndHoldUntilRealTime:F1} \u2014 destroying ghost and exiting watch");
                 watchEndHoldUntilRealTime = -1;

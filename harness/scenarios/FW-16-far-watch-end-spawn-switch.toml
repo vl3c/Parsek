@@ -260,6 +260,10 @@ recordingEndsInBackground = true
 
 [expectations.logContracts]
 required = [
+  # The watch-end countdown (todo WATCH-END-COUNTDOWN, owner request 2026-12-01 18:06Z): the
+  # spawn at its start, 5 real seconds with the camera held, the hand-off at its end; both acts.
+  "(?s)MISSIONMARK label=fw16-1x-start .*?\\[WatchEnd\\] watch end countdown: start reason=ghost-spawned rec=#([0-9]+) id=rec_d4b696b61b544c1e8013073c611c8477 ship='[^'\\r\\n]+' seconds=5 spawnedPid=([0-9]+).*?\\[Policy\\] End spawn countdown: #\\1 \\\"[^\\\"\\r\\n]*\\\" id=rec_d4b696b61b544c1e8013073c611c8477 pid=\\2 .*?watch end countdown: tick 1 reason=ghost-spawned rec=#\\1.*?watch end countdown: end reason=ghost-spawned rec=#\\1 elapsed=[4-6]\\.[0-9]s.*?\\[Policy\\] End spawn countdown complete: #\\1 id=rec_d4b696b61b544c1e8013073c611c8477 pid=\\2 .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=\\2 .*?MISSIONMARK label=fw16-act1-done ",
+  "(?s)MISSIONMARK label=fw16-warp-start .*?\\[WatchEnd\\] watch end countdown: start reason=ghost-spawned rec=#([0-9]+) id=rec_d4b696b61b544c1e8013073c611c8477 ship='[^'\\r\\n]+' seconds=5 spawnedPid=([0-9]+).*?\\[Policy\\] End spawn countdown: #\\1 \\\"[^\\\"\\r\\n]*\\\" id=rec_d4b696b61b544c1e8013073c611c8477 pid=\\2 .*?watch end countdown: tick 1 reason=ghost-spawned rec=#\\1.*?watch end countdown: end reason=ghost-spawned rec=#\\1 elapsed=[4-6]\\.[0-9]s.*?\\[Policy\\] End spawn countdown complete: #\\1 id=rec_d4b696b61b544c1e8013073c611c8477 pid=\\2 .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=\\2 .*?MISSIONMARK label=fw16-warp-done ",
   "\\[PlaybackScope\\] Replay scope installed from the save \\(load Cold\\): inScope=1 ",
   "farwatch start index=[0-9]+ mode=follow via=seam tree=",
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
@@ -292,6 +296,9 @@ required = [
   "(?s)MISSIONMARK label=fw16-warp-start .*?\\[WatchWarp\\] watch end: time warp set to 1x reason=GhostSpawned at=hand-back fromRate=[0-9.]+ fromIndex=[0-9]+ (rails|physics) beforeRate=[0-9.]+ toRate=1 toMode=rails .*?MISSIONMARK label=fw16-warp-done ",
 ]
 forbidden = [
+  "watch end countdown: start [^\\r\\n]*ship='#",
+  "watch end countdown: start [^\\r\\n]*ship='\\(none\\)'",
+  "watch end countdown: interrupted by=",
   # Owner ruling 2026-12-01 16:44Z: the watched ghost's spawn is never deferred to the warp end.
   "camera hand-off waits for warp end",
   "leaving the watch kept on held ghost",

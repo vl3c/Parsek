@@ -128,15 +128,18 @@ namespace Parsek.Tests
                     warp = false;
                     return RailsSnapshot(10f, 2);
                 },
+                StartEndWatchHoldOverrideForTesting = (until, pending, max) => calls.Add("hold"),
+                StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown:" + reason + ":" + pid),
             };
             engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
 
             engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
 
-            // At the end itself: the warp drop, then the 1x completion order (leave the watch,
-            // spawn, announce), nothing queued for a warp end and no ghost held for it.
+            // At the end itself: the warp drop, then the 1x completion: the spawn, then the
+            // watch-end countdown (todo WATCH-END-COUNTDOWN) with the camera held; nothing
+            // queued for a warp end and no warp-deferral hold.
             Assert.Equal(1, drops);
-            Assert.Equal(new List<string> { "exit-watch:warp=False", "spawn:warp=False", "activate:2072799772" }, calls);
+            Assert.Equal(new List<string> { "spawn:warp=False", "hold", "countdown:ghost-spawned:2072799772" }, calls);
             Assert.Empty(policy.pendingSpawnRecordingIds);
             Assert.Null(policy.pendingWatchRecordingId);
             Assert.Null(policy.warpHeldWatchRecordingId);
@@ -148,9 +151,12 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Deferred spawn during warp"));
             Assert.DoesNotContain(logLines, l => l.Contains("Ghost held during warp-deferred spawn"));
 
-            // The flush at the next frame has nothing left to do.
+            // The flush at the next frame has nothing left to do; the countdown's end hands over.
             policy.FlushDeferredSpawns();
             Assert.Equal(3, calls.Count);
+            policy.CompleteEndSpawnCountdown("rec-steam", 2072799772u);
+            Assert.Equal(new List<string> { "spawn:warp=False", "hold", "countdown:ghost-spawned:2072799772",
+                "exit-watch:warp=False", "activate:2072799772" }, calls);
         }
 
         [Fact]
@@ -178,11 +184,14 @@ namespace Parsek.Tests
                 },
                 DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
                 DropWarpForWatchedEndSpawnOverrideForTesting = () => { warp = false; return RailsSnapshot(1000f, 5); },
+                StartEndWatchHoldOverrideForTesting = (until, pending, max) => calls.Add("hold"),
+                StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown:" + pid),
             };
 
             engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
 
-            Assert.Equal(new List<string> { "exit-watch", "spawn", "activate:77" }, calls);
+            // No ghost to hold: no countdown, the hand-off runs at once after the spawn.
+            Assert.Equal(new List<string> { "spawn", "exit-watch", "activate:77" }, calls);
             Assert.Empty(policy.pendingSpawnRecordingIds);
             Assert.Null(policy.pendingWatchRecordingId);
         }
