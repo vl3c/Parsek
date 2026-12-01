@@ -78,8 +78,8 @@ D14 = ["jool", "laythe", "scene-ts", "scene-ksc", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# As V33M: `jool-laythe-recorded` ships N = 7 `.prec` sidecars, so {N, N + 1}.
-count = { min = 7, max = 8 }
+# As V33M: `jool-laythe-recorded` ships N = 6 `.prec` sidecars, so {N, N + 1}.
+count = { min = 6, max = 7 }
 
 [expectations.logContracts]
 required  = [
