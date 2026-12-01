@@ -31,7 +31,7 @@ GAME_ACTION
 	ut = 4655278.2553432817
 	type = 4
 	actionId = act_197e1035d05b4360baf25921ea39bb57
-	recordingId = cb6acf4e1f4043878db57c89ffc9948f
+	recordingId = 0efa81dfa23641869f760671ee9bf152
 	seq = 9
 	milestoneId = RecordsSpeed
 	milestoneFundsAwarded = 0
@@ -40,42 +40,81 @@ GAME_ACTION
 }
 GAME_ACTION
 {
-	ut = 9177489.5565805025
+	ut = 9177488.5667714775
 	type = 4
-	actionId = act_7aa5ff1fa9df41ba8cc8361d5f92a3af
-	recordingId = 9e2f5bfae0b6414893f2c4a0be740a57
+	actionId = act_dcd5ec70517a475ea3edbd583d1d95bd
+	recordingId = 0efa81dfa23641869f760671ee9bf152
 	seq = 1
 	cseq = 2
 	milestoneId = Ike/Flyby
 	milestoneFundsAwarded = 0
 	milestoneRepAwarded = 0
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
 }
 GAME_ACTION
 {
-	ut = 9177489.5565805025
-	type = 4
-	actionId = act_84a1ee7c9dd84131a9d0561181e60378
-	recordingId = 9e2f5bfae0b6414893f2c4a0be740a57
+	ut = 9177488.5667714775
+	type = 43
+	actionId = act_318687ace5b949408a6ed961dc40b85d
+	recordingId = 0efa81dfa23641869f760671ee9bf152
 	seq = 2
 	cseq = 3
+	milestoneId = Ike/Flyby
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 9177488.5667714775
+	type = 4
+	actionId = act_f17c229a8790472fa86f563acd7b5e82
+	recordingId = 0efa81dfa23641869f760671ee9bf152
+	seq = 3
+	cseq = 4
 	milestoneId = Duna/Escape
 	milestoneFundsAwarded = 0
 	milestoneRepAwarded = 0
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
 }
 GAME_ACTION
 {
-	ut = 9181438.349337358
+	ut = 9177488.5667714775
+	type = 43
+	actionId = act_e1438f215b1d48f687d7d101725f269e
+	recordingId = 0efa81dfa23641869f760671ee9bf152
+	seq = 4
+	cseq = 5
+	milestoneId = Duna/Escape
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 9181437.64911634
 	type = 4
-	actionId = act_79e930daec91472cba6be4ba4b48eee2
-	recordingId = 9e2f5bfae0b6414893f2c4a0be740a57
-	seq = 3
-	cseq = 4
+	actionId = act_ab7f521fd3184b43832627a654e32d64
+	recordingId = 0efa81dfa23641869f760671ee9bf152
+	seq = 5
+	cseq = 6
 	milestoneId = Ike/Orbit
 	milestoneFundsAwarded = 0
 	milestoneRepAwarded = 0
 	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = DD1 Duna Direct Probe
+	milestoneVesselFlag = 
+	milestoneCrew = 
+}
+GAME_ACTION
+{
+	ut = 9181437.64911634
+	type = 43
+	actionId = act_a9eac73f993f4967b884c5fcd8571daa
+	recordingId = 0efa81dfa23641869f760671ee9bf152
+	seq = 6
+	cseq = 7
+	milestoneId = Ike/Orbit
+	milestoneKind = unmanned
 }
 PROGRESS_SEED
 {
