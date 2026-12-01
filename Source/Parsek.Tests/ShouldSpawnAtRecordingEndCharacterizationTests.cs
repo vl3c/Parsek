@@ -28,10 +28,12 @@ namespace Parsek.Tests
             Ledger.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             EffectiveState.ResetRecoveredIndexForTesting();
+            StockDebrisSettings.MaxPersistentDebrisForTesting = null;
         }
 
         public void Dispose()
         {
+            StockDebrisSettings.MaxPersistentDebrisForTesting = null;
             EffectiveState.ResetRecoveredIndexForTesting();
             EffectiveState.ResetCachesForTesting();
             Ledger.ResetForTesting();
@@ -175,7 +177,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ChildBranchPoint_EffectiveLeafNeedsSpawnableTerminalAndNonDebris()
+        public void ChildBranchPoint_EffectiveLeafNeedsSpawnableTerminal_DebrisIncluded()
         {
             var parent = Spawnable("rec-parent");
             parent.TreeId = TreeId;
@@ -187,9 +189,11 @@ namespace Parsek.Tests
             var tree = TreeWithBranch(parent, child, BranchPointType.Breakup);
             Assert.Equal((false, "non-leaf tree recording"), Decide(parent, tree: tree));
 
+            // A debris piece that continued past its own breakup is that piece's leaf and
+            // spawns like any vessel (REPLAY-ORBITING-DEBRIS-NOT-RESTORED).
             parent.TerminalStateValue = TerminalState.Landed;
             parent.IsDebris = true;
-            Assert.Equal((false, "non-leaf tree recording"), Decide(parent, tree: tree));
+            Assert.Equal((true, ""), Decide(parent, tree: tree));
         }
 
         [Fact]
@@ -300,6 +304,8 @@ namespace Parsek.Tests
             rec.SpawnedVesselPersistentId = 99u;
             rec.ChildBranchPointId = "bp-char"; // the child shares the pid: not an effective leaf
             bool activeChain = true;
+            // The debris gate refuses only when the player's game keeps no debris.
+            StockDebrisSettings.MaxPersistentDebrisForTesting = 0;
 
             var steps = new List<(string reason, Action clear)>
             {
@@ -312,7 +318,7 @@ namespace Parsek.Tests
                 ("active chain being built", () => activeChain = false),
                 ("non-leaf tree recording", () => rec.ChildBranchPointId = null),
                 ("non-leaf in tree (safety net)", () => tree.BranchPoints.Clear()),
-                ("debris recording (visual-only)", () => { rec.IsDebris = false; rec.TerminalStateValue = TerminalState.Recovered; }),
+                (GhostPlaybackLogic.DebrisNotKeptByStockSettingReason, () => { rec.IsDebris = false; rec.TerminalStateValue = TerminalState.Recovered; }),
                 ("terminal state Recovered", () => rec.TerminalStateValue = null),
                 ("snapshot situation unsafe (FLYING/SUB_ORBITAL)", () => rec.VesselSnapshot = Snapshot("ESCAPING")),
                 ("unfinalized recording, snapshot situation maps to terminal SubOrbital", () => rec.VesselSnapshot = Snapshot("LANDED")),
@@ -363,8 +369,13 @@ namespace Parsek.Tests
 
             var rec = Spawnable();
             rec.IsDebris = true;
-            Assert.True(GhostPlaybackLogic.TryRejectSpawnForTreeShape(rec, false, null, out string why));
-            Assert.Equal("debris recording (visual-only)", why);
+            // Debris left in the world spawns like any vessel (REPLAY-ORBITING-DEBRIS-NOT-RESTORED);
+            // the one debris gate is the player's stock Max Persistent Debris at 0.
+            Assert.False(GhostPlaybackLogic.TryRejectSpawnForTreeShape(rec, false, null, out string why));
+            Assert.Equal("", why);
+            StockDebrisSettings.MaxPersistentDebrisForTesting = 0;
+            Assert.True(GhostPlaybackLogic.TryRejectSpawnForTreeShape(rec, false, null, out why));
+            Assert.Equal(GhostPlaybackLogic.DebrisNotKeptByStockSettingReason, why);
             Assert.True(GhostPlaybackLogic.TryRejectSpawnForTreeShape(rec, true, null, out why));
             Assert.Equal("active chain being built", why);
             rec.ChainBranch = 1;

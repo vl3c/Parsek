@@ -152,7 +152,7 @@ namespace Parsek
         /// (<see cref="VesselSpawned"/>, <see cref="SpawnedVesselPersistentId"/>), the attempt
         /// and death counters and the abandon family (<see cref="SpawnAbandoned"/>,
         /// <see cref="WalkbackExhausted"/>, <see cref="CollisionBlockCount"/>,
-        /// <see cref="DuplicateBlockerRecovered"/>). The resets that put a recording back to
+        /// <see cref="DuplicateBlockerRecovered"/>, <see cref="SpawnedDebrisGone"/>). The resets that put a recording back to
         /// "no vessel yet" (the in-session load, the Re-Fly strip reconcile, a rewind) all go
         /// through here, so none leaves a stale abandon behind: a stale
         /// <see cref="SpawnAbandoned"/> made the spawn core read a later failed attempt as
@@ -161,6 +161,19 @@ namespace Parsek
         /// the caller's (<c>TerminalOrbitSpawnSafety.Clear</c>), and recorded content
         /// (<see cref="VesselDestroyed"/>, the terminal state) is never touched here.
         /// </summary>
+        /// <summary>
+        /// Settles a spawned debris end vessel that has left the world: spawned, with no
+        /// vessel, abandoned, and <see cref="SpawnedDebrisGone"/> so the settle survives a
+        /// save. No spawn death is counted.
+        /// </summary>
+        internal void MarkSpawnedDebrisGone()
+        {
+            VesselSpawned = true;
+            SpawnedVesselPersistentId = 0;
+            SpawnAbandoned = true;
+            SpawnedDebrisGone = true;
+        }
+
         internal void ClearTransientSpawnState()
         {
             VesselSpawned = false;
@@ -171,6 +184,7 @@ namespace Parsek
             SpawnAbandoned = false;
             WalkbackExhausted = false;
             DuplicateBlockerRecovered = false;
+            SpawnedDebrisGone = false;
         }
 
         /// <summary>
@@ -636,6 +650,13 @@ namespace Parsek
         // RecordingTreeRecordCodec so a known-dead terminal-orbit vessel is not
         // re-materialized after a scene reload (BUG-C, 2026-06-07 career playtest).
         public bool TerminalSpawnSafetyDeferred;  // True while terminal-orbit real spawn is waiting for a safe propagated UT (transient)
+        /// <summary>
+        /// A debris end vessel Parsek spawned has since left the world (stock's debris limit,
+        /// a clean-up, a crash): debris is the player's to clear, so it is never spawned back
+        /// until a rewind (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED). Persisted as
+        /// <c>spawnedDebrisGone</c>; cleared with the rest of the spawn state.
+        /// </summary>
+        public bool SpawnedDebrisGone;
         public bool TerminalSpawnCannotSpawnSafely; // True when terminal orbit cannot be materialized safely as an on-rails vessel (persisted: durable abandon)
         public string TerminalSpawnSafetyReasonCode; // Persisted alongside TerminalSpawnCannotSpawnSafely
         public string TerminalSpawnSafetyReason;
@@ -1509,6 +1530,7 @@ namespace Parsek
             clone.SpawnAbandoned = source.SpawnAbandoned;
             clone.WalkbackExhausted = source.WalkbackExhausted;
             clone.DuplicateBlockerRecovered = source.DuplicateBlockerRecovered;
+            clone.SpawnedDebrisGone = source.SpawnedDebrisGone;
             clone.SpawnDeathCount = source.SpawnDeathCount;
             clone.TerminalSpawnSafetyDeferred = source.TerminalSpawnSafetyDeferred;
             clone.TerminalSpawnCannotSpawnSafely = source.TerminalSpawnCannotSpawnSafely;

@@ -1714,6 +1714,16 @@ namespace Parsek
                 HandleRewatchEnd(reason);
                 return;
             }
+            // During the watched ghost's end-spawn countdown the far watch ends through the spawn's
+            // hand-off (item 17), which decides between the ship and the spawned vessel; a switch
+            // to another vessel keeps its own end (todo WATCH-END-COUNTDOWN).
+            if (reason != FarWatchEndReason.SwitchRequested && state == FarWatchState.Following
+                && host.TryCompleteEndSpawnCountdownFromFarWatch("far-" + reason))
+            {
+                ParsekLog.Info(Tag, "RequestEnd reason=" + reason
+                    + " during the end-spawn countdown: the spawn's hand-off ends the far watch");
+                return;
+            }
             switch (state)
             {
                 case FarWatchState.Spawning:

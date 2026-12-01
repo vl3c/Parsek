@@ -88,6 +88,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A debris recording inside the active Re-Fly session's suppressed subtree: its end
+        /// spawn waits for the merge in every scene (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED),
+        /// so a replayed piece never appears next to the attempt that may re-fly it.
+        /// </summary>
+        internal static bool IsSuppressedDebris(Recording rec)
+        {
+            if (rec == null || !rec.IsDebris) return false;
+            var marker = ActiveMarker;
+            if (marker == null) return false;
+            return EffectiveState.IsInSessionSuppressedSubtree(rec, marker);
+        }
+
+        /// <summary>
         /// O(1) check: is the recording at the given committed-list index
         /// suppressed by the active session? Used by legacy index-based
         /// consumers (ghost engine, GhostMapPresence) until the recording-id

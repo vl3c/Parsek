@@ -426,6 +426,19 @@ namespace Parsek.Tests
             Assert.True(w.HasForwardRange);
         }
 
+        // The run is drawn from the head forward (owner ruling 2026-12-01): the later of the run
+        // start and the head, so nothing the ghost already passed draws.
+        [Theory]
+        [InlineData(double.NegativeInfinity, 500.0, 500.0)]
+        [InlineData(100.0, 500.0, 500.0)]
+        [InlineData(700.0, 500.0, 700.0)]
+        [InlineData(100.0, double.NaN, 100.0)]
+        public void ResolveDrawFromUT_IsTheLaterOfRunStartAndHead(
+            double runStartUT, double headUT, double expected)
+        {
+            Assert.Equal(expected, ForwardRenderWindow.ResolveDrawFromUT(runStartUT, headUT));
+        }
+
         // PAST END beyond the recorded data (a STATIC recording with headUT = live now): the dataEndUT
         // guard refuses the run, so historical recordings never paint their full paths.
         [Fact]

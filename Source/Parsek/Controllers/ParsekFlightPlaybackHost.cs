@@ -1710,13 +1710,17 @@ namespace Parsek
                 bool liveFlownRecording = GhostPlaybackLogic.IsLiveFlownRecording(
                     rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId);
 
+                bool reFlySuppressedDebris = rec.IsDebris
+                    && activeReFlyMarker != null
+                    && SessionSuppressionState.IsSuppressedRecordingIndex(i);
                 bool finalNeedsSpawn = GhostPlaybackLogic.ComposeFlightFinalNeedsSpawn(
                     spawnResult.needsSpawn,
                     chainSuppressed.suppressed,
                     supersededByRelation,
                     rewindRetired,
                     spawnHistoricalNeverReplayed,
-                    liveFlownRecording);
+                    liveFlownRecording,
+                    reFlySuppressedDebris);
                 string anchorReFlyUnstableAnchorId;
                 string anchorReFlyUnstableReason;
                 bool anchorReFlyUnstable = ResolveReFlySettleStability(

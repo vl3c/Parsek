@@ -47,6 +47,38 @@ namespace Parsek
 
         #region Event Management
 
+        /// <summary>
+        /// Every untagged event of <paramref name="type"/> the store still holds: those in
+        /// committed milestones first, then the live list (an event pruned from the live list
+        /// sits in a milestone; one not yet flushed sits only in the live list, so a copy in
+        /// both can appear twice and the caller dedups). Untagged events are never purged by
+        /// a recording discard, so this is the career-level record of what happened.
+        /// </summary>
+        internal static List<GameStateEvent> CollectUntaggedEvents(GameStateEventType type)
+        {
+            var result = new List<GameStateEvent>();
+            var stones = MilestoneStore.Milestones;
+            for (int m = 0; m < stones.Count; m++)
+            {
+                var stone = stones[m];
+                if (stone == null || !stone.Committed || stone.Events == null)
+                    continue;
+                for (int i = 0; i < stone.Events.Count; i++)
+                {
+                    var e = stone.Events[i];
+                    if (e.eventType == type && string.IsNullOrEmpty(e.recordingId))
+                        result.Add(e);
+                }
+            }
+            for (int i = 0; i < events.Count; i++)
+            {
+                var e = events[i];
+                if (e.eventType == type && string.IsNullOrEmpty(e.recordingId))
+                    result.Add(e);
+            }
+            return result;
+        }
+
         internal static void AddEvent(ref GameStateEvent e)
         {
             // Resource coalescing: if this is a resource event and the last event

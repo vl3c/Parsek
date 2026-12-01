@@ -168,8 +168,9 @@ required = [
   # The followed root's end asks the session for the end (design 6.1, 11.16 item 5).
   "\\[FarWatch\\] rewatch far watch end reason=[A-Za-z]+ rec=[0-9a-z_]+: ending the rewatch \\(MissionEnded\\)",
   "\\[Rewatch\\] Ending reason=MissionEnded: time warp to 1x, then a 5 s countdown at 1x, then back to the Space Center",
-  # The root's deferred end spawn is refused in Ending (11.16, RewatchDecisions.BlocksRealSpawns).
-  "(?s)\\[Rewatch\\] Ending reason=MissionEnded.*?\\[Rewatch\\] Spawn refused for #[0-9]+ \\(Jumping Flea\\) rec=[0-9a-z_]+: the rewatch is ending, no real vessel in its flight",
+  # The root's end spawn under warp drops warp to 1x and runs at once, still in Watching
+  # (todo WATCH-END-SPAWN-WAITS-FOR-WARP), before the far watch's end starts Ending.
+  "(?s)\\[Policy\\] Watched ghost end spawn: time warp dropped to 1x for the spawn: #[0-9]+ \"Jumping Flea\" id=[0-9a-z_]+ watch=far .*?\\[Rewatch\\] Ending reason=MissionEnded",
   # The countdown's own warp drop (leg 3 re-engages warp during the count).
   "\\[Rewatch\\] Ending: time warp to 1x from rateIndex=[1-9][0-9]* rate=[0-9.]+ \\(drop 1;",
   # Five numbers, one a second at 1x, in order, then the leave.
@@ -182,6 +183,9 @@ required = [
   "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Ending reason=MissionEnded.*?\\[Rewatch\\] Ending countdown 5 .*?\\[Rewatch\\] Ending: time warp to 1x .*?\\[Rewatch\\] Ending countdown done: .*?\\[Rewatch\\] Leave reason=MissionEnded.*?\\[Rewatch\\] Restore message shown reason=MissionEnded .*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
 ]
 forbidden = [
+  # Exactly one countdown: the regular watch-end countdown never runs in a rewatch.
+  "\\[WatchEnd\\] watch end countdown: start",
+  "Watch ending: back to",
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",

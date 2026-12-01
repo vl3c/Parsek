@@ -1,0 +1,108 @@
+schema = 1
+id = "FRM-2-map-draws-no-passed-segments"
+# =====================================================================================
+# FRM-2: THE MAP DRAWS ONLY WHAT THE GHOST IS ON, UP TO ITS NEXT ORBIT.
+#
+# THE BUG (todo MAP-PASSED-SEGMENTS-DRAWN, the owner's Steam playtest 2026-12-01, logs
+# `logs/2026-12-01_1827_steam-watch-at-ksc`, save "Parsek C1"). "Minmus III - SPL" on its
+# transfer from Kerbin orbit still drew the lines of the parking-orbit arcs it had left, in
+# the flight map and the Tracking Station: none of those arcs was a full revolution, so the
+# render run reached back to the launch (`Render run: ... curIdx=3 runStart=-Infinity ...
+# runArcs+=2` with the head on the transfer arc). The owner's rule: draw the line the ghost
+# is on and the lines that come next, never where the ghost was. The fix starts the forward
+# pass's draw window at the head (`ForwardRenderWindow.ResolveDrawFromUT`, logged as
+# `drawFrom=` on the `Render run:` line). Second ruling the same day (todo
+# MAP-FUTURE-ORBITS-DRAWN, option B): the window also stops at the next orbit after the head
+# (`GhostTrajectoryPolylineRenderer.ResolveDrawStopUT`, logged as `drawStop=`), so the later
+# parking arcs and the transfer appear only once the ghost is on them.
+#
+# THE HOST: `gloops-airshow` (sandbox, the mk1-capsule on the pad, UT 21.16, no recordings
+# of its own) plus the synthetic preset `passed-segments-map`
+# (SyntheticRecordingTests.PassedSegmentsMapRecording, fact InjectPassedSegmentsMap): ONE
+# committed, NON-looped single-recording tree "FRM Passed Orbits" (frm-passed-orbits)
+# opening at save + 60 s = 81.16: a KSC ascent to 281.16 (one polyline leg), two partial
+# parking arcs [281.16, 581.16] and [581.16, 881.16], the transfer arc [881.16, 1781.16]
+# and one more partial arc [1781.16, 2681.16], all Kerbin, none a full revolution, ended by
+# one ControllerChange SegmentEvent so the load-time tail trim keeps them. The xUnit cell
+# PassedSegmentsMap_HeadOnTransfer_DrawsOnlyTheArcAhead pins that shape against the pure
+# window: with the head on the transfer arc no other arc is selected.
+#
+# THE STEPS (Tracking Station, which runs the same polyline Driver as the flight map,
+# needs no vessel and takes no focus): boot into the Tracking Station; the ladder
+# (maxRate 50) to UT 400, on the first parking arc, then 1x to UT 412 so the 2 s
+# rate-limited `Render run:` line prints several times; mark; the same to UT 1200 / 1212,
+# 319 s into the transfer arc; mark; quit.
+#
+# WHAT IT PROVES. On the first parking arc (curIdx=0) the run reaches to the end of the
+# data, but it draws only to the second parking arc's start (`drawStop=581.2`): no arc (the
+# pre-fix build drew the second parking arc, the transfer and the arc after it,
+# `runArcs+=3`). On the transfer arc (curIdx=2) the run reaches back to -Infinity, but it
+# draws from the head to the next arc's start (`drawStop=1781.2`): no leg (the ascent is
+# passed) and no arc (the pre-fix build drew both parking arcs and the arc ahead). The
+# forbidden clauses red any run of the recording on either arc that draws an arc.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - FRM-1 / CN-1T / TSS-3's host, one injected recording, no flight.
+#   2 no idle waits - two explicit-UT WarpToUT waits; the 1x one is the rate limit.
+#   3 minimal dwells - 12 s of 1x, the least that prints the line several times.
+#   4/5 not applicable (no burn, no coast mission). 6 fail fast - retry "once".
+#   7 tight windows - count pinned to the preset's 1.
+#   8 tier - operator until measured. 9 flight_efficiency.py owed after the first flight.
+#
+# STATUS: AUTHORED 2026-12-01, never flown.
+# =====================================================================================
+tier = "operator"
+description = "Regression lane for todos MAP-PASSED-SEGMENTS-DRAWN and MAP-FUTURE-ORBITS-DRAWN: on gloops-airshow plus the passed-segments-map preset (one non-looped recording: a KSC ascent, two partial parking arcs, a transfer arc and one arc after it), booted into the Tracking Station, the polyline renderer draws no other arc with the ghost on a parking arc or on the transfer arc: nothing it passed, no later orbit."
+instanceProfile = "stock-minimal"
+tags = ["FRM-2", "map-render", "tracking-station", "injected-recordings", "regression"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "passed-segments-map"
+# gloops-airshow is a new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "400", maxRate = "50" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "412", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm2-on-parking" },                    expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "1200", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "1212", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm2-on-transfer" },                   expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Render run: rec=frm-passed-orbits pid=[0-9]+ curIdx=0 runStart=-Infinity stopUT=Infinity reason=EndOfData runLegs\\+=0 runArcs\\+=0 drawFrom=(?:[34][0-9][0-9])\\.[0-9] [^\\n]*headUT=(?:[34][0-9][0-9])\\.[0-9] [^\\n]*drawStop=581\\.2[\\s\\S]*MISSIONMARK label=frm2-on-parking ut=",
+  "MISSIONMARK label=frm2-on-parking ut=[\\s\\S]*Render run: rec=frm-passed-orbits pid=[0-9]+ curIdx=2 runStart=-Infinity stopUT=Infinity reason=EndOfData runLegs\\+=0 runArcs\\+=0 drawFrom=(?:1[12][0-9][0-9])\\.[0-9] [^\\n]*headUT=(?:1[12][0-9][0-9])\\.[0-9] [^\\n]*drawStop=1781\\.2[\\s\\S]*MISSIONMARK label=frm2-on-transfer ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The bugs: a run on a parking or transfer arc that still draws a passed or a later arc.
+  "Render run: rec=frm-passed-orbits [^\\n]*curIdx=[0-2] [^\\n]*runArcs\\+=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

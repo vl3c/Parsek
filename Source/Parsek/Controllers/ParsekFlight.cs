@@ -2732,7 +2732,12 @@ namespace Parsek
             // [ or ] during a far watch (design-far-watch.md 12.2): the watch ends and the camera
             // returns to the ship, in a follow watch and a hold watch alike (stock's own vessel
             // cycling is input-locked while the drone holds focus).
-            if (farWatch != null && farWatch.IsRunning && (leftBracket || rightBracket))
+            // [ or ] during the watch-end countdown ends the watch at once, an end spawn's
+            // hand-off included (todo WATCH-END-COUNTDOWN).
+            if ((leftBracket || rightBracket) && watchMode.TrySkipEndCountdownByKey())
+            {
+            }
+            else if (farWatch != null && farWatch.IsRunning && (leftBracket || rightBracket))
             {
                 farWatch.OnCycleKey(leftBracket);
             }

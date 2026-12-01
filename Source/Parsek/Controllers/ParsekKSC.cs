@@ -2451,6 +2451,15 @@ namespace Parsek
                 return;
             }
 
+            // Debris the active Re-Fly session suppresses waits for the merge (before the
+            // attempt latch, so it is tried once the session ends).
+            if (SessionSuppressionState.IsSuppressedDebris(rec))
+            {
+                ParsekLog.VerboseRateLimited("KSCSpawn", "refly-suppressed-debris|" + rec.RecordingId,
+                    $"Spawn held for #{recIdx} \"{rec.VesselName}\": debris in the active Re-Fly session's suppressed subtree");
+                return;
+            }
+
             // Dedup: only attempt once per recording per scene session.
             // No logging — this fires every frame for every past-end recording (O(N*fps)).
             if (rec.RecordingId != null && !kscSpawnAttempted.Add(rec.RecordingId))

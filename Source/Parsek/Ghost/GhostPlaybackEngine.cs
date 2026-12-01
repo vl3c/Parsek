@@ -1140,7 +1140,9 @@ namespace Parsek
             int watched = ctx.protectedIndex;
             GhostPlaybackLogic.WarpHideWatchExemption exemption = ClassifyWarpHideWatchExemptionFor(i, watched);
             if (exemption == GhostPlaybackLogic.WarpHideWatchExemption.None)
-                return false;
+                // The recording the watch moves to at a chain seam or branch must be built at
+                // any warp, or the watch holds its ended ghost until the hide lifts.
+                return ExemptWatchSuccessorFromWarpHide(i, ctx);
             ParsekLog.InfoRateLimited("Engine", "warp-hide-watched-exempt-" + i.ToString(CultureInfo.InvariantCulture),
                 GhostPlaybackLogic.FormatWarpHideWatchExemptionLine(i, watched, exemption, ctx.warpRate), 5.0);
             return true;

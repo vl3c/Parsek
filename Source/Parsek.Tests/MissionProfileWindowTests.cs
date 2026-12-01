@@ -123,6 +123,132 @@ namespace Parsek.Tests
             Assert.Contains(lines, l => l.Contains("collapsed=False"));
         }
 
+        // ------------------------------------------------------------------ burn groups
+
+        // Three short burns 20 s apart in one orbit, with the game's delta-v readout at each.
+        private static MissionProfile BuildThreeTrimBurns(Func<double, string> gameTime = null)
+        {
+            const double lko = 680000, ecc = 0.005;
+            Recording rec = new GuiMockProfileStates.PieceInputs("trim", "Trim", 2001)
+                .Cp(0, 2000, "Kerbin", lko, ecc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 2000, 2010, "Kerbin", 80000, 80000).Engine(1999.5, 2009.5)
+                .Cp(2010, 2030, "Kerbin", lko, ecc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 2030, 2035, "Kerbin", 80000, 80000).Engine(2029.5, 2034.5)
+                .Cp(2035, 2055, "Kerbin", lko, ecc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 2055, 2058, "Kerbin", 80000, 80000).Engine(2054.5, 2057.5)
+                .Cp(2058, 4000, "Kerbin", lko, ecc)
+                .Ends(TerminalState.Orbiting, null)
+                .Dv(1999.5, DeltaVTrigger.BurnStart, 900).Dv(2009.5, DeltaVTrigger.BurnEnd, 880)
+                .Dv(2029.5, DeltaVTrigger.BurnStart, 880).Dv(2034.5, DeltaVTrigger.BurnEnd, 870)
+                .Dv(2054.5, DeltaVTrigger.BurnStart, 870).Dv(2057.5, DeltaVTrigger.BurnEnd, 865)
+                .Build();
+            var tree = new RecordingTree { Id = "trim-tree", RootRecordingId = rec.RecordingId, TreeName = "Trim" };
+            tree.Recordings[rec.RecordingId] = rec;
+            return MissionProfileBuilder.BuildProfile(new MissionProfileRequest
+            {
+                Mission = new Mission("trim-m", tree.Id, "Trim"),
+                Tree = tree,
+                BodyFacts = MissionProfileBuilder.StockBodyFacts,
+                DateFormatter = ut => "UT " + ut.ToString("F0", System.Globalization.CultureInfo.InvariantCulture),
+                GameTimeFormatter = gameTime,
+            });
+        }
+
+        // catches: back-to-back burns of one kind each drawing their own row (the Profile's
+        // "Burn, Burn, Burn" flood) instead of one closed group row over them, and the group
+        // row's numbers not adding its burns up.
+        [Fact]
+        public void BurnsOfOneKind_CloseTogether_AreOneClosedGroupRow()
+        {
+            MissionProfile p = BuildThreeTrimBurns();
+            foreach (MissionProfileRow r in p.Rows)
+                output.WriteLine(r.Depth + " " + r.Element + " | " + r.Time + " | " + r.Duration + " | " + r.Spent
+                                 + " | " + r.Left + " | " + r.Key + " <- " + r.ParentKey);
+            MissionProfileRow group = p.Rows.Single(r => r.StartsCollapsed);
+            Assert.True(group.HasCaret);
+            Assert.Equal(ProfileEventKind.Burn, group.EventKind);
+            Assert.EndsWith("(3)", group.Element);
+            List<MissionProfileRow> burns = p.Rows.Where(r => r.ParentKey == group.Key).ToList();
+            Assert.Equal(3, burns.Count);
+            Assert.All(burns, b => Assert.Equal(group.Depth + 1, b.Depth));
+            Assert.Equal(burns[0].Time, group.Time);
+            Assert.Equal("18s", group.Duration);
+            Assert.Equal("35", group.Spent);
+            Assert.Equal("865", group.Left);
+            Assert.Equal(burns[2].Result, group.Result);
+            Assert.Contains("Open it to see each burn", group.Hover);
+
+            // The window shows the group closed: its burns stay hidden until the caret opens it.
+            HashSet<string> starts = MissionProfileWindowUI.StartsCollapsedKeysOf(p.Rows);
+            List<int> visible = MissionProfileWindowUI.VisibleRowIndices(p.Rows,
+                k => MissionProfileWindowUI.IsCollapsed(false, starts.Contains(k)));
+            Assert.Contains(p.Rows.IndexOf(group), visible);
+            Assert.DoesNotContain(visible, i => p.Rows[i].ParentKey == group.Key);
+            visible = MissionProfileWindowUI.VisibleRowIndices(p.Rows,
+                k => MissionProfileWindowUI.IsCollapsed(k == group.Key, starts.Contains(k)));
+            Assert.Equal(3, visible.Count(i => p.Rows[i].ParentKey == group.Key));
+        }
+
+        // catches: a caret click on a group that starts closed reporting the wrong state.
+        [Fact]
+        public void GroupCaret_StartsClosed_AndTheFirstClickOpensIt()
+        {
+            var window = new MissionProfileWindowUI(null, null);
+            MissionProfile p = BuildThreeTrimBurns();
+            window.OpenWithGalleryProfile("Trim", p);
+            string groupKey = p.Rows.Single(r => r.StartsCollapsed).Key;
+            int closed = window.StepCountForTesting;
+            Assert.False(window.ToggleCollapsed(groupKey));
+            Assert.True(window.ToggleCollapsed(groupKey));
+            Assert.Equal(closed, window.StepCountForTesting);
+        }
+
+        // catches: the hover losing the row's game date and time (the player had to dig
+        // through the Timeline for a touchdown's calendar time).
+        [Fact]
+        public void EveryTimedRowHover_LeadsWithTheGameTime()
+        {
+            MissionProfile p = BuildThreeTrimBurns(ut => "GT" + ut.ToString("F0", System.Globalization.CultureInfo.InvariantCulture));
+            foreach (MissionProfileRow r in p.Rows)
+            {
+                if (r.Kind == MissionProfileRowKind.Summary || r.Kind == MissionProfileRowKind.SummaryFact) continue;
+                Assert.StartsWith("GT" + Math.Floor(r.UT + 0.5).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                                  + " - ", r.Hover);
+            }
+            Assert.DoesNotContain(BuildThreeTrimBurns().Rows, r => r.Hover.StartsWith("GT", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void BurnRunLength_StopsAtAnotherKind_AGap_OrAnInterleavedRow()
+        {
+            ProfileEvent B(double ut, double end, ProfileBurnKind kind = ProfileBurnKind.Landing, bool floor = true)
+                => new ProfileEvent { Kind = ProfileEventKind.Burn, UT = ut, EndUT = end, BurnKind = kind, FloorBurn = floor };
+            var events = new List<ProfileEvent>
+            {
+                B(0, 10), B(40, 45), B(160, 170), // 30 s, 115 s
+                B(300, 310),                      // 130 s: a new group
+                B(320, 330, ProfileBurnKind.Unknown, false),
+                new ProfileEvent { Kind = ProfileEventKind.Touchdown, UT = 400 },
+            };
+            double inf = double.PositiveInfinity;
+            Assert.Equal(3, MissionProfileBuilder.BurnRunLength(events, 0, inf, inf));
+            Assert.Equal(1, MissionProfileBuilder.BurnRunLength(events, 3, inf, inf));
+            Assert.Equal(1, MissionProfileBuilder.BurnRunLength(events, 5, inf, inf));
+            // A sub-phase or another mission's dock between two burns ends the group.
+            Assert.Equal(1, MissionProfileBuilder.BurnRunLength(events, 0, 20, inf));
+            Assert.Equal(2, MissionProfileBuilder.BurnRunLength(events, 0, inf, 100));
+        }
+
+        [Fact]
+        public void BurnGroupLabel_IsThePluralWithTheCount()
+        {
+            Assert.Equal("Landing burns (4)", ProfileLabels.BurnGroupLabel(ProfileBurnKind.Landing, 4));
+            Assert.Equal("Burns (3)", ProfileLabels.BurnGroupLabel(ProfileBurnKind.Unknown, 3));
+            Assert.Equal("Corrections (2)", ProfileLabels.BurnGroupLabel(ProfileBurnKind.Correction, 2));
+            Assert.Equal("Landing burns (4): 1m 8s of engine time over 2m 58s, 211 m/s spent. Open it to see each burn.",
+                ProfileLabels.BurnGroupHover("Landing burns (4)", 4, 68, 178, "211"));
+        }
+
         [Fact]
         public void CollapseKey_IsScopedByMission()
         {

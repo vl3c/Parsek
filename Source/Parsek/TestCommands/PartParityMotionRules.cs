@@ -114,6 +114,10 @@ namespace Parsek.TestCommands
         /// <summary>Its travel since frame 0 over its total, on every frame.</summary>
         internal double[] Fraction;
 
+        /// <summary>Left out of its side's progress although it moved: a spin the real frames
+        /// cannot follow (<see cref="PartParityMotionRules.AliasedOnRealFrames"/>).</summary>
+        internal bool Excluded;
+
         internal double TravelIn(string channel)
         {
             switch (channel)
@@ -391,6 +395,20 @@ namespace Parsek.TestCommands
         internal const double TransformStillDeg = 0.5;
         internal const double TransformStillM = 0.001;
         internal const double TransformStillScale = 0.001;
+
+        /// <summary>
+        /// A rotation the real frames cannot follow (H.1): a transform the ghost's scout shows
+        /// turning more than this in one real frame interval is undersampled by the real
+        /// frames, whose frame-to-frame travel is the shortest arc between two poses (a drill
+        /// bit spinning through 342 deg between two real frames 0.76 s apart reads 18 deg).
+        /// </summary>
+        internal const double AliasTurnPerRealFrameDeg = 180.0;
+
+        /// <summary>... and whose real travel is under this fraction of the scout's: the arc
+        /// the real frames lost is a large share of the turn, not a rounding at one frame
+        /// (a solar panel turning 199 deg in one interval keeps 0.92 of its travel; the ReStock
+        /// drill bits keep 0.24 to 0.30).</summary>
+        internal const double AliasTravelRatioMax = 0.8;
 
         internal const string ChannelPosition = "position";
         internal const string ChannelRotation = "rotation";
@@ -997,21 +1015,79 @@ namespace Parsek.TestCommands
         /// transform moved.
         /// </summary>
         internal static PartParityMotionSideProgress SideProgress(IList<PartParityMotionTrack> tracks, int frames)
+            => SideProgress(tracks, frames, null);
+
+        /// <summary>The side's progress with the transforms <paramref name="excluded"/> marks
+        /// (by index, the same set on both sides) left out of the weighted mean.</summary>
+        internal static PartParityMotionSideProgress SideProgress(IList<PartParityMotionTrack> tracks, int frames,
+            IList<bool> excluded)
         {
             var side = new PartParityMotionSideProgress { Progress = new double[Math.Max(0, frames)] };
             if (tracks == null) return side;
             double weights = 0.0;
-            foreach (PartParityMotionTrack track in tracks)
+            for (int i = 0; i < tracks.Count; i++)
             {
-                PartParityMotionTransformProgress t = TransformProgress(track);
+                PartParityMotionTransformProgress t = TransformProgress(tracks[i]);
+                t.Excluded = excluded != null && i < excluded.Count && excluded[i];
                 side.Transforms.Add(t);
-                if (t.Channel == null || t.Fraction.Length != side.Progress.Length) continue;
+                if (t.Channel == null || t.Excluded || t.Fraction.Length != side.Progress.Length) continue;
                 weights += t.Weight;
                 for (int k = 0; k < side.Progress.Length; k++) side.Progress[k] += t.Weight * t.Fraction[k];
             }
             if (weights > 0.0)
                 for (int k = 0; k < side.Progress.Length; k++) side.Progress[k] /= weights;
             return side;
+        }
+
+        /// <summary>The largest interval between two consecutive offsets (s); 0 for fewer
+        /// than two.</summary>
+        internal static double LargestFrameInterval(IList<double> s)
+        {
+            double best = 0.0;
+            if (s == null) return best;
+            for (int k = 1; k < s.Count; k++)
+                if (s[k] - s[k - 1] > best) best = s[k] - s[k - 1];
+            return best;
+        }
+
+        /// <summary>The largest rotation (deg) a track accumulates over any span of
+        /// <paramref name="span"/> seconds on its own offsets <paramref name="s"/> (frame to
+        /// frame travel, linear between points); 0 for an unusable track.</summary>
+        internal static double LargestTurnWithin(IList<double> s, PartParityMotionTrack track, double span)
+        {
+            int n = track?.Poses?.Count ?? 0;
+            if (s == null || s.Count != n || n < 2 || !(span > 0.0)) return 0.0;
+            var cum = new double[n];
+            for (int k = 1; k < n; k++)
+                cum[k] = cum[k - 1] + RotationStepDeg(track.Poses[k - 1].Rotation, track.Poses[k].Rotation);
+            double best = 0.0;
+            for (int k = 0; k < n; k++)
+            {
+                double turn = Interpolate(s, cum, s[k] + span) - cum[k];
+                if (turn > best) best = turn;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Pure: whether one transform's rotation is aliased on the real frames (H.1): the
+        /// scout (the ghost's dense series, the same transform by index) turns more than
+        /// <see cref="AliasTurnPerRealFrameDeg"/> within the largest real frame interval, and
+        /// the real track's rotation travel is under <see cref="AliasTravelRatioMax"/> of the
+        /// scout's. Such a transform is left out of BOTH sides' progress: the real side cannot
+        /// time it, and a weight read from an undersampled spin is a fraction of the scout's,
+        /// so the two sides would weigh the same transforms differently (the ReStock
+        /// MiniDrill's bit read a 1.45 s lag that no pose showed).
+        /// </summary>
+        internal static bool AliasedOnRealFrames(IList<double> realS, PartParityMotionTrack realTrack,
+            IList<double> scoutS, PartParityMotionTrack scoutTrack)
+        {
+            double interval = LargestFrameInterval(realS);
+            if (!(interval > 0.0)) return false;
+            if (LargestTurnWithin(scoutS, scoutTrack, interval) <= AliasTurnPerRealFrameDeg) return false;
+            double real = TransformProgress(realTrack).TravelRotationDeg;
+            double scout = TransformProgress(scoutTrack).TravelRotationDeg;
+            return scout > 0.0 && real < AliasTravelRatioMax * scout;
         }
 
         /// <summary>Picture progress (H.1): <c>a / (a + b)</c>, 0 when both are 0.</summary>

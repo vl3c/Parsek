@@ -3,6 +3,10 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-01 (owner request 18:06Z, todo WATCH-END-COUNTDOWN): the watch-end
+countdown `Watch ending: back to <ship> in N` joins (3.14, **94** producers, was 93). It never runs
+in a Mission Rewatch, whose own end countdown takes the end. No new window, dialog or control.
+
 SURFACE CHANGE 2026-12-01 (owner's Steam playtest, `docs/dev/design-mission-rewatch.md` 11.19):
 one Mission Rewatch screen message joins (3.14, **93** producers, was 92): `Preparing the
 rewatch...`, put up on the first Update after the Rewatch press, a frame before the entry save and
@@ -1214,7 +1218,8 @@ column is this mission's own ship and its label the other side, also when KSP ke
 pair under the other mission's identity (`Undocked (Depot (mission 'Kerbal X #3'))` on
 `Deliverer Mun 1`). Between them, one row per player part action
 (`MissionStructureList.PartActions.cs`): `Deployed` / `Retracted` / `Broken`, `Gear deployed`,
-`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine on` / `off`, `Started` /
+`Bay opened`, `Lights on`, `Parachute deployed` / `cut`, `Engine running <time>` (one row per burn, close
+burns of one engine grouped under a caret, `design-mission-profile.md` 2.6), `Started` /
 `Stopped` (converters, drills), `Jetpack out`, `Wheel broken` / `repaired`, each `(<part title>
 xK)` for the parts that changed in the same moment; `Experiment: <title> (<situation>)` for each
 experiment run (recorded from 1.0.4 on, part event `ScienceExperimentRun`); and `Science
@@ -1574,7 +1579,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (93 producers)
+### 3.14 Screen messages (94 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1594,7 +1599,10 @@ Space Center in N` (N = 5..1, one message replaced each second through
 `ParsekLog.ReplaceScreenMessage`, so the countdown is one event) and `Restoring your save...`
 before every leave's restore, both from `RewatchSession`. One has joined (93, 2026-12-01,
 design-mission-rewatch.md 11.19): `Preparing the rewatch...` on the Rewatch press, a frame before
-the entry's copy, from `RewatchSession`.
+the entry's copy, from `RewatchSession`. One has joined (94, 2026-12-01, owner request 18:06Z, todo
+WATCH-END-COUNTDOWN): the watch-end countdown `Watch ending: back to <ship> in N`
+(`WatchModeController.TickEndCountdown`), one message a second for N = 5..1, each lasting a
+second, while a watch ends at the end of its recording.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1605,7 +1613,7 @@ the entry's copy, from `RewatchSession`.
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
 | Mission Rewatch | 3 (`RewatchSession`, through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end, `[` `]` or a pause-menu exit, 11.17) and `Restoring your save...` on every leave; the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
-| Watch mode | 5 (`WatchModeController` 3, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01) |
+| Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |
@@ -2279,7 +2287,7 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | window | min W x H | first-open W x H | resize? | fits 1280x720 | fits 1920x1080 |
 |---|---|---|---|---|---|
 | main | none | 250 x content (both hosts draw it at `GUILayout.Width(250)` and reset its height each frame) | NO handle | yes | yes |
-| Missions | **1355** x 150 (`RecordingsTableUI.MinWindowWidth` / `MinWindowHeight`) | 1355 x main height (KSC 2x) | yes | capped to 1280, both tabs scroll sideways (header with the rows) | yes, unchanged |
+| Missions | **1355** x 150 (`RecordingsTableUI.MinWindowWidth` / `MinWindowHeight`) | 1355 x 2x main height (400 before the main window has drawn), cut to the screen | yes | capped to 1280, both tabs scroll sideways (header with the rows) | yes, unchanged |
 | Timeline | 610 x 150 (`TimelineWindowUI.MinWindowWidth` / `MinWindowHeight`) | 820 x max(600, main height) | yes | yes | yes |
 | Kerbals | 586 x 150 (`KerbalsWindowUI.MinWindowWidth` / `MinWindowHeight`) | 760 x 400 | yes | yes | yes |
 | Logistics | **1410** x 500 (`UI/LogisticsWindowUI.cs:390-391`) | 1556 x 500 | yes | capped to 1280, its section stack keeps its 1410 layout and scrolls sideways in its own scroll view | yes, unchanged |

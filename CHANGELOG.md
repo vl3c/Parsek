@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
+  not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
 - **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
   while one is open and come back when it closes. (PARSEK-DIALOG-BEHIND-WINDOWS)
 - **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
@@ -19,6 +21,14 @@ Not released yet.
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
 - **Time warp goes to 1x when a watch ends** and the camera comes back to your ship, whatever the
   rate was during the watch. (WATCH-END-WARP-TO-1X)
+- **A watched ghost that ends under time warp now drops warp to 1x and becomes real at once,**
+  instead of waiting for you to stop warping. (WATCH-END-SPAWN-WAITS-FOR-WARP)
+- **No "vessel is close" notice during a watch or rewatch:** Real Spawn Control's nearby check
+  waits until the watch ends. (WATCH-PROXIMITY-TOAST)
+- **A watch that reaches the end of its recording counts down 5 s at 1x** before the camera returns
+  to your ship; a ghost turns real at the start, [ or ] skips it. (WATCH-END-COUNTDOWN)
+- **A watch at high warp now moves on to the next part of the flight** at each recording seam
+  instead of stalling until you open the map. (WATCH-CHAIN-SEAM-WARP-HIDDEN)
 - **A watched ghost that becomes a real vessel no longer switches you to it.** The camera returns
   to your ship and a message names the new vessel and where it is. (WATCH-END-SPAWN-RETURNS)
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
@@ -28,12 +38,18 @@ Not released yet.
 - **A ghost's RCS block puffs only from the nozzles that fired,** such as one side for a
   translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
 - **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
-- **The Missions window opens twice as tall,** kept on screen; a window you resized keeps its size.
+- **The Missions window opens twice as tall as the main Parsek window,** kept on screen.
 - **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
   (TIMELINE-OPEN-SCROLLS-TO-NOW)
+- **Mission Log and Profile show one row per engine burn,** with its length; close burns fold
+  under one row you can open. Hovering a row shows its game date and time. (LOG-ENGINE-BURN-ROWS)
+- **Replaced readable .txt recording copies are deleted at once,** not kept 14 days like the real
+  recording files; only saves with that debug setting on have them. (DEBUG-MIRRORS-HELD)
 
 ### Fixed
 
+- **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
+  clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
 - **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it
   follows on to it and to its end. (FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP)
 - **The ship on the pad stays ready to launch after a far watch to the Mun;** it no longer turns
@@ -62,7 +78,7 @@ Not released yet.
   no longer cuts straight across the coast. (COMMITTED-RESTORE-RESUMES-ACROSS-GAP)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
-- **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
+- **After a rewind and fast-forward, kerbals' flight counts and pad-only flights are restored**;
   XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
 - **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
   (FAR-WATCH-PREDICTED-COAST-MAP-LINE)

@@ -797,7 +797,50 @@ namespace Parsek
 
             string vesselPath = RecordingPaths.ResolveSaveScopedPath(
                 RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
-            return TryHydrateVesselSnapshotFromPath(rec, vesselPath);
+            if (TryHydrateVesselSnapshotFromPath(rec, vesselPath))
+                return true;
+            return TryUseGhostSnapshotForDebrisSpawn(rec);
+        }
+
+        /// <summary>
+        /// A debris recording committed by a build before todo
+        /// REPLAY-ORBITING-DEBRIS-NOT-RESTORED had its spawn snapshot dropped at commit (debris
+        /// was ghost-only then), so it never got a <c>_vessel.craft</c>. Its ghost snapshot is
+        /// the same vessel (the commit copied the spawn snapshot into it, or it was captured at
+        /// the separation). An orbiting or escaping piece is placed from the recording's own
+        /// terminal orbit, so the ghost snapshot spawns it; a landed or splashed one would be
+        /// placed at the separation point, so it is not (<see cref="HasRecordedOrbitForGhostSpawn"/>). Only once the sidecar is confirmed
+        /// missing or unusable (<see cref="Recording.VesselSnapshotHydrationFailed"/>), so a
+        /// present sidecar always wins. Debris only: a vessel the player chose to keep as a
+        /// ghost stays one. Returns true when a spawn snapshot is present afterwards.
+        /// </summary>
+        internal static bool HasRecordedOrbitForGhostSpawn(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.TerminalOrbitBody))
+                return false;
+            if (rec.TerminalStateValue == TerminalState.Orbiting)
+                return rec.TerminalOrbitSemiMajorAxis > 0.0;
+            return Recording.IsEscapeTrajectoryTerminal(rec);
+        }
+
+        internal static bool TryUseGhostSnapshotForDebrisSpawn(Recording rec)
+        {
+            if (rec == null) return false;
+            if (rec.VesselSnapshot != null) return true;
+            if (!rec.IsDebris || rec.GhostVisualSnapshot == null
+                || !rec.VesselSnapshotHydrationFailed)
+                return false;
+            // The ghost snapshot is the separation-time vessel, so only a spawn placed from
+            // the recording's own terminal orbit is right with it; a surface ending would be
+            // placed where the piece separated, not where it came down.
+            if (!HasRecordedOrbitForGhostSpawn(rec))
+                return false;
+            rec.VesselSnapshot = rec.GhostVisualSnapshot.CreateCopy();
+            if (!RecordingStore.SuppressLogging)
+                ParsekLog.Info("RecordingStore",
+                    $"Debris spawn snapshot taken from the ghost snapshot {FormatSidecarContext(rec)} " +
+                    "(no _vessel.craft: committed while debris was ghost-only)");
+            return true;
         }
 
         /// <summary>
@@ -1873,6 +1916,27 @@ namespace Parsek
         internal static string GetReadableMirrorPath(string authoritativePath)
         {
             return string.IsNullOrEmpty(authoritativePath) ? null : authoritativePath + ".txt";
+        }
+
+        /// <summary>
+        /// Pure: whether <paramref name="fileName"/> is the name <see cref="GetReadableMirrorPath"/>
+        /// gives a hashed head (<c>&lt;id&gt;.prec</c>, <c>&lt;id&gt;_vessel.craft</c>,
+        /// <c>&lt;id&gt;_ghost.craft</c>) for a non-empty id. Ordinal like the writer, so another
+        /// spelling is not a mirror. A mirror is derived from its head and never read back.
+        /// </summary>
+        internal static bool IsReadableMirrorFileName(string fileName)
+        {
+            return IsReadableMirrorOf(fileName, SidecarKind.Prec)
+                || IsReadableMirrorOf(fileName, SidecarKind.Vessel)
+                || IsReadableMirrorOf(fileName, SidecarKind.Ghost);
+        }
+
+        private static bool IsReadableMirrorOf(string fileName, SidecarKind kind)
+        {
+            string mirrorSuffix = GetReadableMirrorPath(SidecarVersions.Suffix(kind));
+            return !string.IsNullOrEmpty(fileName)
+                && fileName.Length > mirrorSuffix.Length
+                && fileName.EndsWith(mirrorSuffix, StringComparison.Ordinal);
         }
 
         internal static bool? WriteReadableSidecarMirrorsOverrideForTesting;

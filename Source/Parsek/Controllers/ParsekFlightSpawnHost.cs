@@ -48,6 +48,7 @@ namespace Parsek
         // vessel switch the cached activePos belongs to a different craft and must be
         // discarded (otherwise the next scan would see a teleport-sized delta).
         private uint lastProximityActiveVesselPid;
+        private bool proximitySkippedForWatch;
 
         // ────────────────────────────────────────────────────────────
         //  Phase 6d: Ghost labels, spawn warnings, chain status
@@ -816,12 +817,48 @@ namespace Parsek
         /// in the future and would spawn a real vessel. Runs every 1.5s from Update().
         /// Fires a one-time screen notification when a new candidate enters range.
         /// </summary>
+        /// <summary>
+        /// Pure: does the proximity scan stand down? While any watch runs (a near watch, a far
+        /// watch with its camera drone, and so a rewatch) the active vessel is the camera's,
+        /// not the player's: the drone parks on the watched ghost, so its own end spawn read as
+        /// "a vessel is close" (owner request 2026-12-01 20:10Z, todo WATCH-PROXIMITY-TOAST).
+        /// </summary>
+        internal static bool ShouldSkipProximityForWatch(bool watchingGhost, bool cameraDroneExists)
+        {
+            return watchingGhost || cameraDroneExists;
+        }
+
+        /// <summary>The watch stand-down of <see cref="UpdateProximityCheck"/>, logged once per watch and at its end.</summary>
+        private bool SkipProximityForWatch()
+        {
+            bool watching = host.IsWatchingGhost;
+            bool drone = CameraDroneIdentity.Exists;
+            bool skip = ShouldSkipProximityForWatch(watching, drone);
+            if (skip && !proximitySkippedForWatch)
+            {
+                proximitySkippedForWatch = true;
+                host.proximityVelocitySamples.Clear();
+                ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Proximity check skipped while a watch runs (watching={0} drone={1}): no proximity notice and no Real Spawn Control candidates until it ends",
+                    watching, drone));
+            }
+            else if (!skip && proximitySkippedForWatch)
+            {
+                proximitySkippedForWatch = false;
+                ParsekLog.Info("Flight", "Proximity check resumed: the watch ended");
+            }
+            return skip;
+        }
+
         internal void UpdateProximityCheck()
         {
             if (Time.time < nextProximityCheckTime) return;
             nextProximityCheckTime = Time.time + ProximityCheckIntervalSec;
 
             host.nearbySpawnCandidates.Clear();
+
+            // No proximity scan, notice or Real Spawn Control candidate while a watch runs.
+            if (SkipProximityForWatch()) return;
 
             if (FlightGlobals.ActiveVessel == null) return;
 
