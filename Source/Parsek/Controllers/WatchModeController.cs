@@ -146,6 +146,8 @@ namespace Parsek
         private GhostPlaybackState horizonEaseOwner;
         private WatchCameraMode horizonEaseMode;
         private HorizonForwardSource horizonEaseLastSource;
+        private long horizonEaseLoopCycle;
+        private int horizonEasePlaybackIndex;
         private bool lastMapViewEnabled;
         private bool pendingMapFocusRestore;
         internal bool ensureGhostOrbitRenderersAttempted;
@@ -2965,23 +2967,34 @@ namespace Parsek
         private Vector3 StepHorizonEase(GhostPlaybackState state, Vector3 forward, Vector3 up,
             HorizonForwardSource source)
         {
-            bool immediate = !ReferenceEquals(horizonEaseOwner, state) || horizonEaseMode != currentCameraMode;
+            bool ownerChanged = !ReferenceEquals(horizonEaseOwner, state);
+            bool immediate = WatchHorizonEase.ShouldSnap(
+                ownerChanged,
+                horizonEaseMode != currentCameraMode,
+                CurrentWarpRateNow(),
+                !ownerChanged && state.loopCycleIndex != horizonEaseLoopCycle,
+                !ownerChanged && state.playbackIndex < horizonEasePlaybackIndex);
             horizonEaseOwner = state;
             horizonEaseMode = currentCameraMode;
+            horizonEaseLoopCycle = state.loopCycleIndex;
+            horizonEasePlaybackIndex = state.playbackIndex;
             HorizonForwardSource fromSource = horizonEaseLastSource;
             horizonEaseLastSource = source;
             Vector3 shown = WatchHorizonEase.Step(ref horizonEase, forward, up, ReadUnscaledDeltaTimeCore(),
                 immediate, out WatchHorizonEaseEvent ev);
+            // Rate-limited: a watch can turn often (a winding descent), and one line per ease would
+            // not stay bounded.
             if (ev == WatchHorizonEaseEvent.Started)
             {
-                ParsekLog.Info("CameraFollow", WatchHorizonEase.FormatStartLine(watchedRecordingIndex,
+                ParsekLog.InfoRateLimited("CameraFollow", "watch-horizon-ease-start", WatchHorizonEase.FormatStartLine(watchedRecordingIndex,
                     watchedRecordingId, fromSource.ToString(), source.ToString(), horizonEase.AngleDeg,
-                    ReadCameraViewHeadingToken()));
+                    ReadCameraViewHeadingToken()), 5.0);
             }
             else if (ev == WatchHorizonEaseEvent.Finished)
             {
-                ParsekLog.Info("CameraFollow", WatchHorizonEase.FormatEndLine(watchedRecordingIndex,
-                    watchedRecordingId, horizonEase.ElapsedSeconds, ReadCameraViewHeadingToken()));
+                ParsekLog.InfoRateLimited("CameraFollow", "watch-horizon-ease-done", WatchHorizonEase.FormatEndLine(
+                    watchedRecordingIndex, watchedRecordingId, horizonEase.ElapsedSeconds,
+                    ReadCameraViewHeadingToken()), 5.0);
             }
             return shown;
         }
