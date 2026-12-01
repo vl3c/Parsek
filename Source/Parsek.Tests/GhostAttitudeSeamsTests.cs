@@ -291,12 +291,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void UnknownUt_IsNotBackwards()
+        {
+            // A re-apply entry that carries no playback UT (0) still eases.
+            var seams = new GhostAttitudeSeams();
+            int frame = PlayRecorded(seams, 7, 5);
+            seams.BeginFrame(0, frame * 0.1f);
+            seams.Resolve(Frame(7, true, AlignedRot, 0.0, frame * 0.1f, frame, Pos(0.4)));
+            Assert.DoesNotContain(logLines, l => l.Contains("reason=ut-backwards"));
+            Assert.Contains(logLines, l => l.Contains("Attitude seam: rec=recA from=Recorded to=Aligned"));
+        }
+
+        [Fact]
         public void UtBackwards_NoEase()
         {
             var seams = new GhostAttitudeSeams();
             int frame = PlayRecorded(seams, 7, 5);
             seams.BeginFrame(0, frame * 0.1f);
-            Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, 0.0, frame * 0.1f, frame, Pos(0.0)));
+            Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, 0.05, frame * 0.1f, frame, Pos(0.05)));
             Assert.Equal(AlignedRot, applied);
             Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam: rec="));
             Assert.Contains(logLines, l => l.Contains("Attitude seam skipped: rec=recA reason=ut-backwards"));
@@ -381,9 +393,21 @@ namespace Parsek.Tests
         public void WatchHandoff_TooFar_Refused()
         {
             var seams = new GhostAttitudeSeams();
-            HandoffScenario(seams, 0.5f, new Vector3d(5000.0, 0.0, 0.0), out Quaternion appliedB);
+            HandoffScenario(seams, 0.5f, new Vector3d(50000.0, 0.0, 0.0), out Quaternion appliedB);
             Assert.Equal(AlignedRot, appliedB);
             Assert.Contains(logLines, l => l.Contains("Attitude seam: watch handoff refused from=recA to=recB reason=distance"));
+        }
+
+        [Fact]
+        public void WatchHandoff_VesselMovedOnWhileBWasHidden_StillSeeds()
+        {
+            // B's first frame half a game second after A's last, at orbital speed (2239 m/s,
+            // FW-22's Kerbal X): about 1.1 km along track, past the flat 1 km base.
+            var seams = new GhostAttitudeSeams();
+            HandoffScenario(seams, 0.5f, new Vector3d(2239.0 * 0.5, 0.0, 0.0), out Quaternion appliedB);
+            Assert.True(TrajectoryMath.ComputeQuaternionAngleDegrees(appliedB, RecordedRot) < 1f,
+                "B's first frame shows A's last attitude");
+            Assert.DoesNotContain(logLines, l => l.Contains("reason=distance"));
         }
 
         [Fact]

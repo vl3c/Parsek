@@ -54,6 +54,7 @@ namespace Parsek
         /// <summary>A ghost not written for longer than this starts over as a first frame.</summary>
         internal const float StaleSeconds = 1.0f;
         internal const float HandoffMaxRealSeconds = 2.0f;
+        /// <summary>Hand-off distance allowance: this base plus the teleport speed bound times |dUT|.</summary>
         internal const double HandoffMaxDistanceMeters = 1000.0;
         /// <summary>A position jump past base + speed * |dUT| is a teleport, not motion.</summary>
         internal const double TeleportBaseMeters = 1000.0;
@@ -271,7 +272,11 @@ namespace Parsek
                 refusal = "body";
                 return false;
             }
-            if ((f.BodyRelativePosition - a.lastBodyRelativePosition).magnitude > HandoffMaxDistanceMeters)
+            // B's first drawn frame comes a few frames after A's last (B starts hidden for its
+            // activation settle), so the vessel has moved on along its path meanwhile.
+            double handoffAllowed = HandoffMaxDistanceMeters
+                + System.Math.Abs(f.PlaybackUT - a.lastUT) * TeleportMaxSpeedMetersPerSecond;
+            if ((f.BodyRelativePosition - a.lastBodyRelativePosition).magnitude > handoffAllowed)
             {
                 refusal = "distance";
                 return false;
@@ -282,7 +287,8 @@ namespace Parsek
 
         private static string DetectDiscontinuity(Track t, GhostAttitudeFrame f)
         {
-            if (f.PlaybackUT < t.lastUT - UtBackwardsEpsilon)
+            // Some entry modes carry no playback UT (0): unknown, not backwards.
+            if (f.PlaybackUT > 0.0 && t.lastUT > 0.0 && f.PlaybackUT < t.lastUT - UtBackwardsEpsilon)
                 return "ut-backwards";
             if (!string.IsNullOrEmpty(f.BodyName) && f.BodyName == t.bodyName)
             {
