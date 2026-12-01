@@ -430,6 +430,8 @@ namespace Parsek.Tests
             Assert.Equal(0.5, PartParityMotionMetrics.ProgressOnScout(scoutTracks, scout, pose, scoutS, 0.75), 6);
             // With no aliased transform the list is null and SideProgress is unchanged.
             Assert.Null(PartParityMotionMetrics.AliasedTransforms(realS, new[] { realTracks[0] }, scoutS, new[] { scoutTracks[0] }));
+            // A spin alone is kept: leaving it out would leave nothing to time.
+            Assert.Null(PartParityMotionMetrics.AliasedTransforms(realS, new[] { realTracks[1] }, scoutS, new[] { scoutTracks[1] }));
         }
 
         [Fact]

@@ -6233,7 +6233,8 @@ Per side the case reads a PROGRESS curve p(t) in [0, 1] over the time t since th
   end-pose difference (P6's finding) does not bend the curve. A spin the real frames cannot
   follow is left out of BOTH sides (2026-12-01, `PartParityMotionRules.AliasedOnRealFrames`):
   a transform whose scout turns more than 180 deg within the largest real frame interval and
-  whose real rotation travel is under 0.8 of the scout's. The real frames read the shortest arc
+  whose real rotation travel is under 0.8 of the scout's (kept when nothing else on the part moves,
+  so the case still has something to time). The real frames read the shortest arc
   between two poses, so such a spin is undersampled (the ReStock MiniDrill's bit: 534 deg read
   against the scout's 1778, real frames 0.76 s apart) and its weight is a third of the scout's,
   which weighed the two sides differently and read a 1.45 s lag no pose showed. The arrays of an
