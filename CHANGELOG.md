@@ -23,6 +23,8 @@ Not released yet.
   translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
 - **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
 - **The Missions window opens twice as tall,** kept on screen; a window you resized keeps its size.
+- **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
+  (TIMELINE-OPEN-SCROLLS-TO-NOW)
 
 ### Fixed
 
