@@ -1076,12 +1076,6 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// The real-time wait for a case's done signal before <c>state-timeout</c> (D.3, D.4):
-        /// an animated family waits <c>min(20 s, 2 x clip / |speed| + 2 s)</c> from the part's
-        /// own Animation (20 s when the clip is unknown); the quick families 5 s; a parachute
-        /// 10 s for semi and 15 s for full (measured from the semi done).
-        /// </summary>
-        /// <summary>
         /// Pure: whether a done wait has run out. The timeout is GAME seconds since the press:
         /// the part's motion runs on the game clock, and with several KSP copies on the PC a
         /// frame can take longer than Unity's maximum delta, so the game clock falls behind the
@@ -1108,6 +1102,12 @@ namespace Parsek.TestCommands
             return double.IsNaN(f) || double.IsInfinity(f) || f <= 0.0 ? fallback : f;
         }
 
+        /// <summary>
+        /// The wait (game seconds, <see cref="WaitTimedOut"/>) for a case's done signal before <c>state-timeout</c> (D.3, D.4):
+        /// an animated family waits <c>min(20 s, 2 x clip / |speed| + 2 s)</c> from the part's
+        /// own Animation (20 s when the clip is unknown); the quick families 5 s; a parachute
+        /// 10 s for semi and 15 s for full (measured from the semi done).
+        /// </summary>
         internal static double StateTimeoutSeconds(PartParityStateOption option, double clipSeconds, double speed)
         {
             if (option == null) return LongStateTimeoutSeconds;
