@@ -73,6 +73,10 @@ namespace Parsek
             // consume, no boarding branch and above all no post-switch auto-record arm.
             bool newVesselIsDrone = newVessel != null && CameraDrone.Is(newVessel);
 
+            // A switch made in map view: stock's MakeActive can hide the new vessel's map icon
+            // until a map toggle (todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH).
+            MapViewSwitchRenderState.ApplyAfterVesselChange(newVessel, newVesselIsDrone, "onVesselChange");
+
             // #267: skip if restore coroutine is mid-yield — it owns activeTree/recorder
             if (restoringActiveTree)
             {

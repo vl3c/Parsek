@@ -711,19 +711,30 @@ namespace Parsek
             bool continuationHold = ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
                 rec, hasFutureSegmentEarly, loopEpochShiftSeconds != 0.0, effUT,
                 RecordingStore.CommittedRecordings, out double takeoverUT, out string carrierId);
-            bool needsPark = continuationHold && GhostMapPresence.NeedsTerminalOrbitPark(idx);
-            if (needsPark || (continuationHold && GhostMapPresence.IsParkedOnTerminalOrbit(idx)))
+            // A pending terminal real spawn past the recording's end (a warp-deferred or blocked
+            // end spawn holding the ghost on its end orbit) parks the same way.
+            bool endSpawnPark = !continuationHold && ParsekPlaybackPolicy.DecidePendingEndSpawnMapPark(
+                ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegmentEarly),
+                loopEpochShiftSeconds != 0.0, effUT, rec.EndUT);
+            bool parkHold = continuationHold || endSpawnPark;
+            bool needsPark = parkHold && GhostMapPresence.NeedsTerminalOrbitPark(idx);
+            if (needsPark || (parkHold && GhostMapPresence.IsParkedOnTerminalOrbit(idx)))
             {
                 // A segment-driven map vessel whose recording left its orbit segments (its last
                 // points may still follow) stays until the later recording takes the vessel over,
-                // parked on the end spawn's orbit so its line draws the whole way; a parked one
-                // is never moved back onto the terminal fallback (that would restore bounds).
+                // or until its own end spawn runs, parked on the end spawn's orbit so its line
+                // draws the whole way; a parked one is never moved back onto the terminal fallback
+                // (that would restore bounds).
                 flightStateVectorCachedIndices[idx] = cachedStateVectorIndex;
                 if (needsPark && ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(rec, effUT,
                         out OrbitSegment endOrbit, out _, out string endOrbitSource))
                     GhostMapPresence.ParkRetainedGhostOnTerminalOrbit(idx, rec, endOrbit, endOrbitSource,
-                        takeoverUT, carrierId, effUT);
-                LogFlightContinuationMapRetention(rec, idx, effUT, takeoverUT, carrierId);
+                        takeoverUT, carrierId, effUT,
+                        continuationHold ? ParkContextContinuationGap : ParkContextPendingEndSpawn);
+                if (continuationHold)
+                    LogFlightContinuationMapRetention(rec, idx, effUT, takeoverUT, carrierId);
+                else
+                    LogFlightTerminalMapRetention(rec, idx, currentUT);
                 return;
             }
             if (ParsekPlaybackPolicy.TryResolveTerminalFallbackMapOrbitUpdate(

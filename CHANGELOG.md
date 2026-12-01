@@ -32,6 +32,8 @@ Not released yet.
   empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
 - **A watched ghost no longer shows a stray pressure sensor beside it;** Parsek's hidden map
   marker for the ghost stays hidden up close. (GHOST-MARKER-PART-DRAWN)
+- **A ghost waiting at warp to turn real keeps its map orbit line and icon;** the vessel it
+  becomes shows its map icon at once, no map toggle. (SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH)
 - **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
   keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
 - **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"
