@@ -3031,7 +3031,10 @@ namespace Parsek.Display
                 // head draws. The element the icon sits on is excluded below (drawn by stock / the
                 // head-gated pass), keeping the additive pass from double-drawing it.
                 double winStart = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
-                double winStop = window.StopUT;
+                // ...and it stops at the next orbit (owner ruling 2026-12-01, option B): the ghost shows
+                // the element it is on plus the climb, burn or descent right after it, never a future
+                // orbit or transfer arc, which appears only once the ghost is on it.
+                double winStop = ResolveDrawStopUT(windowSegs, headUT, window.StopUT, surface);
 
                 // C4 (re-aim descent "two lines next to each other during the loiter"): when the loiter head
                 // sits in a gap, ComputeForwardWindow takes the OPEN-element branch and returns StopUT=Infinity
@@ -3268,18 +3271,18 @@ namespace Parsek.Display
                 // above, find the adjacent conics on both sides and arm a bridge wherever a REAL gap
                 // exists (angle in (min, max], previous end BEHIND the next start along the travel
                 // direction - the maintainer's overshoot rule).
-                int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT);
+                int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);
 
                 ParsekLog.VerboseRateLimited(DriverTag, "fwd-window." + rec.RecordingId,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
                         "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
-                        "bridges+={12} bridgeLegs={13}",
-                        rec.RecordingId, ghostPid, window.CurrentIndex, window.RunStartUT, winStop,
+                        "bridges+={12} bridgeLegs={13} drawStop={14:F1}",
+                        rec.RecordingId, ghostPid, window.CurrentIndex, window.RunStartUT, window.StopUT,
                         window.Reason, frameForwardLegs, frameForwardArcs, winStart,
                         chainRunMemberScratch.Count,
                         windowSegs != null ? windowSegs.Count : 0, headUT,
-                        bridgesArmed, bridgeLegScratch.Count),
+                        bridgesArmed, bridgeLegScratch.Count, winStop),
                     2.0);
             }
 
@@ -3300,7 +3303,8 @@ namespace Parsek.Display
             /// number of bridges armed.
             /// </summary>
             private int DecideSeamBridges(
-                GameScenes scene, BodySurfaceProvider surface, int drawFrame, double headUT)
+                GameScenes scene, BodySurfaceProvider surface, int drawFrame, double headUT,
+                double drawStopUT)
             {
                 int armed = 0;
                 // Flat UT-span projection of the bridge candidates, index-aligned with bridgeLegScratch,
@@ -3355,9 +3359,9 @@ namespace Parsek.Display
                                 // anchored leg ends exactly ON the ellipse seam.
                                 if (ForwardRenderWindow.IsFullLoopClosedOrbit(s, ResolveBodyMu(s.bodyName)))
                                     continue;
-                                // A conic the ghost has already passed is not drawn (the run draws
-                                // from the icon forward), so a bridge into it would hang loose.
-                                if (IsBridgeConicPassed(s.endUT, headUT))
+                                // A conic the ghost has already passed, or a future orbit past the
+                                // draw stop, is not drawn, so a bridge into it would hang loose.
+                                if (IsBridgeConicOutsideDrawWindow(s.startUT, s.endUT, headUT, drawStopUT))
                                     continue;
                                 if (!IsBridgeAdjacentConic(
                                         s.bodyName, s.startUT, s.endUT, cand.bodyName, seamUT,

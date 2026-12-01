@@ -8787,9 +8787,10 @@ namespace Parsek.Tests
 
         // The preset's shape is what the lane reads: after a load, four conics and one ascent leg
         // survive, no conic is a full revolution (so the run reaches back to -inf), and with the
-        // head on the transfer arc the draw window selects only the arc AHEAD of it.
+        // head on the transfer arc the draw window selects no arc: the parking arcs are behind it
+        // and the arc after it is a future orbit, drawn once the ghost is on it.
         [Fact]
-        public void PassedSegmentsMap_HeadOnTransfer_DrawsOnlyTheArcAhead()
+        public void PassedSegmentsMap_HeadOnTransfer_DrawsNoOtherArc()
         {
             var logLines = new List<string>();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -8823,11 +8824,14 @@ namespace Parsek.Tests
                 Assert.Equal(double.PositiveInfinity, window.StopUT);
 
                 double drawFrom = Parsek.ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+                double drawStop = Parsek.Display.GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                    segs, headUT, window.StopUT, surface: null);
+                Assert.Equal(segs[3].startUT, drawStop, 6);
                 List<int> arcs = Parsek.Display.GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
-                    segs, drawFrom, window.StopUT, headUT, surface: null);
-                Assert.Equal(new List<int> { 3 }, arcs);
+                    segs, drawFrom, drawStop, headUT, surface: null);
+                Assert.Empty(arcs);
                 Assert.False(Parsek.Display.GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
-                    legs[0].startUT, legs[0].endUT, drawFrom, window.StopUT, headUT));
+                    legs[0].startUT, legs[0].endUT, drawFrom, drawStop, headUT));
             }
             finally
             {

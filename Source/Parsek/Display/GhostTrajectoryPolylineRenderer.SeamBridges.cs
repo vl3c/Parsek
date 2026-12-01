@@ -424,11 +424,17 @@ namespace Parsek.Display
             => Vector3d.Dot(nextStartRel - prevEndRel, travelDir) > 0.0;
 
         /// <summary>
-        /// PURE: has the ghost already passed this conic (its end is at or behind the head)? The run
-        /// draws from the icon forward (owner ruling 2026-12-01), so a passed conic is not drawn and a
-        /// seam bridge into it would hang loose off the current leg. xUnit-testable.
+        /// PURE: is this conic outside the drawn part of the run, so no seam bridge may reach into it?
+        /// The run draws from the icon forward and stops at the next orbit (owner ruling 2026-12-01):
+        /// a conic the ghost has passed (its end at or behind the head) and a future orbit starting at
+        /// or after the draw stop are not drawn, and a bridge into either would hang loose. The conic
+        /// the ghost is on stays bridgeable. xUnit-testable.
         /// </summary>
-        internal static bool IsBridgeConicPassed(double segEndUT, double headUT)
-            => !double.IsNaN(headUT) && segEndUT <= headUT;
+        internal static bool IsBridgeConicOutsideDrawWindow(
+            double segStartUT, double segEndUT, double headUT, double drawStopUT)
+        {
+            if (!double.IsNaN(headUT) && segEndUT <= headUT) return true;
+            return !double.IsNaN(drawStopUT) && segStartUT >= drawStopUT;
+        }
     }
 }

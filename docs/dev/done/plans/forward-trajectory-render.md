@@ -22,9 +22,12 @@ we never clutter the map:
 > **RETIRED 2026-12-01 (owner ruling, todo MAP-PASSED-SEGMENTS-DRAWN):** the line shows the
 > element the ghost is on and the elements after it, never the ones it has already passed.
 > A ghost on a transfer kept drawing the partial parking orbits it had left, which read as
-> clutter. The run below still bounds the line (its stop and its full-loop / SOI rules are
-> unchanged), but it is drawn from the head forward (`ForwardRenderWindow.ResolveDrawFromUT`),
-> so rule 1's past half and the body-fixed past-leg exception no longer apply.
+> clutter. The same day the future half was cut too (todo MAP-FUTURE-ORBITS-DRAWN): the
+> line stops at the next orbit after the head, so a later orbit or transfer appears only once
+> the ghost is on it. The run below is still computed and logged, but it is drawn only from the
+> head (`ForwardRenderWindow.ResolveDrawFromUT`) to the next orbit
+> (`GhostTrajectoryPolylineRenderer.ResolveDrawStopUT`); design-map-ts-render-architecture.md
+> holds the current rule.
 
 1. **Past PERSISTS within the run (revised 2026-06-09 after playtest).** Draw the
    whole run the icon sits in — past + current + future elements — and keep it on

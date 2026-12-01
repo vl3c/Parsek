@@ -878,6 +878,15 @@ namespace Parsek.Tests
 
         // A clean Duna segment whose periapsis is ~58 km, above BOTH the surface
         // and the atmosphere top: orbit-owned, never excluded.
+        // A clean Duna segment on a distinct orbit (a raised semi-major axis), so neighbouring
+        // segments read as different orbits rather than one continuing orbit.
+        private static OrbitSegment RaisedDunaSegment(double startUT, double endUT, double smaRaise)
+        {
+            OrbitSegment seg = CleanDunaSegment(startUT, endUT);
+            seg.semiMajorAxis += smaRaise;
+            return seg;
+        }
+
         private static OrbitSegment CleanDunaSegment(double startUT, double endUT)
         {
             return new OrbitSegment
@@ -2774,33 +2783,99 @@ namespace Parsek.Tests
                 prevEnd, prevEnd, travelDir));
         }
 
-        // A conic the ghost has already passed is not drawn (owner ruling 2026-12-01), so no seam
-        // bridge may reach into it; the current and future conics stay bridgeable.
+        // Only conics the run draws are bridgeable (owner ruling 2026-12-01): a passed conic and a
+        // future orbit at or past the draw stop are not drawn, the conic the ghost is on is.
         [Fact]
-        public void IsBridgeConicPassed_OnlyConicsEndingAtOrBehindTheHead()
+        public void IsBridgeConicOutsideDrawWindow_PassedAndBeyondTheStop()
         {
-            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicPassed(segEndUT: 100.0, headUT: 200.0));
-            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicPassed(segEndUT: 200.0, headUT: 200.0));
-            // The current conic (ends ahead of the head) and a future one stay eligible.
-            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicPassed(segEndUT: 250.0, headUT: 200.0));
-            // No head: never treated as passed.
-            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicPassed(100.0, double.NaN));
+            // Passed: ends at or behind the head.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(0.0, 100.0, 200.0, 500.0));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(0.0, 200.0, 200.0, 500.0));
+            // The conic the ghost is on.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(150.0, 250.0, 200.0, 500.0));
+            // A future orbit starting at the draw stop is not drawn.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(500.0, 900.0, 200.0, 500.0));
+            // Unbounded stop / no head: only the other rule applies.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                500.0, 900.0, 200.0, double.PositiveInfinity));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                0.0, 100.0, double.NaN, double.NaN));
+        }
+
+        // The draw stop (owner ruling 2026-12-01, option B): the start of the next orbit arc after
+        // the head; a below-surface descent conic (drawn as a leg) does not stop the line.
+        [Fact]
+        public void ResolveDrawStopUT_NextOrbitAfterTheHead()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                CleanDunaSegment(100.0, 400.0),
+                RaisedDunaSegment(500.0, 900.0, 20000.0),
+                DegenerateDunaSegment(950.0, 1000.0),
+            };
+            // Head on the first orbit: stop where the next orbit starts.
+            Assert.Equal(500.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 200.0, double.PositiveInfinity, DunaSurface()));
+            // Head in the gap before the second orbit: that orbit stops the line.
+            Assert.Equal(500.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 450.0, double.PositiveInfinity, DunaSurface()));
+            // Head on the last orbit: only a below-surface conic follows, so the run stop stands.
+            Assert.Equal(double.PositiveInfinity, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 600.0, double.PositiveInfinity, DunaSurface()));
+            // An earlier run stop wins.
+            Assert.Equal(300.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 200.0, 300.0, DunaSurface()));
+            // No head or no list: the run stop.
+            Assert.Equal(700.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, double.NaN, 700.0, DunaSurface()));
+            Assert.Equal(700.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                null, 200.0, 700.0, DunaSurface()));
+        }
+
+        // Review finding B1: a PREDICTED suborbital coast (orbit-owned for drawing, periapsis below
+        // the surface) is the way to the ground, not a new orbit: from the ascent the line runs on
+        // through it and the descent, like the recorded shape.
+        [Fact]
+        public void ResolveDrawStopUT_PredictedSuborbitalCoast_DoesNotStopTheLine()
+        {
+            var coast = DegenerateDunaSegment(500.0, 900.0);
+            coast.isPredicted = true;
+            var segs = new List<OrbitSegment> { coast };
+            Assert.Equal(double.PositiveInfinity, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 300.0, double.PositiveInfinity, DunaSurface()));
+        }
+
+        // Review finding B2: a predicted continuation of the orbit the ghost is on (same elements,
+        // kept apart from the recorded fragment) is the same line, not a later orbit; a different
+        // orbit after it still stops the line.
+        [Fact]
+        public void ResolveDrawStopUT_PredictedContinuationOfTheCurrentOrbit_DoesNotStopTheLine()
+        {
+            var recorded = CleanDunaSegment(100.0, 500.0);
+            var predicted = CleanDunaSegment(500.0, 800.0);
+            predicted.isPredicted = true;
+            var other = CleanDunaSegment(900.0, 1200.0);
+            other.semiMajorAxis += 50000.0;
+            var segs = new List<OrbitSegment> { recorded, predicted, other };
+            Assert.Equal(900.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 300.0, double.PositiveInfinity, DunaSurface()));
         }
 
         // Playtest 2026-12-01 (Minmus III - SPL): a ghost that left its parking orbit for an escape
         // still drew the parking arcs it had passed, because the run reached back to -inf (no full
-        // revolution bounded it). The draw window now starts at the head: the passed parking arcs
-        // and the ascent leg drop out, the arc the ghost is on stays with stock, and the future
-        // arc after it still draws.
+        // revolution bounded it). The draw window now starts at the head and stops at the next
+        // orbit: the passed parking arcs and the ascent leg drop out, the arc the ghost is on stays
+        // with stock, the future arc does not draw until the ghost is on it, and a leg between the
+        // current arc and the next orbit (a burn) still draws.
         [Fact]
         public void RunDrawWindow_GhostOnEscape_DropsPassedParkingArcsKeepsFuture()
         {
             var segs = new List<OrbitSegment>
             {
                 CleanDunaSegment(1000.0, 1700.0), // parking arc 1 (partial, not a full loop)
-                CleanDunaSegment(1720.0, 1740.0), // parking arc 2
-                CleanDunaSegment(1800.0, 3000.0), // the escape coast the icon is on
-                CleanDunaSegment(3000.0, 4000.0), // the next arc ahead
+                RaisedDunaSegment(1720.0, 1740.0, 10000.0), // parking arc 2
+                RaisedDunaSegment(1800.0, 3000.0, 30000.0), // the escape coast the icon is on
+                RaisedDunaSegment(3000.0, 4000.0, 40000.0), // the next arc ahead
             };
             double headUT = 2000.0;
             Func<string, double> mu = body => double.NaN; // no full loop can be proven
@@ -2810,21 +2885,31 @@ namespace Parsek.Tests
 
             double drawFrom = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
             Assert.Equal(headUT, drawFrom);
+            double drawStop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, headUT, window.StopUT, DunaSurface());
+            Assert.Equal(3000.0, drawStop);
 
             List<int> arcs = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
-                segs, drawFrom, window.StopUT, headUT, DunaSurface());
-            Assert.Equal(new List<int> { 3 }, arcs);
+                segs, drawFrom, drawStop, headUT, DunaSurface());
+            Assert.Empty(arcs);
 
             // Before the fix the same selection from the run start painted both parking arcs.
             List<int> oldArcs = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
                 segs, window.RunStartUT, window.StopUT, headUT, DunaSurface());
             Assert.Equal(new List<int> { 0, 1, 3 }, oldArcs);
 
-            // The ascent leg before the parking orbit is passed too; a leg ahead still draws.
+            // The ascent leg before the parking orbit is passed too, and a leg past the next orbit
+            // waits; with the ghost on parking arc 1 the burn leg before arc 2 draws.
             Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
-                500.0, 1000.0, drawFrom, window.StopUT, headUT));
+                500.0, 1000.0, drawFrom, drawStop, headUT));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                4000.0, 4200.0, drawFrom, drawStop, headUT));
+            double parkingHead = 1500.0;
+            double parkingStop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, parkingHead, double.PositiveInfinity, DunaSurface());
+            Assert.Equal(1720.0, parkingStop);
             Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
-                4000.0, 4200.0, drawFrom, window.StopUT, headUT));
+                1700.0, 1720.0, parkingHead, parkingStop, parkingHead));
         }
 
         // The on-demand bridge sample span (playtest-8 star fix): duration/3 for short conics, but
