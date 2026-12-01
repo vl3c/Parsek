@@ -3537,12 +3537,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when the recording loops on its own Loop toggle (the Recordings table), outside
-        /// any mission loop unit: the engine draws its cycles, so a watch on one of them stays.
+        /// True when the engine draws the recording's own loop (its Loop toggle, outside any
+        /// mission loop unit): the engine keeps drawing its cycles, so a watch on one of them
+        /// stays. Reads the engine's own loop decision, not the Loop toggle's offer rule
+        /// (<see cref="Recording.IsLoopableRecording"/>): a row the load's optimizer split off a
+        /// looped recording (an orbital coast with no launch site) keeps the loop and is drawn
+        /// looping although the table would not offer the toggle on it.
         /// </summary>
         internal static bool RecordingLoopsOnItsOwn(Recording rec)
         {
-            return rec != null && rec.LoopPlayback && Recording.IsLoopableRecording(rec);
+            return rec != null && GhostPlaybackEngine.ShouldLoopPlayback(rec);
         }
 
         /// <summary>
