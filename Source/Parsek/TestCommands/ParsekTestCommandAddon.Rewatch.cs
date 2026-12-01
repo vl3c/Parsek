@@ -6,7 +6,7 @@ namespace Parsek.TestCommands
     /// <summary>
     /// The thin applier for the <c>Rewatch</c> verb; the contract is on
     /// <see cref="TestCommandRewatch"/>. Start presses the mission's Rewatch (the Missions
-    /// window button's click body) and answers once the far watch adopted the drone; stop
+    /// window's press, past the player's confirm dialog, which a lane never sees) and answers once the far watch adopted the drone; stop
     /// leaves (reason Seam) and answers once the cold return's Space Center is up.
     /// </summary>
     public partial class ParsekTestCommandAddon
@@ -89,7 +89,8 @@ namespace Parsek.TestCommands
                 return;
             }
             ParsekLog.Info(Tag, "rewatch start tree=" + treeId + " mission='" + (mission?.Name ?? "(none)") + "'");
-            // The Missions window button's click body (it queues the start for the next Update).
+            // The Missions window's press (it queues the start for the next Update), never the
+            // row's confirm dialog: the seam bypasses it (MissionRewatchConfirmDialogTests).
             if (mission != null)
                 MissionsWindowUI.PressMissionRewatch(mission);
             else

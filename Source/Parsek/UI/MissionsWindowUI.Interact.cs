@@ -176,8 +176,8 @@ namespace Parsek
         /// <summary>
         /// The mission's Watch button at the Space Center: labelled Rewatch, enabled by the
         /// rewatch entry gate (design-mission-rewatch.md 5.1), the first failing reason as its
-        /// hover; a click asks the session to start (the start itself runs from the next Update,
-        /// not inside this draw).
+        /// hover; a click opens the Rewatch confirmation (owner ruling 2026-12-01 16:48Z), whose
+        /// Rewatch button asks the session to start (the start itself runs from the next Update).
         /// </summary>
         private void DrawMissionRewatchButton(Mission mission, float width, GUIStyle style)
         {
@@ -186,11 +186,94 @@ namespace Parsek
             bool clicked = GUILayout.Button("Rewatch", style, GUILayout.Width(width));
             DisabledHoverEcho.CarryLastControl(verdict.Allowed, verdict.Hover ?? string.Empty);
             if (clicked && verdict.Allowed)
-                PressMissionRewatch(mission);
+                ShowMissionRewatchConfirmation(mission);
             GUI.enabled = true;
         }
 
-        /// <summary>The Space Center Rewatch button's click body (the row's and the seam's press).</summary>
+        // The Rewatch confirmation (owner ruling 2026-12-01 16:48Z: a rewatch takes time to
+        // load and set up, so the player confirms it, which also keeps a misclick from starting
+        // one). Only the row's button opens it; the seam's `Rewatch op=start` calls
+        // PressMissionRewatch directly and never sees it.
+        internal const string RewatchConfirmDialogName = "ParsekMissionRewatchConfirm";
+        internal const string RewatchConfirmTitle = "Confirm: Rewatch Mission";
+        internal const string RewatchConfirmButton = "Rewatch";
+        internal const string RewatchConfirmCancelButton = "Cancel";
+        private const string RewatchLogTag = "Rewatch";
+
+        /// <summary>
+        /// The Rewatch confirmation's body, the owner's wording (2026-12-01 16:52Z) with the
+        /// mission's name filled in. Pure for unit testing.
+        /// </summary>
+        internal static string BuildMissionRewatchConfirmMessage(string missionName)
+        {
+            string name = string.IsNullOrEmpty(missionName) ? "this mission" : "\"" + missionName + "\"";
+            return "Rewatch " + name + " from its launch?"
+                + "\n\nThe game saves now, loads the launch and plays the mission back as a ghost."
+                + " Leaving brings you back to current time with your save as it is now.";
+        }
+
+        /// <summary>
+        /// The confirm press's gate re-check: the entry gate is read again when Rewatch is
+        /// pressed, because the state can change while the dialog stands. True starts the
+        /// rewatch; false gives the refusal for the log line (the same token and hover the
+        /// greyed button shows). Pure for unit testing.
+        /// </summary>
+        internal static bool ShouldStartRewatchOnConfirm(RewatchEntryVerdict verdict, out string refusal)
+        {
+            if (verdict.Allowed)
+            {
+                refusal = null;
+                return true;
+            }
+            refusal = "reason=" + verdict.Token + " hover='" + (verdict.Hover ?? string.Empty) + "'";
+            return false;
+        }
+
+        private static void ShowMissionRewatchConfirmation(Mission mission)
+        {
+            string missionName = mission?.Name;
+            string treeId = mission?.TreeId;
+            ParsekLog.Info(RewatchLogTag,
+                $"Confirm dialog shown mission='{missionName}' tree={treeId}");
+            var capturedMission = mission;
+            PopupDialog.SpawnPopupDialog(
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new MultiOptionDialog(
+                    RewatchConfirmDialogName,
+                    BuildMissionRewatchConfirmMessage(missionName),
+                    RewatchConfirmTitle,
+                    HighLogic.UISkin,
+                    new DialogGUIButton(RewatchConfirmButton, () =>
+                        ConfirmMissionRewatch(capturedMission)),
+                    new DialogGUIButton(RewatchConfirmCancelButton, () =>
+                        ParsekLog.Info(RewatchLogTag,
+                            $"Confirm dialog cancelled mission='{missionName}' tree={treeId}"))
+                ),
+                false, HighLogic.UISkin);
+        }
+
+        // The confirm button's body, run inside the dialog's callback: the gate is read again,
+        // then the press queues the start (RewatchSession.RequestStart's field is read by the
+        // scenario's Update, not reset by any window draw, so a callback may set it).
+        internal static void ConfirmMissionRewatch(Mission mission)
+        {
+            RewatchEntryVerdict verdict = RewatchHooks.CallEvaluateEntry(mission?.TreeId);
+            if (!ShouldStartRewatchOnConfirm(verdict, out string refusal))
+            {
+                ParsekLog.Info(RewatchLogTag,
+                    $"Confirm dialog confirmed but the entry gate now refuses mission='{mission?.Name}' "
+                    + $"tree={mission?.TreeId} {refusal}");
+                return;
+            }
+            ParsekLog.Info(RewatchLogTag,
+                $"Confirm dialog confirmed mission='{mission?.Name}' tree={mission?.TreeId}");
+            PressMissionRewatch(mission);
+        }
+
+        /// <summary>
+        /// The Rewatch press (the confirm dialog's Rewatch button and the seam's
+        /// <c>Rewatch op=start</c>, which bypasses the dialog): queue the start.
+        /// </summary>
         internal static void PressMissionRewatch(Mission mission)
         {
             ParsekLog.Info("Mission", $"Rewatch pressed for mission '{mission?.Name}' tree={mission?.TreeId}");
