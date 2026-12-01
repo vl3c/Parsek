@@ -380,20 +380,22 @@ namespace Parsek
             }
             // Base condition: must have a vessel snapshot to materialize a real
             // vessel. The in-memory copy is a transient cache that several sites
-            // null out in-session (vessel-gone debris, the crew-unreserve pass);
-            // the durable copy lives in the _vessel.craft sidecar. Re-hydrate it
-            // from disk for genuinely-spawnable, non-debris recordings only. The
-            // checks below reject debris / non-spawnable terminals / branch > 0 /
-            // non-leaf recordings regardless, so they skip the disk probe and keep
-            // the cheap early-out (no per-frame I/O). Without this, a spawnable
-            // leaf whose snapshot was dropped (e.g. an orbital payload re-flown
-            // after a Rewind-to-Launch) would silently fail to re-materialize.
+            // null out in-session (vessel-gone debris, the crew-unreserve pass, the
+            // ghost-only commit of a debris recording a build before todo
+            // REPLAY-ORBITING-DEBRIS-NOT-RESTORED made); the durable copy lives in
+            // the _vessel.craft sidecar. Re-hydrate it from disk for genuinely
+            // spawnable recordings only, debris included (a debris recording that
+            // ends Orbiting / Landed / Splashed spawns like any other). The checks
+            // below reject non-spawnable terminals / branch > 0 / non-leaf
+            // recordings regardless, so they skip the disk probe and keep the cheap
+            // early-out (no per-frame I/O). Without this, a spawnable leaf whose
+            // snapshot was dropped (e.g. an orbital payload re-flown after a
+            // Rewind-to-Launch) would silently fail to re-materialize.
             if (rec.VesselSnapshot == null)
             {
                 // An escape candidate is hydrated too: its closed-conic escape evidence
                 // lives in the snapshot, so the full escape test runs after the read.
-                bool worthHydrating = !rec.IsDebris
-                    && rec.TerminalStateValue.HasValue
+                bool worthHydrating = rec.TerminalStateValue.HasValue
                     && (IsSpawnableTerminal(rec.TerminalStateValue.Value)
                         || Recording.IsEscapeTrajectoryTerminalCandidate(rec));
                 if (!worthHydrating
@@ -453,7 +455,6 @@ namespace Parsek
             // with a spawnable terminal state (Landed/Splashed/Orbiting). (#224)
             bool hasSpawnableTerminal = HasSpawnableTerminal(rec);
             bool effectiveLeaf = rec.ChildBranchPointId != null
-                && !rec.IsDebris
                 && hasSpawnableTerminal
                 && IsEffectiveLeafForVessel(rec, treeContext);
 
@@ -476,15 +477,45 @@ namespace Parsek
                 return true;
             }
 
-            // Debris recordings are visual-only (short TTL, no meaningful vessel to persist)
-            if (rec.IsDebris)
-            {
-                reason = "debris recording (visual-only)";
+            // Debris left in orbit, landed or splashed comes back as a real vessel at the
+            // end of its recording, like any other vessel (owner ruling 2026-12-01, todo
+            // REPLAY-ORBITING-DEBRIS-NOT-RESTORED): the live game kept it, so a rewind and
+            // fast-forward must too; clearing it up is the player's job. The terminal gates
+            // below refuse a debris piece that was falling or destroyed. The one debris-only
+            // gate is the player's stock debris setting.
+            if (TryRejectDebrisSpawnForStockSetting(
+                    rec, StockDebrisSettings.MaxPersistentDebris(), out reason))
                 return true;
-            }
 
             return false;
         }
+
+        /// <summary>
+        /// The debris-only spawn gate: a debris recording (<see cref="Recording.IsDebris"/>) does
+        /// not spawn when the player's stock "Max Persistent Debris" is 0
+        /// (<paramref name="maxPersistentDebris"/>, <see cref="StockDebrisSettings"/>), because
+        /// that game keeps no debris vessel past a save. Any other value spawns it, and stock's
+        /// own save-time debris limit then applies to the spawned piece (it keeps the
+        /// <c>Debris</c> type). A debris piece that ends on KSC ground is retired by the KSC
+        /// end-of-flight retirement like every vessel, which matches stock's own KSC clean-up.
+        /// Pure; true with the reason when it refuses.
+        /// </summary>
+        internal static bool TryRejectDebrisSpawnForStockSetting(
+            Recording rec,
+            int maxPersistentDebris,
+            out string reason)
+        {
+            reason = "";
+            if (rec == null || !rec.IsDebris)
+                return false;
+            if (!StockDebrisSettings.KeepsNoDebris(maxPersistentDebris))
+                return false;
+            reason = DebrisNotKeptByStockSettingReason;
+            return true;
+        }
+
+        internal const string DebrisNotKeptByStockSettingReason =
+            "debris recording, stock Max Persistent Debris is 0 (the game keeps no debris)";
 
         /// <summary>
         /// <see cref="ShouldSpawnAtRecordingEnd(Recording, bool, RecordingTree, bool)"/> gates on how the
@@ -695,6 +726,11 @@ namespace Parsek
         /// <see cref="ShouldSpawnAtRecordingEnd"/>'s verdict
         /// (<paramref name="spawnEligible"/>) minus every scene-level hold. Pure so the
         /// composition, the live-flown hold included, is pinned by unit tests.
+        /// <paramref name="reFlySuppressedDebris"/>: the recording is debris inside the active
+        /// Re-Fly session's suppressed subtree. Such a piece can still be drawn (the pre-rewind
+        /// companion debris carve-out) and so reach its end, but the session is replacing that
+        /// part of the timeline, so it never spawns while the session runs; the Space Center
+        /// and the Tracking Station already skip every suppressed recording.
         /// </summary>
         internal static bool ComposeFlightFinalNeedsSpawn(
             bool spawnEligible,
@@ -702,14 +738,16 @@ namespace Parsek
             bool supersededByRelation,
             bool rewindRetired,
             bool spawnHistoricalNeverReplayed,
-            bool liveFlownRecording)
+            bool liveFlownRecording,
+            bool reFlySuppressedDebris = false)
         {
             return spawnEligible
                 && !chainSuppressed
                 && !supersededByRelation
                 && !rewindRetired
                 && !spawnHistoricalNeverReplayed
-                && !liveFlownRecording;
+                && !liveFlownRecording
+                && !reFlySuppressedDebris;
         }
 
         /// <summary>

@@ -133,10 +133,6 @@ known = [
   # A record node's date is its last PAID band's UT after a replay; stock re-stamps it on every
   # unpaid in-band improvement too (RecordsAltitude 750.63 -> 657.79 on the first c1-career flight).
   { facet = "milestones.ut", key = "Records", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
-  # Orbiting debris the player left behind (a stage on a 55 x 363 km Kerbin orbit in save 5)
-  # stays a real vessel in the live game, but a debris recording never spawns at its end,
-  # so the replay has no such vessel (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED, awaiting V).
-  { facet = "vessels", key = "Minmus I - SPO Debris/Debris", todo = "REPLAY-ORBITING-DEBRIS-NOT-RESTORED" },
 ]
 # Floors measured off save 5 (V's own file, 2026-12-01): it carries the Kerbin and Mun body nodes with
 # their children (Minmus too), 12 techs, 7 vessels. A lower count means the comparer read nothing.
