@@ -1061,7 +1061,7 @@ Built, flown: the watched ghost's end spawn (item 17, FW-16, re-pinned to the re
 
 Built, proven only by code reading or by an owner's watch:
 - Item 30: W to a newer copy of the mission and the follow of an older copy (no committed host has an overlapping loop).
-- Item 31: the move to the mission's newest copy after the hold (`far watch follows the mission's newest copy`, or the hand-back to the near watch on it).
+- Item 31: the move to the mission's newest copy after the hold (`far watch follows the mission's newest copy`, or the hand-back to the near watch on it). Known gap, no lane (2026-12-01): every committed far-watch host's mission loop is phase-locked (`MissionLoopUnitBuilder` step 7c quantizes the cadence to whole periods of the launch body and floors it at the span), so no other copy of the mission flies when the watched one ends; a lane needs a host whose mission does not phase-lock (a rendezvous or cross-parent mission, or a derived fixture), which no committed fixture offers.
 - The ship-lost screen: stock's flight-ended screen after the ship is lost during a far watch, and V2's camera at the ship's last place (7.6).
 - The W buttons pressed during a running far watch (the Recordings, Timeline and Missions buttons on another ghost: a follow switch, a hand-back, or a refusal outside Following).
 - The career fences against a position that would pay (10.1, 10.2): FW-7's host has nothing due at the Mun (todo FAR-WATCH-FENCE-PROOF-FIXTURE), and FW-3's snap-back variant (a near watch reaching 200 km with an unsafe ship, the screen message required).
