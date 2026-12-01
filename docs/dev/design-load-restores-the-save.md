@@ -528,8 +528,10 @@ once per process.
 | `_versions/<id>.<hash><suffix>` | no referrer and no memory recording names `(id, hash)`; moved to `_versions/_quarantine/<yyyy-MM-dd>/`, never deleted at that point (GC-15) |
 | `_versions/_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date |
 | `_versions/<id><suffix>.incoming.<guid>` | always filed first: hashed and renamed (4.4), then judged as above |
-| head `<id><suffix>` (all kinds) | no referrer and no memory names `id`; moved to `_quarantine/<yyyy-MM-dd>/` (the UTC day it was quarantined), never deleted at that point |
+| head `<id><suffix>` (every kind but the readable mirrors) | no referrer and no memory names `id`; moved to `_quarantine/<yyyy-MM-dd>/` (the UTC day it was quarantined), never deleted at that point |
+| readable mirror `<id>.prec.txt`, `<id>_vessel.craft.txt`, `<id>_ghost.craft.txt` at the head position | no referrer and no memory names `id`; deleted at once, never quarantined (owner ruling 2026-12-01) |
 | `_quarantine/<yyyy-MM-dd>/<file>` | still named by no referrer and no memory 14 whole UTC days after its folder's date (`ParsekFileCollector.QuarantineGraceDays`); an empty dated folder goes with it |
+| a readable mirror in `_quarantine` (dated or flat) | still there after the collection's restore step: deleted at once, named or not, whatever its age |
 | `Parsek/RewindPoints/<rp>.sfs` | no referrer's and no memory's `REWIND_POINTS` lists `rp` |
 | `Parsek/Saves/parsek_rw_<id>.sfs` | no referrer and no memory names it as `rewindSave` or `resumeRewindSave` |
 | any other `Parsek/Saves/*.sfs` (`parsek_career_start.sfs`, unknown names) | never |
@@ -551,6 +553,20 @@ still there, a save that names the recording again brings the file back to its p
   quarantine and is never purged while anything names it;
 - a file quarantined into the folder's root (before the folders were dated) is filed into
   today's folder, so its 14 days start then.
+
+**Readable mirrors are derived and are never held** (owner ruling 2026-12-01). The `.txt`
+mirrors the debug setting `writeReadableSidecarMirrors` writes are rebuilt from the
+authoritative sidecars and never read back as data, so the quarantine holds only real files.
+The collector deletes an unnamed mirror at once instead of moving it into `_quarantine`, and
+deletes any mirror it finds in `_quarantine` (placed there before the ruling, or a named copy
+whose head mirror exists) on the next collection, without the 14 days; a mirror the restore step
+moves back beside its named head stays. A mirror is recognised only by the exact name the mirror
+writer gives it (`RecordingSidecarStore.IsReadableMirrorFileName`: a hashed head's name plus
+`.txt`, ordinal); any other spelling keeps the real-file rule. A live mirror beside a named head is
+never touched, and turning the setting off still deletes the live mirrors at the next sidecar
+write (`ReconcileReadableSidecarMirrors`, unretained deletes). Mirrors never reach `_versions`:
+retention covers the three hashed kinds only, and the janitor and the mirror reconcile delete
+mirrors outright.
 
 An unnamed `_versions` copy gets the same grace (GC-15, owner question 2026-10-24): it moves into
 `_versions/_quarantine/yyyy-MM-dd/` under its own name (which carries its hash), goes back to
@@ -832,7 +848,7 @@ cache cannot be stale). Not part of this design until measured.
 - `[RecordingStore] Sidecar version resolved: rec=<id> kind=<prec|vessel|ghost> hash=<h> source=<head|version> promoted=<bool>` (Verbose per recording; one Info summary per load with counts by source).
 - `[RecordingStore] Sidecar retained: rec=<id> kind=<k> hash=<h> reason=<rewrite|delete> outcome=<filed|identical-exists|same-as-head|left-incoming>` (Verbose; batch summary per OnSave / flush).
 - `[RecordingStore] Sidecar version read without promote: rec=<id> kind=<k> hash=<h> reason=<multiple-owners|promote-failed>` (Info), and `... annotation cache dropped: rec=<id> reason=version-read` (Verbose).
-- `[FileCollector] Collection: referrers=<n> scanned=<n> cached=<n> incomingFiled=<n> versionsDeleted=<n> versionsQuarantined=<n> versionsRestored=<n> versionsPurged=<n> headsQuarantined=<n> rewindPointFilesDeleted=<n> rewindSavesDeleted=<n> bytesFreed=<n> ms=<n>` (Info), and `... skipped reason=<unreadable-referrer path=...|journal-open|rewind|...>` (Warn for unreadable, Verbose otherwise).
+- `[FileCollector] Collection: referrers=<n> scanned=<n> cached=<n> incomingFiled=<n> versionsDeleted=<n> versionsQuarantined=<n> versionsRestored=<n> versionsPurged=<n> headsQuarantined=<n> quarantineRestored=<n> quarantinePurged=<n> quarantineDated=<n> mirrorsDeleted=<n> mirrorBytes=<n> transientDeleted=<n> rewindPointFilesDeleted=<n> rewindSavesDeleted=<n> bytesFreed=<n> ms=<n>` (Info), and `... skipped reason=<unreadable-referrer path=...|journal-open|rewind|...>` (Warn for unreadable, Verbose otherwise).
 - `[MergeDialog] Quicksave not refreshed after <merge|discard> (the player's F5 point is kept)` (Verbose).
 
 ---
