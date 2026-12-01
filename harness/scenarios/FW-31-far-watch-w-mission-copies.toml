@@ -51,6 +51,12 @@ id = "FW-31-far-watch-w-mission-copies"
 # hand-back, and a copy beside the ship hands back (`ghost came near the ship`,
 # HandoverBack reason=GhostNearShip, the near watch resumed); ghostDevM under 10 km.
 #
+# FLIGHT 1 (`2026-12-01_2322`, INVALID): with an EVA exit and board the mission read
+# `support=UnsupportedRendezvous` (the kerbal's Relative sections name the ship as a
+# rendezvous anchor that is not in the save) and its span was the EVA's 20.18 s only
+# (`span=[423.81,443.99] ... overlaps=no`), so no copy overlapped and the far watch had ended
+# before the first W (`farwatch rejected reason=not-watching`). The EVA is dropped: the
+# mission is the ship's one recording, 10 s at 1x then on rails.
 # GUESSED (the first flight confirms): the tree's member count after the EVA (the lowest
 # drawn member is the far start's target), the cycle numbers (not pinned), the copies'
 # distances (computed, not pinned past near / far).
@@ -84,11 +90,11 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
-  # The mission: Kerbal X in orbit, an EVA exit and board (two recordings), then on rails.
+  # The mission: Kerbal X in orbit, 10 s at 1x, then on rails (one recording; no EVA, see
+  # flight 1 above).
   { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
-  { cmd = "EvaExit",    args = { settleSeconds = "10" },                      expect = "OK", budget = 120 },
-  { cmd = "EvaBoard",                                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "434", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "1224", maxRate = "50" },               expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
@@ -132,7 +138,7 @@ allowedAnomalies = []
 required = [
   "\\[MissionPeriodicity\\] Solve: dominant=\\? method=unconstrained P=5 ",
   "missionconfig applied: mission='[^']*' tree=[0-9a-f]+ loop=True intervalSeconds=490 [^\\r\\n]*unitBuilt=True [^\\r\\n]*overlapCadenceSeconds=490 ",
-  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=[2-9] [^\\r\\n]*overlapCadence=490 overlaps=yes ",
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=[1-9] [^\\r\\n]*overlapCadence=490 overlaps=yes ",
   "farwatch start index=[0-9]+ mode=follow via=seam tree=",
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   # The far case: the newest copy far from the watched one; the drone follows it.

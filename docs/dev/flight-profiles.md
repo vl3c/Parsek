@@ -693,7 +693,7 @@ Lanes per family (rows) per timeline operation (columns).
 | KscAction | 72 | RW 18, L 10, CS 7, RSQ 5, KB 4, PADX 3, QL 3, STR 3, CT 2, GUI 2 +12 |
 | CaptureScreenshot | 61 | GUI 28, TP 9, KB 4, RSC 3, WL 3, L 2, RW 2, FW 1, KD 1, LAB 1, LH 1 +6 |
 | AnswerMergeDialog | 58 | RF 18, S 5, QL 4, RW 4, CI 3, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +15 |
-| EvaExit | 52 | EVA 17, CX 4, RW 4, SEAT 4, RF 3, FLG 2, QL 2, SAVE 2, CI 1, FAR 1 +12 |
+| EvaExit | 51 | EVA 17, CX 4, RW 4, SEAT 4, RF 3, FLG 2, QL 2, SAVE 2, CI 1, FAR 1 +11 |
 | Recover | 44 | RW 11, CS 10, L 4, PADX 3, QL 3, CX 2, CI 1, CPR 1, FFC 1, LAB 1 +7 |
 | SealSlot | 43 | RVR 15, IR 7, H 5, GUI 3, RF 3, MINE 2, AST 1, QL 1, RB 1, RCN 1 +4 |
 | ExportRenderManifest | 42 | V 39, B 1, FAR 1, H 1 |
@@ -706,7 +706,7 @@ Lanes per family (rows) per timeline operation (columns).
 | ExitMapView | 24 | FW 13, GUI 2, RF 2, V 2, GS 1, H 1, MV 1, SPW 1, W 1 |
 | ReadVesselResources | 24 | MINE 13, IR 5, LAB 3, AST 1, RC 1, RCN 1 |
 | SimulateStockSwitchClick | 24 | FLY 4, S 4, CI 2, EVA 2, MINE 2, ASR 1, FAR 1, FW 1, GS 1, KB 1 +5 |
-| EvaBoard | 21 | EVA 6, RF 3, RW 3, FLG 2, CX 1, FW 1, LAB 1, MV 1, RSQ 1, SDM 1, WF 1 |
+| EvaBoard | 20 | EVA 6, RF 3, RW 3, FLG 2, CX 1, LAB 1, MV 1, RSQ 1, SDM 1, WF 1 |
 | StashSlot | 17 | RW 5, RF 3, LAB 2, RFK 2, RFN 2, IR 1, LX 1, RSQ 1 |
 | StockScreen | 16 | RW 5, GUI 3, KB 3, L 2, KD 1, LS 1, SH 1 |
 | EvaGroundScience | 15 | EVA 10, SEAT 2, CX 1, PADG 1, RC 1 |
