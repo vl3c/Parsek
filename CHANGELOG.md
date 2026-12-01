@@ -28,6 +28,8 @@ Not released yet.
 
 - **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
+- **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
+  empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
 - **A watched ghost no longer shows a stray pressure sensor beside it;** Parsek's hidden map
   marker for the ghost stays hidden up close. (GHOST-MARKER-PART-DRAWN)
 - **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle

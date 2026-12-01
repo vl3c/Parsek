@@ -1005,6 +1005,13 @@ namespace Parsek
         private ParsekFlightPlaybackHost playbackHost;
         internal ParsekFlightPlaybackHost PlaybackHost =>
             playbackHost ?? (playbackHost = new ParsekFlightPlaybackHost(this));
+
+        /// <summary>Forwarder for <see cref="ParsekScenario"/>'s rescue pod release
+        /// (<see cref="ParsekFlightPlaybackHost.ReleaseRescuePodHold"/>).</summary>
+        internal void ReleaseRescuePodHold(uint pid, double currentUT)
+        {
+            PlaybackHost.ReleaseRescuePodHold(pid, currentUT);
+        }
         private ParsekFlightSpawnHost spawnHost;
         internal ParsekFlightSpawnHost SpawnHost =>
             spawnHost ?? (spawnHost = new ParsekFlightSpawnHost(this));

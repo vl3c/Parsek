@@ -384,9 +384,38 @@ namespace Parsek
         private const double MergeAdoptionStartToleranceSeconds = 0.5;
 
         /// <summary>
+        /// True when <paramref name="rec"/> is a standalone switch segment (a
+        /// <c>SwitchSegmentSessionId</c> and no parent branch point) of a vessel no earlier
+        /// recording of <paramref name="tree"/> flew: the player switched to a vessel from
+        /// outside the tree, such as a stranded contract pod he flies to its rescue. Like an
+        /// InventoryTransfer member, the segment flies a vessel that existed before its tree,
+        /// so the in-flight commit's adoption stamp on its tip names a vessel the tree never
+        /// created, and the tree's replay ghosts that vessel instead of producing a second one.
+        /// </summary>
+        internal static bool IsForeignSwitchSegment(RecordingTree tree, Recording rec)
+        {
+            if (tree == null || rec == null || rec.VesselPersistentId == 0
+                || string.IsNullOrEmpty(rec.SwitchSegmentSessionId)
+                || !string.IsNullOrEmpty(rec.ParentBranchPointId))
+                return false;
+            if (tree.Recordings == null)
+                return true;
+            foreach (Recording other in tree.Recordings.Values)
+            {
+                if (other == null || ReferenceEquals(other, rec)
+                    || other.VesselPersistentId != rec.VesselPersistentId)
+                    continue;
+                if (other.StartUT < rec.StartUT - MergeAdoptionStartToleranceSeconds)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// Ids of every recording in <paramref name="trees"/> that flies a vessel its tree
-        /// adopted from outside: the InventoryTransfer members and the merged children of a Dock
-        /// or Board onto a foreign vessel (<see cref="IsForeignMergeAdoptionChild"/>). The
+        /// adopted from outside: the InventoryTransfer members, the merged children of a Dock
+        /// or Board onto a foreign vessel (<see cref="IsForeignMergeAdoptionChild"/>) and the
+        /// standalone switch segments of a foreign vessel (<see cref="IsForeignSwitchSegment"/>). The
         /// rewind's strip scope and its OnLoad launch-identity strip treat every one of them
         /// alike: the rewind save holds the adopted vessel's pre-adoption self, which the chain
         /// walker claims and holds, instead of a vessel the tree's replay produces again.
@@ -398,6 +427,7 @@ namespace Parsek
             if (trees == null) return ids;
             int transferMembers = 0;
             int mergeChildren = 0;
+            int switchSegments = 0;
             foreach (RecordingTree tree in trees)
             {
                 if (tree?.Recordings == null) continue;
@@ -412,12 +442,16 @@ namespace Parsek
                     {
                         if (ids.Add(rec.RecordingId)) mergeChildren++;
                     }
+                    else if (IsForeignSwitchSegment(tree, rec))
+                    {
+                        if (ids.Add(rec.RecordingId)) switchSegments++;
+                    }
                 }
             }
-            if (mergeChildren > 0)
+            if (mergeChildren > 0 || switchSegments > 0)
                 ParsekLog.Verbose("Rewind",
                     $"Foreign adoption members: transferMembers={transferMembers} " +
-                    $"foreignMergeChildren={mergeChildren}");
+                    $"foreignMergeChildren={mergeChildren} foreignSwitchSegments={switchSegments}");
             return ids;
         }
 

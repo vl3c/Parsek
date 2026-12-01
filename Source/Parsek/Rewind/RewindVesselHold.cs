@@ -32,7 +32,7 @@ namespace Parsek
     /// equal), so a relaunch of the same craft is never held.
     /// </para>
     /// </summary>
-    internal static class RewindVesselHold
+    internal static partial class RewindVesselHold
     {
         internal const string Tag = "RewindHold";
         internal const string EvidenceChain = "chain";
@@ -82,6 +82,24 @@ namespace Parsek
             holds.Clear();
             ParsekLog.Info(Tag, string.Format(ic,
                 "Rewind vessel holds cleared: dropped={0} reason={1}", before, reason ?? "unspecified"));
+        }
+
+        /// <summary>
+        /// Drops the hold of <paramref name="pid"/> (a rescue pod released as its derelict,
+        /// <see cref="ReleaseDueRescuePods"/>). Returns whether one was dropped.
+        /// </summary>
+        internal static bool Remove(uint pid, string reason)
+        {
+            for (int i = 0; i < holds.Count; i++)
+            {
+                if (holds[i]?.Entry == null || holds[i].Entry.Pid != pid) continue;
+                holds.RemoveAt(i);
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Rewind vessel hold dropped: pid={0} remaining={1} reason={2}",
+                    pid, holds.Count, reason ?? "unspecified"));
+                return true;
+            }
+            return false;
         }
 
         internal static void ResetForTesting()

@@ -2794,7 +2794,122 @@ exists does the hold remove the pod, and `RescueOrphanedCrew` then frees him (Un
 When the accept is after the load the rebuild never regenerates the pod (`CommittedResolution`).
 
 A lane would be the full rescue rendezvous noted in TEST-GAPS-BATCH4-CAREER item 5, or a rewind
-lane over the RSQ fixtures.
+lane over the RSQ fixtures. The pod half is REWOUND-RESCUE-POD-STAYS-LIVE (below).
+
+## ~~REWOUND-RESCUE-POD-STAYS-LIVE~~: after a rewind past a committed rescue, the stranded pod stays a live vessel with the kerbal aboard, and the rescue contract can be completed again early [FILED 2026-11-30 by code reading (owner ruling 2026-11-30, second opinion B1 / B2); FIXED 2026-11-30, branch `claude/85awjp-rescue-pod-claim` (1.0.4), stacked on `claude/85awjp-rescue-roster`; xUnit `RescuePodClaimTests`, `RescuePodSwitchSegmentTests`; RSQ-5 flown red (`2026-11-30_2335`, the switch-segment shape below), fixed, LIVE-PROVEN 2026-12-01 (`2026-12-01_0039` PASS); medium (a second rescue of a kerbal the timeline already rescued: double reward, then a duplicate kerbal fight at the end spawn)]
+
+Owner ruling (Vlad, 2026-11-30): "if I interact with a mission vessel or kerbal, then mission gets
+committed, then I rewind - the mission vessel and kerbal are ghosts, because they're fate is sealed on
+the timeline". Q3: rescue and part-recovery contracts with a committed completion cannot be completed
+earlier after a rewind; other contracts still can. Q4: the stranded pod after the ghost rescue becomes
+a real empty derelict at its recording's tip.
+
+What was wrong (code reading, REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER above): a crew pickup is not a
+claim on the vessel the kerbal leaves. Only Dock / Board branch points name a target, the switched-to pod
+is root lineage to the chain walker and crew events are non-structural, so the plain rewind's hold pass
+kept the pod live with the kerbal aboard (B2: it removes the pod only when a committed recording of the
+pod's own launch flies it, which the usual switch-and-EVA rescue does not record). The player could fly
+the rescue again and stock would complete the contract a second time.
+
+Fix:
+- Pickup claim: `ReFlyInvokeHold.CollectRescuePickupClaims` turns every committed `KerbalRescue` row
+  after the rewind UT, tagged to a recording the rewind world replays (not superseded), into a change
+  claim on each surviving vessel carrying that kerbal (positive identity: the survivor's own launch
+  guid). `ParsekScenario.ApplyRewindVesselHolds` (plain rewind and Discard Re-fly) adds those claims;
+  `Classify` holds the pod with evidence `rescue` and first claim UT = the boarding row. Its crew is
+  freed by the existing `RescueOrphanedCrew`; the hold ghost draws until the pickup.
+- Release: `ParsekScenario.ReleaseDueRescuePods` (each Update, skipped while a rewind UT adjustment is
+  pending or the flight scene is not ready) releases a due `rescue` hold (`RewindVesselHold.IsRescuePodDue`: clock
+  at the pickup, snapshot kept, no committed recording flies the pod): the flight drops the hold ghost
+  and the ghoster entry (`ParsekFlight.ReleaseRescuePodHold`), the snapshot respawns with identity kept
+  and the rescued kerbals left out (`VesselSpawner.RespawnVessel(preserveIdentity: true)`), and the hold
+  is removed either way (`RewindVesselHold.Remove`).
+- Early completion (Q3): `ContractEarlyFailPatch` also refuses `SetState(Completed)` of an Active
+  `RecoverAsset` contract while the committed-future index holds a later completion of it
+  (`DecideRecoveryCompletion`; a completion whose recording a live Re-Fly replaces does not block).
+  Other contract types still complete early.
+- Persistence: the hold is an ordinary `REWIND_VESSEL_HOLDS` entry with a new `evidence = rescue` value
+  (additive, no format bump). A cold load takes the save's holds as before. Review follow-up: because
+  the release happens in place, an in-session load (stock revert, scene change, the in-session reload
+  kinds) no longer keeps memory's rescue holds: the loaded node's rescue holds replace them
+  (`RewindVesselHold.MergeRescueHoldsFromSave`, LoadReconcilePolicy RewindVesselHolds reason text), so a
+  Revert to Launch made before the release gets the hold back for a launch save that lacks the pod,
+  and a save written after the release brings none. Every other hold stays memory's.
+- Never twice (review follow-up): the release pass (`RewindVesselHold.RunRescuePodReleasePass`) skips
+  the spawn when the loaded world already holds the pod (`IsHeldVesselInWorld`: an equal launch guid,
+  or an equal pid when the guids do not conclusively differ, so a relaunch of the same craft does not
+  count) and only drops the hold; the derelict leaves out only the kerbals a committed rescue picked up
+  at or before the release (`CollectRescuedByUT`), so a second pickup's kerbal stays aboard.
+- Carried across clearing loads (review follow-up): a plain rewind, a Re-Fly start and a Discard Re-fly
+  clear the holds and (two of them) recompute over the landed world, which lacks the pod when it was
+  written while an earlier rewind held it (a later launch's rewind save, a rewind point staged after the
+  rewind). `LoadRewindVesselHolds` now carries memory's and the loaded node's rescue holds whose pickup
+  is after the landed clock and whose pod the landed world lacks (`RewindVesselHold.CarryRescueHolds`;
+  the plain rewind filters by its rewind UT instead, `ResolveRescueCarryLandingUT`), and
+  `ApplyRewindVesselHolds` merges them after its recompute (`MergeCarriedRescueHolds`, one hold per pid,
+  the recompute's first). LoadReconcilePolicy keeps the three cells Clear and names the carry.
+
+Lines: `rescueClaims= rescueRowsSkipped=` on the hold summary, `Rescue pod released as its empty derelict:
+'<name>' pid= spawnedPid= pickupUT= nowUT= crewLeftOut= recording=`, `Rescue pod release failed`,
+`Rescue pod release skipped: '<name>' pid= guid= is already in the loaded world`, `Rescue pod release
+pass: due= released= alreadyInWorld= failed= nowUT=`, `rescueHoldsFromMemory= rescueHoldsFromSave=` on the
+in-session load line, `rescueHoldsCarried=` on the hold summary, `Load (<kind>): rewind vessel holds cleared;
+rescue pickup holds carried= (memory=, owed after landingUT=)`, `Rewind vessel hold dropped: pid= remaining=
+reason=`, `refusing early completion of recovery contract`.
+
+Not covered (open gaps): a pod with two kerbals picked up by two different later missions is
+released at the first pickup with the second kerbal still aboard (live until his own pickup). The
+Re-Fly invoke hold (`HoldResurrectedVesselsWithCommittedFuture`) does not
+read the pickup claim, so a Re-Fly started before a later mission's rescue leaves that pod live; a flight
+load outside a rewind and the GC-2 Recover / Delete gate still use the chain walker, which does not count
+a crew pickup (second opinion B1, the one-predicate recommendation). A part-recovery contract's part
+vessel is held only when its committed recording flies it (no pickup row exists for a part). Lane: the
+full rescue rendezvous of TEST-GAPS-BATCH4-CAREER item 5 followed by a Rewind-to-Launch.
+
+Flown (RSQ-5 `2026-11-30_2335`, DLL from ae46122eb, PARSEK-FAIL(expectations)): stock completes the
+usual rescue at the map Switch-To onto the pod, not at the boarding (`stock: Contract 'Save Rayvan
+Kerman' complete` right after the switch, 16 s before `evaboard complete`). That switch makes the pod a
+standalone switch segment of the live tree (`[SwitchSegment] created ... parentRecId=<standalone>
+segmentRecId=14454bd7-... focusedName='Rayvan's Shipwreck' reason=MapSwitchTo`), the KerbalRescued
+event is tagged to it, the EVA splits it, and the pod's tip (`095fad6c`, ends Orbiting) carries the
+commit's adoption stamp: the pod's own pid. The plain rewind then stripped the pod from its save as a
+vessel its tree's replay re-produces (`Rewind strip scope: strip spawned pid=2740906688 of 'Rayvan's
+Shipwreck' (id=095fad6c...) via holder-replays`), so the hold pass never saw it (`held=0
+matchedWithoutFuture=3 rescueClaims=0`), no hold ghost drew between the rewind and the switch, and
+Rayvan, held by nothing, was promoted `aboard no vessel`. 39 committed recordings, not 35-37: the
+host's 34 plus the Flea, the pod segment, the pod tip, Rayvan's EVA and the Flea after the board.
+
+Fix (prefer the pod's own recording over a special case): the pod existed before the tree, like a
+vessel the tree adopted by inventory transfer or a board, so the strip leaves it in the rewind save
+(`ForeignInventoryTransfer.IsForeignSwitchSegment`: a `SwitchSegmentSessionId`, no parent branch point,
+no earlier recording of that pid in the tree; a third member kind of
+`CollectForeignAdoptedVesselMemberRecordingIds`, logged `foreignSwitchSegments=N`, and the strip's
+`leave spawned pid=... a foreign vessel its tree adopted by inventory transfer, a board / dock or a
+switch (member=<segment>)`). The hold then holds it with evidence `flies` from the segment's start; the
+tip's spawn claim is already free, because the playback reset clears a foreign-adopted holder's stamp
+before the hold runs (`Chain tip spawn claim kept: ... spawnedPid=0 ... (rewind-hold)`,
+`spawnClaimsReleased=0`, as the 2026-12-01_0024 flight shows), so the segment's
+ghost plays the pod and the tip's end spawn brings it back as the empty derelict where its recording
+ends (owner ruling Q4), in the flight scene for an orbital tip. A rescue claim never takes over a
+survivor a committed recording flies after the rewind (`ReFlyInvokeHold.Classify`), so the rescue
+release, which spawns the hold's own copy, cannot add a second pod; it stays for a pod no recording
+flies. Rayvan's promotion at the Space Center with the Flea's orbital end spawn deferred to flight is
+right as logged (`aboard no vessel: Assigned -> Available`): no vessel of the loaded world carries him
+at that moment, as for any kerbal of a deferred end spawn; the Flea's spawn seats him from its snapshot.
+
+## REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD: a rescue pod released after a rewind is lost for good by a later rewind to a launch made while it was held [FILED 2026-11-30 by code reading (coordinator, review of PR #2940); OPEN; low (two rewinds and a launch in between, and only for a pod no committed recording flies)]
+
+Shape: a plain rewind holds a rescue pod (evidence `rescue`, the pod is out of the world); the player
+launches L while it is held, so L's launch save lacks the pod; the clock passes the pickup and the
+release spawns the pod as its derelict and drops the hold; the player rewinds to L. The carry across a
+plain rewind (`RewindVesselHold.CarryRescueHolds`) reads memory's holds and the loaded node's, and on a
+plain rewind the node OnLoad reads is the session's live node (`RewindLauncher.WriteRewindGameAsPersistent`):
+both lost the hold at the release, and L's world never had the pod, so the recompute finds nothing to
+hold and nothing brings the pod back. A pod a committed recording flies (the usual switch-segment
+rescue, REWOUND-RESCUE-POD-STAYS-LIVE above) is not affected: its recording's ghost and end spawn bring
+it back after any rewind. Fix direction: keep a released rescue hold as a tombstone the carry can read
+(released UT, snapshot) until no save written while it was held can be loaded, or read the pod's copy
+from the rewind save that first held it. Rewind design section 10.13 names the gap.
 
 ## TEST-GAPS-BATCH3-FLIGHTS-2026-11-21: the batch 3 re-flights, every owed lane green, 14 report-only save blocks armed [FILED 2026-11-21, branch `test-gaps-batch3`; one seam fix (C#, automation-only `PartAction`); OPEN: nothing; the operator / nightly promotion calls of the new lanes are the ordinary ones]
 
