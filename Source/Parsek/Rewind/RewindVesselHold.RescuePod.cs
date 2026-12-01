@@ -343,6 +343,64 @@ namespace Parsek
             return added;
         }
 
+        /// <summary>Pure: the pod identities (pid, launch guid) of the rescue holds in <paramref name="holds"/>.</summary>
+        internal static List<(uint pid, string guid)> CollectRescuePodIdentities(IReadOnlyList<Hold> holds)
+        {
+            var result = new List<(uint pid, string guid)>();
+            if (holds == null) return result;
+            for (int i = 0; i < holds.Count; i++)
+                if (IsRescueHold(holds[i]) && holds[i].Entry.Pid != 0u)
+                    result.Add((holds[i].Entry.Pid, holds[i].Entry.LaunchGuid));
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="carried"/> without every rescue hold whose pod the committed
+        /// future uses on its own: <paramref name="podUses"/> (the classifier run over the
+        /// carried pods' identities: a committed recording flies or recovers it, or a dock or
+        /// board names it) holds an entry for its pid with evidence other than
+        /// <see cref="ReFlyInvokeHold.EvidenceRescue"/>, or a ghost chain is keyed on it
+        /// (<paramref name="chainPids"/>). A hold carried from a save written before the release
+        /// (<see cref="AddLandedRescueHolds"/>) predates whatever the session did with the
+        /// released derelict; if a committed flight docked to it, recovered it or flew it, that
+        /// flight's ghost and spawn carry the pod, and releasing the stale hold too would bring
+        /// back a second copy or a pod the timeline recovered. Such a hold is dropped and the pod
+        /// stays out of the world until that flight brings it back. <paramref name="dropped"/>
+        /// counts them.
+        /// </summary>
+        internal static List<Hold> DropRescueHoldsTheFutureUses(
+            IReadOnlyList<Hold> carried, IReadOnlyList<ReFlyHoldEntry> podUses,
+            ICollection<uint> chainPids, out int dropped)
+        {
+            dropped = 0;
+            var result = new List<Hold>();
+            if (carried == null) return result;
+            var used = new HashSet<uint>();
+            if (podUses != null)
+                for (int i = 0; i < podUses.Count; i++)
+                    if (podUses[i] != null && podUses[i].Pid != 0u
+                        && !string.Equals(podUses[i].Evidence, ReFlyInvokeHold.EvidenceRescue, StringComparison.Ordinal))
+                        used.Add(podUses[i].Pid);
+            for (int i = 0; i < carried.Count; i++)
+            {
+                Hold h = carried[i];
+                if (h?.Entry == null) continue;
+                uint pid = h.Entry.Pid;
+                if (IsRescueHold(h) && (used.Contains(pid) || (chainPids != null && chainPids.Contains(pid))))
+                {
+                    dropped++;
+                    ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
+                        "Carried rescue pickup hold dropped: '{0}' pid={1} guid={2} pickupUT={3:F1}: the committed " +
+                        "future uses the pod itself ({4}), so that flight brings it back, not the release",
+                        h.VesselName ?? "(unnamed)", pid, h.Entry.LaunchGuid ?? "(none)", h.Entry.FirstClaimUT,
+                        used.Contains(pid) ? "flies, recovers, docks or boards it" : "a ghost chain claims it"));
+                    continue;
+                }
+                result.Add(h);
+            }
+            return result;
+        }
+
         // A carried hold needs its pickup still ahead of the landed clock and its pod absent
         // from the landed world (a pod the world has is left to the recompute, or stays live).
         private static bool IsCarriedRescueHold(

@@ -479,6 +479,50 @@ namespace Parsek.Tests
             Assert.Equal(0, RewindVesselHold.AddLandedRescueHolds(new ConfigNode("SCENARIO"), null));
         }
 
+        // Review of PR #2964: a hold carried from a launch save written before the release
+        // predates what the session did with the released derelict. A committed dock to it (or a
+        // recording that flies or recovers it) carries the pod; releasing the stale hold too
+        // would bring back a second copy or a pod the timeline recovered.
+        [Fact]
+        public void CarriedRescueHold_ThePodACommittedFlightDocksTo_IsDropped_OthersStay()
+        {
+            var rescue = Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot());
+            var other = Hold(ReFlyInvokeHold.EvidenceRescue, 800, PodSnapshot());
+            other.Entry.Pid = 5u; other.Entry.LaunchGuid = "cccccccccccccccccccccccccccccccc";
+            var carried = new List<RewindVesselHold.Hold> { rescue, other };
+            var dock = new ReFlyInvokeHold.ChangeClaim
+            {
+                Pid = PodPid, LaunchGuid = PodGuid, UT = 550, RecordingId = "rec-tug", Kind = "dock"
+            };
+
+            List<(uint pid, string guid)> pods = RewindVesselHold.CollectRescuePodIdentities(carried);
+            Assert.Equal(new uint[] { PodPid, 5u }, pods.Select(p => p.pid).ToArray());
+            int matched, fliesNotReplayed;
+            List<ReFlyHoldEntry> uses = ReFlyInvokeHold.Classify(
+                pods, null, new List<Recording>(), new List<GameAction>(),
+                new List<ReFlyInvokeHold.ChangeClaim> { dock }, 300, null, out matched, out fliesNotReplayed);
+            logLines.Clear();
+            int dropped;
+            List<RewindVesselHold.Hold> kept = RewindVesselHold.DropRescueHoldsTheFutureUses(carried, uses, null, out dropped);
+            Assert.Equal(1, dropped);
+            Assert.Equal(new uint[] { 5u }, kept.Select(h => h.Entry.Pid).ToArray());
+            Assert.Contains(logLines, l => l.Contains("[RewindHold]")
+                && l.Contains("Carried rescue pickup hold dropped") && l.Contains("pid=" + PodPid));
+
+            // A ghost chain keyed on the pod drops it too; with no use at all both stay.
+            kept = RewindVesselHold.DropRescueHoldsTheFutureUses(carried, null, new HashSet<uint> { 5u }, out dropped);
+            Assert.Equal(new uint[] { PodPid }, kept.Select(h => h.Entry.Pid).ToArray());
+            kept = RewindVesselHold.DropRescueHoldsTheFutureUses(carried, new List<ReFlyHoldEntry>(), null, out dropped);
+            Assert.Equal(2, kept.Count);
+            Assert.Equal(0, dropped);
+
+            // A rescue-evidence entry for the pod is not a use of its own.
+            var rescueUse = new ReFlyHoldEntry { Pid = PodPid, Evidence = ReFlyInvokeHold.EvidenceRescue };
+            kept = RewindVesselHold.DropRescueHoldsTheFutureUses(
+                carried, new List<ReFlyHoldEntry> { rescueUse }, null, out dropped);
+            Assert.Equal(2, kept.Count);
+        }
+
         [Fact]
         public void Wiring_TheLiveWrappersCallTheTestedCores()
         {
@@ -505,7 +549,11 @@ namespace Parsek.Tests
             Assert.Contains("RewindVesselHold.CarryRescueHolds(", clear);
             Assert.Contains("ResolveRescueCarryLandingUT(", clear);
 
+            int podUses = apply.IndexOf("RewindVesselHold.CollectRescuePodIdentities(carriedRescueHolds)", StringComparison.Ordinal);
+            int drop = apply.IndexOf("RewindVesselHold.DropRescueHoldsTheFutureUses(", StringComparison.Ordinal);
             int carry = apply.IndexOf("RewindVesselHold.MergeCarriedRescueHolds(", StringComparison.Ordinal);
+            Assert.True(classify < podUses && podUses < drop && drop < carry,
+                "the carried rescue holds lose a pod the committed future uses before they join the recompute's holds");
             int replace = apply.IndexOf("RewindVesselHold.Replace(withCarried, source);", StringComparison.Ordinal);
             Assert.True(classify < carry && carry < replace, "the carried rescue holds join the recompute's holds");
         }
