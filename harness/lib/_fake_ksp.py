@@ -181,7 +181,7 @@ def _recover_rewatch(root, log_path, session):
         _append(log_path, REWATCH_LINE % ("Recovered unfinished rewatch folder=%s restored=1 "
                                           "deleted=0 unchanged=3 verified=True statOnly=0 "
                                           "hashed=4 hashedBytes=4096 ms=5" % folder))
-        _append(log_path, REWATCH_LINE % ("Recovery message shown folder=%s posted=True"
+        _append(log_path, REWATCH_LINE % ("Recovery message shown folder=%s posted=True frames=1"
                                           % folder))
         shutil.rmtree(mdir, ignore_errors=True)
 

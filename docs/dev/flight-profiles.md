@@ -20,10 +20,10 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 168 |
 | seam-only lanes | 595 |
-| LIVE-PROVEN date in status row | 645 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 646 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
-| expectedFail armed | 1 |
+| expectedFail armed | 0 |
 
 ## Never used by any lane
 
@@ -97,7 +97,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
 | MC | 7 | - | 3 | 4 | - | 1 | 6 |
 | MINE | 14 | - | 14 | - | - | - | 14 |
-| MRW | 2 | - | - | 2 | - | 2 | 1 |
+| MRW | 2 | - | - | 2 | - | 2 | 2 |
 | MS | 1 | - | 1 | - | - | - | 1 |
 | MV | 1 | - | - | 1 | - | - | 1 |
 | OC | 1 | - | 1 | - | - | - | 1 |
@@ -400,7 +400,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 3 | 1 | - | V 2, B 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 171 | 7 | 145 | H 62, RVR 19, S 9, CS 8, GUI 7, IR 7, VN 6, L 5, CN 4 +32 |
+| (none derived) | 171 | 7 | 146 | H 62, RVR 19, S 9, CS 8, GUI 7, IR 7, VN 6, L 5, CN 4 +32 |
 
 ## Lanes per timeline operation
 
@@ -1677,7 +1677,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | MRW-1-rewatch-the-loop | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-01 |
-| MRW-4-rewatch-crash-recovery | operator xfail | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | FIRST FLOWN 2026-12-01: 2026-12-01_1918 P... |
+| MRW-4-rewatch-crash-recovery | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-01 |
 
 ### MS (1)
 

@@ -15,9 +15,15 @@ id = "MRW-4-rewatch-crash-recovery"
 # hashed=17` before the LoadGame; careerCompare mrw4-ref vs mrw4-after clean (kerbals 5,
 # vessels 1, milestones 6). The one red: `Recovery message shown folder=b1-pad-craft
 # posted=False`, the recovery's screen message is dropped (todo
-# REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), quarantined below by its two exact tokens; the lane
-# reads EXPECTED-FAIL until the fix, then XPASS. Re-flown with the quarantine:
-# `2026-12-01_2002` EXPECTED-FAIL attempt 1 (705 s wall, the same lines, careerCompare PASS).
+# REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), quarantined by its two exact tokens. Re-flown with
+# the quarantine: `2026-12-01_2002` EXPECTED-FAIL attempt 1 (705 s wall, the same lines,
+# careerCompare PASS). FIXED on this branch: the addon's Awake runs inside
+# SceneManager.sceneLoaded, while stock's ScreenMessages refuses posts until
+# onLevelWasLoaded (a frame later), so the message now posts from the main menu's first
+# frame that takes it (`Recovery message shown folder=<f> posted=True frames=<n>`); the
+# quarantine is lifted and posted=True is required. LIVE-PROVEN on the fix:
+# `2026-12-01_2051` PASS attempt 1 (649 s wall, leased copy stock-minimal-2):
+# `Recovery message shown folder=b1-pad-craft posted=True frames=3`, careerCompare PASS.
 #
 # THE TWO-BOOT SHAPE: `Rewatch op=abandon` is the seam's test-only op that answers OK, arms
 # `RewatchSession.ArmAbandonQuit` and quits the game WITHOUT leaving the rewatch: the quit
@@ -60,7 +66,7 @@ id = "MRW-4-rewatch-crash-recovery"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch crash recovery on b1-pad-craft, the first two-boot lane: B1's pad hop records a mission; at the Space Center Rewatch op=start enters the rewatch and op=abandon quits the game mid-rewatch, keeping the return point; run.py relaunches KSP on the same install without re-staging; boot 2's main-menu recovery puts the folder back (verified) with its one screen message, and the save it loads equals the save before the entry (careerCompare). First flown 2026-12-01 (`2026-12-01_1918`): the facility, the verified recovery and careerCompare green; the recovery's screen message is dropped (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN, quarantined by its two tokens)."
+description = "Mission Rewatch crash recovery on b1-pad-craft, the first two-boot lane: B1's pad hop records a mission; at the Space Center Rewatch op=start enters the rewatch and op=abandon quits the game mid-rewatch, keeping the return point; run.py relaunches KSP on the same install without re-staging; boot 2's main-menu recovery puts the folder back (verified) with its one screen message, and the save it loads equals the save before the entry (careerCompare). First flown 2026-12-01 (`2026-12-01_1918`): the facility, the verified recovery and careerCompare green; the recovery's screen message was dropped (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), fixed on this branch: it now posts from a later main-menu frame."
 instanceProfile = "stock-minimal"
 tags = ["MRW-4", "rewatch", "two-boot", "relaunch", "crash-recovery", "save-compare", "flown"]
 
@@ -155,7 +161,10 @@ forbidden = [
   "\\[Rewatch\\] recovery: folder=[^ ]+ changed before the visit started",
   "\\[Rewatch\\] recovery: unreadable return point",
   "\\[Rewatch\\] recovery threw ",
+  # The recovery's one screen message is posted (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN):
+  # never given up, never lost to the main menu closing first.
   "\\[Rewatch\\] Recovery message shown [^\\n]*posted=False",
+  "\\[Rewatch\\] Recovery message not shown ",
   "\\[Rewatch\\] Scene load refused",
 ]
 
@@ -165,12 +174,5 @@ budgetSeconds = 3000
 [retry]
 policy = "none"
 
-# The dropped recovery message (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), exactly its two
-# tokens; any other red stays PARSEK-FAIL.
 [expectedFail]
-bugId      = "REWATCH-RECOVERY-MESSAGE-NOT-SHOWN"
-subkind    = "expectation"
-mismatches = [
-  "logContracts.required not matched: \\[Rewatch\\] Recovery message shown folder=b1-pad-craft posted=True",
-  "logContracts.forbidden matched: \\[Rewatch\\] Recovery message shown [^\\n]*posted=False",
-]
+bugId = ""
