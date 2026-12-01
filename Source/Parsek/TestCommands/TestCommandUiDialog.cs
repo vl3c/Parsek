@@ -70,7 +70,7 @@ namespace Parsek.TestCommands
         /// the prefix scan is that the PREFIX must actually be there, which one site got
         /// wrong - see <see cref="IsParsekDialogName"/> for the gate that now holds
         /// it.</summary>
-        internal const string ParsekDialogNamePrefix = "Parsek";
+        internal const string ParsekDialogNamePrefix = ParsekDialogGate.ParsekDialogNamePrefix;
 
         // ----- reject reasons -----
 
@@ -105,8 +105,7 @@ namespace Parsek.TestCommands
         /// <c>"GhostIconMenu"</c>, so <c>op=dialog</c> answered <c>open=false</c> over a
         /// live modal.</para></summary>
         internal static bool IsParsekDialogName(string name)
-            => !string.IsNullOrEmpty(name)
-               && name.StartsWith(ParsekDialogNamePrefix, StringComparison.Ordinal);
+            => ParsekDialogGate.IsParsekDialogName(name);
 
         // ----- button discovery -----
 

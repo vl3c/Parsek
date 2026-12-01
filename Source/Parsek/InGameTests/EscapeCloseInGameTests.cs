@@ -172,6 +172,85 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "EscClose", Scene = GameScenes.FLIGHT,
+            Description = "A Parsek dialog stands in front of the Parsek windows: they step aside while it is open and come back when it closes; a cursor ghost menu leaves them drawn")]
+        public IEnumerator ParsekDialog_WindowsStepAsideUntilItCloses()
+        {
+            ParsekUI ui = ParsekUI.ActiveInstance;
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (ui == null || flight == null || ui.MainWindowId == null)
+            {
+                InGameAssert.Skip("No live ParsekUI / ParsekFlight with a wired main window in this scene");
+                yield break;
+            }
+
+            TimelineWindowUI timeline = ParsekWindowSet.Of(ui).GetTimelineUI();
+            int mainId = ui.MainWindowId();
+            int timelineId = TimelineWindowUI.WindowIdKey.GetHashCode();
+            bool originalShowUi = flight.ShowUIForTesting;
+            bool originalTimelineOpen = timeline.IsOpen;
+            PopupDialog dialog = null;
+            try
+            {
+                // 1. The main window and the Timeline (the window the Rewind confirm drew
+                // behind) are on screen.
+                flight.ShowUIForTesting = true;
+                yield return WaitDrawn(mainId, "main");
+                timeline.IsOpen = true;
+                yield return WaitDrawn(timelineId, "timeline");
+                InGameAssert.IsFalse(ParsekDialogGate.IsParsekDialogOpen(), "a Parsek dialog was already standing");
+
+                // 2. A cursor ghost menu (same popup kind, the exempt name) leaves them drawn.
+                dialog = SpawnProbeDialog(new MultiOptionDialog("ParsekFlightGhostMarkerMenu",
+                    "Dialog order probe", "Dialog order probe", HighLogic.UISkin,
+                    new DialogGUIButton("OK", () => { })));
+                for (int i = 0; i < ParsekWindowFocus.OpenMaxFrameAge + 3; i++) yield return null;
+                InGameAssert.IsFalse(ParsekDialogGate.IsParsekDialogOpen(), "a cursor ghost menu hid the Parsek windows");
+                InGameAssert.IsTrue(ParsekWindowFocus.WasDrawnRecently(mainId, Time.frameCount)
+                    && ParsekWindowFocus.WasDrawnRecently(timelineId, Time.frameCount),
+                    "a Parsek window stopped drawing under a cursor ghost menu");
+                dialog.Dismiss();
+                dialog = null;
+                yield return null;
+
+                // 3. A Parsek confirm dialog: both windows stop drawing (nothing paints over
+                // the dialog) while they stay open.
+                dialog = SpawnProbeDialog(new MultiOptionDialog("ParsekDialogFrontProbe",
+                    "Dialog order probe", "Dialog order probe", HighLogic.UISkin,
+                    new DialogGUIButton("OK", () => { })));
+                yield return WaitGone(mainId, "main");
+                yield return WaitGone(timelineId, "timeline");
+                InGameAssert.IsTrue(ParsekDialogGate.IsParsekDialogOpen(), "the gate does not see the standing Parsek dialog");
+                InGameAssert.IsTrue(flight.ShowUIForTesting && timeline.IsOpen,
+                    "a window was closed rather than set aside");
+                for (int i = 0; i < 5; i++) yield return null;
+                InGameAssert.IsFalse(ParsekWindowFocus.WasDrawnRecently(mainId, Time.frameCount)
+                    || ParsekWindowFocus.WasDrawnRecently(timelineId, Time.frameCount),
+                    "a Parsek window drew over the standing dialog");
+
+                // 4. The dialog closes: both windows come back.
+                dialog.Dismiss();
+                dialog = null;
+                yield return WaitDrawn(mainId, "main");
+                yield return WaitDrawn(timelineId, "timeline");
+                InGameAssert.IsFalse(ParsekDialogGate.IsParsekDialogOpen(), "the gate still sees a closed dialog");
+
+                Log("PASS dialog in front: windows set aside while it stands, back when it closes, cursor menu exempt");
+            }
+            finally
+            {
+                if (dialog != null) dialog.Dismiss();
+                timeline.IsOpen = originalTimelineOpen;
+                flight.ShowUIForTesting = originalShowUi;
+            }
+        }
+
+        private static PopupDialog SpawnProbeDialog(MultiOptionDialog probe)
+        {
+            return PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                probe, false, HighLogic.UISkin);
+        }
+
         [InGameTest(Category = "EscClose",
             Description = "The stock Esc readers (flight pause menu, Space Center) carry Parsek's swallow prefix")]
         public void StockEscReaders_CarryTheSwallowPrefix()

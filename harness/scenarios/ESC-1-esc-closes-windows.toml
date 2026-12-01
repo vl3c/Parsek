@@ -5,7 +5,9 @@ tier = "daily"
 # Parsek window in front (last opened or clicked) the way its Close button does; a text
 # field or a stock popup dialog takes the press first; the main window, in front or the
 # last one open, closes with every Parsek window; and a press Parsek used never reaches
-# stock's pause menu.
+# stock's pause menu. The same batch proves a Parsek dialog stands in FRONT of the Parsek
+# windows (ParsekDialogGate): the windows (IMGUI) step aside while it is open, since IMGUI
+# always paints over a uGUI popup, and come back when it closes.
 #
 # WHAT THE LANE FLIES. The gloops-airshow FLIGHT host (no recordings) and the in-game
 # `EscClose` category. A real key cannot be injected without taking the game window's
@@ -25,7 +27,11 @@ tier = "daily"
 #     prefix in this session (their pure decision is unit-tested).
 #  3. The production log lines of the walk: the close of the front window, the close of
 #     everything, the text field and the stock-dialog refusal.
-description = "The in-game EscClose category on the FLIGHT host: Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, the main window closes everything, and both stock Esc readers carry the swallow prefix."
+#  4. A Parsek-named probe dialog over the main window and the Timeline: both stop drawing
+#     while it stands and stay open, both draw again once it is dismissed, and a probe
+#     under the cursor ghost menu's name leaves them drawn (the cell's PASS line, plus the
+#     gate's hidden / shown-again lines for the probe).
+description = "The in-game EscClose category on the FLIGHT host: Esc closes the front Parsek window, a press raises the window under it, a text field or a stock dialog takes Esc first, the main window closes everything, both stock Esc readers carry the swallow prefix, and a Parsek dialog stands in front of the Parsek windows."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "ui", "esc-close", "ESC-1"]
 
@@ -55,9 +61,12 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=EscClose scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=EscClose scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS order, press, text field, dialog, last window, main closes all",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS swallow prefixes attached",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] EscClose_InGame: PASS dialog in front: windows set aside while it stands, back when it closes, cursor menu exempt",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows hidden while a Parsek dialog is open: dialog=ParsekDialogFrontProbe",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Parsek windows shown again: dialog closed=ParsekDialogFrontProbe",
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=timeline all=false source=ingame-test reason=front open=timeline,settings,kerbals,main",
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc closed window=kerbals all=false source=ingame-test reason=front",
   "\\[Parsek\\]\\[INFO\\]\\[EscClose\\] Esc left a text field: source=ingame-test",
@@ -71,6 +80,8 @@ forbidden = [
   # the toolbar callback that closing the main window fires must not close again.
   "Main window closed with every Parsek window: via=toolbar",
   "Esc close threw",
+  # the cursor ghost menu probe must leave the windows drawn.
+  "Parsek windows hidden while a Parsek dialog is open: dialog=ParsekFlightGhostMarkerMenu",
 ]
 
 [runtime]

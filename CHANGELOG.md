@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
+  while one is open and come back when it closes. (PARSEK-DIALOG-BEHIND-WINDOWS)
 - **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
   reaches it, like Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes
