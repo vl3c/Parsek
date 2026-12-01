@@ -264,7 +264,8 @@ namespace Parsek.Logistics
         /// says whether it is COMPLETE.</para>
         ///
         /// <para>Returns false on the same early-return conditions as the inner clock
-        /// (degenerate span, <paramref name="currentUT"/> before the phase anchor,
+        /// (degenerate span, <paramref name="currentUT"/> before the first loop copy's launch,
+        /// which is the phase anchor except for a launch-held unit's early cycle 0,
         /// or — with a non-null schedule — before the first scheduled launch) with
         /// <paramref name="cycleIndex"/> = 0 and
         /// <paramref name="isInInterCycleTail"/> = false.</para>

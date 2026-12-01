@@ -527,5 +527,59 @@ namespace Parsek.Tests
             Assert.Contains("private void FixedUpdate()", restart);
             Assert.Contains("if (system != null && system.isEmitting) system.Play();", restart);
         }
+
+        private sealed class PhaseFieldEmitter { private float overflow = 0f; internal float Read() => overflow; }
+        private sealed class WrongTypePhaseEmitter { private int overflow = 0; internal int Read() => overflow; }
+        private sealed class NoPhaseEmitter { }
+
+        [Fact]
+        public void EmitterPhaseField_ResolvesOnlyAPrivateFloatOfStocksName()
+        {
+            Assert.Equal("overflow", GhostEngineFxPower.EmitterPhaseFieldName);
+            System.Reflection.FieldInfo field = GhostEngineFxPower.ResolveEmitterPhaseField(typeof(PhaseFieldEmitter));
+            Assert.NotNull(field);
+            var emitter = new PhaseFieldEmitter();
+            field.SetValue(emitter, 0.25f);
+            Assert.Equal(0.25f, emitter.Read());
+            Assert.Null(GhostEngineFxPower.ResolveEmitterPhaseField(typeof(WrongTypePhaseEmitter)));
+            Assert.Null(GhostEngineFxPower.ResolveEmitterPhaseField(typeof(NoPhaseEmitter)));
+            Assert.Null(GhostEngineFxPower.ResolveEmitterPhaseField(null));
+        }
+
+        [Theory]
+        [InlineData(false, true, true)]
+        [InlineData(true, true, false)]
+        [InlineData(false, false, false)]
+        [InlineData(true, false, false)]
+        public void EmitterPhase_IsSeededOnlyOnTheStartingEdge(bool wasEmitting, bool enable, bool expected)
+        {
+            Assert.Equal(expected, GhostEngineFxPower.ShouldSeedEmitterPhase(wasEmitting, enable));
+        }
+
+        [Theory]
+        [InlineData(0f, 0f)]
+        [InlineData(0.37f, 0.37f)]
+        [InlineData(1f, GhostEngineFxPower.MaxEmitterStartPhase)]
+        [InlineData(4f, GhostEngineFxPower.MaxEmitterStartPhase)]
+        [InlineData(-0.5f, 0f)]
+        [InlineData(float.NaN, 0f)]
+        public void EmitterStartPhase_StaysBelowOneParticle(float draw, float expected)
+        {
+            float phase = GhostEngineFxPower.EmitterStartPhase(draw);
+            Assert.Equal(expected, phase);
+            Assert.InRange(phase, 0f, 0.9999f);
+        }
+
+        [Fact]
+        public void Wiring_EmittersAreSeededWhereTheyStart()
+        {
+            string setup = GhostSource("GhostVisualBuilder.FxSetup.cs");
+            Assert.Contains("phaseField = GhostEngineFxPower.ResolveEmitterPhaseField(behaviours[i].GetType())", setup);
+            string logic = GhostSource("GhostPlaybackLogic.EngineRcsFx.cs");
+            Assert.Contains("GhostEngineFxPower.ShouldSeedEmitterPhase(", logic);
+            Assert.Contains("r.phaseField.SetValue(r.emitter, GhostEngineFxPower.EmitterStartPhase(ReadUnityRandomValue()));", logic);
+            Assert.Contains("\"Engine FX emitter phase seeded: emitters=\"", logic);
+            Assert.Contains("field on the emitter, or the write failed); they start in step", logic);
+        }
     }
 }

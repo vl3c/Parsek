@@ -42,6 +42,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("SwitchIntentTrackingStationFlyPatch", "vessel switch recording")]
         [InlineData("AlarmJumpSwitchPatch", "vessel switch recording")]
+        [InlineData("AlarmAppSwitchToPatch", "vessel switch recording")]
         [InlineData("GhostTrackingFlyPatch", "ghost vessels")]
         [InlineData("TechResearchPatch", "tech tree reservations")]
         [InlineData("RDTechPurchasePartPatch", "tech tree reservations")]

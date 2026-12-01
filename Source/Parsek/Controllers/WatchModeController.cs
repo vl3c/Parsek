@@ -151,6 +151,10 @@ namespace Parsek
 
         internal bool IsWatchingGhost => watchedRecordingIndex >= 0;
         internal int WatchedRecordingIndex => watchedRecordingIndex;
+
+        /// <summary>True while the watch's end hold keeps the watched ghost past its end.</summary>
+        internal bool IsInWatchEndHold =>
+            watchEndHoldUntilRealTime > 0 || !double.IsNaN(watchEndHoldPendingActivationUT);
         /// <summary>Launch guid of the vessel the current watch session started on (null = unknown or not watching).</summary>
         internal string WatchedIdentityGuid => watchedIdentityGuid;
         internal int WatchProtectionRecordingIndex => ResolveWatchProtectionRecordingIndex();

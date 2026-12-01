@@ -325,7 +325,7 @@ namespace Parsek.Tests
                 PartParityJson.FxKeys, PartParityJson.FxDriveKeys, PartParityJson.FxSideKeys, PartParityJson.FxPlateauKeys,
                 PartParityJson.FxHoldKeys, PartParityJson.FxRcsKeys, PartParityJson.FxFramingKeys, PartParityJson.FxLayerKeys,
                 PartParityJson.FxViewKeys, PartParityJson.FxAxisKeys, PartParityJson.FxSideMeasureKeys, PartParityJson.FxCompareKeys,
-                PartParityJson.FxSplitHalfKeys, PartParityJson.FxHalfKeys, PartParityJson.FxParticleKeys,
+                PartParityJson.FxSplitHalfKeys, PartParityJson.FxHalfKeys, PartParityJson.FxParticleKeys, PartParityJson.FxEmissionKeys,
                 PartParityJson.FxStructureKeys, PartParityJson.FxPlateKeys, PartParityJson.FxAtlasKeys, PartParityJson.FxStripKeys,
             })
                 Assert.Equal(t.Length, t.Distinct().Count());

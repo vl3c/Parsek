@@ -499,8 +499,10 @@ def fx_atlas_rows_for(rcs_case: bool) -> Tuple[str, ...]:
 FX_KEYS: Tuple[str, ...] = (
     "family", "module", "moduleIndex", "engineMode", "throttle", "drive", "warmupS", "plateau",
     "hold", "rcs", "samples", "framing", "layers", "cullingMask", "views", "particles",
-    "structure", "inventory", "plate", "reference",
+    "structure", "inventory", "plate", "reference", "emission",
 )
+# Keys a sidecar written before they existed lacks; what reads one treats it as not measured.
+FX_OPTIONAL_KEYS: Tuple[str, ...] = ("emission",)
 FX_DRIVE_KEYS: Tuple[str, ...] = (
     "ignited", "finalThrust", "currentThrottle", "recordedPower", "cheat", "mainThrottle", "independentThrottle",
 )
@@ -530,6 +532,7 @@ FX_COMPARE_KEYS: Tuple[str, ...] = (
 FX_SPLIT_HALF_KEYS: Tuple[str, ...] = ("even", "odd")
 FX_HALF_KEYS: Tuple[str, ...] = ("samples", "real", "ghost", "compare")
 FX_PARTICLE_KEYS: Tuple[str, ...] = ("count", "speed", "direction", "size", "alongP95", "acrossP95")
+FX_EMISSION_KEYS: Tuple[str, ...] = ("emitters", "minPerFrame", "maxPerFrame")
 FX_STRUCTURE_KEYS: Tuple[str, ...] = ("fxMissingOnGhost", "fxExtraOnGhost", "fxDiffers", "lightsDiffer")
 FX_PLATE_KEYS: Tuple[str, ...] = ("litPct", "lightType", "range", "spotAngle", "cullingMask")
 FX_ATLAS_KEYS: Tuple[str, ...] = ("file", "rows", "cols", "tile")
@@ -2183,7 +2186,7 @@ def fx_block_problems(sidecar: Optional[Dict], control: bool = False) -> List[st
     fx = fx_block(sidecar)
     if fx is None or _fx_setup_fault(sidecar):
         return []
-    problems = _missing_keys("fx", fx, FX_KEYS)
+    problems = _missing_keys("fx", fx, [k for k in FX_KEYS if k not in FX_OPTIONAL_KEYS])
     family = fx.get("family")
     if family not in FX_FAMILIES:
         problems.append("fx.family=%s" % family)
@@ -2324,7 +2327,8 @@ class FxFinding:
     """One measure of one entry over a line: ``level`` fail or warn, ``reason`` its token,
     ``side`` the line it crossed without the number (``origin-``, ``length+``,
     ``colour:hueL1``), which two sample halves are compared by. ``capped``: a fail the
-    split-half rule holds at ``warn`` (``fx_cap_findings``). ``key``: the compare value it read
+    split-half rule holds at ``warn`` (``fx_cap_findings``). ``held_by``: the named rule that
+    holds a settled fail at ``warn`` (``FLAG_FX_SPARSE_EMITTER_PHASE``). ``key``: the compare value it read
     (empty: presence, or a warn-only measure); ``severity``: that value in fail lines
     (``fx_severity``)."""
     measure: str
@@ -2334,6 +2338,7 @@ class FxFinding:
     capped: bool = False
     key: str = ""
     severity: float = 0.0
+    held_by: str = ""
 
 
 def fx_presence_reason(layer: Any, real_core: int, ghost_core: int) -> Optional[str]:
@@ -2440,6 +2445,24 @@ FX_ENTRY_PLUME_DIAMETERS = "_plumeDiameters"
 FX_ENTRY_ORBIT = "_orbit"
 FX_ENTRY_MULTI_PUFF = "_multiPuff"
 FX_ENTRY_SMOKE_BOTH_SIDES = "_smokeBothSides"
+FX_ENTRY_SPARSE_EMITTER = "_sparseEmitter"
+# The sparse emitter phase rule (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE). A stock emitter below
+# one particle a frame emits on a fixed frame cycle, so which frame each nozzle's newest
+# particle belongs to is chance on both sides: the flame starts up to one frame of particle
+# travel further from the nozzle, and the colour mix follows the particles' age. Where the
+# capture MEASURED every lit stock emitter of both sides under one particle a frame
+# (``fx.emission``), an origin or colour fail no further than FX_SPARSE_EMITTER_MAX_SEVERITY
+# fail lines out is that phase and reads ``warn``. An emitter at one particle a frame or more
+# emits every frame and has no phase: the same offset on a dense flame still fails, however few
+# particles it holds (a short-lived dense flame holds few). The severity bound is a margin over
+# the one failing reading seen (1.07 and 1.05 lines, PP-5 ``2026-11-30_1354``), not derived from
+# particle travel.
+FLAG_FX_SPARSE_EMITTER_PHASE = "sparse-emitter-phase"
+FX_SPARSE_EMITTER_MAX_PER_FRAME = 1.0
+FX_SPARSE_EMITTER_RATE_TOLERANCE = 0.10
+FX_SPARSE_EMITTER_MAX_SEVERITY = 1.25
+FX_SPARSE_EMITTER_MEASURES: Tuple[str, ...] = ("origin", "colour")
+FX_ROUTE_PARTICLE_SIDE: Dict[str, str] = {ROUTE_EVENT: "ghost", ROUTE_START: "ghostStart"}
 # What one line cannot measure on a fan of puffs (an rcs block firing more than one nozzle):
 # one direction and one centroid fitted to 2 to 4 puffs turn with their brightness, seen from
 # the side (direction, lateral) or end-on (the cross-section offset).
@@ -2731,8 +2754,9 @@ def fx_cap_findings(entry: Dict, findings: Sequence[FxFinding], rcs_case: bool,
         return not held and all(f.side in h for h in halves) \
             and (f.key or f.measure) not in noisy
 
-    return tuple(replace(f, level=VERDICT_WARN, capped=True)
-                 if f.level == VERDICT_FAIL and not stands(f) else f for f in findings)
+    return fx_hold_sparse_emitter_phase(entry, tuple(
+        replace(f, level=VERDICT_WARN, capped=True)
+        if f.level == VERDICT_FAIL and not stands(f) else f for f in findings))
 
 
 def fx_orbit_smoke_placement(entry: Dict, f: FxFinding) -> bool:
@@ -2977,6 +3001,48 @@ def fx_rcs_multi_puff(sidecar: Dict) -> bool:
     return fired is not None and fired >= 2
 
 
+def fx_sparse_emitter_route(sidecar: Dict, route: str) -> bool:
+    """Whether every lit stock emitter of a plume case emits under one particle a frame on both
+    sides of this route, as the capture measured it (``fx.emission``: the lit emitters of a side
+    and the most particles a frame any of them could emit at a sample frame). Both sides hold a
+    lit emitter, the same number of them, each side's ``maxPerFrame`` is above zero and under
+    FX_SPARSE_EMITTER_MAX_PER_FRAME, and the two are within FX_SPARSE_EMITTER_RATE_TOLERANCE of
+    each other (a ghost emitting more or less than the part is not a phase difference). A
+    sidecar with no ``emission`` block (written before the field) is never sparse."""
+    fx = fx_block(sidecar) or {}
+    if fx.get("family") != FX_FAMILY_PLUME:
+        return False
+    emission = fx.get("emission") if isinstance(fx.get("emission"), dict) else {}
+    rates: List[float] = []
+    emitters: List[int] = []
+    for side in ("real", FX_ROUTE_PARTICLE_SIDE.get(route, "")):
+        block = emission.get(side) if isinstance(emission.get(side), dict) else {}
+        count, rate = block.get("emitters"), _num(block.get("maxPerFrame"))
+        if type(count) is not int or count < 1 or rate is None \
+                or not 0.0 < rate < FX_SPARSE_EMITTER_MAX_PER_FRAME:
+            return False
+        emitters.append(count)
+        rates.append(rate)
+    return emitters[0] == emitters[1] \
+        and abs(rates[0] - rates[1]) <= FX_SPARSE_EMITTER_RATE_TOLERANCE * max(rates)
+
+
+def fx_hold_sparse_emitter_phase(entry: Dict, findings: Sequence[FxFinding]) -> Tuple[FxFinding, ...]:
+    """The sparse emitter phase rule over an entry's standing findings: on a flame entry of a
+    sparse route (``FX_ENTRY_SPARSE_EMITTER``) whose fails are all origin or colour, each no
+    further out than FX_SPARSE_EMITTER_MAX_SEVERITY fail lines, those fails read ``warn``
+    (``held_by``). Any other fail in the entry, or one further out, leaves every fail standing:
+    a moved, longer, wider or turned flame is not a one-frame particle age."""
+    if entry.get(FX_ENTRY_SPARSE_EMITTER) is not True or entry.get("layer") != FX_LAYER_FLAME:
+        return tuple(findings)
+    fails = [f for f in findings if f.level == VERDICT_FAIL]
+    if not fails or any(f.measure not in FX_SPARSE_EMITTER_MEASURES or not f.key
+                        or not f.severity <= FX_SPARSE_EMITTER_MAX_SEVERITY for f in fails):
+        return tuple(findings)
+    return tuple(replace(f, level=VERDICT_WARN, held_by=FLAG_FX_SPARSE_EMITTER_PHASE)
+                 if f.level == VERDICT_FAIL else f for f in findings)
+
+
 def fx_annotate_entries(sidecar: Dict, entries: Sequence[Dict]) -> List[Dict]:
     """Copies of a case's entries with what the judge reads from the case around them
     (``FX_ENTRY_*``): the orbit context, an rcs fan, the route's plume length in nozzle
@@ -3005,6 +3071,7 @@ def fx_annotate_entries(sidecar: Dict, entries: Sequence[Dict]) -> List[Dict]:
         a[FX_ENTRY_ORBIT] = orbit
         a[FX_ENTRY_MULTI_PUFF] = multi
         a[FX_ENTRY_SMOKE_BOTH_SIDES] = all(smoke.get(route, [False, False]))
+        a[FX_ENTRY_SPARSE_EMITTER] = fx_sparse_emitter_route(sidecar, route)
         axis = e.get("axis") if isinstance(e.get("axis"), dict) else {}
         nozzle = _num(axis.get("nozzleDiameterPx"))
         if e.get("view") == FX_VIEW_AXIS and nozzle and nozzle > 0.0 and (route, layer) in longest:
@@ -3093,6 +3160,9 @@ def judge_fx(sidecar: Dict) -> Optional[FxJudgement]:
     if stochastic and reference is None:
         seen = {f.reason for j in entries for f in j.findings}
         flags += tuple(FLAG_OWNER_FLAGGED_PREFIX + r for r in OWNER_FLAGGED_REASONS if r in seen)
+    if any(f.held_by == FLAG_FX_SPARSE_EMITTER_PHASE for j in entries for f in j.findings):
+        flags += (FLAG_FX_SPARSE_EMITTER_PHASE,)
+        reasons.append("flag:%s" % FLAG_FX_SPARSE_EMITTER_PHASE)
     for f in flags:
         if f.split(":", 1)[0] in FX_FLAGS_RAISE_TO_WARN:
             reasons.append("flag:%s" % f)

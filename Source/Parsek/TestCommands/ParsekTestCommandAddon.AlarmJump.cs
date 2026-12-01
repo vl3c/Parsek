@@ -83,7 +83,8 @@ namespace Parsek.TestCommands
             bool stockWouldShow = TestCommandAlarmJump.StockWouldShowJump(pid, pidIsLive, before);
             string decision = ParsekGameModeGate.IsInertForCurrentGame
                 ? TestCommandAlarmJump.InertDecision
-                : TestCommandAlarmJump.DecisionToken(AlarmJumpSwitchPatch.DecideLive(pid, log: false));
+                : TestCommandAlarmJump.DecisionToken(AlarmJumpSwitchPatch.DecideLive(
+                    pid, target, HighLogic.LoadedSceneIsFlight, false, out _));
             ParsekLog.Info(Tag, $"alarmjump start targetPid={pid} vessel='{target.vesselName}' " +
                 $"targetIsGhost={Bool(targetIsGhost)} targetLoaded={Bool(targetLoaded)} active={before} " +
                 $"stockWouldShowJump={Bool(stockWouldShow)} decision={decision} jump={press}");

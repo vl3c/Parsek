@@ -22,7 +22,9 @@ namespace Parsek
     /// the hooks are <c>Patches/ClaimedVesselDisposalPatches.cs</c> and the two Tracking
     /// Station confirm prefixes in <c>Patches/GhostTrackingStationPatch.cs</c>. Stock's
     /// launch-site clear (the editor's and the Space Center's "Recover and launch") is held
-    /// the same way by <c>Patches/ClaimedVesselLaunchSitePatches.cs</c> (GC-9).</para>
+    /// the same way by <c>Patches/ClaimedVesselLaunchSitePatches.cs</c> (GC-9), and every
+    /// stock Fly of such a vessel outside flight reads this predicate too
+    /// (<c>ClaimedVesselDisposalPatches.RefuseFly</c>, todo FLY-GATE-CLAIMED-VESSEL).</para>
     /// </summary>
     internal static class ClaimedVesselDisposalGate
     {
@@ -73,13 +75,27 @@ namespace Parsek
         {
             claiming = null;
             if (v == null) return false;
-            uint pid = v.persistentId;
+            return IsHeldLive(v.persistentId, LiveGuidOf(v), site, out claiming);
+        }
+
+        /// <summary>The launch guid of a live vessel, or null when it has none.</summary>
+        internal static string LiveGuidOf(Vessel v)
+        {
+            return v != null && v.id != Guid.Empty ? v.id.ToString("N") : null;
+        }
+
+        /// <summary>
+        /// <see cref="IsHeldLive(Vessel, string, out GhostChain)"/> for the vessel's pid and
+        /// launch guid (null when unknown). Never throws.
+        /// </summary>
+        internal static bool IsHeldLive(uint pid, string liveGuid, string site, out GhostChain claiming)
+        {
+            claiming = null;
             try
             {
                 if (GhostMapPresence.IsGhostMapVessel(pid)) return false;
                 Dictionary<uint, GhostChain> chains = ReadChains();
                 if (chains == null || chains.Count == 0) return false;
-                string liveGuid = v.id != Guid.Empty ? v.id.ToString("N") : null;
                 bool held = IsHeldByCommittedFuture(chains, pid, ReadUT(),
                     p => p == pid ? liveGuid : LiveGuidOf(p), out claiming);
                 return held;

@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
+  reaches it, like Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes
   every Parsek window. (ESC-CLOSES-WINDOWS)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
@@ -28,12 +30,20 @@ Not released yet.
   before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
 - **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
   empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
+- **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
+  keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
+- **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"
+  names; nothing was there. (WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH)
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
   the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
+- **A watched ghost keeps coasting on its orbit until a flight you took over later starts,** and
+  a held ghost no longer drifts into the ground. (WATCH-COAST-SWITCH-CHILD)
+- **Flying a vessel again after it coasted unrecorded continues it in a new piece,** so its ghost
+  no longer cuts straight across the coast. (COMMITTED-RESTORE-RESUMES-ACROSS-GAP)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **After a rewind and fast-forward, kerbals' flight counts are restored** instead of reading 0;
