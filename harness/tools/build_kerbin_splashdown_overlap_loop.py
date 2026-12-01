@@ -8,7 +8,7 @@ copy launches while the watched copy still flies. No committed host has one: eve
 host loops a mission, whose cadence is a multiple of one Kerbin day, and no committed
 recording carries `loopPlayback = True` with a short period.
 
-THE ONE EDIT. W1's Kerbal X 28b6e543d67c4d1c9e4763b451c01df5 (UT [34.54, 1274.68], launched
+THE EDITS. W1's Kerbal X 28b6e543d67c4d1c9e4763b451c01df5 (UT [34.54, 1274.68], launched
 from the pad, about 1,200 km downrange at its end) loops on its own, a launch every
 LOOP_PERIOD_SECONDS (300 s). In its RECORDING node only two values change:
 `loopPlayback = False` -> `True` and `loopIntervalSeconds = 10` -> `300` (`loopTimeUnit`
@@ -20,6 +20,11 @@ data: every sidecar stays byte for byte. The recording is loopable
 `refly-a-recorded`'s pod tip loses it; FW-30's first flight, `2026-12-01_2108`, INVALID
 `ghost-not-resolvable`, was on that host).
 
+THE SECOND EDIT is the player's ship: `FLIGHTSTATE activeVessel = 1` -> `2`, the Kerbal X debris
+LANDED on the pad (pid 1013365558) instead of the recorded Kerbal X itself, splashed down about
+1,200 km downrange (FW-30 `2026-12-01_2341` read every coast copy over 1,100 km from that ship,
+so no copy could fly near it).
+
 WHAT THE LOOP DOES (read from FW-30's flights, 2026-12-01): the cold load's optimizer pass splits
 the recording into three rows that each keep the loop values (`Split candidate
 (PersistedPhaseChange): ... splitUT=212.20`, then 853.7): the ascent 28b6e543 [34.54, 212.2]
@@ -30,10 +35,10 @@ routes it to the overlap path (the slot holds the newest copy, `overlapGhosts` t
 and two or three copies fly at once. The ascent (177.7 s) is shorter than the period and does
 not overlap. A looping recording renders without the replay-scope latch. The save carries no MISSION node, so the tree's mission is created
 unlooped at load and no loop unit exists. The player's ship is the active vessel, the Kerbal
-X debris LANDED on the pad (pid 1013365558). The flight is recorded body-fixed, so each copy
-is at the same distance from the pad at the same age: the coast's copy is about 170 km out
-at its start (the recording's age 177.7 s), past 200 km about 25 s later and about 300 km at
-100 s.
+X debris LANDED on the pad (pid 1013365558, the second edit). The flight is recorded
+body-fixed, so each copy is at the same distance from the pad at the same age (straight-line,
+from the recorded points): the coast's copy is 167 km out at its start, 173 km 5 s in, past
+200 km about 25 s in and about 310 km 100 s in.
 
 WHAT IS COPIED. Every other file of the source byte for byte: the recording sidecars under
 `Parsek/`, `AddOns/`, `persistent.loadmeta`, and every other line of `persistent.sfs`.
@@ -66,6 +71,11 @@ SOURCE_LOOP_LINE = "loopPlayback = False"
 TARGET_LOOP_LINE = "loopPlayback = True"
 SOURCE_PERIOD_LINE = "loopIntervalSeconds = 10"
 TARGET_PERIOD_LINE = "loopIntervalSeconds = %d" % LOOP_PERIOD_SECONDS
+# The player's ship: the pad debris, not the source's active vessel (the recorded Kerbal X,
+# splashed down about 1,200 km downrange, too far for any coast copy to fly near it).
+SHIP_PID = "1013365558"
+SOURCE_ACTIVE_LINE = "activeVessel = 1"
+TARGET_ACTIVE_LINE = "activeVessel = 2"
 
 
 def _read(path: str) -> bytes:
@@ -92,6 +102,23 @@ def _replace_value_line(body: str, old: str, new: str) -> str:
     return ("\n" + body + "\n").replace(hits[0] + old + "\n", hits[0] + new + "\n", 1)[1:-1]
 
 
+def flight_vessels(text: str) -> list:
+    """The bodies of the FLIGHTSTATE VESSEL nodes, in save order (activeVessel indexes them)."""
+    return re.findall(r"\n\t\tVESSEL\n\t\t\{\n(.*?)\n\t\t\}(?=\n)", text, re.S)
+
+
+def _set_active_vessel(text: str) -> str:
+    index = int(TARGET_ACTIVE_LINE.rsplit(" ", 1)[1])
+    vessels = flight_vessels(text)
+    pid = re.search(r"(?:^|\n)\t\t\tpersistentId = ([^\n]*)", vessels[index]) if index < len(vessels) else None
+    if pid is None or pid.group(1) != SHIP_PID:
+        raise SystemExit("vessel %d of %s is not the pad debris %s" % (index, SOURCE, SHIP_PID))
+    old = "\n\t\t" + SOURCE_ACTIVE_LINE + "\n"
+    if text.count(old) != 1:
+        raise SystemExit("%s carries %d '%s' line(s), expected one" % (SOURCE, text.count(old), SOURCE_ACTIVE_LINE))
+    return text.replace(old, "\n\t\t" + TARGET_ACTIVE_LINE + "\n", 1)
+
+
 def derive_sfs(source_bytes: bytes) -> bytes:
     text = source_bytes.decode("utf-8")
     start, end = recording_span(text, LOOPED_ID)
@@ -100,7 +127,7 @@ def derive_sfs(source_bytes: bytes) -> bytes:
         raise SystemExit("the looped node carries a loopTimeUnit; the period would not read as seconds")
     body = _replace_value_line(body, SOURCE_LOOP_LINE, TARGET_LOOP_LINE)
     body = _replace_value_line(body, SOURCE_PERIOD_LINE, TARGET_PERIOD_LINE)
-    return (text[:start] + body + text[end:]).encode("utf-8")
+    return _set_active_vessel(text[:start] + body + text[end:]).encode("utf-8")
 
 
 def build_files() -> dict:

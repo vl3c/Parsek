@@ -31,6 +31,17 @@ id = "FW-30-far-watch-w-overlap-copies"
 # and the watch ran on committed #0 again. The watch held (`is the recording's own loop ...
 # watch kept`, the fix working); W found no newer ascent copy and walked the list. The far
 # start now names committed index 1.
+# FLIGHT 5 (`2026-12-01_2336`, INVALID): on the coast row the watch still ended at once (`left
+# the loop unit`): the first plain-loop fix read the Loop toggle's offer rule
+# (`Recording.IsLoopableRecording`), which a split coast row with no launch site fails although
+# the engine draws it looping. Fixed on this branch to the engine's own loop decision.
+# FLIGHT 6 (`2026-12-01_2341`, PARSEK-FAIL(expectations)): the W step worked both times (`step=
+# Follow ... moved=True`, `follow re-keyed to another loop copy`), with two lane errors and one
+# product defect. The ship was the recorded Kerbal X itself, splashed down about 1,200 km
+# downrange (the fixture's active vessel), so every copy read 1,178-1,219 km from it and the
+# near case never came; the derived fixture now makes the pad debris the active vessel. The
+# re-key's first drone write was sampled as a 600 km follow error (`ghostDevM=600197`, todo
+# FAR-WATCH-REKEY-DEVIATION-SPIKE, fixed: the write opens the jump sample window).
 # HOST: the DERIVED `kerbin-splashdown-overlap-loop`
 # (`harness/tools/build_kerbin_splashdown_overlap_loop.py`, drift-gated by
 # `harness/lib/test_kerbin_splashdown_overlap_loop.py`): `kerbin-splashdown-recorded` byte for

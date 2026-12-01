@@ -70,8 +70,10 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         der_lines = self.derived.split("\n")
         self.assertEqual(len(src_lines), len(der_lines))
         changed = [(a.strip(), b.strip()) for a, b in zip(src_lines, der_lines) if a != b]
-        self.assertEqual([(self.builder.SOURCE_LOOP_LINE, self.builder.TARGET_LOOP_LINE),
-                          (self.builder.SOURCE_PERIOD_LINE, self.builder.TARGET_PERIOD_LINE)], changed)
+        self.assertEqual(sorted([(self.builder.SOURCE_LOOP_LINE, self.builder.TARGET_LOOP_LINE),
+                                 (self.builder.SOURCE_PERIOD_LINE, self.builder.TARGET_PERIOD_LINE),
+                                 (self.builder.SOURCE_ACTIVE_LINE, self.builder.TARGET_ACTIVE_LINE)]),
+                         sorted(changed))
         self.assertEqual(1, self.derived.count("loopPlayback = True"))
         self.assertEqual(0, self.source.count("loopPlayback = True"))
 
@@ -108,7 +110,10 @@ class OverlapLoopFixtureTests(unittest.TestCase):
             self.assertNotEqual("True", _value(body, "loopPlayback"))
 
     def test_the_ship_is_the_pad_debris(self):
-        vessels = re.findall(r"\n\t\tVESSEL\n\t\t\{\n(.*?)\n\t\t\}\n", self.derived, re.S)
+        # Every FLIGHTSTATE vessel: a pattern that consumed the closing newline skipped every
+        # other one and read the recorded Kerbal X at index 1 as the pad debris.
+        vessels = self.builder.flight_vessels(self.derived)
+        self.assertEqual(6, len(vessels))
         active = int(re.search(r"\n\t\tactiveVessel = ([0-9]+)\n", self.derived).group(1))
         ship = vessels[active]
         self.assertEqual(SHIP_PID, re.search(r"\n\t\t\tpersistentId = ([^\n]*)", ship).group(1))
@@ -121,8 +126,10 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         steps = spec["driver"]["steps"]
         starts = [s for s in steps if s["cmd"] == "FarWatch" and s.get("args", {}).get("op") == "start"]
         self.assertEqual(1, len(starts))
-        # The coast row: the committed list's index 1 after the load split (a fresh id).
-        self.assertEqual("${c0.rec1}", starts[0]["args"]["rec"])
+        # The coast row: the committed list's index 1 after the load split (a fresh id, so by
+        # index: ListHandles orders a tree's rows by id).
+        self.assertEqual("1", starts[0]["args"]["index"])
+        self.assertNotIn("rec", starts[0]["args"])
         self.assertFalse([s for s in steps if s["cmd"] == "MissionConfig"])
         warps = [float(s["args"]["ut"]) for s in steps if s["cmd"] == "WarpToUT"]
         for ut in (FAR_START_UT, FAR_W_UT, NEAR_W_UT, END_UT):

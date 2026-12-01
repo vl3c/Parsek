@@ -1194,7 +1194,7 @@ GAME
 	{
 		version = 1.12.5
 		UT = 1276.6235614006234
-		activeVessel = 1
+		activeVessel = 2
 		mapViewFiltering = -1026
 		commNetUIModeTracking = Network
 		commNetUIModeFlight = Path

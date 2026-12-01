@@ -156,5 +156,30 @@ namespace Parsek.Tests
             Assert.True(mission > body && overlap > mission && list > overlap,
                 $"order mission={mission} overlap={overlap} list={list}");
         }
+
+        // catches: a re-key to another loop copy whose first drone write is sampled as a follow
+        // error (FW-30 2026-12-01_2341: ghostDevM=600197 from the one frame the drone still stood
+        // at the old copy), i.e. the re-key no longer arming the window or the write no longer
+        // opening it.
+        [Fact]
+        public void LoopCopyRekey_OpensTheSampleWindowOnItsFirstWrite()
+        {
+            string root = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "..", ".."));
+            string dir = Path.Combine(root, "Source", "Parsek", "Controllers");
+            string gaps = File.ReadAllText(Path.Combine(dir, "FarWatchController.Gaps.cs"));
+            int rekey = gaps.IndexOf("follow re-keyed to another loop copy", System.StringComparison.Ordinal);
+            int arm = gaps.IndexOf("loopCopyRekeyWritePending = true;", System.StringComparison.Ordinal);
+            int close = gaps.IndexOf("if (cycle != FarWatchGapDecisions.HoldCycle)", System.StringComparison.Ordinal);
+            Assert.True(rekey >= 0 && arm > rekey && close > arm, $"rekey={rekey} arm={arm} close={close}");
+
+            string main = File.ReadAllText(Path.Combine(dir, "FarWatchController.cs"));
+            int write = main.IndexOf("drone first follow write at the ghost jumpM=", System.StringComparison.Ordinal);
+            int open = main.IndexOf("if (loopCopyRekeyWritePending)", write, System.StringComparison.Ordinal);
+            int call = main.IndexOf("OpenRekeySampleWindow(index);", write, System.StringComparison.Ordinal);
+            int clear = main.IndexOf("loopCopyRekeyWritePending = false;", write, System.StringComparison.Ordinal);
+            Assert.True(write >= 0 && open > write && call > open && clear > call,
+                $"write={write} open={open} call={call} clear={clear}");
+            Assert.Equal("LoopCopyRekey", FarWatchDecisions.LoopCopyRekeyJumpKind);
+        }
     }
 }
