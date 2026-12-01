@@ -957,8 +957,13 @@ namespace Parsek.Tests
         public void TheKeepExits_NameTheirKeepReason()
         {
             string policy = Src("ParsekPlaybackPolicy.cs");
-            Assert.Contains("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]); host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);", policy);
-            Assert.Equal(2, CountOf(policy, "ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);"));
+            Assert.Contains("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]); ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);", policy);
+            Assert.Equal(3, CountOf(policy, "ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);"));
+            // The watched end under warp drops to 1x before the warp branch reads isWarp (owner
+            // ruling 2026-12-01 16:44Z): the 1x path above serves it.
+            int drop = policy.IndexOf("if (ShouldExitWarpForWatchedEndSpawn(isWarp, isWatched)) isWarp = ExitWarpForWatchedEndSpawn(evt);", StringComparison.Ordinal);
+            int retire = policy.IndexOf("var committedForRetire = RecordingStore.CommittedRecordings;", StringComparison.Ordinal);
+            Assert.True(drop >= 0 && retire > drop, "the watched end's warp drop runs before the retire and defer branches");
             string flight = Src("ParsekFlight.cs");
             Assert.Equal(2, CountOf(flight, "watchMode.ExitWatchMode(endReason: WatchEndWarp.KeepSceneExit);"));
             Assert.Contains("host.ExitWatchMode(endReason: WatchEndWarp.KeepFastForwardTransfer);", Src("ParsekFlightSpawnHost.cs"));

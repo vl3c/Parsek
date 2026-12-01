@@ -485,7 +485,7 @@ namespace Parsek.Tests
 
             string policy = Read("Controllers/ParsekPlaybackPolicy.cs");
             int arm1 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);", StringComparison.Ordinal);
-            Assert.True(arm1 >= 0 && policy.IndexOf("host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);", arm1, StringComparison.Ordinal) > arm1);
+            Assert.True(arm1 >= 0 && policy.IndexOf("ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);", arm1, StringComparison.Ordinal) > arm1);
             int arm2 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", StringComparison.Ordinal);
             Assert.True(arm2 >= 0 && policy.IndexOf("HandOffWarpHeldWatch(i, rec, \"already-spawned-or-no-snapshot\")", arm2, StringComparison.Ordinal) > arm2);
             int arm3 = policy.IndexOf("ArmFarWatchEndSpawnSwitch(i, rec);", arm2 + 1, StringComparison.Ordinal);

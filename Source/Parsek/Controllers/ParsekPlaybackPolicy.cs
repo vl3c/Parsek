@@ -984,6 +984,10 @@ namespace Parsek
                 bool isWarp = IsWarpActiveOverrideForTesting != null
                     ? IsWarpActiveOverrideForTesting()
                     : IsAnyWarpActiveFromGlobalsCore();
+                // The watched ghost's spawn is never deferred: warp goes to 1x now and the
+                // completion takes the 1x path below (owner ruling 2026-12-01 16:44Z).
+                if (ShouldExitWarpForWatchedEndSpawn(isWarp, isWatched))
+                    isWarp = ExitWarpForWatchedEndSpawn(evt);
                 var committedForRetire = RecordingStore.CommittedRecordings;
                 if (!evt.Flags.isMidChain
                     && evt.Index >= 0 && evt.Index < committedForRetire.Count)
@@ -1059,7 +1063,7 @@ namespace Parsek
                         if (isWatched)
                         {
                             ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);
-                            host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);
+                            ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
                         }
 
                         if (SpawnVesselOrChainTipOverrideForTesting != null)
@@ -1076,7 +1080,7 @@ namespace Parsek
                         {
                             uint spawnedPid = committed[evt.Index].SpawnedVesselPersistentId;
                             if (spawnedPid != 0)
-                                host.OnWatchedGhostSpawnedFromPolicy(spawnedPid);
+                                NotifyWatchedGhostSpawned(spawnedPid);
                         }
 
                         // A permanent CannotSpawnSafely verdict is not a blocked spawn: no retry

@@ -47,8 +47,11 @@ id = "FW-24-watch-coasts-to-switch-child"
 #   140 s past B's end so the ghost never comes within the 150 km hand-back of the pad. The watch must follow the mission line: the coast
 #   hands A to B (in B's window, or at B's end when the window went by before B's ghost was
 #   built), the far follow re-keys to B, and B's own past-end state follows: its end spawn of
-#   Kerbal X and the watch end (design item 17; at warp the watch stays on B's held ghost
-#   until the leg drops to 1x). Steam shape: the owner's 1000x Mun watch of 2026-12-01 passed
+#   Kerbal X and the watch end (design item 17; since the owner ruling of 2026-12-01 16:44Z,
+#   todo WATCH-END-SPAWN-WAITS-FOR-WARP, the warp drops to 1x at B's end and the spawn runs at
+#   once: `Watched ghost end spawn: time warp dropped to 1x for the spawn: ... "Kerbal X" ...
+#   watch=far`, and no `camera hand-off waits for warp end`; the seam's ladder then raises the
+#   warp again for the rest of the leg). Steam shape: the owner's 1000x Mun watch of 2026-12-01 passed
 #   #45's window in one frame and fell to #43's end hold. RE-PINNED 2026-12-01 to the owner
 #   ruling of 11:29Z (PR #2954, todo WATCH-END-SPAWN-RETURNS): the spawned Kerbal X no longer
 #   takes focus; the watch ends with the normal hand-back to the pad debris (`focus=ReturnToShip`,
@@ -273,6 +276,9 @@ required = [
   "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-far-start .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw24-skip-far-done ",
   "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-far-start .*?\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
   "(?s)MISSIONMARK label=fw24-skip-far-start .*?PlaybackCompleted index=[0-9]+ vessel=Kerbal X ghostWasActive=True pastEffectiveEnd=True needsSpawn=True [^\\r\\n]*watched=True .*?MISSIONMARK label=fw24-skip-far-done ",
+  # B's watched end under warp drops the warp to 1x there and spawns at once (owner ruling
+  # 2026-12-01 16:44Z, todo WATCH-END-SPAWN-WAITS-FOR-WARP).
+  "(?s)MISSIONMARK label=fw24-skip-far-start .*?\\[Policy\\] Watched ghost end spawn: time warp dropped to 1x for the spawn: #[0-9]+ \"Kerbal X\" id=[0-9a-f-]+ watch=far fromRate=[0-9.]+ fromIndex=[1-9] (?:rails|physics) - the spawn runs now and the watch ends.*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel .*?MISSIONMARK label=fw24-skip-far-done ",
   "(?s)MISSIONMARK label=fw24-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=([0-9a-f-]+) .*?MISSIONMARK label=fw24-skip-far-start .*?\\[FarWatch\\] watched ghost ends as a real vessel rec=#[0-9]+ id=\\2;",
   # B's end spawn ends the watch on the pad debris (owner ruling 2026-12-01 11:29Z): the one
   # message, the hand-back with reason GhostSpawned, Idle, and the watch-end 1x.
@@ -321,6 +327,10 @@ forbidden = [
   "(?s)MISSIONMARK label=fw24-skip-un-coasting .*?essel spawn for #[0-9]+ \\(Kerbal X\\).*?essel spawn for #[0-9]+ \\(Kerbal X\\)",
   # The restore never resumes A across the gap, nor flushes a recorder into it there.
   "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f]{32} ",
+  # Owner ruling 2026-12-01 16:44Z: the watched ghost's spawn is never deferred to the warp end.
+  "camera hand-off waits for warp end",
+  "leaving the watch kept on held ghost",
+  "time warp still above 1x after the drop",
   # Owner ruling 2026-12-01 11:29Z: nothing switches to the spawned Kerbal X while the pad
   # debris can take focus back.
   "ForceSetActiveVessel target=spawned",
