@@ -580,8 +580,8 @@ namespace Parsek
         /// <summary>
         /// The aligned attitude rule (design-ghost-attitude-seams.md): for a controllable ghost,
         /// <paramref name="attitudeSegment"/> is a display copy of <paramref name="segment"/>
-        /// carrying the ghost's aligned orbital-frame rotation and no spin, and the two flags are
-        /// set to match; otherwise it is the segment itself and the flags are untouched. Display
+        /// carrying the ghost's aligned orbital-frame rotation, and the two flags are set to
+        /// match; a spinning segment keeps its recorded spin-forward replay; otherwise it is the segment itself and the flags are untouched. Display
         /// only: anchor poses (<c>TryComputeOrbitalCheckpointAnchorPose</c>) never come here.
         /// </summary>
         internal bool TryApplyAlignedAttitude(
@@ -589,10 +589,56 @@ namespace Parsek
             out OrbitSegment attitudeSegment)
         {
             attitudeSegment = segment;
+            // A spinning segment keeps its recorded spin (real motion, e.g. PersistentRotation).
+            if (TrajectoryMath.IsSpinning(segment))
+                return false;
             if (!host.PlaybackHost.AttitudeSeams.TryGetAlignedFrameRotation(ghost, out Quaternion alignedOfr))
                 return false;
             attitudeSegment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
             return true;
+        }
+
+        /// <summary>
+        /// LateUpdate start of the attitude seam ease: hands the watched ghost (the watched
+        /// recording's primary copy) to <see cref="GhostAttitudeSeams"/>.
+        /// </summary>
+        internal void BeginAttitudeFrame()
+        {
+            GameObject watched = null;
+            WatchModeController watch = host.WatchMode;
+            if (watch != null && watch.IsWatchingGhost && host.Engine != null
+                && host.Engine.TryGetGhostState(watch.WatchedRecordingIndex, out GhostPlaybackState ws)
+                && ws != null)
+            {
+                watched = ws.ghost;
+            }
+            host.PlaybackHost.AttitudeSeams.BeginLiveFrame(watched);
+        }
+
+        /// <summary>
+        /// The final writer's attitude for one re-apply entry (design-ghost-attitude-seams.md):
+        /// the target, eased across a Recorded / Aligned seam for a controllable ghost.
+        /// </summary>
+        internal Quaternion ResolveFinalAttitude(
+            ParsekFlight.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation)
+        {
+            CelestialBody body = entry.mode == ParsekFlight.GhostPosMode.Orbit
+                ? entry.orbitBody
+                : entry.mode == ParsekFlight.GhostPosMode.CheckpointPoint
+                    ? (entry.orbitBody ?? entry.bodyBefore)
+                    : entry.bodyBefore;
+            bool hasBody = body != null && body.bodyTransform != null;
+            var frame = new GhostAttitudeFrame
+            {
+                RecordingId = ParsekFlightPlaybackHost.ResolveGhostPosEntryRecordingId(entry),
+                Aligned = entry.attitudeAligned,
+                Target = targetRotation,
+                BodyRotation = hasBody ? body.bodyTransform.rotation : Quaternion.identity,
+                BodyName = hasBody ? body.bodyName : null,
+                BodyRelativePosition = hasBody ? targetPosition - body.position : targetPosition,
+                PlaybackUT = entry.mode == ParsekFlight.GhostPosMode.Orbit ? entry.orbitUT : entry.pointUT,
+            };
+            return host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame);
         }
 
         internal static Vector3d ResolveOrbitContinuityOffset(ParsekFlight.GhostPosEntry entry, double playbackUT)

@@ -41,7 +41,7 @@ namespace Parsek
     /// attitude eases from the last shown one to the new target over <see cref="EaseSeconds"/>
     /// of real time; a watch moving from ghost A to a new ghost B seeds B's ease from A's last
     /// attitude. Owned by the flight playback host and driven only by its final writer
-    /// (<c>ParsekFlightPlaybackHost.ApplyGhostReapplyTransform</c>), so the ease happens in one
+    /// (the playback host's ApplyGhostReapplyTransform, through the positioner's ResolveFinalAttitude), so the ease happens in one
     /// place. Display-only: nothing here is saved, and uncontrolled ghosts never reach it.
     /// The decision core (<see cref="BeginFrame(int, float)"/>, <see cref="Resolve"/>)
     /// is pure; the live adapters keep every Unity read in NoInlining helpers.
@@ -105,10 +105,6 @@ namespace Parsek
         private float lastPruneRealTime = float.NegativeInfinity;
         private float frameRealTime;
         private int frameCount = -1;
-
-        internal int TrackCountForTesting => tracks.Count;
-        internal bool HasPendingHandoffForTesting => pendingHandoff != null;
-        internal bool IsEasingForTesting(int ghostId) => tracks.TryGetValue(ghostId, out Track t) && t.easing;
 
         // ------------------------------------------------------------------
         // Pure decision core
@@ -428,20 +424,16 @@ namespace Parsek
             return entry;
         }
 
-        /// <summary>LateUpdate start: the watched ghost, the frame's real time, the caches' prune.</summary>
+        /// <summary>
+        /// LateUpdate start: the watched ghost (null when none), the frame's real time, the
+        /// caches' prune. The flight positioner resolves the watched ghost and calls this.
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal void BeginFrame(ParsekFlight host)
+        internal void BeginLiveFrame(GameObject watchedGhost)
         {
             frameRealTime = Time.unscaledTime;
             frameCount = Time.frameCount;
-            int watchedId = 0;
-            WatchModeController watch = host != null ? host.WatchMode : null;
-            if (watch != null && watch.IsWatchingGhost && host.Engine != null
-                && host.Engine.TryGetGhostState(watch.WatchedRecordingIndex, out GhostPlaybackState ws)
-                && ws != null && ws.ghost != null)
-            {
-                watchedId = ws.ghost.GetInstanceID();
-            }
+            int watchedId = watchedGhost != null ? watchedGhost.GetInstanceID() : 0;
             if (frameRealTime - lastPruneRealTime >= PruneIntervalSeconds)
                 PruneDestroyedAxes();
             BeginFrame(watchedId, frameRealTime);
@@ -461,50 +453,23 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The final writer's attitude for one re-apply entry: unchanged for an uncontrolled
-        /// ghost, else the target eased across an attitude seam.
+        /// The final writer's attitude for one ghost: <paramref name="frame"/>'s target
+        /// unchanged for an uncontrolled ghost (or before the first <see cref="BeginLiveFrame"/>),
+        /// else eased across an attitude seam. The caller fills the placement fields of
+        /// <paramref name="frame"/>; this fills the ghost id, the clock and the watched flag.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal Quaternion ResolveFinalRotation(
-            ParsekFlight.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation)
+        internal Quaternion ResolveLive(GameObject ghost, GhostAttitudeFrame frame)
         {
-            if (entry.ghost == null || frameCount < 0)
-                return targetRotation;
-            AxisEntry axis = ResolveAxisEntry(entry.ghost);
-            if (!axis.controllable)
-                return targetRotation;
-
-            CelestialBody body = ResolveAttitudeBody(entry);
-            bool hasBody = body != null && body.bodyTransform != null;
-            int id = entry.ghost.GetInstanceID();
-            var f = new GhostAttitudeFrame
-            {
-                GhostId = id,
-                RecordingId = ParsekFlightPlaybackHost.ResolveGhostPosEntryRecordingId(entry),
-                Aligned = entry.attitudeAligned,
-                Target = targetRotation,
-                BodyRotation = hasBody ? body.bodyTransform.rotation : Quaternion.identity,
-                BodyName = hasBody ? body.bodyName : null,
-                BodyRelativePosition = hasBody ? targetPosition - body.position : targetPosition,
-                PlaybackUT = entry.mode == ParsekFlight.GhostPosMode.Orbit ? entry.orbitUT : entry.pointUT,
-                RealTime = frameRealTime,
-                FrameCount = frameCount,
-                Watched = id == watchedGhostId,
-            };
-            return Resolve(f);
-        }
-
-        private static CelestialBody ResolveAttitudeBody(ParsekFlight.GhostPosEntry entry)
-        {
-            switch (entry.mode)
-            {
-                case ParsekFlight.GhostPosMode.Orbit:
-                    return entry.orbitBody;
-                case ParsekFlight.GhostPosMode.CheckpointPoint:
-                    return entry.orbitBody ?? entry.bodyBefore;
-                default:
-                    return entry.bodyBefore;
-            }
+            if (ghost == null || frameCount < 0)
+                return frame.Target;
+            if (!ResolveAxisEntry(ghost).controllable)
+                return frame.Target;
+            frame.GhostId = ghost.GetInstanceID();
+            frame.RealTime = frameRealTime;
+            frame.FrameCount = frameCount;
+            frame.Watched = frame.GhostId == watchedGhostId;
+            return Resolve(frame);
         }
     }
 }

@@ -218,7 +218,7 @@ namespace Parsek.Tests
             seams.BeginFrame(0, 0f);
             Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, 0.0, 0f, 0, Pos(0)));
             Assert.Equal(AlignedRot, applied);
-            Assert.False(seams.IsEasingForTesting(7));
+            Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam:"));
         }
 
         [Fact]
@@ -243,7 +243,6 @@ namespace Parsek.Tests
 
             Assert.True(firstAngle > 80f, "the first eased frame still shows the recorded attitude: " + firstAngle);
             Assert.True(lastAngleToTarget < 0.01f);
-            Assert.False(seams.IsEasingForTesting(7));
 
             Assert.Contains(logLines, l => l.Contains("[INFO][GhostAttitude]")
                 && l.Contains("Attitude seam: rec=recA from=Recorded to=Aligned jumpDeg=90.0 ease=1.5s ut=0.3"));
@@ -263,8 +262,8 @@ namespace Parsek.Tests
             var seams = new GhostAttitudeSeams();
             int frame = PlayRecorded(seams, 7, 3);
             seams.BeginFrame(0, frame * 0.1f);
-            seams.Resolve(Frame(7, true, AlignedRot, frame * 0.1, frame * 0.1f, frame, Pos(frame * 0.1)));
-            Assert.True(seams.IsEasingForTesting(7));
+            Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, frame * 0.1, frame * 0.1f, frame, Pos(frame * 0.1)));
+            Assert.True(TrajectoryMath.ComputeQuaternionAngleDegrees(applied, AlignedRot) > 80f, "the ease starts from the shown attitude");
             Assert.Contains(logLines, l => l.Contains("[VERBOSE][GhostAttitude]") && l.Contains("Attitude seam: rec=recA from=Recorded to=Aligned"));
         }
 
@@ -276,7 +275,7 @@ namespace Parsek.Tests
             seams.BeginFrame(0, frame * 0.1f);
             Quaternion applied = seams.Resolve(Frame(7, false, AlignedRot, frame * 0.1, frame * 0.1f, frame, Pos(frame * 0.1)));
             Assert.Equal(AlignedRot, applied);
-            Assert.False(seams.IsEasingForTesting(7));
+            Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam: rec="));
         }
 
         [Fact]
@@ -288,7 +287,7 @@ namespace Parsek.Tests
             seams.BeginFrame(0, frame * 0.1f);
             Quaternion applied = seams.Resolve(Frame(7, true, nearly, frame * 0.1, frame * 0.1f, frame, Pos(frame * 0.1)));
             Assert.Equal(nearly, applied);
-            Assert.False(seams.IsEasingForTesting(7));
+            Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam: rec="));
         }
 
         [Fact]
@@ -299,7 +298,7 @@ namespace Parsek.Tests
             seams.BeginFrame(0, frame * 0.1f);
             Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, 0.0, frame * 0.1f, frame, Pos(0.0)));
             Assert.Equal(AlignedRot, applied);
-            Assert.False(seams.IsEasingForTesting(7));
+            Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam: rec="));
             Assert.Contains(logLines, l => l.Contains("Attitude seam skipped: rec=recA reason=ut-backwards"));
         }
 
@@ -312,7 +311,7 @@ namespace Parsek.Tests
             Vector3d far = Pos(frame * 0.1) + new Vector3d(0.0, 5.0e6, 0.0);
             Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, frame * 0.1, frame * 0.1f, frame, far));
             Assert.Equal(AlignedRot, applied);
-            Assert.False(seams.IsEasingForTesting(7));
+            Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam: rec="));
             Assert.Contains(logLines, l => l.Contains("Attitude seam skipped: rec=recA reason=teleport"));
         }
 
@@ -325,7 +324,7 @@ namespace Parsek.Tests
             seams.BeginFrame(0, later);
             Quaternion applied = seams.Resolve(Frame(7, true, AlignedRot, frame * 0.1 + 3.0, later, frame + 30, Pos(frame * 0.1 + 3.0)));
             Assert.Equal(AlignedRot, applied);
-            Assert.False(seams.IsEasingForTesting(7));
+            Assert.DoesNotContain(logLines, l => l.Contains("Attitude seam: rec="));
         }
 
         [Fact]
@@ -363,12 +362,10 @@ namespace Parsek.Tests
             var seams = new GhostAttitudeSeams();
             HandoffScenario(seams, 0.5f, new Vector3d(100.0, 0.0, 0.0), out Quaternion appliedB);
 
-            Assert.True(seams.IsEasingForTesting(2));
             Assert.True(TrajectoryMath.ComputeQuaternionAngleDegrees(appliedB, RecordedRot) < 1f,
                 "B's first frame shows A's last attitude");
             Assert.Contains(logLines, l => l.Contains("[INFO][GhostAttitude]")
                 && l.Contains("Attitude seam: watch handoff from=recA to=recB jumpDeg=90.0 ease=1.5s ut="));
-            Assert.False(seams.HasPendingHandoffForTesting);
         }
 
         [Fact]
@@ -376,7 +373,6 @@ namespace Parsek.Tests
         {
             var seams = new GhostAttitudeSeams();
             HandoffScenario(seams, 2.5f, new Vector3d(100.0, 0.0, 0.0), out Quaternion appliedB);
-            Assert.False(seams.IsEasingForTesting(2));
             Assert.Equal(AlignedRot, appliedB);
             Assert.Contains(logLines, l => l.Contains("Attitude seam: watch handoff refused from=recA to=recB reason=time"));
         }
@@ -386,7 +382,6 @@ namespace Parsek.Tests
         {
             var seams = new GhostAttitudeSeams();
             HandoffScenario(seams, 0.5f, new Vector3d(5000.0, 0.0, 0.0), out Quaternion appliedB);
-            Assert.False(seams.IsEasingForTesting(2));
             Assert.Equal(AlignedRot, appliedB);
             Assert.Contains(logLines, l => l.Contains("Attitude seam: watch handoff refused from=recA to=recB reason=distance"));
         }
@@ -401,8 +396,11 @@ namespace Parsek.Tests
             Quaternion applied = seams.Resolve(Frame(3, true, AlignedRot, frame * 0.1, rt, frame,
                 Pos(frame * 0.1), watched: false, rec: "recC"));
             Assert.Equal(AlignedRot, applied);
-            Assert.False(seams.IsEasingForTesting(3));
-            Assert.True(seams.HasPendingHandoffForTesting);
+            // The hand-off is still pending: the watched ghost's first frame takes it.
+            Quaternion appliedB = seams.Resolve(Frame(2, true, AlignedRot, frame * 0.1, rt, frame,
+                Pos(frame * 0.1), watched: true, rec: "recB"));
+            Assert.True(TrajectoryMath.ComputeQuaternionAngleDegrees(appliedB, RecordedRot) < 1f);
+            Assert.Contains(logLines, l => l.Contains("Attitude seam: watch handoff from=recA to=recB"));
         }
 
         private static void AssertVector(Vector3 expected, Vector3 actual, float tolerance = 1e-3f)

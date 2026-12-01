@@ -74,7 +74,7 @@ namespace Parsek
         internal void ApplyGhostPosEntries(ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (ParsekFlight.ShouldProcessGhostPositionReapply(phase))
-                AttitudeSeams.BeginFrame(host);
+                host.Positioner.BeginAttitudeFrame();
             int skippedNonReFlyPreCull = 0;
             for (int i = 0; i < host.ghostPosEntries.Count; i++)
             {
@@ -497,7 +497,7 @@ namespace Parsek
 
             entry.ghost.transform.position = targetPosition;
             entry.ghost.transform.rotation =
-                AttitudeSeams.ResolveFinalRotation(entry, targetPosition, targetRotation);
+                host.Positioner.ResolveFinalAttitude(entry, targetPosition, targetRotation);
         }
 
         internal static string ResolveGhostPosEntryRecordingId(ParsekFlight.GhostPosEntry entry)

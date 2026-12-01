@@ -14,7 +14,9 @@ on-rails stretches, or from one recording's ghost to the next recording's ghost.
    has `ModuleCommand`) on any orbit-driven placement is shown lined up with its path: its nose
    axis exactly along the orbital velocity, its top (vessel-local -Z; KSP's `transform.forward`
    is the belly) rolled toward radial-out. Orbit segments, orbital checkpoints (with or without
-   frames), predicted tails and continuation coasts all count, spinning segments too.
+   frames), predicted tails and continuation coasts all count. A segment recorded spinning (above
+   `TrajectoryMath.SpinThreshold`, e.g. under PersistentRotation) keeps its spin-forward replay:
+   that is real recorded motion, and the seam ease covers the switch to and from it.
 2. **Nose axis.** The vessel's engines choose which end points forward: the summed direction the
    engines push, else the command parts' summed up axis, else the root's up axis.
 3. **Seam ease.** When the attitude source changes between recorded and aligned, the attitude
@@ -51,17 +53,19 @@ as before, and never ease.
   `attitudeAligned`, set truthfully per site (a planet-turned tail and the predicted-tail slide
   register a SinglePoint entry marked with the tail's source).
 - **Seam ease, one place.** The final writer `ParsekFlightPlaybackHost.ApplyGhostReapplyTransform`
-  asks `GhostAttitudeSeams.ResolveFinalRotation` (an instance owned by the playback host,
-  `AttitudeSeams`) for the rotation to write. For a controllable ghost it keeps, per ghost
+  asks `ParsekFlightGhostPositioner.ResolveFinalAttitude` for the rotation to write; that reads the
+  entry's body, UT and `attitudeAligned` and hands them to `GhostAttitudeSeams.ResolveLive` (an
+  instance owned by the playback host, `AttitudeSeams`). The seams class names no flight
+  controller type, so it stays out of the Controllers dependency knot. For a controllable ghost it keeps, per ghost
   instance, the last applied attitude (stored body-fixed, so the planet frame cannot drift it)
   and the last source; a source change whose jump is at least 0.5 deg starts a 1.5 s smoothstep
   ease (real time, `Time.unscaledTime`). No ease when the playback UT went backwards (loop
   restart, rewind), when the ghost teleported (body-relative jump beyond 1 km + 30 km/s * |dUT|),
   on a ghost's first frame, or after a ghost was not written for over 1 s. Tracks are pruned
   5 s after their last write.
-- **Watch hand-off.** `GhostAttitudeSeams.BeginFrame` (LateUpdate start) reads the watched
-  ghost through `WatchModeController.WatchedRecordingIndex` and the engine's ghost state
-  (primary copy). A change from A notes a pending hand-off; the next watched ghost's first frame
+- **Watch hand-off.** At LateUpdate start `ParsekFlightGhostPositioner.BeginAttitudeFrame` reads
+  the watched ghost through `WatchModeController.WatchedRecordingIndex` and the engine's ghost
+  state (primary copy) and passes it to `GhostAttitudeSeams.BeginLiveFrame`. A change from A notes a pending hand-off; the next watched ghost's first frame
   accepts it within the time and distance limits and same body, else logs the refusal.
 - **What is not touched.** `ComputeOrbitalRotation` itself, `TryComputeOrbitalCheckpointAnchorPose`
   and `Rendering/ProductionAnchorWorldFrameResolver.cs` produce the ANCHOR poses Relative
@@ -70,7 +74,7 @@ as before, and never ease.
 - **Render tracer.** The tracing-only expected attitude
   (`TryResolveRecordedAttitudeForTrace`) decodes the same substitute for a controllable ghost,
   so `dRotDeg` keeps measuring the data selection and what happens after the decode. The
-  `rotRef` token follows the decoded branch (an aligned spin segment reads `orbit-ofr`), and the
+  `rotRef` token follows the decoded branch (a spinning segment is never aligned, so it still reads `orbit-spin`), and the
   `UpdatePath` line prints `rotationMode=aligned`.
 
 ## 3. Log lines (tag `GhostAttitude`)
@@ -86,9 +90,9 @@ as before, and never ease.
 
 - A capsule on a synthetic tail through the atmosphere is shown nose-first (along its velocity),
   not heat-shield-first as it flew; its recorded physics frames keep the real attitude.
-- A spinning controllable vessel no longer spins on rails (the PersistentRotation spin-forward
-  replay now applies to uncontrolled ghosts only). Lane `MC-5-persistent-rotation` pins the
-  spin-forward replay of a Kerbal X and reds against this rule until it is re-pinned.
+- A spinning segment keeps its recorded spin, so a slowly spinning controllable vessel does not
+  line up with its path on that segment (lane `MC-5-persistent-rotation` keeps pinning the
+  spin-forward replay).
 - Uncontrolled ghosts are unchanged, including their snap at a seam.
 - The watch hand-off reads the watched recording's primary ghost; an overlap-cycle watch gets
   Verbose seam lines and no hand-off seed.
