@@ -87,6 +87,8 @@ namespace Parsek
 
         /// <summary>Ticks a queued restore waits: the message's frame has rendered by the second.</summary>
         internal const int RestoreQueueTicks = 2;
+        /// <summary>Ticks a pressed start waits behind the preparing message (5.2, 11.17), as the restore does.</summary>
+        internal const int StartQueueTicks = 2;
 
         // Disk gate cache: the save folder walk is too slow for the button's every frame.
         private static float diskCheckedReal = -1000f;
@@ -113,6 +115,10 @@ namespace Parsek
         internal static Action WarpTo1xForTesting;
         /// <summary>Test seam: the game is paused (null = the game's).</summary>
         internal static Func<bool> PausedForTesting;
+        /// <summary>Test seam: the entry gate a pressed start reads first (null = the game's).</summary>
+        internal static Func<string, RewatchEntryVerdict> EntryVerdictForTesting;
+        /// <summary>Test seam: the start a pressed start runs (null = TryStart).</summary>
+        internal static Func<string, bool> StartForTesting;
 
         // The far watch and the Missions window reach the session through RewatchHooks.
         static RewatchSession()
@@ -143,8 +149,11 @@ namespace Parsek
         internal static bool LastReturnColdLoaded => lastReturnColdLoaded;
         internal static RewatchLeaveReason LastLeaveReason => lastLeaveReason;
 
-        // A Rewatch press, run from the next Update (never inside the button's GUI draw).
+        // A Rewatch press, run from a later Update (never inside the button's GUI draw).
         private static string pendingStartTreeId;
+        // The tick the preparing message went up for the pending start (-1: not yet shown);
+        // the start waits StartQueueTicks behind it, so the message's frame renders first.
+        private static int startQueuedTick = -1;
         // Every TryStart run, refused or not (the seam's start reads it to know its press ran).
         private static int startAttempts;
 
@@ -443,6 +452,7 @@ namespace Parsek
             {
                 refusal = "return-point-" + problem;
                 ParsekLog.Warn(Tag, "Aborted phase=Preparing reason=" + refusal);
+                ClearVisitMessage();
                 ParsekLog.ScreenMessage("Rewatch could not start: the save could not be copied", 5f);
                 SetState(RewatchState.Idle, "prepare-failed");
                 ClearVisit();
@@ -481,6 +491,7 @@ namespace Parsek
                     return false;
                 }
                 SetState(RewatchState.Idle, "rewind-refused");
+                ClearVisitMessage();
                 ClearVisit();
                 ParsekLog.ScreenMessage("Rewatch could not start: the launch save did not load", 5f);
                 return false;
@@ -514,13 +525,7 @@ namespace Parsek
                 return;
             }
             if (pendingStartTreeId != null)
-            {
-                string treeId = pendingStartTreeId;
-                pendingStartTreeId = null;
-                string refusal;
-                if (state == RewatchState.Idle && !TryStart(treeId, out refusal))
-                    ParsekLog.Info(Tag, "start from the Missions window refused reason=" + (refusal ?? "(none)"));
-            }
+                TickPendingStart();
             if (pendingLeave)
             {
                 pendingLeave = false;
@@ -703,6 +708,94 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// A pressed start (5.2, 11.17): the first tick reads the gate and, when it passes, puts
+        /// up the preparing message; the start itself (the entry save and the copy, which hold
+        /// the game for a few seconds on a large career) runs <see cref="StartQueueTicks"/>
+        /// ticks later, so the message's frame has rendered and the press never looks frozen.
+        /// A refused gate starts nothing and shows nothing, as before.
+        /// </summary>
+        private static void TickPendingStart()
+        {
+            string treeId = pendingStartTreeId;
+            bool shown = startQueuedTick >= 0;
+            bool idle = state == RewatchState.Idle;
+            string why = null;
+            if (!shown)
+            {
+                if (!idle)
+                    why = RewatchDecisions.TokenSessionActive;
+                else
+                {
+                    RewatchEntryVerdict verdict = EntryVerdictForTesting != null
+                        ? EntryVerdictForTesting(treeId) : EvaluateEntryForTree(treeId, out Recording _);
+                    if (!verdict.Allowed)
+                        why = verdict.Token;
+                }
+            }
+            RewatchPendingStartStep step = RewatchDecisions.DecidePendingStart(shown, tickCount - startQueuedTick,
+                StartQueueTicks, idle, why == null);
+            switch (step)
+            {
+                case RewatchPendingStartStep.Refuse:
+                    pendingStartTreeId = null;
+                    startAttempts++;
+                    ParsekLog.Info(Tag, "start from the Missions window refused reason=" + (why ?? "(none)"));
+                    return;
+                case RewatchPendingStartStep.ShowMessage:
+                    startQueuedTick = tickCount;
+                    ShowVisitMessage(RewatchDecisions.PreparingText, PreparingMessageSeconds);
+                    ParsekLog.Info(Tag, "Preparing message shown mission=" + (treeId ?? "(none)")
+                        + ": the start runs once the message's frame has rendered");
+                    return;
+                case RewatchPendingStartStep.Wait:
+                    return;
+            }
+            pendingStartTreeId = null;
+            startQueuedTick = -1;
+            string refusal = state == RewatchState.Idle ? null : RewatchDecisions.TokenSessionActive;
+            bool started = false;
+            if (refusal == null)
+            {
+                if (StartForTesting != null)
+                {
+                    started = StartForTesting(treeId);
+                    refusal = started ? null : "test";
+                }
+                else
+                    started = TryStart(treeId, out refusal);
+            }
+            if (!started)
+            {
+                ParsekLog.Info(Tag, "start from the Missions window refused reason=" + (refusal ?? "(none)"));
+                ClearVisitMessage();
+            }
+        }
+
+        /// <summary>The preparing message's duration: it covers the copy and the rewind's load request.</summary>
+        internal const float PreparingMessageSeconds = 10f;
+
+        /// <summary>Takes the visit's message off the screen (the preparing message once the flight starts).</summary>
+        private static void ClearVisitMessage()
+        {
+            ScreenMessage m = visitMessage;
+            visitMessage = null;
+            if (m != null)
+                RemoveScreenMessageCore(m);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RemoveScreenMessageCore(ScreenMessage m)
+        {
+            try
+            {
+                ScreenMessages.RemoveMessage(m);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         /// <summary>The visit's one screen message: the countdown's number, then the restore message.</summary>
         private static void ShowVisitMessage(string text, float duration)
         {
@@ -816,6 +909,7 @@ namespace Parsek
             dronePid = pv.persistentId;
             droneGuid = pv.vesselID;
             SetState(RewatchState.Entering, "rewound-scene-ready");
+            ClearVisitMessage();
             otherSceneLoadedWhileEntering = false;
             enteringFlightLoaded = false;
             enteringWatchdogFired = false;
@@ -1340,6 +1434,7 @@ namespace Parsek
         {
             DiscardPendingReturnPoint("cold-load");
             pendingStartTreeId = null;
+            startQueuedTick = -1;
             tickCount = 0;
             pendingLeave = false;
             pendingLeaveReason = RewatchLeaveReason.Aborted;
@@ -1421,6 +1516,8 @@ namespace Parsek
             WarpRateForTesting = null;
             WarpTo1xForTesting = null;
             PausedForTesting = null;
+            EntryVerdictForTesting = null;
+            StartForTesting = null;
             pendingDiscardDir = null;
         }
 

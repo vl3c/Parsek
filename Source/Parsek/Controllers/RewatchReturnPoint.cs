@@ -123,6 +123,162 @@ namespace Parsek
                 return RewatchMarker.ToHex(sha.ComputeHash(fs));
         }
 
+        private const int CompareBufferBytes = 1 << 16;
+
+        /// <summary>
+        /// The two files hold the same bytes (same length, then every byte compared). A plain
+        /// read and compare, far cheaper than a hash under Mono's managed SHA-1 (11.17).
+        /// </summary>
+        internal static bool FilesEqual(string a, string b)
+        {
+            using (var fa = new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.Read, CompareBufferBytes))
+            using (var fb = new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.Read, CompareBufferBytes))
+            {
+                if (fa.Length != fb.Length)
+                    return false;
+                var ba = new byte[CompareBufferBytes];
+                var bb = new byte[CompareBufferBytes];
+                while (true)
+                {
+                    int na = ReadFull(fa, ba);
+                    int nb = ReadFull(fb, bb);
+                    if (na != nb)
+                        return false;
+                    if (na == 0)
+                        return true;
+                    for (int i = 0; i < na; i++)
+                        if (ba[i] != bb[i])
+                            return false;
+                }
+            }
+        }
+
+        private static int ReadFull(Stream s, byte[] buf)
+        {
+            int total = 0;
+            while (total < buf.Length)
+            {
+                int n = s.Read(buf, total, buf.Length - total);
+                if (n <= 0)
+                    break;
+                total += n;
+            }
+            return total;
+        }
+
+        /// <summary>The copy of a marker entry, which must exist with the recorded size; else it throws.</summary>
+        internal static string CopyPathChecked(string copyDir, RewatchFileEntry m)
+        {
+            string copy = Path.Combine(copyDir, m.Path);
+            var fi = new FileInfo(copy);
+            if (!fi.Exists)
+                throw new IOException("return point copy missing path=" + m.Path);
+            if (fi.Length != m.Size)
+                throw new IOException(string.Format(ic, "return point copy resized path={0} recorded={1} copy={2}",
+                    m.Path, m.Size, fi.Length));
+            return copy;
+        }
+
+        /// <summary>
+        /// The content check of 6.2 and 6.4 (11.17): does a save-folder file still hold the
+        /// return point's bytes for its marker entry? An older marker carries each file's entry
+        /// SHA-1 and the file is hashed against it. A newer marker carries none: the file is
+        /// compared byte for byte with its copy, which must exist with the recorded size (a
+        /// copy missing or resized throws, the return point is damaged and the restore keeps
+        /// the marker). Counts what it hashed and compared for the summary line.
+        /// </summary>
+        internal sealed class ContentCheck
+        {
+            private readonly string saveDir;
+            private readonly string copyDir;
+            internal int HashedFiles;
+            internal long HashedBytes;
+            internal int ComparedFiles;
+            internal long ComparedBytes;
+
+            internal ContentCheck(string saveDir, string pointDir)
+            {
+                this.saveDir = saveDir;
+                copyDir = Path.Combine(pointDir, CopyDirName);
+            }
+
+            internal bool SameAsReturnPoint(RewatchFileEntry m, RewatchFileEntry c)
+            {
+                string cur = Path.Combine(saveDir, c.Path);
+                if (!string.IsNullOrEmpty(m.Sha1))
+                {
+                    c.Sha1 = Sha1Of(cur);
+                    HashedFiles++;
+                    HashedBytes += c.Size;
+                    return string.Equals(c.Sha1, m.Sha1, StringComparison.OrdinalIgnoreCase);
+                }
+                string copy = CopyPathChecked(copyDir, m);
+                ComparedFiles++;
+                ComparedBytes += c.Size;
+                return FilesEqual(cur, copy);
+            }
+        }
+
+        /// <summary>
+        /// Runs the content check for every current file the plan must decide by content
+        /// (<see cref="RewatchRestorePlan.NeedsHash"/> at <paramref name="trustBefore"/>), keyed
+        /// by the normalised path. With <paramref name="earlier"/>, a file not in
+        /// <paramref name="recheck"/> whose size and time are those of
+        /// <paramref name="earlierStat"/> keeps its earlier answer.
+        /// </summary>
+        internal static Dictionary<string, bool> CheckContent(IList<RewatchFileEntry> markerFiles,
+            IList<RewatchFileEntry> current, long trustBefore, ContentCheck check,
+            Dictionary<string, bool> earlier, Dictionary<string, RewatchFileEntry> earlierStat, HashSet<string> recheck)
+        {
+            var listed = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < markerFiles.Count; i++)
+                if (markerFiles[i] != null && !string.IsNullOrEmpty(markerFiles[i].Path))
+                    listed[RewatchRestorePlan.Norm(markerFiles[i].Path)] = markerFiles[i];
+            var same = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < current.Count; i++)
+            {
+                RewatchFileEntry c = current[i];
+                string key = RewatchRestorePlan.Norm(c.Path);
+                RewatchFileEntry m;
+                if (!listed.TryGetValue(key, out m) || !RewatchRestorePlan.NeedsHash(m, c, trustBefore))
+                    continue;
+                bool was;
+                RewatchFileEntry before;
+                if (earlier != null && (recheck == null || !recheck.Contains(key))
+                    && earlier.TryGetValue(key, out was) && earlierStat != null && earlierStat.TryGetValue(key, out before)
+                    && before.Size == c.Size && before.MTimeUtcTicks == c.MTimeUtcTicks)
+                {
+                    same[key] = was;
+                    continue;
+                }
+                same[key] = check.SameAsReturnPoint(m, c);
+            }
+            return same;
+        }
+
+        /// <summary>The plan's content answer from a check's results; a file with no answer reads as different.</summary>
+        internal static Func<RewatchFileEntry, RewatchFileEntry, bool> SameFrom(Dictionary<string, bool> same)
+        {
+            return (m, c) =>
+            {
+                bool v;
+                return same != null && same.TryGetValue(RewatchRestorePlan.Norm(c.Path), out v) && v;
+            };
+        }
+
+        /// <summary>
+        /// The recovery's full compare (6.4): every listed file present with its recorded size
+        /// has its content checked (no size and time prefilter), then the plan. Throws on I/O.
+        /// </summary>
+        internal static RewatchRestorePlan PlanFull(string saveDir, string pointDir, RewatchMarker marker,
+            out List<RewatchFileEntry> current, out ContentCheck check)
+        {
+            current = ListFolder(saveDir, hash: false);
+            check = new ContentCheck(saveDir, pointDir);
+            Dictionary<string, bool> same = CheckContent(marker.Files, current, long.MinValue, check, null, null, null);
+            return RewatchRestorePlan.Compute(marker.Files, current, long.MinValue, SameFrom(same));
+        }
+
         // ------------------------------------------------------------------ prepare (5.2 steps 3-4)
 
         internal struct CopyStats
@@ -134,13 +290,15 @@ namespace Parsek
 
         /// <summary>
         /// Copies <paramref name="saveDir"/> into <c>pointDir/copy/</c> (every file but the
-        /// contents of <c>Backup/</c>, whose names are only listed) and returns the listing with
-        /// each file's SHA-1. Throws on an I/O failure (the caller discards the partial copy).
+        /// contents of <c>Backup/</c>, whose names are only listed) and returns the listing:
+        /// each file's path, size and last write time, no digest (11.17: the copy itself is the
+        /// reference the restore compares with). Each copy is checked to have the listed size.
+        /// Throws on an I/O failure (the caller discards the partial copy).
         /// </summary>
         internal static List<RewatchFileEntry> CopyFolder(string saveDir, string pointDir, out CopyStats stats)
         {
             stats = default(CopyStats);
-            List<RewatchFileEntry> listing = ListFolder(saveDir, hash: true);
+            List<RewatchFileEntry> listing = ListFolder(saveDir, hash: false);
             string copyDir = Path.Combine(pointDir, CopyDirName);
             if (Directory.Exists(copyDir))
                 Directory.Delete(copyDir, true);
@@ -156,6 +314,10 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(dstDir))
                     Directory.CreateDirectory(dstDir);
                 File.Copy(src, dst, true);
+                long copied = new FileInfo(dst).Length;
+                if (copied != f.Size)
+                    throw new IOException(string.Format(ic, "copy size differs path={0} listed={1} copy={2}",
+                        f.Path, f.Size, copied));
                 stats.Files++;
                 stats.Bytes += f.Size;
             }
@@ -200,6 +362,7 @@ namespace Parsek
                     Discard(pointDir, "entry-save-failed");
                     return "entry-save-failed";
                 }
+                long saveMs = sw.ElapsedMilliseconds;
                 CopyStats stats;
                 List<RewatchFileEntry> listing = CopyFolder(saveDir, pointDir, out stats);
                 marker.Files.AddRange(listing);
@@ -207,8 +370,9 @@ namespace Parsek
                 WriteMarker(pointDir, marker);
                 sw.Stop();
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic,
-                    "Return point saved folder={0} files={1} bytes={2} ms={3} digest={4}",
-                    marker.SaveFolder ?? "(none)", stats.Files, stats.Bytes, sw.ElapsedMilliseconds, stats.Digest));
+                    "Return point saved folder={0} files={1} bytes={2} ms={3} saveMs={4} copyMs={5} reference=copy digest={6}",
+                    marker.SaveFolder ?? "(none)", stats.Files, stats.Bytes, sw.ElapsedMilliseconds, saveMs,
+                    sw.ElapsedMilliseconds - saveMs, stats.Digest));
                 return null;
             }
             catch (Exception ex)
@@ -233,22 +397,27 @@ namespace Parsek
             internal int StatOnly;
             internal int HashedFiles;
             internal long HashedBytes;
+            /// <summary>Files compared byte for byte with their copy (a marker with no entry digests).</summary>
+            internal int ComparedFiles;
+            internal long ComparedBytes;
             internal string Problem;
         }
 
         /// <summary>
         /// 6.2 over a marker that is Ready or Restoring: phase Restoring; list the folder by
-        /// size and last write time, hash only the files the size and time prefilter cannot
-        /// vouch for (<see cref="RewatchRestorePlan.NeedsHash"/>), compare with the marker
-        /// (<see cref="RewatchRestorePlan.Compute(IList{RewatchFileEntry}, IList{RewatchFileEntry}, long)"/>);
-        /// copy back what is missing or differs, delete what the marker does not list (a listed
+        /// size and last write time, check the content of only the files the size and time
+        /// prefilter cannot vouch for (<see cref="RewatchRestorePlan.NeedsHash"/>; a byte
+        /// comparison with the copy, or a hash against an older marker's entry digest,
+        /// <see cref="ContentCheck"/>), plan; copy back what is missing or differs (each source
+        /// copy must have its recorded size), delete what the marker does not list (a listed
         /// <c>Backup/</c> name that is gone is a Warn only); verify: every file copied back is
-        /// hashed again, every other file listed again by size and time (and hashed when the
-        /// prefilter does not vouch for it and it changed since the plan); on a clean verify
-        /// phase Restored, then (with <paramref name="discardOnSuccess"/>) the copy and the
-        /// marker are deleted, else the caller deletes them later. A mismatch after the restore
-        /// keeps the marker for the next start's recovery. <paramref name="logPrefix"/> heads the
-        /// one summary line (<c>Return restore</c>, or the recovery's own).
+        /// checked again against the copy, every other file listed again by size and time (and
+        /// checked again when the prefilter does not vouch for it and it changed since the plan);
+        /// on a clean verify phase Restored, then (with <paramref name="discardOnSuccess"/>) the
+        /// copy and the marker are deleted, else the caller deletes them later. A mismatch after
+        /// the restore, or a damaged copy, keeps the marker for the next start's recovery.
+        /// <paramref name="logPrefix"/> heads the one summary line (<c>Return restore</c>, or the
+        /// recovery's own).
         /// </summary>
         internal static RestoreOutcome Restore(string saveDir, string pointDir, string logPrefix,
             bool discardOnSuccess = true)
@@ -273,28 +442,19 @@ namespace Parsek
                 for (int i = 0; i < marker.Files.Count; i++)
                     if (marker.Files[i] != null && !string.IsNullOrEmpty(marker.Files[i].Path))
                         listed[RewatchRestorePlan.Norm(marker.Files[i].Path)] = marker.Files[i];
-                int hashedFiles = 0;
-                long hashedBytes = 0;
+                var check = new ContentCheck(saveDir, pointDir);
                 List<RewatchFileEntry> current = ListFolder(saveDir, hash: false);
                 var planStat = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < current.Count; i++)
-                {
-                    RewatchFileEntry c = current[i];
-                    string key = RewatchRestorePlan.Norm(c.Path);
-                    planStat[key] = c;
-                    RewatchFileEntry m;
-                    if (listed.TryGetValue(key, out m) && RewatchRestorePlan.NeedsHash(m, c, trustBefore))
-                    {
-                        c.Sha1 = Sha1Of(Path.Combine(saveDir, c.Path));
-                        hashedFiles++;
-                        hashedBytes += c.Size;
-                    }
-                }
-                RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current, trustBefore);
+                    planStat[RewatchRestorePlan.Norm(current[i].Path)] = current[i];
+                Dictionary<string, bool> planSame = CheckContent(marker.Files, current, trustBefore, check, null, null, null);
+                RewatchRestorePlan plan = RewatchRestorePlan.Compute(marker.Files, current, trustBefore, SameFrom(planSame));
                 string copyDir = Path.Combine(pointDir, CopyDirName);
                 for (int i = 0; i < plan.Restore.Count; i++)
                 {
-                    string src = Path.Combine(copyDir, plan.Restore[i]);
+                    RewatchFileEntry m;
+                    string src = listed.TryGetValue(plan.Restore[i], out m)
+                        ? CopyPathChecked(copyDir, m) : Path.Combine(copyDir, plan.Restore[i]);
                     string dst = Path.Combine(saveDir, plan.Restore[i]);
                     string dstDir = Path.GetDirectoryName(dst);
                     if (!string.IsNullOrEmpty(dstDir))
@@ -315,47 +475,50 @@ namespace Parsek
                 outcome.Unchanged = plan.Unchanged.Count;
                 outcome.BackupMissing = plan.BackupMissing.Count;
 
-                // Verify: what was copied back is hashed again; the rest is listed again and
-                // keeps its plan-time hash only while its size and time did not move since.
+                // Verify: every file copied back is checked again (against the copy, or an older
+                // marker's digest); every other file is listed again and keeps its plan-time
+                // answer only while its size and time did not move since. A copied-back file
+                // that the size and time prefilter would vouch for (File.Copy keeps the time) is
+                // still checked: NeedsHash below is asked only for files not copied back.
                 var copiedBack = new HashSet<string>(plan.Restore, StringComparer.OrdinalIgnoreCase);
                 List<RewatchFileEntry> after = ListFolder(saveDir, hash: false);
+                var verifySame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < after.Count; i++)
                 {
                     RewatchFileEntry a = after[i];
                     string key = RewatchRestorePlan.Norm(a.Path);
                     RewatchFileEntry m;
-                    if (!listed.TryGetValue(key, out m) || m.IsBackupName)
+                    if (!copiedBack.Contains(key) || !listed.TryGetValue(key, out m) || m.IsBackupName)
                         continue;
-                    RewatchFileEntry before;
-                    bool copied = copiedBack.Contains(key);
-                    if (!copied && !RewatchRestorePlan.NeedsHash(m, a, trustBefore))
+                    if (a.Size != m.Size)
                         continue;
-                    if (!copied && planStat.TryGetValue(key, out before) && before.Sha1 != null
-                        && before.Size == a.Size && before.MTimeUtcTicks == a.MTimeUtcTicks)
-                    {
-                        a.Sha1 = before.Sha1;
-                        continue;
-                    }
-                    a.Sha1 = Sha1Of(Path.Combine(saveDir, a.Path));
-                    hashedFiles++;
-                    hashedBytes += a.Size;
+                    verifySame[key] = check.SameAsReturnPoint(m, a);
                 }
-                RewatchRestorePlan check = RewatchRestorePlan.Compute(marker.Files, after, trustBefore);
-                outcome.Verified = check.Restore.Count == 0 && check.Delete.Count == 0;
+                Dictionary<string, bool> rest = CheckContent(marker.Files, after, trustBefore, check, planSame, planStat,
+                    copiedBack);
+                foreach (var kv in rest)
+                    if (!copiedBack.Contains(kv.Key))
+                        verifySame[kv.Key] = kv.Value;
+                RewatchRestorePlan verifyPlan = RewatchRestorePlan.Compute(marker.Files, after, trustBefore,
+                    SameFrom(verifySame), copiedBack);
+                outcome.Verified = verifyPlan.Restore.Count == 0 && verifyPlan.Delete.Count == 0;
                 outcome.StatOnly = plan.StatOnly;
-                outcome.HashedFiles = hashedFiles;
-                outcome.HashedBytes = hashedBytes;
+                outcome.HashedFiles = check.HashedFiles;
+                outcome.HashedBytes = check.HashedBytes;
+                outcome.ComparedFiles = check.ComparedFiles;
+                outcome.ComparedBytes = check.ComparedBytes;
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(ic,
-                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5} statOnly={6} hashed={7} hashedBytes={8} ms={9}",
+                    "{0} folder={1} restored={2} deleted={3} unchanged={4} verified={5} statOnly={6} hashed={7} hashedBytes={8} compared={9} comparedBytes={10} ms={11}",
                     logPrefix ?? "Return restore", folder, outcome.Restored, outcome.Deleted, outcome.Unchanged,
-                    outcome.Verified, outcome.StatOnly, hashedFiles, hashedBytes, sw.ElapsedMilliseconds));
+                    outcome.Verified, outcome.StatOnly, check.HashedFiles, check.HashedBytes, check.ComparedFiles,
+                    check.ComparedBytes, sw.ElapsedMilliseconds));
                 if (outcome.Restored + outcome.Deleted > 0)
                     ParsekLog.Verbose(RewatchDecisions.Tag, "restore first changed paths: " + plan.FirstChanged());
                 if (!outcome.Verified)
                 {
                     ParsekLog.Error(RewatchDecisions.Tag, string.Format(ic,
                         "Return restore re-digest mismatch folder={0} stillDifferent={1} first={2}; marker kept",
-                        folder, check.Restore.Count + check.Delete.Count, check.FirstChanged()));
+                        folder, verifyPlan.Restore.Count + verifyPlan.Delete.Count, verifyPlan.FirstChanged()));
                     outcome.Problem = "redigest-mismatch";
                     return outcome;
                 }

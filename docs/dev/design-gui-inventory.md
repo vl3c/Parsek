@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-01 (owner's Steam playtest, `docs/dev/design-mission-rewatch.md` 11.17):
+one Mission Rewatch screen message joins (3.14, **93** producers, was 92): `Preparing the
+rewatch...`, put up on the first Update after the Rewatch press, a frame before the entry save and
+the copy hold the game. No new window, dialog or control.
+
 SURFACE CHANGE 2026-12-01 (owner requests 17:06Z / 17:11Z, `docs/dev/design-mission-rewatch.md`
 11.16): two Mission Rewatch screen messages join (3.14, **92** producers, was 90): the end
 countdown `Rewatch ending: back to the Space Center in N` (one message replaced each second)
@@ -1547,7 +1552,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (92 producers)
+### 3.14 Screen messages (93 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1565,7 +1570,9 @@ one event posts one message. Two have joined (92, 2026-12-01, owner requests 17:
 design-mission-rewatch.md 11.16): the Mission Rewatch end countdown `Rewatch ending: back to the
 Space Center in N` (N = 5..1, one message replaced each second through
 `ParsekLog.ReplaceScreenMessage`, so the countdown is one event) and `Restoring your save...`
-before every leave's restore, both from `RewatchSession`.
+before every leave's restore, both from `RewatchSession`. One has joined (93, 2026-12-01,
+design-mission-rewatch.md 11.17): `Preparing the rewatch...` on the Rewatch press, a frame before
+the entry's copy, from `RewatchSession`.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1575,7 +1582,7 @@ before every leave's restore, both from `RewatchSession`.
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
-| Mission Rewatch | 2 (`RewatchSession`, through `ParsekLog.ReplaceScreenMessage`) | the end countdown at 1x (the mission's end, `[` `]` or W*) and `Restoring your save...` on every leave; the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
+| Mission Rewatch | 3 (`RewatchSession`, through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.17), the end countdown at 1x (the mission's end, `[` `]` or W*) and `Restoring your save...` on every leave; the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
 | Watch mode | 5 (`WatchModeController` 3, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |

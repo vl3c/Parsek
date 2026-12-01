@@ -129,7 +129,10 @@ committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
-  "\\[Rewatch\\] Return point saved folder=b1-pad-craft files=[1-9][0-9]* bytes=[0-9]+ ms=[0-9]+ ",
+  # The faster entry (design 11.17): the press puts up the preparing message a frame before the
+  # copy, and the return point records no digests (the copy is the restore's reference).
+  "\\[Rewatch\\] Preparing message shown mission=[0-9a-z_]+: the start runs once the message's frame has rendered",
+  "\\[Rewatch\\] Return point saved folder=b1-pad-craft files=[1-9][0-9]* bytes=[0-9]+ ms=[0-9]+ saveMs=[0-9]+ copyMs=[0-9]+ reference=copy ",
   "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
   "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
   "\\[CameraDrone\\] identity set for a rewatch flight dronePid=[0-9]+",
@@ -150,14 +153,15 @@ required = [
   # Every leave shows the restore message a frame before the restore (design 6.1, 11.16).
   "\\[Rewatch\\] Restore message shown reason=Seam ",
   # restored is non-zero by design (the rewind and the flight start write the save; 4 on the first flight).
-  "\\[Rewatch\\] Return restore folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
+  # A new marker carries no digests, so the restore hashes nothing and compares with the copy.
+  "\\[Rewatch\\] Return restore folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True statOnly=[0-9]+ hashed=0 hashedBytes=0 compared=[1-9][0-9]* ",
   # The leftover-drone check really runs in the visit's flight (CameraDrone.LogDronesLeft with
   # context `loaded-game`, FarWatchReturnChecks.FormatDroneCheckLine), skipping the rewatch's
   # own drone: the forbidden `drones=[1-9]` pattern below guards a line the flight prints.
   "(?s)\\[Rewatch\\] Entering drone=.*?\\[CameraDrone\\] loaded-game drone check drones=0 vessels=[0-9]+.*?\\[Rewatch\\] Adopted drone=",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
   # In this order, one visit.
-  "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Rewinding mission=.*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Countdown startUT=.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Restore message shown reason=Seam .*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
+  "(?s)\\[Rewatch\\] Preparing message shown .*?\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Rewinding mission=.*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Countdown startUT=.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Restore message shown reason=Seam .*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
