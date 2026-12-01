@@ -141,6 +141,8 @@ namespace Parsek.Tests
                 TimelineBudget, "Timeline warp - already running");
             yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, true),
                 TimelineBudget, "Timeline warp - deferred to KSC");
+            yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, true),
+                TimelineBudget, "Timeline warp - rewatching");
 
             yield return Row(RecordingsTableUI.LoopToggleDisabledReason(null),
                 RecordingsBudget, "Loop toggle - aggregate");

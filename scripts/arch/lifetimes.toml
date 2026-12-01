@@ -819,6 +819,8 @@ default = "load-transition"
 reason = "the Mission Rewatch session (design-mission-rewatch.md 4): armed at the Space Center and carried across the rewind's load, the visit's flight start and the cold return; never written into a save; OnScenarioLoad ends it at the cold return and clears it on any other Cold load"
 [type.fields]
 RealtimeForTesting = "test-hook"
+RestoreForTesting = "test-hook"
+ColdReturnForTesting = "test-hook"
 startAttempts = "process: count of rewatch starts run this process (the seam's start completion reads it)"
 hasLastReturn = "process: the last visit's return result, read by the seam's stop answer after the cold return"
 lastRestored = "process: the last visit's return result (files put back)"

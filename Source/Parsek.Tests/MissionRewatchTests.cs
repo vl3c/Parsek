@@ -139,6 +139,11 @@ namespace Parsek.Tests
         [InlineData((int)RewatchState.Ending, (int)RewatchState.Restoring, true)]
         [InlineData((int)RewatchState.Restoring, (int)RewatchState.Returning, true)]
         [InlineData((int)RewatchState.Restoring, (int)RewatchState.Idle, true)]
+        // A failed restore goes back to the visit's state; the folder is never loaded.
+        [InlineData((int)RewatchState.Restoring, (int)RewatchState.Entering, true)]
+        [InlineData((int)RewatchState.Restoring, (int)RewatchState.Watching, true)]
+        [InlineData((int)RewatchState.Restoring, (int)RewatchState.Ending, true)]
+        [InlineData((int)RewatchState.Restoring, (int)RewatchState.Rewinding, false)]
         [InlineData((int)RewatchState.Returning, (int)RewatchState.Idle, true)]
         [InlineData((int)RewatchState.Returning, (int)RewatchState.Watching, false)]
         public void Transitions_FollowTheDesignTable(int from, int to, bool legal)
@@ -179,11 +184,43 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EnteringWatchdog_AbortsOnAnotherSceneOrAfter60Seconds()
+        public void EnteringWatchdog_AbortsOnAnotherSceneOrAfter60SecondsFromTheFlightsLoad()
         {
-            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, 59.9));
-            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, 60.0));
-            Assert.Equal(RewatchEnteringCheck.AbortScene, RewatchDecisions.DecideEntering(true, 0.0));
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, true, 59.9));
+            Assert.Equal(RewatchEnteringCheck.AbortTimeout, RewatchDecisions.DecideEntering(false, true, 60.0));
+            Assert.Equal(RewatchEnteringCheck.AbortScene, RewatchDecisions.DecideEntering(true, false, 0.0));
+            // The loading screen before the flight's own load never counts.
+            Assert.Equal(RewatchEnteringCheck.Wait, RewatchDecisions.DecideEntering(false, false, 600.0));
+        }
+
+        [Fact]
+        public void LeaveDecision_DefersUntilTheFlightsFirstSaveAndBacksOffAfterAFailure()
+        {
+            Assert.Equal(RewatchLeaveStep.Ignore, RewatchDecisions.DecideLeave(RewatchState.Idle, false, 0, 100));
+            Assert.Equal(RewatchLeaveStep.Ignore, RewatchDecisions.DecideLeave(RewatchState.Restoring, false, 0, 100));
+            Assert.Equal(RewatchLeaveStep.Restore, RewatchDecisions.DecideLeave(RewatchState.Watching, false, 0, 0));
+            Assert.Equal(RewatchLeaveStep.Restore, RewatchDecisions.DecideLeave(RewatchState.Ending, false, 0, 0));
+            Assert.Equal(RewatchLeaveStep.Defer, RewatchDecisions.DecideLeave(RewatchState.Entering, true, 0, 100));
+            Assert.Equal(RewatchLeaveStep.Defer, RewatchDecisions.DecideLeave(RewatchState.Watching, true, 4, 100));
+            Assert.Equal(RewatchLeaveStep.CoolDown, RewatchDecisions.DecideLeave(RewatchState.Watching, false, 1,
+                RewatchDecisions.RestoreRetryCooldownSeconds - 0.1));
+            Assert.Equal(RewatchLeaveStep.Restore, RewatchDecisions.DecideLeave(RewatchState.Watching, false, 1,
+                RewatchDecisions.RestoreRetryCooldownSeconds));
+            Assert.Equal(RewatchLeaveStep.GiveUp, RewatchDecisions.DecideLeave(RewatchState.Watching, false,
+                RewatchDecisions.MaxFailedLeaves, 1000));
+        }
+
+        [Fact]
+        public void SceneLoadDecision_OnlyTheRewatchsOwnLoadsPassInTheVisit()
+        {
+            foreach (RewatchState s in Enum.GetValues(typeof(RewatchState)))
+            {
+                RewatchSceneLoadVerdict expected = RewatchDecisions.IsInVisitFlight(s)
+                    ? RewatchSceneLoadVerdict.RefuseAndLeave
+                    : s == RewatchState.Restoring ? RewatchSceneLoadVerdict.Refuse : RewatchSceneLoadVerdict.Allow;
+                Assert.Equal(expected, RewatchDecisions.DecideSceneLoad(s, false));
+                Assert.Equal(RewatchSceneLoadVerdict.Allow, RewatchDecisions.DecideSceneLoad(s, true));
+            }
         }
 
         [Fact]
@@ -436,6 +473,9 @@ namespace Parsek.Tests
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, true, true, (int)RewatchRecoveryAction.Restore)]
         [InlineData(true, (int)RewatchMarkerPhase.Restoring, "old", true, true, true, (int)RewatchRecoveryAction.Restore)]
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "p", true, true, true, (int)RewatchRecoveryAction.LeaveToSession)]
+        // A marker this process wrote is never restored at its own main menu, session running or not.
+        [InlineData(true, (int)RewatchMarkerPhase.Ready, "p", false, true, true, (int)RewatchRecoveryAction.LeaveToSession)]
+        [InlineData(true, (int)RewatchMarkerPhase.Restoring, "p", false, true, true, (int)RewatchRecoveryAction.LeaveToSession)]
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, false, true, (int)RewatchRecoveryAction.SweepNoFolder)]
         [InlineData(true, (int)RewatchMarkerPhase.Ready, "old", false, true, false, (int)RewatchRecoveryAction.SkipFolderChanged)]
         [InlineData(true, (int)RewatchMarkerPhase.Unknown, "old", false, true, true, (int)RewatchRecoveryAction.KeepUnreadable)]
@@ -633,6 +673,291 @@ namespace Parsek.Tests
             RewatchSession.SetStateForTesting(RewatchState.Idle, null, null);
             RewatchHooks.CallLeave(RewatchLeaveReason.MissionButton);
             Assert.Contains(logLines, l => l.Contains("Leave ignored reason=MissionButton"));
+        }
+
+        // ------------------------------------------------------------------ save safety (6.1, 6.2, 6.4)
+
+        private int restoreCalls;
+        private int coldReturns;
+
+        private void UseRestore(params bool[] okSequence)
+        {
+            restoreCalls = 0;
+            coldReturns = 0;
+            RewatchSession.RestoreForTesting = () =>
+            {
+                bool ok = okSequence[Math.Min(restoreCalls, okSequence.Length - 1)];
+                restoreCalls++;
+                return new RewatchReturnPoint.RestoreOutcome
+                {
+                    Ok = ok, Verified = ok, Restored = 4, Problem = ok ? null : "restore-threw",
+                };
+            };
+            RewatchSession.ColdReturnForTesting = () => coldReturns++;
+        }
+
+        // catches: a leave (the watchdog, the seam's stop, a button) putting the folder back
+        // before stock's flight start saved "persistent", which then writes the rewound game
+        // over the restored folder and the Space Center loads it.
+        [Fact]
+        public void Leave_BeforeTheFlightsFirstSaveIsDeferredToFlightReady()
+        {
+            ParsekLog.VerboseOverrideForTesting = true;
+            UseRestore(true);
+            RewatchSession.RealtimeForTesting = () => 0f;
+            RewatchSession.SetStateForTesting(RewatchState.Entering, "t1", "r1");
+            RewatchSession.SetFlightInitialSavePendingForTesting(true, ownFlightLoadExpected: false);
+            RewatchSession.Leave(RewatchLeaveReason.Seam);
+            Assert.Equal(RewatchState.Entering, RewatchSession.State);
+            Assert.Equal(0, restoreCalls);
+            Assert.Equal(0, coldReturns);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Leave deferred reason="));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Leave deferred reason=Seam"));
+
+            RewatchSession.OnFlightReady(null);
+            Assert.Contains(logLines, l => l.Contains("flight ready: the flight start's first save has run"));
+            Assert.Equal(1, restoreCalls);
+            Assert.Equal(1, coldReturns);
+            Assert.Equal(RewatchState.Returning, RewatchSession.State);
+            Assert.Equal(RewatchLeaveReason.Seam, RewatchSession.LastLeaveReason);
+        }
+
+        // catches: the 60 s watchdog counting the loading screen, and an abort it fires
+        // restoring before the flight's first save (or firing again every frame).
+        [Fact]
+        public void EnteringWatchdog_CountsFromTheFlightsLoadAndNeverRestoresBeforeItsFirstSave()
+        {
+            UseRestore(true);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Entering, "t1", "r1");
+            RewatchSession.SetFlightInitialSavePendingForTesting(true, ownFlightLoadExpected: false);
+            now = 500f;
+            RewatchSession.Tick();
+            Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
+
+            RewatchSession.OnScenarioLoad(GameScenes.FLIGHT, null);
+            now = 559f;
+            RewatchSession.Tick();
+            Assert.DoesNotContain(logLines, l => l.Contains("Aborted phase="));
+            now = 560f;
+            RewatchSession.Tick();
+            RewatchSession.Tick();
+            Assert.Single(logLines.Where(l => l.Contains("[Rewatch]") && l.Contains("Aborted phase=Entering reason=timeout")));
+            Assert.Equal(0, restoreCalls);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Leave deferred reason="));
+
+            RewatchSession.OnFlightReady(null);
+            Assert.Equal(1, restoreCalls);
+            Assert.Equal(RewatchState.Returning, RewatchSession.State);
+            Assert.Equal(RewatchLeaveReason.Aborted, RewatchSession.LastLeaveReason);
+        }
+
+        // catches: a scene load in the visit (the Timeline's Warp to time, any LoadScene) going
+        // through with the rewound save and the session still Watching.
+        [Fact]
+        public void SceneGate_ALoadInTheVisitBecomesTheLeave()
+        {
+            UseRestore(true);
+            RewatchSession.RealtimeForTesting = () => 0f;
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            Assert.False(RewatchSession.AllowSceneLoad("SPACECENTER"));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]")
+                && l.Contains("Scene load refused dest=SPACECENTER state=Watching: the rewatch leaves instead"));
+            RewatchSession.Tick();
+            Assert.Equal(1, restoreCalls);
+            Assert.Equal(1, coldReturns);
+            Assert.Equal(RewatchState.Returning, RewatchSession.State);
+            Assert.Equal(RewatchLeaveReason.SceneChange, RewatchSession.LastLeaveReason);
+            // The cold return itself runs in Returning and passes.
+            Assert.True(RewatchSession.AllowSceneLoad("SPACECENTER"));
+        }
+
+        [Fact]
+        public void SceneGate_TheRewatchsOwnFlightStartPassesOnce()
+        {
+            RewatchSession.SetStateForTesting(RewatchState.Entering, "t1", "r1");
+            RewatchSession.SetFlightInitialSavePendingForTesting(true, ownFlightLoadExpected: true);
+            Assert.True(RewatchSession.AllowSceneLoad("FLIGHT"));
+            Assert.False(RewatchSession.AllowSceneLoad("FLIGHT"));
+            RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
+            Assert.True(RewatchSession.AllowSceneLoad("SPACECENTER"));
+            RewatchSession.SetStateForTesting(RewatchState.Idle, null, null);
+            Assert.True(RewatchSession.AllowSceneLoad("FLIGHT"));
+        }
+
+        [Fact]
+        public void SceneGate_TheLoadScenePrefixAsksTheRewatchFirst()
+        {
+            UseRestore(true);
+            RewatchSession.InstallHooks();
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            Assert.False(HighLogic_LoadScene_Patch.Prefix(GameScenes.SPACECENTER));
+            Assert.Contains(logLines, l => l.Contains("Scene load refused dest=SPACECENTER"));
+            RewatchSession.SetStateForTesting(RewatchState.Idle, null, null);
+            Assert.True(RewatchHooks.CallAllowSceneLoad("SPACECENTER"));
+            Assert.False(RewatchHooks.CallIsRunning());
+            RewatchSession.SetStateForTesting(RewatchState.Preparing, null, null);
+            Assert.True(RewatchHooks.CallIsRunning());
+        }
+
+        // catches: a load that reached the visit past the gate leaving the session Watching
+        // (every later Rewatch refused, the marker left for a wrong recovery).
+        [Fact]
+        public void SceneGate_ALoadPastTheGateInTheVisitLeavesAtFlightReady()
+        {
+            UseRestore(true);
+            RewatchSession.RealtimeForTesting = () => 0f;
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            RewatchSession.OnScenarioLoad(GameScenes.FLIGHT, null);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]")
+                && l.Contains("scene FLIGHT loaded in the visit past the scene-load gate"));
+            RewatchSession.Tick();
+            Assert.Equal(0, restoreCalls);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Leave deferred reason="));
+            RewatchSession.OnFlightReady(null);
+            Assert.Equal(1, restoreCalls);
+            Assert.Equal(RewatchState.Returning, RewatchSession.State);
+            Assert.Equal(RewatchLeaveReason.SceneChange, RewatchSession.LastLeaveReason);
+        }
+
+        // catches: a failed restore cold-loading the mixed folder anyway.
+        [Fact]
+        public void FailedRestore_StaysInTheVisitAndNeverLoadsTheFolder()
+        {
+            UseRestore(false, false, false, true);
+            float now = 10f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            Assert.Equal(RewatchDecisions.RestoreAttemptsPerLeave, restoreCalls);
+            Assert.Equal(0, coldReturns);
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.Contains(logLines, l => l.Contains("(leave 1 of " + RewatchDecisions.MaxFailedLeaves + ")"));
+            Assert.False(RewatchSession.LastVerified);
+            Assert.Contains(logLines, l => l.Contains("[ERROR][Rewatch]") && l.Contains("Return restore failed after 3 attempts"));
+            Assert.Contains(logLines, l => l.Contains("Return restore attempt 1/3 failed problem=restore-threw"));
+            Assert.Contains(screenMessages, m => m.Contains("could not be put back yet"));
+
+            // A leave right after waits; after the cool-down it tries again and returns.
+            RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            Assert.Equal(3, restoreCalls);
+            now = 10f + (float)RewatchDecisions.RestoreRetryCooldownSeconds;
+            RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            Assert.Equal(4, restoreCalls);
+            Assert.Equal(1, coldReturns);
+            Assert.Equal(RewatchState.Returning, RewatchSession.State);
+        }
+
+        [Fact]
+        public void FailedRestore_GivesUpAfterTheCapAndLeavesItToTheNextStart()
+        {
+            UseRestore(false);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            for (int i = 0; i < RewatchDecisions.MaxFailedLeaves; i++)
+            {
+                now += 100f;
+                RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            }
+            int calls = restoreCalls;
+            Assert.Equal(RewatchDecisions.MaxFailedLeaves * RewatchDecisions.RestoreAttemptsPerLeave, calls);
+            Assert.Contains(screenMessages, m => m.Contains("Quit the game: the next start puts it back."));
+            now += 100f;
+            RewatchSession.Leave(RewatchLeaveReason.PlayerStop);
+            Assert.Equal(calls, restoreCalls);
+            Assert.Equal(0, coldReturns);
+            Assert.Contains(logLines, l => l.Contains("Leave refused reason=PlayerStop"));
+        }
+
+        // catches: the rewind wait's abort loading a folder its restore could not put back.
+        [Fact]
+        public void FailedRestore_OutsideTheVisitHoldsAndRefusesEveryLoad()
+        {
+            UseRestore(false);
+            float now = 0f;
+            RewatchSession.RealtimeForTesting = () => now;
+            RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
+            now = (float)RewatchDecisions.RewindTimeoutSeconds + 1f;
+            RewatchSession.Tick();
+            Assert.Equal(RewatchState.Restoring, RewatchSession.State);
+            Assert.Equal(0, coldReturns);
+            Assert.False(RewatchSession.AllowSceneLoad("MAINMENU"));
+            Assert.False(RewatchSession.AllowSceneLoad("SPACECENTER"));
+            Assert.Contains(logLines, l => l.Contains("the save could not be put back, so nothing may load it"));
+            Assert.True(RewatchSession.IsActive);
+            Assert.Contains(logLines, l => l.Contains("[ERROR][Rewatch]") && l.Contains("holding: no scene may load the folder"));
+            Assert.Contains(screenMessages, m => m.Contains("could not be put back"));
+        }
+
+        // catches: the main-menu recovery restoring a marker this very process wrote (design 6.4
+        // limits it to another process's marker) over everything played since.
+        [Fact]
+        public void Recovery_RunNeverRestoresThisProcessesMarker()
+        {
+            string save = MakeSave("c6");
+            string root = Path.Combine(tempDir, "Rewatch");
+            string point = Path.Combine(root, "c6");
+            var marker = new RewatchMarker
+            {
+                SaveFolder = "c6",
+                ProcessSessionId = "this-process",
+                StartedUtcTicks = DateTime.UtcNow.AddMinutes(-5).Ticks,
+            };
+            Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, null));
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 9 }");
+            int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false,
+                f => Path.Combine(tempDir, "saves", f));
+            Assert.Equal(0, restored);
+            Assert.Equal("GAME { UT = 9 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.True(Directory.Exists(point));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]")
+                && l.Contains("was written by this game session; not restored here"));
+        }
+
+        [Fact]
+        public void TimelineWarp_IsGreyedWhileRewatching()
+        {
+            Assert.Equal(RewatchHooks.NotWhileRewatchingText,
+                TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, true));
+            Assert.Equal(RewatchHooks.NotWhileRewatchingText,
+                TimelineWindowUI.WarpToTimeDisabledReason(false, "Pick a date", true, true, true));
+            Assert.Equal(string.Empty, TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, false));
+        }
+
+        // ------------------------------------------------------------------ wiring (source)
+
+        private static string ReadSource(params string[] parts)
+        {
+            var all = new List<string> { AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek" };
+            all.AddRange(parts);
+            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(Path.GetFullPath(Path.Combine(all.ToArray()))));
+        }
+
+        [Fact]
+        public void Wiring_TheLoadScenePrefixGatesTheRewatchBeforeTheBypassToken()
+        {
+            string src = ReadSource("Rewind", "SceneExitInterceptor.cs");
+            int prefix = src.IndexOf("internal static bool Prefix(GameScenes scene)", StringComparison.Ordinal);
+            int gate = src.IndexOf("RewatchHooks.CallAllowSceneLoad(", prefix, StringComparison.Ordinal);
+            int token = src.IndexOf("if (SceneExitInterceptor.s_AllowNextLoadScene)", prefix, StringComparison.Ordinal);
+            Assert.True(prefix > 0 && gate > prefix && token > gate,
+                "the rewatch scene-load gate runs first in the LoadScene prefix, before the bypass token");
+        }
+
+        [Fact]
+        public void Wiring_TheFlightStartMarksItsFirstSavePendingBeforeTheLoad()
+        {
+            string src = ReadSource("Controllers", "RewatchSession.cs");
+            int core = src.IndexOf("private static void BeginEnteringCore(", StringComparison.Ordinal);
+            int pending = src.IndexOf("flightInitialSavePending = true;", core, StringComparison.Ordinal);
+            int own = src.IndexOf("ownSceneLoadExpected = GameScenes.FLIGHT.ToString();", core, StringComparison.Ordinal);
+            int start = src.IndexOf("FlightDriver.StartAndFocusVessel(", core, StringComparison.Ordinal);
+            Assert.True(core > 0 && pending > core && own > core && start > pending && start > own);
+            // Leave and Abort load the folder only after a restore that returned true.
+            Assert.DoesNotContain("RestoreFolder();", src);
         }
 
         // ------------------------------------------------------------------ seam (pure)

@@ -36,6 +36,23 @@ namespace Parsek
         private static bool rewindSceneIsSpaceCenter;
         private static int framesInScene;
         private static bool otherSceneLoadedWhileEntering;
+        // The Entering watchdog counts from the flight's own load (its OnLoad), never the loading screen.
+        private static bool enteringFlightLoaded;
+        private static float enteringFlightLoadedReal;
+        private static bool enteringWatchdogFired;
+        // A flight start was asked for (ours, or a load that slipped into the visit) and its
+        // first save (stock FlightDriver.PostInit: SaveGame "persistent", then onFlightReady) has
+        // not run yet. No restore may run before it: the save would write the rewound game over it.
+        private static bool flightInitialSavePending;
+        // A leave that came while that save was still to come; run at flight ready.
+        private static bool deferredLeave;
+        private static RewatchLeaveReason deferredLeaveReason = RewatchLeaveReason.Aborted;
+        // The rewatch's own next scene load (the flight start), let through the scene-load gate once.
+        private static string ownSceneLoadExpected;
+        // Failed restores of this visit: the folder is never loaded after one.
+        private static int failedLeaves;
+        private static float lastRestoreFailureReal;
+        private static bool restoreHeld;
         private static RewatchLeaveReason lastLeaveReason = RewatchLeaveReason.Aborted;
         private static bool hasLastReturn;
         private static int lastRestored;
@@ -52,6 +69,10 @@ namespace Parsek
 
         /// <summary>Test seam: the real-time clock (null = Unity's).</summary>
         internal static Func<float> RealtimeForTesting;
+        /// <summary>Test seam: one restore attempt (null = the return point's own restore).</summary>
+        internal static Func<RewatchReturnPoint.RestoreOutcome> RestoreForTesting;
+        /// <summary>Test seam: the cold return's arm and Space Center load (null = the game's).</summary>
+        internal static Action ColdReturnForTesting;
 
         // The far watch and the Missions window reach the session through RewatchHooks.
         static RewatchSession()
@@ -62,7 +83,8 @@ namespace Parsek
         internal static void InstallHooks()
         {
             RewatchHooks.Install(Leave, RequestLeave, RequestStart,
-                treeId => EvaluateEntryForTree(treeId, out Recording _), IsWatchingMission);
+                treeId => EvaluateEntryForTree(treeId, out Recording _), IsWatchingMission,
+                AllowSceneLoad, () => IsActive);
         }
 
         internal static RewatchState State => state;
@@ -117,6 +139,42 @@ namespace Parsek
         {
             return IsInVisitFlight && !string.IsNullOrEmpty(treeId)
                 && string.Equals(treeId, missionTreeId, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The scene-load gate, from the <c>HighLogic.LoadScene</c> prefix through
+        /// <see cref="RewatchHooks.AllowSceneLoad"/> (6.1): every scene change goes through that
+        /// one call. A load in the visit that is not the rewatch's own (the Timeline's Warp to
+        /// time, a pause-menu exit, any other caller) would load the rewound save and leave the
+        /// session running, so it is refused and the visit leaves instead, from the next Update;
+        /// while the save could not be put back nothing loads. False refuses the load.
+        /// </summary>
+        internal static bool AllowSceneLoad(string destination)
+        {
+            bool own = ownSceneLoadExpected != null
+                && string.Equals(ownSceneLoadExpected, destination, StringComparison.Ordinal);
+            if (own)
+                ownSceneLoadExpected = null;
+            RewatchSceneLoadVerdict verdict = RewatchDecisions.DecideSceneLoad(state, own);
+            switch (verdict)
+            {
+                case RewatchSceneLoadVerdict.RefuseAndLeave:
+                    ParsekLog.InfoRateLimited(Tag, "scene-load-refused-" + destination,
+                        "Scene load refused dest=" + (destination ?? "(none)") + " state=" + state
+                        + ": the rewatch leaves instead (the save is put back first)", 2.0);
+                    pendingLeave = true;
+                    pendingLeaveReason = RewatchLeaveReason.SceneChange;
+                    return false;
+                case RewatchSceneLoadVerdict.Refuse:
+                    ParsekLog.InfoRateLimited(Tag, "scene-load-held-" + destination,
+                        "Scene load refused dest=" + (destination ?? "(none)") + " state=" + state
+                        + ": the save could not be put back, so nothing may load it", 2.0);
+                    return false;
+                default:
+                    if (own)
+                        ParsekLog.Verbose(Tag, "Scene load allowed dest=" + destination + " (the rewatch's own)");
+                    return true;
+            }
         }
 
         // ------------------------------------------------------------------ entry (5.1)
@@ -245,6 +303,8 @@ namespace Parsek
             saveFolder = ReadSaveFolderCore();
             hasLastReturn = false;
             lastReturnColdLoaded = false;
+            failedLeaves = 0;
+            restoreHeld = false;
             SetState(RewatchState.Preparing, "press");
 
             pointDir = RewatchReturnPoint.PointDirFor(RewatchReturnPoint.ReturnPointsRoot(), saveFolder);
@@ -288,10 +348,14 @@ namespace Parsek
                 // The game never left the Space Center: put the files back, no load needed.
                 ParsekLog.Warn(Tag, "Aborted phase=Rewinding reason=rewind-refused");
                 SetState(RewatchState.Restoring, "rewind-refused");
-                RestoreFolder();
+                refusal = "rewind-refused";
+                if (!RestoreFolder())
+                {
+                    HoldAfterFailedRestore("rewind-refused");
+                    return false;
+                }
                 SetState(RewatchState.Idle, "rewind-refused");
                 ClearVisit();
-                refusal = "rewind-refused";
                 ParsekLog.ScreenMessage("Rewatch could not start: the launch save did not load", 5f);
                 return false;
             }
@@ -367,12 +431,15 @@ namespace Parsek
 
         private static void TickEntering()
         {
+            // One abort per visit: a deferred or failed leave must not re-fire every frame.
+            if (enteringWatchdogFired)
+                return;
             RewatchEnteringCheck check = RewatchDecisions.DecideEntering(otherSceneLoadedWhileEntering,
-                RealNow() - stateEnteredReal);
-            if (check == RewatchEnteringCheck.AbortScene)
-                Abort("scene");
-            else if (check == RewatchEnteringCheck.AbortTimeout)
-                Abort("timeout");
+                enteringFlightLoaded, RealNow() - enteringFlightLoadedReal);
+            if (check == RewatchEnteringCheck.Wait)
+                return;
+            enteringWatchdogFired = true;
+            Abort(check == RewatchEnteringCheck.AbortScene ? "scene" : "timeout");
         }
 
         /// <summary>
@@ -396,6 +463,9 @@ namespace Parsek
             catch (Exception ex)
             {
                 ParsekLog.Error(Tag, "flight start threw " + ex.GetType().Name + ": " + ex.Message);
+                // No flight is loading, so no flight start's first save is to come.
+                flightInitialSavePending = false;
+                ownSceneLoadExpected = null;
                 Abort("flight-start-threw");
             }
         }
@@ -435,10 +505,16 @@ namespace Parsek
             droneGuid = pv.vesselID;
             SetState(RewatchState.Entering, "rewound-scene-ready");
             otherSceneLoadedWhileEntering = false;
+            enteringFlightLoaded = false;
+            enteringWatchdogFired = false;
             ParsekLog.Info(Tag, string.Format(ic,
                 "Entering drone={0} body={1} root={2} startUT={3} clockFrom={4} clockTo={5}",
                 dronePid, body.bodyName, rootRecordingId ?? "(none)", RewatchDecisions.FormatUT(rootStartUT),
                 RewatchDecisions.FormatUT(nowUT), RewatchDecisions.FormatUT(startUT)));
+            // From here until flight ready no restore may run (the flight's first save is to come),
+            // and the scene-load gate lets this one FLIGHT load through.
+            flightInitialSavePending = true;
+            ownSceneLoadExpected = GameScenes.FLIGHT.ToString();
             FlightDriver.StartAndFocusVessel(game, 0);
         }
 
@@ -469,9 +545,10 @@ namespace Parsek
 
         /// <summary>
         /// <c>ParsekScenario.OnLoad</c>, once the load is classified: the rewind's own Space
-        /// Center load is noted; a scene other than FLIGHT while Entering aborts; the cold
-        /// return logs <c>Returned</c> and ends the session (6.3); any other Cold load with no
-        /// visit running clears the session.
+        /// Center load is noted; the visit's flight load starts the Entering watchdog; a scene
+        /// other than FLIGHT while Entering aborts; a load that reached the visit past the
+        /// scene-load gate leaves it; the cold return logs <c>Returned</c> and ends the session
+        /// (6.3); any other Cold load with no visit running clears the session.
         /// </summary>
         internal static void OnScenarioLoad(GameScenes scene, string coldReason)
         {
@@ -483,6 +560,15 @@ namespace Parsek
                     ParsekLog.Warn(Tag, "Aborted phase=" + state + " reason=cold-load:" + coldReason);
                 ResetForColdLoad();
                 return;
+            }
+            if (IsActive && state != RewatchState.Returning)
+            {
+                // A FLIGHT load runs stock's PostInit first save a few frames on; any other
+                // scene's load means no flight scene is left to save.
+                bool flight = scene == GameScenes.FLIGHT;
+                if (flight != flightInitialSavePending)
+                    ParsekLog.Verbose(Tag, "flight first save pending=" + flight + " (scene " + scene + " loaded)");
+                flightInitialSavePending = flight;
             }
             switch (state)
             {
@@ -498,6 +584,28 @@ namespace Parsek
                         otherSceneLoadedWhileEntering = true;
                         ParsekLog.Warn(Tag, "Entering: scene " + scene + " loaded instead of the flight");
                     }
+                    else if (!enteringFlightLoaded)
+                    {
+                        // The watchdog counts from here, never the loading screen before it.
+                        enteringFlightLoaded = true;
+                        enteringFlightLoadedReal = RealNow();
+                        ParsekLog.Verbose(Tag, "Entering: the visit's flight loaded; watchdog "
+                            + RewatchDecisions.EnteringTimeoutSeconds.ToString("F0", ic) + " s from now");
+                    }
+                    break;
+                case RewatchState.Watching:
+                case RewatchState.Ending:
+                    // Every scene load in the visit goes through the scene-load gate, which turns
+                    // it into the leave; one that got here anyway loaded the rewound save, so the
+                    // visit leaves now (at flight ready when it is a flight).
+                    ParsekLog.Warn(Tag, "scene " + scene + " loaded in the visit past the scene-load gate; leaving");
+                    pendingLeave = true;
+                    pendingLeaveReason = RewatchLeaveReason.SceneChange;
+                    break;
+                case RewatchState.Restoring:
+                    if (restoreHeld)
+                        ParsekLog.Warn(Tag, "scene " + scene + " loaded while the save could not be put back; "
+                            + "the return point is kept for the next start");
                     break;
                 case RewatchState.Returning:
                     lastReturnColdLoaded = string.Equals(coldReason, LoadReconcilePolicy.ColdReasonRewatchReturn,
@@ -516,6 +624,21 @@ namespace Parsek
         /// </summary>
         internal static void OnFlightReady(ParsekFlight flight)
         {
+            if (!IsActive)
+                return;
+            // Stock fires flight ready right after the flight start's first save: from here a
+            // restore is no longer written over.
+            if (flightInitialSavePending)
+            {
+                flightInitialSavePending = false;
+                ParsekLog.Verbose(Tag, "flight ready: the flight start's first save has run");
+            }
+            if (deferredLeave)
+            {
+                deferredLeave = false;
+                ParsekLog.Info(Tag, "Running the deferred leave reason=" + deferredLeaveReason);
+                Leave(deferredLeaveReason);
+            }
             if (state != RewatchState.Entering)
                 return;
             ParsekLog.Info(Tag, "Auto-record off in the rewatch flight: the active vessel is the camera drone");
@@ -559,17 +682,56 @@ namespace Parsek
         /// </summary>
         internal static void Leave(RewatchLeaveReason reason)
         {
-            if (!IsInVisitFlight)
+            // The clock is read only after a failed restore (the cool-down is all it decides).
+            double sinceFailure = failedLeaves > 0 ? RealNow() - lastRestoreFailureReal : double.MaxValue;
+            RewatchLeaveStep step = RewatchDecisions.DecideLeave(state, flightInitialSavePending,
+                failedLeaves, sinceFailure);
+            switch (step)
             {
-                ParsekLog.Verbose(Tag, "Leave ignored reason=" + reason + " state=" + state);
-                return;
+                case RewatchLeaveStep.Ignore:
+                    ParsekLog.Verbose(Tag, "Leave ignored reason=" + reason + " state=" + state);
+                    return;
+                case RewatchLeaveStep.Defer:
+                    if (!deferredLeave)
+                        ParsekLog.Info(Tag, "Leave deferred reason=" + reason + " state=" + state
+                            + ": the flight start's first save has not run yet; the save is put back at flight ready");
+                    deferredLeave = true;
+                    deferredLeaveReason = reason;
+                    return;
+                case RewatchLeaveStep.CoolDown:
+                    ParsekLog.InfoRateLimited(Tag, "leave-cooldown", "Leave waits reason=" + reason
+                        + ": the last restore failed under "
+                        + RewatchDecisions.RestoreRetryCooldownSeconds.ToString("F0", ic) + " s ago", 2.0);
+                    return;
+                case RewatchLeaveStep.GiveUp:
+                    ParsekLog.InfoRateLimited(Tag, "leave-give-up", "Leave refused reason=" + reason
+                        + ": the save could not be put back " + failedLeaves.ToString(ic)
+                        + " times; the next start puts it back", 10.0);
+                    return;
             }
             lastLeaveReason = reason;
             ParsekLog.Info(Tag, "Leave reason=" + reason);
+            RewatchState from = state;
             SetState(RewatchState.Restoring, "leave:" + reason);
-            RestoreFolder();
-            SetState(RewatchState.Returning, "restored");
-            ArmColdReturnAndLoad();
+            if (RestoreFolder())
+            {
+                SetState(RewatchState.Returning, "restored");
+                ArmColdReturnAndLoad();
+                return;
+            }
+            // 6.2 / 6.4: a mixed folder is never loaded. The visit goes on; the copy and the
+            // marker stay for another leave, or for the next start's recovery after a quit.
+            failedLeaves++;
+            lastRestoreFailureReal = RealNow();
+            ParsekLog.Error(Tag, string.Format(ic,
+                "Return restore failed after {0} attempts (leave {1} of {2}); the folder is not loaded, "
+                + "the visit goes on in state {3}, the return point is kept",
+                RewatchDecisions.RestoreAttemptsPerLeave, failedLeaves, RewatchDecisions.MaxFailedLeaves, from));
+            SetState(from, "restore-failed");
+            ParsekLog.ScreenMessage(failedLeaves >= RewatchDecisions.MaxFailedLeaves
+                ? "Rewatch: your save could not be put back. Quit the game: the next start puts it back."
+                : "Rewatch: your save could not be put back yet. Leave again to retry, or quit the game: the next start puts it back.",
+                10f);
         }
 
         /// <summary>
@@ -588,26 +750,56 @@ namespace Parsek
                 return;
             lastLeaveReason = RewatchLeaveReason.Aborted;
             SetState(RewatchState.Restoring, "abort:" + reason);
-            RestoreFolder();
+            if (!RestoreFolder())
+            {
+                HoldAfterFailedRestore("abort:" + reason);
+                return;
+            }
             SetState(RewatchState.Returning, "restored");
             ArmColdReturnAndLoad();
         }
 
-        private static void RestoreFolder()
+        /// <summary>
+        /// 6.2 with up to <see cref="RewatchDecisions.RestoreAttemptsPerLeave"/> attempts. True only
+        /// for a verified restore (the marker is then gone); false leaves the copy and the marker,
+        /// and the caller must not load the folder.
+        /// </summary>
+        private static bool RestoreFolder()
         {
-            if (string.IsNullOrEmpty(saveFolder) || string.IsNullOrEmpty(pointDir))
+            if (RestoreForTesting == null && (string.IsNullOrEmpty(saveFolder) || string.IsNullOrEmpty(pointDir)))
             {
                 ParsekLog.Error(Tag, "Return restore skipped: no return point");
-                return;
+                return false;
             }
-            RewatchReturnPoint.RestoreOutcome outcome = RewatchReturnPoint.Restore(
-                RewatchReturnPoint.SaveDirFor(saveFolder), pointDir, "Return restore");
-            hasLastReturn = true;
-            lastRestored = outcome.Restored;
-            lastDeleted = outcome.Deleted;
-            lastVerified = outcome.Verified && outcome.Ok;
-            if (!outcome.Ok)
-                ParsekLog.ScreenMessage("Rewatch: the save could not be fully put back; it will be retried at the next start", 8f);
+            for (int attempt = 1; attempt <= RewatchDecisions.RestoreAttemptsPerLeave; attempt++)
+            {
+                RewatchReturnPoint.RestoreOutcome outcome = RestoreForTesting != null
+                    ? RestoreForTesting()
+                    : RewatchReturnPoint.Restore(RewatchReturnPoint.SaveDirFor(saveFolder), pointDir, "Return restore");
+                hasLastReturn = true;
+                lastRestored = outcome.Restored;
+                lastDeleted = outcome.Deleted;
+                lastVerified = outcome.Verified && outcome.Ok;
+                if (outcome.Ok)
+                    return true;
+                ParsekLog.Warn(Tag, string.Format(ic, "Return restore attempt {0}/{1} failed problem={2}",
+                    attempt, RewatchDecisions.RestoreAttemptsPerLeave, outcome.Problem ?? "(none)"));
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A failed restore with no visit flight to stay in (the rewind wait's abort, a refused
+        /// rewind): the session holds in Restoring, where the scene-load gate refuses every load,
+        /// so the mixed folder is never loaded; the copy and the marker stay for the next start.
+        /// </summary>
+        private static void HoldAfterFailedRestore(string why)
+        {
+            restoreHeld = true;
+            ParsekLog.Error(Tag, "Return restore failed after "
+                + RewatchDecisions.RestoreAttemptsPerLeave.ToString(ic) + " attempts (" + (why ?? "(none)")
+                + "); holding: no scene may load the folder, the return point is kept for the next start");
+            ParsekLog.ScreenMessage("Rewatch: your save could not be put back. Quit the game: the next start puts it back.", 10f);
         }
 
         /// <summary>
@@ -616,8 +808,18 @@ namespace Parsek
         /// through the scene-exit interceptor's bypass token, so the flight-exit merge handling
         /// does not run on the rewatch flight.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ArmColdReturnAndLoad()
+        {
+            if (ColdReturnForTesting != null)
+            {
+                ColdReturnForTesting();
+                return;
+            }
+            ArmColdReturnAndLoadCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ArmColdReturnAndLoadCore()
         {
             ParsekScenario.ArmColdReturnForRewatch();
             ParsekFlight.LoadSpaceCenterPastTheSceneExitInterceptor("rewatch-return");
@@ -651,6 +853,16 @@ namespace Parsek
             rewindSceneIsSpaceCenter = false;
             framesInScene = 0;
             otherSceneLoadedWhileEntering = false;
+            enteringFlightLoaded = false;
+            enteringFlightLoadedReal = 0f;
+            enteringWatchdogFired = false;
+            flightInitialSavePending = false;
+            deferredLeave = false;
+            deferredLeaveReason = RewatchLeaveReason.Aborted;
+            ownSceneLoadExpected = null;
+            failedLeaves = 0;
+            lastRestoreFailureReal = 0f;
+            restoreHeld = false;
         }
 
         /// <summary>A Cold load with no visit running: nothing of a previous visit stays.</summary>
@@ -729,6 +941,8 @@ namespace Parsek
             diskFreeBytes = -1;
             diskFolderBytes = 0;
             RealtimeForTesting = null;
+            RestoreForTesting = null;
+            ColdReturnForTesting = null;
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>
@@ -737,6 +951,13 @@ namespace Parsek
             state = s;
             missionTreeId = treeId;
             rootRecordingId = rootId;
+        }
+
+        /// <summary>Test seam: a flight start whose first save has not run yet (5.3).</summary>
+        internal static void SetFlightInitialSavePendingForTesting(bool pending, bool ownFlightLoadExpected)
+        {
+            flightInitialSavePending = pending;
+            ownSceneLoadExpected = ownFlightLoadExpected ? GameScenes.FLIGHT.ToString() : null;
         }
     }
 }

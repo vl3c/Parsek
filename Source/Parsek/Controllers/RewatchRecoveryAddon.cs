@@ -95,7 +95,8 @@ namespace Parsek
                             + " changed before the visit started; the copy is kept and nothing is restored");
                         break;
                     case RewatchRecoveryAction.LeaveToSession:
-                        ParsekLog.Verbose(Tag, "recovery: folder=" + folder + " belongs to the running rewatch");
+                        ParsekLog.Info(Tag, "recovery: folder=" + folder + " phase=" + phase
+                            + " was written by this game session; not restored here (the next start does, if it is still there)");
                         break;
                     default:
                         ParsekLog.Warn(Tag, "recovery: unreadable return point folder=" + folder + "; kept");

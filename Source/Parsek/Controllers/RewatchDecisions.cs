@@ -41,6 +41,34 @@ namespace Parsek
         AbortScene,
     }
 
+    /// <summary>What a leave asked for in the visit does now (design 6.1, 6.2).</summary>
+    internal enum RewatchLeaveStep
+    {
+        /// <summary>Not in the visit's flight: nothing to leave.</summary>
+        Ignore,
+        /// <summary>
+        /// The flight start's first save (stock <c>FlightDriver.PostInit</c>) has not run yet:
+        /// putting the folder back now would be overwritten by it, so the leave runs at flight ready.
+        /// </summary>
+        Defer,
+        /// <summary>The last restore failed a moment ago: wait before trying again.</summary>
+        CoolDown,
+        /// <summary>The restore failed too often in this process: the next start puts the save back.</summary>
+        GiveUp,
+        /// <summary>Put the folder back and return.</summary>
+        Restore,
+    }
+
+    /// <summary>What the scene-load gate does with a <c>HighLogic.LoadScene</c> (design 6.1).</summary>
+    internal enum RewatchSceneLoadVerdict
+    {
+        Allow,
+        /// <summary>A load in the visit that is not the rewatch's own: refused, and the visit leaves instead.</summary>
+        RefuseAndLeave,
+        /// <summary>The save could not be put back: no scene may load the folder.</summary>
+        Refuse,
+    }
+
     /// <summary>What the Rewinding wait does at the rewound Space Center (design 5.3).</summary>
     internal enum RewatchRewindStep
     {
@@ -68,6 +96,12 @@ namespace Parsek
         /// <summary>Frames the rewound Space Center runs before the flight start is requested.</summary>
         internal const int RewoundSceneSettleFrames = 10;
         internal const long DiskHeadroomBytes = 200L * 1024L * 1024L;
+        /// <summary>Restore attempts one leave makes before it gives up for now (6.2).</summary>
+        internal const int RestoreAttemptsPerLeave = 3;
+        /// <summary>Real seconds a leave waits after a failed restore before it tries again.</summary>
+        internal const double RestoreRetryCooldownSeconds = 5.0;
+        /// <summary>Failed leaves in one visit after which no more are tried in this process.</summary>
+        internal const int MaxFailedLeaves = 5;
 
         internal const string TokenWrongScene = "wrong-scene";
         internal const string TokenSessionActive = "rewatch-active";
@@ -149,7 +183,9 @@ namespace Parsek
                 case RewatchState.Ending:
                     return to == RewatchState.Restoring;
                 case RewatchState.Restoring:
-                    return to == RewatchState.Returning || to == RewatchState.Idle;
+                    // Back to the visit's state when the restore failed (the folder is never loaded).
+                    return to == RewatchState.Returning || to == RewatchState.Idle
+                        || to == RewatchState.Entering || to == RewatchState.Watching || to == RewatchState.Ending;
                 case RewatchState.Returning:
                     return to == RewatchState.Idle;
                 default:
@@ -191,15 +227,58 @@ namespace Parsek
         /// <summary>
         /// The Entering watchdog (4): a scene other than FLIGHT loaded after the flight start was
         /// requested, or the drone was not adopted within <see cref="EnteringTimeoutSeconds"/>
-        /// of real time.
+        /// of real time counted from the flight's own load (its OnLoad), so the loading screen
+        /// never counts. Before the flight has loaded there is nothing to time.
         /// </summary>
-        internal static RewatchEnteringCheck DecideEntering(bool otherSceneLoaded, double elapsedRealSeconds)
+        internal static RewatchEnteringCheck DecideEntering(bool otherSceneLoaded, bool flightLoaded,
+            double secondsSinceFlightLoad)
         {
             if (otherSceneLoaded)
                 return RewatchEnteringCheck.AbortScene;
-            if (elapsedRealSeconds >= EnteringTimeoutSeconds)
+            if (!flightLoaded)
+                return RewatchEnteringCheck.Wait;
+            if (secondsSinceFlightLoad >= EnteringTimeoutSeconds)
                 return RewatchEnteringCheck.AbortTimeout;
             return RewatchEnteringCheck.Wait;
+        }
+
+        /// <summary>
+        /// A leave (6.1): only in the visit's flight; deferred while a flight start's first save
+        /// is still to come (stock <c>FlightDriver.PostInit</c> saves "persistent" a few frames
+        /// after the flight loads, then fires flight ready, so a restore before that is written
+        /// over by the rewound game); refused for a while after a failed restore, and for the
+        /// rest of the process after <see cref="MaxFailedLeaves"/> of them.
+        /// </summary>
+        internal static RewatchLeaveStep DecideLeave(RewatchState state, bool flightInitialSavePending,
+            int failedLeaves, double secondsSinceLastFailure)
+        {
+            if (!IsInVisitFlight(state))
+                return RewatchLeaveStep.Ignore;
+            if (flightInitialSavePending)
+                return RewatchLeaveStep.Defer;
+            if (failedLeaves >= MaxFailedLeaves)
+                return RewatchLeaveStep.GiveUp;
+            if (failedLeaves > 0 && secondsSinceLastFailure < RestoreRetryCooldownSeconds)
+                return RewatchLeaveStep.CoolDown;
+            return RewatchLeaveStep.Restore;
+        }
+
+        /// <summary>
+        /// The scene-load gate (6.1): the rewatch's own loads pass (the flight start, and the
+        /// cold return, which runs in Returning); any other load in the visit becomes the leave
+        /// (the folder is put back first, then the cold return loads it); while the save could
+        /// not be put back (Restoring) nothing loads; every other state lets the load through
+        /// (the rewind's own loads run in Rewinding).
+        /// </summary>
+        internal static RewatchSceneLoadVerdict DecideSceneLoad(RewatchState state, bool ownLoad)
+        {
+            if (ownLoad)
+                return RewatchSceneLoadVerdict.Allow;
+            if (IsInVisitFlight(state))
+                return RewatchSceneLoadVerdict.RefuseAndLeave;
+            if (state == RewatchState.Restoring)
+                return RewatchSceneLoadVerdict.Refuse;
+            return RewatchSceneLoadVerdict.Allow;
         }
 
         /// <summary>

@@ -12,6 +12,8 @@ namespace Parsek
         Quit,
         Aborted,
         Seam,
+        /// <summary>A scene load other than the rewatch's own was asked for in the visit: it becomes the leave.</summary>
+        SceneChange,
     }
 
     /// <summary>The entry gate's answer: a machine token and the hover text, both null when allowed.</summary>
@@ -48,17 +50,29 @@ namespace Parsek
         internal static Func<string, RewatchEntryVerdict> EvaluateEntry;
         /// <summary>The visit is in its flight and rewatches this tree.</summary>
         internal static Func<string, bool> IsWatchingMission;
+        /// <summary>
+        /// The scene-load gate (the HighLogic.LoadScene prefix), by destination scene name: false
+        /// refuses the load (a load in the visit becomes the leave instead).
+        /// </summary>
+        internal static Func<string, bool> AllowSceneLoad;
+        /// <summary>A rewatch owns the game (any state but Idle): Parsek's own time and scene actions are greyed.</summary>
+        internal static Func<bool> IsRunning;
+
+        /// <summary>The hover of a Parsek action greyed while a rewatch runs (design 2).</summary>
+        internal const string NotWhileRewatchingText = "Not available while rewatching";
 
         /// <summary>The session installs its entry points (its static initialiser, once).</summary>
         internal static void Install(Action<RewatchLeaveReason> leave, Action<RewatchLeaveReason> requestLeave,
             Action<string> requestStart, Func<string, RewatchEntryVerdict> evaluateEntry,
-            Func<string, bool> isWatchingMission)
+            Func<string, bool> isWatchingMission, Func<string, bool> allowSceneLoad, Func<bool> isRunning)
         {
             Leave = leave;
             RequestLeave = requestLeave;
             RequestStart = requestStart;
             EvaluateEntry = evaluateEntry;
             IsWatchingMission = isWatchingMission;
+            AllowSceneLoad = allowSceneLoad;
+            IsRunning = isRunning;
         }
 
         internal static void CallLeave(RewatchLeaveReason reason)
@@ -86,6 +100,17 @@ namespace Parsek
         internal static bool CallIsWatchingMission(string treeId)
         {
             return IsWatchingMission != null && IsWatchingMission(treeId);
+        }
+
+        /// <summary>True (let the load through) until the session installs its gate.</summary>
+        internal static bool CallAllowSceneLoad(string destination)
+        {
+            return AllowSceneLoad == null || AllowSceneLoad(destination);
+        }
+
+        internal static bool CallIsRunning()
+        {
+            return IsRunning != null && IsRunning();
         }
     }
 }

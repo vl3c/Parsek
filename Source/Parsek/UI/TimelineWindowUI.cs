@@ -918,8 +918,11 @@ namespace Parsek
             // it during the one frame before the scene exit takes over.
             bool warpPending = WarpToTimeRequest.HasPending;
             bool warpDeferredKsc = WarpToTimeRequest.HasDeferredKscWarp;
-            disabledReason = WarpToTimeDisabledReason(actionable, tooltip, warpPending, warpDeferredKsc);
-            return actionable && !warpPending && !warpDeferredKsc;
+            // Mission Rewatch (design-mission-rewatch.md 2): a warp rewinds or loads the Space
+            // Center, which would leave the rewatch's world behind with the session running.
+            bool rewatching = RewatchHooks.CallIsRunning();
+            disabledReason = WarpToTimeDisabledReason(actionable, tooltip, warpPending, warpDeferredKsc, rewatching);
+            return actionable && !warpPending && !warpDeferredKsc && !rewatching;
         }
 
         [System.Runtime.CompilerServices.MethodImpl(
@@ -2268,9 +2271,12 @@ namespace Parsek
         /// <param name="planReason">
         /// The warp planner's own refusal wording, already player-facing.
         /// </param>
+        // A running rewatch comes first: it greys the button whatever the date.
         internal static string WarpToTimeDisabledReason(
-            bool actionable, string planReason, bool hasPendingWarp, bool hasDeferredKscWarp)
+            bool actionable, string planReason, bool hasPendingWarp, bool hasDeferredKscWarp, bool rewatching = false)
         {
+            if (rewatching)
+                return RewatchHooks.NotWhileRewatchingText;
             if (!actionable)
                 return string.IsNullOrEmpty(planReason) ? "Enter a time to warp to" : planReason;
             if (hasPendingWarp)

@@ -227,7 +227,11 @@ namespace Parsek
         Restore,
         /// <summary>The folder changed before the visit started: Warn, keep the copy, do nothing.</summary>
         SkipFolderChanged,
-        /// <summary>The visit is live in this process: leave it to the session.</summary>
+        /// <summary>
+        /// The marker was written by this process: never restored here (design 6.4 limits the
+        /// recovery to another process's marker); the session owns it, and when its restore
+        /// failed the next start puts the save back.
+        /// </summary>
         LeaveToSession,
         /// <summary>An unreadable marker: Warn, keep.</summary>
         KeepUnreadable,
@@ -252,7 +256,11 @@ namespace Parsek
                     return RewatchRecoveryAction.SweepCopying;
                 case RewatchMarkerPhase.Ready:
                 case RewatchMarkerPhase.Restoring:
-                    if (sessionActiveInProcess && string.Equals(markerProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
+                    // A marker this process wrote is never restored at its own main menu, session
+                    // running or not: the session either put the folder back (the marker is then
+                    // gone) or could not, and then refused every load of the folder, so whatever
+                    // the folder holds since is not a visit this recovery may undo in-process.
+                    if (string.Equals(markerProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
                         return RewatchRecoveryAction.LeaveToSession;
                     if (!folderExists)
                         return RewatchRecoveryAction.SweepNoFolder;
