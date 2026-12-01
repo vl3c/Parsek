@@ -136,6 +136,14 @@ required = [
   "\\[Rewatch\\] Countdown startUT=[0-9.]+ holdFrom=[0-9.]+",
   "\\[Engine\\] Pre-start hold: ghost #[0-9]+ ",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # The first view (design-mission-rewatch.md 11 item 16): the curtain covers the drone's parking
+  # orbit, the pad framing is stock's (30 m, 0.2 rad, 0.3 rad in SRF_NORTH), stock placed it
+  # (the check, under 10 deg), then the curtain lifts; the stationary ghost faces north.
+  "\\[FarWatch\\] rewatch entry curtain raised state=Entering",
+  "\\[CameraFollow\\] far watch camera carry: at=rewatch-pad [^\\n]*frame=SRF_NORTH [^\\n]*applied=True stockPadPitchRad=0\\.2 stockPadHdgRad=0\\.3",
+  "\\[CameraFollow\\] far watch camera carry check: at=rewatch-pad frames=[0-9]+ [^\\n]*deltaDeg=[0-9]\\.[0-9]+",
+  "\\[FarWatch\\] rewatch entry curtain lifted reason=framed ",
+  "\\[CameraFollow\\] Watch horizon basis: [^\\n]*source=StationaryNorth",
   "\\[Rewatch\\] Leave reason=Seam",
   # restored is non-zero by design (the rewind and the flight start write the save; 4 on the first flight).
   "\\[Rewatch\\] Return restore folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
@@ -155,6 +163,7 @@ forbidden = [
   # Only the seam stop leaves this visit (the hop's flight ends long after the stop).
   "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
   "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[FarWatch\\] rewatch entry curtain lifted reason=(?!framed\\b)",
   # Nothing records the drone in the visit's flight.
   "(?s)\\[Rewatch\\] Adopted drone=.*?Auto-record started.*?\\[Rewatch\\] Leave reason",
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",

@@ -1481,7 +1481,7 @@ renders them. `GUI-10-census-dialogs` raises and photographs `Action Blocked`, `
 `Confirm: Fast-Forward` and `Confirm: Seal Unfinished Flight` through their production spawn
 sites (`op=dialog`); the rest need state section 6.2 lists.
 
-### 3.13 Overlays, markers and badges (7)
+### 3.13 Overlays, markers and badges (8)
 
 None is inside a `GUI.Window` and the stock-screen annotations are uGUI, so most are in no
 `.gui.json`. The exception is the Watch Mode overlay: its labels are ROOT-LEVEL nodes in the
@@ -1502,6 +1502,7 @@ pointer parked off the map carries icons and no label text.
 | Ghost map markers (Tracking Station) | `ParsekTrackingStation.DrawAtmosphericMarkers` | TRACKSTATION | LEFT click opens the `Ghost` popup; RIGHT click pins | the same, plus a click-block while the popup is open |
 | In-world ghost labels | `ParsekFlight.DrawGhostLabels` | FLIGHT | none | a 250 x 40 two-line label per chain ghost: `Ghost -- spawn blocked` (also after an exhausted walkback) / `chain terminated` / `spawns at UT=n` (`SpawnWarningUI`) |
 | Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), and the cyan pending-candidate hint |
+| Mission Rewatch entry curtain (owner approval 2026-12-01 17:14Z) | `FarWatchController.DrawRewatchCurtain`, called first in `ParsekFlight.OnGUI` (`GUI.DrawTexture`, so in no `.gui.json`) | FLIGHT, the rewatch visit's flight only | none | nothing: a black screen over the view from the visit's first frame until the pad framing is on screen (at most 20 s), so the drone's parking orbit is never seen (design-mission-rewatch.md 11 item 16) |
 
 Photographed: the Watch Mode overlay (`play-main-watchmode-advanced`) and the flight-map ghost
 markers (`play-mapview-ghostmarkers-advanced`, PNG only). Not photographed: the currency

@@ -1541,6 +1541,10 @@ namespace Parsek
             // The UI-scale lock sweep runs before the pause gate so a window hidden by
             // the pause menu never leaves the game input locked.
             ParsekUiScale.SweepStaleLocks();
+            // The Mission Rewatch entry curtain (black until the pad framing is on screen) is drawn
+            // first, before the pause gate returns, so an open pause menu never uncovers the drone's
+            // parking orbit.
+            farWatch?.DrawRewatchCurtain();
             if (PauseMenuGate.IsPauseMenuOpen())
             {
                 // The Watching box is hidden under the pause menu: free its click block.
