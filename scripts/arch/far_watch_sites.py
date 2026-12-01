@@ -259,7 +259,7 @@ REQUIRED_CALLS = (
     ("Parsek.FarWatchController::TickFollow()",
      "Parsek.FarWatchController::RekeyToWatchedRecording(",
      "a follow watch must follow a chain segment transfer or a ghost switch"),
-    ("Parsek.WatchModeController::ExitWatchMode(bool,bool)",
+    ("Parsek.WatchModeController::ExitWatchMode(bool,bool,string)",
      "Parsek.WatchModeController::ShouldSkipCameraRestoreOnWatchExit(",
      "the camera restore is skipped only while the drone is the active vessel (7.5)"),
     ("Parsek.InGameTests.InGameTestRunner::PerformBetweenRunCleanup(string)",

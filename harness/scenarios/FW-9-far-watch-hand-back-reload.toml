@@ -116,9 +116,10 @@ required = [
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
   "\\[CameraDrone\\] hold released after [0-9]+ ticks \\(terrainWait=True\\)",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
-  # Todo FAR-WATCH-WARP-RATE-CARRY (not flown): a stop carries the far watch's rate back onto the
-  # ship once it has settled (here 1x, so nothing-to-carry).
-  "\\[FarWatchWarp\\] far watch warp carry: from=[0-9]+ (rails|physics) to=[0-9]+ (rails|physics) at=hand-back reason=",
+  # Todo WATCH-END-WARP-TO-1X (owner ruling 2026-12-01, replacing the FAR-WATCH-WARP-RATE-CARRY
+  # carry-back): a stop ends the watch with the camera on the ship, so once the ship has settled
+  # time warp is set to 1x on stock's rails mode, whatever the far watch's rate was.
+  "\\[WatchWarp\\] watch end: time warp set to 1x reason=SeamStop at=hand-back fromRate=[0-9.]+ fromIndex=[0-9]+ (rails|physics) beforeRate=[0-9.]+ toRate=1 toMode=rails ",
   # Todo FAR-WATCH-HANDBACK-UNPACK-BOUNCE, measurement 1 (report-only content, presence
   # required): at the hold release, what the terrain-wait ray hit and the ship's ground facts;
   # after the first 10 unpacked ticks, their srfSpeed / altitude / ground contact.
@@ -155,6 +156,9 @@ forbidden = [
   # by 20 deg or more in the frames after its write, and neither carry throws.
   "\\[CameraFollow\\] far watch camera carry check: at=\\S+ frames=[0-9]+ horizonPitchDeg=\\S+ horizonHdgDeg=\\S+ distM=\\S+ deltaDeg=([2-9][0-9]|[1-9][0-9]{2})\\.",
   "far watch warp carry SetRate threw",
+  # Todo WATCH-END-WARP-TO-1X: the stop no longer carries the far watch's rate back.
+  "far watch warp carry: [^\\r\\n]* at=hand-back ",
+  "watch end: time warp SetRate\\(0\\) threw",
   "camera carry frame blend write threw",
   "stock FlightCamera.FoRlerp not found",
 ]

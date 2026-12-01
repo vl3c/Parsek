@@ -515,7 +515,7 @@ namespace Parsek
                     string beforeFocus = flight.DescribeWatchFocusForLogs();
                     string beforeEligibility = flight.DescribeWatchEligibilityForLogs(ri);
                     if (isWatching)
-                        flight.ExitWatchMode();
+                        flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop);
                     else
                         flight.EnterWatchMode(ri);
                     ParsekLog.Info("UI",

@@ -2968,7 +2968,7 @@ namespace Parsek
                 ApplyWatchButtonAction(
                     watchButton.Action,
                     pick.TargetIndex,
-                    () => flight.ExitWatchMode(),
+                    () => flight.ExitWatchMode(endReason: WatchEndWarp.ReasonPlayerStop),
                     index => flight.EnterWatchMode(index));
                 ParsekLog.Info("UI",
                     $"Timeline W button clicked: {(pick.IsWatchingLine ? "exit" : "enter")} watch on " +
