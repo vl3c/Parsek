@@ -17,7 +17,7 @@ Not released yet.
 - **A far-watched ghost that ends stays in view:** in orbit it stays in orbit, landed it holds,
   then the watch moves on or hands back; a crash no longer takes the camera with it.
 - **A far watch hands your ship back as you left it,** with your camera view; a landed ship stays
-  at rest and ready to launch, and a ship at sea no longer keeps you waiting 30 s.
+  at rest, a pad ship ready to launch, and a ship at sea no longer keeps you waiting 30 s.
 - **In a far watch the navball shows the ghost's attitude** and W reaches the newer copy of a loop.
   The camera can't start a rescue, track an asteroid or take an Alarm Clock alarm.
 - **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
@@ -76,7 +76,7 @@ Not released yet.
 ### Fixed
 
 - **A watch follows a flight to its end.** At high warp it moves on at each recording seam; a ship
-  that flies on later coasts on its orbit until that flight starts. (WATCH-END-CONTINUATION-COAST)
+  flying on later coasts on its orbit, never sinking into the ground. (WATCH-END-CONTINUATION-COAST)
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
   on while the ghost flies a later part of it. (TIMELINE-WATCH-OPTIMIZER-PIECES)
 - **Watching a recording you looped with its own Loop toggle no longer ends the moment it starts.**
@@ -156,8 +156,8 @@ Not released yet.
   wear full fire, the rest a faint glow. (GHOST-REENTRY-FIRE-NOT-STOCK)
 - **A heat shield's ghost drops its fairing at staging**, as the real one does, instead of keeping
   it and wearing fire on it.
-- **At staging the upper stage's ghost loses its engine shroud and the dropped stage's ghost keeps
-  it,** as stock shows; older recordings too. (GHOST-SHROUD-KEPT-AFTER-STAGING)
+- **At staging the upper stage's ghost loses its engine shroud; the dropped stage's ghost keeps the
+  shroud or heat shield fairing it carried,** as stock shows; older recordings too.
 - **A crashing ghost explodes like the real craft:** one stock blast per part, merged as KSP does,
   and bigger at 2 km/s or faster. (GHOST-CRASH-ONE-LENGTH-SIZED-BLAST)
 - **Ghost blasts at the Space Center or with the game paused look like KSP's,** close ones merged,
