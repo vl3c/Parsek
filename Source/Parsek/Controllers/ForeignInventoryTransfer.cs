@@ -243,11 +243,13 @@ namespace Parsek
         /// recorded launch (pid and guid) is what holds the real vessel back after a rewind to
         /// before the pick-up (<see cref="ReFlyInvokeHold.Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, double, out int)"/>,
         /// evidence <c>flies</c>): a Disassembled member never spawns, so the vessel does not
-        /// come back.
+        /// come back. The retrieval of a foreign ground part joins the same way, stamped
+        /// <see cref="GroundPartPlacement.RetrievedTerminalReason"/>.
         /// </summary>
         internal static void AttachPickedUpMember(
             RecordingTree tree, Recording parentRec, BranchPoint bp, Recording member,
-            SegmentEvent pickup, TrajectoryPoint? lastPose, double ut)
+            SegmentEvent pickup, TrajectoryPoint? lastPose, double ut,
+            string terminalReason = ConstructionPickupTerminalReason)
         {
             AttachMember(tree, parentRec, bp, member, pickup);
             if (lastPose.HasValue)
@@ -255,7 +257,7 @@ namespace Parsek
                 if (member.Points == null) member.Points = new List<TrajectoryPoint>();
                 member.Points.Add(lastPose.Value);
             }
-            ParsekFlight.ApplyDisassembledTerminal(member, ut, ConstructionPickupTerminalReason);
+            ParsekFlight.ApplyDisassembledTerminal(member, ut, terminalReason);
         }
 
         internal static string FormatConstructionPickupSkipLog(

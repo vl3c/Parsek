@@ -141,6 +141,8 @@ namespace Parsek
                 trees, rewindUT,
                 id => supersededClaimants.ContainsKey(id) || !recordingReplays(id),
                 out claimsSkipped);
+            int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
+                changeClaims, CollectSpaceObjectGuids(protoVessels));
             // A committed rescue takes its kerbal out of the vessel he was stranded in: that
             // vessel is held until the pickup and released empty after it (RewindVesselHold.ReleaseDueRescuePods).
             var els = EffectiveState.ComputeELS();
@@ -224,11 +226,11 @@ namespace Parsek
                 "Rewind vessel hold: survivors={0} held={1} chainHolds={2} futureHolds={3} notInWorld={4} " +
                 "matchedWithoutFuture={5} changeClaims={6} claimsSkipped={7} spawnClaimsReleased={8} " +
                 "chainsNotReplayed={9} fliesNotReplayed={10} rescueClaims={11} rescueRowsSkipped={12} " +
-                "rescueHoldsCarried={13} cutoffUT={14:F1} source={15}",
+                "rescueHoldsCarried={13} spaceObjectClaims={14} cutoffUT={15:F1} source={16}",
                 survivors.Count, held.Count, chainEntries.Count, futureEntries.Count, notInWorld,
                 matchedWithoutFuture, changeClaims.Count, claimsSkipped, claimsReleased,
                 chainsNotReplayed, fliesNotReplayed, rescueClaims.Count, rescueRowsSkipped,
-                rescueCarried, rewindUT, source));
+                rescueCarried, spaceObjectClaims, rewindUT, source));
             return held.Count;
         }
 
