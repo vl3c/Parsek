@@ -145,6 +145,11 @@ steps = [
   # ACT B: tree B, Bill picks the part up through its own Pick Up.
   { cmd = "EvaExit",    args = { kerbal = "Bill Kerman", release = "true" },  expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "${seis.vesselPid}", distance = "2", bearing = "200" }, expect = "OK", budget = 120 },
+  # The switch click above armed the post-switch auto-record watch, and Bill's EvaExit is a
+  # crew change it answers with a fresh Kerbal X tree; with autoRecordOnEva off no EVA
+  # branch follows, so that tree has no recording for Bill. Drop it before he records.
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # THE HOLD WINDOW (header): the claim lands ~35 s after the rewind's adjustedUT.
