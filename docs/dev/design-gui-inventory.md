@@ -11,7 +11,7 @@ to a mission moment starts. In a rewatch the F key toggles the rewatched mission
 drone), and the Profile window of the rewatched mission gains a first column of row cells (`>` warp
 there, `x` stop, a greyed `>` with `Already passed. Time only moves forward in a rewatch`,
 `The mission is in this phase now` or `Not available now`; 3.7b). The rewatch hint line reads
-`[ ] leave  |  V camera  |  W next vessel  |  F profile`. No new window, dialog or overlay.
+`[ ] leave  |  V camera  |  W next vessel  |  F forward`. No new window, dialog or overlay.
 
 SURFACE CHANGE 2026-12-01 (owner request 18:06Z, todo WATCH-END-COUNTDOWN): the watch-end
 countdown `Watch ending: back to <ship> in N` joins (3.14, **94** producers, was 93). It never runs
