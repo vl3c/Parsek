@@ -690,7 +690,7 @@ Lanes per family (rows) per timeline operation (columns).
 | GoToEditor | 100 | RW 25, CS 11, RSQ 5, CI 4, FW 3, IR 3, LAB 3, STR 3, CT 2, FAR 2 +32 |
 | StartLoopPlayback | 99 | V 58, FW 17, TP 7, WL 3, LF 2, AP 1, AT 1, EVA 1, FAR 1, GS 1 +7 |
 | LaunchFromEditor | 98 | RW 25, CS 11, RSQ 5, CI 4, FW 3, IR 3, LAB 3, STR 3, CT 2, FAR 2 +30 |
-| PartAction | 85 | LAB 17, MINE 14, RW 9, ASR 5, VN 5, RF 4, CX 3, SRV 3, AST 2 +20 |
+| PartAction | 86 | LAB 17, MINE 14, RW 9, ASR 5, VN 5, RF 4, CX 3, SRV 3, AST 2 +21 |
 | UiAction | 74 | GUI 28, VN 10, RW 7, RFF 6, KB 4, L 3, RSC 3, LF 2, WTT 2, EVA 1 +8 |
 | InvokeRewind | 73 | RF 25, QL 6, RB 5, RW 5, S 5, CI 3, VN 3, LAB 2, RFK 2, RFN 2 +14 |
 | KscAction | 72 | RW 18, L 10, CS 7, RSQ 5, KB 4, PADX 3, QL 3, STR 3, CT 2, GUI 2 +12 |
@@ -1314,7 +1314,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-28-far-watch-orbit-contract-fence | operator | cs-career-mun2 | seam | Kerbin, Mun | warp, time-jump, scene-change | - | FIRST FLIGHT 2026-12-02 2026-12-02_1623 P... |
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-30-far-watch-w-overlap-copies | operator | kerbin-splashdown-overlap-loop | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
-| FW-31-far-watch-w-mission-copies | operator | eva2-lko-crewed | seam | Kerbin | warp | - | stock-minimal; pending-flight |
+| FW-31-far-watch-w-mission-copies | operator | eva2-lko-crewed | seam | Kerbin | warp | - | RESHAPED 2026-12-02, NOT RE-FLOWN |
 | FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
 | FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-29 |
