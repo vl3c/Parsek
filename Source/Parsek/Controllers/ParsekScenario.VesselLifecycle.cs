@@ -402,7 +402,8 @@ namespace Parsek
         /// the trees a live session owns (the flight's active tree, the pending tree) are left
         /// to that session's commit, and nothing is touched while a Re-Fly session runs (its
         /// Merge / Discard decide): the recovery is noted on the session marker instead, and
-        /// only a Merge turns it into the ledger row the predicted-crash pass converts from
+        /// only a Merge turns it into the ledger row the predicted-crash pass (a crash) or the
+        /// stock-fate pass (a touchdown) converts from
         /// (<see cref="SupersedeCommit.CommitSkippedRecoveriesOnMerge"/>). Matches by launch
         /// guid only.
         /// </summary>
@@ -511,10 +512,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Owner ruling Q13b, applied late (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY):
-        /// the predicted-crash pass found these committed predicted crashes gone from the world
-        /// with a recovery or termination row tagged to them
-        /// (<see cref="PredictedCrashReconcileOutcome.RemovedByPlayer"/>). A recovery the live
+        /// Owner rulings Q13 / Q13b, applied late (todos ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY
+        /// and ABANDONED-STAGE-REFLY-RECOVERY-TOUCHDOWN): the predicted-crash pass, or the
+        /// stock-fate pass for a predicted touchdown, found these committed predictions gone
+        /// from the world with a recovery or termination row tagged to them
+        /// (<see cref="PredictedCrashReconcileOutcome.RemovedByPlayer"/>,
+        /// <see cref="PredictedTouchdownOutcome.RemovedByPlayer"/>). A recovery the live
         /// handler could not convert (a Re-Fly session was running) is converted now, through
         /// the same clone and same-id replace as
         /// <see cref="ApplyRecoveryOfCommittedPredictions"/>, at the UT of the earliest
@@ -523,11 +526,14 @@ namespace Parsek
         /// is never read as the recovery). That row is written only outside a Re-Fly session or
         /// by the session's Merge (<see cref="SupersedeCommit.CommitSkippedRecoveriesOnMerge"/>),
         /// per recording id and only for the recovered vessel's own launch (launch guid, never a
-        /// bare pid); the recovered crew are not known here (the start seats decide).
+        /// bare pid); the recovered crew are not known here (the start seats decide). A predicted
+        /// touchdown whose row is at or after its touchdown UT is an ordinary landed recovery
+        /// and stays as committed, as the live handler leaves it
+        /// (<see cref="PredictedEndingRecovery.IsRecoveryInsidePredictedEnding"/>).
         /// Nothing is converted while a Re-Fly session runs. A converted recording ends
-        /// Recovered and is no longer a predicted crash, so a later pass or a reload never
-        /// converts it again. <paramref name="notConverted"/> lists the recordings with a
-        /// recovery row that stayed as committed (the caller skips them for the scene).
+        /// Recovered and is no longer a predicted crash or touchdown, so a later pass or a
+        /// reload never converts it again. <paramref name="notConverted"/> lists the recordings
+        /// with a recovery row that stayed as committed (the caller skips them for the scene).
         /// </summary>
         internal static int ApplyDeferredRecoveryOfCommittedPredictions(
             IReadOnlyList<Recording> removedByPlayer,
@@ -543,13 +549,13 @@ namespace Parsek
             if (!ReferenceEquals(scenario, null) && scenario.ActiveReFlySessionMarker != null)
             {
                 ParsekLog.Verbose(PredictedEndingRecovery.LogTag,
-                    $"Deferred recovery of committed predicted crashes skipped: context={context ?? "(none)"} " +
+                    $"Deferred recovery of committed predicted endings skipped: context={context ?? "(none)"} " +
                     $"candidates={removedByPlayer.Count.ToString(CultureInfo.InvariantCulture)} - " +
                     "a Re-Fly session is active");
                 return 0;
             }
 
-            int applied = 0, noVesselRecoveredRow = 0;
+            int applied = 0, noVesselRecoveredRow = 0, afterPredictedEnd = 0;
             for (int i = 0; i < removedByPlayer.Count; i++)
             {
                 Recording rec = removedByPlayer[i];
@@ -561,6 +567,18 @@ namespace Parsek
                     noVesselRecoveredRow++;
                     continue;
                 }
+                bool touchdown = PredictedTouchdownStockFate.IsPredictedTouchdown(rec);
+                if (!PredictedEndingRecovery.IsRecoveryInsidePredictedEnding(rec, ut))
+                {
+                    afterPredictedEnd++;
+                    notConverted.Add(rec.RecordingId);
+                    ParsekLog.Verbose(PredictedEndingRecovery.LogTag,
+                        $"Deferred recovery left as committed: context={context ?? "(none)"} rec={rec.RecordingId} " +
+                        $"vessel='{rec.VesselName ?? ""}' recoveryUT={ut.ToString("F3", CultureInfo.InvariantCulture)} " +
+                        $"endUT={rec.EndUT.ToString("F3", CultureInfo.InvariantCulture)} - recovered at or after " +
+                        "the predicted touchdown: an ordinary landed recovery, the touchdown stays");
+                    continue;
+                }
                 int converted = ApplyRecoveryOfCommittedPredictions(
                     new List<Recording> { rec }, rec.RecordedVesselGuid, ut, ownedElsewhere, context);
                 if (converted > 0)
@@ -568,8 +586,10 @@ namespace Parsek
                     applied += converted;
                     ParsekLog.Info(PredictedEndingRecovery.LogTag,
                         $"Deferred recovery applied: context={context ?? "(none)"} rec={rec.RecordingId} " +
-                        $"vessel='{rec.VesselName ?? ""}' recoveryUT={ut.ToString("F3", CultureInfo.InvariantCulture)} - " +
-                        "the recovery row outlived the session that skipped it; the predicted crash now ends Recovered");
+                        $"vessel='{rec.VesselName ?? ""}' kind={(touchdown ? "touchdown" : "crash")} " +
+                        $"recoveryUT={ut.ToString("F3", CultureInfo.InvariantCulture)} - " +
+                        "the recovery row outlived the session that skipped it; the predicted " +
+                        (touchdown ? "touchdown" : "crash") + " now ends Recovered");
                 }
                 else
                 {
@@ -582,6 +602,7 @@ namespace Parsek
                 $"candidates={removedByPlayer.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"applied={applied.ToString(CultureInfo.InvariantCulture)} " +
                 $"noVesselRecoveredRow={noVesselRecoveredRow.ToString(CultureInfo.InvariantCulture)} " +
+                $"afterPredictedEnd={afterPredictedEnd.ToString(CultureInfo.InvariantCulture)} " +
                 $"leftAsCommitted={notConverted.Count.ToString(CultureInfo.InvariantCulture)}");
             return applied;
         }
