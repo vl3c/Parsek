@@ -6645,6 +6645,65 @@ namespace Parsek.Tests
             Assert.Equal(500.0, loopUT, 6);
         }
 
+        // catches: FW-31 (todo FAR-WATCH-MISSION-COPY-WATCH-EXITS), the far watch reading a mission
+        // that waits for its next launch as a flying copy: between launches the span clock is
+        // pinned at the span end, the last member's own end UT, so only the tail flag tells the
+        // wait apart from a copy at its last instant.
+        [Fact]
+        public void TryResolveUnitMemberPlaybackUT_InterCycleWait_ReportsBetweenLaunches()
+        {
+            // FW-31's shape: a 9 s mission looped every 490 s.
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(BuildSingleMemberUnit(
+                memberIndex: 0, spanStartUT: 1000.0, spanEndUT: 1009.0,
+                cadenceSeconds: 490.0, phaseAnchorUT: 1000.0));
+
+            bool resolved = engine.TryResolveUnitMemberPlaybackUT(
+                0, currentUT: 1100.0, memberStartUT: 1000.0, memberEndUT: 1009.0,
+                out double loopUT, out bool betweenLaunches);
+
+            Assert.True(resolved);
+            Assert.True(betweenLaunches);
+            Assert.Equal(1009.0, loopUT, 6);
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(loopUT, 1000.0, 1009.0, betweenLaunches));
+        }
+
+        [Fact]
+        public void TryResolveUnitMemberPlaybackUT_InsideTheSpan_IsNotBetweenLaunches()
+        {
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(BuildSingleMemberUnit(
+                memberIndex: 0, spanStartUT: 1000.0, spanEndUT: 1009.0,
+                cadenceSeconds: 490.0, phaseAnchorUT: 1000.0));
+
+            // Second cycle, 4 s after its launch at 1490.
+            bool resolved = engine.TryResolveUnitMemberPlaybackUT(
+                0, currentUT: 1494.0, memberStartUT: 1000.0, memberEndUT: 1009.0,
+                out double loopUT, out bool betweenLaunches);
+
+            Assert.True(resolved);
+            Assert.False(betweenLaunches);
+            Assert.Equal(1004.0, loopUT, 6);
+            Assert.True(FarWatchGapDecisions.IsCopyFlying(loopUT, 1000.0, 1009.0, betweenLaunches));
+        }
+
+        [Fact]
+        public void TryResolveUnitMemberPlaybackUT_NonMember_IsNotBetweenLaunches()
+        {
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(BuildSingleMemberUnit(
+                memberIndex: 0, spanStartUT: 1000.0, spanEndUT: 1009.0,
+                cadenceSeconds: 490.0, phaseAnchorUT: 1000.0));
+
+            bool resolved = engine.TryResolveUnitMemberPlaybackUT(
+                3, currentUT: 1100.0, memberStartUT: 1000.0, memberEndUT: 1009.0,
+                out double loopUT, out bool betweenLaunches);
+
+            Assert.False(resolved);
+            Assert.False(betweenLaunches);
+            Assert.Equal(1100.0, loopUT, 6);
+        }
+
         [Fact]
         public void TryResolveUnitMemberPlaybackUT_SelfOverlap_ReturnsNewestInstanceMemberUT()
         {

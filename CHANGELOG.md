@@ -75,6 +75,8 @@ Not released yet.
 
 ### Fixed
 
+- **A far watch on a looped mission waiting for its next launch returns to your ship at once,**
+  not first trying to follow the copy that just ended. (FAR-WATCH-MISSION-COPY-WATCH-EXITS)
 - **A watch follows a flight to its end.** At high warp it moves on at each recording seam; a ship
   flying on later coasts on its orbit, never sinking into the ground. (WATCH-END-CONTINUATION-COAST)
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays

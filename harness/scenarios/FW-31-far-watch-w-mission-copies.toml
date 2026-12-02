@@ -57,6 +57,17 @@ id = "FW-31-far-watch-w-mission-copies"
 # (`span=[423.81,443.99] ... overlaps=no`), so no copy overlapped and the far watch had ended
 # before the first W (`farwatch rejected reason=not-watching`). The EVA is dropped: the
 # mission is the ship's one recording, 10 s at 1x then on rails.
+# FLIGHT 2 (`2026-12-02_1631`, INVALID(driver-verdict-mismatch)): two findings. (a) The
+# commit's boring-tail trim cut the recording to its first 9 s (`TrimBoringTail: trimmed
+# 'Kerbal X' ... from endUT=1223.8 to 432.9`: an orbit coast with no event is a boring tail),
+# so the mission read `span=[423.79,432.87] ... overlaps=no` and the far start at A+100 met it
+# between launches; the lane needs an interesting event near the recording's end (todo
+# FW-31-MISSION-TAIL-TRIMMED, owed). (b) At the end hold the far watch read the waiting mission
+# as a flying copy, re-entered watch mode on the ghost the engine had just destroyed, and the
+# failed entry ended the watch (`WatchExit`) before step 0026's W; fixed in code (todo
+# FAR-WATCH-MISSION-COPY-WATCH-EXITS): the same wait now reads `flying=False ...
+# step=NoCopyFlying betweenLaunches=True` and hands back through the no-target exit, so the
+# lane still stops at step 0026 until (a) is fixed.
 # GUESSED (the first flight confirms): the tree's member count after the EVA (the lowest
 # drawn member is the far start's target), the cycle numbers (not pinned), the copies'
 # distances (computed, not pinned past near / far).

@@ -2082,6 +2082,20 @@ namespace Parsek
             return watchMode.ResolveWatchPlaybackUT(rec, state, currentUT, index);
         }
 
+        /// <summary>
+        /// The mission loop unit of member <paramref name="index"/> waits for its next launch
+        /// (the span clock's inter-cycle tail, every member hidden): the far watch's mission copy
+        /// step must not read the span-end clock as a flying copy (item 31).
+        /// </summary>
+        internal bool IsMissionBetweenLaunchesForFarWatch(int index, Recording rec, double currentUT)
+        {
+            if (engine == null || rec == null)
+                return false;
+            return engine.TryResolveUnitMemberPlaybackUT(
+                    index, currentUT, rec.StartUT, rec.EndUT, out _, out bool betweenLaunches)
+                && betweenLaunches;
+        }
+
         private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
         {
             if (engine == null || engine.overlapGhosts == null || watchMode == null || !watchMode.IsWatchingGhost

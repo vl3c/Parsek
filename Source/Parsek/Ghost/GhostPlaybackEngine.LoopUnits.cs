@@ -94,7 +94,24 @@ namespace Parsek
         internal bool TryResolveUnitMemberPlaybackUT(
             int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT)
         {
+            return TryResolveUnitMemberPlaybackUT(
+                recordingIndex, currentUT, memberStartUT, memberEndUT, out loopUT, out _);
+        }
+
+        /// <summary>
+        /// <see cref="TryResolveUnitMemberPlaybackUT(int, double, double, double, out double)"/>, also
+        /// telling whether the mission waits for its next launch: the span clock sits in the
+        /// inter-cycle tail (cadence longer than the span) and no kept fall extends this member,
+        /// so the engine hides every member (<c>HiddenInterCycleTail</c>). The clock is then pinned
+        /// at the span end, which is the last member's own end UT, so the loopUT alone reads as
+        /// inside that member's window although no copy of it is drawn or flying.
+        /// </summary>
+        internal bool TryResolveUnitMemberPlaybackUT(
+            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT,
+            out double loopUT, out bool betweenLaunches)
+        {
             loopUT = currentUT;
+            betweenLaunches = false;
             if (!currentLoopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return false;
 
@@ -179,12 +196,14 @@ namespace Parsek
             }
 
             loopUT = spanLoopUT;
+            betweenLaunches = inInterCycleTail;
             if (memberHasFall && inInterCycleTail)
             {
                 var decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
                 GhostPlaybackLogic.TryExtendRenderIntoFall(
                     unit, recordingIndex, currentUT, memberStartUT, memberEndUT, unitCycle,
                     ref decision, ref loopUT);
+                betweenLaunches = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
             }
             return true;
         }
