@@ -730,11 +730,20 @@ reason = "launch identity rules"
 [type.fields]
 GuidLinkRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 SnapshotHydrateRule = "process: dependency-inversion rule installed once by RecordingSidecarStore.EnsureLaunchIdentityHydrateRuleInstalled"
+linkRowsVersion = "process: version counter VesselNameStore moves through NoteLinkRowsChanged whenever the link rows change; caches key on it, never reset"
 
 [[type]]
 name = "Parsek.WarpToTimeRequest"
 default = "load-transition"
 reason = "a Warp to time jump armed before a rewind reload or a flight exit and consumed once the Space Center settles (its own doc comment: like RewindContext); a rewind that does not launch drops the pending jump, and the Cold reset (ResetSaveScopedSessionState, a SaveScopedSessionResetTests type) and the main-menu transition drop both"
+
+[[type]]
+name = "Parsek.ClaimedPlayerVesselLeave"
+default = "load-transition"
+reason = "the claimed player vessel's leave queues its screen message in FLIGHT and the Space Center it loads posts it; the Cold reset (ResetSaveScopedSessionState, a SaveScopedSessionResetTests type) drops a stale one"
+[type.fields]
+ic = "process: constant culture"
+SeamStepPendingProvider = "process: installed once by the armed command seam's Awake, null in every player build"
 
 [[type]]
 name = "Parsek.Rendering.TerrainCacheBuckets"
@@ -775,6 +784,20 @@ name = "Parsek.SupersedeCommit"
 reason = "the Re-Fly supersede merge"
 [type.fields]
 SealCreditWalkCountForTesting = "process: instrumentation counter ResolveReplayNotCounted increments; only test resets zero it"
+
+[[type]]
+name = "Parsek.SlotInteractionSeal"
+default = "process"
+reason = "the slot interaction seal's committed-tree claim cache, keyed on the live scenario's identity and every version the claim walk reads; EnsureCacheCurrent drops it when any of them moves, so a load (a new scenario) rebuilds it by itself"
+[type.fields]
+treeClaimCache = "process: cache keyed on the scenario identity, RecordingStore.StateVersion, the committed tree count, the supersede, ledger and tombstone versions and the launch identity link rows version"
+cacheScenarioIdentity = "process: the cache's scenario-identity key"
+cacheStoreVersion = "process: the cache's RecordingStore.StateVersion key"
+cacheTreeCount = "process: the cache's committed tree count key"
+cacheSupersedeVersion = "process: the cache's supersede state version key"
+cacheLedgerVersion = "process: the cache's Ledger.StateVersion key"
+cacheTombstoneVersion = "process: the cache's tombstone state version key"
+cacheLinkVersion = "process: the cache's VesselLaunchIdentity.LinkRowsVersion key"
 
 [[type]]
 name = "Parsek.TreeDiscardPurge"
@@ -854,6 +877,7 @@ LowWarpModeForTesting = "test-hook"
 JumpMessageForTesting = "test-hook"
 JumpSeamsForTesting = "test-hook"
 WatchedRecordingIdForTesting = "test-hook"
+WatchedLineEndForTesting = "test-hook"
 startAttempts = "process: count of rewatch starts run this process (the seam's start completion reads it)"
 jumpCount = "process: count of jumps started this process (the seam's jump completion reads it)"
 hasLastReturn = "process: the last visit's return result, read by the seam's stop answer after the cold return"

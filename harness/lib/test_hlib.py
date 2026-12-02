@@ -1278,7 +1278,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 70 / 4 after PlaceBeside, an ADDITION by one: the active vessel put beside another
         # in orbit through stock's Rendezvous cheat (RSQ-5).
         # 71 / 4 after Rewatch, an ADDITION by one: Mission Rewatch step 1 (MRW-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 71)
+        # 72 / 4 after CleanVessel, an ADDITION by one: stock's auto-clean of a named unloaded
+        # vessel, the recovery that can run during a live Re-Fly.
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 72)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -4339,7 +4341,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H49-tree-integrity":        ("TreeIntegrity", 4, "FLIGHT"),
         "H50-ghost-chains":          ("GhostChains", 4, "FLIGHT"),
         "H51-save-load":             ("SaveLoad", 4, "FLIGHT"),
-        "H52-reentry-fx":            ("ReentryFx", 3, "FLIGHT"),
+        # 2026-12-02: a fourth cell (the ghost sheath still draws when Firefly zeroed stock's fire).
+        "H52-reentry-fx":            ("ReentryFx", 4, "FLIGHT"),
         "H53-scene-and-patch":       ("SceneAndPatch", 7, "FLIGHT"),
         "H54-missions":              ("Missions", 13, "FLIGHT"),
         # KERBAL-INVENTORY-NOT-RESTORED-AT-SPAWN's live half (2026-09-27): two FLIGHT
@@ -11118,6 +11121,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "CT-1-contracts-discard-economy.toml": "tier=operator by the calibration discipline, NOT debt: the first lane to run the in-game `Contracts` category (two DiscardEconomyPreservation cells on L2's career pad host). Written 2026-10-26; owed: the reading run, then the ordinary promotion call",
         "SCI-1-science-reearned-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: science re-earned after a Rewind-to-Launch in the stock Science game cs-science-new (CS-1's VAB hop with one pad Goo committed, rewound, a fresh CS Flea's three Goo units re-read unrecorded on the pad, then the LedgerGroundTruth batch); authored 2026-10-25 on career-science-pad, whose first flight was INVALID (ProbesBeforeCrew locked the Flea's parts in the VAB), re-cut 2026-10-26; its reading run red the pre-ruling pins as predicted, and it was RE-PINNED 2026-10-27 to the owner ruling (earliest recovery wins: the re-run paid in full, the committed flight capped, nothing taken back; todo SCIENCE-REEARN-AFTER-REWIND-TAKES-FULL-CREDIT closed by design). LIVE-PROVEN 2026-10-27 (`2026-10-27_1710`) after one premise-pin re-cut; owed: the ordinary promotion call (stock-tree is not in the nightly set)",
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
+        "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
         "PVS-1-poodle-bells-after-staging.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded watched at 15 m through EnterWatchMode's framing args, proving PR #2876 in game (the Poodle's TwoBell resolves to DoubleBell, the Shroud1 skirt leaves with the decoupled stage) with pictures before and after staging. AUTHORED 2026-11-29, LIVE-PROVEN on its first flight `2026-11-29_1129` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
         "LDL-1-looped-debris-no-rewind.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's no-rewind loop setup on refly-a-recorded, two loop launches at 1x with the ghost tracer on, requiring the six booster debris ghosts on each launch (todo MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL). AUTHORED 2026-11-27 with the fix, LIVE-PROVEN on its first flight `2026-11-27_1708`; owed: arming its ghostLifecycle windows and the ordinary tier call",
         "WL-1-liftoff-kerbin.toml": "tier=operator by mechanism, NOT debt: a watch lane (harness/README.md -> Watch lanes); unattended it is a light picture lane, and its attended run.py --hold view is on request by design",
@@ -11714,6 +11718,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "(todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER): the interaction seal at the "
             "seam, rp0 slot 0 of bdock-recorded REJECTED, slot 1 still OK. Owes a flight, "
             "then a fold into RH-1, not a human call",
+        "CI-12-fresh-launch-claimed-pid-kept-live.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-12-02, NEVER FLOWN "
+            "(todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY): on bdock-recorded, RH-1's "
+            "Re-Fly of rp0 slot 1 merged, then the Kerbal X craft (baked pid 3620499050, "
+            "the station a later docking claims) launched from the SPH and kept live by "
+            "the chain feed. Owes a flight, then a fold into RH-1, not a human call",
         "RH-1-live-rp-handle-rewind.toml":
             "operator by the reading-run discipline (V1/V2/V24W precedent); AUTHORED "
             "2026-09-08, NEVER FLOWN, reading pending. Owes a flight, not a human call",
@@ -19308,6 +19318,74 @@ class CycleVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("cyclevessel-forceghost-arg-invalid",
                       v(0, {"direction": "next", "forceGhost": "yes"})[0])
         errs = v(0, {"direction": "next", "pid": "1"})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("silently ignored", errs[0])
+
+
+class CleanVesselSourceSyncTests(unittest.TestCase):
+    """`CleanVessel`. Reads OUTSIDE harness/: the verb, the two arg keys and the refusal and
+    error reasons (IN ORDER) of the comment-stripped TestCommands/TestCommandCleanVessel.cs,
+    and the applier's call into stock's auto-clean and its launch-guid identity, so the
+    pre-launch validator cannot drift from what the seam answers."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# CleanVessel tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_keys_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandCleanVessel.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.CLEANVESSEL_VERB, text)
+        self.assertIn('internal const string PidKey = "%s";' % hlib.CLEANVESSEL_PID_KEY, text)
+        self.assertIn('internal const string GuidKey = "%s";' % hlib.CLEANVESSEL_GUID_KEY, text)
+        self.assertEqual(list(hlib.CLEANVESSEL_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.CLEANVESSEL_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.CLEANVESSEL_REASONS:
+            if "-arg-" in reason:
+                self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+            else:
+                self.assertEqual("driver-gate", hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+                self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        for reason in hlib.CLEANVESSEL_ERROR_REASONS:
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_applier_uses_stock_auto_clean_and_the_launch_guid(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.CleanVessel.cs")
+        self.assertIn("target.Clean(TestCommandCleanVessel.CleanReason);", applier)
+        self.assertIn("bool guidMatches = target != null && target.id == guid;", applier)
+        self.assertIn("pv.vesselID != cleanVesselGuid", applier)
+        self.assertIn("GhostMapPresence.IsGhostMapVessel(pid)", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.CLEANVESSEL_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_clean_vessel_step
+        g = "0123456789abcdef0123456789abcdef"
+        self.assertEqual([], v(0, {"pid": "4242", "guid": g}))
+        self.assertEqual([], v(0, {"pid": 4242, "guid": "01234567-89ab-cdef-0123-456789abcdef"}))
+        self.assertEqual([], v(0, {"pid": "4242", "guid": "{01234567-89AB-CDEF-0123-456789ABCDEF}"}))
+        self.assertEqual([], v(0, {"pid": "${stage.pid}", "guid": "${stage.guid}"}))
+        self.assertIn("cleanvessel-pid-arg-missing", v(0, {"guid": g})[0])
+        self.assertIn("cleanvessel-pid-arg-invalid", v(0, {"pid": "0", "guid": g})[0])
+        self.assertIn("cleanvessel-pid-arg-invalid", v(0, {"pid": "4294967296", "guid": g})[0])
+        self.assertIn("cleanvessel-guid-arg-missing", v(0, {"pid": "1"})[0])
+        for bad in ("0" * 32, "not-a-guid", " " + g, g[:-1], "{" + g + "}"):
+            with self.subTest(guid=bad):
+                self.assertIn("cleanvessel-guid-arg-invalid", v(0, {"pid": "1", "guid": bad})[0])
+        errs = v(0, {"pid": "1", "guid": g, "vessel": "x"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
 

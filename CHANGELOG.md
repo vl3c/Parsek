@@ -28,8 +28,10 @@ Not released yet.
   "Preparing the rewatch..." while your save is copied, without pausing the game.
 - **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
   then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
-- **In a rewatch, F opens the mission's Profile;** a row's > warps there, stopping 10 s before it
-  (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
+- **In a rewatch, F opens the mission's Profile;** a row's >>> under "Warp to..." warps there,
+  stopping 10 s before it (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
+- **A rewatch's end countdown starts 5 s before the end,** at 1x with the ship still in view, so
+  the camera no longer drops into the ground. (REWATCH-END-COUNTDOWN-BEFORE-END)
 - **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
   without a stock map icon. (MAP-MARKER-GHOST-MENU)
 - **Drag the Watching box where you like.** It stays on screen and remembers its spot; double-click
@@ -43,6 +45,8 @@ Not released yet.
 
 ### Changed
 
+- **Ghost engine flames, smoke, RCS jets and reentry fire now show at any time warp** while
+  the ghost is drawn; staging puffs and explosions still stop above 10x. (GHOST-FX-UNDER-WARP)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
 - **When a watch ends, warp goes to 1x and the camera returns to your ship.** Reaching the
   recording's end first counts down 5 s, which [ or ] skips. (WATCH-END-COUNTDOWN)
@@ -77,6 +81,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't
+  draw on ghosts, so ghosts now draw stock's flames. (GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY)
 - **Dev: lane FW-28's orbit check waits for the camera drone to settle on its orbit.**
   (FAR-WATCH-DRONE-SITUATION-STALE)
 - **A far watch on a looped mission waiting for its next launch returns to your ship at once,**
@@ -129,6 +135,12 @@ Not released yet.
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
+- **That ship's Re-Fly slot is now closed for good in the save,** and a Re-Fly running on it when
+  a route seals it can only be discarded. (REFLY-INTERACTION-SEAL-PERSIST)
+- **Launching a ship again after a rewind no longer leaves an empty view** when a later mission
+  uses the first copy; the new launch stays yours. (CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY)
+- **Loading a quicksave flying a ship a later mission uses now takes you to the Space Center,**
+  with a message saying when that ship can be flown again.
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
 - **A chuted stage you recover during a Re-Fly frees its crew at the recovery** once the Re-Fly is

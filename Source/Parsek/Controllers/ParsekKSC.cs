@@ -337,6 +337,10 @@ namespace Parsek
             // there is any committed recording to play back.
             ParsekUI.ApplyPendingUiComplexityModeIfAny();
 
+            // A claimed player vessel's leave from FLIGHT queued its one screen message for
+            // this scene (stock drops messages on a scene load). Inert when none is queued.
+            ClaimedPlayerVesselLeave.TickPendingNotice();
+
             // During rewind, Planetarium UT is still the pre-rewind future value until
             // the deferred coroutine sets the correct UT. Skip all playback + spawn logic
             // to prevent future ghosts and premature vessel spawns.

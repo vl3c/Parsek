@@ -327,12 +327,43 @@ namespace Parsek
             RewatchHooks.CallLeave(leave);
         }
 
+        // The target the lost-target hold last logged for (one Info line per lost target).
+        private string rewatchLostTargetHeldId;
+
+        /// <summary>
+        /// A rewatch tick with no follow target (the watched ghost is gone, or watch mode lost it,
+        /// while the session counts down; design-mission-rewatch.md 11.21): keep the drone at its
+        /// hold point the way the far watch's own hold does (<see cref="WriteHoldPoint"/>), so the
+        /// camera never falls with a free drone during the countdown.
+        /// </summary>
+        private void HoldRewatchDroneWithoutTarget(string why)
+        {
+            bool inertial = pastEndHeldRecordingId != null && pastEndHold == FarWatchEndSpawnHold.Inertial;
+            FarWatchLostTargetHold step = FarWatchGapDecisions.DecideRewatchLostTargetHold(rewatch,
+                drone != null && drone.mainBody != null && !destroyingDrone, surfaceHeld, inertial);
+            if (step == FarWatchLostTargetHold.None)
+                return;
+            bool set = step == FarWatchLostTargetHold.SetAndWriteHold;
+            if (set)
+                SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+            WriteHoldPoint();
+            if (rewatchLostTargetHeldId != ghostRecordingId)
+            {
+                rewatchLostTargetHeldId = ghostRecordingId;
+                ParsekLog.Info(DroneTag, string.Format(CultureInfo.InvariantCulture,
+                    "rewatch drone held with no follow target why={0} rec={1} hold={2} body={3} altM={4:F0} session={5}",
+                    why, ghostRecordingId ?? "(null)", set ? "new-at-drone" : "kept",
+                    holdBody != null ? holdBody.bodyName : "(none)", holdAlt, RewatchSession.State));
+            }
+        }
+
         /// <summary>The scene exit and the controller's teardown end the rewatch role with the watch.</summary>
         private void ClearRewatch()
         {
             RestoreMapTabCycling();
             rewatch = false;
             rewatchRootIndex = -1;
+            rewatchLostTargetHeldId = null;
         }
     }
 }

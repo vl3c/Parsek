@@ -3,7 +3,9 @@ id = "EVA-18-foreign-ground-science-retrieval-rewind"
 # =====================================================================================
 # EVA-18 (todo SEALED-FATE-RULINGS-2026-11-30, the ground-science bullet; fix on branch
 # `claude/project-thread-bl2hhq-groundsci`, PR #2989, xUnit ForeignGroundPartRetrievalTests).
-# AUTHORED 2026-12-02 on branch `claude/project-thread-bl2hhq-lanes`, NEVER FLOWN: its first
+# AUTHORED 2026-12-02 on branch `claude/project-thread-bl2hhq-lanes`. LIVE-PROVEN 2026-12-02:
+# `2026-12-02_2209` PASS attempt 1 (the fourth flight; the second and third found todo
+# SPAWN-CLAIM-RESET-BY-FOREIGN-PICKUP in two layers). The original note follows: its first
 # flight is a READING run. It needs a DLL carrying PR #2989 (the signature lines below are
 # new there: `Foreign ground part retrieval signalled:` and the Disassembled terminal with
 # `reason=foreign-ground-part-retrieved`; a log without them ran the wrong DLL).

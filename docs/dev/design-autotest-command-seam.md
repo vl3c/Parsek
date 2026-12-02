@@ -784,6 +784,12 @@ the updates below record how each verb arrived.
 > `memprobe` line a leak soak judges across repeated cycles (lane RFF-8, the `soak` row).
 > Full contract below (`#### MemoryProbe`).
 
+> Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
+> table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
+> named non-active, unloaded vessel on the home world in FLIGHT: the one recovery a game makes
+> while a Re-Fly session is live, so a lane can recover a stage during a Re-Fly (todo
+> ABANDONED-STAGE-REFLY-RECOVERY-LANE). Full contract below (`#### CleanVessel`).
+
 > Update (PlaceBeside, 2026-11-30): one ADDITIVE verb, `PlaceBeside targetPid= | crew=
 > distance=`, taking the table to **70 implemented / 4 reserved**. The active vessel put in
 > orbit a few metres from another vessel through stock's own Rendezvous cheat, so a rescue
@@ -5574,6 +5580,51 @@ resumes, so a lane waits to `settleUT` before the next physical step), `Requires
 `TestCommandPlaceBeside`, applier `ParsekTestCommandAddon.PlaceBeside.cs`, xUnit
 `TestCommandPlaceBesideTests`, mirrored by `PlaceBesideSourceSyncTests`.
 
+#### CleanVessel (additive; stock's auto-clean, a recovery during a live Re-Fly)
+
+**Why.** A recovery made while a Re-Fly session is live is noted on the session marker and
+reaches the ledger only on Merge (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY). No other
+verb can make one: the post-flight `Recover`, `TrackingStationRecover` and `KscMarkerRecover`
+all need the flight to end, which concludes the session through the Merge / Discard modal
+first, and kRPC's `Vessel.Recover()` refuses a vessel that is not landed. Stock does make one
+in FLIGHT: `Vessel.Update` calls `Vessel.Clean(autoCleanReason)` on an unloaded vessel
+`FlightState` marked `SetAutoClean` (debris landed at the Space Center or a launch site).
+`ProtoVessel.Clean` (decompiled KSP 1.12.5) fires `onVesselRecovered(pv, true)` when the
+vessel's reference body is the home world (stock's `quick` flag, so no recovery dialog),
+removes the proto vessel from `FlightState` and destroys the vessel, all inside the call;
+away from the home world it removes the vessel with no event; a loaded vessel is unloaded
+first and the active vessel is left alone.
+
+**Grammar.** `cmd=CleanVessel pid=<persistentId> guid=<launch guid>`, issued in FLIGHT. Both
+REQUIRED: `pid=` is Recover's parse (`cleanvessel-pid-arg-missing` / `-pid-arg-invalid`),
+`guid=` the vessel's `Vessel.id` in any `Guid` format, not the empty guid
+(`-guid-arg-missing` / `-guid-arg-invalid`). A `persistentId` is craft-baked, so the vessel is
+named by both. The four arg reasons are deterministic.
+
+**Behavior.** Finds the real (non-ghost) vessel with the pid and refuses, in this order, before
+any side effect: none and the pid is a ghost map vessel (`cleanvessel-target-is-ghost`), none
+(`-vessel-not-found`), its `Vessel.id` is another launch (`-launch-mismatch`), the far watch's
+camera drone (`-target-is-drone`), the active vessel (`-target-is-active`), a loaded vessel
+(`-target-loaded`), a reference body that is not the home world (`-not-home-world`); all
+gate-class. Otherwise logs `cleanvessel cleaning pid= guid= vessel= situation= body= altitude=
+ut=` and calls `Vessel.Clean("Parsek test seam CleanVessel")`, the auto-clean's own call. It
+listens to `onVesselRecovered` for that launch guid (`cleanvessel observed onVesselRecovered
+pid= guid= vessel= quick=`). Post-clean ERROR: `cleanvessel-not-recovered` (no event within 30
+frames), `-not-removed` (recovered but still in `FlightGlobals.Vessels` 30 frames later),
+`-returned-to-menu`, `-timeout`. Parsek's own recovery handler runs inside the event: during a
+Re-Fly it logs `Committed predicted-ending recovery deferred for guid=` and notes the recovery
+on the session marker.
+
+**Phases.** TWO-PHASE (OK once the recovery was observed, the vessel is gone and 2 frames have
+passed, in a loaded FLIGHT scene), `RequiresFlight`, default 60 s budget, refused while a load
+or a merge journal is in flight (`load-in-flight`, `merge-journal-in-flight`), world-mutating
+tail role, `recording` post-mission role. OK payload in this order: `pid guid vessel situation
+recovered quick ut` (`ut` the recovery UT). Lines `cleanvessel complete pid= guid= vessel=
+quick= elapsed=`, `cleanvessel rejected reason=` (Warn) / `cleanvessel error reason=` (Error).
+Pure half `TestCommandCleanVessel`, applier `ParsekTestCommandAddon.CleanVessel.cs`, xUnit
+`TestCommandCleanVesselTests`, mirrored by `CleanVesselSourceSyncTests`
+(`CLEANVESSEL_REASONS`, `validate_clean_vessel_step`).
+
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
 **Why.** Owner ruling 2026-10-24: a kerbal leaving an external command seat ends as a vehicle and
@@ -6244,6 +6295,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `RealSpawn` | 120 s | TWO-PHASE, the `TimeJump` size: the row press runs the epoch-shift jump synchronously and the wait is the playback loop's spawn at the new UT; NOT a `DEFERRED_SEAM_VERB` |
 | `Recover` | 120 s | TWO-PHASE, the `ExitToSpaceCenter` size: stock's save, the Space Center load and the 8-frame delay before `VesselRetrieval.recoverVessels`; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
+| `CleanVessel` | (default) 60 s | TWO-PHASE: stock's clean is synchronous; the wait is the recovery read-back and the vessel's removal, a few frames; NOT a `DEFERRED_SEAM_VERB` |
 | `KscMarkerRecover` | 60 s | TWO-PHASE, the default size named: no scene load, the 180-frame marker wait, stock's one-frame recovery and a summary dismissal; NOT a `DEFERRED_SEAM_VERB` |
 | `RevertToLaunch` | 180 s | TWO-PHASE, the `LaunchFromEditor` size: stock's flight reload from the post-init state plus LoadGame's flight-ready wait; no save is parsed off disk, so NOT a `DEFERRED_SEAM_VERB` |
 | `DriveVessel` | (default) 60 s | TWO-PHASE, at most 30 game seconds of drive; the completion ends ERROR `drivevessel-timeout` rather than letting the pump convert it |

@@ -96,9 +96,27 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Whether a ghost's one-off effects (staging puffs, part explosions, launch dust) stop
+        /// at this warp rate. The steady ones follow <see cref="ShouldSuppressSteadyFx"/>.
+        /// </summary>
         internal static bool ShouldSuppressVisualFx(float currentWarpRate)
         {
             return currentWarpRate > WarpThresholds.FxSuppress;
+        }
+
+        /// <summary>
+        /// Whether a ghost's steady effects (engine flames and smoke, RCS jets, reentry fire and
+        /// glow, engine sound) stop at this warp rate: never, they show whenever the ghost is
+        /// drawn (owner ruling 2026-12-02). This is the warp half of the frame's suppressVisualFx
+        /// flag; every one-off effect keeps its own warp gate (the decouple burst and the part
+        /// explosion read <see cref="ShouldSuppressVisualFx"/>, a crash explosion
+        /// <see cref="ShouldPlayExplosionFx"/>, launch dust its own check, the splash its rails
+        /// warp gate), so lifting the flag at warp starts no one-off effect.
+        /// </summary>
+        internal static bool ShouldSuppressSteadyFx(float currentWarpRate)
+        {
+            return currentWarpRate > WarpThresholds.SteadyFxSuppress;
         }
 
         /// <summary>
