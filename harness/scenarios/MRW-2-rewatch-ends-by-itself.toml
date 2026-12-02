@@ -1,0 +1,228 @@
+schema = 1
+id = "MRW-2-rewatch-ends-by-itself"
+# =====================================================================================
+# MISSION REWATCH, STEP 1: THE REWATCH ENDS BY ITSELF AT THE MISSION'S END. THE 5 S
+# COUNTDOWN RUNS AT 1X, THE SAVE COMES BACK, NOTHING IS SPAWNED.
+#
+# AUTHORED 2026-12-01 (branch `rewatch-step1`, docs/dev/design-mission-rewatch.md 4, 6.1,
+# 11.16: the end countdown, the restore message, the spawn block). First flight
+# `2026-12-01_1824` PARSEK-FAIL(expectations) on the lane's own pins (see "HOW THE END COMES
+# UNDER WARP"); the legs and pins below are the corrected ones. LIVE-PROVEN 2026-12-01 on its
+# second flight: `2026-12-01_1836` PASS attempt 1 (515 s wall, DLL from `rewatch-step1`
+# ae79be706, sha256 prefix 5fc26fae1f9c, copy lease stock-minimal): Ending at the deferred
+# spawn's flush, the spawn refused, countdown 5 and 4, the re-engaged warp dropped 78 times
+# while the count waited at 2.4 s, countdown 3 to 1, `warpDrops=78; leaving
+# reason=MissionEnded`, `Return restore ... verified=True ... ms=35`, the cold return 4.8 s
+# after the leave, careerCompare clean (kerbals 5, vessels 1, milestones 6).
+#
+# HOST AND SETUP: MRW-1's, unchanged (B1's pad hop on `b1-pad-craft` records the mission and
+# its `parsek_rw_*` launch save, the Space Center exit auto-merges it, `Rewatch op=start
+# tree=latest`). MRW-1 leaves by the seam's stop, which never counts down (design 11.16);
+# this lane has no stop: the far watch's end of the followed root starts the Ending
+# countdown and the session leaves by itself.
+#
+# THE ROOT'S END UT. B1's hop recording ends at the Space Center exit: on ten archived B1 and
+# MRW-1 flights its endUT - startUT was 340.5 to 341.7 s (e.g. 11.2 -> 351.9 on
+# `2026-12-01_1802`), so the legs below are keyed on the captured root start (`rw.startUT`,
+# the Rewatch start's own payload) and on the legs' own reached UTs (`ut`).
+#
+# HOW THE END COMES UNDER WARP (read off the first flight `2026-12-01_1824`). The root ends
+# Landed and needs its end spawn (`PlaybackCompleted ... needsSpawn=True watched=True`); under
+# warp the policy defers it (`Deferred spawn during warp`) and holds the watched ghost, so the
+# watch does not end at the root's end UT: it ends when warp comes back to 1x, inside the
+# deferred-spawn flush (`Deferred spawn executing` -> `Warp ended - leaving the watch kept on
+# held ghost ... reason=deferred-spawn` -> `rewatch far watch end reason=WatchExit ...
+# (MissionEnded)` -> `Ending reason=MissionEnded`), and the same flush's spawn is then refused
+# by RewatchDecisions.BlocksRealSpawns (`Spawn refused for #0 (Jumping Flea) ... the rewatch is
+# ending`). That is design 11.16's playtest path, so this host exercises the spawn block on
+# every flight; but Ending always begins at 1x here (the warp's own end starts it), so the
+# mission's end cannot exercise the countdown's warp drop by itself.
+#
+# SINCE THE MERGE OF `watch-spawn-exits-warp` (2026-12-02, todo WATCH-END-SPAWN-WAITS-FOR-WARP):
+# the paragraph above is history. The watched root's end spawn under warp now drops warp to 1x
+# and runs at once, still in Watching (`Watched ghost end spawn: time warp dropped to 1x for the
+# spawn: #0 "Jumping Flea" ... watch=far`, `Spawning vessel: "Jumping Flea"`), the regular
+# watch-end countdown is skipped (`watch end countdown: skipped in a rewatch reason=ghost-spawned`),
+# the spawned craft's focus switch is refused (`Switch refused target=Jumping Flea`) and the far
+# watch's end enters Ending; so the spawn is no longer refused in Ending and the lane pins the warp
+# drop instead, and forbids the regular countdown (exactly one countdown in a rewatch). Re-flown
+# green `2026-12-01_2213` (DLL sha256 prefix bf682a2eb9433be4).
+#
+# THE WARP AND THE COUNTDOWN. Leg 2 warps across the root's end; its ladder walks to 1x with
+# 2.5 game seconds left (the rails bottom rung, 5x), the flush ends the watch and the countdown
+# starts, and leg 2 completes about 2.5 s into the 5 s count. Leg 3 then warps again during the
+# count, the player re-engaging warp, with 4 game seconds to its target (`${w2.ut+4}`, 5x). The
+# seam's WarpToUT re-asserts its rung every frame until it is within 2.5 game seconds of its
+# target (the de-dup compares the request with the live rate index,
+# ParsekTestCommandAddon.WarpToUT.cs ApplyWarpLadderStep), and the countdown drops warp to 1x
+# on every Update that finds it above 1x (RewatchSession.TickEnding, `Ending: time warp to 1x
+# ... (drop N`), the count waiting meanwhile. The two fight for about 1.5 game seconds at about
+# 1x (a few dozen frames, two Info lines each) until the seam's ladder walks to 1x by itself;
+# then the count resumes where it stopped. Leg 4 is a 1x wait (maxRate 1 never leaves rung 0,
+# so it never re-asserts): it covers the rest of the count, the restore and the cold return,
+# and completes in the Space Center, whose restored clock (the return point's, about the
+# root's end) runs at 1x to the target (about 35 s of the lane's wall).
+#
+# WHAT IT PROVES (design 4, 6.1, 11.16):
+#   1. The followed root's end ends the far watch, which asks the session for the end with
+#      reason MissionEnded (`rewatch far watch end reason=... (MissionEnded)`), and the
+#      session enters Ending (`Ending reason=MissionEnded`).
+#   2. A warp re-engaged during the count is dropped to 1x by the countdown itself (`Ending:
+#      time warp to 1x from rateIndex=N`, N > 0) and the count waits for 1x; it counts 5, 4, 3,
+#      2, 1 at 1x (`Ending countdown <n>`), then `Ending countdown done: ... warpDrops=N;
+#      leaving reason=MissionEnded` with N > 0.
+#   3. The leave (`Leave reason=MissionEnded`) shows the restore message first (`Restore
+#      message shown reason=MissionEnded state=Ending`), the folder is put back
+#      (`verified=True`) and the return to the Space Center is cold.
+#   4. No real vessel is spawned in the visit's flight after Ending: the root's deferred end
+#      spawn is refused by RewatchDecisions.BlocksRealSpawns (`Spawn refused for #0 (Jumping
+#      Flea) ... the rewatch is ending`, required), and no `Spawning vessel:` / `Vessel
+#      respawned` comes between `Ending reason=` and the return.
+#   5. The save after the return equals the save before the entry (careerCompare mrw2-ref vs
+#      mrw2-after, gating, MRW-1's counts).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: B1's flight is the host's mission (no fixture can carry the launch save).
+#   2 no idle waits: four explicit-UT WarpToUT legs keyed on the captured root start and the
+#     legs' reached UTs.
+#   3 minimal dwells: leg 1 warps the whole flight (the far watch grants the ghost's own
+#     limits; the first flight reached 100x); the 1x stretches are the countdown itself and
+#     the Space Center wait for leg 4's target (about 35 s).
+#   4/5 not applicable (no burn, no coast).
+#   6 fail fast: retry "none" (the hop is B1's own, flown green many times; a red here is the
+#     rewatch's).
+#   7 tight windows: the countdown numbers, the leave reason, the spawn refusal and the
+#     verified restore pinned; counts report-only.
+#   8 tier: operator until measured (B1's hop is about 340 s of it, as on MRW-1; the first
+#     flight's wall was 513 s).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch step 1 on b1-pad-craft, the end by itself: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start enters the rewatch; WarpToUT through the flight and across the root's end, so the far watch's end of the root (MissionEnded, at the warp-deferred end spawn's flush) starts the Ending countdown and the deferred spawn is refused; a warp re-engaged during the count is dropped to 1x by the countdown, which counts 5 to 1 at 1x, leaves (reason MissionEnded) with the restore message, the folder put back (verified) and the cold return to the Space Center; no real vessel spawned after Ending; the save after equals the save before (careerCompare). LIVE-PROVEN 2026-12-01 (`2026-12-01_1836`)."
+instanceProfile = "stock-minimal"
+tags = ["MRW-2", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b1_pad_hop"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: LoadGame 240 + mission 900 + ExitToSpaceCenter 120 + SaveGame 120 +
+# Rewatch start 300 + WarpToUT 540 + 120 + 60 + 180 + SaveGame 120 + the inert steps = about
+# 2750; runtime 3000.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # The reference save: the save as it stands before the entry.
+  { cmd = "SaveGame",          args = { name = "mrw2-ref" },                               expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  # Leg 1: the flight under warp, to about 11 s before the root's end (startUT + 340.5..341.7).
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+330}" },                        expect = "OK", budget = 540 },
+  # Leg 2: across the root's end; the warp-deferred end spawn flushes at the ladder's 1x step,
+  # which ends the watch and starts the countdown about 2.5 s before this leg completes.
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+361}" },  label = "w2",         expect = "OK", budget = 120 },
+  # Leg 3: warp again during the count (5x, 4 game seconds to go); the countdown drops it.
+  { cmd = "WarpToUT",          args = { ut = "${w2.ut+4}" },         label = "w3",         expect = "OK", budget = 60 },
+  # Leg 4: a 1x wait through the rest of the count, the restore and the cold return; it
+  # completes in the Space Center.
+  { cmd = "WarpToUT",          args = { ut = "${w3.ut+12}", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  # Saving works again after the return, and this save is the comparison's candidate.
+  { cmd = "SaveGame",          args = { name = "mrw2-after" },                             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+chuteArmMaxRateMps    = 30
+chuteFullDeployAltMeters = 2500
+landedSituations      = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 360
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw2-ref", candidate = "mrw2-after" } ]
+# MRW-1's measured counts (the same host and mission).
+minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY: the rewatch adds, removes and splits nothing (the hop's one committed tree).
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Return point saved folder=b1-pad-craft files=[1-9][0-9]* bytes=[0-9]+ ms=[0-9]+ ",
+  "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # The followed root's end asks the session for the end (design 6.1, 11.16 item 5).
+  "\\[FarWatch\\] rewatch far watch end reason=[A-Za-z]+ rec=[0-9a-z_]+: ending the rewatch \\(MissionEnded\\)",
+  "\\[Rewatch\\] Ending reason=MissionEnded: time warp to 1x, then a 5 s countdown at 1x, then back to the Space Center",
+  # The root's end spawn under warp drops warp to 1x and runs at once, still in Watching
+  # (todo WATCH-END-SPAWN-WAITS-FOR-WARP), before the far watch's end starts Ending.
+  "(?s)\\[Policy\\] Watched ghost end spawn: time warp dropped to 1x for the spawn: #[0-9]+ \"Jumping Flea\" id=[0-9a-z_]+ watch=far .*?\\[Rewatch\\] Ending reason=MissionEnded",
+  # The countdown's own warp drop (leg 3 re-engages warp during the count).
+  "\\[Rewatch\\] Ending: time warp to 1x from rateIndex=[1-9][0-9]* rate=[0-9.]+ \\(drop 1;",
+  # Five numbers, one a second at 1x, in order, then the leave.
+  "(?s)\\[Rewatch\\] Ending countdown 5 \\([0-9.]+ s counted at 1x\\).*?\\[Rewatch\\] Ending countdown 4 \\(.*?\\[Rewatch\\] Ending countdown 3 \\(.*?\\[Rewatch\\] Ending countdown 2 \\(.*?\\[Rewatch\\] Ending countdown 1 \\(.*?\\[Rewatch\\] Ending countdown done: [5-9]\\.[0-9] s counted at 1x warpDrops=[1-9][0-9]*; leaving reason=MissionEnded",
+  "\\[Rewatch\\] Leave reason=MissionEnded",
+  "\\[Rewatch\\] Restore message shown reason=MissionEnded state=Ending: ",
+  "\\[Rewatch\\] Return restore folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  # In this order, one visit.
+  "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Entering drone=.*?\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Ending reason=MissionEnded.*?\\[Rewatch\\] Ending countdown 5 .*?\\[Rewatch\\] Ending: time warp to 1x .*?\\[Rewatch\\] Ending countdown done: .*?\\[Rewatch\\] Leave reason=MissionEnded.*?\\[Rewatch\\] Restore message shown reason=MissionEnded .*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
+]
+forbidden = [
+  # Exactly one countdown: the regular watch-end countdown never runs in a rewatch.
+  "\\[WatchEnd\\] watch end countdown: start",
+  "Watch ending: back to",
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  # Only the mission's end leaves this visit, and only once.
+  "\\[Rewatch\\] Leave reason=(?!MissionEnded\\b)",
+  "\\[Rewatch\\] Ending reason=(?!MissionEnded\\b)",
+  "\\[Rewatch\\] End request reason=[^\\n]*the countdown is skipped",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[FarWatch\\] rewatch entry curtain lifted reason=(?!framed\\b)",
+  # No real vessel is written into the rewound flight once the mission ended (11.16).
+  "(?s)\\[Rewatch\\] Ending reason=.*?\\[Spawner\\] (Spawning vessel: |Vessel respawned).*?\\[Rewatch\\] Returned scene=",
+  # Nothing records the drone in the visit's flight.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?Auto-record started.*?\\[Rewatch\\] Leave reason",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+  # The save-safety guards (design 11.12-11.14) have no work in this visit.
+  "\\[Rewatch\\] Leave deferred reason=",
+  "\\[Rewatch\\] Scene load refused",
+  "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
+  "\\[Rewatch\\] recovery: folder=[^ ]+ phase=[A-Za-z]+ was written by this game session",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

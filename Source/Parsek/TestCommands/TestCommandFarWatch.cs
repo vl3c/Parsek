@@ -403,6 +403,9 @@ namespace Parsek.TestCommands
                 return false;
             if (verb == Verb)
                 return true;
+            // A Mission Rewatch flight is a far watch with no ship; its own verb leaves it.
+            if (verb == TestCommandRewatch.Verb)
+                return true;
             if (!TestCommandVerbs.IsStateMutatingVerb(verb))
                 return true;
             if (verb == "SaveGame")

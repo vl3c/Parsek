@@ -1242,6 +1242,8 @@ namespace Parsek
             Log("Parsek Flight loaded.");
 
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
+            GameEvents.onHideUI.Add(OnHideUIForRewatchOverlay);
+            GameEvents.onShowUI.Add(OnShowUIForRewatchOverlay);
             GameEvents.onFlightReady.Add(OnFlightReady);
             GameEvents.onVesselWillDestroy.Add(OnVesselWillDestroy);
             GameEvents.onVesselSituationChange.Add(OnVesselSituationChange);
@@ -1301,6 +1303,9 @@ namespace Parsek
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
+            // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
+            // drawn standing at its first point before its start.
+            engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
             policy = new ParsekPlaybackPolicy(engine, this);
             // Phase 8d.0: route the per-frame map-presence tick through the scene adapter. The seam
             // delegates verbatim to policy.CheckPendingMapVessels; relocating the body is Phase 8d.1.
@@ -1542,6 +1547,10 @@ namespace Parsek
             // The UI-scale lock sweep runs before the pause gate so a window hidden by
             // the pause menu never leaves the game input locked.
             ParsekUiScale.SweepStaleLocks();
+            // The Mission Rewatch entry curtain (black until the pad framing is on screen) is drawn
+            // first, before the pause gate returns, so an open pause menu never uncovers the drone's
+            // parking orbit.
+            farWatch?.DrawRewatchCurtain();
             if (PauseMenuGate.IsPauseMenuOpen())
             {
                 // The Watching box is hidden under the pause menu: free its click block.
@@ -1567,10 +1576,24 @@ namespace Parsek
             // (ParsekDialogGate). Markers and ghost labels stay, as world-anchored marks.
             bool parsekDialogOpen = ParsekDialogGate.IsParsekDialogOpen();
 
+            // Mission Rewatch (design-mission-rewatch.md 2, step 3): the Watching box reads
+            // "Rewatching: ..." while Watching; it stays hidden under the entry curtain, during the
+            // end countdown and the leave, and while F2 hides the game's UI.
+            RewatchOverlayMode rewatchOverlay = RewatchHooks.CallOverlayFacts().Mode;
+            bool rewatchBoxHidden = RewatchOverlayHidden(rewatchOverlay,
+                farWatch != null && farWatch.IsRewatchCurtainDrawn, uiHiddenByF2);
+            NoteRewatchOverlay(rewatchOverlay, rewatchBoxHidden);
             if (watchMode.IsWatchingGhost && !parsekDialogOpen)
             {
-                using (ParsekUiScale.BeginHost("WatchOverlay"))
-                    watchMode.DrawWatchModeOverlay();
+                if (rewatchBoxHidden)
+                {
+                    watchMode.ReleaseWatchOverlayInput("rewatch-overlay-hidden");
+                }
+                else
+                {
+                    using (ParsekUiScale.BeginHost("WatchOverlay"))
+                        watchMode.DrawWatchModeOverlay();
+                }
             }
             else if (parsekDialogOpen)
             {
@@ -1754,6 +1777,8 @@ namespace Parsek
         private void UnregisterGameEvents()
         {
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneChangeRequested);
+            GameEvents.onHideUI.Remove(OnHideUIForRewatchOverlay);
+            GameEvents.onShowUI.Remove(OnShowUIForRewatchOverlay);
             GameEvents.onFlightReady.Remove(OnFlightReady);
             GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroy);
             GameEvents.onVesselSwitching.Remove(OnVesselSwitchingForFarWatch);
@@ -2076,6 +2101,8 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        /// <summary>The far watch is a Mission Rewatch's (design-mission-rewatch.md 5.4).</summary>
+        internal bool IsRewatchForWatch => farWatch != null && farWatch.IsRewatch;
         internal bool IsFarWatchFollowingSettledForWatch =>
             farWatch != null && farWatch.State == FarWatchState.Following && farWatch.IsFollowingGhost;
         internal string FarWatchStateNameForWatch => farWatch != null ? farWatch.State.ToString() : "none";
@@ -2329,8 +2356,13 @@ namespace Parsek
             // the scene-entry initial focus fired before this point and was ignored.
             ParsekScenario.NoteFlightSceneReadyForVesselSwitchFlag();
             LogFlightReadyFocus();
-            // A loaded game never holds a camera drone: every save strips it (design 9).
-            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u);
+            // A loaded game never holds a camera drone: every save strips it (design 9). The one
+            // drone a load brings on purpose is a Mission Rewatch flight start's own
+            // (design-mission-rewatch.md 5.3), which the check skips.
+            CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u,
+                RewatchSession.State == RewatchState.Entering ? RewatchSession.DronePid : 0u);
+            // Mission Rewatch: the far watch adopts that drone with no ship (design 5.4).
+            RewatchSession.OnFlightReady(this);
             Log("Flight ready. Checking for pending recordings...");
             RecorderStateLog.RecState("OnFlightReady", CaptureRecorderState());
 
@@ -2968,6 +3000,16 @@ namespace Parsek
                 watchMode.EnterWatchMode(index);
                 return;
             }
+            if (d == FarWatchWatchRequest.RefusedNotRewatchMission)
+            {
+                // The mission-only rule (design-mission-rewatch.md 2): one line per refused press.
+                var committedForLog = RecordingStore.CommittedRecordings;
+                string name = index >= 0 && index < committedForLog.Count && committedForLog[index] != null
+                    ? committedForLog[index].VesselName : "(none)";
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Watch refused rec=#{0} vessel='{1}': not a vessel of the rewatched mission", index, name));
+                return;
+            }
             ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "watch request refused rec=#{0} decision={1} state={2} reason={3}",
                 index, d, stateBefore, hover ?? "(none)"));
@@ -3042,6 +3084,95 @@ namespace Parsek
         }
 
         internal FarWatchController FarWatch => farWatch;
+
+        /// <summary>
+        /// Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatch
+        /// flight's drone with no ship. The session reaches the far watch only through here.
+        /// </summary>
+        internal bool AdoptRewatchDroneForSession(Vessel drone, int rootIndex, out string refusal)
+        {
+            refusal = null;
+            if (farWatch == null)
+            {
+                refusal = "no-far-watch";
+                return false;
+            }
+            return farWatch.AdoptRewatchDrone(drone, rootIndex, out refusal);
+        }
+
+        /// <summary>
+        /// Loads the Space Center with the scene-exit interceptor's one-shot bypass token armed,
+        /// so the Merge / Discard dialog and its persistent write do not run (Mission Rewatch's
+        /// cold return, design-mission-rewatch.md 6.3).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void LoadSpaceCenterPastTheSceneExitInterceptor(string reason)
+        {
+            ParsekLog.Info("Flight", "Space Center load past the scene-exit interceptor reason=" + (reason ?? "(none)"));
+            SceneExitInterceptor.s_AllowNextLoadScene = true;
+            SceneExitInterceptor.s_AllowNextLoadSceneDestination = GameScenes.SPACECENTER;
+            HighLogic.LoadScene(GameScenes.SPACECENTER);
+        }
+
+        /// <summary>
+        /// Loads <paramref name="destination"/> past the scene-exit interceptor the same way
+        /// (Mission Rewatch's return to the main menu after a pause-menu Main Menu, design 6.1).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void LoadScenePastTheSceneExitInterceptor(GameScenes destination, string reason)
+        {
+            ParsekLog.Info("Flight", "Scene load past the scene-exit interceptor dest=" + destination
+                + " reason=" + (reason ?? "(none)"));
+            SceneExitInterceptor.s_AllowNextLoadScene = true;
+            SceneExitInterceptor.s_AllowNextLoadSceneDestination = destination;
+            HighLogic.LoadScene(destination);
+        }
+
+        // F2 (stock's onHideUI / onShowUI): the rewatch overlay hides with the game's UI.
+        private bool uiHiddenByF2;
+        private RewatchOverlayMode lastRewatchOverlayMode = RewatchOverlayMode.None;
+        private bool lastRewatchBoxHidden;
+
+        private void OnHideUIForRewatchOverlay()
+        {
+            uiHiddenByF2 = true;
+            if (RewatchHooks.CallIsRunning())
+                ParsekLog.Verbose(RewatchDecisions.Tag, "overlay: F2 hid the game's UI; the Rewatching box hides with it");
+        }
+
+        private void OnShowUIForRewatchOverlay()
+        {
+            uiHiddenByF2 = false;
+            if (RewatchHooks.CallIsRunning())
+                ParsekLog.Verbose(RewatchDecisions.Tag, "overlay: F2 showed the game's UI again");
+        }
+
+        /// <summary>
+        /// Pure: the Watching box is held back in a rewatch when the session hides it (the entry,
+        /// the countdown, a leave), while the entry curtain is drawn, or while F2 hides the UI.
+        /// Outside a rewatch it is never held back here.
+        /// </summary>
+        internal static bool RewatchOverlayHidden(RewatchOverlayMode mode, bool curtainDrawn, bool uiHidden)
+        {
+            if (mode == RewatchOverlayMode.None)
+                return false;
+            return mode == RewatchOverlayMode.Hidden || curtainDrawn || uiHidden;
+        }
+
+        // One line per change of what the rewatch overlay does (OnGUI runs several times a frame).
+        private void NoteRewatchOverlay(RewatchOverlayMode mode, bool hidden)
+        {
+            if (mode == lastRewatchOverlayMode && hidden == lastRewatchBoxHidden)
+                return;
+            if (mode != RewatchOverlayMode.None || lastRewatchOverlayMode != RewatchOverlayMode.None)
+                ParsekLog.Info(RewatchDecisions.Tag, "overlay mode=" + mode + " boxHidden=" + hidden
+                    + " (curtain=" + (farWatch != null && farWatch.IsRewatchCurtainDrawn) + " f2=" + uiHiddenByF2 + ")");
+            lastRewatchOverlayMode = mode;
+            lastRewatchBoxHidden = hidden;
+        }
+
+        /// <summary>The far watch has adopted a rewatch drone (the seam's start completion reads it).</summary>
+        internal bool IsRewatchAdopted => farWatch != null && farWatch.IsRewatch;
 
         /// <summary>A far watch was just started for <paramref name="index"/> and has not entered watch mode yet (12.2).</summary>
         internal bool IsFarWatchStartingFor(int index)

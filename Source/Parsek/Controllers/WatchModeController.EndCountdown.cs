@@ -41,6 +41,12 @@ namespace Parsek
         /// </summary>
         internal void StartEndCountdown(string reason, int index, string recordingId, uint spawnedPid)
         {
+            // Never in a Mission Rewatch (the policy already skips it there): its own countdown runs.
+            if (!WatchEndCountdown.RunsForWatch(!object.ReferenceEquals(host, null) && host.IsRewatchForWatch))
+            {
+                ParsekLog.Info(WatchEndCountdown.Tag, WatchEndCountdown.FormatSkippedInRewatchLine(reason, index, recordingId));
+                return;
+            }
             endCountdownStartRealTime = RealtimeNow();
             endCountdownShown = 0;
             endCountdownReason = reason ?? WatchEndCountdown.ReasonGhostEnded;

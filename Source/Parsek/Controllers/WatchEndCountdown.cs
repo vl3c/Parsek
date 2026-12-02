@@ -71,6 +71,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Does this watch get the regular countdown at all? Not in a Mission Rewatch: the
+        /// rewatch has no ship to hand back to and runs its own Ending countdown
+        /// ("Rewatch ending: back to the Space Center in N", design-mission-rewatch.md 4) once
+        /// the watch ends, so a second countdown here would show two messages and point at a
+        /// ship that does not exist. The rewatch keeps the old short end hold and the end
+        /// spawn's immediate hand-off; the warp drop at the watched end spawn still runs.
+        /// </summary>
+        internal static bool RunsForWatch(bool rewatch)
+        {
+            return !rewatch;
+        }
+
+        /// <summary>The one Info line when a watch end skips the regular countdown in a rewatch.</summary>
+        internal static string FormatSkippedInRewatchLine(string reason, int index, string recordingId)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return string.Format(ic,
+                "watch end countdown: skipped in a rewatch reason={0} rec=#{1} id={2} - the rewatch's own Ending countdown runs",
+                reason ?? ReasonGhostEnded, index.ToString(ic), recordingId ?? "(none)");
+        }
+
+        /// <summary>
         /// During an end spawn's countdown the held ghost stands in for the spawned vessel until
         /// that vessel is drawn: it hides once the real vessel is loaded (near the camera's
         /// vessel), so the player sees the real craft take its place; an unloaded spawned vessel

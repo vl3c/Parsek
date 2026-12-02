@@ -2885,6 +2885,41 @@ Not replayed: the C# log validator, the offline recording analyzer, the in-game
 `testResults` / batch tally row, the ghost-lifecycle row (`ghostlife`) and render
 composition.
 
+## Two-boot lanes: crash and relaunch (`relaunchAfter`)
+
+A lane that must prove what the NEXT start of the game does (lane MRW-4: KSP dies
+mid-rewatch, and the next start's main-menu recovery puts the save back) runs KSP twice in
+one attempt, on the same install, staged once. The step that ends a boot carries the
+step-level key `relaunchAfter`:
+
+```toml
+{ cmd = "Rewatch", args = { op = "abandon" }, expect = "OK", relaunchAfter = "exit" },
+{ cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+```
+
+- `"exit"`: the step quits the game itself (`FlushAndQuit`, `Rewatch op=abandon`); run.py
+  waits up to 120 s for the process to exit, else kills it (`KILLED` scope `relaunch-exit`).
+- `"kill"`: any other seam step; run.py kills the process tree right after the answer (a
+  crash: no quit path runs).
+- The next step must be a `LoadGame` of the staged save (the next boot's handshake);
+  `relaunchAfter` is refused on a mission-phase step, the last step, a step that expects
+  anything but `OK`, and an `autorun` driver.
+
+Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
+again exactly as the first time (same env, args, launch spacing, window handling) and
+stages nothing: the save, the channel files and `GameData/Parsek/PluginData/` stay as
+boot 1 left them. It works the same under `run.py --lease`, the slot lock and `--slot`
+(the attempt's lock covers every boot). After the drive the boots' logs are stitched into
+one `KSP.log` / `Player.log`, with `[harness] ---- relaunch: boot 2 of this attempt starts
+here ----` between them, so a logContract reads both boots and can order them by that
+line. The result record carries `kspExit.boots` and `kspExit.relaunches`. The C# log
+validator reads only the latest session (the last boot's), so its recording rules follow
+the last boot's steps. Staging every lane removes any set-aside boot log and the
+instance's rewatch return points, so a lane killed between its boots leaves nothing for
+the next. Contract: `docs/dev/design-autotest-harness-core.md` -> "Two-boot lanes (the
+relaunch)"; smoke legs `test_run_smoke.TwoBootSmokeTests` (fake modes `pass` and
+`rewatch-abandon-hang`), pure cells `test_hlib.RelaunchStepTests`.
+
 ## Watch lanes: looping a mission for the owner to watch (`run.py --hold`)
 
 A watch lane sets up a looped mission and puts the camera on it: a liftoff, a landing

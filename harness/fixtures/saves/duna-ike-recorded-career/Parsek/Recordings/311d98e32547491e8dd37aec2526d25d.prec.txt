@@ -3369,31 +3369,3 @@ TRACK_SECTION
 		rep = 0
 	}
 }
-TRACK_SECTION
-{
-	env = 2
-	ref = 0
-	startUT = 9181509.7377239726
-	endUT = 9181510.6977239512
-	sampleRate = 0
-	minAlt = 36509.4648
-	maxAlt = 36509.4648
-	POINT
-	{
-		ut = 9181509.7577239722
-		lat = 3.4237507241392553
-		lon = 40.12887509717833
-		alt = 36509.465119303291
-		rotX = -0.6318713
-		rotY = -0.4811686
-		rotZ = 0.07832268
-		rotW = 0.60256207
-		body = Ike
-		velX = 182.889908
-		velY = -66.66031
-		velZ = -251.875
-		funds = 0
-		science = 0
-		rep = 0
-	}
-}

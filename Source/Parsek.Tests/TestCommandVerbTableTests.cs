@@ -249,7 +249,8 @@ namespace Parsek.Tests
             // MemoryProbe is ADDITIVE (68 -> 69; reserved unchanged at 4): the leak soak's reading.
             // PlaceBeside is ADDITIVE (69 -> 70; reserved unchanged at 4): stock's Rendezvous
             // cheat, so a lane can put a rescue craft beside a stranded pod (RSQ-5).
-            Assert.Equal(70, TestCommandVerbs.ImplementedVerbNames.Count);
+            // Rewatch is ADDITIVE (70 -> 71; reserved unchanged at 4): Mission Rewatch step 1.
+            Assert.Equal(71, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

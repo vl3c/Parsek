@@ -22,6 +22,12 @@ namespace Parsek
         RefusedWatchSettling,
         /// <summary>A hold far watch runs (the drone stays beside the ship): no follow switch.</summary>
         RefusedHoldWatch,
+        /// <summary>
+        /// A Mission Rewatch runs and the ghost is not a vessel of the rewatched mission
+        /// (design-mission-rewatch.md 2, owner ruling 2026-12-01 15:53Z): refused, greyed with
+        /// "Not available while rewatching".
+        /// </summary>
+        RefusedNotRewatchMission,
     }
 
     /// <summary>What a player's switch to another vessel does (design-far-watch.md 8.5).</summary>
@@ -141,10 +147,29 @@ namespace Parsek
         /// runs only the settled Following state takes a W: a follow switch when it follows a
         /// ghost, a hand-back for a ghost near the ship.
         /// </summary>
+        /// <remarks>
+        /// The Mission Rewatch cell (<paramref name="rewatch"/>, design-mission-rewatch.md 5.4):
+        /// a rewatch has no ship and no near watch, so once the watch is settled in Following a W
+        /// is always a follow (the watched ghost again included: no toggle off, the rewatch
+        /// leaves by its own controls), and a ghost with no reading is refused. A ghost that is
+        /// not a vessel of the rewatched mission (<paramref name="rewatchMember"/> false) is
+        /// refused first (design-mission-rewatch.md 2: only the mission's vessels can be watched).
+        /// </remarks>
         internal static FarWatchWatchRequest DecideWatchRequest(
             FarWatchState state, bool followingGhost, bool ghostResolvable, bool isWatchedIndex,
-            bool ghostOnShipBody, double distanceToShip, bool startAllowed)
+            bool ghostOnShipBody, double distanceToShip, bool startAllowed, bool rewatch = false,
+            bool rewatchMember = true)
         {
+            if (rewatch)
+            {
+                if (!rewatchMember)
+                    return FarWatchWatchRequest.RefusedNotRewatchMission;
+                if (state != FarWatchState.Following)
+                    return FarWatchWatchRequest.RefusedWatchSettling;
+                if (isWatchedIndex)
+                    return FarWatchWatchRequest.FollowInFarWatch;
+                return ghostResolvable ? FarWatchWatchRequest.FollowInFarWatch : FarWatchWatchRequest.RefusedNoReading;
+            }
             if (isWatchedIndex)
                 return FarWatchWatchRequest.NearWatch;
             bool finite = IsFinite(distanceToShip);
@@ -182,6 +207,7 @@ namespace Parsek
                 case FarWatchWatchRequest.RefusedUnsafe: return startRefusalHover;
                 case FarWatchWatchRequest.RefusedWatchSettling: return SettlingHoverText;
                 case FarWatchWatchRequest.RefusedHoldWatch: return FarWatchShipSafety.StopWatchingFirstHoverText;
+                case FarWatchWatchRequest.RefusedNotRewatchMission: return CameraDroneIdentity.NotWhileRewatchingText;
                 default: return null;
             }
         }
@@ -295,7 +321,7 @@ namespace Parsek
             if (d == FarWatchWatchRequest.NearWatch)
                 return true;
             if (d == FarWatchWatchRequest.FarWatchDirect || d == FarWatchWatchRequest.FollowInFarWatch
-                || d == FarWatchWatchRequest.HandBackThenNearWatch)
+                || d == FarWatchWatchRequest.HandBackThenNearWatch || d == FarWatchWatchRequest.RefusedNotRewatchMission)
                 return false;
             return state == FarWatchState.Idle;
         }

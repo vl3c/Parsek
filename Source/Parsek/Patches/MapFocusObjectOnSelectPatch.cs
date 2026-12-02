@@ -125,6 +125,17 @@ namespace Parsek.Patches
             if (__instance == null)
                 return true;
 
+            // Mission Rewatch (design-mission-rewatch.md 2): the click-block paired with
+            // RewatchFocusObjectMarkPatch's greyed entry, on the same predicate. No switch, no
+            // Tracking Station, no focus off the mission.
+            if (__instance is FocusObject focusOption
+                && RewatchMapFocusGate.RefusesFocusObject(focusOption, out string rewatchTarget))
+            {
+                ParsekLog.Info(RewatchDecisions.Tag,
+                    $"Map menu Focus refused target={rewatchTarget}: {CameraDroneIdentity.NotWhileRewatchingText}");
+                return false;
+            }
+
             // GetMode() — defensive Traverse so we don't crash if the method is
             // renamed in a future KSP drop.
             object modeValue;

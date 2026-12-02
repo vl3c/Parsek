@@ -80,10 +80,10 @@ D14 = ["duna", "ike", "scene-flight", "scene-ksc", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Pinned at harvest: `duna-ike-recorded` ships N = 4 `.prec` sidecars (pad head,
-# Kerbin->Duna, Duna->Ike, booster debris), so {N, N + 1} (a load-time optimizer split
-# adds at most one here).
-count = { min = 4, max = 5 }
+# Pinned at harvest: `duna-ike-recorded` ships N = 3 `.prec` sidecars since the
+# 2026-12-01 re-harvest (pad head, Kerbin->Duna->Ike, booster debris), so {N, N + 1}
+# (a load-time optimizer split adds at most one here).
+count = { min = 3, max = 4 }
 
 [expectations.logContracts]
 # CANDIDATE, not required (see the header): "MOON HOLD keeps the destination loiter whole: dest=Duna moons=1 ",

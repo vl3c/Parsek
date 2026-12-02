@@ -82,6 +82,19 @@ Modes:
              can red it is the anti-vacuity WHOLE-tally pin naming the scene, so a spec
              carrying one must go PARSEK-FAIL here and PASS under `pass` -- same spec,
              only the fake lies. See test_run_smoke.SceneRoutedBootSmokeTests.
+  rewatch-abandon-hang
+             like pass, but `Rewatch op=abandon` answers OK and then does NOT quit (a
+             quit that never comes): the harness's relaunch exit wait must kill the tree
+             (KILLED, scope relaunch-exit).
+
+Every mode answers the Rewatch verb (docs/dev/design-mission-rewatch.md): op=start writes
+a return-point marker under GameData/Parsek/PluginData/Rewatch/<save>/ and answers
+`state=Watching ...`; op=status answers the state; op=stop removes the marker and answers
+`state=Idle ...`; op=abandon answers OK and quits with the marker left behind. At boot, a
+marker left by an EARLIER boot is recovered (the real recovery addon's two lines, marker
+removed), which is what makes the two-boot lane shape and the staging clear observable
+without a game. Like the real seam, a boot replays the channel journal first, so a
+relaunch never re-answers an id an earlier boot already answered.
 
 The honest modes HONOUR `scene=`: absent -> FLIGHT (the pre-R12 focusable route),
 `scene=spacecenter` -> SPACECENTER, `scene=trackstation` -> TRACKSTATION. The landing
@@ -131,6 +144,56 @@ SLOWBOOT_LINE_GAP_SECONDS = 0.3
 SLOWBOOT_POST_MENU_SILENCE_SECONDS = 5.0
 # The seam's per-command receipt line (hlib.SEAM_RECEIPT_MARKER) as ParsekLog writes it.
 RECEIPT_LINE = "[LOG 09:37:42.210] [Parsek][INFO][TestCommands] recv id=%s cmd=%s args=%d\n"
+# Mission Rewatch return points (hlib.REWATCH_RETURN_POINT_SEGMENTS) and the marker file
+# (RewatchReturnPoint.MarkerFileName).
+REWATCH_SEGMENTS = ("GameData", "Parsek", "PluginData", "Rewatch")
+REWATCH_MARKER = "rewatch-marker.cfg"
+REWATCH_LINE = "[LOG 09:40:00.000] [Parsek][INFO][Rewatch] %s\n"
+
+
+def _save_leaf(root):
+    saves = os.path.join(root, "saves")
+    if not os.path.isdir(saves):
+        return "unknown"
+    subdirs = [d for d in sorted(os.listdir(saves)) if os.path.isdir(os.path.join(saves, d))]
+    return subdirs[0] if subdirs else "unknown"
+
+
+def _rewatch_marker_dir(root):
+    return os.path.join(root, *(REWATCH_SEGMENTS + (_save_leaf(root),)))
+
+
+def _recover_rewatch(root, log_path, session):
+    """The recovery addon's MAINMENU pass: a marker another process left is restored
+    (nothing to copy in the fake) and removed, with the real addon's two lines."""
+    base = os.path.join(root, *REWATCH_SEGMENTS)
+    if not os.path.isdir(base):
+        return
+    for folder in sorted(os.listdir(base)):
+        mdir = os.path.join(base, folder)
+        marker = os.path.join(mdir, REWATCH_MARKER)
+        if not os.path.isfile(marker):
+            continue
+        with open(marker, "r", encoding="utf-8") as fh:
+            text = fh.read()
+        if "session = %s" % session in text:
+            continue
+        _append(log_path, REWATCH_LINE % ("Recovered unfinished rewatch folder=%s restored=1 "
+                                          "deleted=0 unchanged=3 verified=True statOnly=0 "
+                                          "hashed=4 hashedBytes=4096 ms=5" % folder))
+        _append(log_path, REWATCH_LINE % ("Recovery message shown folder=%s posted=True frames=1"
+                                          % folder))
+        shutil.rmtree(mdir, ignore_errors=True)
+
+
+def _journal_ids(path):
+    """The ids the channel journal already names (the real seam replays it at boot)."""
+    ids = set()
+    for line in _read_commands(path):
+        cid = _parse(line).get("id")
+        if cid:
+            ids.add(cid)
+    return ids
 
 
 def _read_commands(path):
@@ -182,7 +245,7 @@ def main(argv=None):
                                  "autopilot-kerballost", "autopilot-evarefused",
                                  "multipass", "multinoagg", "multimismatch",
                                  "repeatfail", "repeatcut",
-                                 "scene-route-wrong"])
+                                 "scene-route-wrong", "rewatch-abandon-hang"])
     parser.add_argument("--max-seconds", type=float, default=120.0)
     args = parser.parse_args(argv)
 
@@ -220,7 +283,9 @@ def main(argv=None):
 
     responses_path = os.path.join(root, RESPONSES)
     journal_path = os.path.join(root, JOURNAL)
-    processed = set()
+    session = "fake%d" % os.getpid()
+    _recover_rewatch(root, log_path, session)
+    processed = _journal_ids(journal_path)
     seq = 0
     deadline = time.time() + args.max_seconds
     # The scene the (fake) game is sitting in. Set by LoadGame, read by RunTests when it
@@ -403,6 +468,11 @@ def main(argv=None):
                 _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d label=%s gcBytes=%d\n"
                         % (cid, cmd, seq, label, metrics["gcBytes"]))
                 continue
+            if cmd == "Rewatch":
+                if _answer_rewatch(root, log_path, responses_path, cid, cmd, seq, fields,
+                                   args.mode, session):
+                    return 0
+                continue
             if cmd == "WarpToUT":
                 raw_ut = fields.get("ut")
                 try:
@@ -472,6 +542,58 @@ def main(argv=None):
         time.sleep(0.05)
 
     return 0
+
+
+def _answer_rewatch(root, log_path, responses_path, cid, cmd, seq, fields, mode, session):
+    """Answer one Rewatch step; True when the fake game must now quit (op=abandon)."""
+    op = fields.get("op")
+    mdir = _rewatch_marker_dir(root)
+    folder = os.path.basename(mdir)
+    marker = os.path.join(mdir, REWATCH_MARKER)
+
+    def reply(verdict, payload):
+        _append(responses_path, "id=%s cmd=%s verdict=%s seq=%d%s\n"
+                % (cid, cmd, verdict, seq, payload))
+
+    if op == "start":
+        if os.path.isfile(marker):
+            reply("ERROR", " msg=entry-refused:session-active")
+            return False
+        os.makedirs(os.path.join(mdir, "copy"), exist_ok=True)
+        with open(marker, "w", encoding="utf-8") as fh:
+            fh.write("phase = Ready\nsession = %s\n" % session)
+        for line in ("Return point saved folder=%s files=3 bytes=1024 ms=5 " % folder,
+                     "Entering drone=4242 body=Kerbin startUT=990",
+                     "Adopted drone=4242 member=rec_fake0"):
+            _append(log_path, REWATCH_LINE % line)
+        reply("OK", " state=Watching tree=tree_fake0 root=rec_fake0 startUT=990")
+        return False
+    if op == "status":
+        reply("OK", " state=%s" % ("Watching" if os.path.isfile(marker) else "Idle"))
+        return False
+    if op == "stop":
+        if not os.path.isfile(marker):
+            reply("REJECTED", " msg=rewatch-not-watching")
+            return False
+        _append(log_path, REWATCH_LINE % "Leave reason=Seam state=Watching")
+        _append(log_path, REWATCH_LINE % ("Return restore folder=%s restored=1 deleted=0 "
+                                          "unchanged=3 verified=True" % folder))
+        shutil.rmtree(mdir, ignore_errors=True)
+        _append(log_path, REWATCH_LINE % "Returned scene=SPACECENTER coldReason=rewatch-return")
+        reply("OK", " state=Idle scene=SPACECENTER restored=1 deleted=0 verified=True")
+        return False
+    if op == "abandon":
+        if not os.path.isfile(marker):
+            reply("REJECTED", " msg=rewatch-not-watching")
+            return False
+        reply("OK", " state=Watching")
+        if mode == "rewatch-abandon-hang":
+            return False
+        _append(log_path, REWATCH_LINE % ("Quit state=Watching: the seam's abandon keeps the "
+                                          "return point for the next start's recovery"))
+        return True
+    reply("REJECTED", " msg=op-invalid")
+    return False
 
 
 def _list_handles_payload(kind):

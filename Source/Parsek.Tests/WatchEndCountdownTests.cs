@@ -412,6 +412,111 @@ namespace Parsek.Tests
                 && l.Contains("fromRate=100 fromIndex=4 rails"));
         }
 
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void RunsForWatch_NeverInARewatch(bool rewatch, bool expected)
+        {
+            Assert.Equal(expected, WatchEndCountdown.RunsForWatch(rewatch));
+        }
+
+        /// <summary>
+        /// A Mission Rewatch has its own Ending countdown ("Rewatch ending: back to the Space
+        /// Center in N"): the watched ghost's end with no spawn keeps the old short hold and
+        /// starts no regular countdown, so only one countdown ever runs in a rewatch.
+        /// </summary>
+        [Fact]
+        public void RewatchWatchedEndWithNoSpawn_StartsNoRegularCountdown_OnlyTheRewatchsOwnRuns()
+        {
+            var rec = MakeRecording("rec-rewatch-end");
+            rec.VesselSnapshot = null;   // no spawn
+            rec.TerminalStateValue = TerminalState.SubOrbital;
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = IndexOf(rec);
+
+            var calls = new List<string>();
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            var policy = new ParsekPlaybackPolicy(engine, NewHost())
+            {
+                IsRewatchOverrideForTesting = () => true,
+                IsWarpActiveOverrideForTesting = () => true,
+                CurrentRealTimeOverrideForTesting = () => 30f,
+                WatchedRecordingIndexOverrideForTesting = () => index,
+                FindNextWatchTargetOverrideForTesting = (i, r) => -1,
+                StartEndWatchHoldOverrideForTesting = (until, pending, max) =>
+                    calls.Add("hold:" + until.ToString("0.#", CultureInfo.InvariantCulture)),
+                StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown"),
+                DropWarpForWatchedEndSpawnOverrideForTesting = () =>
+                {
+                    calls.Add("drop");
+                    return new FarWatchWarpSnapshot { Valid = true, RateIndex = 4, Rate = 100f };
+                },
+            };
+            engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
+            var flags = MakeFlags(rec);
+            flags.needsSpawn = false;
+
+            engine.RunPastEndFrameTailForTesting(index, rec, flags, rec.EndUT + 1.0, queueCompletion: true);
+
+            // The old 3 s SubOrbital hold, no regular countdown and no countdown warp drop (the
+            // rewatch's Ending drops warp itself).
+            Assert.Equal(new List<string> { "hold:33" }, calls);
+            Assert.Contains(logLines, l => l.Contains("[WatchEnd]")
+                && l.Contains("watch end countdown: skipped in a rewatch reason=ghost-ended rec=#" + index));
+            Assert.DoesNotContain(logLines, l => l.Contains("watch end countdown: start"));
+        }
+
+        /// <summary>
+        /// In a rewatch the watched ghost's end spawn under warp still drops warp to 1x and
+        /// spawns at once (the watch branch's fix), then hands over at once with no regular
+        /// countdown, as before the countdown existed; the rewatch's own countdown follows.
+        /// </summary>
+        [Fact]
+        public void RewatchWatchedSpawnUnderWarp_DropsWarpAndSpawns_ThenHandsOverWithNoRegularCountdown()
+        {
+            var rec = MakeRecording("rec-rewatch-spawn");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = IndexOf(rec);
+
+            bool warp = true;
+            int watchedIndex = index;
+            var calls = new List<string>();
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            var policy = new ParsekPlaybackPolicy(engine, NewHost())
+            {
+                IsRewatchOverrideForTesting = () => true,
+                IsWarpActiveOverrideForTesting = () => warp,
+                CurrentRealTimeOverrideForTesting = () => 30f,
+                CurrentUTOverrideForTesting = () => 3000.0,
+                TimelineInactiveIdsOverrideForTesting = c => new Dictionary<string, TimelineInactiveReason>(),
+                WatchedRecordingIndexOverrideForTesting = () => watchedIndex,
+                ExitWatchModeOverrideForTesting = () => { calls.Add("exit-watch"); watchedIndex = -1; },
+                SpawnVesselOrChainTipOverrideForTesting = (r, i) =>
+                {
+                    calls.Add("spawn");
+                    r.VesselSpawned = true;
+                    r.SpawnedVesselPersistentId = 778u;
+                },
+                DeferredActivateVesselOverrideForTesting = pid => calls.Add("activate:" + pid),
+                StartEndWatchHoldOverrideForTesting = (until, pending, max) => calls.Add("hold"),
+                StartEndCountdownOverrideForTesting = (reason, i, id, pid) => calls.Add("countdown"),
+                DropWarpForWatchedEndSpawnOverrideForTesting = () =>
+                {
+                    warp = false;
+                    calls.Add("drop");
+                    return new FarWatchWarpSnapshot { Valid = true, RateIndex = 4, Rate = 100f };
+                },
+            };
+            engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
+
+            engine.RunPastEndFrameTailForTesting(index, rec, MakeFlags(rec), rec.EndUT + 1.0, queueCompletion: true);
+
+            Assert.Equal(new List<string> { "drop", "spawn", "exit-watch", "activate:778" }, calls);
+            Assert.Contains(logLines, l => l.Contains("[WatchEnd]")
+                && l.Contains("watch end countdown: skipped in a rewatch reason=ghost-spawned rec=#" + index));
+            Assert.DoesNotContain(logLines, l => l.Contains("End spawn countdown: #"));
+        }
+
         private static Recording MakeRecording(string id)
         {
             return new Recording

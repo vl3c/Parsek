@@ -1227,8 +1227,10 @@ namespace Parsek
                             out pendingContinuationUT,
                             supersedesForActivation,
                             CurrentWatchedIdentityGuid());
-                    // The watch ends here: the countdown replaces the few-second hold.
-                    bool countdown = WatchEndCountdown.ShouldCountDownEndHold(waitsForContinuation);
+                    // The watch ends here: the countdown replaces the few-second hold (not in a
+                    // rewatch, whose own Ending countdown follows the old hold).
+                    bool countdown = WatchEndCountdown.ShouldCountDownEndHold(waitsForContinuation)
+                        && RegularEndCountdownRuns(WatchEndCountdown.ReasonGhostEnded, evt.Index, evt.Flags.recordingId);
                     if (countdown)
                     {
                         holdSeconds = WatchEndCountdown.Seconds;

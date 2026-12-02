@@ -88,6 +88,24 @@ namespace Parsek
         /// <summary>Test seam for the countdown start (reason, index, recording id, spawned pid).</summary>
         internal Action<string, int, string, uint> StartEndCountdownOverrideForTesting;
 
+        /// <summary>Test seam: is the watch a Mission Rewatch's far watch (null = the host's far watch).</summary>
+        internal Func<bool> IsRewatchOverrideForTesting;
+
+        /// <summary>
+        /// The regular watch-end countdown runs for this watch (<see cref="WatchEndCountdown.RunsForWatch"/>):
+        /// never in a Mission Rewatch, whose own Ending countdown takes the end. Logs the skip.
+        /// </summary>
+        private bool RegularEndCountdownRuns(string reason, int index, string recordingId)
+        {
+            bool rewatch = IsRewatchOverrideForTesting != null
+                ? IsRewatchOverrideForTesting()
+                : !object.ReferenceEquals(host, null) && host.IsRewatchForWatch;
+            if (WatchEndCountdown.RunsForWatch(rewatch))
+                return true;
+            ParsekLog.Info(WatchEndCountdown.Tag, WatchEndCountdown.FormatSkippedInRewatchLine(reason, index, recordingId));
+            return false;
+        }
+
         /// <summary>
         /// The watch-end countdown of a watched ghost that ended with no spawn and no
         /// continuation (todo WATCH-END-COUNTDOWN): warp to 1x first, then the countdown rides
@@ -111,6 +129,9 @@ namespace Parsek
             uint pid = rec != null ? rec.SpawnedVesselPersistentId : 0u;
             // No ghost to hold the camera on: the hand-off runs at once, as before.
             if (!spawned || pid == 0 || !evt.GhostWasActive)
+                return false;
+            // A rewatch hands the spawn over at once, as before the countdown existed.
+            if (!RegularEndCountdownRuns(WatchEndCountdown.ReasonGhostSpawned, evt.Index, rec.RecordingId))
                 return false;
             float now = CurrentHoldRealTime();
             StartEndWatchHold(now + WatchEndCountdown.Seconds, double.NaN, now + WatchEndCountdown.Seconds);

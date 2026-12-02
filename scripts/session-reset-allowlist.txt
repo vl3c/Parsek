@@ -7,6 +7,7 @@
 # proves each one (set, reset, read) and fails on a field that is on neither side.
 # Format: one `Type.field reason` per line; auto-property backing fields use the property name.
 RecordingStore.ApplicationIsPlayingForTesting test seam
+ParsekScenario.rewatchColdReturnArmed Mission Rewatch's cold-return arm, consumed by the OnLoad classification that runs before the Cold reset
 RecordingStore.CommittedRecordingInserted committed-list notification event; the new scene's controllers subscribe to it, never nulled
 RecordingStore.CommittedRecordingRemoved committed-list notification event; the new scene's controllers subscribe to it, never nulled
 RecordingStore.CommittedRecordingRemoving committed-list notification event; the new scene's controllers subscribe to it, never nulled

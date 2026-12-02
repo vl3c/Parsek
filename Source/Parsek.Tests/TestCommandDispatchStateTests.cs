@@ -81,6 +81,7 @@ namespace Parsek.Tests
             public void PickUpFlag(ParsedCommand cmd) => Calls.Add("PickUpFlag");
             public void EvaMove(ParsedCommand cmd) => Calls.Add("EvaMove");
             public void FarWatch(ParsedCommand cmd) => Calls.Add("FarWatch");
+            public void Rewatch(ParsedCommand cmd) => Calls.Add("Rewatch");
             public void GoToTrackingStation(ParsedCommand cmd) => Calls.Add("GoToTrackingStation");
             public void LeaveTrackingStation(ParsedCommand cmd) => Calls.Add("LeaveTrackingStation");
             public void MemoryProbe(ParsedCommand cmd) => Calls.Add("MemoryProbe");
@@ -239,6 +240,8 @@ namespace Parsek.Tests
         [InlineData("EvaMove", "RequiresFlight")]
         // FarWatch: FLIGHT only (the drone lives in the flight scene).
         [InlineData("FarWatch", "RequiresFlight")]
+        // Rewatch: start at the Space Center, stop in the visit's flight (the executor's typed REJECTED).
+        [InlineData("Rewatch", "RequiresGameLoaded")]
         // The Tracking Station route: each verb valid in one scene, the executor's typed REJECTED.
         [InlineData("GoToTrackingStation", "RequiresGameLoaded")]
         [InlineData("LeaveTrackingStation", "RequiresGameLoaded")]
@@ -328,6 +331,7 @@ namespace Parsek.Tests
             fake.PartParitySweep(cmd);
             fake.EvaMove(cmd);
             fake.FarWatch(cmd);
+            fake.Rewatch(cmd);
             fake.GoToTrackingStation(cmd);
             fake.LeaveTrackingStation(cmd);
             fake.MemoryProbe(cmd);

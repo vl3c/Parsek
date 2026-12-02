@@ -36,12 +36,15 @@ namespace Parsek.Patches
             bool hasActiveGhost,
             bool bodyWatchable,
             bool inRange,
-            bool toggleIfAlreadyWatching)
+            bool toggleIfAlreadyWatching,
+            bool rewatching = false)
         {
             if (recordingIndex < 0)
                 return GhostMapWatchAction.Unavailable;
+            // In a Mission Rewatch only [ or ] leave (owner ruling 2026-12-01 15:34Z): the
+            // watched ghost's entry refreshes the focus instead of stopping the watch.
             if (watchedRecordingIndex == recordingIndex)
-                return toggleIfAlreadyWatching
+                return toggleIfAlreadyWatching && !rewatching
                     ? GhostMapWatchAction.Stop
                     : GhostMapWatchAction.Refresh;
             if (!hasActiveGhost)
@@ -116,7 +119,8 @@ namespace Parsek.Patches
                 hasActiveGhost,
                 bodyWatchable,
                 inRange,
-                toggleIfAlreadyWatching);
+                toggleIfAlreadyWatching,
+                flight != null && flight.IsRewatchForWatch);
         }
 
         internal static bool IsWatchActionEnabled(GhostMapWatchAction action)
@@ -351,13 +355,14 @@ namespace Parsek.Patches
                 return a;
             };
             DialogGUIButton watchButton = null;
+            DialogGUIButton focusButton = null;
 
             // Dismiss any existing ghost menu before opening a new one
             DismissCurrentMenu();
 
             var options = new DialogGUIBase[]
             {
-                new DialogGUIButton("Focus", () =>
+                focusButton = new DialogGUIButton("Focus", () =>
                 {
                     currentGhostMenu = null;
                     if (PlanetariumCamera.fetch != null && MapView.MapIsEnabled && v.mapObject != null)
@@ -369,6 +374,14 @@ namespace Parsek.Patches
                     {
                         ParsekLog.Warn("GhostMap", $"Focus failed: camera={PlanetariumCamera.fetch != null} map={MapView.MapIsEnabled} mapObj={v.mapObject != null}");
                     }
+                }, () =>
+                {
+                    // Mission Rewatch (design-mission-rewatch.md 2): a ghost of another mission
+                    // is greyed, its reason on the entry's own tooltip (the camera rule refuses it).
+                    bool refused = RewatchMapFocusGate.RefusesGhostFocus(recIndex);
+                    if (focusButton != null)
+                        focusButton.tooltipText = refused ? CameraDroneIdentity.NotWhileRewatchingText : string.Empty;
+                    return !refused;
                 }, dismissOnSelect: true),
                 new DialogGUIButton("Set As Target", () =>
                 {

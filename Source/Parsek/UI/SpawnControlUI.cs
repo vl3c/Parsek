@@ -431,7 +431,7 @@ namespace Parsek
                     new GUIContent(row.WarpButtonLabel, row.WarpButtonHover),
                     GUILayout.Width(SpawnColW_Actions));
                 DisabledHoverEcho.CarryLastControl(rowWarpEnabled,
-                    farWatchBlock ? CameraDroneIdentity.NotWhileWatchingFarText : row.WarpButtonDisabledReason);
+                    farWatchBlock ? CameraDroneIdentity.BlockedHoverText : row.WarpButtonDisabledReason);
                 if (warpClicked)
                     ExecuteRowWarp(cand, row, flight);
                 GUI.enabled = true;
@@ -617,7 +617,7 @@ namespace Parsek
             GUILayout.BeginHorizontal();
             GUI.enabled = next != null && !CameraDroneIdentity.Exists;
             if (GUILayout.Button(new GUIContent("Warp to Next Spawn",
-                    CameraDroneIdentity.Exists ? CameraDroneIdentity.NotWhileWatchingFarText : tooltip),
+                    CameraDroneIdentity.Exists ? CameraDroneIdentity.BlockedHoverText : tooltip),
                 GUILayout.ExpandWidth(true)))
             {
                 ParsekLog.Info("UI", "Real Spawn Control: Warp to Next Spawn clicked");

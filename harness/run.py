@@ -1681,6 +1681,120 @@ CHANNEL_FILES = (
 RESULTS_FILE = "parsek-test-results.txt"
 
 
+def clear_rewatch_return_points(instance_dir: str, logger: "HarnessLogger") -> int:
+    """Remove the instance's Mission Rewatch return points
+    (``GameData/Parsek/PluginData/Rewatch/``, design-mission-rewatch.md 6.4) when a fresh
+    save is staged: a lane killed mid-rewatch leaves a marker there, and the next boot's
+    recovery addon would restore that lane's return point over the next lane's fixture.
+    Returns the number of entries removed; logs one line either way."""
+    root = os.path.join(instance_dir, *hlib.REWATCH_RETURN_POINT_SEGMENTS)
+    if not os.path.isdir(root):
+        logger.verbose("Stage", "rewatch return points: none under %s" % root)
+        return 0
+    removed = 0
+    failed = []
+    for entry in sorted(os.listdir(root)):
+        path = os.path.join(root, entry)
+        if not _is_strictly_inside(path, root):
+            failed.append(entry)
+            continue
+        try:
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+            removed += 1
+        except OSError:
+            failed.append(entry)
+    if failed:
+        logger.warn("Stage", "rewatch return points: %d removed, %d could not be removed (%s) "
+                             "under %s; a recovery on the next boot may restore one"
+                    % (removed, len(failed), ", ".join(failed[:5]), root))
+    else:
+        logger.info("Stage", "rewatch return points cleared: %d entr%s under %s"
+                    % (removed, "y" if removed == 1 else "ies", root))
+    return removed
+
+
+def remove_set_aside_boot_logs(instance_dir: str, logger: "HarnessLogger") -> int:
+    """Remove ``KSP.boot<N>.log`` / ``Player.boot<N>.log`` a two-boot lane left in the
+    instance root (one killed between its boots never stitched them back), so the next
+    lane's stitch can never pick up another lane's boot. Logs only when it removed one."""
+    removed = 0
+    try:
+        names = sorted(os.listdir(instance_dir))
+    except OSError:
+        return 0
+    for name in names:
+        if hlib.is_relaunch_set_aside_name(name):
+            try:
+                os.remove(os.path.join(instance_dir, name))
+                removed += 1
+            except OSError:
+                logger.warn("Stage", "could not remove a set-aside boot log %s" % name)
+    if removed:
+        logger.info("Stage", "removed %d set-aside boot log(s) a two-boot lane left" % removed)
+    return removed
+
+
+def set_aside_boot_logs(instance_dir: str, boot_number: int,
+                        logger: "HarnessLogger") -> List[str]:
+    """Move a finished boot's KSP.log / Player.log aside (``KSP.boot<N>.log``) before the
+    next launch rewrites them. Returns the set-aside names."""
+    moved = []
+    for log_name in hlib.RELAUNCH_BOOT_LOGS:
+        src = os.path.join(instance_dir, log_name)
+        if not os.path.isfile(src):
+            continue
+        dst_name = hlib.relaunch_set_aside_name(log_name, boot_number)
+        try:
+            os.replace(src, os.path.join(instance_dir, dst_name))
+            moved.append(dst_name)
+        except OSError as ex:
+            logger.warn("Relaunch", "could not set %s aside as %s (%s); the next boot "
+                                    "overwrites it" % (log_name, dst_name, ex))
+    return moved
+
+
+def stitch_boot_logs(instance_dir: str, boots: int, logger: "HarnessLogger") -> None:
+    """After a multi-boot drive, with KSP down: rewrite each per-boot log as every boot's
+    text in boot order (hlib.stitch_boot_logs), so the verifier chain, the artifacts and
+    collect-logs read one log covering the whole attempt, then remove the set-aside files.
+    A boot whose log was never written contributes an empty text."""
+    for log_name in hlib.RELAUNCH_BOOT_LOGS:
+        texts = []
+        aside = []
+        for n in range(1, boots):
+            path = os.path.join(instance_dir, hlib.relaunch_set_aside_name(log_name, n))
+            aside.append(path)
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace", newline="") as fh:
+                    texts.append(fh.read())
+            except OSError:
+                texts.append("")
+        if not any(os.path.isfile(p) for p in aside):
+            continue
+        live = os.path.join(instance_dir, log_name)
+        try:
+            with open(live, "r", encoding="utf-8", errors="replace", newline="") as fh:
+                texts.append(fh.read())
+        except OSError:
+            texts.append("")
+        try:
+            write_text_atomic(live, hlib.stitch_boot_logs(texts))
+        except OSError as ex:
+            logger.warn("Relaunch", "could not stitch %s (%s); the earlier boots stay in %s"
+                        % (log_name, ex, ", ".join(os.path.basename(p) for p in aside)))
+            continue
+        for path in aside:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        logger.info("Relaunch", "stitched %s: %d boot(s), %d chars"
+                    % (log_name, boots, sum(len(t) for t in texts)))
+
+
 def settings_sidecar_path(instance_dir: str) -> str:
     """The instance-wide Parsek settings sidecar SetSetting writes through."""
     return os.path.join(instance_dir, *hlib.SETTINGS_SIDECAR_RELPATH)
@@ -2251,6 +2365,12 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # truncate; design staging step 5).
     for fname in CHANNEL_FILES:
         open(os.path.join(instance_dir, fname), "w", encoding="utf-8").close()
+    # (5a) a fresh save never inherits another lane's Mission Rewatch return point
+    # (design-mission-rewatch.md 6.4).
+    clear_rewatch_return_points(instance_dir, logger)
+    # (5b) nor a boot log a two-boot lane set aside and never stitched back (killed
+    # between its boots); the relaunch itself never stages, so it keeps its own.
+    remove_set_aside_boot_logs(instance_dir, logger)
     results_rotated = False
     results_path = os.path.join(instance_dir, RESULTS_FILE)
     if os.path.isfile(results_path):
@@ -2625,6 +2745,13 @@ class DriveResult:
         # expected ({"id", "cmd", "verdict", "reason"}), which starts the hold early.
         self.hold_reached = False
         self.hold_unmet_step: Optional[Dict] = None
+        # Two-boot lanes (`relaunchAfter`): how many boots the drive ran, one row per
+        # relaunch ({"afterStep", "mode", "boot", "exitCode", "exitWaitSeconds",
+        # "setAside"}), and the LAST boot's process (None while the first boot is the only
+        # one), which the caller reads instead of the process it launched.
+        self.boots = 1
+        self.relaunches: List[Dict] = []
+        self.proc = None
 
 
 def _read_mission_result(result_path: str) -> Optional[Dict]:
@@ -2993,16 +3120,95 @@ def _maybe_stop_after_unmet_step(result: "DriveResult", step_id: str, verb: str,
                               "subkind": subkind}
 
 
+def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, verb: str,
+                            proc, instance_dir: str, runtime: "Runtime",
+                            logger: "HarnessLogger", run_start: float, run_budget: float,
+                            hold: bool, relaunch_fn):
+    """End the boot a met `relaunchAfter` step closed, then start the next one on the SAME
+    install. Mode "exit": wait (bounded by hlib.RELAUNCH_EXIT_WAIT_SECONDS and the run
+    budget) for the game's own exit; past the bound the tree is killed (KILLED, scope
+    relaunch-exit: the quit never came). Mode "kill": kill the tree now (a crash) and wait
+    for it to go. Then move the boot's KSP.log / Player.log aside and launch again through
+    ``relaunch_fn`` (the attempt's own launch path: same env, args, spacing and window
+    handling; no staging, so the save, the channel files and PluginData stay as the boot
+    left them, and the slot lock / lease the attempt holds covers every boot). Returns the
+    new (proc, boot_watch), or None when the drive must stop."""
+    mode = hlib.step_relaunch_mode(step)
+    boot = result.boots
+    wait_start = runtime.now()
+    if mode == hlib.RELAUNCH_KILL:
+        logger.info("Relaunch", "step id=%s cmd=%s answered; killing KSP (pid=%s) as a crash, "
+                                "then boot %d on the same install"
+                    % (step_id, verb, getattr(proc, "pid", "?"), boot + 1))
+        killed = runtime.kill_tree(proc)
+        logger.info("Relaunch", "kill complete pids=%s" % killed)
+        if not _wait_for_killed_exit(proc, runtime, logger, "Relaunch"):
+            # A tree that outlives the kill would race the next boot for the install.
+            result.killed = True
+            result.kill_scope = hlib.RELAUNCH_KILL_SCOPE
+            result.killed_pids = killed
+            return None
+        exit_code = runtime.poll_exit(proc)
+    else:
+        logger.info("Relaunch", "step id=%s cmd=%s answered; waiting up to %.0fs for KSP "
+                                "(pid=%s) to exit, then boot %d on the same install"
+                    % (step_id, verb, hlib.RELAUNCH_EXIT_WAIT_SECONDS,
+                       getattr(proc, "pid", "?"), boot + 1))
+        while True:
+            exit_code = runtime.poll_exit(proc)
+            if exit_code is not None:
+                break
+            now = runtime.now()
+            over_run = (not hold) and now - run_start > run_budget
+            if over_run or now - wait_start > hlib.RELAUNCH_EXIT_WAIT_SECONDS:
+                scope = "run" if over_run else hlib.RELAUNCH_KILL_SCOPE
+                logger.warn("Budget", "budget exceeded scope=%s elapsed=%.0f: KSP did not exit "
+                                      "after step id=%s cmd=%s answered; killing process tree "
+                                      "root pid=%s" % (scope, now - wait_start, step_id, verb,
+                                                       getattr(proc, "pid", "?")))
+                result.killed = True
+                result.kill_scope = scope
+                result.killed_pids = runtime.kill_tree(proc)
+                logger.info("Budget", "kill complete pids=%s" % result.killed_pids)
+                _wait_for_killed_exit(proc, runtime, logger, "Budget")
+                return None
+            runtime.sleep(POLL_INTERVAL_SECONDS)
+    waited = runtime.now() - wait_start
+    result.exit_code = exit_code
+    if relaunch_fn is None:
+        logger.warn("Relaunch", "boot %d ended (exit=%s) but this drive has no relaunch path; "
+                                "stopping the drive" % (boot, exit_code))
+        return None
+    moved = set_aside_boot_logs(instance_dir, boot, logger)
+    new_proc, new_watch = relaunch_fn()
+    result.boots = boot + 1
+    result.proc = new_proc
+    result.relaunches.append({"afterStep": step_id, "mode": mode, "boot": boot + 1,
+                              "exitCode": exit_code, "exitWaitSeconds": round(waited, 1),
+                              "setAside": list(moved)})
+    logger.info("Relaunch", "boot %d ended (mode=%s exit=%s) after %.1fs; logs set aside [%s]; "
+                            "boot %d launched pid=%s (no re-staging)"
+                % (boot, mode, exit_code, waited, ", ".join(moved) or "-", boot + 1,
+                   getattr(new_proc, "pid", "?")))
+    return new_proc, new_watch
+
+
 def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                runtime: Runtime, logger: HarnessLogger, run_budget: float,
                mission_ctx: Optional[MissionContext] = None,
                run_id: Optional[str] = None,
                boot_watch: Optional[BootWatch] = None,
-               hold_plan: Optional["watchlane.HoldPlan"] = None) -> DriveResult:
+               hold_plan: Optional["watchlane.HoldPlan"] = None,
+               relaunch_fn=None) -> DriveResult:
     """Drive the spec's steps. With ``hold_plan`` (run.py --hold) the drive stops
     BEFORE the hold point with KSP left running, the run budget is not enforced,
     and a setup step that misses its expect or outwaits its step wait starts the
-    hold early instead of killing the game (design "Attended hold mode")."""
+    hold early instead of killing the game (design "Attended hold mode").
+
+    A met step declaring ``relaunchAfter`` (a two-boot lane) ends the boot: the drive
+    waits for KSP to exit (or kills it), sets the boot's logs aside and calls
+    ``relaunch_fn`` for the next boot's process and boot watch, then drives the next
+    step against it (``_relaunch_between_boots``)."""
     result = DriveResult()
     steps = (spec.get("driver", {}) or {}).get("steps", []) or []
     commands_path = os.path.join(instance_dir, "parsek-test-commands.txt")
@@ -3017,6 +3223,11 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
     tail_plan: Optional[hlib.UnmetTailPlan] = None
     tail_reason = hlib.TAIL_SKIP_REASON_MISSION_UNMET
     response_tail = ResponseTail(responses_path)
+    # Per boot: the response lines already written when the boot started (its own answers
+    # are the ones past this floor) and the first step it drives (a boot that dies before
+    # its first answer is a boot crash, not a batch crash). 0 / 0 for the first boot.
+    boot_response_floor = 0
+    boot_first_index = 0
 
     for i, step in enumerate(steps):
         step_id = hlib.step_id_for_index(i)
@@ -3156,9 +3367,10 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         step_start = runtime.now()
         last_verbose = step_start
 
+        verdict = None
         while True:
             result.response_lines = response_tail.poll()
-            if result.response_lines:
+            if len(result.response_lines) > boot_response_floor:
                 any_response_seen = True
             terminal = response_tail.first_terminal(step_id)
             verdict = terminal.get("verdict") if terminal is not None else None
@@ -3205,7 +3417,7 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             exit_code = runtime.poll_exit(proc)
             if exit_code is not None:
                 result.exit_code = exit_code
-                if not any_response_seen and i == 0:
+                if not any_response_seen and i == boot_first_index:
                     result.boot_crashed = True
                     logger.warn("Boot-Wait",
                                 "boot-crash: process exited (exit=%s) with no response -> INVALID"
@@ -3277,6 +3489,20 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             # Fast right after the write (the addon answers a synchronous verb within a
             # frame or two), the old cadence once the step has been pending a while.
             runtime.sleep(hlib.seam_poll_interval(now - step_start))
+
+        # Two-boot lanes: a met `relaunchAfter` step ends this boot.
+        if (hlib.step_relaunch_mode(step) is not None and verdict == record_step["expect"]
+                and result.stopped_at_step is None):
+            relaunched = _relaunch_between_boots(result, step, step_id, verb, proc,
+                                                 instance_dir, runtime, logger, run_start,
+                                                 run_budget, hold_plan is not None,
+                                                 relaunch_fn)
+            if relaunched is None:
+                return result
+            proc, boot_watch = relaunched
+            any_response_seen = False
+            boot_response_floor = len(response_tail.poll())
+            boot_first_index = i + 1
 
     # All steps got a terminal response; drain a final read and wait briefly for a
     # clean self-exit (the QUIT owner). A clean exit is the normal PASS path.
@@ -3800,7 +4026,7 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
     # KILLED short-circuits the SAVE-reading verifiers (design edge 5): a torn save
     # is never ground truth. Only killed-run log validation + batch lines apply.
     if killed:
-        prof = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording(spec), True)
+        prof = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording_in_last_boot(spec), True)
         no_rec = prof.suppress_recording_rules
         lv = runtime.run_log_validate(log_path, killed=True, no_recording=no_rec,
                                       timeout=LOGVALIDATE_TIMEOUT_SECONDS)
@@ -3944,7 +4170,7 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
     # the chain reaches row 4, so the verdict, the report rows, the subprocess-retry
     # record order and the log order are all exactly the sequential chain's. On a
     # short-circuit it is joined and discarded.
-    lv_profile = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording(spec), False,
+    lv_profile = hlib.select_logvalidate_profile(hlib.spec_expects_live_recording_in_last_boot(spec), False,
                                                  hlib.spec_recording_ends_in_background(spec))
     lv_background = None
     if driver_valid and hlib.verifiers_may_overlap(getattr(runtime, "tests_prebuilt", False)):
@@ -5374,11 +5600,34 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                        env.get(slotrun.DESKTOP_ID_ENV, "-"),
                        env.get(slotrun.RETURN_FOREGROUND_ENV, "-")))
 
+        # Two-boot lanes: a later boot of THIS attempt, launched exactly as the first
+        # (same env, args, launch spacing and window handling) with no staging.
+        def _relaunch():
+            new_proc = spaced_launch(umbrella_root, runtime, logger, _launch_now)
+            new_on_ready = None
+            if _CTX.window_mode != slotrun.WINDOW_NORMAL:
+                def new_on_ready(p=new_proc, path=ksp_log_path):
+                    apply_window_mode(p, path, runtime, logger)
+            # The previous boot's log was set aside, so the stale-log baseline is "none".
+            new_watch = BootWatch(ksp_log_path, _ksp_log_identity(ksp_log_path),
+                                  runtime.now(), boot_limits, on_ready=new_on_ready)
+            logger.info("Launch", "relaunch exe=%s pid=%s (same env and args, no staging)"
+                        % (exe, new_proc.pid))
+            return new_proc, new_watch
+
         # ---- DRIVE + BUDGET ----------------------------------------------
         drive = drive_seam(spec, instance_dir, run_save_name, proc, runtime, logger,
                            run_budget, mission_ctx=mission_ctx, run_id=run_id,
                            boot_watch=boot_watch,
-                           hold_plan=hold.plan if hold is not None else None)
+                           hold_plan=hold.plan if hold is not None else None,
+                           relaunch_fn=_relaunch)
+        if drive.proc is not None:
+            proc = drive.proc
+        # A multi-boot drive whose KSP is down: stitch the boots' logs into one now, so
+        # everything after this reads one KSP.log for the attempt (a hold stitches once
+        # the owner closed the game, _finish_hold).
+        if drive.boots > 1 and hold is None:
+            _stitch_after_drive(proc, instance_dir, drive.boots, runtime, logger)
 
         # ---- ATTENDED HOLD (run.py --hold) ---------------------------------
         # No verifier chain: hold the game open until the owner closes it, then
@@ -5501,6 +5750,16 @@ def _hold_until_closed(proc, runtime: Runtime, logger: HarnessLogger,
         runtime.sleep(POLL_INTERVAL_SECONDS)
 
 
+def _stitch_after_drive(proc, instance_dir: str, boots: int, runtime: Runtime,
+                        logger: HarnessLogger) -> None:
+    """Stitch a multi-boot attempt's logs once its last KSP is gone (a still-dying tree
+    would hold KSP.log open); a tree still alive after the bounded wait is stitched
+    anyway, and a failed stitch keeps the set-aside files (stitch_boot_logs warns)."""
+    if runtime.poll_exit(proc) is None:
+        _wait_for_killed_exit(proc, runtime, logger, "Relaunch")
+    stitch_boot_logs(instance_dir, boots, logger)
+
+
 def _finish_hold(spec: Dict, profile, started: str, start_wall: float,
                  runtime: Runtime, admission_rec: Dict, drive: "DriveResult", proc,
                  run_save_name: str, instance_dir: str, run_id: str,
@@ -5518,6 +5777,8 @@ def _finish_hold(spec: Dict, profile, started: str, start_wall: float,
     else:
         end_reason, held_seconds, code = _hold_until_closed(proc, runtime, logger, hold)
         drive.exit_code = code
+    if drive.boots > 1:
+        _stitch_after_drive(proc, instance_dir, drive.boots, runtime, logger)
     setup_complete = (drive.hold_reached and drive.hold_unmet_step is None
                       and end_reason not in (watchlane.END_CLOSED_DURING_SETUP,
                                              watchlane.END_BOOT_CRASH,
@@ -6755,6 +7016,11 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
         # attempt's result), then enriched and re-written below.
         "artifacts": dict(_EMPTY_ARTIFACTS),
     }
+    if drive is not None and getattr(drive, "relaunches", None):
+        # Additive (two-boot lanes): the boot count and one row per relaunch; absent on a
+        # one-boot run, so a normal record is byte-identical.
+        result["kspExit"]["boots"] = drive.boots
+        result["kspExit"]["relaunches"] = list(drive.relaunches)
     if result_extra:
         # Additive keys (the attended hold's ``mode`` / ``hold``); absent on every
         # other run, so a normal record is byte-identical.

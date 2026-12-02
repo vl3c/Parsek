@@ -9,7 +9,7 @@ id = "FAR-4-gilly-eva-switch-bg-member"
 # WHY. CI-1 proved the switch-segment consume on the bg-member-continuation route in LKO,
 # on a vessel no committed tree claims. Two things change at Gilly, and each picks a
 # different branch of the same decision:
-#   1. The switch target is the spawned leaf (fcb6f503) of a committed tree. The map
+#   1. The switch target is the spawned leaf (d10ac112) of a committed tree. The map
 #      Switch-To prefix asks `targetIsSeparateCommittedVessel` (Case C: commit or discard
 #      the live tree first, then restore the committed clone). Here the vessel is ALSO the
 #      live tree's background member (the EVA branch's bg child), so the right answer is
@@ -19,11 +19,11 @@ id = "FAR-4-gilly-eva-switch-bg-member"
 #      SMA), so the kerbal's push-off and the 10 s settle move the pair in a frame where a
 #      Kerbin-tuned distance or speed constant can misjudge "loaded" or "on surface".
 #
-# THE HOST. `eve-gilly-recorded` (SANDBOX, UT 15,879,279.58): the stock Kerbal X lander
-# ('#autoLOC_501232', pid 2708531065, guid 5493223fe49b42b181998849a9a2aefa) ORBITING
-# Gilly at SMA 40,106.8 m with Jebediah aboard; the spawned leaf fcb6f503 of committed
-# tree 16af6b5e546a4bef86fcd8cde1ddc924 (10 recordings), plus an isActive copy the boot
-# discards.
+# THE HOST. `eve-gilly-recorded` (SANDBOX, UT 15,879,280.14, re-harvested 2026-12-01):
+# the stock Kerbal X lander ('#autoLOC_501232', pid 2708531065, guid
+# 5493223fe49b42b181998849a9a2aefa) ORBITING Gilly at SMA 40,117.8 m with Jebediah aboard;
+# the spawned leaf d10ac112 of committed tree 16af6b5e546a4bef86fcd8cde1ddc924 (9
+# recordings), plus an isActive copy the boot discards.
 #
 # THE FLIGHT, CI-1's order after V32M's boot:
 #   boot   LoadGame (FLIGHT, the committed tip promoted), stop and discard that promotion,
@@ -44,7 +44,7 @@ id = "FAR-4-gilly-eva-switch-bg-member"
 #
 # FAST-LANE CHECKLIST: (1) reuse: CI-1's driver and V32M's boot, no new flight; (2) no
 # warp; (3)-(5) no dwell, burn or coast beyond the 10 s settle; (6) retry `once`;
-# (7) recordings 14 (the 10 committed plus the live tree's four, measured);
+# (7) recordings 13 (the 9 committed plus the live tree's four);
 # (8) operator, ~90 s expected; (9) flight_efficiency.py after the first green flight.
 tier = "operator"
 description = "Far-body vessel switch: in Gilly orbit on eve-gilly-recorded the committed Kerbal X lander is recorded, Jebediah goes EVA (release, 10 s settle) and the map Switch-To returns to the lander, which is both the live tree's background member and a committed tree's spawned leaf; the switch must take the bg-member-continuation route with no Case C dialog and no committed-clone restore."
@@ -84,9 +84,10 @@ D14 = ["gilly", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Measured on the second flight (2026-11-14_1638): 14, the host's 10 committed
-# recordings plus the live tree's four the quit's save writes.
-count = { min = 14, max = 14 }
+# Measured on the second flight (2026-11-14_1638): 14, the first harvest's 10 committed
+# recordings plus the live tree's four the quit's save writes; the 2026-12-01 re-harvest
+# ships 9, so 13.
+count = { min = 13, max = 13 }
 
 [expectations.logContracts]
 required = [

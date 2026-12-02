@@ -232,6 +232,17 @@ Not released yet.
 
 ### Added
 
+- **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
+  it from a pad countdown; at its end, or on [ or ], a 5 s countdown returns you to your save.
+- **A rewatch stays on its mission.** W and Watch reach only its vessels, the map stays with it,
+  nothing switches vessel, and Rewind, Warp to and spawn controls are greyed. (MISSION-REWATCH)
+- **A rewatch opens on stock's own pad view,** with no glimpse of the camera drone's orbit first.
+- **A rewatch shows what you watch:** the top box reads "Rewatching: mission, vessel, T+time".
+- **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
+  then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
+- **Starting a rewatch is faster and says so:** "Preparing the rewatch..." shows while your save
+  is copied, which no longer pauses the game to checksum every file.
+- **The watch camera's horizon turns ease over a second;** a ghost standing still faces north.
 - **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map too,
   while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)
 - **A far watch hands your ship back as you left it.** The camera returns to your own view, and

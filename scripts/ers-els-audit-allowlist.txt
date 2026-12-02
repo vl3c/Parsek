@@ -574,3 +574,9 @@ Source/Parsek/Controllers/FarWatchController.Warp.cs
 # FarWatchController.Gaps.cs: the mission copy after the hold reads the root by index in the raw
 # committed list, the index space WatchModeController keys on (as FarWatchController.cs).
 Source/Parsek/Controllers/FarWatchController.Gaps.cs
+# Mission Rewatch (design-mission-rewatch.md 5.4): the far watch adopts the rewatched root
+# by its committed-list index, the index space the playback engine and WatchModeController
+# key on (as FarWatchController.cs); RewatchSession resolves the root by recording id in the
+# same list (file-level [ERS-exempt] headers).
+Source/Parsek/Controllers/FarWatchController.Rewatch.cs
+Source/Parsek/Controllers/RewatchSession.cs

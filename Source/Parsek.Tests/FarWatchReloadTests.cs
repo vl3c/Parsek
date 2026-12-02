@@ -327,7 +327,9 @@ namespace Parsek.Tests
         public void FlightReady_RunsTheLoadedGameDroneCheck()
         {
             string body = MethodBody(Read("Source", "Parsek", "Controllers", "ParsekFlight.cs"), "void OnFlightReady()");
-            Assert.Contains("CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u)", body);
+            // The rewatch flight start's own drone is skipped (design-mission-rewatch.md 5.3).
+            Assert.Contains("CameraDrone.LogDronesLeft(FarWatchReturnChecks.DroneCheckLoadedGame, 0u,", body);
+            Assert.Contains("RewatchSession.State == RewatchState.Entering ? RewatchSession.DronePid : 0u)", body);
         }
 
         [Fact]

@@ -1031,6 +1031,17 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     through stock's own Rendezvous cheat (FlightGlobals.SetShipOrbitRendezvous). OK
     #     `pid= targetPid= target= distance= ut= settleUT=`; world-mutating.
     "PlaceBeside",
+    # ADDITIVE (70 -> 71 implemented, reserved unchanged at 4), Mission Rewatch step 1
+    # (docs/dev/design-mission-rewatch.md 8, lane MRW-1):
+    #   Rewatch op=start tree=<id|first|latest|name:x>, SPACECENTER, TWO-PHASE, 240 s (it
+    #     crosses the rewind's load and the flight start): OK `state=Watching mission=<treeId>
+    #     member=<recordingId> startUT=<root start UT>` once the far watch adopted the drone;
+    #     ERROR `entry-refused:<token>`, `rewatch-aborted`; REJECTED `rewatch-active`,
+    #     `rewatch-wrong-scene` and the tree-handle refusals. `op=stop` (the visit's flight,
+    #     TWO-PHASE) answers OK `state=Idle scene=SPACECENTER restored=<n> deleted=<m>
+    #     verified=<bool>` once the cold return's Space Center settled; `op=status` at once;
+    #     `op=abandon` (test-only) answers OK, then the game quits mid-rewatch.
+    "Rewatch",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1439,6 +1450,9 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.FarWatchSeconds: the drone build, the two hand-overs and the teardown's
     # terrain wait. Unmeasured (never flown).
     "FarWatch": 120.0,
+    # DeferralBudget.RewatchSeconds: the return point, the rewind's load and the flight start
+    # (op=start), or the restore and the cold return load (op=stop). Unmeasured (never flown).
+    "Rewatch": 240.0,
     # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
@@ -1728,6 +1742,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "EvaMove": TAIL_ROLE_WORLD_MUTATING,
     # FarWatch builds and removes the camera drone and switches the active vessel twice.
     "FarWatch": TAIL_ROLE_WORLD_MUTATING,
+    # Rewatch saves the game, copies the save folder aside, rewinds, starts a flight and puts
+    # the folder back on the way out (op=abandon also quits the game).
+    "Rewatch": TAIL_ROLE_WORLD_MUTATING,
     # The Tracking Station route writes persistent.sfs and changes scene: ExitToSpaceCenter's
     # role.
     "GoToTrackingStation": TAIL_ROLE_WORLD_MUTATING,
@@ -1987,6 +2004,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # FarWatch is `recording`: its OK is a statement about Parsek's watch state machine and
     # the drone it owns, never a kerbal's or the ship's in-world state.
     "FarWatch": POST_MISSION_ROLE_RECORDING,
+    # Rewatch is `recording` for FarWatch's reason: its OK is a statement about Parsek's
+    # rewatch state machine and the folder restore, never a kerbal's in-world state.
+    "Rewatch": POST_MISSION_ROLE_RECORDING,
     # The Tracking Station route is `recording` for ExitToSpaceCenter's reason: its OK is a
     # statement about the scene change, never a kerbal's in-world state.
     "GoToTrackingStation": POST_MISSION_ROLE_RECORDING,
@@ -5038,8 +5058,11 @@ def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args: %s takes only one of %s / %s; the seam answers "
                       "REJECTED alarmjump-target-arg-conflict"
                       % (index, ALARMJUMP_VERB, ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY))
-    elif has_pid and (isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
-                      or int(str(pid)) > 0xFFFFFFFF):
+    elif has_pid and not (isinstance(pid, str) and HANDLE_REF_RE.fullmatch(pid)) and (
+            isinstance(pid, bool) or not str(pid).isdigit() or int(str(pid)) <= 0
+            or int(str(pid)) > 0xFFFFFFFF):
+        # A ${label.key} reference (a pid an earlier step answered, MRW-3's
+        # `Rewatch op=status otherVesselPid`) is checked when it resolves.
         errors.append("driver.steps[%d].args.%s: %r is not a positive uint; the seam answers "
                       "REJECTED alarmjump-pid-arg-invalid" % (index, ALARMJUMP_PID_KEY, pid))
     if ALARMJUMP_JUMP_KEY in step_args and str(step_args.get(ALARMJUMP_JUMP_KEY)) \
@@ -5231,6 +5254,283 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
                       % (where, FARWATCH_VERB, ", ".join(FARWATCH_ARG_KEYS), ", ".join(extra)))
     return errors
+
+
+# Rewatch (docs/dev/design-mission-rewatch.md 8 step 1): mirrored from
+# TestCommands/TestCommandRewatch.cs (RewatchSourceSyncTests).
+REWATCH_VERB = "Rewatch"
+REWATCH_OP_KEY = "op"
+REWATCH_TREE_KEY = "tree"
+REWATCH_CHECK_KEY = "check"
+REWATCH_TARGET_KEY = "target"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target")
+REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe")
+# op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
+# its real code in the visit's flight: check=<one of these>, a target exactly for the three
+# that name one (a body name or a vessel's persistent id).
+REWATCH_PROBE_OP = "probe"
+REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates")
+REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
+# op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
+REWATCH_ABANDON_OP = "abandon"
+# tree=<id> | first | latest | name:<x>.
+REWATCH_TREE_NAME_PREFIX = "name:"
+# The seam's parse refusals (REJECTED msg=<reason>), byte-equal to the C# constants.
+REWATCH_OP_MISSING_REASON = "op-missing"
+REWATCH_OP_INVALID_REASON = "op-invalid"
+REWATCH_TREE_MISSING_REASON = "tree-missing"
+REWATCH_ARG_UNREAD_REASON = "arg-unread"
+REWATCH_CHECK_MISSING_REASON = "check-missing"
+REWATCH_CHECK_INVALID_REASON = "check-invalid"
+REWATCH_TARGET_MISSING_REASON = "target-missing"
+REWATCH_PARSE_REASONS: Tuple[str, ...] = (
+    REWATCH_OP_MISSING_REASON, REWATCH_OP_INVALID_REASON, REWATCH_TREE_MISSING_REASON,
+    REWATCH_ARG_UNREAD_REASON, REWATCH_CHECK_MISSING_REASON, REWATCH_CHECK_INVALID_REASON,
+    REWATCH_TARGET_MISSING_REASON,
+)
+# The run-time refusals a spec may pin.
+REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
+REWATCH_ABORTED_ERROR = "rewatch-aborted"
+REWATCH_TIMEOUT_ERROR = "rewatch-timeout"
+REWATCH_NOT_WATCHING_REASON = "rewatch-not-watching"
+REWATCH_WRONG_SCENE_REASON = "rewatch-wrong-scene"
+# The rewatch return points live in the instance's GameData (design 5.2).
+REWATCH_RETURN_POINT_SEGMENTS: Tuple[str, ...] = ("GameData", "Parsek", "PluginData", "Rewatch")
+
+
+def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``Rewatch`` step, the C# TryParseArgs rules: op from
+    its closed set (required); op=start needs a non-empty tree (an id, first, latest,
+    name:<x> or a ${ref}); every other op reads no tree; op=probe needs a check from its
+    closed set and a target exactly when the check names one; no other op reads check or
+    target; no key outside the verb's set."""
+    errors: List[str] = []
+    where = "driver.steps[%d].args" % index
+    op = step_args.get(REWATCH_OP_KEY)
+    check = step_args.get(REWATCH_CHECK_KEY)
+    target = step_args.get(REWATCH_TARGET_KEY)
+    if str(op) == REWATCH_PROBE_OP:
+        if check is None:
+            errors.append("%s.%s: op=probe names the check (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, REWATCH_CHECK_MISSING_REASON))
+        elif str(check) not in REWATCH_PROBE_CHECKS:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_CHECK_KEY, check, ", ".join(REWATCH_PROBE_CHECKS),
+                             REWATCH_CHECK_INVALID_REASON))
+        elif str(check) in REWATCH_PROBE_TARGET_CHECKS:
+            if target is None or isinstance(target, bool) or not str(target).strip():
+                errors.append("%s.%s: check=%s names its target (the seam would refuse %s)"
+                              % (where, REWATCH_TARGET_KEY, check, REWATCH_TARGET_MISSING_REASON))
+        elif target is not None:
+            errors.append("%s: check=%s does not read %s (the seam would refuse %s)"
+                          % (where, check, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
+    elif check is not None or target is not None:
+        errors.append("%s: op=%s does not read %s or %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_CHECK_KEY, REWATCH_TARGET_KEY, REWATCH_ARG_UNREAD_REASON))
+    if op is None:
+        errors.append("%s.%s: required (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, REWATCH_OP_MISSING_REASON))
+    elif str(op) not in REWATCH_OPS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                      % (where, REWATCH_OP_KEY, op, ", ".join(REWATCH_OPS), REWATCH_OP_INVALID_REASON))
+    if str(op) == "start":
+        tree = step_args.get(REWATCH_TREE_KEY)
+        if tree is None or isinstance(tree, bool) or not str(tree).strip() \
+                or str(tree) == REWATCH_TREE_NAME_PREFIX:
+            errors.append("%s.%s: op=start names the mission (an id, first, latest or name:<x>; "
+                          "the seam would refuse %s)" % (where, REWATCH_TREE_KEY, REWATCH_TREE_MISSING_REASON))
+    elif op is not None and str(op) in REWATCH_OPS and REWATCH_TREE_KEY in step_args:
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_TREE_KEY, REWATCH_ARG_UNREAD_REASON))
+    extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+    if extra:
+        errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                      % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# Two-boot lanes (the relaunch, design-autotest-harness-core.md "Two-boot lanes"; first
+# user: lane MRW-4, design-mission-rewatch.md 6.4). A seam step may carry the step-level
+# key `relaunchAfter`, which ends the current KSP boot once the step answered its expect:
+#   "exit" - the step itself makes the game quit (FlushAndQuit, Rewatch op=abandon); run.py
+#            waits for the process to exit (bounded, RELAUNCH_EXIT_WAIT_SECONDS, then KILLED
+#            scope relaunch-exit: a quit that never came).
+#   "kill" - any other seam step; run.py kills the process tree once it answered (a crash,
+#            nothing in the game runs after the answer).
+# Then run.py moves the boot's KSP.log / Player.log aside, launches KSP again on the SAME
+# install with NO re-staging (the save, the channel files and GameData/Parsek/PluginData/
+# stay as the boot left them) and drives the next step, which must be the next boot's
+# LoadGame of the staged save. Once KSP is down for good the set-aside logs are stitched
+# back in front of the last boot's (one marker line per later boot), so every reader after
+# the drive reads one KSP.log covering every boot of the attempt.
+# ---------------------------------------------------------------------------
+
+RELAUNCH_AFTER_KEY = "relaunchAfter"
+RELAUNCH_EXIT = "exit"
+RELAUNCH_KILL = "kill"
+RELAUNCH_VALUES: Tuple[str, ...] = (RELAUNCH_EXIT, RELAUNCH_KILL)
+# How long a boot may take to exit after its quitting step answered. KSP's own
+# Application.Quit teardown is seconds; past this the attempt is KILLED (scope
+# relaunch-exit): the seam answered OK for a quit that never came.
+RELAUNCH_EXIT_WAIT_SECONDS = 120.0
+RELAUNCH_KILL_SCOPE = "relaunch-exit"
+# The two per-boot logs KSP / Unity rewrite at every boot (Player.log is the instance's
+# own, slotrun.ksp_launch_args' -logFile).
+RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
+# One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
+# so the C# log validator never parses it as a Parsek line; a logContract may pin it to
+# order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
+RELAUNCH_STITCH_PREFIX = "[harness] ---- relaunch: boot "
+RELAUNCH_STITCH_MARKER = RELAUNCH_STITCH_PREFIX + "%d of this attempt starts here ----"
+
+
+def step_quits_the_game(step: Dict) -> bool:
+    """True when a seam step's OK means the game then quits on its own: FlushAndQuit, and
+    Rewatch op=abandon (test-only: OK, then Application.Quit without leaving the rewatch)."""
+    if not isinstance(step, dict):
+        return False
+    cmd = step.get("cmd")
+    if cmd == "FlushAndQuit":
+        return True
+    if cmd == REWATCH_VERB:
+        return str((step.get("args", {}) or {}).get(REWATCH_OP_KEY)) == REWATCH_ABANDON_OP
+    return False
+
+
+def step_relaunch_mode(step: Dict) -> Optional[str]:
+    """The step's relaunch mode ("exit" / "kill"), or None for a step that ends no boot.
+    Read only after validate_relaunch_steps accepted the spec."""
+    if not isinstance(step, dict):
+        return None
+    value = step.get(RELAUNCH_AFTER_KEY)
+    return value if value in RELAUNCH_VALUES else None
+
+
+def spec_boot_count(spec: Dict) -> int:
+    """How many KSP boots the spec's drive runs: one plus one per relaunch step."""
+    steps = ((spec or {}).get("driver", {}) or {}).get("steps", []) or []
+    return 1 + sum(1 for s in steps if step_relaunch_mode(s) is not None)
+
+
+def split_steps_into_boots(steps: Sequence[Dict]) -> List[List[int]]:
+    """The step indices of each boot, in boot order: a relaunch step is the LAST step of
+    its boot. A spec with no relaunch is one boot holding every index."""
+    boots: List[List[int]] = [[]]
+    for i, step in enumerate(steps or []):
+        boots[-1].append(i)
+        if step_relaunch_mode(step) is not None and i + 1 < len(steps):
+            boots.append([])
+    return boots
+
+
+def spec_expects_live_recording_in_last_boot(spec: Dict) -> bool:
+    """``spec_expects_live_recording`` over the LAST boot's steps only, the session the C#
+    log validator reads (ParsekKspLogParser.SelectLatestSession picks the last
+    `SessionStart`, and every boot prints one). Identical to ``spec_expects_live_recording``
+    for a one-boot spec. A two-boot lane whose recording happens in boot 1 (MRW-4) has
+    nothing to record in boot 2, so REC-001 / REC-003 are suppressed there; boot 1's lines
+    are read by the logContract (required / forbidden run over the stitched log)."""
+    driver = (spec or {}).get("driver", {}) or {}
+    steps = driver.get("steps", []) or []
+    boots = split_steps_into_boots(steps)
+    if len(boots) <= 1:
+        return spec_expects_live_recording(spec)
+    last = [steps[i] for i in boots[-1]]
+    sub = dict(spec)
+    sub["driver"] = dict(driver)
+    sub["driver"]["steps"] = last
+    return spec_expects_live_recording(sub)
+
+
+def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
+                            run_save_name: Optional[str] = None) -> List[str]:
+    """The `relaunchAfter` rules: one of "exit" / "kill"; never on a mission-phase step;
+    expect OK (a refused step ends no boot); "exit" only on a step that quits the game
+    (FlushAndQuit, Rewatch op=abandon), "kill" never on one (the game is already going);
+    never the last step; the next step is the next boot's LoadGame of the staged save (KSP
+    boots to the main menu, where LoadGame is the boot handshake); and no autorun driver
+    (its env hook would fire a batch at every boot)."""
+    errors: List[str] = []
+    steps = [s for s in (steps or []) if isinstance(s, dict)]
+    any_relaunch = False
+    for i, step in enumerate(steps):
+        if RELAUNCH_AFTER_KEY not in step:
+            continue
+        where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
+        value = step.get(RELAUNCH_AFTER_KEY)
+        if isinstance(value, bool) or value not in RELAUNCH_VALUES:
+            errors.append("%s: %r must be one of %s (or absent)"
+                          % (where, value, ", ".join('"%s"' % v for v in RELAUNCH_VALUES)))
+            continue
+        any_relaunch = True
+        if step.get("phase") == "mission":
+            errors.append("%s: a mission-phase step writes nothing to the seam and cannot "
+                          "end a boot" % where)
+            continue
+        quits = step_quits_the_game(step)
+        if value == RELAUNCH_EXIT and not quits:
+            errors.append("%s: \"exit\" only follows a step that quits the game (FlushAndQuit, "
+                          "Rewatch op=%s); %r would leave KSP running and the relaunch would "
+                          "wait out its exit window (use \"kill\" for a crash)"
+                          % (where, REWATCH_ABANDON_OP, step.get("cmd")))
+        if value == RELAUNCH_KILL and quits:
+            errors.append("%s: \"kill\" on a step that quits the game races the game's own "
+                          "exit; use \"exit\"" % where)
+        if step.get("expect", "OK") != "OK":
+            errors.append("%s: the step must expect OK (a refused step ends no boot, so there "
+                          "is nothing to relaunch after)" % where)
+        if i + 1 >= len(steps):
+            errors.append("%s: the last step cannot relaunch (no step drives the next boot)"
+                          % where)
+            continue
+        nxt = steps[i + 1]
+        if nxt.get("cmd") != "LoadGame":
+            errors.append("driver.steps[%d]: the step after a relaunch must be the next "
+                          "boot's LoadGame, got %r" % (i + 1, nxt.get("cmd") or nxt.get("phase")))
+        else:
+            save_arg = (nxt.get("args", {}) or {}).get("save")
+            if save_arg not in (RUN_SAVE_TOKEN, run_save_name):
+                errors.append("driver.steps[%d] LoadGame save=%r: the next boot loads the "
+                              "staged save ('%s'; nothing is re-staged between boots)"
+                              % (i + 1, save_arg, RUN_SAVE_TOKEN))
+    if any_relaunch and (driver or {}).get("autorun"):
+        errors.append("driver.autorun: a two-boot lane (%s) cannot use autorun: its env hook "
+                      "would fire the batch again at every boot" % RELAUNCH_AFTER_KEY)
+    return errors
+
+
+def relaunch_set_aside_name(log_name: str, boot_number: int) -> str:
+    """The instance-root file a finished boot's log is moved to before the next launch:
+    ``KSP.log`` of boot 1 -> ``KSP.boot1.log``."""
+    stem, dot, ext = log_name.rpartition(".")
+    if not dot:
+        return "%s.boot%d" % (log_name, boot_number)
+    return "%s.boot%d.%s" % (stem, boot_number, ext)
+
+
+def is_relaunch_set_aside_name(name: str) -> bool:
+    """True for a set-aside boot log (``KSP.boot<N>.log`` / ``Player.boot<N>.log``), which
+    staging removes so a lane killed between its boots leaves nothing for the next lane."""
+    for log_name in RELAUNCH_BOOT_LOGS:
+        stem, _, ext = log_name.rpartition(".")
+        if re.match(r"^%s\.boot[0-9]+\.%s$" % (re.escape(stem), re.escape(ext)), name or ""):
+            return True
+    return False
+
+
+def stitch_boot_logs(boot_texts: Sequence[str]) -> str:
+    """One log text from the boots' texts in boot order, a marker line in front of every
+    boot after the first. A boot text that does not end in a newline gets one."""
+    out: List[str] = []
+    for n, text in enumerate(boot_texts, start=1):
+        if n > 1:
+            out.append(RELAUNCH_STITCH_MARKER % n + "\n")
+        out.append(text)
+        if text and not text.endswith("\n"):
+            out.append("\n")
+    return "".join(out)
+
 
 def validate_eva_seat_step(index: int, cmd: str, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``EvaSeatBoard`` / ``EvaSeatLeave`` step: neither verb
@@ -9220,6 +9520,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # UiAction owns both table rows); validate_far_watch_step checks them.
             if cmd == FARWATCH_VERB and arg_key in FARWATCH_ARG_KEYS:
                 continue
+            # Rewatch reads its own `op=` / `tree=`; validate_rewatch_step checks them.
+            if cmd == REWATCH_VERB and arg_key in REWATCH_ARG_KEYS:
+                continue
             if cmd != owner_verb:
                 errors.append(
                     "driver.steps[%d].args.%s: only the %s verb reads it, but this "
@@ -9299,6 +9602,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_eva_move_step(i, step_args))
         elif cmd == FARWATCH_VERB:
             errors.extend(validate_far_watch_step(i, step_args))
+        elif cmd == REWATCH_VERB:
+            errors.extend(validate_rewatch_step(i, step_args))
         elif cmd == NEWGAME_VERB:
             errors.extend(validate_new_game_step(i, step_args, run_save_name))
         elif cmd == ALARMJUMP_VERB:
@@ -9641,6 +9946,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # rejection, never an item that evaluates as a silent no-op after the flight.
     if FORWARDED_SEEDS_KEY in log_contracts:
         errors.extend(validate_forwarded_seeds_spec(log_contracts.get(FORWARDED_SEEDS_KEY)))
+
+    # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
+    errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
 
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)
