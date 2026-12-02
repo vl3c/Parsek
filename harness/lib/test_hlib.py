@@ -11379,6 +11379,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "MRW-5-rewatch-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-02 on branch rewatch-jump, tag flown), NOT debt; design-mission-rewatch.md 13, the jump to a mission moment on B4's host b2-lko-craft: B4's flight, a Mission Rewatch, Rewatch op=jump to=next and to=last across the chain seams, op=stop; owed: the ordinary promotion call after its first flights",
+        "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
@@ -15024,6 +15025,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-4-rewatch-crash-recovery",
         # Mission Rewatch jump: warping to a mission moment leaves the save as it was.
         "MRW-5-rewatch-jump",
+        # The same on V's Minmus III lander: non-consecutive jumps, a stop, a refusal.
+        "MRW-6-rewatch-jump-minmus",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -24183,6 +24186,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         "RFF-6-c1-stock-warp-forward.toml",
         "RFF-7-c1-save-load-mid-forward.toml",
         "RFF-8-c1-soak-ten-cycles.toml",
+        # MRW-6, 2026-12-02. The same kind of host: V's Minmus III lander, staged from his
+        # career (`minmus3-c1`); its subject is the rewatch jumps and careerCompare.
+        "MRW-6-rewatch-jump-minmus.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):

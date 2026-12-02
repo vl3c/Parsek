@@ -1015,6 +1015,19 @@ namespace Parsek.Tests
             Assert.False(RewatchSession.IsJumpCancelPending);
         }
 
+        // catches: the seam's stop pressing where the window draws no `x` (a jump with no row).
+        [Fact]
+        public void Session_SeamJumpStop_AJumpWithNoRow_IsRefusedLikeTheWindow()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = null, TargetUT = 1e6, RowUT = 1e6 }));
+            RewatchJumpFacts facts = RewatchSession.ReadJumpFacts("tree-1");
+            Assert.True(facts.Running);
+            Assert.Equal(TestCommandRewatch.NoRunningJumpReason, TestCommandRewatch.TryPressJumpStop(facts));
+            Assert.False(RewatchSession.IsJumpCancelPending);
+        }
+
         // catches: a stop of a press still queued reading as a failure (the `x` shows on it too).
         [Fact]
         public void Session_SeamJumpStop_OnAQueuedPress_DropsItBeforeItStarts()

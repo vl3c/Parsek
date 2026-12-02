@@ -360,12 +360,14 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// op=jumpstop's press: the running row's `x` (<see cref="RewatchJumpRows.PressStop"/>)
-        /// when the Profile window's facts show a jump running or queued, the same facts that
-        /// draw the `x`. Null when pressed, else <see cref="NoRunningJumpReason"/>.
+        /// only when the Profile window would draw that `x`: Watching, a jump running or queued,
+        /// and the jump names a row (<see cref="RewatchJumpRows.DecideRowState"/>'s Target case;
+        /// a seam-only <c>ut=</c> jump has no row, so no `x`). Null when pressed, else
+        /// <see cref="NoRunningJumpReason"/>.
         /// </summary>
         internal static string TryPressJumpStop(RewatchJumpFacts facts)
         {
-            if (!facts.InVisit || !facts.Running)
+            if (!facts.InVisit || !facts.Watching || !facts.Running || string.IsNullOrEmpty(facts.TargetRowKey))
                 return NoRunningJumpReason;
             RewatchJumpRows.PressStop();
             return null;
