@@ -92,8 +92,8 @@ namespace Parsek
         private GUIStyle strongCellLabel;
         private GUIStyle spentCellLabel;
         private GUIStyle caretStyle;
-        // The jump cell's real button, sized to the body cell's line box so a row with a button is
-        // as tall as a row without one.
+        // The jump cell's button: the skin button at its default height (rows with a button are
+        // as tall as a default button), horizontal margin zeroed.
         private GUIStyle jumpButtonStyle;
         private float jumpColumnWidth = ColW_JumpMin;
 
@@ -501,18 +501,13 @@ namespace Parsek
                 margin = new RectOffset(0, 0, bodyCellLabel.margin.top, bodyCellLabel.margin.bottom),
                 clipping = TextClipping.Overflow,
             };
+            // The skin's own button at its default height (owner 2026-12-02: "use the default
+            // button height for >>> for consistency"), like the Missions window's row buttons
+            // (interactButtonStyle): only the horizontal margin is zeroed so the cell fills its column.
             GUIStyle skinButton = GUI.skin.button;
             jumpButtonStyle = new GUIStyle(skinButton)
             {
-                font = bodyCellLabel.font,
-                fontSize = bodyCellLabel.fontSize,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = false,
-                clipping = TextClipping.Clip,
-                fixedHeight = 0f,
-                padding = new RectOffset(skinButton.padding.left, skinButton.padding.right,
-                    bodyCellLabel.padding.top, bodyCellLabel.padding.bottom),
-                margin = new RectOffset(0, 0, bodyCellLabel.margin.top, bodyCellLabel.margin.bottom),
+                margin = new RectOffset(0, 0, skinButton.margin.top, skinButton.margin.bottom),
             };
             jumpColumnWidth = MeasureJumpColumnWidth(parentUI.GetColumnHeaderStyle(), jumpButtonStyle);
         }
