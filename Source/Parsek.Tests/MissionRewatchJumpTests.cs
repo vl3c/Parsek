@@ -338,6 +338,37 @@ namespace Parsek.Tests
             Assert.Equal(RewatchJumpStep.Arrived, RewatchJumpDrive.DecideTick(Inputs(1e6 - 0.1, 1e6, 0, 0, 0)).Step);
         }
 
+        // catches: a stop Parsek owns leaving the clock at the rate the jump set (up to 100000x).
+        [Fact]
+        public void CancelKeepsRate_OnlyForThePlayersOwnRate()
+        {
+            Assert.True(RewatchJumpDrive.CancelKeepsRate("warp-key"));
+            Assert.True(RewatchJumpDrive.CancelKeepsRate("rate-changed"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("profile-stop"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("player"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("retarget-jump-target-passed"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate("state-Ending"));
+            Assert.False(RewatchJumpDrive.CancelKeepsRate(null));
+        }
+
+        // catches: rails ladder indices sent to stock's physics (LOW) mode, which clamps them to 4x.
+        [Fact]
+        public void Tick_PhysicsWarp_DropsTo1xThenAsksForRails()
+        {
+            RewatchJumpTickInputs i = Inputs(0, 1e6, 2);
+            i.LowMode = true;
+            RewatchJumpTickResult drop = RewatchJumpDrive.DecideTick(i);
+            Assert.Equal(RewatchJumpStep.SetRate, drop.Step);
+            Assert.Equal(0, drop.RateIndex);
+            Assert.True(drop.Instant);
+            i = Inputs(0, 1e6, 0, 0, 0);
+            i.LowMode = true;
+            Assert.Equal(RewatchJumpStep.RailsMode, RewatchJumpDrive.DecideTick(i).Step);
+            // A warp key still cancels first.
+            i.WarpKeyPressed = true;
+            Assert.Equal("warp-key", RewatchJumpDrive.DecideTick(i).Reason);
+        }
+
         // catches: a rung stock clamped asked again every frame, and an eased downshift.
         [Fact]
         public void Tick_DoesNotReaskAClampedRung_AndDownshiftsInstantly()
@@ -520,10 +551,56 @@ namespace Parsek.Tests
             Frame();
             Assert.Equal("b", RewatchSession.RunningJump.RowKey);
             Assert.Contains(logLines, l => l.Contains("Jump retarget row=b"));
+            for (int f = 0; f < 200; f++)
+                Frame();
+            Assert.True(warpIndex > 0);
             RewatchSession.RequestCancelJump("profile-stop");
             Frame();
             Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
             Assert.Equal("profile-stop", RewatchSession.LastJumpCancelReason);
+            // The `x` stops the warp: back to 1x, not left at the rate the jump set.
+            Assert.Equal(0, warpIndex);
+            Assert.Contains(logLines, l => l.Contains("Jump cancelled reason=profile-stop") && l.Contains("time warp back to 1x"));
+        }
+
+        // catches: a retarget that cannot start leaving the running jump's top rate on.
+        [Fact]
+        public void Session_ARetargetThatCannotStart_DropsTo1x()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e7, RowUT = 1e7 }));
+            for (int f = 0; f < 200; f++)
+                Frame();
+            Assert.True(warpIndex > 0);
+            // Ahead of the clock when pressed, behind it by the next Update at this rate.
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "b", TargetUT = ut + 3, RowUT = ut + 3 }));
+            ut += 10;
+            Frame();
+            Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
+            Assert.StartsWith("retarget-", RewatchSession.LastJumpCancelReason);
+            Assert.Equal(0, warpIndex);
+        }
+
+        // catches: the ladder driving stock's physics warp (clamped at 4x, never arriving).
+        [Fact]
+        public void Session_PhysicsWarpAtThePress_GoesTo1xAndWaitsForRails()
+        {
+            bool low = true;
+            RewatchSession.LowWarpModeForTesting = () => low;
+            Watching();
+            ut = 1000.0;
+            warpIndex = 2;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Frame();
+            Assert.Equal(0, warpIndex);
+            Frame();
+            Assert.Equal(0, warpIndex);
+            Assert.Equal(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+            low = false;
+            for (int f = 0; f < 50; f++)
+                Frame();
+            Assert.True(warpIndex > 2);
         }
 
         [Fact]

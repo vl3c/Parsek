@@ -15,8 +15,10 @@ namespace Parsek
         SetRate,
         /// <summary>The clock reached the target at 1x.</summary>
         Arrived,
-        /// <summary>The jump stops here; <c>Reason</c> says why. The rate is left where it is.</summary>
+        /// <summary>The jump stops here; <c>Reason</c> says why. <see cref="RewatchJumpDrive.CancelKeepsRate"/> says whether the rate stays.</summary>
         Cancel,
+        /// <summary>Stock is in physics (LOW) warp at 1x: switch it to rails before the ladder runs (the ladder's rungs are rails rates).</summary>
+        RailsMode,
     }
 
     /// <summary>The inputs of one jump tick: plain values, so the decision is pure.</summary>
@@ -38,6 +40,8 @@ namespace Parsek
         internal double SeamUT;
         internal IList<float> Rates;
         internal int CeilingIndex;
+        /// <summary>Stock's warp mode is physics (LOW): its rate indices are not the rails rates the ladder reads.</summary>
+        internal bool LowMode;
     }
 
     /// <summary>The decision of one jump tick.</summary>
@@ -144,6 +148,20 @@ namespace Parsek
                 r.Step = RewatchJumpStep.Paused;
                 return r;
             }
+            if (i.LowMode)
+            {
+                // A physics warp the player had on when pressing `>`: drop it to 1x, then the
+                // far watch's rails-mode step switches stock to rails (it only switches at 1x).
+                if (i.CurrentRateIndex > 0)
+                {
+                    r.Step = RewatchJumpStep.SetRate;
+                    r.RateIndex = 0;
+                    r.Instant = true;
+                    return r;
+                }
+                r.Step = RewatchJumpStep.RailsMode;
+                return r;
+            }
             if (WarpLadder.HasReached(i.NowUT, i.TargetUT, ArrivalToleranceSeconds))
             {
                 if (i.CurrentRateIndex > 0)
@@ -165,6 +183,18 @@ namespace Parsek
             r.RateIndex = desired;
             r.Instant = WarpLadder.ShouldSetRateInstantly(desired, i.CurrentRateIndex);
             return r;
+        }
+
+        /// <summary>
+        /// Whether a cancel leaves the warp rate where it is. Only when the player or stock moved
+        /// the rate (a warp key, a rate the jump did not set): that rate is the player's. Every
+        /// other stop (the row's `x`, a retarget that cannot start, the visit leaving Watching)
+        /// drops the rate the jump set back to 1x, so the clock never keeps running at a rate
+        /// nobody chose.
+        /// </summary>
+        internal static bool CancelKeepsRate(string reason)
+        {
+            return reason == "warp-key" || reason == "rate-changed";
         }
 
         private static RewatchJumpTickResult Cancel(string reason)

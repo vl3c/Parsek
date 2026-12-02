@@ -232,6 +232,7 @@ namespace Parsek
                 TargetUT = jumpRequest.TargetUT,
                 SeamUT = seam,
                 Rates = ReadWarpRates(),
+                LowMode = ReadLowWarpMode(),
             };
             inputs.CeilingIndex = inputs.Rates != null ? inputs.Rates.Count - 1 : 0;
             RewatchJumpTickResult result = RewatchJumpDrive.DecideTick(inputs);
@@ -245,6 +246,11 @@ namespace Parsek
                     return;
                 case RewatchJumpStep.Arrived:
                     EndJumpArrived(now);
+                    return;
+                case RewatchJumpStep.RailsMode:
+                    ParsekLog.VerboseRateLimited(Tag, "jump-rails-mode",
+                        "Jump: stock is in physics warp at 1x; switching to rails before the ladder", 2.0);
+                    ApplyRailsModeForJump();
                     return;
                 case RewatchJumpStep.SetRate:
                 {
@@ -292,10 +298,14 @@ namespace Parsek
             int rateIndex;
             float rate;
             ReadWarp(out rateIndex, out rate);
+            bool keep = RewatchJumpDrive.CancelKeepsRate(reason);
+            if (!keep && rateIndex > 0)
+                SetWarpRate(0, true);
             ParsekLog.Info(Tag, string.Format(ic,
-                "Jump cancelled reason={0} row={1} ut={2} targetUT={3} rateIndex={4}: the rate stays where it is",
+                "Jump cancelled reason={0} row={1} ut={2} targetUT={3} rateIndex={4}: {5}",
                 reason ?? "(none)", jumpRequest.RowKey ?? "(ut)", RewatchJumpDrive.FormatUT(NowUT()),
-                RewatchJumpDrive.FormatUT(jumpRequest.TargetUT), rateIndex));
+                RewatchJumpDrive.FormatUT(jumpRequest.TargetUT), rateIndex,
+                keep ? "the rate stays where it is (the player's)" : rateIndex > 0 ? "time warp back to 1x" : "already at 1x"));
         }
 
         /// <summary>The jump state leaves with the visit.</summary>
@@ -325,6 +335,7 @@ namespace Parsek
             WarpKeyPressedForTesting = null;
             WarpRatesForTesting = null;
             SetWarpRateForTesting = null;
+            LowWarpModeForTesting = null;
             JumpMessageForTesting = null;
             JumpSeamsForTesting = null;
             WatchedRecordingIdForTesting = null;
@@ -380,6 +391,27 @@ namespace Parsek
             {
                 return GameSettings.TIME_WARP_INCREASE.GetKeyDown(true) || GameSettings.TIME_WARP_DECREASE.GetKeyDown(true)
                     || GameSettings.TIME_WARP_STOP.GetKeyDown(true);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        internal static Func<bool> LowWarpModeForTesting;
+
+        private static bool ReadLowWarpMode()
+        {
+            return LowWarpModeForTesting != null ? LowWarpModeForTesting() : ReadLowWarpModeCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadLowWarpModeCore()
+        {
+            try
+            {
+                TimeWarp tw = TimeWarp.fetch;
+                return tw != null && tw.Mode == TimeWarp.Modes.LOW;
             }
             catch (Exception)
             {
