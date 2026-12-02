@@ -981,6 +981,35 @@ namespace Parsek
             missionProfileUI.OpenForMission(treeId, missionId, title);
         }
 
+        /// <summary>
+        /// The rewatch's F key (design-mission-rewatch.md 13, owner 2026-12-01: "maybe F should
+        /// open the profile window so the player can choose what to fast forward to"): opens the
+        /// rewatched mission's Profile, or closes it when it already shows that mission. Returns
+        /// whether it is open now.
+        /// </summary>
+        internal bool ToggleProfileWindowForRewatch(string treeId, string missionId, string title)
+        {
+            if (missionProfileUI.IsOpenOnTree(treeId))
+            {
+                missionProfileUI.CloseFromKey("rewatch-F");
+                return false;
+            }
+            missionProfileUI.OpenForMission(treeId, missionId, title);
+            return true;
+        }
+
+        /// <summary>The Profile window is open on this tree (the seam's op=profile open / close variants).</summary>
+        internal bool IsProfileWindowOpenForRewatch(string treeId)
+        {
+            return missionProfileUI.IsOpenOnTree(treeId);
+        }
+
+        /// <summary>The Profile window alone: in a rewatch it draws while the main window is closed (F opens it).</summary>
+        public void DrawMissionProfileWindowIfOpen(Rect mainWindowRect)
+        {
+            missionProfileUI.DrawIfOpen(mainWindowRect);
+        }
+
         // ════════════════════════════════════════════════════════════════
         //  Recordings table (RecordingsTableUI)
         // ════════════════════════════════════════════════════════════════

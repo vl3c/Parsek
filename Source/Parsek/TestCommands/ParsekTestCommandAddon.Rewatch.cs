@@ -16,6 +16,9 @@ namespace Parsek.TestCommands
         private string rewatchPendingTree;
         private int rewatchReturnFrames;
         private int rewatchStartAttemptsBefore;
+        private int rewatchJumpCountBefore;
+        private bool rewatchJumpStopWasRunning;
+        private bool rewatchJumpAwaitStart;
 
         private void RewatchImpl(ParsedCommand cmd)
         {
@@ -25,12 +28,20 @@ namespace Parsek.TestCommands
             string treeArg = ArgOrNull(cmd, TestCommandRewatch.TreeKey);
             string checkArg = ArgOrNull(cmd, TestCommandRewatch.CheckKey);
             string targetArg = ArgOrNull(cmd, TestCommandRewatch.TargetKey);
+            string toArg = ArgOrNull(cmd, TestCommandRewatch.ToKey);
+            string rowArg = ArgOrNull(cmd, TestCommandRewatch.RowKey);
+            string utArg = ArgOrNull(cmd, TestCommandRewatch.UtKey);
+            string showArg = ArgOrNull(cmd, TestCommandRewatch.ShowKey);
+            string awaitArg = ArgOrNull(cmd, TestCommandRewatch.AwaitKey);
             string argReason = TestCommandRewatch.TryParseArgs(opArg, treeArg, checkArg, targetArg,
-                out TestCommandRewatch.Args args);
+                toArg, rowArg, utArg, showArg, awaitArg, out TestCommandRewatch.Args args);
             if (argReason != null)
             {
                 RejectRewatch(argReason, "op=" + (opArg ?? string.Empty) + " tree=" + (treeArg ?? string.Empty)
-                    + " check=" + (checkArg ?? string.Empty) + " target=" + (targetArg ?? string.Empty));
+                    + " check=" + (checkArg ?? string.Empty) + " target=" + (targetArg ?? string.Empty)
+                    + " to=" + (toArg ?? string.Empty) + " row=" + (rowArg ?? string.Empty)
+                    + " ut=" + (utArg ?? string.Empty) + " show=" + (showArg ?? string.Empty)
+                    + " await=" + (awaitArg ?? string.Empty));
                 return;
             }
 
@@ -64,6 +75,31 @@ namespace Parsek.TestCommands
                         return;
                     }
                     RewatchProbe(args);
+                    return;
+                }
+                case RewatchOp.Jump:
+                {
+                    if (RewatchSession.State != RewatchState.Watching)
+                    {
+                        RejectRewatch(TestCommandRewatch.NotWatchingReason, "state=" + RewatchSession.State);
+                        return;
+                    }
+                    RewatchJump(args);
+                    return;
+                }
+                case RewatchOp.Profile:
+                {
+                    RewatchProfile(args);
+                    return;
+                }
+                case RewatchOp.JumpStop:
+                {
+                    if (!RewatchSession.IsInVisitFlight)
+                    {
+                        RejectRewatch(TestCommandRewatch.NotWatchingReason, "state=" + RewatchSession.State);
+                        return;
+                    }
+                    RewatchJumpStop();
                     return;
                 }
                 case RewatchOp.Abandon:
@@ -121,8 +157,146 @@ namespace Parsek.TestCommands
         {
             ParsekFlight flight = ParsekFlight.Instance;
             bool adopted = flight != null && flight.IsRewatchAdopted;
-            return TestCommandRewatch.BuildStatusPayload(RewatchSession.State, RewatchSession.MissionTreeId,
-                RewatchSession.RootRecordingId, adopted, RewatchSession.RootStartUT, FindRewatchOtherVesselPid());
+            List<KeyValuePair<string, string>> payload = TestCommandRewatch.BuildStatusPayload(RewatchSession.State,
+                RewatchSession.MissionTreeId, RewatchSession.RootRecordingId, adopted, RewatchSession.RootStartUT,
+                FindRewatchOtherVesselPid());
+            // The jump (design 13): the last outcome, the recording the far watch follows now, and
+            // whether watch mode is on a ghost.
+            payload.Add(new KeyValuePair<string, string>("jump", RewatchSession.LastJumpOutcome.ToString()));
+            payload.Add(new KeyValuePair<string, string>("following",
+                flight != null && flight.FarWatch != null ? (flight.FarWatch.FollowedRecordingId ?? string.Empty)
+                    : string.Empty));
+            payload.Add(new KeyValuePair<string, string>("watching",
+                flight != null && flight.WatchedRecordingIndex >= 0 ? "true" : "false"));
+            return payload;
+        }
+
+        /// <summary>
+        /// op=jump (design 13): picks the row from the rewatched mission's Profile, built the way
+        /// the window builds it, and asks the session's one entry point, as the row's `&gt;` does;
+        /// answers once the jump arrived at 1x.
+        /// </summary>
+        private void RewatchJump(TestCommandRewatch.Args args)
+        {
+            string treeId = RewatchSession.MissionTreeId;
+            List<MissionProfileRow> rows = null;
+            string lineId = null;
+            if (double.IsNaN(args.Ut))
+            {
+                MissionProfile profile = BuildRewatchProfile(treeId);
+                rows = profile != null ? profile.Rows : null;
+                ParsekFlight flight = ParsekFlight.Instance;
+                lineId = RewatchJumpRows.ResolveWatchedLineId(profile,
+                    flight != null && flight.FarWatch != null ? flight.FarWatch.FollowedRecordingId : null);
+            }
+            double now = Planetarium.GetUniversalTime();
+            string reason = TestCommandRewatch.ResolveJump(args, rows, now, lineId, out RewatchJumpRequest request);
+            if (reason != null)
+            {
+                RejectRewatch(reason, "to=" + (args.To ?? "") + " row=" + (args.Row ?? "") + " line="
+                    + (lineId ?? "") + " rows=" + (rows != null ? rows.Count : -1)
+                    + " now=" + now.ToString("F1", CultureInfo.InvariantCulture));
+                return;
+            }
+            rewatchJumpCountBefore = RewatchSession.JumpCount;
+            string refusal = RewatchHooks.CallRequestJump(request);
+            if (refusal != null)
+            {
+                ParsekLog.Warn(Tag, "rewatch jump refused reason=" + refusal + " row=" + (request.RowKey ?? "(ut)"));
+                SetExecResult("ERROR", null, TestCommandRewatch.JumpRefusedReasonPrefix + refusal);
+                return;
+            }
+            ParsekLog.Info(Tag, "rewatch jump requested row=" + (request.RowKey ?? "(ut)") + " label='"
+                + (request.Label ?? "") + "' targetUT=" + request.TargetUT.ToString("R", CultureInfo.InvariantCulture)
+                + " await=" + (args.AwaitStart ? "start" : "arrive"));
+            rewatchJumpAwaitStart = args.AwaitStart;
+            rewatchPendingOp = RewatchOp.Jump;
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>
+        /// op=profile (design 13 item 1): the F key, through the key's own body
+        /// (<see cref="ParsekFlight.ToggleRewatchProfile"/>) behind the key's own state predicate;
+        /// open / close press it only when the window is not already so.
+        /// </summary>
+        private void RewatchProfile(TestCommandRewatch.Args args)
+        {
+            string refusal = TestCommandRewatch.ProfileRefusal(RewatchSession.State);
+            if (refusal != null)
+            {
+                RejectRewatch(refusal, "op=profile state=" + RewatchSession.State);
+                return;
+            }
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (flight == null || !HighLogic.LoadedSceneIsFlight)
+            {
+                RejectRewatch(TestCommandRewatch.NoFlightReason, "scene=" + HighLogic.LoadedScene);
+                return;
+            }
+            bool openBefore = flight.IsRewatchProfileOpen();
+            bool toggled = TestCommandRewatch.ProfileShowNeedsToggle(args.Show, openBefore);
+            bool open = openBefore;
+            string treeId;
+            string title;
+            bool ok = toggled
+                ? flight.ToggleRewatchProfile("seam", out open, out treeId, out title)
+                : flight.ResolveRewatchProfileTarget(out treeId, out Mission _, out title);
+            if (!ok)
+            {
+                ParsekLog.Warn(Tag, "rewatch profile error reason=" + TestCommandRewatch.NoMissionReason
+                    + " show=" + args.Show + " tree=" + (treeId ?? "(none)"));
+                SetExecResult("ERROR", null, TestCommandRewatch.NoMissionReason);
+                return;
+            }
+            List<KeyValuePair<string, string>> payload = TestCommandRewatch.BuildProfilePayload(open, toggled,
+                treeId, title);
+            ParsekLog.Info(Tag, "rewatch profile show=" + args.Show + " openBefore=" + (openBefore ? "true" : "false")
+                + " open=" + (open ? "true" : "false") + " toggled=" + (toggled ? "true" : "false")
+                + " tree=" + treeId + " mission=\"" + (title ?? "") + "\"");
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>
+        /// op=jumpstop (design 13 item 2): the running row's `x` (<see cref="RewatchJumpRows.PressStop"/>),
+        /// pressed only when the Profile window's facts would draw it; answers once the jump reads
+        /// Cancelled and the warp is at 1x.
+        /// </summary>
+        private void RewatchJumpStop()
+        {
+            RewatchJumpFacts facts = RewatchHooks.CallJumpFacts(RewatchSession.MissionTreeId);
+            bool wasRunning = RewatchSession.IsJumpRunning;
+            string refusal = TestCommandRewatch.TryPressJumpStop(facts);
+            if (refusal != null)
+            {
+                RejectRewatch(refusal, "inVisit=" + facts.InVisit + " running=" + facts.Running
+                    + " last=" + RewatchSession.LastJumpOutcome);
+                return;
+            }
+            rewatchJumpStopWasRunning = wasRunning;
+            ParsekLog.Info(Tag, "rewatch jumpstop pressed row=" + (facts.TargetRowKey ?? "(ut)")
+                + " running=" + (wasRunning ? "true" : "false") + " queued=" + (RewatchSession.IsJumpPending ? "true" : "false")
+                + " rateIndex=" + RewatchSession.CurrentWarpRateIndex.ToString(CultureInfo.InvariantCulture));
+            rewatchPendingOp = RewatchOp.JumpStop;
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        private static MissionProfile BuildRewatchProfile(string treeId)
+        {
+            if (string.IsNullOrEmpty(treeId))
+                return null;
+            RecordingTree tree = null;
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            for (int i = 0; trees != null && i < trees.Count; i++)
+                if (trees[i] != null && string.Equals(trees[i].Id, treeId, System.StringComparison.Ordinal))
+                {
+                    // The first match, as the Profile window's own lookup takes it.
+                    tree = trees[i];
+                    break;
+                }
+            if (tree == null)
+                return null;
+            Mission mission = MissionStore.FindOriginalMission(treeId);
+            return MissionProfileBuilder.BuildProfile(StructureListWindowUI.BuildProfileRequest(mission, tree));
         }
 
         /// <summary>A real vessel of the rewound world in the flight (not the drone, not a ghost), or 0.</summary>
@@ -312,6 +486,16 @@ namespace Parsek.TestCommands
             double budget = DeferralBudget.BudgetSeconds(TestCommandRewatch.Verb);
             RewatchState state = RewatchSession.State;
             RewatchCompletion decision;
+            if (rewatchPendingOp == RewatchOp.Jump)
+            {
+                TryCompleteRewatchJump(elapsed, budget);
+                return;
+            }
+            if (rewatchPendingOp == RewatchOp.JumpStop)
+            {
+                TryCompleteRewatchJumpStop(elapsed, budget);
+                return;
+            }
             if (rewatchPendingOp == RewatchOp.Start)
             {
                 ParsekFlight flight = ParsekFlight.Instance;
@@ -367,6 +551,104 @@ namespace Parsek.TestCommands
             }
             TestCommandDiagnostics.Timeout(id, verb, elapsed, TestCommandRewatch.TimeoutReason);
             ParsekLog.Error(Tag, "rewatch " + opName + " timeout state=" + state + " elapsed=" + elapsedText + "s");
+            EmitExecutedTerminal(id, seq, verb, "ERROR", null, TestCommandRewatch.TimeoutReason, dequeueHead: true);
+        }
+
+        private void TryCompleteRewatchJump(double elapsed, double budget)
+        {
+            bool started = RewatchSession.JumpCount > rewatchJumpCountBefore;
+            RewatchJumpOutcome outcome = RewatchSession.LastJumpOutcome;
+            bool awaitStart = rewatchJumpAwaitStart;
+            int rateIndex = RewatchSession.CurrentWarpRateIndex;
+            RewatchCompletion decision = awaitStart
+                ? TestCommandRewatch.DecideJumpStartCompletion(started, outcome, RewatchSession.IsJumpPending,
+                    RewatchSession.IsInVisitFlight, elapsed, rateIndex)
+                : TestCommandRewatch.DecideJumpCompletion(started, outcome,
+                    RewatchSession.IsJumpPending, RewatchSession.IsInVisitFlight, elapsed);
+            if (decision == RewatchCompletion.KeepWaiting && elapsed < budget)
+                return;
+            string id = completionId; long seq = completionSeq; string verb = completionVerb;
+            ClearTwoPhase();
+            string elapsedText = elapsed.ToString("F1", CultureInfo.InvariantCulture);
+            if (decision == RewatchCompletion.CompleteOk && awaitStart)
+            {
+                RewatchJumpRequest running = RewatchSession.RunningJump;
+                List<KeyValuePair<string, string>> payload = TestCommandRewatch.BuildJumpStartPayload(
+                    running.RowKey, running.TargetUT, RewatchSession.LastJumpFromUT,
+                    Planetarium.GetUniversalTime(), RewatchSession.CurrentWarpRate,
+                    RewatchSession.LastJumpSeamsCrossed, outcome);
+                ParsekLog.Info(Tag, "rewatch jump started " + TestCommandRewatch.FormatPayload(payload)
+                    + " rateIndex=" + rateIndex.ToString(CultureInfo.InvariantCulture) + " elapsed=" + elapsedText + "s");
+                EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
+                return;
+            }
+            if (decision == RewatchCompletion.CompleteOk)
+            {
+                RewatchJumpRequest req = RewatchSession.RunningJump;
+                ParsekFlight flight = ParsekFlight.Instance;
+                List<KeyValuePair<string, string>> payload = TestCommandRewatch.BuildJumpPayload(req.RowKey,
+                    req.TargetUT, RewatchSession.LastJumpFromUT, RewatchSession.LastJumpArrivedUT,
+                    RewatchSession.LastJumpErrorSeconds, RewatchSession.LastJumpMaxRate,
+                    RewatchSession.LastJumpSeamsCrossed,
+                    flight != null && flight.FarWatch != null ? flight.FarWatch.FollowedRecordingId : null);
+                ParsekLog.Info(Tag, "rewatch jump complete " + TestCommandRewatch.FormatPayload(payload)
+                    + " elapsed=" + elapsedText + "s");
+                EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
+                return;
+            }
+            if (decision == RewatchCompletion.CompleteFailed)
+            {
+                string why = TestCommandRewatch.JumpCancelledReasonPrefix
+                    + (started && outcome == RewatchJumpOutcome.Cancelled
+                        ? (RewatchSession.LastJumpCancelReason ?? "unknown")
+                        : (started ? "visit-ended" : "never-started"));
+                ParsekLog.Error(Tag, "rewatch jump error reason=" + why + " state=" + RewatchSession.State
+                    + " elapsed=" + elapsedText + "s");
+                EmitExecutedTerminal(id, seq, verb, "ERROR", null, why, dequeueHead: true);
+                return;
+            }
+            TestCommandDiagnostics.Timeout(id, verb, elapsed, TestCommandRewatch.TimeoutReason);
+            ParsekLog.Error(Tag, "rewatch jump timeout state=" + RewatchSession.State + " elapsed=" + elapsedText + "s");
+            EmitExecutedTerminal(id, seq, verb, "ERROR", null, TestCommandRewatch.TimeoutReason, dequeueHead: true);
+        }
+
+        private void TryCompleteRewatchJumpStop(double elapsed, double budget)
+        {
+            bool settled = !RewatchSession.IsJumpCancelPending && !RewatchSession.IsJumpPending
+                && !RewatchSession.IsJumpRunning;
+            RewatchJumpOutcome outcome = RewatchSession.LastJumpOutcome;
+            int rateIndex = RewatchSession.CurrentWarpRateIndex;
+            RewatchCompletion decision = TestCommandRewatch.DecideJumpStopCompletion(settled,
+                rewatchJumpStopWasRunning, outcome, rateIndex, RewatchSession.IsInVisitFlight);
+            if (decision == RewatchCompletion.KeepWaiting && elapsed < budget)
+                return;
+            string id = completionId; long seq = completionSeq; string verb = completionVerb;
+            ClearTwoPhase();
+            string elapsedText = elapsed.ToString("F1", CultureInfo.InvariantCulture);
+            if (decision == RewatchCompletion.CompleteOk)
+            {
+                bool started = rewatchJumpStopWasRunning;
+                string reason = started ? RewatchSession.LastJumpCancelReason : RewatchJumpRows.StopReason;
+                List<KeyValuePair<string, string>> payload = TestCommandRewatch.BuildJumpStopPayload(reason,
+                    rateIndex, Planetarium.GetUniversalTime(), started);
+                ParsekLog.Info(Tag, "rewatch jumpstop complete " + TestCommandRewatch.FormatPayload(payload)
+                    + " elapsed=" + elapsedText + "s");
+                EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
+                return;
+            }
+            if (decision == RewatchCompletion.CompleteFailed)
+            {
+                string why = TestCommandRewatch.JumpStopFailedReasonPrefix
+                    + (RewatchSession.IsInVisitFlight ? "outcome-" + outcome : "visit-ended");
+                ParsekLog.Error(Tag, "rewatch jumpstop error reason=" + why + " state=" + RewatchSession.State
+                    + " rateIndex=" + rateIndex.ToString(CultureInfo.InvariantCulture) + " elapsed=" + elapsedText + "s");
+                EmitExecutedTerminal(id, seq, verb, "ERROR", null, why, dequeueHead: true);
+                return;
+            }
+            TestCommandDiagnostics.Timeout(id, verb, elapsed, TestCommandRewatch.TimeoutReason);
+            ParsekLog.Error(Tag, "rewatch jumpstop timeout state=" + RewatchSession.State + " settled=" + settled
+                + " outcome=" + outcome + " rateIndex=" + rateIndex.ToString(CultureInfo.InvariantCulture)
+                + " elapsed=" + elapsedText + "s");
             EmitExecutedTerminal(id, seq, verb, "ERROR", null, TestCommandRewatch.TimeoutReason, dequeueHead: true);
         }
 

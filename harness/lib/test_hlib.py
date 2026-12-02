@@ -11378,6 +11378,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
+        "MRW-5-rewatch-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-02 on branch rewatch-jump, tag flown), NOT debt; design-mission-rewatch.md 13, the jump to a mission moment on B4's host b2-lko-craft: B4's flight, a Mission Rewatch, Rewatch op=jump to=next and to=last across the chain seams, op=stop; owed: the ordinary promotion call after its first flights",
+        "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
@@ -15021,6 +15023,10 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-3-rewatch-mission-only",
         # Mission Rewatch crash recovery: boot 2 puts the save back as it was.
         "MRW-4-rewatch-crash-recovery",
+        # Mission Rewatch jump: warping to a mission moment leaves the save as it was.
+        "MRW-5-rewatch-jump",
+        # The same on V's Minmus III lander: non-consecutive jumps, a stop, a refusal.
+        "MRW-6-rewatch-jump-minmus",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19929,7 +19935,43 @@ class RewatchSourceSyncTests(unittest.TestCase):
         text = self._source("TestCommands", "TestCommandRewatch.cs")
         arr = StockScreenSourceSyncTests._cs_string_array
         self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
-        self.assertEqual(list(hlib.REWATCH_ARG_KEYS), ["op", "tree", "check", "target"])
+        self.assertEqual(list(hlib.REWATCH_ARG_KEYS),
+                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await"])
+        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey };", text)
+        self.assertIn('internal const string AwaitKey = "%s";' % hlib.REWATCH_AWAIT_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_AWAIT_VALUES), arr(text, "AwaitValues"))
+        self.assertIn('AwaitInvalidReason = "%s";' % hlib.REWATCH_AWAIT_INVALID_REASON, text)
+        self.assertIn('awaitArg == "%s"' % hlib.REWATCH_AWAIT_VALUES[0], text)
+        self.assertIn('awaitArg != "%s"' % hlib.REWATCH_AWAIT_VALUES[1], text)
+        self.assertIn('internal const string ShowKey = "%s";' % hlib.REWATCH_SHOW_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_SHOW_VALUES), arr(text, "ShowValues"))
+        for show in hlib.REWATCH_SHOW_VALUES:
+            self.assertIn('case "%s":' % show, text)
+        for name, value in (
+                ("ShowInvalidReason", hlib.REWATCH_SHOW_INVALID_REASON),
+                ("NotActiveReason", hlib.REWATCH_NOT_ACTIVE_REASON),
+                ("NoMissionReason", hlib.REWATCH_NO_MISSION_REASON),
+                ("NoFlightReason", hlib.REWATCH_NO_FLIGHT_REASON),
+                ("NoRunningJumpReason", hlib.REWATCH_NO_RUNNING_JUMP_REASON),
+                ("JumpStopFailedReasonPrefix", hlib.REWATCH_JUMP_STOP_FAILED_PREFIX)):
+            self.assertIn('%s = "%s";' % (name, value), text)
+        self.assertIn(hlib.REWATCH_PROFILE_OP, hlib.REWATCH_OPS)
+        self.assertIn(hlib.REWATCH_JUMPSTOP_OP, hlib.REWATCH_OPS)
+        self.assertIn('internal const string ToKey = "%s";' % hlib.REWATCH_TO_KEY, text)
+        self.assertIn('internal const string RowKey = "%s";' % hlib.REWATCH_ROW_KEY, text)
+        self.assertIn('internal const string UtKey = "%s";' % hlib.REWATCH_UT_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_JUMP_TO_VALUES), arr(text, "ToValues"))
+        for name, value in (
+                ("JumpTargetMissingReason", hlib.REWATCH_JUMP_TARGET_MISSING_REASON),
+                ("JumpTargetAmbiguousReason", hlib.REWATCH_JUMP_TARGET_AMBIGUOUS_REASON),
+                ("ToInvalidReason", hlib.REWATCH_TO_INVALID_REASON),
+                ("UtInvalidReason", hlib.REWATCH_UT_INVALID_REASON),
+                ("RowNotFoundReason", hlib.REWATCH_ROW_NOT_FOUND_REASON),
+                ("NoLaterRowReason", hlib.REWATCH_NO_LATER_ROW_REASON),
+                ("NoProfileReason", hlib.REWATCH_NO_PROFILE_REASON),
+                ("JumpRefusedReasonPrefix", hlib.REWATCH_JUMP_REFUSED_PREFIX),
+                ("JumpCancelledReasonPrefix", hlib.REWATCH_JUMP_CANCELLED_PREFIX)):
+            self.assertIn('%s = "%s";' % (name, value), text)
         self.assertIn('internal const string OpKey = "%s";' % hlib.REWATCH_OP_KEY, text)
         self.assertIn('internal const string CheckKey = "%s";' % hlib.REWATCH_CHECK_KEY, text)
         self.assertIn('internal const string TargetKey = "%s";' % hlib.REWATCH_TARGET_KEY, text)
@@ -20005,7 +20047,39 @@ class RewatchSourceSyncTests(unittest.TestCase):
             ({"op": "probe", "check": "switch", "target": ""}, "target-missing"),
             ({"op": "probe", "check": "cycle", "target": "Mun"}, "arg-unread"),
             ({"op": "status", "check": "cycle"}, "arg-unread"),
+            ({"op": "jump"}, "jump-target-missing"),
+            ({"op": "jump", "to": "next", "row": "k"}, "jump-target-ambiguous"),
+            ({"op": "jump", "to": "first"}, "to-invalid"),
+            ({"op": "jump", "row": " "}, "row-not-found"),
+            ({"op": "jump", "ut": "soon"}, "ut-invalid"),
+            ({"op": "jump", "to": "next", "tree": "latest"}, "arg-unread"),
+            ({"op": "stop", "to": "next"}, "arg-unread"),
+            ({"op": "profile", "show": "Open"}, "show-invalid"),
+            ({"op": "profile", "show": True}, "show-invalid"),
+            ({"op": "profile", "to": "next"}, "arg-unread"),
+            ({"op": "profile", "tree": "latest", "show": "open"}, "arg-unread"),
+            ({"op": "profile", "at": "x"}, "silently ignored"),
+            ({"op": "jumpstop", "show": "open"}, "arg-unread"),
+            ({"op": "jumpstop", "row": "k"}, "arg-unread"),
+            ({"op": "status", "show": "open"}, "arg-unread"),
+            ({"op": "jump", "to": "next", "show": "open"}, "arg-unread"),
+            ({"op": "jump", "to": "next", "await": "Start"}, "await-invalid"),
+            ({"op": "jump", "to": "next", "await": True}, "await-invalid"),
+            ({"op": "status", "await": "start"}, "arg-unread"),
+            ({"op": "profile", "await": "start"}, "arg-unread"),
+            ({"op": "jumpstop", "await": "start"}, "arg-unread"),
         ]
+        self.assertEqual([], v(0, {"op": "jump", "to": "next", "await": "start"}))
+        self.assertEqual([], v(0, {"op": "jump", "row": "L1/phase/3", "await": "arrive"}))
+        self.assertEqual([], v(0, {"op": "profile"}))
+        for show in ("open", "close", "toggle"):
+            self.assertEqual([], v(0, {"op": "profile", "show": show}))
+        self.assertEqual([], v(0, {"op": "jumpstop"}))
+        self.assertEqual([], v(0, {"op": "jump", "to": "next"}))
+        self.assertEqual([], v(0, {"op": "jump", "to": "last"}))
+        self.assertEqual([], v(0, {"op": "jump", "row": "L1/phase/3"}))
+        self.assertEqual([], v(0, {"op": "jump", "ut": "1234.5"}))
+        self.assertEqual([], v(0, {"op": "jump", "ut": "${rw.startUT+600}"}))
         self.assertEqual([], v(0, {"op": "probe", "check": "cycle"}))
         self.assertEqual([], v(0, {"op": "probe", "check": "gates"}))
         self.assertEqual([], v(0, {"op": "probe", "check": "mapfocus", "target": "Mun"}))
@@ -24112,6 +24186,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         "RFF-6-c1-stock-warp-forward.toml",
         "RFF-7-c1-save-load-mid-forward.toml",
         "RFF-8-c1-soak-ten-cycles.toml",
+        # MRW-6, 2026-12-02. The same kind of host: V's Minmus III lander, staged from his
+        # career (`minmus3-c1`); its subject is the rewatch jumps and careerCompare.
+        "MRW-6-rewatch-jump-minmus.toml",
     }
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):

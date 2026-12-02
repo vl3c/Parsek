@@ -17,7 +17,7 @@ namespace Parsek
     /// </summary>
     // [ERS-exempt] The rewatched root is resolved by recording id in the raw committed list,
     // the index space the playback engine and the far watch key on (the FarWatch rationale).
-    internal static class RewatchSession
+    internal static partial class RewatchSession
     {
         private const string Tag = RewatchDecisions.Tag;
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
@@ -148,6 +148,7 @@ namespace Parsek
                 GhostRecordingIndexForPid, RecordingTreeIdAt, WatchedBodyName);
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
+            InstallJumpHooks();
         }
 
         // The mission-only rule's reads (design 12), for the map patches through RewatchHooks.
@@ -591,6 +592,8 @@ namespace Parsek
                 Leave(pendingLeaveReason);
                 return;
             }
+            // The jump to a mission moment (design 13): a queued press, then the warp's drive.
+            TickJump();
             switch (state)
             {
                 case RewatchState.Rewinding:
@@ -1600,6 +1603,7 @@ namespace Parsek
             restoreQueuedTick = 0;
             returnToMainMenu = false;
             missionDisplayName = null;
+            ClearJump();
         }
 
         /// <summary>
@@ -1714,6 +1718,7 @@ namespace Parsek
             EntryVerdictForTesting = null;
             StartForTesting = null;
             pendingDiscardDir = null;
+            ResetJumpTestSeams();
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>
