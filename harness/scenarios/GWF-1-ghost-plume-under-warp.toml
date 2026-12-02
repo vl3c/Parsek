@@ -23,6 +23,9 @@ id = "GWF-1-ghost-plume-under-warp"
 # warp policy line at 100x. On a build before the ruling the 50x and 100x lines read
 # fxSuppressed>0 lit=0 and the cell fails.
 #
+# LIVE-PROVEN 2026-12-02 on its first flight: `2026-12-02_2147` PASS attempt 1 (106 s, copy lease,
+# automation DLL 3db41336 built from 9b4841f67): lit=12 of 12 frames at 1x, 50x and 100x, fxSuppressed=0.
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: WL-1 / PVS-1's host and prefix.
 #   2 no idle waits: explicit-UT WarpToUT only.
@@ -34,9 +37,9 @@ id = "GWF-1-ghost-plume-under-warp"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Ghost engine plumes under rails warp: loop refly-a-recorded's Kerbal X ascent, watch the burning ghost and hold 1x, 50x and 100x, requiring the plume to stay lit at every rate (owner ruling 2026-12-02), with one picture per rate."
+description = "Ghost engine plumes under rails warp: loop refly-a-recorded's Kerbal X ascent, watch the burning ghost and hold 1x, 50x and 100x, requiring the plume to stay lit at every rate (owner ruling 2026-12-02), with one picture per rate. LIVE-PROVEN 2026-12-02 (2026-12-02_2147)."
 instanceProfile = "stock-minimal"
-tags = ["loop-playback", "ghost-fx", "time-warp", "watch-mode", "screenshots", "ingame-batch"]
+tags = ["loop-playback", "ghost-fx", "time-warp", "watch-mode", "screenshots", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
