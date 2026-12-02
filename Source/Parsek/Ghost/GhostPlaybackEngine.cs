@@ -445,7 +445,10 @@ namespace Parsek
             // distances anyway — only the icon+text matters.
             bool suppressGhosts = GhostPlaybackLogic.ShouldSuppressGhostsInView(
                 ctx.mapViewEnabled, ctx.warpRate);
-            bool suppressVisualFx = GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate);
+            // The steady effects (plumes, RCS, reentry fire, engine sound) show at every warp the
+            // ghost is drawn at (owner ruling 2026-12-02); each one-off effect keeps its own gate.
+            bool suppressVisualFx = GhostPlaybackLogic.ShouldSuppressSteadyFx(ctx.warpRate);
+            NoteWarpFxPolicy(ctx.warpRate);
             RebuildAutoLoopLaunchScheduleCache(trajectories, ctx.autoLoopIntervalSeconds);
 
             ResetPerFramePlaybackCounters(suppressGhosts);

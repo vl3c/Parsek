@@ -337,10 +337,20 @@ namespace Parsek
     internal static class WarpThresholds
     {
         /// <summary>
-        /// Warp level above which explosions / puffs / reentry / RCS are
-        /// suppressed (10× is the last level where they look reasonable).
+        /// Warp level above which a ghost's one-off effects stop: staging puffs, part
+        /// explosions (an in-view crash still plays, owner ruling L2), launch dust. The
+        /// steady effects follow <see cref="SteadyFxSuppress"/>.
         /// </summary>
         internal const float FxSuppress = 10f;
+
+        /// <summary>
+        /// Warp level above which a ghost's steady effects stop: engine flames and smoke, RCS
+        /// jets, the reentry fire and glow, engine sound. Infinite: they show at every warp
+        /// the ghost is drawn at (owner ruling 2026-12-02). An effect costs the same per real
+        /// frame at any warp, and above <see cref="GhostHide"/> only a watched or parked ghost
+        /// is drawn at all.
+        /// </summary>
+        internal const float SteadyFxSuppress = float.PositiveInfinity;
 
         /// <summary>
         /// Warp level above which ghost meshes are hidden entirely (50× is the

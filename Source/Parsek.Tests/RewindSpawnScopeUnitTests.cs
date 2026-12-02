@@ -291,6 +291,58 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Reproduced_ReplayingHolderWhoseSpawnWasSuperseded_IsNotTheHolderRoute()
+        {
+            // EVA-18: the earlier flight's placed-part member is still in replay scope after
+            // the rewind, but a later flight's foreign retrieval superseded its terminal
+            // spawn, so its own replay spawns nothing and the adopted continuation does not
+            // re-produce the part either: the pid stays committed history for the hold.
+            var holder = Rec("h", "Seismometer", "tA", 30, 40, 5u);
+            holder.SpawnedVesselPersistentId = 7u;
+            holder.TerminalSpawnSupersededByRecordingId = "c1";
+            var continuation = Rec("c1", "Seismometer", "tB", AdjustedUT + 10, AdjustedUT + 50, 7u);
+            PlaybackScopeTracker.NotePlayhead("h", 31.0, 30.0);
+            Assert.True(RewindSpawnScope.WillReplayAfterRewind(holder, AdjustedUT));
+
+            Assert.False(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, new List<Recording> { holder, continuation }, AdjustedUT, out string via,
+                new List<string> { "c1" }));
+            Assert.Null(via);
+        }
+
+        [Fact]
+        public void Reproduced_ReplayingHolderWhoseSpawnWasSuperseded_RoutesThroughItsContinuation()
+        {
+            var holder = Rec("h", "Probe", "t", 30, 40, 5u);
+            holder.SpawnedVesselPersistentId = 7u;
+            holder.TerminalSpawnSupersededByRecordingId = "c1";
+            var continuation = Rec("c1", "Probe", "t2", AdjustedUT + 10, AdjustedUT + 50, 7u);
+            PlaybackScopeTracker.NotePlayhead("h", 31.0, 30.0);
+
+            Assert.True(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, new List<Recording> { holder, continuation }, AdjustedUT, out string via));
+            Assert.Equal("superseding-continuation-replays:c1", via);
+
+            Assert.False(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, new List<Recording> { holder }, AdjustedUT, out via));
+            Assert.Null(via);
+        }
+
+        [Fact]
+        public void Reproduced_SupersededHolderTheRewindLandsBefore_IsTheHolderRoute()
+        {
+            // The rewind save predates the superseded holder's flight, so the vessel is not in
+            // it and the holder route still strips (and resets) it.
+            var holder = Rec("h", "Probe", "t", AdjustedUT + 50, AdjustedUT + 100, 5u);
+            holder.SpawnedVesselPersistentId = 7u;
+            holder.TerminalSpawnSupersededByRecordingId = "c1";
+
+            Assert.True(RewindSpawnScope.IsSpawnedVesselReproducedByRewindReplay(
+                holder, new List<Recording> { holder }, AdjustedUT, out string via));
+            Assert.Equal("holder-replays", via);
+        }
+
+        [Fact]
         public void Reproduced_TransferAdoptedFlier_IsNotTheSameVesselRoute()
         {
             var holder = Rec("h", "Probe", "t", 10, 100, 5u);

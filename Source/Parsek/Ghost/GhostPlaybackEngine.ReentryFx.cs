@@ -41,7 +41,7 @@ namespace Parsek
             }
 
             var info = state.reentryFxInfo;
-            if (info != null && GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate))
+            if (info != null && GhostPlaybackLogic.ShouldSuppressSteadyFx(warpRate))
             {
                 DriveReentryToZero(info, recIdx, state.lastInterpolatedBodyName,
                     state.lastInterpolatedAltitude, vesselName);
@@ -114,13 +114,11 @@ namespace Parsek
             // TryPerformLazyReentryBuild.
             //
             // Under warp-suppression the FX subsystem would drive-to-zero anyway
-            // (see GhostPlaybackLogic.ShouldSuppressVisualFx); doing a ~7 ms build
-            // of FX we immediately hide contradicts the suppression policy. Defer
-            // one more frame past the warp drop-out — the ghost hasn't moved
-            // meaningfully during warp anyway.
+            // (see GhostPlaybackLogic.ShouldSuppressSteadyFx); a ~7 ms build of FX
+            // that is immediately hidden is not paid then.
             if (state.reentryFxPendingBuild)
             {
-                if (GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate))
+                if (GhostPlaybackLogic.ShouldSuppressSteadyFx(warpRate))
                     return;
                 if (!GhostPlaybackLogic.ShouldBuildLazyReentryFx(
                         state.reentryFxPendingBuild, bodyName, body.atmosphere,

@@ -45,6 +45,8 @@ Not released yet.
 
 ### Changed
 
+- **Ghost engine flames, smoke, RCS jets and reentry fire now show at any time warp** while
+  the ghost is drawn; staging puffs and explosions still stop above 10x. (GHOST-FX-UNDER-WARP)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
 - **When a watch ends, warp goes to 1x and the camera returns to your ship.** Reaching the
   recording's end first counts down 5 s, which [ or ] skips. (WATCH-END-COUNTDOWN)
@@ -119,6 +121,8 @@ Not released yet.
   ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
 - **Ground science picked up by a later flight is a ghost after a rewind** to before the pickup,
   so it can't be picked up twice or keep working. (SEALED-FATE-RULINGS-2026-11-30)
+- **A part placed by one flight and picked up in a later one** is no longer spawned again after
+  a rewind, a second copy beside the one the kerbal carries. (SPAWN-CLAIM-RESET-BY-FOREIGN-PICKUP)
 - **A Klaw-grabbed asteroid is a ghost after a rewind** to before the grab, also for grabs recorded
   by 1.0.3 and earlier.
 - **After a revert, a vessel a mission committed in that flight uses is a ghost until the use;**
