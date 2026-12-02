@@ -274,13 +274,21 @@ namespace Parsek
                     rec, pickUpSearchTrees, out int pickUpTreeIndex);
                 if (pickUpMember != null)
                 {
-                    ParsekLog.InfoRateLimited("Policy",
-                        "spawn-claim-picked-up|" + (rec.RecordingId ?? "(none)") + "|" +
-                        (pickUpMember.RecordingId ?? "(none)") + "|" +
-                        pickUpSearchTreeStates[pickUpTreeIndex],
-                        FormatSpawnClaimPickedUpLog(
+                    // The claim stays kept on every flight frame, so the line is formatted
+                    // only when the rate limiter lets it print.
+                    if (ParsekLog.TryClaimRateLimitSlot(
+                            "I|Policy|spawn-claim-picked-up|" + (rec.RecordingId ?? "(none)") + "|" +
+                            (pickUpMember.RecordingId ?? "(none)") + "|" +
+                            pickUpSearchTreeStates[pickUpTreeIndex],
+                            ParsekLog.DefaultRateLimitSeconds, out int pickUpSuppressed))
+                    {
+                        string pickUpLine = FormatSpawnClaimPickedUpLog(
                             i, rec, pickUpMember, pickUpSearchTrees[pickUpTreeIndex],
-                            pickUpSearchTreeStates[pickUpTreeIndex]));
+                            pickUpSearchTreeStates[pickUpTreeIndex]);
+                        ParsekLog.Info("Policy", pickUpSuppressed > 0
+                            ? pickUpLine + " | suppressed=" + pickUpSuppressed.ToString(CultureInfo.InvariantCulture)
+                            : pickUpLine);
+                    }
                     continue;
                 }
 

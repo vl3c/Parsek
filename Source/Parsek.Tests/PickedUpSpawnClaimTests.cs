@@ -226,7 +226,13 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Spawned vessel picked up by a recorded kerbal")
                 && l.Contains("tree=tree-b (committed)"));
 
-            // The rewind of B: the strip scope keeps the part as A's committed history.
+            // The rewind of B: the strip scope keeps the part as A's committed history. Tree A
+            // was committed in this session while the playhead sat on it, so its recordings are
+            // latched in replay scope behind the landing UT (run 2026-12-02_2144): A's member
+            // still "replays", but its superseded end spawn re-produces nothing.
+            PlaybackScopeTracker.NotePlayhead(placed.RecordingId, PlaceUT + 1.0,
+                PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(placed));
+            Assert.True(RewindSpawnScope.WillReplayAfterRewind(placed, RewindAdjustedUT));
             var scope = RewindSpawnScope.ResolveRewindSpawnStripScope(
                 RecordingStore.CollectAllCommittedRecordings(), RewindAdjustedUT,
                 ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds(
@@ -334,6 +340,27 @@ namespace Parsek.Tests
 
             Assert.Same(member, found);
             Assert.Equal(1, index);
+        }
+
+        [Fact]
+        public void FindPickUpMemberOfSpawnClaim_SupersedeMark_FindsTheMarkedMember_ElseScans()
+        {
+            var (treeB, member) = BuildPickingUpFlight();
+            var trees = new List<RecordingTree> { new RecordingTree { Id = "empty" }, treeB };
+            var holder = new Recording
+            {
+                RecordingId = "holder", TreeId = "tree-a", VesselPersistentId = PartPid,
+                RecordedVesselGuid = PartGuid, VesselSpawned = true, SpawnedVesselPersistentId = PartPid,
+                TerminalSpawnSupersededByRecordingId = member.RecordingId
+            };
+
+            Assert.Same(member, ForeignInventoryTransfer.FindPickUpMemberOfSpawnClaim(holder, trees, out int marked));
+            Assert.Equal(1, marked);
+
+            // A mark naming a recording that is no pick-up member falls back to the walk.
+            holder.TerminalSpawnSupersededByRecordingId = "bill";
+            Assert.Same(member, ForeignInventoryTransfer.FindPickUpMemberOfSpawnClaim(holder, trees, out int scanned));
+            Assert.Equal(1, scanned);
         }
 
         [Fact]

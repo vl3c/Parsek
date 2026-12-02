@@ -502,30 +502,58 @@ namespace Parsek
             memberTreeIndex = -1;
             if (holder == null || holder.SpawnedVesselPersistentId == 0 || trees == null)
                 return null;
-            uint pid = holder.SpawnedVesselPersistentId;
+            // Fast path: once the pick-up's flight committed, its commit marked this spawn
+            // superseded by that member (spawned-pid-match), so a keyed lookup per tree finds
+            // it without walking every recording on every flight frame.
+            string supersededBy = holder.TerminalSpawnSupersededByRecordingId;
+            if (!string.IsNullOrEmpty(supersededBy))
+            {
+                for (int t = 0; t < trees.Count; t++)
+                {
+                    RecordingTree tree = trees[t];
+                    if (tree?.Recordings == null) continue;
+                    if (tree.Recordings.TryGetValue(supersededBy, out Recording marked)
+                        && IsPickUpMemberOfSpawnClaim(holder, tree, marked))
+                    {
+                        memberTreeIndex = t;
+                        return marked;
+                    }
+                }
+            }
             for (int t = 0; t < trees.Count; t++)
             {
                 RecordingTree tree = trees[t];
                 if (tree?.Recordings == null) continue;
                 foreach (Recording member in tree.Recordings.Values)
                 {
-                    if (member == null || ReferenceEquals(member, holder)
-                        || member.VesselPersistentId != pid
-                        || member.TerminalStateValue != TerminalState.Disassembled)
-                        continue;
-                    if (!string.IsNullOrEmpty(holder.RecordingId)
-                        && string.Equals(member.RecordingId, holder.RecordingId, StringComparison.Ordinal))
-                        continue;
-                    if (!IsTransferMember(tree, member))
-                        continue;
-                    if (!VesselLaunchIdentity.LiveVesselIsRecordedSpawn(
-                            holder, member.VesselPersistentId, member.RecordedVesselGuid))
+                    if (!IsPickUpMemberOfSpawnClaim(holder, tree, member))
                         continue;
                     memberTreeIndex = t;
                     return member;
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// The per-member test of <see cref="FindPickUpMemberOfSpawnClaim"/>: a recording of
+        /// <paramref name="tree"/> other than <paramref name="holder"/> that is one of its
+        /// InventoryTransfer members, stamped Disassembled, flying the holder's spawn claim.
+        /// </summary>
+        internal static bool IsPickUpMemberOfSpawnClaim(
+            Recording holder, RecordingTree tree, Recording member)
+        {
+            if (member == null || ReferenceEquals(member, holder)
+                || member.VesselPersistentId != holder.SpawnedVesselPersistentId
+                || member.TerminalStateValue != TerminalState.Disassembled)
+                return false;
+            if (!string.IsNullOrEmpty(holder.RecordingId)
+                && string.Equals(member.RecordingId, holder.RecordingId, StringComparison.Ordinal))
+                return false;
+            if (!IsTransferMember(tree, member))
+                return false;
+            return VesselLaunchIdentity.LiveVesselIsRecordedSpawn(
+                holder, member.VesselPersistentId, member.RecordedVesselGuid);
         }
 
         /// <summary>
