@@ -45,6 +45,8 @@ Not released yet.
 
 ### Changed
 
+- **Ghost engine flames, smoke, RCS jets and reentry fire now show at any time warp** while
+  the ghost is drawn; staging puffs and explosions still stop above 10x. (GHOST-FX-UNDER-WARP)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
 - **When a watch ends, warp goes to 1x and the camera returns to your ship.** Reaching the
   recording's end first counts down 5 s, which [ or ] skips. (WATCH-END-COUNTDOWN)
