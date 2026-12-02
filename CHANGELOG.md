@@ -115,6 +115,8 @@ Not released yet.
   ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
 - **Ground science picked up by a later flight is a ghost after a rewind** to before the pickup,
   so it can't be picked up twice or keep working. (SEALED-FATE-RULINGS-2026-11-30)
+- **A part placed by one flight and picked up in a later one** is no longer spawned again after
+  a rewind, a second copy beside the one the kerbal carries. (SPAWN-CLAIM-RESET-BY-FOREIGN-PICKUP)
 - **A Klaw-grabbed asteroid is a ghost after a rewind** to before the grab, also for grabs recorded
   by 1.0.3 and earlier.
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first

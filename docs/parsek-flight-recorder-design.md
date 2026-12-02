@@ -697,7 +697,12 @@ InventoryTransfer member shaped like the construction pick-up's: one `PartRemove
 part=<name> action=retrieve pid=<part pid>`), its last pose, `Disassembled` at the destroy UT
 (`reason=foreign-ground-part-retrieved`; skips log `Foreign ground part retrieval not recorded:
 stage=...`). The rewind holds the real part the same way, and the member's pid marks the earlier
-flight's end spawn of the part superseded.
+flight's end spawn of the part superseded. Until that commit the earlier flight's spawn claim on the
+part must survive its vanishing: the spawn-death check reads a gone spawn that a Disassembled
+InventoryTransfer member of the active, pending or a committed tree flies (either pick-up, by launch
+identity) as taken over, not dead, and keeps the claim (`Spawned vessel picked up by a recorded
+kerbal:`); a discarded pick-up leaves no member, and the death is counted on the next frame (todo
+SPAWN-CLAIM-RESET-BY-FOREIGN-PICKUP).
 
 ### 4.13 Flag Plants
 

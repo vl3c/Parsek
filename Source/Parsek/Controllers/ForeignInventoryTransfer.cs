@@ -486,6 +486,49 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The kerbal pick-up that took <paramref name="holder"/>'s spawned vessel: an
+        /// InventoryTransfer member stamped <see cref="TerminalState.Disassembled"/> (a foreign
+        /// construction pick-up or a foreign ground part retrieval, both adopted at the vessel's
+        /// destroy) whose recorded vessel is the holder's spawn claim
+        /// (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedSpawn"/> against the member's
+        /// pid and launch guid: a unique spawn pid matches alone, an adoption stamp also needs
+        /// the guids not to conclusively differ). Searched in the given trees in order; the
+        /// first match wins and <paramref name="memberTreeIndex"/> names its tree. Null when
+        /// none. Pure.
+        /// </summary>
+        internal static Recording FindPickUpMemberOfSpawnClaim(
+            Recording holder, IReadOnlyList<RecordingTree> trees, out int memberTreeIndex)
+        {
+            memberTreeIndex = -1;
+            if (holder == null || holder.SpawnedVesselPersistentId == 0 || trees == null)
+                return null;
+            uint pid = holder.SpawnedVesselPersistentId;
+            for (int t = 0; t < trees.Count; t++)
+            {
+                RecordingTree tree = trees[t];
+                if (tree?.Recordings == null) continue;
+                foreach (Recording member in tree.Recordings.Values)
+                {
+                    if (member == null || ReferenceEquals(member, holder)
+                        || member.VesselPersistentId != pid
+                        || member.TerminalStateValue != TerminalState.Disassembled)
+                        continue;
+                    if (!string.IsNullOrEmpty(holder.RecordingId)
+                        && string.Equals(member.RecordingId, holder.RecordingId, StringComparison.Ordinal))
+                        continue;
+                    if (!IsTransferMember(tree, member))
+                        continue;
+                    if (!VesselLaunchIdentity.LiveVesselIsRecordedSpawn(
+                            holder, member.VesselPersistentId, member.RecordedVesselGuid))
+                        continue;
+                    memberTreeIndex = t;
+                    return member;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// <paramref name="recordings"/> without the InventoryTransfer members and the holders
         /// whose spawn is a vessel their tree adopted (<see cref="FindAdoptedForeignVesselMember"/>):
         /// the candidate set for the rewind's launch-identity strip, where a match on one of
