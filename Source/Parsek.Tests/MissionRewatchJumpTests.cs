@@ -122,6 +122,34 @@ namespace Parsek.Tests
         // catches: the lead read wrong: 10 s before an ordinary moment, 30 s before a touchdown,
         // splashdown, dock or the surface-stay / docked phase they open (owner ruling).
         [Fact]
+        public void JumpColumn_IsHeadedWarpTo_WithTripleChevronButtons()
+        {
+            // Owner 2026-12-02: the column reads "Warp to..." (the Missions window's own warp
+            // wording) and its buttons read ">>>"; the running jump's stop stays "x".
+            Assert.Equal("Warp to...", MissionProfileWindowUI.JumpColumnHeader);
+            Assert.Equal(">>>", RewatchJumpRows.CellAheadLabel);
+            Assert.Equal("x", RewatchJumpRows.CellTargetLabel);
+        }
+
+        [Theory]
+        [InlineData(0f, 64f)]
+        [InlineData(-5f, 64f)]
+        [InlineData(float.NaN, 64f)]
+        [InlineData(40f, 64f)]
+        [InlineData(58f, 64f)]
+        [InlineData(61.2f, 68f)]
+        [InlineData(80f, 86f)]
+        public void JumpColumnWidth_FitsTheWidestMeasuredContent_NeverBelowTheFloor(float measured, float expected)
+        {
+            // The width is the widest measured content (header or button) plus the slack,
+            // rounded up, and never narrower than the floor: the header and the >>> button
+            // always fit, whatever font size the skin carries.
+            Assert.Equal(expected, MissionProfileWindowUI.ResolveJumpColumnWidth(measured));
+            if (!float.IsNaN(measured) && measured > 0f)
+                Assert.True(MissionProfileWindowUI.ResolveJumpColumnWidth(measured) >= measured);
+        }
+
+        [Fact]
         public void TargetUT_LeadsTenSeconds_ThirtyForAnArrival()
         {
             List<MissionProfileRow> rows = Rows();

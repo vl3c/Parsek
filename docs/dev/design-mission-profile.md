@@ -563,12 +563,12 @@ later change.
 ### 6.1 The rewatch's row action (2026-12-02, owner rulings 2026-12-01)
 
 An extension of the owner-ruled window, not a new surface: during a Mission Rewatch of THIS
-window's mission (and only then) the window gains a narrow first column with one cell per row, and
+window's mission (and only then) the window gains a first column headed `Warp to...` with one button cell per row, and
 the rewatch's F key opens and closes the window on the rewatched mission (owner, 2026-12-01: "maybe
 F should open the profile window so the player can choose what to fast forward to"; "F is good").
-A row ahead of the clock carries `>`, which warps there through a real time warp and arrives 10 s
+A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 10 s
 before the row's moment (30 s before a touchdown, splashdown or dock); the running warp's row
-carries `x` (stop); rows behind the clock carry a greyed `>` ("Already passed. Time only moves
+carries `x` (stop); rows behind the clock carry a greyed `>>>` ("Already passed. Time only moves
 forward in a rewatch"); the phase the mission is in now is drawn bold; while the rewatch enters or
 ends every cell is greyed ("Not available now"). Summary rows, the End row, clipped spans, instants
 after a line's end and other missions' docks have no cell. At the Space Center, in a normal flight
