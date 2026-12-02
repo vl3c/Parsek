@@ -20,7 +20,6 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-
 ## MISSION-REWATCH: from the Space Center, watch a committed mission again from its launch in watch-only mode, then come back to where you were [DESIGNED 2026-12-01, design `docs/dev/design-mission-rewatch.md` rev 4 (the owner's model: a Rewind-to-Launch into flight with the camera drone, mission vessels only, no switching, the save copy put back on leaving; revs 1-3, an all-ghost world, rejected by the owner); step 1 BUILT 2026-12-01 (branch `rewatch-step1`; lane MRW-1 first flown green `2026-12-01_1159` PASS on 698570a02, re-flown green on the save-safety fixes, `2026-12-01_1312` PASS on edd297fe3); step 2 (mission-only) BUILT 2026-12-01 (branch `rewatch-step2`, lane MRW-3 first flown green `2026-12-01_1858` PASS); step 3 PARTLY BUILT 2026-12-01 (branch `rewatch-step3`: the Rewatching title, the pause-menu exits, Quit; the whole-mission end not built, lane MRW-4 and the harness two-boot facility BUILT 2026-12-01 on branch `rewatch-twoboot`, live-proven `2026-12-01_2051` PASS on the fix of REWATCH-RECOVERY-MESSAGE-NOT-SHOWN); feature]
 
 Built bottom up, the owner testing after each step: 1 the loop (button, return point, rewind into flight with the drone, leave and restore, crash recovery), 2 mission-only stepping and switch blocks, 3 overlay, the 10 s automatic leave, the two-boot crash lane.
