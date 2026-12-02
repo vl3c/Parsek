@@ -121,6 +121,7 @@ members = [
 "Parsek.TestCommands.EvaConstructionInputInjection::PoseAndCheck(EVAConstructionModeEditor,Parsek.TestCommands.EvaConstructionAttachPose)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.EvaConstruction.cs:370" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PlaceBesideImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.PlaceBeside.cs:29" }
 "Parsek.TestCommands.PartParityBurstDriver::KillVesselsWithParts(System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["TEST-SEAM"], audit = "TestCommands/PartParityBurstDriver.cs:1192 (main, after the audits): skips the active vessel when killing burst case vessels; reached only from the PartParitySweep seam verb, which the seam refuses while far-watching (H7)" }
+"Parsek.TestCommands.ParsekTestCommandAddon::IsActiveVesselForCleanVessel(Vessel)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.CleanVessel.cs:172" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ActiveVesselPidOrZero()" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.SimulateSwitchClick.cs:426" }
 "Parsek.TestCommands.ParsekTestCommandAddon::ArmActiveVesselWatch(string,string)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.ActiveVesselLoss.cs:24" }
 "Parsek.TestCommands.ParsekTestCommandAddon::BuildDispatchState(Parsek.TestCommands.ParsedCommand)" = { count = 2, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.cs:1572" }
@@ -238,6 +239,7 @@ members = [
 "Parsek.TestCommands.ParsekTestCommandAddon::EvaSeatBoardImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.EvaSeat.cs:48" }
 "Parsek.TestCommands.ParsekTestCommandAddon::FindEvaMoveReference(Vessel,float64&)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.EvaMove.cs:241" }
 "Parsek.TestCommands.ParsekTestCommandAddon::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.TrackingStationRecover.cs:397" }
+"Parsek.TestCommands.ParsekTestCommandAddon::CleanVesselImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.CleanVessel.cs:44" }
 "Parsek.TestCommands.ParsekTestCommandAddon::KscMarkerRecoverImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.KscMarkerRecover.cs:74" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PickUpFlagImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.PickUpFlag.cs:55" }
 "Parsek.TestCommands.ParsekTestCommandAddon::PlaceBesideImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.PlaceBeside.cs:44" }
@@ -335,6 +337,7 @@ guards = [
 "Parsek.ScienceHoldingsTracker::OnVesselWasModified(Vessel)" = { events = ["onVesselWasModified"], status = "guard" }
 "Parsek.TestCommands.PartParityBurstDriver/TriggerListener::OnPartDie(Part)" = { events = ["onPartDie"], status = "exempt", reason = "TEST-SEAM observer of a PartParitySweep burst trial (records died part pids only); the seam refuses its verbs while far-watching (H7)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::OnDriveVesselPartDie(Part)" = { events = ["onPartDie"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
+"Parsek.TestCommands.ParsekTestCommandAddon::OnCleanVesselRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::OnKscRecoverRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::OnRecoverSeamRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::OnTsRecoverRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }

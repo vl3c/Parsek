@@ -1043,6 +1043,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `op=abandon` (test-only) answers OK, then the game quits mid-rewatch. Later ops
     #     (`probe`, `jump`, `profile`, `jumpstop`) are listed at REWATCH_OPS.
     "Rewatch",
+    # ADDITIVE (71 -> 72 implemented, reserved unchanged at 4), todo
+    # ABANDONED-STAGE-REFLY-RECOVERY-LANE:
+    #   CleanVessel pid=<pid> guid=<launch guid>, FLIGHT, TWO-PHASE, 60 s: stock's own
+    #     auto-clean (Vessel.Clean) of a named non-active, unloaded vessel on the home world,
+    #     a quick recovery (onVesselRecovered quick=true) that can run during a live Re-Fly.
+    #     OK `pid= guid= vessel= situation= recovered=true quick= ut=`; world-mutating.
+    "CleanVessel",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1707,6 +1714,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "CrewTransfer": TAIL_ROLE_WORLD_MUTATING,
     # PlaceBeside moves the active vessel into a new orbit.
     "PlaceBeside": TAIL_ROLE_WORLD_MUTATING,
+    # CleanVessel takes a vessel out of the world through stock's auto-clean (a recovery).
+    "CleanVessel": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -1966,6 +1975,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # PlaceBeside is `recording` for DriveVessel's reason: it sets up the subject (two
     # vessels side by side in orbit), never a mission outcome.
     "PlaceBeside": POST_MISSION_ROLE_RECORDING,
+    # CleanVessel is `recording` for KscMarkerRecover's reason: its OK is "stock fired
+    # onVesselRecovered for that launch", and the claims are about what Parsek did with it.
+    "CleanVessel": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -5911,6 +5923,82 @@ def validate_ksc_marker_recover_step(index: int, step_args: Dict) -> List[str]:
     return errors
 
 
+# CleanVessel: mirrored from TestCommands/TestCommandCleanVessel.cs
+# (CleanVesselSourceSyncTests). `pid=` and `guid=` REQUIRED: a persistentId is craft-baked,
+# so the vessel is named by its pid AND its launch guid (Vessel.id), never the pid alone.
+CLEANVESSEL_VERB = "CleanVessel"
+CLEANVESSEL_PID_KEY = "pid"
+CLEANVESSEL_GUID_KEY = "guid"
+CLEANVESSEL_REASONS: Tuple[str, ...] = (
+    "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
+    "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
+    "cleanvessel-target-is-ghost", "cleanvessel-vessel-not-found",
+    "cleanvessel-launch-mismatch", "cleanvessel-target-is-drone",
+    "cleanvessel-target-is-active", "cleanvessel-target-loaded",
+    "cleanvessel-not-home-world",
+)
+CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
+    "cleanvessel-not-recovered", "cleanvessel-not-removed",
+    "cleanvessel-returned-to-menu", "cleanvessel-timeout",
+)
+
+
+def _is_cs_guid_literal(text: str) -> bool:
+    """True when ``Guid.TryParse`` reads ``text`` as a non-empty guid in the N / D / B / P
+    formats (the seam's parse; no surrounding blanks)."""
+    if text != text.strip():
+        return False
+    core = text
+    if len(core) == 38 and ((core[0], core[-1]) in (("{", "}"), ("(", ")"))):
+        core = core[1:-1]
+    if len(core) == 36:
+        parts = core.split("-")
+        if [len(x) for x in parts] != [8, 4, 4, 4, 12]:
+            return False
+        core = "".join(parts)
+    elif core is not text:
+        return False
+    if len(core) != 32 or not re.fullmatch(r"[0-9A-Fa-f]{32}", core):
+        return False
+    return int(core, 16) != 0
+
+
+def validate_clean_vessel_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``CleanVessel`` step: ``pid=`` (an ASCII decimal in
+    1..4294967295) and ``guid=`` (a non-empty guid) REQUIRED, a ``${step.field}`` handle
+    resolved at run time, and no other key."""
+    errors: List[str] = []
+    raw = step_args.get(CLEANVESSEL_PID_KEY)
+    if raw is None or str(raw) == "":
+        errors.append(
+            "driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+            "cleanvessel-pid-arg-missing" % (index, CLEANVESSEL_PID_KEY, CLEANVESSEL_VERB))
+    elif "${" not in str(raw) and not (
+            re.fullmatch(r"[0-9]+", str(raw))
+            and 0 < int(str(raw)) <= RECOVER_PID_MAX):
+        errors.append(
+            "driver.steps[%d].args.%s: %r is not a positive decimal persistentId; the "
+            "seam answers REJECTED cleanvessel-pid-arg-invalid" % (index, CLEANVESSEL_PID_KEY, raw))
+    raw = step_args.get(CLEANVESSEL_GUID_KEY)
+    if raw is None or str(raw) == "":
+        errors.append(
+            "driver.steps[%d].args.%s: %s REQUIRES it (a pid alone never names a launch); "
+            "the seam answers REJECTED cleanvessel-guid-arg-missing"
+            % (index, CLEANVESSEL_GUID_KEY, CLEANVESSEL_VERB))
+    elif "${" not in str(raw) and not _is_cs_guid_literal(str(raw)):
+        errors.append(
+            "driver.steps[%d].args.%s: %r is not a non-empty guid; the seam answers "
+            "REJECTED cleanvessel-guid-arg-invalid" % (index, CLEANVESSEL_GUID_KEY, raw))
+    extra = sorted(str(k) for k in step_args
+                   if k not in (CLEANVESSEL_PID_KEY, CLEANVESSEL_GUID_KEY))
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s and %s, so %s would be "
+                      "silently ignored"
+                      % (index, CLEANVESSEL_VERB, CLEANVESSEL_PID_KEY, CLEANVESSEL_GUID_KEY,
+                         ", ".join(extra)))
+    return errors
+
+
 def validate_safe_write_crash_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape checks for one ``SafeWriteCrash`` step: ``phase=`` is REQUIRED
     (its spelling is the VERB_SCOPED_CLOSED_ARGS row's job) and ``recording=`` is
@@ -9709,6 +9797,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_cycle_vessel_step(i, step_args))
         elif cmd == PLACEBESIDE_VERB:
             errors.extend(validate_place_beside_step(i, step_args))
+        elif cmd == CLEANVESSEL_VERB:
+            errors.extend(validate_clean_vessel_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -14468,6 +14558,21 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "placebeside-target-ambiguous": "driver-gate",
     "placebeside-target-is-active": "driver-gate",
     "placebeside-target-not-in-flight": "driver-gate",
+    # CleanVessel: a malformed arg is the SPEC's fault; a vessel the world does not hold
+    # (or holds as another launch, a ghost, the drone, the active or a loaded vessel, or
+    # away from the home world) is a live state the clean would not act in
+    # (CleanVesselSourceSyncTests).
+    "cleanvessel-pid-arg-missing": "driver-arg",
+    "cleanvessel-pid-arg-invalid": "driver-arg",
+    "cleanvessel-guid-arg-missing": "driver-arg",
+    "cleanvessel-guid-arg-invalid": "driver-arg",
+    "cleanvessel-target-is-ghost": "driver-gate",
+    "cleanvessel-vessel-not-found": "driver-gate",
+    "cleanvessel-launch-mismatch": "driver-gate",
+    "cleanvessel-target-is-drone": "driver-gate",
+    "cleanvessel-target-is-active": "driver-gate",
+    "cleanvessel-target-loaded": "driver-gate",
+    "cleanvessel-not-home-world": "driver-gate",
     # EvaSeatBoard / EvaSeatLeave read no args, so every refusal is a live state the move
     # would not act in (the kerbal not out, no free seat in reach, nobody seated, a tourist,
     # or stock's FSM declining the board) (EvaSeatSourceSyncTests).
@@ -15348,6 +15453,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "placebeside-target-arg-missing", "placebeside-target-arg-conflict",
     "placebeside-target-pid-arg-invalid", "placebeside-distance-arg-missing",
     "placebeside-distance-arg-invalid",
+    "cleanvessel-pid-arg-missing", "cleanvessel-pid-arg-invalid",
+    "cleanvessel-guid-arg-missing", "cleanvessel-guid-arg-invalid",
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",

@@ -27,7 +27,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Never used by any lane
 
-- Seam verbs (of 71 implemented): none
+- Seam verbs (of 72 implemented): `CleanVessel`
 - Dimension values (2 of 251 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
 - In-game test categories (4 of 157 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `PartParity`
 
@@ -741,6 +741,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MemoryProbe | 1 | RFF 1 |
 | PlaceBeside | 1 | RSQ 1 |
 | SafeWriteCrash | 1 | ST 1 |
+| CleanVessel | - | - |
 
 ## Lanes per in-game test category
 
