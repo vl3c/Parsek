@@ -2349,6 +2349,20 @@ namespace Parsek
             ensureGhostOrbitRenderersAttempted = false;
         }
 
+        /// <summary>
+        /// The vessel name the watch-exit line names: the saved camera vessel's when one
+        /// was saved, else the active vessel's. Stock keeps a stock craft's name as its
+        /// "#autoLOC_..." key until display time, so the name goes through the localizer.
+        /// </summary>
+        internal static string ResolveWatchExitTargetName(
+            bool hasSavedCameraVessel, string savedVesselName, string activeVesselName)
+        {
+            string raw = hasSavedCameraVessel ? savedVesselName : activeVesselName;
+            if (raw == null)
+                return hasSavedCameraVessel ? null : "unknown";
+            return Recording.ResolveLocalizedName(raw);
+        }
+
         private void RestoreCameraAfterWatchExit(bool skipCameraRestore)
         {
             FlightCamera flightCamera = GetFlightCameraSafe();
@@ -2362,9 +2376,8 @@ namespace Parsek
             Vessel activeVessel = GetActiveVesselSafe();
             string recVesselName = watchedRecordingIndex < committed.Count
                 ? committed[watchedRecordingIndex].VesselName : "?";
-            string targetName = savedCameraVessel != null
-                ? savedCameraVessel.vesselName
-                : (activeVessel?.vesselName ?? "unknown");
+            string targetName = ResolveWatchExitTargetName(
+                savedCameraVessel != null, savedCameraVessel?.vesselName, activeVessel?.vesselName);
             ParsekLog.Info("CameraFollow",
                 $"Exiting watch mode for recording #{watchedRecordingIndex} \"{recVesselName}\" \u2014 returning to {targetName}");
 
@@ -2620,6 +2633,8 @@ namespace Parsek
             if (!IsWatchingGhost)
                 return;
             if (TryCycleToNewerMissionCopyInFarWatch())
+                return;
+            if (TryCycleToNewerOverlapCopyInFarWatch(RecordingStore.CommittedRecordings))
                 return;
 
             var committed = RecordingStore.CommittedRecordings;
@@ -3708,6 +3723,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the engine draws the recording's own loop (its Loop toggle, outside any
+        /// mission loop unit): the engine keeps drawing its cycles, so a watch on one of them
+        /// stays. Reads the engine's own loop decision, not the Loop toggle's offer rule
+        /// (<see cref="Recording.IsLoopableRecording"/>): a row the load's optimizer split off a
+        /// looped recording (an orbital coast with no launch site) keeps the loop and is drawn
+        /// looping although the table would not offer the toggle on it.
+        /// </summary>
+        internal static bool RecordingLoopsOnItsOwn(Recording rec)
+        {
+            return rec != null && GhostPlaybackEngine.ShouldLoopPlayback(rec);
+        }
+
+        /// <summary>
         /// Resolves the ghost state being followed in watch mode. Searches overlap ghosts
         /// when watching a specific cycle, falls back to primary if the tracked cycle is lost.
         /// </summary>
@@ -3723,8 +3751,14 @@ namespace Parsek
                 // live loop ghost to follow. Falling back to a stale/dying primary below would
                 // point the camera at a destroyed transform (null FlightCamera.Target), which
                 // floods stock KSP with NREs. Return null so the per-frame no-target safety net
-                // exits watch cleanly and restores the active-vessel camera.
-                if (!host.Engine.IsLoopUnitMember(watchedRecordingIndex))
+                // exits watch cleanly and restores the active-vessel camera. A recording looping on
+                // its own Loop toggle is never a unit member and keeps its cycles: it stays watched.
+                var committedForLoop = RecordingStore.CommittedRecordings;
+                Recording watchedLoopRec = committedForLoop != null && watchedRecordingIndex >= 0
+                    && watchedRecordingIndex < committedForLoop.Count
+                    ? committedForLoop[watchedRecordingIndex] : null;
+                if (!host.Engine.IsLoopUnitMember(watchedRecordingIndex)
+                    && !RecordingLoopsOnItsOwn(watchedLoopRec))
                 {
                     ParsekLog.VerboseRateLimited("CameraFollow",
                         "watch-member-dropped:" + watchedRecordingIndex.ToString(CultureInfo.InvariantCulture),

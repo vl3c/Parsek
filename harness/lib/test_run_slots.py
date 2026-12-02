@@ -209,6 +209,22 @@ class SlotChildTests(_SlotBox):
         log = self._refused(rt, self.specs("SLOT-A"), hlib.PORT_BUSY_SUBKIND)
         self.assertIn("port-busy: kRPC port(s) [50003]", log)
 
+    def test_a_disk_under_the_floor_refuses_before_staging(self):
+        rt = _PrebuiltRuntime("pass")
+        rt.disk_free = 2 * 1024 ** 3
+        with mock.patch.dict(os.environ, {hlib.DISK_FLOOR_ENV: ""}):
+            log = self._refused(rt, self.specs("SLOT-A", "SLOT-B"), hlib.DISK_FLOOR_SUBKIND)
+        self.assertIn("disk-floor: free 2.0 GB is under the 15.0 GB floor", log)
+
+    def test_a_disk_above_the_floor_flies(self):
+        rt = _PrebuiltRuntime("pass")
+        rt.disk_free = 40 * 1024 ** 3
+        with mock.patch.dict(os.environ, {hlib.DISK_FLOOR_ENV: ""}):
+            code, _ = self.fly_slot(self.specs("SLOT-A"), rt)
+        self.assertEqual(0, code, self.log_text())
+        self.assertIn("disk-floor free=%d floor=%d result=ok" % (40 * 1024 ** 3, 15 * 1024 ** 3),
+                      self.log_text())
+
     def test_a_lane_of_another_profile_is_refused(self):
         self._refused(_PrebuiltRuntime("pass"), self.specs("SLOT-T", profile="stock-tree"),
                       hlib.SLOT_PROFILE_MISMATCH_SUBKIND)

@@ -125,6 +125,10 @@ namespace Parsek
                 // node. The default would PRESERVE it and the replay would mark the node
                 // crewed (or uncrewed) by a flight the merge deleted (REPLAY-MANNED-UPGRADE-LOST).
                 case GameActionType.MilestoneKindAchieved:
+                // MilestoneRecordReached: an unpaid world record a superseded flight reached.
+                // The default would PRESERVE it and the replay would restore a record the
+                // merge deleted (REPLAY-RECORD-UNPAID-REACH-LOST).
+                case GameActionType.MilestoneRecordReached:
                 // ScienceLabEarning: lab science a superseded flight transmitted or
                 // recovered. Like a ScienceEarning, it goes with the flight; the default
                 // would PRESERVE it and keep crediting science the merge deleted.

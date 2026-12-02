@@ -10,6 +10,10 @@ Not released yet.
 
 ### Changed
 
+- **Flying next to a ghost no longer pays the Rendezvous world-first.** Only a real vessel counts.
+  (GHOST-MAP-RENDEZVOUS-PAYS)
+- **Watching a far ghost no longer starts a rescue or tracks an asteroid it passes.** Only your own
+  ship can. (FAR-WATCH-DRONE-LOAD-BUBBLE-CHANGES-DISCOVERY)
 - **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
   not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
 - **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
@@ -19,6 +23,10 @@ Not released yet.
 - **Esc closes the Parsek window in front**, the main window last; closing the main window closes
   every Parsek window. (ESC-CLOSES-WINDOWS)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
+- **In a far watch, W reaches the newer copy of a recording that loops with overlapping copies,**
+  near your ship through the near watch. (FAR-WATCH-W-OVERLAP-COPIES)
+- **Watching a recording you looped with its own Loop toggle no longer ends the moment it starts.**
+  (PLAIN-LOOP-WATCH-ENDS-AT-ONCE)
 - **Time warp goes to 1x when a watch ends** and the camera comes back to your ship, whatever the
   rate was during the watch. (WATCH-END-WARP-TO-1X)
 - **A watched ghost that ends under time warp now drops warp to 1x and becomes real at once,**
@@ -48,6 +56,14 @@ Not released yet.
 
 ### Fixed
 
+- **A world record you set without pay, such as a short dive, survives a rewind and fast-forward**
+  with its value and date. (REPLAY-RECORD-UNPAID-REACH-LOST)
+- **A rescue pod comes back at its pickup after a second rewind** to a launch made while it was a
+  ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
+- **A watched ship no longer snaps its orientation when its replay switches to orbit or to its
+  next recording;** in orbit it points along its path and turns smoothly. (GHOST-ATTITUDE-SEAMS)
+- **Saving is faster in a career with many recordings:** a save no longer re-reads every unchanged
+  recording file, so scene changes and quicksaves stop stalling. (SAVE-CLEAN-RECORDINGS-RECHECKED)
 - **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
   clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
 - **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it

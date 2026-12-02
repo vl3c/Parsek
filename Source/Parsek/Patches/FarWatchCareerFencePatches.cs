@@ -83,6 +83,19 @@ namespace Parsek.Patches
             return loadedIsDrone || activeIsDrone;
         }
 
+        /// <summary>
+        /// Rendezvous with a ghost (todo GHOST-MAP-RENDEZVOUS-PAYS): a ghost's map vessel is
+        /// Owned and loads within physics range like any vessel, so stock would track it against
+        /// the active ship and pay the ship's Rendezvous world-first, at any time, no far watch
+        /// needed. Ghosts never change real game state, so either side being a ghost map vessel
+        /// refuses the tracker. The active side is checked too (the mirror: the reference stock
+        /// pairs it with), although stock's own switch guards keep a ghost from being active.
+        /// </summary>
+        internal static bool ShouldRefuseGhostRendezvous(bool loadedIsGhostMapVessel, bool activeIsGhostMapVessel)
+        {
+            return loadedIsGhostMapVessel || activeIsGhostMapVessel;
+        }
+
         internal static string FormatFenced(string site, uint vesselPid, bool droneActive)
         {
             return string.Format(CultureInfo.InvariantCulture,
@@ -326,6 +339,17 @@ namespace Parsek.Patches
         static bool Prefix(Vessel __0)
         {
             if (ParsekGameModeGate.CheckInert("FarWatchRendezvousFencePatch.Prefix")) return true; // S9 game-mode gate
+            bool loadedIsGhost = IsGhostMapVesselCore(__0);
+            bool activeIsGhost = ActiveIsGhostMapVesselCore();
+            if (FarWatchFencePolicy.ShouldRefuseGhostRendezvous(loadedIsGhost, activeIsGhost))
+            {
+                uint gpid = 0;
+                try { gpid = __0 != null ? __0.persistentId : 0u; } catch (Exception) { }
+                ParsekLog.Info(FarWatchFencePolicy.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "refused Rendezvous.OnVesselLoaded for a ghost map vessel vessel={0} loadedIsGhost={1} activeIsGhost={2}",
+                    gpid, loadedIsGhost, activeIsGhost));
+                return false;
+            }
             if (!CameraDroneIdentity.Exists)
                 return true;
             bool loadedIsDrone = __0 != null && CameraDrone.Is(__0);
@@ -338,6 +362,26 @@ namespace Parsek.Patches
                 "fenced Rendezvous.OnVesselLoaded vessel={0} loadedIsDrone={1} droneActive={2}",
                 pid, loadedIsDrone, activeIsDrone));
             return false;
+        }
+
+        // Kept out of Prefix: Harmony compiles the patched method's prefix, which must not name
+        // a Unity internalcall directly; NoInlining keeps the Release JIT from folding it back.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool IsGhostMapVesselCore(Vessel v)
+        {
+            if (v == null)
+                return false;
+            uint pid;
+            try { pid = v.persistentId; } catch (Exception) { return false; }
+            return GhostMapPresence.IsGhostMapVessel(pid);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ActiveIsGhostMapVesselCore()
+        {
+            Vessel active;
+            try { active = FlightGlobals.ActiveVessel; } catch (Exception) { return false; }
+            return IsGhostMapVesselCore(active);
         }
     }
 
