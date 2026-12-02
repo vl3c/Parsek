@@ -318,6 +318,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The space objects (asteroids, comets: <see cref="VesselType.SpaceObject"/>) of the loaded
+        /// world by pid, with their launch guid, for
+        /// <see cref="ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches"/>.
+        /// </summary>
+        internal static Dictionary<uint, string> CollectSpaceObjectGuids(List<ProtoVessel> vessels)
+        {
+            var map = new Dictionary<uint, string>();
+            if (vessels == null)
+                return map;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                var pv = vessels[i];
+                if (pv == null || pv.persistentId == 0u || pv.vesselType != VesselType.SpaceObject
+                    || pv.vesselID == Guid.Empty)
+                    continue;
+                if (!map.ContainsKey(pv.persistentId))
+                    map[pv.persistentId] = pv.vesselID.ToString("N");
+            }
+            return map;
+        }
+
+        /// <summary>
         /// Puts back the persisted spawn-death count (<c>spawnDeathCount</c>) the in-session
         /// tree-mutable-state reset zeroed, the same way the cold-load codec reads it, so
         /// <see cref="VesselSpawner.MaxSpawnDeathCycles"/> binds across scene changes: a vessel

@@ -338,6 +338,8 @@ namespace Parsek
                 RecordingStore.CommittedTrees, rewindUT,
                 id => supersededClaimants.ContainsKey(id) || SessionSuppressionState.IsSuppressed(id),
                 out claimsSkipped);
+            int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
+                changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));
             int matchedWithoutFuture;
             List<ReFlyHoldEntry> entries = ReFlyInvokeHold.Classify(
                 survivors, excluded, RecordingStore.CommittedRecordings, Ledger.Actions,
@@ -364,6 +366,7 @@ namespace Parsek
                 $"matchedWithoutFuture={matchedWithoutFuture.ToString(ic)} " +
                 $"cutoffUT={rewindUT.ToString("F1", ic)} " +
                 $"changeClaims={changeClaims.Count.ToString(ic)} claimsSkipped={claimsSkipped.ToString(ic)} " +
+                $"spaceObjectClaims={spaceObjectClaims.ToString(ic)} " +
                 $"savedOnMarker={(marker != null)}");
         }
 

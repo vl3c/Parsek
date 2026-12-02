@@ -111,6 +111,10 @@ Not released yet.
   then empty, and the kerbal joins your crew when that flight ends. (REWOUND-RESCUE-POD-STAYS-LIVE)
 - **A rescue pod comes back at its pickup after a second rewind** to a launch made while it was a
   ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
+- **Ground science picked up by a later flight is a ghost after a rewind** to before the pickup,
+  so it can't be picked up twice or keep working. (SEALED-FATE-RULINGS-2026-11-30)
+- **A Klaw-grabbed asteroid is a ghost after a rewind** to before the grab, also for grabs recorded
+  by 1.0.3 and earlier.
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no
