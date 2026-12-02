@@ -42,6 +42,12 @@ id = "FW-30-far-watch-w-overlap-copies"
 # near case never came; the derived fixture now makes the pad debris the active vessel. The
 # re-key's first drone write was sampled as a 600 km follow error (`ghostDevM=600197`, todo
 # FAR-WATCH-REKEY-DEVIATION-SPIKE, fixed: the write opens the jump sample window).
+# FLIGHT 7 (`2026-12-01_2351`, PARSEK-FAIL(expectations)): a lane error. Stock removed the pad
+# debris ship as `debris cluttering up KSC` the moment the drone took the focus (todo
+# FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS, filed), so the W read fell back to the drone's distance
+# (600.2 / 555.3 km) and the near case never came; the derived fixture types that vessel a Ship.
+# The 600 km deviation sample came in the frame of the W press, before the re-key; that frame is
+# skipped now too.
 # HOST: the DERIVED `kerbin-splashdown-overlap-loop`
 # (`harness/tools/build_kerbin_splashdown_overlap_loop.py`, drift-gated by
 # `harness/lib/test_kerbin_splashdown_overlap_loop.py`): `kerbin-splashdown-recorded` byte for

@@ -23,7 +23,10 @@ data: every sidecar stays byte for byte. The recording is loopable
 THE SECOND EDIT is the player's ship: `FLIGHTSTATE activeVessel = 1` -> `2`, the Kerbal X debris
 LANDED on the pad (pid 1013365558) instead of the recorded Kerbal X itself, splashed down about
 1,200 km downrange (FW-30 `2026-12-01_2341` read every coast copy over 1,100 km from that ship,
-so no copy could fly near it).
+so no copy could fly near it). That vessel's `type = Debris` becomes `type = Ship`: stock removes a
+Debris-type vessel parked at KSC as soon as it is not the active vessel (FW-30 `2026-12-01_2351`:
+`Vessel Kerbal X Debris was removed from the game: it was debris cluttering up KSC` the moment
+the drone took the focus, todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS).
 
 WHAT THE LOOP DOES (read from FW-30's flights, 2026-12-01): the cold load's optimizer pass splits
 the recording into three rows that each keep the loop values (`Split candidate
@@ -76,6 +79,10 @@ TARGET_PERIOD_LINE = "loopIntervalSeconds = %d" % LOOP_PERIOD_SECONDS
 SHIP_PID = "1013365558"
 SOURCE_ACTIVE_LINE = "activeVessel = 1"
 TARGET_ACTIVE_LINE = "activeVessel = 2"
+# Stock removes a Debris-type vessel parked at KSC once it is not the active vessel ("it was
+# debris cluttering up KSC"), which the far watch's drone makes it: the ship is typed a Ship.
+SOURCE_SHIP_TYPE_LINE = "type = Debris"
+TARGET_SHIP_TYPE_LINE = "type = Ship"
 
 
 def _read(path: str) -> bytes:
@@ -102,17 +109,26 @@ def _replace_value_line(body: str, old: str, new: str) -> str:
     return ("\n" + body + "\n").replace(hits[0] + old + "\n", hits[0] + new + "\n", 1)[1:-1]
 
 
+_VESSEL_RE = re.compile(r"\n\t\tVESSEL\n\t\t\{\n(.*?)\n\t\t\}(?=\n)", re.S)
+
+
 def flight_vessels(text: str) -> list:
     """The bodies of the FLIGHTSTATE VESSEL nodes, in save order (activeVessel indexes them)."""
-    return re.findall(r"\n\t\tVESSEL\n\t\t\{\n(.*?)\n\t\t\}(?=\n)", text, re.S)
+    return _VESSEL_RE.findall(text)
 
 
 def _set_active_vessel(text: str) -> str:
     index = int(TARGET_ACTIVE_LINE.rsplit(" ", 1)[1])
-    vessels = flight_vessels(text)
-    pid = re.search(r"(?:^|\n)\t\t\tpersistentId = ([^\n]*)", vessels[index]) if index < len(vessels) else None
+    spans = [m.span(1) for m in _VESSEL_RE.finditer(text)]
+    if index >= len(spans):
+        raise SystemExit("%s has %d vessels, no vessel %d" % (SOURCE, len(spans), index))
+    start, end = spans[index]
+    body = text[start:end]
+    pid = re.search(r"(?:^|\n)\t\t\tpersistentId = ([^\n]*)", body)
     if pid is None or pid.group(1) != SHIP_PID:
         raise SystemExit("vessel %d of %s is not the pad debris %s" % (index, SOURCE, SHIP_PID))
+    body = _replace_value_line(body, SOURCE_SHIP_TYPE_LINE, TARGET_SHIP_TYPE_LINE)
+    text = text[:start] + body + text[end:]
     old = "\n\t\t" + SOURCE_ACTIVE_LINE + "\n"
     if text.count(old) != 1:
         raise SystemExit("%s carries %d '%s' line(s), expected one" % (SOURCE, text.count(old), SOURCE_ACTIVE_LINE))

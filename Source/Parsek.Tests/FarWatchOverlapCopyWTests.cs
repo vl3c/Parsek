@@ -180,6 +180,15 @@ namespace Parsek.Tests
             Assert.True(write >= 0 && open > write && call > open && clear > call,
                 $"write={write} open={open} call={call} clear={clear}");
             Assert.Equal("LoopCopyRekey", FarWatchDecisions.LoopCopyRekeyJumpKind);
+
+            // The frame of the W press itself, before the follow tick re-keys (FW-30 2026-12-01_2351:
+            // the write's window opened, and the 600 km sample came one frame earlier).
+            int sample = main.IndexOf("internal void SampleGhostDeviation()", System.StringComparison.Ordinal);
+            int pending = main.IndexOf("FarWatchGapDecisions.FollowCycleChanged(followedCycle", sample, System.StringComparison.Ordinal);
+            int window = main.IndexOf("FarWatchDecisions.InFollowJumpSampleWindow(", sample, System.StringComparison.Ordinal);
+            int count = main.IndexOf("ghostDevSamples++;", sample, System.StringComparison.Ordinal);
+            Assert.True(sample >= 0 && pending > sample && window > pending && count > window,
+                $"sample={sample} pending={pending} window={window} count={count}");
         }
     }
 }

@@ -1232,6 +1232,16 @@ namespace Parsek
                 ghostDevSkips++;
                 return;
             }
+            // The watch moved to another copy of the loop (a W press, the watched copy gone) and
+            // the follow has not re-keyed yet: the drone still stands at the old copy this frame.
+            if (FarWatchGapDecisions.FollowCycleChanged(followedCycle, FarWatchGapDecisions.EffectiveFollowCycle(
+                    host.WatchedOverlapCycleIndexForFarWatch, host.SlotLoopCycleForFarWatch(ghostIndex))))
+            {
+                ghostDevJumpSkips++;
+                if (dev > ghostDevJumpWindowMax)
+                    ghostDevJumpWindowMax = dev;
+                return;
+            }
             if (FarWatchDecisions.InFollowJumpSampleWindow(ReadFrameCountCore(), ghostDevSkipUntilFrame))
             {
                 ghostDevJumpSkips++;

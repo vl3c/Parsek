@@ -2768,7 +2768,7 @@ GAME
 			pid = e48897b58b624981b539b480c061cd90
 			persistentId = 1013365558
 			name = Kerbal X Debris
-			type = Debris
+			type = Ship
 			sit = LANDED
 			landed = True
 			skipGroundPositioning = False

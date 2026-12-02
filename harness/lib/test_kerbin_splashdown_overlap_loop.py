@@ -72,7 +72,8 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         changed = [(a.strip(), b.strip()) for a, b in zip(src_lines, der_lines) if a != b]
         self.assertEqual(sorted([(self.builder.SOURCE_LOOP_LINE, self.builder.TARGET_LOOP_LINE),
                                  (self.builder.SOURCE_PERIOD_LINE, self.builder.TARGET_PERIOD_LINE),
-                                 (self.builder.SOURCE_ACTIVE_LINE, self.builder.TARGET_ACTIVE_LINE)]),
+                                 (self.builder.SOURCE_ACTIVE_LINE, self.builder.TARGET_ACTIVE_LINE),
+                                 (self.builder.SOURCE_SHIP_TYPE_LINE, self.builder.TARGET_SHIP_TYPE_LINE)]),
                          sorted(changed))
         self.assertEqual(1, self.derived.count("loopPlayback = True"))
         self.assertEqual(0, self.source.count("loopPlayback = True"))
@@ -118,6 +119,8 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         ship = vessels[active]
         self.assertEqual(SHIP_PID, re.search(r"\n\t\t\tpersistentId = ([^\n]*)", ship).group(1))
         self.assertEqual("LANDED", re.search(r"\n\t\t\tsit = ([^\n]*)", ship).group(1))
+        # Stock removes a Debris-type vessel parked at KSC once the drone takes the focus.
+        self.assertEqual("Ship", re.search(r"(?:^|\n)\t\t\ttype = ([^\n]*)", ship).group(1))
 
     def test_fw30_flies_this_fixture_on_the_recording(self):
         with open(FW30, "rb") as fh:
