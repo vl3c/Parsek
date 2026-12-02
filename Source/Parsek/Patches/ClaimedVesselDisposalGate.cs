@@ -92,8 +92,8 @@ namespace Parsek
         /// kerbal out of it, after the current UT; positive launch identity only). A stock
         /// revert's launch vessel is handed back to the player only for the reverted flight's
         /// own claims: the scan drops those per claim (<c>RewindVesselHold.IsRevertLaunchClaim</c>,
-        /// saved with the holds, so it outlives a scene change and a cold load), and a claim by
-        /// any other tree still holds the vessel. Returns the use of <paramref name="pid"/> or null.
+        /// saved with the holds, so it outlives a scene change and a cold load), and any other
+        /// claim, a later flight of it in the same tree included, still holds the vessel. Returns the use of <paramref name="pid"/> or null.
         /// </summary>
         internal static ReFlyHoldEntry SelectFutureUse(IList<ReFlyHoldEntry> futureEntries, uint pid)
         {

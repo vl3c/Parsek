@@ -55,17 +55,31 @@ namespace Parsek
 
         /// <summary>
         /// The launch vessel of a stock revert (the pad vessel after a Revert to Launch) and the
-        /// committed trees whose uses of it that revert skipped (<see cref="TreeIds"/>): the
-        /// reverted flight's own recordings fly the same launch later, but the revert handed that
-        /// vessel back to the player, so those trees' claims on it hold and grey nothing. A claim
-        /// on it by any other tree (a later mission docking to it) still does.
+        /// committed recordings whose uses of it that revert skipped: the reverted flight's own
+        /// recordings fly the same launch later, but the revert handed that vessel back to the
+        /// player, so those claims hold and grey nothing. The scope is the recordings themselves
+        /// (<see cref="RecordingIds"/>) and their optimizer pieces (<see cref="Chains"/>: an
+        /// optimizer split keeps the head's id and puts both halves on one chain, a merge keeps
+        /// the earlier piece of a chain). Any other claim on the vessel, a later flight of it in
+        /// the same tree (a switch continuation is a new recording on no chain) included, still
+        /// holds it.
         /// </summary>
         internal sealed class RevertLaunch
         {
             public uint Pid;
             public string Guid;
-            public List<string> TreeIds = new List<string>();
+            public List<string> RecordingIds = new List<string>();
+            public List<RevertLaunchChain> Chains = new List<RevertLaunchChain>();
         }
+
+        /// <summary>One optimizer chain of a revert launch's own recordings (tree id + chain id).</summary>
+        internal sealed class RevertLaunchChain
+        {
+            public string TreeId;
+            public string ChainId;
+        }
+
+        internal const string RevertLaunchChainNodeName = "CHAIN";
 
         private static readonly List<RevertLaunch> revertLaunches = new List<RevertLaunch>();
 
@@ -141,18 +155,22 @@ namespace Parsek
         /// <summary>
         /// Records the launch vessel of a stock revert (pid AND a known launch guid; a vessel
         /// with no guid cannot be told from a relaunch of the same craft, so it is not recorded)
-        /// with the trees whose claims on it the revert handed back, merged into an existing
-        /// record of the same vessel. Returns how many tree ids were new.
+        /// with the claiming recordings the revert handed back (<paramref name="claimants"/>:
+        /// each one's id, and its tree + chain when it is on a chain), merged into an existing
+        /// record of the same vessel. Returns how many recording ids were new.
         /// </summary>
-        internal static int AddRevertLaunch(uint pid, string guid, IList<string> treeIds, string reason)
+        internal static int AddRevertLaunch(uint pid, string guid, IList<Recording> claimants, string reason)
         {
             string g = VesselLaunchIdentity.NormalizeGuid(guid);
-            int treeCount = treeIds != null ? treeIds.Count : 0;
-            if (pid == 0u || g == null || treeCount == 0)
+            int count = 0;
+            if (claimants != null)
+                for (int i = 0; i < claimants.Count; i++)
+                    if (claimants[i] != null && !string.IsNullOrEmpty(claimants[i].RecordingId)) count++;
+            if (pid == 0u || g == null || count == 0)
             {
                 ParsekLog.Verbose(Tag, string.Format(ic,
-                    "Revert launch vessel not recorded: pid={0} guid={1} trees={2} (needs all three) reason={3}",
-                    pid, guid ?? "(none)", treeCount, reason ?? "unspecified"));
+                    "Revert launch vessel not recorded: pid={0} guid={1} claimants={2} (needs all three) reason={3}",
+                    pid, guid ?? "(none)", count, reason ?? "unspecified"));
                 return 0;
             }
             RevertLaunch r = FindRevertLaunch(pid, g, revertLaunches);
@@ -162,17 +180,33 @@ namespace Parsek
                 revertLaunches.Add(r);
             }
             int added = 0;
-            for (int i = 0; i < treeIds.Count; i++)
+            for (int i = 0; i < claimants.Count; i++)
             {
-                if (string.IsNullOrEmpty(treeIds[i]) || r.TreeIds.Contains(treeIds[i])) continue;
-                r.TreeIds.Add(treeIds[i]);
-                added++;
+                Recording rec = claimants[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                if (!r.RecordingIds.Contains(rec.RecordingId))
+                {
+                    r.RecordingIds.Add(rec.RecordingId);
+                    added++;
+                }
+                AddChain(r, rec.TreeId, rec.ChainId);
             }
             ParsekLog.Info(Tag, string.Format(ic,
-                "Revert launch vessel recorded: pid={0} guid={1} trees={2} newTrees={3} records={4} reason={5}",
-                pid, g, string.Join(",", r.TreeIds.ToArray()), added, revertLaunches.Count,
+                "Revert launch vessel recorded: pid={0} guid={1} recordings={2} chains={3} newRecordings={4} records={5} reason={6}",
+                pid, g, string.Join(",", r.RecordingIds.ToArray()), r.Chains.Count, added, revertLaunches.Count,
                 reason ?? "unspecified"));
             return added;
+        }
+
+        private static void AddChain(RevertLaunch r, string treeId, string chainId)
+        {
+            if (string.IsNullOrEmpty(treeId) || string.IsNullOrEmpty(chainId)) return;
+            for (int c = 0; c < r.Chains.Count; c++)
+                if (r.Chains[c] != null
+                    && string.Equals(r.Chains[c].TreeId, treeId, StringComparison.Ordinal)
+                    && string.Equals(r.Chains[c].ChainId, chainId, StringComparison.Ordinal))
+                    return;
+            r.Chains.Add(new RevertLaunchChain { TreeId = treeId, ChainId = chainId });
         }
 
         /// <summary>Replaces the recorded revert launch vessels (a load's own, or none).</summary>
@@ -186,7 +220,7 @@ namespace Parsek
                 {
                     RevertLaunch r = next[i];
                     string g = VesselLaunchIdentity.NormalizeGuid(r?.Guid);
-                    if (r == null || r.Pid == 0u || g == null || r.TreeIds == null || r.TreeIds.Count == 0)
+                    if (r == null || r.Pid == 0u || g == null || r.RecordingIds == null || r.RecordingIds.Count == 0)
                         continue;
                     RevertLaunch into = FindRevertLaunch(r.Pid, g, revertLaunches);
                     if (into == null)
@@ -194,9 +228,13 @@ namespace Parsek
                         into = new RevertLaunch { Pid = r.Pid, Guid = g };
                         revertLaunches.Add(into);
                     }
-                    for (int t = 0; t < r.TreeIds.Count; t++)
-                        if (!string.IsNullOrEmpty(r.TreeIds[t]) && !into.TreeIds.Contains(r.TreeIds[t]))
-                            into.TreeIds.Add(r.TreeIds[t]);
+                    for (int t = 0; t < r.RecordingIds.Count; t++)
+                        if (!string.IsNullOrEmpty(r.RecordingIds[t]) && !into.RecordingIds.Contains(r.RecordingIds[t]))
+                            into.RecordingIds.Add(r.RecordingIds[t]);
+                    if (r.Chains != null)
+                        for (int c = 0; c < r.Chains.Count; c++)
+                            if (r.Chains[c] != null)
+                                AddChain(into, r.Chains[c].TreeId, r.Chains[c].ChainId);
                 }
             }
             if (before != 0 || revertLaunches.Count != 0)
@@ -223,16 +261,41 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: is a claim by a recording of tree <paramref name="claimantTreeId"/> on vessel
-        /// (<paramref name="pid"/>, <paramref name="guid"/>) one a stock revert handed back?
-        /// Only when that vessel is a recorded revert launch AND the tree is one of its own.
+        /// Pure: is the claim of recording <paramref name="claimant"/> on vessel
+        /// (<paramref name="pid"/>, <paramref name="guid"/>) one a stock revert handed back? Only
+        /// when that vessel is a recorded revert launch and the claimant is one of the record's
+        /// recordings or an optimizer piece of one: its tree + chain is a recorded chain, or the
+        /// chain a recorded recording is on now (<paramref name="recordingById"/>; a split after
+        /// the revert gives a chainless head its first chain). A recording on no chain matches by
+        /// id only.
         /// </summary>
         internal static bool IsRevertLaunchClaim(
-            uint pid, string guid, string claimantTreeId, IReadOnlyList<RevertLaunch> launches)
+            uint pid, string guid, Recording claimant, IReadOnlyList<RevertLaunch> launches,
+            Func<string, Recording> recordingById)
         {
-            if (string.IsNullOrEmpty(claimantTreeId)) return false;
+            if (claimant == null || string.IsNullOrEmpty(claimant.RecordingId)) return false;
             RevertLaunch r = FindRevertLaunch(pid, guid, launches);
-            return r != null && r.TreeIds != null && r.TreeIds.Contains(claimantTreeId);
+            if (r == null) return false;
+            if (r.RecordingIds != null && r.RecordingIds.Contains(claimant.RecordingId)) return true;
+            if (string.IsNullOrEmpty(claimant.ChainId) || string.IsNullOrEmpty(claimant.TreeId)) return false;
+            if (r.Chains != null)
+                for (int c = 0; c < r.Chains.Count; c++)
+                    if (r.Chains[c] != null
+                        && string.Equals(r.Chains[c].TreeId, claimant.TreeId, StringComparison.Ordinal)
+                        && string.Equals(r.Chains[c].ChainId, claimant.ChainId, StringComparison.Ordinal))
+                        return true;
+            if (recordingById != null && r.RecordingIds != null)
+            {
+                for (int i = 0; i < r.RecordingIds.Count; i++)
+                {
+                    Recording own = recordingById(r.RecordingIds[i]);
+                    if (own != null && !string.IsNullOrEmpty(own.ChainId)
+                        && string.Equals(own.TreeId, claimant.TreeId, StringComparison.Ordinal)
+                        && string.Equals(own.ChainId, claimant.ChainId, StringComparison.Ordinal))
+                        return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -524,16 +587,29 @@ namespace Parsek
             for (int i = 0; i < revertLaunches.Count; i++)
             {
                 RevertLaunch r = revertLaunches[i];
-                if (r == null || r.Pid == 0u || string.IsNullOrEmpty(r.Guid) || r.TreeIds == null || r.TreeIds.Count == 0)
+                if (r == null || r.Pid == 0u || string.IsNullOrEmpty(r.Guid)
+                    || r.RecordingIds == null || r.RecordingIds.Count == 0)
                     continue;
                 if (root == null)
                     root = parsekNode.AddNode(NodeName);
                 ConfigNode n = root.AddNode(RevertLaunchNodeName);
                 n.AddValue("pid", r.Pid.ToString(ic));
                 n.AddValue("guid", r.Guid);
-                for (int t = 0; t < r.TreeIds.Count; t++)
-                    if (!string.IsNullOrEmpty(r.TreeIds[t]))
-                        n.AddValue("tree", r.TreeIds[t]);
+                for (int t = 0; t < r.RecordingIds.Count; t++)
+                    if (!string.IsNullOrEmpty(r.RecordingIds[t]))
+                        n.AddValue("rec", r.RecordingIds[t]);
+                if (r.Chains != null)
+                {
+                    for (int c = 0; c < r.Chains.Count; c++)
+                    {
+                        RevertLaunchChain ch = r.Chains[c];
+                        if (ch == null || string.IsNullOrEmpty(ch.TreeId) || string.IsNullOrEmpty(ch.ChainId))
+                            continue;
+                        ConfigNode cn = n.AddNode(RevertLaunchChainNodeName);
+                        cn.AddValue("tree", ch.TreeId);
+                        cn.AddValue("chain", ch.ChainId);
+                    }
+                }
             }
             return written;
         }
@@ -594,12 +670,15 @@ namespace Parsek
                 if (g == null)
                     continue;
                 var r = new RevertLaunch { Pid = pid, Guid = g };
-                string[] trees = nodes[i].GetValues("tree");
-                for (int t = 0; t < trees.Length; t++)
-                    if (!string.IsNullOrEmpty(trees[t]) && !r.TreeIds.Contains(trees[t]))
-                        r.TreeIds.Add(trees[t]);
-                if (r.TreeIds.Count == 0)
+                string[] recs = nodes[i].GetValues("rec");
+                for (int t = 0; t < recs.Length; t++)
+                    if (!string.IsNullOrEmpty(recs[t]) && !r.RecordingIds.Contains(recs[t]))
+                        r.RecordingIds.Add(recs[t]);
+                if (r.RecordingIds.Count == 0)
                     continue;
+                ConfigNode[] chains = nodes[i].GetNodes(RevertLaunchChainNodeName);
+                for (int c = 0; c < chains.Length; c++)
+                    AddChain(r, chains[c].GetValue("tree"), chains[c].GetValue("chain"));
                 result.Add(r);
             }
             return result;
