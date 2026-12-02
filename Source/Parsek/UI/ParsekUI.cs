@@ -998,6 +998,12 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>The Profile window is open on this tree (the seam's op=profile open / close variants).</summary>
+        internal bool IsProfileWindowOpenForRewatch(string treeId)
+        {
+            return missionProfileUI.IsOpenOnTree(treeId);
+        }
+
         /// <summary>The Profile window alone: in a rewatch it draws while the main window is closed (F opens it).</summary>
         public void DrawMissionProfileWindowIfOpen(Rect mainWindowRect)
         {

@@ -712,5 +712,356 @@ namespace Parsek.Tests
                 System.Threading.Thread.CurrentThread.CurrentCulture = saved;
             }
         }
+
+        // catches: the seam's row pick building another request than the row's `>` (owner ruling
+        // 2026-12-02: the test commands do what the Profile window's buttons do).
+        [Fact]
+        public void Seam_RowPick_IsTheButtonsRequest_ButForTheSource()
+        {
+            List<MissionProfileRow> rows = Rows();
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, "descent", null, out var args);
+            Assert.Null(TestCommandRewatch.ResolveJump(args, rows, 1000.0, "L1", out RewatchJumpRequest seam));
+            RewatchJumpRequest button = RewatchJumpRows.BuildRequest(rows, rows[5], "profile");
+            Assert.Equal("seam", seam.Source);
+            Assert.Equal(button.RowKey, seam.RowKey);
+            Assert.Equal(button.Label, seam.Label);
+            Assert.Equal(button.Body, seam.Body);
+            Assert.Equal(button.RowUT, seam.RowUT);
+            Assert.Equal(button.TargetUT, seam.TargetUT);
+            Assert.Equal(button.LeadSeconds, seam.LeadSeconds);
+        }
+
+        // catches: the jump's reply timing read by another op, a bad value taken as arrive, or
+        // await=start changing the press (only the reply moment moves).
+        [Theory]
+        [InlineData("jump", null, null, false)]
+        [InlineData("jump", "arrive", null, false)]
+        [InlineData("jump", "start", null, true)]
+        [InlineData("jump", "Start", TestCommandRewatch.AwaitInvalidReason, false)]
+        [InlineData("jump", "", TestCommandRewatch.AwaitInvalidReason, false)]
+        [InlineData("status", "start", TestCommandRewatch.ArgUnreadReason, false)]
+        [InlineData("jumpstop", "start", TestCommandRewatch.ArgUnreadReason, false)]
+        [InlineData("profile", "arrive", TestCommandRewatch.ArgUnreadReason, false)]
+        [InlineData("jumps", "start", TestCommandRewatch.OpInvalidReason, false)]
+        public void Seam_ParsesTheJumpsAwait(string op, string awaitArg, string expected, bool awaitStart)
+        {
+            string to = op == "jump" ? "next" : null;
+            string reason = TestCommandRewatch.TryParseArgs(op, null, null, null, to, null, null, null, awaitArg,
+                out TestCommandRewatch.Args args);
+            Assert.Equal(expected, reason);
+            if (expected == null)
+            {
+                Assert.Equal(awaitStart, args.AwaitStart);
+                Assert.Equal("next", args.To);
+            }
+            Assert.Contains(TestCommandRewatch.AwaitKey, TestCommandRewatch.ArgKeys);
+            Assert.Equal(new[] { "arrive", "start" }, TestCommandRewatch.AwaitValues);
+        }
+
+        [Fact]
+        public void Seam_AwaitStart_ResolvesTheSameRequest()
+        {
+            List<MissionProfileRow> rows = Rows();
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, "descent", null, null, null, out var plain);
+            TestCommandRewatch.TryParseArgs("jump", null, null, null, null, "descent", null, null, "start", out var early);
+            Assert.Null(TestCommandRewatch.ResolveJump(plain, rows, 1000.0, "L1", out RewatchJumpRequest a));
+            Assert.Null(TestCommandRewatch.ResolveJump(early, rows, 1000.0, "L1", out RewatchJumpRequest b));
+            Assert.Equal(a.RowKey, b.RowKey);
+            Assert.Equal(a.TargetUT, b.TargetUT);
+            Assert.Equal(a.Source, b.Source);
+        }
+
+        [Theory]
+        [InlineData(false, (int)RewatchJumpOutcome.None, true, true, 1.0, 0, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(false, (int)RewatchJumpOutcome.None, false, true, 1.0, 0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(false, (int)RewatchJumpOutcome.None, true, true, 11.0, 0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, true, 1.0, 0, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, true, 1.0, 1, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(true, (int)RewatchJumpOutcome.Running, false, false, 1.0, 3, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Arrived, false, true, 1.0, 0, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(true, (int)RewatchJumpOutcome.Cancelled, false, true, 1.0, 0, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, (int)RewatchJumpOutcome.Cancelled, false, true, 1.0, 4, (int)RewatchCompletion.CompleteFailed)]
+        public void Seam_JumpStartCompletion(bool started, int outcome, bool pending, bool inVisit, double elapsed,
+            int rateIndex, int expected)
+        {
+            Assert.Equal((RewatchCompletion)expected, TestCommandRewatch.DecideJumpStartCompletion(started,
+                (RewatchJumpOutcome)outcome, pending, inVisit, elapsed, rateIndex));
+        }
+
+        // catches: await=start answering before the ladder's first rung, i.e. with nothing to stop.
+        [Fact]
+        public void Session_AwaitStart_AnswersOnceTheJumpRunsAbove1x()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Func<RewatchCompletion> poll = () => TestCommandRewatch.DecideJumpStartCompletion(
+                RewatchSession.JumpCount > 0, RewatchSession.LastJumpOutcome, RewatchSession.IsJumpPending, true, 0.5,
+                RewatchSession.CurrentWarpRateIndex);
+            Assert.Equal(RewatchCompletion.KeepWaiting, poll());
+            int frames = 0;
+            while (poll() == RewatchCompletion.KeepWaiting && frames < 1000)
+            {
+                Frame();
+                frames++;
+            }
+            Assert.Equal(RewatchCompletion.CompleteOk, poll());
+            Assert.Equal(RewatchJumpOutcome.Running, RewatchSession.LastJumpOutcome);
+            Assert.True(RewatchSession.CurrentWarpRate > 1f);
+            // The x can now be pressed mid-jump.
+            Assert.Null(TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-1")));
+        }
+
+        [Fact]
+        public void Seam_JumpStartPayloadIsInvariant()
+        {
+            System.Globalization.CultureInfo saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                Assert.Equal("row=L1/p_3 targetUT=1000.5 fromUT=10.25 ut=20.75 rate=5 seams=0 started=true outcome=Running",
+                    TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildJumpStartPayload("L1/p 3", 1000.5, 10.25,
+                        20.75, 5f, 0, RewatchJumpOutcome.Running)));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        // ------------------------------------------------------------------ the seam: op=profile
+
+        [Theory]
+        [InlineData(null, (int)RewatchProfileShow.Toggle, null)]
+        [InlineData("toggle", (int)RewatchProfileShow.Toggle, null)]
+        [InlineData("open", (int)RewatchProfileShow.Open, null)]
+        [InlineData("close", (int)RewatchProfileShow.Close, null)]
+        [InlineData("Open", 0, TestCommandRewatch.ShowInvalidReason)]
+        [InlineData("", 0, TestCommandRewatch.ShowInvalidReason)]
+        public void Seam_ParsesTheProfileShow(string show, int expectedShow, string expected)
+        {
+            string reason = TestCommandRewatch.TryParseArgs("profile", null, null, null, null, null, null, show,
+                out TestCommandRewatch.Args args);
+            Assert.Equal(expected, reason);
+            Assert.Equal(RewatchOp.Profile, args.Op);
+            if (expected == null)
+                Assert.Equal((RewatchProfileShow)expectedShow, args.Show);
+        }
+
+        // catches: a key read by an op that ignores it (a spec would believe it was honoured).
+        [Fact]
+        public void Seam_ProfileAndJumpStopReadOnlyTheirKeys()
+        {
+            Assert.Null(TestCommandRewatch.TryParseArgs("jumpstop", null, null, null, null, null, null, null,
+                out TestCommandRewatch.Args stop));
+            Assert.Equal(RewatchOp.JumpStop, stop.Op);
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jumpstop", null, null, null, null, null, null, "open", out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jumpstop", "latest", null, null, null, null, null, null, out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jumpstop", null, null, null, "next", null, null, null, out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("profile", null, "cycle", null, null, null, null, null, out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("profile", null, null, null, null, "descent", null, "open", out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("status", null, null, null, null, null, null, "open", out _));
+            Assert.Equal(TestCommandRewatch.ArgUnreadReason,
+                TestCommandRewatch.TryParseArgs("jump", null, null, null, "next", null, null, "open", out _));
+            Assert.Equal(TestCommandRewatch.OpInvalidReason,
+                TestCommandRewatch.TryParseArgs("profiles", null, null, null, null, null, null, "open", out _));
+            Assert.Contains("profile", TestCommandRewatch.OpValues);
+            Assert.Contains("jumpstop", TestCommandRewatch.OpValues);
+            Assert.Contains(TestCommandRewatch.ShowKey, TestCommandRewatch.ArgKeys);
+            Assert.Equal(new[] { "open", "close", "toggle" }, TestCommandRewatch.ShowValues);
+        }
+
+        // catches: op=profile acting where F does not (or refusing where F acts): its gate is the
+        // key's own predicate with no text field focused.
+        [Theory]
+        [InlineData((int)RewatchState.Idle, TestCommandRewatch.NotActiveReason)]
+        [InlineData((int)RewatchState.Entering, TestCommandRewatch.NotWatchingReason)]
+        [InlineData((int)RewatchState.Watching, null)]
+        [InlineData((int)RewatchState.Ending, TestCommandRewatch.NotWatchingReason)]
+        [InlineData((int)RewatchState.Restoring, TestCommandRewatch.NotWatchingReason)]
+        public void Seam_ProfileGate_IsTheFKeysPredicate(int state, string expected)
+        {
+            Assert.Equal(expected, TestCommandRewatch.ProfileRefusal((RewatchState)state));
+            Assert.Equal(RewatchJumpDrive.FKeyTogglesProfile((RewatchState)state, false),
+                TestCommandRewatch.ProfileRefusal((RewatchState)state) == null);
+        }
+
+        [Theory]
+        [InlineData((int)RewatchProfileShow.Toggle, false, true)]
+        [InlineData((int)RewatchProfileShow.Toggle, true, true)]
+        [InlineData((int)RewatchProfileShow.Open, false, true)]
+        [InlineData((int)RewatchProfileShow.Open, true, false)]
+        [InlineData((int)RewatchProfileShow.Close, false, false)]
+        [InlineData((int)RewatchProfileShow.Close, true, true)]
+        public void Seam_ProfileOpenAndCloseAreIdempotentToggles(int show, bool openNow, bool expected)
+        {
+            Assert.Equal(expected, TestCommandRewatch.ProfileShowNeedsToggle((RewatchProfileShow)show, openNow));
+        }
+
+        [Fact]
+        public void Seam_ProfilePayload()
+        {
+            Assert.Equal("open=true toggled=false tree=t1 mission=Mun Express",
+                TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildProfilePayload(true, false, "t1", "Mun Express")));
+            Assert.Equal("open=false toggled=true tree= mission=",
+                TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildProfilePayload(false, true, null, null)));
+        }
+
+        // catches: the seam growing its own copy of the F key's toggle, so a lane could pass while
+        // the key is broken. The key and op=profile reach one body; only the keyboard read and the
+        // text-field focus guard stay on the key.
+        [Fact]
+        public void Wiring_TheKeyAndTheSeamShareOneProfileBody()
+        {
+            string flight = ParsekFlightSourceFiles.ReadAll(SourceRoot());
+            string key = Body(flight, "internal bool ToggleRewatchProfileFromKey()");
+            Assert.Contains("RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused())", key);
+            Assert.Contains("return ToggleRewatchProfile(\"F\",", key);
+            Assert.DoesNotContain("ToggleProfileWindowForRewatch", key);
+            string shared = Body(flight, "internal bool ToggleRewatchProfile(string source,");
+            Assert.Contains("ui.ToggleProfileWindowForRewatch(", shared);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(flight, @"\.ToggleProfileWindowForRewatch\(").Cast<object>());
+            string applier = File.ReadAllText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs"));
+            string op = Body(applier, "private void RewatchProfile(TestCommandRewatch.Args args)");
+            Assert.Contains("TestCommandRewatch.ProfileRefusal(RewatchSession.State)", op);
+            Assert.Contains("flight.ToggleRewatchProfile(\"seam\",", op);
+            Assert.DoesNotContain("ToggleProfileWindowForRewatch", applier);
+            Assert.DoesNotContain("InputFocusGuard", op);
+        }
+
+        // catches: the seam's stop and the row's `x` drifting apart (another reason, another call).
+        [Fact]
+        public void Wiring_TheWindowsXAndTheSeamShareOneStop()
+        {
+            string window = File.ReadAllText(Path.Combine(SourceRoot(), "UI", "MissionProfileWindowUI.cs"));
+            string press = Body(window, "private void PressJumpCell(MissionProfileRow row, RewatchJumpRowState state)");
+            Assert.Contains("RewatchJumpRows.PressStop();", press);
+            Assert.DoesNotContain("CallRequestCancelJump", window);
+            string applier = File.ReadAllText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs"));
+            Assert.Contains("TestCommandRewatch.TryPressJumpStop(facts)", applier);
+            Assert.Contains("RewatchHooks.CallJumpFacts(RewatchSession.MissionTreeId)", applier);
+            Assert.DoesNotContain("CallRequestCancelJump", applier);
+            Assert.Equal("profile-stop", RewatchJumpRows.StopReason);
+        }
+
+        private static string Body(string text, string signature)
+        {
+            int start = text.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, "missing: " + signature);
+            int open = text.IndexOf('{', start);
+            int depth = 0;
+            for (int i = open; i < text.Length; i++)
+            {
+                if (text[i] == '{') depth++;
+                else if (text[i] == '}' && --depth == 0)
+                    return text.Substring(start, i - start + 1);
+            }
+            return text.Substring(start);
+        }
+
+        // ------------------------------------------------------------------ the seam: op=jumpstop
+
+        // catches: the seam's stop leaving the jump's rate on, or stopping with another reason
+        // than the `x`'s; and its completion reading that state as done.
+        [Fact]
+        public void Session_SeamJumpStop_CancelsWithProfileStopAndDropsTo1x()
+        {
+            Watching();
+            ut = 1000.0;
+            List<MissionProfileRow> rows = Rows();
+            Assert.Null(RewatchSession.RequestJump(RewatchJumpRows.BuildRequest(rows, rows[5], "profile")));
+            for (int f = 0; f < 200 && warpIndex == 0; f++)
+                Frame();
+            Assert.True(warpIndex > 0);
+            Assert.True(RewatchSession.IsJumpRunning);
+            RewatchJumpFacts facts = RewatchSession.ReadJumpFacts("tree-1");
+            Assert.Equal("descent", facts.TargetRowKey);
+            Assert.Null(TestCommandRewatch.TryPressJumpStop(facts));
+            Assert.True(RewatchSession.IsJumpCancelPending);
+            Assert.Equal(RewatchCompletion.KeepWaiting, TestCommandRewatch.DecideJumpStopCompletion(
+                !RewatchSession.IsJumpCancelPending && !RewatchSession.IsJumpRunning, true,
+                RewatchSession.LastJumpOutcome, RewatchSession.CurrentWarpRateIndex, true));
+            Frame();
+            Assert.False(RewatchSession.IsJumpCancelPending);
+            Assert.False(RewatchSession.IsJumpRunning);
+            Assert.Equal(RewatchJumpOutcome.Cancelled, RewatchSession.LastJumpOutcome);
+            Assert.Equal("profile-stop", RewatchSession.LastJumpCancelReason);
+            Assert.Equal(0, warpIndex);
+            Assert.Equal(0, RewatchSession.CurrentWarpRateIndex);
+            Assert.Equal(RewatchCompletion.CompleteOk, TestCommandRewatch.DecideJumpStopCompletion(
+                true, true, RewatchSession.LastJumpOutcome, RewatchSession.CurrentWarpRateIndex, true));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump cancel requested reason=profile-stop"));
+            Assert.Contains(logLines, l => l.Contains("Jump cancelled reason=profile-stop") && l.Contains("time warp back to 1x"));
+        }
+
+        [Fact]
+        public void Session_SeamJumpStop_NothingRunning_IsRefused()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Equal(TestCommandRewatch.NoRunningJumpReason,
+                TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-1")));
+            Assert.False(RewatchSession.IsJumpCancelPending);
+            // Another mission's window draws no `x`.
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Assert.Equal(TestCommandRewatch.NoRunningJumpReason,
+                TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-2")));
+            Assert.False(RewatchSession.IsJumpCancelPending);
+        }
+
+        // catches: a stop of a press still queued reading as a failure (the `x` shows on it too).
+        [Fact]
+        public void Session_SeamJumpStop_OnAQueuedPress_DropsItBeforeItStarts()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "a", TargetUT = 1e6, RowUT = 1e6 }));
+            Assert.False(RewatchSession.IsJumpRunning);
+            Assert.Null(TestCommandRewatch.TryPressJumpStop(RewatchSession.ReadJumpFacts("tree-1")));
+            Frame();
+            Assert.False(RewatchSession.IsJumpPending);
+            Assert.False(RewatchSession.IsJumpRunning);
+            Assert.Equal(0, RewatchSession.JumpCount);
+            Assert.Equal(0, warpIndex);
+            Assert.Equal(RewatchCompletion.CompleteOk, TestCommandRewatch.DecideJumpStopCompletion(
+                true, false, RewatchSession.LastJumpOutcome, RewatchSession.CurrentWarpRateIndex, true));
+        }
+
+        [Theory]
+        [InlineData(false, true, (int)RewatchJumpOutcome.Running, 5, true, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(true, true, (int)RewatchJumpOutcome.Cancelled, 0, true, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(true, true, (int)RewatchJumpOutcome.Cancelled, 3, true, (int)RewatchCompletion.KeepWaiting)]
+        [InlineData(true, true, (int)RewatchJumpOutcome.Arrived, 0, true, (int)RewatchCompletion.CompleteFailed)]
+        [InlineData(true, false, (int)RewatchJumpOutcome.None, 0, true, (int)RewatchCompletion.CompleteOk)]
+        [InlineData(false, true, (int)RewatchJumpOutcome.Running, 5, false, (int)RewatchCompletion.CompleteFailed)]
+        public void Seam_JumpStopCompletion(bool settled, bool wasRunning, int outcome, int rateIndex, bool inVisit,
+            int expected)
+        {
+            Assert.Equal((RewatchCompletion)expected, TestCommandRewatch.DecideJumpStopCompletion(settled, wasRunning,
+                (RewatchJumpOutcome)outcome, rateIndex, inVisit));
+        }
+
+        [Fact]
+        public void Seam_JumpStopPayloadIsInvariant()
+        {
+            System.Globalization.CultureInfo saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                Assert.Equal("reason=profile-stop rateIndex=0 ut=12345.25 started=true",
+                    TestCommandRewatch.FormatPayload(TestCommandRewatch.BuildJumpStopPayload("profile-stop", 0,
+                        12345.25, true)));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
     }
 }

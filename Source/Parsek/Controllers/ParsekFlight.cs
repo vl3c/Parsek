@@ -2793,20 +2793,49 @@ namespace Parsek
         {
             if (!RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused()))
                 return false;
-            string treeId = RewatchSession.MissionTreeId;
-            Mission mission = string.IsNullOrEmpty(treeId) ? null : MissionStore.FindOriginalMission(treeId);
-            if (ui == null || string.IsNullOrEmpty(treeId))
+            return ToggleRewatchProfile("F", out bool _, out string _, out string _);
+        }
+
+        /// <summary>
+        /// The F key's body, shared by the key and the seam's <c>Rewatch op=profile</c> (which skips
+        /// only the keyboard read and the text-field focus guard): toggles the rewatched mission's
+        /// Profile through <c>ParsekUI.ToggleProfileWindowForRewatch</c>. False, with one Warn,
+        /// when the visit names no tree or the flight has no UI. <paramref name="source"/> heads
+        /// the log line ("F" for the key, "seam" for the op).
+        /// </summary>
+        internal bool ToggleRewatchProfile(string source, out bool open, out string treeId, out string title)
+        {
+            open = false;
+            if (!ResolveRewatchProfileTarget(out treeId, out Mission mission, out title))
             {
-                ParsekLog.Warn(RewatchDecisions.Tag, "F: no Profile window to toggle (ui=" + (ui != null)
+                ParsekLog.Warn(RewatchDecisions.Tag, source + ": no Profile window to toggle (ui=" + (ui != null)
                     + " tree=" + (treeId ?? "(none)") + ")");
                 return false;
             }
-            string title = mission != null && !string.IsNullOrEmpty(mission.Name) ? mission.Name
-                : RewatchHooks.CallOverlayFacts().MissionName;
-            bool open = ui.ToggleProfileWindowForRewatch(treeId, mission != null ? mission.Id : null, title);
-            ParsekLog.Info(RewatchDecisions.Tag, "F: Profile window " + (open ? "opened" : "closed")
+            open = ui.ToggleProfileWindowForRewatch(treeId, mission != null ? mission.Id : null, title);
+            ParsekLog.Info(RewatchDecisions.Tag, source + ": Profile window " + (open ? "opened" : "closed")
                 + " mission=\"" + (title ?? "") + "\" tree=" + treeId + " mainWindow=" + (showUI ? "open" : "closed"));
             return true;
+        }
+
+        /// <summary>Whether the Profile window is open on the rewatched mission (the seam's open / close variants).</summary>
+        internal bool IsRewatchProfileOpen()
+        {
+            string treeId = RewatchSession.MissionTreeId;
+            return ui != null && !string.IsNullOrEmpty(treeId) && ui.IsProfileWindowOpenForRewatch(treeId);
+        }
+
+        /// <summary>
+        /// The window the F key toggles: the visit's tree, its original mission (or none) and the
+        /// title (the mission's name, else the overlay's). False when there is no tree or no UI.
+        /// </summary>
+        internal bool ResolveRewatchProfileTarget(out string treeId, out Mission mission, out string title)
+        {
+            treeId = RewatchSession.MissionTreeId;
+            mission = string.IsNullOrEmpty(treeId) ? null : MissionStore.FindOriginalMission(treeId);
+            title = mission != null && !string.IsNullOrEmpty(mission.Name) ? mission.Name
+                : RewatchHooks.CallOverlayFacts().MissionName;
+            return ui != null && !string.IsNullOrEmpty(treeId);
         }
 
         /// <summary>

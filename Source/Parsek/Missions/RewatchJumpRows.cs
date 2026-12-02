@@ -300,6 +300,18 @@ namespace Parsek
             return body.Length == 0 ? null : body;
         }
 
+        /// <summary>The cancel reason of the running row's `x`.</summary>
+        internal const string StopReason = "profile-stop";
+
+        /// <summary>
+        /// The running row's `x`: stops the jump from the session's next Update. The window's
+        /// press and the seam's <c>Rewatch op=jumpstop</c> both call it.
+        /// </summary>
+        internal static void PressStop()
+        {
+            RewatchHooks.CallRequestCancelJump(StopReason);
+        }
+
         /// <summary>The request a press on the row (or the seam's row pick) makes.</summary>
         internal static RewatchJumpRequest BuildRequest(IList<MissionProfileRow> rows, MissionProfileRow row, string source)
         {

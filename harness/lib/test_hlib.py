@@ -19932,8 +19932,28 @@ class RewatchSourceSyncTests(unittest.TestCase):
         text = self._source("TestCommands", "TestCommandRewatch.cs")
         arr = StockScreenSourceSyncTests._cs_string_array
         self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
-        self.assertEqual(list(hlib.REWATCH_ARG_KEYS), ["op", "tree", "check", "target", "to", "row", "ut"])
-        self.assertIn("ArgKeys = { OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey };", text)
+        self.assertEqual(list(hlib.REWATCH_ARG_KEYS),
+                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await"])
+        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey };", text)
+        self.assertIn('internal const string AwaitKey = "%s";' % hlib.REWATCH_AWAIT_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_AWAIT_VALUES), arr(text, "AwaitValues"))
+        self.assertIn('AwaitInvalidReason = "%s";' % hlib.REWATCH_AWAIT_INVALID_REASON, text)
+        self.assertIn('awaitArg == "%s"' % hlib.REWATCH_AWAIT_VALUES[0], text)
+        self.assertIn('awaitArg != "%s"' % hlib.REWATCH_AWAIT_VALUES[1], text)
+        self.assertIn('internal const string ShowKey = "%s";' % hlib.REWATCH_SHOW_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_SHOW_VALUES), arr(text, "ShowValues"))
+        for show in hlib.REWATCH_SHOW_VALUES:
+            self.assertIn('case "%s":' % show, text)
+        for name, value in (
+                ("ShowInvalidReason", hlib.REWATCH_SHOW_INVALID_REASON),
+                ("NotActiveReason", hlib.REWATCH_NOT_ACTIVE_REASON),
+                ("NoMissionReason", hlib.REWATCH_NO_MISSION_REASON),
+                ("NoFlightReason", hlib.REWATCH_NO_FLIGHT_REASON),
+                ("NoRunningJumpReason", hlib.REWATCH_NO_RUNNING_JUMP_REASON),
+                ("JumpStopFailedReasonPrefix", hlib.REWATCH_JUMP_STOP_FAILED_PREFIX)):
+            self.assertIn('%s = "%s";' % (name, value), text)
+        self.assertIn(hlib.REWATCH_PROFILE_OP, hlib.REWATCH_OPS)
+        self.assertIn(hlib.REWATCH_JUMPSTOP_OP, hlib.REWATCH_OPS)
         self.assertIn('internal const string ToKey = "%s";' % hlib.REWATCH_TO_KEY, text)
         self.assertIn('internal const string RowKey = "%s";' % hlib.REWATCH_ROW_KEY, text)
         self.assertIn('internal const string UtKey = "%s";' % hlib.REWATCH_UT_KEY, text)
@@ -20031,7 +20051,27 @@ class RewatchSourceSyncTests(unittest.TestCase):
             ({"op": "jump", "ut": "soon"}, "ut-invalid"),
             ({"op": "jump", "to": "next", "tree": "latest"}, "arg-unread"),
             ({"op": "stop", "to": "next"}, "arg-unread"),
+            ({"op": "profile", "show": "Open"}, "show-invalid"),
+            ({"op": "profile", "show": True}, "show-invalid"),
+            ({"op": "profile", "to": "next"}, "arg-unread"),
+            ({"op": "profile", "tree": "latest", "show": "open"}, "arg-unread"),
+            ({"op": "profile", "at": "x"}, "silently ignored"),
+            ({"op": "jumpstop", "show": "open"}, "arg-unread"),
+            ({"op": "jumpstop", "row": "k"}, "arg-unread"),
+            ({"op": "status", "show": "open"}, "arg-unread"),
+            ({"op": "jump", "to": "next", "show": "open"}, "arg-unread"),
+            ({"op": "jump", "to": "next", "await": "Start"}, "await-invalid"),
+            ({"op": "jump", "to": "next", "await": True}, "await-invalid"),
+            ({"op": "status", "await": "start"}, "arg-unread"),
+            ({"op": "profile", "await": "start"}, "arg-unread"),
+            ({"op": "jumpstop", "await": "start"}, "arg-unread"),
         ]
+        self.assertEqual([], v(0, {"op": "jump", "to": "next", "await": "start"}))
+        self.assertEqual([], v(0, {"op": "jump", "row": "L1/phase/3", "await": "arrive"}))
+        self.assertEqual([], v(0, {"op": "profile"}))
+        for show in ("open", "close", "toggle"):
+            self.assertEqual([], v(0, {"op": "profile", "show": show}))
+        self.assertEqual([], v(0, {"op": "jumpstop"}))
         self.assertEqual([], v(0, {"op": "jump", "to": "next"}))
         self.assertEqual([], v(0, {"op": "jump", "to": "last"}))
         self.assertEqual([], v(0, {"op": "jump", "row": "L1/phase/3"}))

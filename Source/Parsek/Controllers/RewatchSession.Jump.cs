@@ -70,6 +70,30 @@ namespace Parsek
         internal static double LastJumpFromUT => jumpFromUT;
         internal static int LastJumpSeamsCrossed => jumpSeamsCrossed;
         internal static int JumpCount => jumpCount;
+        /// <summary>A jump is running (started, not yet arrived or cancelled).</summary>
+        internal static bool IsJumpRunning => jumpRunning;
+        /// <summary>A stop (the `x`) waits for the next Update.</summary>
+        internal static bool IsJumpCancelPending => jumpPendingCancel != null;
+
+        /// <summary>Stock's current warp rate, through the session's own read.</summary>
+        internal static float CurrentWarpRate
+        {
+            get
+            {
+                ReadWarp(out int _, out float rate);
+                return rate;
+            }
+        }
+
+        /// <summary>Stock's current warp rate index (0 is 1x), through the session's own read.</summary>
+        internal static int CurrentWarpRateIndex
+        {
+            get
+            {
+                ReadWarp(out int rateIndex, out float _);
+                return rateIndex;
+            }
+        }
 
         private static void InstallJumpHooks()
         {

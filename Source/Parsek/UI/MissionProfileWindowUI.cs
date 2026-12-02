@@ -641,7 +641,7 @@ namespace Parsek
             if (state == RewatchJumpRowState.Target)
             {
                 ParsekLog.Info("UI", $"Profile window jump stop pressed: row={row.Key} mission={missionId ?? "<none>"}");
-                RewatchHooks.CallRequestCancelJump("profile-stop");
+                RewatchJumpRows.PressStop();
                 return;
             }
             RewatchJumpRequest request = RewatchJumpRows.BuildRequest(rows, row, "profile");

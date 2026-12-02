@@ -1040,7 +1040,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `rewatch-wrong-scene` and the tree-handle refusals. `op=stop` (the visit's flight,
     #     TWO-PHASE) answers OK `state=Idle scene=SPACECENTER restored=<n> deleted=<m>
     #     verified=<bool>` once the cold return's Space Center settled; `op=status` at once;
-    #     `op=abandon` (test-only) answers OK, then the game quits mid-rewatch.
+    #     `op=abandon` (test-only) answers OK, then the game quits mid-rewatch. Later ops
+    #     (`probe`, `jump`, `profile`, `jumpstop`) are listed at REWATCH_OPS.
     "Rewatch",
 )
 
@@ -5266,13 +5267,28 @@ REWATCH_TARGET_KEY = "target"
 REWATCH_TO_KEY = "to"
 REWATCH_ROW_KEY = "row"
 REWATCH_UT_KEY = "ut"
-REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut")
-REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump")
+REWATCH_SHOW_KEY = "show"
+REWATCH_AWAIT_KEY = "await"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut", "show", "await")
+REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop")
+# op=profile (design-mission-rewatch.md 13 item 6) does what the F key does, through the key's
+# own body: show=toggle (the default, absent), open or close (no-ops when the window already is
+# so); SINGLE-PHASE, OK `open= toggled= tree= mission=`. It reads no other key.
+REWATCH_PROFILE_OP = "profile"
+REWATCH_SHOW_VALUES: Tuple[str, ...] = ("open", "close", "toggle")
+# op=jumpstop does what the running row's `x` does (cancel reason profile-stop), TWO-PHASE, OK
+# `reason= rateIndex= ut= started=` once the jump reads Cancelled at 1x. It reads no key.
+REWATCH_JUMPSTOP_OP = "jumpstop"
 # op=jump (design-mission-rewatch.md 13) warps to a mission moment the way a Profile row's `>`
 # does, TWO-PHASE, OK once it arrived at 1x: exactly one of to=<next|last>, row=<Profile row
 # key> or ut=<a number> (or a ${ref}); no other key.
 REWATCH_JUMP_OP = "jump"
 REWATCH_JUMP_TO_VALUES: Tuple[str, ...] = ("next", "last")
+# op=jump's optional reply timing: await=arrive (the default) answers at the arrival at 1x,
+# await=start answers once the session reads the jump running above 1x (or already arrived),
+# OK `row= targetUT= fromUT= ut= rate= seams= started=true outcome=`, so a later op=jumpstop
+# can press the `x` mid-jump. The press is the same either way; no other op reads await.
+REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
 # its real code in the visit's flight: check=<one of these>, a target exactly for the three
 # that name one (a body name or a vessel's persistent id).
@@ -5296,18 +5312,26 @@ REWATCH_JUMP_TARGET_AMBIGUOUS_REASON = "jump-target-ambiguous"
 REWATCH_TO_INVALID_REASON = "to-invalid"
 REWATCH_UT_INVALID_REASON = "ut-invalid"
 REWATCH_ROW_NOT_FOUND_REASON = "row-not-found"
+REWATCH_SHOW_INVALID_REASON = "show-invalid"
+REWATCH_AWAIT_INVALID_REASON = "await-invalid"
 REWATCH_PARSE_REASONS: Tuple[str, ...] = (
     REWATCH_OP_MISSING_REASON, REWATCH_OP_INVALID_REASON, REWATCH_TREE_MISSING_REASON,
     REWATCH_ARG_UNREAD_REASON, REWATCH_CHECK_MISSING_REASON, REWATCH_CHECK_INVALID_REASON,
     REWATCH_TARGET_MISSING_REASON, REWATCH_JUMP_TARGET_MISSING_REASON,
     REWATCH_JUMP_TARGET_AMBIGUOUS_REASON, REWATCH_TO_INVALID_REASON, REWATCH_UT_INVALID_REASON,
-    REWATCH_ROW_NOT_FOUND_REASON,
+    REWATCH_ROW_NOT_FOUND_REASON, REWATCH_SHOW_INVALID_REASON, REWATCH_AWAIT_INVALID_REASON,
 )
 # op=jump's run-time answers: the row picks (REJECTED) and the jump's own ERRORs.
 REWATCH_NO_LATER_ROW_REASON = "no-later-row"
 REWATCH_NO_PROFILE_REASON = "no-profile"
 REWATCH_JUMP_REFUSED_PREFIX = "jump-refused:"
 REWATCH_JUMP_CANCELLED_PREFIX = "jump-cancelled:"
+# op=profile's and op=jumpstop's run-time answers.
+REWATCH_NOT_ACTIVE_REASON = "rewatch-not-active"
+REWATCH_NO_MISSION_REASON = "no-mission"
+REWATCH_NO_FLIGHT_REASON = "no-flight"
+REWATCH_NO_RUNNING_JUMP_REASON = "no-running-jump"
+REWATCH_JUMP_STOP_FAILED_PREFIX = "jump-stop-failed:"
 # The run-time refusals a spec may pin.
 REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
 REWATCH_ABORTED_ERROR = "rewatch-aborted"
@@ -5323,7 +5347,9 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
     its closed set (required); op=start needs a non-empty tree (an id, first, latest,
     name:<x> or a ${ref}); every other op reads no tree; op=probe needs a check from its
     closed set and a target exactly when the check names one; no other op reads check or
-    target; no key outside the verb's set."""
+    target; op=jump may name await (arrive or start); op=profile reads only show (open, close
+    or toggle); op=jumpstop reads no key; no other op reads show or await; no key outside the
+    verb's set."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(REWATCH_OP_KEY)
@@ -5331,7 +5357,39 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
     target = step_args.get(REWATCH_TARGET_KEY)
     jump_keys = (REWATCH_TO_KEY, REWATCH_ROW_KEY, REWATCH_UT_KEY)
     named = [k for k in jump_keys if k in step_args]
+    if REWATCH_SHOW_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_SHOW_KEY, REWATCH_ARG_UNREAD_REASON))
+    if REWATCH_AWAIT_KEY in step_args and str(op) in REWATCH_OPS \
+            and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, REWATCH_AWAIT_KEY, REWATCH_ARG_UNREAD_REASON))
+    if str(op) in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+        read = (REWATCH_SHOW_KEY,) if str(op) == REWATCH_PROFILE_OP else ()
+        unread = sorted(str(k) for k in step_args
+                        if k in REWATCH_ARG_KEYS and k != REWATCH_OP_KEY and k not in read)
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(unread), REWATCH_ARG_UNREAD_REASON))
+        show = step_args.get(REWATCH_SHOW_KEY)
+        if str(op) == REWATCH_PROFILE_OP and REWATCH_SHOW_KEY in step_args \
+                and (isinstance(show, bool) or str(show) not in REWATCH_SHOW_VALUES):
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_SHOW_KEY, show, ", ".join(REWATCH_SHOW_VALUES),
+                             REWATCH_SHOW_INVALID_REASON))
+        extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+        if extra:
+            errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                          % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+        return errors
     if str(op) == REWATCH_JUMP_OP:
+        await_value = step_args.get(REWATCH_AWAIT_KEY)
+        if REWATCH_AWAIT_KEY in step_args and (isinstance(await_value, bool)
+                                               or str(await_value) not in REWATCH_AWAIT_VALUES):
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_AWAIT_KEY, await_value, ", ".join(REWATCH_AWAIT_VALUES),
+                             REWATCH_AWAIT_INVALID_REASON))
         if check is not None or target is not None or REWATCH_TREE_KEY in step_args:
             errors.append("%s: op=jump reads only %s (the seam would refuse %s)"
                           % (where, ", ".join(jump_keys), REWATCH_ARG_UNREAD_REASON))
