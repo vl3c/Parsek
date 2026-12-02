@@ -3,8 +3,7 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
-SURFACE CHANGE 2026-12-02 (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY, the recommended option
-pending owner confirmation): one screen message joins (3.14, **96** producers, was 95): `<vessel> is
+SURFACE CHANGE 2026-12-02 (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY, the recommended option): one screen message joins (3.14, **96** producers, was 95): `<vessel> is
 held for a committed later flight and can be flown from <date>. Returned to the Space Center.`,
 posted at the Space Center once after a flight load outside Re-Fly onto a vessel a committed later
 flight claims ghosted it and left FLIGHT (`ClaimedPlayerVesselLeave`). No new window, dialog or control.
