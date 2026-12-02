@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Parsek
@@ -511,6 +512,79 @@ namespace Parsek
 
         private static float Mix(AeroFxRange a, AeroFxRange b, float fxScalar, float state)
             => Mathf.Lerp(a.Lerp(fxScalar), b.Lerp(fxScalar), state);
+
+        /// <summary>
+        /// The detail level a ghost sheath draws at while a mod that replaces stock's aero FX has
+        /// zeroed stock's: <c>GameSettings.AERO_FX_QUALITY</c>'s stock default (3).
+        /// </summary>
+        internal const int StockReplacedGhostDetailLevel = 3;
+
+        /// <summary>
+        /// Loaded assembly names of mods that switch stock's reentry flames off to draw their
+        /// own on real vessels only (Firefly sets <c>AERO_FX_QUALITY</c> to 0 at startup). A
+        /// ghost is not a vessel, so such a mod draws nothing on it.
+        /// </summary>
+        internal static readonly string[] StockAeroFxReplacementAssemblies = { "Firefly" };
+
+        /// <summary>
+        /// The replacement mod a loaded assembly is, or null. Matched on the assembly name or
+        /// the dll file name without its extension, ignoring case; a companion assembly
+        /// (FireflyAPI, FireflyInstallChecker) is not the mod itself.
+        /// </summary>
+        internal static string MatchStockAeroFxReplacement(string assemblyName, string dllName)
+        {
+            for (int i = 0; i < StockAeroFxReplacementAssemblies.Length; i++)
+            {
+                string known = StockAeroFxReplacementAssemblies[i];
+                if (string.Equals(assemblyName, known, StringComparison.OrdinalIgnoreCase))
+                    return known;
+                string dll = dllName;
+                if (!string.IsNullOrEmpty(dll) && dll.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                    dll = dll.Substring(0, dll.Length - 4);
+                if (string.Equals(dll, known, StringComparison.OrdinalIgnoreCase))
+                    return known;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The detail level the ghost sheath draws at: stock's own, except that while a mod
+        /// that replaces stock's aero FX has zeroed it, ghosts draw at
+        /// <see cref="StockReplacedGhostDetailLevel"/> (that mod cannot draw on a ghost). A
+        /// player who set aero FX off with no such mod sees no ghost fire, as stock.
+        /// </summary>
+        internal static int GhostDetailLevel(int stockDetailLevel, bool stockFxReplacedByMod)
+        {
+            if (stockDetailLevel > 0 || !stockFxReplacedByMod) return stockDetailLevel;
+            return StockReplacedGhostDetailLevel;
+        }
+
+        /// <summary>
+        /// <c>FXCamera.Start</c>'s occlusion map size for an <c>AERO_FX_QUALITY</c> (its switch:
+        /// 0 -> 256, 2 -> 1024, 3 -> 2048, anything else 512).
+        /// </summary>
+        internal static int StockOcclusionResolutionForQuality(int quality)
+        {
+            switch (quality)
+            {
+                case 0: return StockOcclusionResolutionMin;
+                case 2: return 1024;
+                case 3: return StockOcclusionResolutionMax;
+                default: return StockOcclusionResolutionDefault;
+            }
+        }
+
+        /// <summary>
+        /// The ghost depth map size: stock's own occlusion size, or, when the ghost detail level
+        /// was raised over stock's zero, the size stock would use at that level.
+        /// </summary>
+        internal static int GhostOcclusionResolution(int stockResolution, int stockDetailLevel,
+            int ghostDetailLevel)
+        {
+            if (ghostDetailLevel != stockDetailLevel)
+                return StockOcclusionResolutionForQuality(ghostDetailLevel);
+            return OcclusionResolution(stockResolution);
+        }
 
         /// <summary>
         /// <c>AerodynamicsFX</c> picks <c>min(count - detailLevel, count - 1)</c> and

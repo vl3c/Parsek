@@ -187,7 +187,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `RecordingFinalization` | 3 | 3 | 0 | 0 | 0 | 0 | H19 | A |
 | `RecordingInvariants` | 2 | 2 | 0 | 0 | 0 | 0 | H5 | B |
 | `RecordingStore` | 2 | 2 | 2 | 2 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips over the injected 274-recording corpus) | A |
-| `ReentryFx` | 3 | 3 | 0 | 0 | 0 | 1 | H52 (flown 2026-08-28, executes 3 of 3) | A |
+| `ReentryFx` | 4 | 4 | 0 | 0 | 0 | 2 | H52 (flown 2026-08-28, executes 3 of 3; a fourth cell 2026-12-02, the ghost sheath drawing when Firefly zeroed stock's fire, not yet flown) | A |
 | `RenderComposition` | 1 | 1 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `ResourceManifest` | 1 | 1 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `ResourceReconciliation` | 1 | 0 | 1 | 0 | 0 | 0 | LT-2-long-tail-spacecenter (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at SPACECENTER with zero skips) | A |
@@ -251,9 +251,10 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-01: **157 categories / 744 declarations**.
-Buckets **A 122 categories (444 declarations)**, **B 31 categories (292 declarations)**,
-**C 4 categories (8 declarations)**: on 2026-12-01 the FLIGHT dialog-order cell made `EscClose` 3
+Totals, re-derived from the table on 2026-12-02: **157 categories / 745 declarations**.
+Buckets **A 122 categories (445 declarations)**, **B 31 categories (292 declarations)**,
+**C 4 categories (8 declarations)**: on 2026-12-02 the FLIGHT Firefly sheath cell made `ReentryFx` 4
+(lane H52; A 444 -> 445, 744 -> 745 declarations). On 2026-12-01 the FLIGHT dialog-order cell made `EscClose` 3
 (lane ESC-1; A 443 -> 444, 743 -> 744 declarations). On 2026-11-30 the FLIGHT category `GhostLighting` 1 (wired
 into `LGT-1-ghost-lighting-night` and `LGT-2-ghost-lighting-orbit-shadow`, A 121 -> 122, 442 -> 443; 156 -> 157
 categories, 742 -> 743 declarations). Before it, the same day, the Esc-close category `EscClose` (2 cells,
