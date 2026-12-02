@@ -2294,11 +2294,20 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The lock mask: in a rewatch also stock's SAS hold, because F there toggles the
+        /// rewatched mission's Profile window (design-mission-rewatch.md 13) and the drone has no
+        /// controls to hold.
+        /// </summary>
+        internal static ControlTypes InputLockMaskFor(bool rewatchDrone)
+            => rewatchDrone ? InputLockMask | ControlTypes.SAS : InputLockMask;
+
         private void SetInputLock()
         {
-            InputLockManager.SetControlLock(InputLockMask, InputLockId);
+            ControlTypes mask = InputLockMaskFor(rewatch);
+            InputLockManager.SetControlLock(mask, InputLockId);
             inputLockSet = true;
-            ParsekLog.Info(Tag, "input lock set " + InputLockId + ": " + InputLockMask);
+            ParsekLog.Info(Tag, "input lock set " + InputLockId + ": " + mask);
             HideStageStack();
         }
 

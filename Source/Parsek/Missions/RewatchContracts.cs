@@ -114,6 +114,16 @@ namespace Parsek
         /// <summary>What the Watching box shows in a rewatch (design 2, step 3).</summary>
         internal static Func<RewatchOverlayFacts> OverlayFacts;
 
+        /// <summary>The jump's live facts for a Profile window on this tree (design 13).</summary>
+        internal static Func<string, RewatchJumpFacts> JumpFacts;
+        /// <summary>
+        /// A jump press (the Profile row's `&gt;`, the seam): queued for the session's next Update,
+        /// never run inside the GUI draw. Answers null when queued, else the refusal token.
+        /// </summary>
+        internal static Func<RewatchJumpRequest, string> RequestJump;
+        /// <summary>Stop a running jump (the target row's `x`), from the next Update.</summary>
+        internal static Action<string> RequestCancelJump;
+
         /// <summary>The answer of <see cref="GhostRecordingIndexForPid"/> for a vessel that is no ghost.</summary>
         internal const int NotAGhostMapVessel = -2;
 
@@ -174,6 +184,32 @@ namespace Parsek
             RequestPauseMenuExit = requestPauseMenuExit;
             ApplicationQuit = applicationQuit;
             OverlayFacts = overlayFacts;
+        }
+
+        /// <summary>The session installs the jump's entry points (design 13).</summary>
+        internal static void InstallJump(Func<string, RewatchJumpFacts> jumpFacts,
+            Func<RewatchJumpRequest, string> requestJump, Action<string> requestCancelJump)
+        {
+            JumpFacts = jumpFacts;
+            RequestJump = requestJump;
+            RequestCancelJump = requestCancelJump;
+        }
+
+        /// <summary>The jump facts for a tree; not in the visit until the session installs them.</summary>
+        internal static RewatchJumpFacts CallJumpFacts(string treeId)
+        {
+            return JumpFacts != null ? JumpFacts(treeId) : default(RewatchJumpFacts);
+        }
+
+        /// <summary>A jump press; "not-ready" until the session installs the entry point.</summary>
+        internal static string CallRequestJump(RewatchJumpRequest request)
+        {
+            return RequestJump != null ? RequestJump(request) : "not-ready";
+        }
+
+        internal static void CallRequestCancelJump(string why)
+        {
+            RequestCancelJump?.Invoke(why);
         }
 
         internal static bool CallIsInVisitFlight()

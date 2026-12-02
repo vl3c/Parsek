@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    /// <summary>What one Profile row's jump cell shows during a rewatch of its mission.</summary>
+    internal enum RewatchJumpRowState
+    {
+        /// <summary>The row is no moment (a Summary row, the End row, a clipped span): no cell.</summary>
+        None,
+        /// <summary>Ahead of the clock: the `&gt;` button, a press warps there.</summary>
+        Ahead,
+        /// <summary>Behind the clock: a greyed `&gt;`, "Already passed".</summary>
+        Passed,
+        /// <summary>The phase the mission is in now: a greyed `&gt;`, the row drawn bold.</summary>
+        Current,
+        /// <summary>The running jump's target: the `x` button, a press stops the warp.</summary>
+        Target,
+        /// <summary>The rewatch is entering or ending: a greyed `&gt;`, "Not available now".</summary>
+        NotNow,
+    }
+
+    /// <summary>A jump to one moment of the rewatched mission (a Profile row, or a plain UT from the seam).</summary>
+    internal struct RewatchJumpRequest
+    {
+        /// <summary>The Profile row's key, or null for a plain UT.</summary>
+        internal string RowKey;
+        /// <summary>The row's element text ("Descent"), or a UT label.</summary>
+        internal string Label;
+        /// <summary>The body the moment is at (the row's location), or null.</summary>
+        internal string Body;
+        /// <summary>The moment's own UT.</summary>
+        internal double RowUT;
+        /// <summary>Where the warp stops: <see cref="RowUT"/> minus the lead.</summary>
+        internal double TargetUT;
+        internal double LeadSeconds;
+        /// <summary>Who asked: <c>profile</c> (the window's button) or <c>seam</c>.</summary>
+        internal string Source;
+    }
+
+    /// <summary>The live facts the Profile window draws its jump cells from.</summary>
+    internal struct RewatchJumpFacts
+    {
+        /// <summary>The visit is in its flight and rewatches this tree (Entering, Watching, Ending).</summary>
+        internal bool InVisit;
+        /// <summary>The session is Watching: a jump can start.</summary>
+        internal bool Watching;
+        internal double NowUT;
+        /// <summary>The running jump's row key, or null.</summary>
+        internal string TargetRowKey;
+        internal bool Running;
+        /// <summary>The recording the far watch follows, or null.</summary>
+        internal string WatchedRecordingId;
+    }
+
+    /// <summary>
+    /// The jump's row rules (docs/dev/design-mission-rewatch.md 13), pure over the Profile's rows:
+    /// which rows are moments, where a jump to one stops, what its cell shows, the phase the
+    /// mission is in now, and the seam's <c>to=next</c> / <c>to=last</c> picks. Module Missions, so
+    /// the Profile window reads them without reaching the session.
+    /// </summary>
+    internal static class RewatchJumpRows
+    {
+        /// <summary>A jump arrives this long before an ordinary moment (owner, the 10 s countdown).</summary>
+        internal const double LeadSeconds = 10.0;
+        /// <summary>A touchdown, splashdown or dock arrives this long before (the approach is the show).</summary>
+        internal const double ArrivalLeadSeconds = 30.0;
+        /// <summary>A target closer than this to the clock is no jump: the row reads Already passed.</summary>
+        internal const double MinAheadSeconds = 2.0;
+
+        internal const string CellAheadLabel = ">";
+        internal const string CellTargetLabel = "x";
+        internal const string AheadTooltip = "Warp to this moment (arrives 10 s before it)";
+        internal const string AheadArrivalTooltip = "Warp to this moment (arrives 30 s before it)";
+        internal const string TargetTooltip = "Warping here now. Press to stop the warp";
+        internal const string PassedTooltip = "Already passed. Time only moves forward in a rewatch";
+        internal const string CurrentTooltip = "The mission is in this phase now";
+        internal const string NotNowTooltip = "Not available now";
+
+        /// <summary>
+        /// A row a jump can go to: a vessel line, phase or event with a finite UT, not the End row
+        /// (the rewatch ends there), not a span the include set clipped, not an instant after its
+        /// line's end, not another mission's dock.
+        /// </summary>
+        internal static bool IsMoment(MissionProfileRow row)
+        {
+            if (row == null || double.IsNaN(row.UT) || double.IsInfinity(row.UT))
+                return false;
+            if (row.Kind != MissionProfileRowKind.Line && row.Kind != MissionProfileRowKind.Phase
+                && row.Kind != MissionProfileRowKind.Event)
+                return false;
+            if (row.EventKind == ProfileEventKind.End)
+                return false;
+            return !row.IsClipped && !row.IsAfterLineEnd && !row.IsOtherMission;
+        }
+
+        /// <summary>An arrival: a surface stay or docked phase, a touchdown, splashdown or dock event.</summary>
+        internal static bool IsArrival(MissionProfileRow row)
+        {
+            if (row == null)
+                return false;
+            if (row.Kind == MissionProfileRowKind.Phase)
+                return row.PhaseKind == ProfilePhaseKind.SurfaceStay || row.PhaseKind == ProfilePhaseKind.Docked;
+            if (row.Kind == MissionProfileRowKind.Event)
+                return row.EventKind == ProfileEventKind.Touchdown || row.EventKind == ProfileEventKind.Splashdown
+                    || row.EventKind == ProfileEventKind.Docking;
+            return false;
+        }
+
+        internal static double LeadFor(MissionProfileRow row) => IsArrival(row) ? ArrivalLeadSeconds : LeadSeconds;
+
+        /// <summary>Where a jump to the row stops: its UT minus its lead.</summary>
+        internal static double TargetUTFor(MissionProfileRow row)
+            => row == null ? double.NaN : row.UT - LeadFor(row);
+
+        /// <summary>The target is a forward move: more than <see cref="MinAheadSeconds"/> past the clock.</summary>
+        internal static bool IsAhead(double targetUT, double nowUT)
+            => !double.IsNaN(targetUT) && !double.IsNaN(nowUT) && targetUT > nowUT + MinAheadSeconds;
+
+        /// <summary>
+        /// The row's cell (design 13): no cell for a row that is no moment; NotNow outside
+        /// Watching; Target for the running jump's row; Ahead / Current / Passed by the clock.
+        /// </summary>
+        internal static RewatchJumpRowState DecideRowState(MissionProfileRow row, RewatchJumpFacts facts,
+            string currentPhaseKey)
+        {
+            if (!IsMoment(row))
+                return RewatchJumpRowState.None;
+            if (!facts.Watching)
+                return RewatchJumpRowState.NotNow;
+            if (facts.Running && !string.IsNullOrEmpty(facts.TargetRowKey)
+                && string.Equals(facts.TargetRowKey, row.Key, StringComparison.Ordinal))
+                return RewatchJumpRowState.Target;
+            if (IsAhead(TargetUTFor(row), facts.NowUT))
+                return RewatchJumpRowState.Ahead;
+            if (!string.IsNullOrEmpty(currentPhaseKey) && string.Equals(currentPhaseKey, row.Key, StringComparison.Ordinal))
+                return RewatchJumpRowState.Current;
+            return RewatchJumpRowState.Passed;
+        }
+
+        /// <summary>The cell's hover for a state (null for None).</summary>
+        internal static string TooltipFor(RewatchJumpRowState state, MissionProfileRow row)
+        {
+            switch (state)
+            {
+                case RewatchJumpRowState.Ahead: return IsArrival(row) ? AheadArrivalTooltip : AheadTooltip;
+                case RewatchJumpRowState.Target: return TargetTooltip;
+                case RewatchJumpRowState.Passed: return PassedTooltip;
+                case RewatchJumpRowState.Current: return CurrentTooltip;
+                case RewatchJumpRowState.NotNow: return NotNowTooltip;
+                default: return null;
+            }
+        }
+
+        /// <summary>The line the watched recording flies on: the line whose pieces hold it, else the first drawn line.</summary>
+        internal static string ResolveWatchedLineId(MissionProfile profile, string watchedRecordingId)
+        {
+            if (profile == null)
+                return null;
+            string first = null;
+            for (int i = 0; i < profile.Lines.Count; i++)
+            {
+                MissionProfileLine line = profile.Lines[i];
+                if (line == null)
+                    continue;
+                if (first == null && line.IsDrawn)
+                    first = line.LineId;
+                string found = FindLineHolding(line, watchedRecordingId);
+                if (found != null)
+                    return found;
+            }
+            return first;
+        }
+
+        private static string FindLineHolding(MissionProfileLine line, string recordingId)
+        {
+            if (line == null || string.IsNullOrEmpty(recordingId))
+                return null;
+            for (int p = 0; p < line.Pieces.Count; p++)
+                if (line.Pieces[p] != null && string.Equals(line.Pieces[p].RecordingId, recordingId, StringComparison.Ordinal))
+                    return line.LineId;
+            for (int c = 0; c < line.Children.Count; c++)
+            {
+                string found = FindLineHolding(line.Children[c], recordingId);
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The phase the mission is in now: on the watched line, the last phase row whose UT is at
+        /// or before the clock. Null when none has started (the pad countdown).
+        /// </summary>
+        internal static string FindCurrentPhaseKey(IList<MissionProfileRow> rows, string lineId, double nowUT)
+        {
+            if (rows == null || double.IsNaN(nowUT))
+                return null;
+            string key = null;
+            double best = double.NegativeInfinity;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                MissionProfileRow r = rows[i];
+                if (r == null || r.Kind != MissionProfileRowKind.Phase || double.IsNaN(r.UT))
+                    continue;
+                if (lineId != null && !string.Equals(r.LineId, lineId, StringComparison.Ordinal))
+                    continue;
+                if (r.UT <= nowUT && r.UT >= best)
+                {
+                    best = r.UT;
+                    key = r.Key;
+                }
+            }
+            return key;
+        }
+
+        /// <summary>
+        /// The seam's <c>to=next</c>: the moment with the earliest target ahead of the clock, on
+        /// <paramref name="lineId"/> when one is given (the watched vessel's line).
+        /// </summary>
+        internal static MissionProfileRow FindNextMoment(IList<MissionProfileRow> rows, double nowUT, string lineId = null)
+        {
+            return Pick(rows, nowUT, earliest: true, lineId: lineId);
+        }
+
+        /// <summary>The seam's <c>to=last</c>: the moment with the latest target ahead of the clock, on the line when given.</summary>
+        internal static MissionProfileRow FindLastMoment(IList<MissionProfileRow> rows, double nowUT, string lineId = null)
+        {
+            return Pick(rows, nowUT, earliest: false, lineId: lineId);
+        }
+
+        private static MissionProfileRow Pick(IList<MissionProfileRow> rows, double nowUT, bool earliest, string lineId)
+        {
+            MissionProfileRow best = null;
+            double bestTarget = 0.0;
+            if (rows == null)
+                return null;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                MissionProfileRow r = rows[i];
+                if (!IsMoment(r))
+                    continue;
+                if (lineId != null && !string.Equals(r.LineId, lineId, StringComparison.Ordinal))
+                    continue;
+                double t = TargetUTFor(r);
+                if (!IsAhead(t, nowUT))
+                    continue;
+                // Ties keep the first row in table order (a phase before the event that opens it).
+                if (best == null || (earliest ? t < bestTarget : t > bestTarget))
+                {
+                    best = r;
+                    bestTarget = t;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The row with this key, or null.</summary>
+        internal static MissionProfileRow FindByKey(IList<MissionProfileRow> rows, string key)
+        {
+            if (rows == null || string.IsNullOrEmpty(key))
+                return null;
+            for (int i = 0; i < rows.Count; i++)
+                if (rows[i] != null && string.Equals(rows[i].Key, key, StringComparison.Ordinal))
+                    return rows[i];
+            return null;
+        }
+
+        /// <summary>
+        /// The body a row's moment is at: its own location, else the nearest row above it on the
+        /// same line that names one (an event shows a location only when it differs from its
+        /// phase's), with a biome after a comma dropped. Null when nothing names one.
+        /// </summary>
+        internal static string BodyFor(IList<MissionProfileRow> rows, MissionProfileRow row)
+        {
+            if (row == null)
+                return null;
+            string own = BodyOf(row.Location);
+            if (own != null || rows == null)
+                return own;
+            int at = rows.IndexOf(row);
+            for (int i = at - 1; i >= 0; i--)
+            {
+                MissionProfileRow r = rows[i];
+                if (r == null || !string.Equals(r.LineId, row.LineId, StringComparison.Ordinal))
+                    continue;
+                string b = BodyOf(r.Location);
+                if (b != null)
+                    return b;
+            }
+            return null;
+        }
+
+        private static string BodyOf(string location)
+        {
+            if (string.IsNullOrEmpty(location))
+                return null;
+            int comma = location.IndexOf(',');
+            string body = (comma >= 0 ? location.Substring(0, comma) : location).Trim();
+            return body.Length == 0 ? null : body;
+        }
+
+        /// <summary>The request a press on the row (or the seam's row pick) makes.</summary>
+        internal static RewatchJumpRequest BuildRequest(IList<MissionProfileRow> rows, MissionProfileRow row, string source)
+        {
+            return new RewatchJumpRequest
+            {
+                RowKey = row != null ? row.Key : null,
+                Label = row != null ? (row.Element ?? "").Trim() : "",
+                Body = BodyFor(rows, row),
+                RowUT = row != null ? row.UT : double.NaN,
+                TargetUT = TargetUTFor(row),
+                LeadSeconds = row != null ? LeadFor(row) : 0.0,
+                Source = source,
+            };
+        }
+    }
+}

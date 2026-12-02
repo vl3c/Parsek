@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>What one Update of a running jump does (design-mission-rewatch.md 13).</summary>
+    internal enum RewatchJumpStep
+    {
+        /// <summary>Keep the rate (it is the one the ladder wants, or stock clamped it and the request stands).</summary>
+        Hold,
+        /// <summary>The game is paused: the jump waits.</summary>
+        Paused,
+        /// <summary>Request <c>RateIndex</c> from stock (instant for a downshift).</summary>
+        SetRate,
+        /// <summary>The clock reached the target at 1x.</summary>
+        Arrived,
+        /// <summary>The jump stops here; <c>Reason</c> says why. The rate is left where it is.</summary>
+        Cancel,
+    }
+
+    /// <summary>The inputs of one jump tick: plain values, so the decision is pure.</summary>
+    internal struct RewatchJumpTickInputs
+    {
+        internal bool Watching;
+        internal string StateName;
+        internal bool Paused;
+        /// <summary>A stock time warp key (increase, decrease, stop) went down this frame.</summary>
+        internal bool WarpKeyPressed;
+        internal int CurrentRateIndex;
+        /// <summary>The rate index stock applied after the jump's last request (-1 before the first).</summary>
+        internal int LastAppliedIndex;
+        /// <summary>The jump's last request (-1 before the first).</summary>
+        internal int LastRequestedIndex;
+        internal double NowUT;
+        internal double TargetUT;
+        /// <summary>The next chain seam still to clear (<see cref="RewatchJumpDrive.NextSeamUT"/>), or NaN.</summary>
+        internal double SeamUT;
+        internal IList<float> Rates;
+        internal int CeilingIndex;
+    }
+
+    /// <summary>The decision of one jump tick.</summary>
+    internal struct RewatchJumpTickResult
+    {
+        internal RewatchJumpStep Step;
+        internal int RateIndex;
+        internal bool Instant;
+        internal string Reason;
+    }
+
+    /// <summary>
+    /// The Mission Rewatch jump's drive, pure (docs/dev/design-mission-rewatch.md 13): a real rails
+    /// warp Parsek steps itself (owner, 2026-12-01: "i prefer going through warp, makes it feel
+    /// like actually watching the missions instead of teleporting"), on the shared
+    /// <see cref="WarpLadder"/> with a player's margins, slowing to <see cref="SeamRateCap"/>
+    /// across every chain seam of the mission so the far watch's hand-over to the next piece
+    /// (the watched successor's warp-hide exemption) sees the seam, and 1x at the target. A stock
+    /// warp key or a rate the jump did not set cancels it; the rate is then the player's.
+    /// </summary>
+    internal static class RewatchJumpDrive
+    {
+        /// <summary>Real seconds an upper rung must be able to run before the target (about 20 physics ticks).</summary>
+        internal const double UpperMinRealSeconds = 0.4;
+        /// <summary>Real seconds on the bottom rung (5x): 1x takes over 2.5 game seconds out, as the harness verb's.</summary>
+        internal const double BottomMinRealSeconds = 0.5;
+        /// <summary>The clock is at the target within this (one 1x frame plus rounding).</summary>
+        internal const double ArrivalToleranceSeconds = 0.25;
+        /// <summary>
+        /// The highest rate a chain seam is crossed at. 100x is the rate the watched successor's
+        /// warp-hide exemption was built for (todo WATCH-CHAIN-SEAM-WARP-HIDDEN, the owner's
+        /// Steam rewatch at 100x): the successor is built from 120 game seconds before the seam,
+        /// over a second of real time here.
+        /// </summary>
+        internal const double SeamRateCap = 100.0;
+        /// <summary>Game seconds after a seam the cap still holds, while the watch moves to the next piece.</summary>
+        internal const double SeamPassSeconds = 60.0;
+
+        /// <summary>
+        /// The first seam not yet cleared: the smallest seam UT whose pass window
+        /// (<see cref="SeamPassSeconds"/>) still runs past <paramref name="nowUT"/> and that lies
+        /// before the target; NaN when none. Order of <paramref name="seams"/> does not matter.
+        /// </summary>
+        internal static double NextSeamUT(IList<double> seams, double nowUT, double targetUT)
+        {
+            double best = double.NaN;
+            if (seams == null)
+                return best;
+            for (int i = 0; i < seams.Count; i++)
+            {
+                double s = seams[i];
+                if (double.IsNaN(s) || s + SeamPassSeconds <= nowUT || s >= targetUT)
+                    continue;
+                if (double.IsNaN(best) || s < best)
+                    best = s;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// The rate index for this frame: the shared ladder toward the target, and above
+        /// <see cref="SeamRateCap"/> only while that rung can still step down before the next seam
+        /// (inside a seam's pass window the cap holds).
+        /// </summary>
+        internal static int SelectRateIndex(double nowUT, double targetUT, double seamUT, IList<float> rates,
+            int ceilingIndex)
+        {
+            double remaining = targetUT - nowUT;
+            int index = WarpLadder.SelectRateIndex(remaining, rates, ceilingIndex, 0.0,
+                UpperMinRealSeconds, BottomMinRealSeconds);
+            if (double.IsNaN(seamUT) || rates == null)
+                return index;
+            int bottom = WarpLadder.BottomRungIndex(rates);
+            double toSeam = seamUT - nowUT;
+            for (; index > 0; index--)
+            {
+                double rate = rates[index];
+                if (rate <= SeamRateCap)
+                    break;
+                double margin = WarpLadder.MinRealSecondsForRung(index, bottom, UpperMinRealSeconds, BottomMinRealSeconds);
+                if (rate * margin <= toSeam)
+                    break;
+            }
+            return index;
+        }
+
+        /// <summary>
+        /// One Update of a running jump: leave when the visit left Watching, a warp key went down
+        /// or the rate moved without the jump; wait while paused; at the target, 1x then Arrived;
+        /// otherwise request the ladder's rung when it differs from the last request (a rung stock
+        /// clamped is not asked again every frame).
+        /// </summary>
+        internal static RewatchJumpTickResult DecideTick(RewatchJumpTickInputs i)
+        {
+            var r = new RewatchJumpTickResult { Step = RewatchJumpStep.Hold, RateIndex = i.CurrentRateIndex };
+            if (!i.Watching)
+                return Cancel("state-" + (i.StateName ?? "unknown"));
+            if (i.WarpKeyPressed)
+                return Cancel("warp-key");
+            if (i.LastAppliedIndex >= 0 && i.CurrentRateIndex != i.LastAppliedIndex)
+                return Cancel("rate-changed");
+            if (i.Paused)
+            {
+                r.Step = RewatchJumpStep.Paused;
+                return r;
+            }
+            if (WarpLadder.HasReached(i.NowUT, i.TargetUT, ArrivalToleranceSeconds))
+            {
+                if (i.CurrentRateIndex > 0)
+                {
+                    r.Step = RewatchJumpStep.SetRate;
+                    r.RateIndex = 0;
+                    r.Instant = true;
+                    return r;
+                }
+                r.Step = RewatchJumpStep.Arrived;
+                return r;
+            }
+            int desired = SelectRateIndex(i.NowUT, i.TargetUT, i.SeamUT, i.Rates, i.CeilingIndex);
+            if (desired == i.CurrentRateIndex)
+                return r;
+            if (desired == i.LastRequestedIndex && i.CurrentRateIndex == i.LastAppliedIndex)
+                return r;
+            r.Step = RewatchJumpStep.SetRate;
+            r.RateIndex = desired;
+            r.Instant = WarpLadder.ShouldSetRateInstantly(desired, i.CurrentRateIndex);
+            return r;
+        }
+
+        private static RewatchJumpTickResult Cancel(string reason)
+        {
+            return new RewatchJumpTickResult { Step = RewatchJumpStep.Cancel, Reason = reason };
+        }
+
+        /// <summary>
+        /// The one screen message of a jump start (an event that changed something):
+        /// <c>Warping to Descent (Minmus), T+30d 0:50:00</c>; the body is left out when unknown.
+        /// </summary>
+        internal static string FormatStartMessage(string label, string body, string clock)
+        {
+            string what = string.IsNullOrEmpty(label) ? "the moment" : label;
+            string where = string.IsNullOrEmpty(body) ? "" : " (" + body + ")";
+            return "Warping to " + what + where + (string.IsNullOrEmpty(clock) ? "" : ", " + clock);
+        }
+
+        /// <summary>The F key in the visit's flight toggles the rewatched mission's Profile window: only while Watching.</summary>
+        internal static bool FKeyTogglesProfile(RewatchState state, bool textFieldFocused)
+        {
+            return state == RewatchState.Watching && !textFieldFocused;
+        }
+
+        /// <summary>
+        /// Whether a jump request can start now: the visit is Watching and the target is ahead of
+        /// the clock. Null when it can, else the refusal token.
+        /// </summary>
+        internal static string ValidateRequest(RewatchState state, double nowUT, RewatchJumpRequest request)
+        {
+            if (state != RewatchState.Watching)
+                return RefusedNotWatching;
+            if (double.IsNaN(request.TargetUT) || double.IsInfinity(request.TargetUT))
+                return RefusedNoTarget;
+            if (!RewatchJumpRows.IsAhead(request.TargetUT, nowUT))
+                return RefusedPassed;
+            return null;
+        }
+
+        internal const string RefusedNotWatching = "jump-not-watching";
+        internal const string RefusedNoTarget = "jump-no-target";
+        internal const string RefusedPassed = "jump-target-passed";
+
+        internal static string FormatUT(double ut) => ut.ToString("F1", CultureInfo.InvariantCulture);
+    }
+}

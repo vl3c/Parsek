@@ -21,6 +21,9 @@ namespace Parsek
 
         internal bool IsRewatch => rewatch;
 
+        /// <summary>The recording the far watch follows (it moves with the chain-seam hand-over), or null.</summary>
+        internal string FollowedRecordingId => ghostRecordingId;
+
         /// <summary>
         /// The mission-only rule (design-mission-rewatch.md 2, owner ruling 2026-12-01 15:53Z):
         /// in a rewatch only a recording of the rewatched mission can be watched; outside one

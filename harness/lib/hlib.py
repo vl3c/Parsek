@@ -5251,8 +5251,16 @@ REWATCH_OP_KEY = "op"
 REWATCH_TREE_KEY = "tree"
 REWATCH_CHECK_KEY = "check"
 REWATCH_TARGET_KEY = "target"
-REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target")
-REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe")
+REWATCH_TO_KEY = "to"
+REWATCH_ROW_KEY = "row"
+REWATCH_UT_KEY = "ut"
+REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut")
+REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump")
+# op=jump (design-mission-rewatch.md 13) warps to a mission moment the way a Profile row's `>`
+# does, TWO-PHASE, OK once it arrived at 1x: exactly one of to=<next|last>, row=<Profile row
+# key> or ut=<a number> (or a ${ref}); no other key.
+REWATCH_JUMP_OP = "jump"
+REWATCH_JUMP_TO_VALUES: Tuple[str, ...] = ("next", "last")
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
 # its real code in the visit's flight: check=<one of these>, a target exactly for the three
 # that name one (a body name or a vessel's persistent id).
@@ -5271,11 +5279,23 @@ REWATCH_ARG_UNREAD_REASON = "arg-unread"
 REWATCH_CHECK_MISSING_REASON = "check-missing"
 REWATCH_CHECK_INVALID_REASON = "check-invalid"
 REWATCH_TARGET_MISSING_REASON = "target-missing"
+REWATCH_JUMP_TARGET_MISSING_REASON = "jump-target-missing"
+REWATCH_JUMP_TARGET_AMBIGUOUS_REASON = "jump-target-ambiguous"
+REWATCH_TO_INVALID_REASON = "to-invalid"
+REWATCH_UT_INVALID_REASON = "ut-invalid"
+REWATCH_ROW_NOT_FOUND_REASON = "row-not-found"
 REWATCH_PARSE_REASONS: Tuple[str, ...] = (
     REWATCH_OP_MISSING_REASON, REWATCH_OP_INVALID_REASON, REWATCH_TREE_MISSING_REASON,
     REWATCH_ARG_UNREAD_REASON, REWATCH_CHECK_MISSING_REASON, REWATCH_CHECK_INVALID_REASON,
-    REWATCH_TARGET_MISSING_REASON,
+    REWATCH_TARGET_MISSING_REASON, REWATCH_JUMP_TARGET_MISSING_REASON,
+    REWATCH_JUMP_TARGET_AMBIGUOUS_REASON, REWATCH_TO_INVALID_REASON, REWATCH_UT_INVALID_REASON,
+    REWATCH_ROW_NOT_FOUND_REASON,
 )
+# op=jump's run-time answers: the row picks (REJECTED) and the jump's own ERRORs.
+REWATCH_NO_LATER_ROW_REASON = "no-later-row"
+REWATCH_NO_PROFILE_REASON = "no-profile"
+REWATCH_JUMP_REFUSED_PREFIX = "jump-refused:"
+REWATCH_JUMP_CANCELLED_PREFIX = "jump-cancelled:"
 # The run-time refusals a spec may pin.
 REWATCH_ENTRY_REFUSED_PREFIX = "entry-refused:"
 REWATCH_ABORTED_ERROR = "rewatch-aborted"
@@ -5297,6 +5317,43 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
     op = step_args.get(REWATCH_OP_KEY)
     check = step_args.get(REWATCH_CHECK_KEY)
     target = step_args.get(REWATCH_TARGET_KEY)
+    jump_keys = (REWATCH_TO_KEY, REWATCH_ROW_KEY, REWATCH_UT_KEY)
+    named = [k for k in jump_keys if k in step_args]
+    if str(op) == REWATCH_JUMP_OP:
+        if check is not None or target is not None or REWATCH_TREE_KEY in step_args:
+            errors.append("%s: op=jump reads only %s (the seam would refuse %s)"
+                          % (where, ", ".join(jump_keys), REWATCH_ARG_UNREAD_REASON))
+        if not named:
+            errors.append("%s: op=jump names its target, one of %s (the seam would refuse %s)"
+                          % (where, ", ".join(jump_keys), REWATCH_JUMP_TARGET_MISSING_REASON))
+        elif len(named) > 1:
+            errors.append("%s: op=jump names one target, not %s (the seam would refuse %s)"
+                          % (where, ", ".join(named), REWATCH_JUMP_TARGET_AMBIGUOUS_REASON))
+        elif named[0] == REWATCH_TO_KEY and str(step_args.get(REWATCH_TO_KEY)) not in REWATCH_JUMP_TO_VALUES:
+            errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                          % (where, REWATCH_TO_KEY, step_args.get(REWATCH_TO_KEY),
+                             ", ".join(REWATCH_JUMP_TO_VALUES), REWATCH_TO_INVALID_REASON))
+        elif named[0] == REWATCH_ROW_KEY and not str(step_args.get(REWATCH_ROW_KEY)).strip():
+            errors.append("%s.%s: an empty row key (the seam would refuse %s)"
+                          % (where, REWATCH_ROW_KEY, REWATCH_ROW_NOT_FOUND_REASON))
+        elif named[0] == REWATCH_UT_KEY:
+            ut = str(step_args.get(REWATCH_UT_KEY))
+            if not ut.startswith("${"):
+                try:
+                    v = float(ut)
+                    if v != v or v in (float("inf"), float("-inf")):
+                        raise ValueError(ut)
+                except ValueError:
+                    errors.append("%s.%s: %r is not a number (the seam would refuse %s)"
+                                  % (where, REWATCH_UT_KEY, ut, REWATCH_UT_INVALID_REASON))
+        extra = sorted(str(k) for k in step_args if k not in REWATCH_ARG_KEYS)
+        if extra:
+            errors.append("%s: %s reads only %s, so %s would be silently ignored"
+                          % (where, REWATCH_VERB, ", ".join(REWATCH_ARG_KEYS), ", ".join(extra)))
+        return errors
+    if named and op is not None and str(op) in REWATCH_OPS:
+        errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                      % (where, op, ", ".join(named), REWATCH_ARG_UNREAD_REASON))
     if str(op) == REWATCH_PROBE_OP:
         if check is None:
             errors.append("%s.%s: op=probe names the check (the seam would refuse %s)"

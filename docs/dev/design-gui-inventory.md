@@ -3,6 +3,16 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-02 (Mission Rewatch jump, owner rulings 2026-12-01 18:44Z to 19:57Z,
+`docs/dev/design-mission-rewatch.md` 13, todo MISSION-REWATCH-JUMP): one Mission Rewatch screen
+message joins (3.14, **95** producers, was 94): `Warping to <row> (<body>), T+<time>` when a jump
+to a mission moment starts. In a rewatch the F key toggles the rewatched mission's Profile window
+(the window also draws with the main window closed then; stock F, SAS hold, is input-locked on the
+drone), and the Profile window of the rewatched mission gains a first column of row cells (`>` warp
+there, `x` stop, a greyed `>` with `Already passed. Time only moves forward in a rewatch`,
+`The mission is in this phase now` or `Not available now`; 3.7b). The rewatch hint line reads
+`[ ] leave  |  V camera  |  W next vessel  |  F profile`. No new window, dialog or overlay.
+
 SURFACE CHANGE 2026-12-01 (owner request 18:06Z, todo WATCH-END-COUNTDOWN): the watch-end
 countdown `Watch ending: back to <ship> in N` joins (3.14, **94** producers, was 93). It never runs
 in a Mission Rewatch, whose own end countdown takes the end. No new window, dialog or control.
@@ -1304,6 +1314,15 @@ Layout pass when the committed recordings, the supersede rows, the mission's nam
 or the display names move, and closes when its tree is gone (`Profile window closed: tree=...
 no longer exists`).
 
+Rewatch extension (2026-12-02, design-mission-profile.md 6.1, design-mission-rewatch.md 13): in a
+Mission Rewatch of this window's mission only, a first column `ColW_Jump` 22 carries one cell per
+moment row: `>` ahead of the clock (`Warp to this moment (arrives 10 s before it)` / `... 30 s
+before it`), `x` on the running jump's row (`Warping here now. Press to stop the warp`), a greyed
+`>` behind the clock (`Already passed. Time only moves forward in a rewatch`) or on the current
+phase (`The mission is in this phase now`, its element bold), all greyed `Not available now` while
+the rewatch enters or ends. The rewatch's F key toggles the window on the rewatched mission, and in
+the visit it draws even with the main window closed (`ParsekUI.DrawMissionProfileWindowIfOpen`).
+
 ### 3.8 Parsek - Settings
 
 Purpose: the eight settings that still have a control and the complexity toggle itself. Five
@@ -1579,7 +1598,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (94 producers)
+### 3.14 Screen messages (95 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1602,7 +1621,9 @@ design-mission-rewatch.md 11.19): `Preparing the rewatch...` on the Rewatch pres
 the entry's copy, from `RewatchSession`. One has joined (94, 2026-12-01, owner request 18:06Z, todo
 WATCH-END-COUNTDOWN): the watch-end countdown `Watch ending: back to <ship> in N`
 (`WatchModeController.TickEndCountdown`), one message a second for N = 5..1, each lasting a
-second, while a watch ends at the end of its recording.
+second, while a watch ends at the end of its recording. One has joined (95, 2026-12-02,
+design-mission-rewatch.md 13): `Warping to <row> (<body>), T+<time>` when a rewatch's jump to a
+mission moment starts (`RewatchSession.StartJump`), one per jump.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1612,7 +1633,7 @@ second, while a watch ends at the end of its recording.
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
-| Mission Rewatch | 3 (`RewatchSession`, through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end, `[` `]` or a pause-menu exit, 11.17) and `Restoring your save...` on every leave; the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
+| Mission Rewatch | 4 (`RewatchSession`, three through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end, `[` `]` or a pause-menu exit, 11.17), `Restoring your save...` on every leave, and `Warping to <row> (<body>), T+<time>` when a jump starts (13); the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
 | Watch mode | 6 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01) |
 | Logistics | 9 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `UI/LogisticsWindowUI.cs` 2) | |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
