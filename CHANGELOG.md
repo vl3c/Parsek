@@ -77,6 +77,8 @@ Not released yet.
 
 ### Fixed
 
+- **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't
+  draw on ghosts, so ghosts now draw stock's flames. (GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY)
 - **Dev: lane FW-28's orbit check waits for the camera drone to settle on its orbit.**
   (FAR-WATCH-DRONE-SITUATION-STALE)
 - **A far watch on a looped mission waiting for its next launch returns to your ship at once,**

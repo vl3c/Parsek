@@ -240,6 +240,66 @@ namespace Parsek.Tests
             Assert.Equal(expected, GhostAeroFx.OcclusionResolution(stock));
         }
 
+        // Firefly zeroes AERO_FX_QUALITY and draws on real vessels only: ghosts then draw at
+        // stock's default level 3 (owner ruling 2026-12-02). With no such mod, stock's own
+        // level stands, zero included.
+        [Theory]
+        [InlineData(0, true, 3)]
+        [InlineData(0, false, 0)]
+        [InlineData(1, true, 1)]
+        [InlineData(2, false, 2)]
+        [InlineData(3, true, 3)]
+        [InlineData(-1, true, 3)]
+        public void GhostDetailLevel_RaisedOnlyOverAModsZero(int stock, bool replaced, int expected)
+        {
+            Assert.Equal(expected, GhostAeroFx.GhostDetailLevel(stock, replaced));
+        }
+
+        [Fact]
+        public void GhostDetailLevel_RaisedLevelDrawsTheSheath()
+        {
+            int level = GhostAeroFx.GhostDetailLevel(0, stockFxReplacedByMod: true);
+            Assert.Equal(GhostAeroSheathDecision.Draw, GhostAeroFx.DecideSheath(1f, mapView: false,
+                thermalColorsDebug: false, level, assetsReady: true, withinReach: true, meshCount: 1,
+                isolated: false));
+            Assert.Equal(GhostAeroSheathDecision.DetailOff, GhostAeroFx.DecideSheath(1f, mapView: false,
+                thermalColorsDebug: false, GhostAeroFx.GhostDetailLevel(0, false), assetsReady: true,
+                withinReach: true, meshCount: 1, isolated: false));
+            Assert.Equal(0, GhostAeroFx.ShaderLod(3, level));
+        }
+
+        [Theory]
+        [InlineData("Firefly", "Firefly.dll", "Firefly")]
+        [InlineData("firefly", null, "Firefly")]
+        [InlineData("Something", "Firefly.dll", "Firefly")]
+        [InlineData("FireflyAPI", "FireflyAPI.dll", null)]
+        [InlineData("FireflyInstallChecker", "FireflyInstallChecker.dll", null)]
+        [InlineData("Parsek", "Parsek.dll", null)]
+        [InlineData(null, null, null)]
+        public void MatchStockAeroFxReplacement_OnlyTheModItself(string name, string dll, string expected)
+        {
+            Assert.Equal(expected, GhostAeroFx.MatchStockAeroFxReplacement(name, dll));
+        }
+
+        [Theory]
+        [InlineData(0, 256)]
+        [InlineData(1, 512)]
+        [InlineData(2, 1024)]
+        [InlineData(3, 2048)]
+        [InlineData(7, 512)]
+        public void StockOcclusionResolutionForQuality_MatchesFxCameraSwitch(int quality, int expected)
+        {
+            Assert.Equal(expected, GhostAeroFx.StockOcclusionResolutionForQuality(quality));
+        }
+
+        [Fact]
+        public void GhostOcclusionResolution_FollowsTheRaisedLevel()
+        {
+            Assert.Equal(2048, GhostAeroFx.GhostOcclusionResolution(256, 0, 3));
+            Assert.Equal(1024, GhostAeroFx.GhostOcclusionResolution(1024, 2, 2));
+            Assert.Equal(512, GhostAeroFx.GhostOcclusionResolution(99, 1, 1));
+        }
+
         [Theory]
         [InlineData(0, 1, 0f, 100f, false)]    // drawn this frame
         [InlineData(1, 1, 99f, 100f, false)]   // idle 1 s

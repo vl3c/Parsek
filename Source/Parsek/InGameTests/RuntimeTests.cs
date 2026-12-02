@@ -22537,12 +22537,23 @@ namespace Parsek.InGameTests
                 "A build attempt must consume one per-frame slot regardless of result");
         }
 
-        [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
-            Description = "Part parity P9 Y1: live UpdateReentryFx computes stock's FxScalar and thermal blend on live atmospheric parameters, collects the ghost meshes for the sheath, and offers the sheath to GhostAeroFxRenderer, whose LateUpdate decides it against stock's gates. Waits on elapsed realtime instead of a fixed frame count so the smoothing assertion is not framerate-dependent.")]
-        public IEnumerator Y1_ReentrySheath_StockScalarDrivesTheGhostSheath()
+        /// <summary>
+        /// The live sheath scaffold both Y1 cells share: a one-cube ghost root at the active
+        /// vessel, driven by the production UpdateReentryFx at a speed that saturates stock's
+        /// FxScalar in live Kerbin air until GhostAeroFxRenderer's LateUpdate decided the sheath.
+        /// Skips off an atmospheric body; asserts the scalar and the thermal blend.
+        /// </summary>
+        private sealed class LiveSheathRun
         {
-            const int ghostIndex = 538;
-            const string vesselName = "Test538";
+            public ReentryFxInfo info;
+            public CelestialBody body;
+            public float speed;
+            public GhostPlaybackEngine engine;
+            public GhostPlaybackState state;
+        }
+
+        private IEnumerator DriveLiveSheath(int ghostIndex, string vesselName, LiveSheathRun run)
+        {
             const float minimumUsableAtmosphereDepthMeters = 1000f;
             const double targetAltitudeMarginMeters = 500.0;
             const double targetAltitudeAtmosphereFraction = 0.25;
@@ -22624,7 +22635,7 @@ namespace Parsek.InGameTests
                 "Expected a near-full stock FxScalar inside atmosphere before the live sheath assertion. " +
                 rawIntensitySweepSummary);
 
-            var ghostRoot = new GameObject("ParsekTestGhost_538");
+            var ghostRoot = new GameObject("ParsekTestGhost_" + ghostIndex.ToString(CultureInfo.InvariantCulture));
             runner.TrackForCleanup(ghostRoot);
             ghostRoot.transform.position = activeVessel.transform.position;
             var hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -22671,6 +22682,24 @@ namespace Parsek.InGameTests
                 "The smoothed stock FxScalar should climb past half within the settle window");
             InGameAssert.ApproxEqual(1f, info.aeroState, 0.0001f,
                 "Above Mach 3.75 stock's thermal blend is full reentry heat");
+            run.info = info;
+            run.body = body;
+            run.speed = targetSurfaceSpeed;
+            run.engine = engine;
+            run.state = state;
+        }
+
+        [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
+            Description = "Part parity P9 Y1: live UpdateReentryFx computes stock's FxScalar and thermal blend on live atmospheric parameters, collects the ghost meshes for the sheath, and offers the sheath to GhostAeroFxRenderer, whose LateUpdate decides it against stock's gates. Waits on elapsed realtime instead of a fixed frame count so the smoothing assertion is not framerate-dependent.")]
+        public IEnumerator Y1_ReentrySheath_StockScalarDrivesTheGhostSheath()
+        {
+            var run = new LiveSheathRun();
+            IEnumerator drive = DriveLiveSheath(538, "Test538", run);
+            while (drive.MoveNext()) yield return drive.Current;
+            ReentryFxInfo info = run.info;
+            CelestialBody body = run.body;
+            float targetSurfaceSpeed = run.speed;
+
             InGameAssert.IsTrue(info.lastSheathDecision.HasValue,
                 "GhostAeroFxRenderer's LateUpdate should have decided the offered sheath");
             GhostAeroSheathDecision decision = info.lastSheathDecision.Value;
@@ -22692,6 +22721,65 @@ namespace Parsek.InGameTests
                 "decision={3} meshes={4} speed={5:F0}m/s",
                 body.name, info.lastIntensity, info.aeroState, decision, info.fireShellMeshes.Count,
                 targetSurfaceSpeed));
+        }
+
+        [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
+            Description = "Ghost reentry flames with Firefly: a mod that replaces stock's aero FX (Firefly) zeroes AERO_FX_QUALITY and draws on real vessels only, so ghosts then draw stock's sheath at detail 3 (owner ruling 2026-12-02). With the replacement forced on and stock's detail at 0, the live renderer decides Draw, submits the sheath meshes and its FX camera copy renders them.")]
+        public IEnumerator Y1_ReentrySheath_DrawsWhenAModReplacedStockFire()
+        {
+            const int ghostIndex = 539;
+            const string vesselName = "Test539";
+            const int drawFrames = 5;
+
+            AerodynamicsFX stockFx = UnityEngine.Object.FindObjectOfType<AerodynamicsFX>();
+            if (stockFx == null)
+                InGameAssert.Skip("No stock AerodynamicsFX in this flight scene");
+            int stockDetailBefore = stockFx.detailLevel;
+            bool? overrideBefore = GhostAeroFxRenderer.StockFxReplacedOverrideForTesting;
+            GhostAeroFxRenderer.StockFxReplacedOverrideForTesting = true;
+            // What Firefly leaves behind: stock's aero FX quality at 0, stock's own fire off.
+            stockFx.detailLevel = 0;
+            try
+            {
+                var run = new LiveSheathRun();
+                IEnumerator drive = DriveLiveSheath(ghostIndex, vesselName, run);
+                while (drive.MoveNext()) yield return drive.Current;
+                ReentryFxInfo info = run.info;
+
+                InGameAssert.IsTrue(info.lastSheathDecision.HasValue,
+                    "GhostAeroFxRenderer's LateUpdate should have decided the offered sheath");
+                InGameAssert.AreEqual(GhostAeroSheathDecision.Draw, info.lastSheathDecision.Value,
+                    "With a stock-FX replacement mod and stock's detail at 0 the ghost must draw its sheath");
+
+                int rendersBefore = GhostAeroFxRenderer.FxCopyRendersForTesting;
+                int maxSubmitted = 0;
+                for (int f = 0; f < drawFrames; f++)
+                {
+                    run.engine.UpdateReentryFx(recIdx: ghostIndex, run.state, vesselName: vesselName, warpRate: 1f);
+                    yield return null;
+                    maxSubmitted = System.Math.Max(maxSubmitted, GhostAeroFxRenderer.LastSubmittedForTesting);
+                }
+                int renders = GhostAeroFxRenderer.FxCopyRendersForTesting - rendersBefore;
+                InGameAssert.AreEqual(0, stockFx.detailLevel,
+                    "Stock's own detail level must stay 0 (the ghost raises only its own)");
+                InGameAssert.AreEqual(GhostAeroSheathDecision.Draw, info.lastSheathDecision.Value,
+                    "The sheath must keep drawing while the ghost burns");
+                InGameAssert.IsGreaterThan(maxSubmitted, 0,
+                    "The renderer must submit the ghost's sheath meshes to its FX camera copy");
+                InGameAssert.IsGreaterThan(renders, 0,
+                    "The FX camera copy must render while the ghost sheath draws");
+
+                // Written only after every assertion passed; lane H52-reentry-fx pins it.
+                ParsekLog.Info("ReentryFx", string.Format(CultureInfo.InvariantCulture,
+                    "Y1_ReentrySheath: replaced stock fire still draws the ghost sheath on {0}: stockDetail=0 " +
+                    "decision={1} submitted={2} fxCopyRenders={3} frames={4}",
+                    run.body.name, info.lastSheathDecision.Value, maxSubmitted, renders, drawFrames));
+            }
+            finally
+            {
+                GhostAeroFxRenderer.StockFxReplacedOverrideForTesting = overrideBefore;
+                if (stockFx != null) stockFx.detailLevel = stockDetailBefore;
+            }
         }
 
         [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
