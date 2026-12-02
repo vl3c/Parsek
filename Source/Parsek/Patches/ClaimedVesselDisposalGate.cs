@@ -299,7 +299,7 @@ namespace Parsek
             if (spaceObject && VesselLaunchIdentity.NormalizeGuid(liveGuid) != null)
                 spaceObjects = new Dictionary<uint, string> { { pid, liveGuid } };
             ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
-                world, spaceObjects, now, includeChains: false);
+                world, spaceObjects, now, includeChains: false, changeClaims: out _);
             return SelectFutureUse(scan.FutureEntries, pid, liveGuid,
                 SceneEntryVesselScope.SceneEntryActiveVesselPid,
                 SceneEntryVesselScope.SceneEntryActiveVesselGuid);
@@ -333,7 +333,8 @@ namespace Parsek
                 && !double.IsNaN(now) && !double.IsInfinity(now))
             {
                 ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
-                    world, spaceObjects.Count > 0 ? spaceObjects : null, now, includeChains: false);
+                    world, spaceObjects.Count > 0 ? spaceObjects : null, now, includeChains: false,
+                    changeClaims: out _);
                 entries = scan.FutureEntries;
             }
             for (int i = 0; i < world.Count; i++)

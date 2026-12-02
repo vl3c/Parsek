@@ -109,11 +109,11 @@ namespace Parsek
             List<RewindVesselHold.Hold> carriedRescueHolds =
                 new List<RewindVesselHold.Hold>(RewindVesselHold.Holds);
             var survivors = CollectSurvivingVesselIdentities(protoVessels);
+            List<ReFlyInvokeHold.ChangeClaim> changeClaims;
             CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
                 ReadVesselCrews(protoVessels), CollectSpaceObjectGuids(protoVessels), rewindUT,
-                includeChains: true);
+                includeChains: true, changeClaims: out changeClaims);
             Dictionary<uint, GhostChain> chains = scan.Chains;
-            List<ReFlyInvokeHold.ChangeClaim> changeClaims = scan.ChangeClaims;
             var els = scan.Els;
 
             List<ReFlyHoldEntry> merged = RewindVesselHold.Merge(scan.ChainEntries, scan.FutureEntries);
@@ -153,13 +153,14 @@ namespace Parsek
         /// <summary>
         /// What <see cref="ScanCommittedFutureUses"/> found: the chain holds (empty when the
         /// chain arm was not asked for), the flies / recovery / changes / rescue uses, and the
-        /// inputs and counts the callers log or reuse.
+        /// inputs and counts the callers log or reuse. The change claims themselves go out
+        /// through the scan's own out parameter, so this record names no Re-Fly hold type.
         /// </summary>
         internal sealed class CommittedFutureUseScan
         {
             public List<ReFlyHoldEntry> ChainEntries = new List<ReFlyHoldEntry>();
             public List<ReFlyHoldEntry> FutureEntries = new List<ReFlyHoldEntry>();
-            public List<ReFlyInvokeHold.ChangeClaim> ChangeClaims = new List<ReFlyInvokeHold.ChangeClaim>();
+            public int ChangeClaimCount;
             public Dictionary<uint, GhostChain> Chains;
             public IReadOnlyList<Recording> Ers;
             public IReadOnlyList<GameAction> Els;
@@ -196,7 +197,8 @@ namespace Parsek
             IReadOnlyList<GameAction> els,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
             double cutoffUT,
-            Func<Recording, bool> replays)
+            Func<Recording, bool> replays,
+            out List<ReFlyInvokeHold.ChangeClaim> changeClaims)
         {
             var scan = new CommittedFutureUseScan { Chains = chains, Ers = ers, Els = els };
             var survivors = new List<(uint pid, string guid)>();
@@ -241,7 +243,7 @@ namespace Parsek
 
             var supersededClaimants = GhostChainWalker.BuildSupersededClaimantMap(supersedes);
             int claimsSkipped;
-            List<ReFlyInvokeHold.ChangeClaim> changeClaims = ReFlyInvokeHold.CollectChangeClaims(
+            changeClaims = ReFlyInvokeHold.CollectChangeClaims(
                 trees, cutoffUT,
                 id => supersededClaimants.ContainsKey(id) || !recordingReplays(id),
                 out claimsSkipped);
@@ -258,7 +260,7 @@ namespace Parsek
             scan.RescueRowsSkipped = rescueRowsSkipped;
             scan.RescueClaims = rescueClaims.Count;
             changeClaims.AddRange(rescueClaims);
-            scan.ChangeClaims = changeClaims;
+            scan.ChangeClaimCount = changeClaims.Count;
 
             int matchedWithoutFuture;
             int fliesNotReplayed;
@@ -282,7 +284,8 @@ namespace Parsek
             IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
             IReadOnlyDictionary<uint, string> spaceObjectGuidByPid,
             double cutoffUT,
-            bool includeChains)
+            bool includeChains,
+            out List<ReFlyInvokeHold.ChangeClaim> changeClaims)
         {
             List<RecordingTree> trees = RecordingStore.CommittedTrees;
             Dictionary<uint, GhostChain> chains = includeChains && trees != null && trees.Count > 0
@@ -294,7 +297,7 @@ namespace Parsek
             return ScanCommittedFutureUses(
                 world, spaceObjectGuidByPid, trees, chains,
                 EffectiveState.ComputeERS(), EffectiveState.ComputeELS(), supersedes, cutoffUT,
-                rec => RewindSpawnScope.WillReplayAfterRewind(rec, cutoffUT));
+                rec => RewindSpawnScope.WillReplayAfterRewind(rec, cutoffUT), out changeClaims);
         }
 
         /// <summary>
@@ -391,8 +394,10 @@ namespace Parsek
             }
             List<ProtoVessel> protoVessels = flightState.protoVessels;
             List<(uint pid, string guid, IList<string> crew)> world = ReadVesselCrews(protoVessels);
+            List<ReFlyInvokeHold.ChangeClaim> unusedChangeClaims;
             CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
-                world, CollectSpaceObjectGuids(protoVessels), cutoffUT, includeChains: true);
+                world, CollectSpaceObjectGuids(protoVessels), cutoffUT, includeChains: true,
+                changeClaims: out unusedChangeClaims);
 
             var worldGuid = new Dictionary<uint, string>();
             for (int i = 0; i < world.Count; i++)
@@ -417,7 +422,7 @@ namespace Parsek
                 "spaceObjectClaims={12} holdsNow={13} cutoffUT={14:F1}",
                 world.Count, scan.FutureEntries.Count, held.Count, added,
                 launchVesselSkipped, chainSkipped, alreadyHeld, notInWorld,
-                scan.ChangeClaims.Count, scan.ClaimsSkipped, claimsReleased, scan.FliesNotReplayed,
+                scan.ChangeClaimCount, scan.ClaimsSkipped, claimsReleased, scan.FliesNotReplayed,
                 scan.SpaceObjectClaims, RewindVesselHold.Holds.Count, cutoffUT));
             if (held.Count <= 0)
                 return;

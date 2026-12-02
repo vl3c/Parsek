@@ -113,7 +113,7 @@ namespace Parsek.Tests
                 ers.AddRange(t.Recordings.Values);
             return ParsekScenario.ScanCommittedFutureUses(
                 world, null, trees, GhostChainWalker.ComputeAllGhostChains(trees, cutoff, supersedes: null),
-                ers, new List<GameAction>(), null, cutoff, replays);
+                ers, new List<GameAction>(), null, cutoff, replays, out _);
         }
 
         // ---------- the shared predicate ------------------------------------
