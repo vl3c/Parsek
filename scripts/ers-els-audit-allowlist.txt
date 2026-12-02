@@ -127,6 +127,12 @@ Source/Parsek/GameActions/GameStateRecorder.cs
 # GameStateRecorder.cs above.
 Source/Parsek/GameActions/GameStateRecorder.Handlers.cs
 
+# GameStateRecorder.RecordReach.cs (REPLAY-RECORD-UNPAID-REACH-LOST) scans Ledger.Actions
+# to find the zero-money MilestoneRecordReached row its own direct path just wrote, and
+# raises it in place on a later record improvement - a row identity lookup like the award
+# fold in GameStateRecorder.Handlers.cs, not an effective-state read.
+Source/Parsek/GameActions/GameStateRecorder.RecordReach.cs
+
 # --- Tests (unit + in-game) ---
 Source/Parsek.Tests/
 Source/Parsek/InGameTests/

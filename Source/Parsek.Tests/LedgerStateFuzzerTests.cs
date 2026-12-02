@@ -1057,6 +1057,11 @@ namespace Parsek.Tests
                 // ResourceScanUnlocked: the scanned body (and biome, for a surface scan)
                 // is the row's whole payload.
                 // MilestoneKindAchieved: a milestone id and the kind are the row's whole payload.
+                // MilestoneRecordReached: a world record id and the unpaid value.
+                case GameActionType.MilestoneRecordReached:
+                    action.MilestoneId = rng.Next(0, 2) == 0 ? "RecordsDepth" : "RecordsSpeed";
+                    action.MilestoneRecordReach = 0.5 + rng.Next(0, 4);
+                    break;
                 case GameActionType.MilestoneKindAchieved:
                     action.MilestoneId = rng.Next(0, 2) == 0 ? "Mun/Flyby" : "Kerbin/Orbit";
                     action.MilestoneKind = rng.Next(0, 2) == 0 ? "manned" : "unmanned";

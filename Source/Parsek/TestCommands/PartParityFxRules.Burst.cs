@@ -753,6 +753,18 @@ namespace Parsek.TestCommands
         internal const double BurstShiftControlM = 3.0;
         internal const int BurstPowerControlIndexStep = 1;
 
+        /// <summary>
+        /// The peak plateau (G.3): the bins whose envelope is within this fraction of the
+        /// largest. A burst's envelope holds near its top for two or three bins, where trial noise
+        /// (a few percent) decides which bin is largest: the biggest custom blast's far view read
+        /// a real peak at bin 3 (2073 px, bin 4 2049) and a ghost peak at bin 5 (2193 px, bin 3
+        /// 2065), so peak time read +2 bins and the peak colour compared a fire two bins apart
+        /// that matched bin for bin (P9-burst-dust `2026-11-28_2044`). The peak bin is the
+        /// plateau's envelope-weighted centre, and the peak colour and brightness are pooled over
+        /// it (<see cref="PartParityBurstMetrics.PooledPlateau"/>).
+        /// </summary>
+        internal const double BurstPeakPlateauFraction = 0.10;
+
         /// <summary>A burst or dust control's preference list; null for any other control.</summary>
         internal static string[] BuiltControlPreference(string controlId)
         {

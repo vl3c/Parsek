@@ -2326,6 +2326,20 @@ namespace Parsek
             ensureGhostOrbitRenderersAttempted = false;
         }
 
+        /// <summary>
+        /// The vessel name the watch-exit line names: the saved camera vessel's when one
+        /// was saved, else the active vessel's. Stock keeps a stock craft's name as its
+        /// "#autoLOC_..." key until display time, so the name goes through the localizer.
+        /// </summary>
+        internal static string ResolveWatchExitTargetName(
+            bool hasSavedCameraVessel, string savedVesselName, string activeVesselName)
+        {
+            string raw = hasSavedCameraVessel ? savedVesselName : activeVesselName;
+            if (raw == null)
+                return hasSavedCameraVessel ? null : "unknown";
+            return Recording.ResolveLocalizedName(raw);
+        }
+
         private void RestoreCameraAfterWatchExit(bool skipCameraRestore)
         {
             FlightCamera flightCamera = GetFlightCameraSafe();
@@ -2339,9 +2353,8 @@ namespace Parsek
             Vessel activeVessel = GetActiveVesselSafe();
             string recVesselName = watchedRecordingIndex < committed.Count
                 ? committed[watchedRecordingIndex].VesselName : "?";
-            string targetName = savedCameraVessel != null
-                ? savedCameraVessel.vesselName
-                : (activeVessel?.vesselName ?? "unknown");
+            string targetName = ResolveWatchExitTargetName(
+                savedCameraVessel != null, savedCameraVessel?.vesselName, activeVessel?.vesselName);
             ParsekLog.Info("CameraFollow",
                 $"Exiting watch mode for recording #{watchedRecordingIndex} \"{recVesselName}\" \u2014 returning to {targetName}");
 

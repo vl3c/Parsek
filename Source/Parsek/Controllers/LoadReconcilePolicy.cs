@@ -1092,6 +1092,9 @@ namespace Parsek
             + "node's whose pickup is after the landed clock and whose pod the landed world lacks are carried "
             + "across the clear (and merged after the plain rewind's or Discard Re-fly's recompute, "
             + "MergeCarriedRescueHolds), because a world written while the pod was held cannot give it back; "
+            + "the plain rewind's and Discard Re-fly's loaded node is the session's spliced around the landed "
+            + "world, and the splice adds the landed file's own rescue holds (RewindVesselHold.AddLandedRescueHolds), "
+            + "so a pod released after that file was written is still carried; "
             + "an over-kept hold is harmless, the release skips a pod the world already has";
 
         // Rewind design 10.13: the holds describe the world of the save that holds them (the
