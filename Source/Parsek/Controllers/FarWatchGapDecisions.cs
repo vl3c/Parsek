@@ -411,6 +411,20 @@ namespace Parsek
             return FarWatchLostTargetHold.SetAndWriteHold;
         }
 
+        /// <summary>
+        /// A past-end hold that starts while a rewatch counts down to its leave (design-mission-rewatch.md
+        /// 11.21, playtest 2026-12-02 ~21:30Z): the drone is not written onto the recording's end
+        /// orbit. The countdown runs to about the end UT, so the followed recording's end comes in
+        /// the frames of the leave, and the end-orbit write moved the drone (and the camera) by
+        /// about 1.7 km under the restore message. The drone keeps the ghost's orbit its last follow
+        /// write gave it, which it coasts on for the few frames left. Outside a rewatch's Ending,
+        /// the placement runs as before.
+        /// </summary>
+        internal static bool KeepsDroneAtRewatchEnd(bool rewatch, bool sessionEnding)
+        {
+            return rewatch && sessionEnding;
+        }
+
         internal static FarWatchEndSpawnHold ChoosePastEndHold(TerminalState? terminal)
         {
             return terminal.HasValue && terminal.Value == TerminalState.Orbiting

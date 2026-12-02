@@ -667,7 +667,13 @@ namespace Parsek
                 }
                 ParsekLog.Info(Tag, FarWatchGapDecisions.FormatPastEndHoldLine(hold, terminal, index,
                     rec.RecordingId, playbackUT, rec.EndUT, drone.mainBody.bodyName));
-                PlaceDroneOnEndOrbit("past-end", index, rec, hold, playbackUT);
+                if (hold == FarWatchEndSpawnHold.Inertial
+                    && FarWatchGapDecisions.KeepsDroneAtRewatchEnd(rewatch, RewatchSession.State == RewatchState.Ending))
+                    ParsekLog.Info(DroneTag, string.Format(ic,
+                        "drone kept on its last follow orbit past the end: the rewatch is ending, no end-orbit placement (the camera stays where it is) rec=#{0} id={1} playbackUT={2:F2}",
+                        index, rec.RecordingId, playbackUT));
+                else
+                    PlaceDroneOnEndOrbit("past-end", index, rec, hold, playbackUT);
             }
             if (surfaceHeld)
                 WriteHoldPoint();

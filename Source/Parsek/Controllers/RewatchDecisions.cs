@@ -175,6 +175,13 @@ namespace Parsek
         /// between the mission's end (or [ ] / W*) and the leave.
         /// </summary>
         internal const int EndCountdownSeconds = 5;
+        /// <summary>
+        /// The quiet time before the end countdown (design 11.21, playtest 2026-12-02 ~21:30Z):
+        /// real seconds the clock runs at 1x before the countdown's start, so the renderers
+        /// (Scatterer, EVE, Deferred) settle after the warp. A warp above 1x is dropped to 1x,
+        /// silently, so that about this much time is left (<see cref="RewatchEndApproach.EventWarpCap"/>).
+        /// </summary>
+        internal const double EndSettleRealSeconds = 3.0;
         /// <summary>A rate at or under this (index 0) is 1x.</summary>
         internal const float OneXRate = 1.001f;
 
@@ -567,6 +574,22 @@ namespace Parsek
 
         /// <summary>The hint line under the rewatch title.</summary>
         internal const string OverlayHintText = "[ ] leave  |  V camera  |  W next vessel  |  F forward";
+
+        /// <summary>
+        /// The hint line of the Watching box in a rewatch (design 11.21): while the end approach
+        /// holds the warp at 1x (the settle before the countdown) it says why and how long,
+        /// <c>warp held: mission ends in N s  |  [ ] leave</c> (whole seconds, rounded up);
+        /// otherwise <see cref="OverlayHintText"/>.
+        /// </summary>
+        internal static string OverlayHint(bool warpHeld, double secondsToEnd)
+        {
+            if (!warpHeld || double.IsNaN(secondsToEnd) || double.IsInfinity(secondsToEnd))
+                return OverlayHintText;
+            double s = Math.Ceiling(Math.Max(0.0, secondsToEnd));
+            if (s > 99999.0)
+                s = 99999.0;
+            return "warp held: mission ends in " + ((long)s).ToString(CultureInfo.InvariantCulture) + " s  |  [ ] leave";
+        }
 
         /// <summary>
         /// The mission clock from the root's launch: <c>T-0:10</c> on the pad, <c>T+1:23</c>,

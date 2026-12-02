@@ -34,6 +34,8 @@ namespace Parsek
         internal string MissionName;
         /// <summary>Game seconds since the root's launch (negative during the pad countdown).</summary>
         internal double ElapsedSeconds;
+        /// <summary>The hint line under the title (the session's end-approach hint), or null for the default hint.</summary>
+        internal string HintText;
     }
 
     /// <summary>The entry gate's answer: a machine token and the hover text, both null when allowed.</summary>
