@@ -125,6 +125,8 @@ Not released yet.
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
+- **A chuted stage you recover during a Re-Fly frees its crew at the recovery** once the Re-Fly is
+  merged, not at its predicted landing. (ABANDONED-STAGE-REFLY-RECOVERY-TOUCHDOWN)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
