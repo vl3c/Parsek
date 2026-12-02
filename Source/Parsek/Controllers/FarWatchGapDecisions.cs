@@ -142,10 +142,16 @@ namespace Parsek
             return FarWatchMissionCopyStep.FollowFar;
         }
 
-        /// <summary>Whether a member's loop UT lies inside its own window (its copy is flying).</summary>
-        internal static bool IsCopyFlying(double loopUT, double startUT, double endUT)
+        /// <summary>
+        /// Whether a member's copy is flying: its loop UT lies inside its own window and the
+        /// mission is not waiting for its next launch. Between launches the span clock is pinned at
+        /// the span end, which is the last member's own end UT, so the window test alone reads a
+        /// waiting mission as flying while the engine hides (and destroys) every member.
+        /// </summary>
+        internal static bool IsCopyFlying(double loopUT, double startUT, double endUT, bool missionBetweenLaunches)
         {
-            return !double.IsNaN(loopUT) && endUT > startUT && loopUT >= startUT && loopUT <= endUT;
+            return !missionBetweenLaunches
+                && !double.IsNaN(loopUT) && endUT > startUT && loopUT >= startUT && loopUT <= endUT;
         }
 
         /// <summary>A drawn-copy sample is taken at most once per rendered frame.</summary>
