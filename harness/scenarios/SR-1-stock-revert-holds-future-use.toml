@@ -27,16 +27,21 @@ id = "SR-1-stock-revert-holds-future-use"
 # before a launchable pad vessel within physics range.
 #
 # THE STORY. Recording starts on Kerbal X (the launch flight), 1x to UT 35, then a stock map
-# Switch-To onto the rover (`SimulateStockSwitchClick`, the MapSwitchTo intent; target
-# loaded, not committed, so no pre-switch dialog): the rover becomes a standalone switch
-# segment of Kerbal X's tree (RSQ-5's shape: a vessel the tree never flew), recorded 1x to
-# UT 50. Stop, CommitTree (the in-flight commit also clears the switch segment session,
-# `ParsekFlightMergeFlow`, so the revert's scene exit runs no no-op discard), stop (RC-6),
-# then `RevertToLaunch` from the rover. The committed future now flies the rover after the
-# reverted clock (UT 25.4): `evidence=flies` (GUESS, RSQ-5's evidence for its segment).
+# Switch-To onto the rover (`SimulateStockSwitchClick`). FIRST FLIGHTS 2026-12-02_2342 and
+# _2343_a2 (INVALID on the rover's KSC recover answering OK) measured what a landed target
+# does: the MapSwitchTo intent is refused (`on-surface-defer-to-trigger`) and the post-switch
+# watch arms on the rover as an outsider (`tracked=False reason=vessel switch to outsider
+# while idle`), and a rover that never moves records nothing, so the commit held only Kerbal
+# X and the revert held nothing (`futureUses=1 held=0`). So after 1x to UT 40 (past the
+# watch's settle) a 5 s `DriveVessel` is the trigger: `Post-switch trigger accepted ...
+# decision=StartFreshRecording` starts the rover's recording in Kerbal X's still-active tree
+# (`PrepareActiveTreeForFreshPostSwitchRecording`, Kerbal X in the BackgroundMap), recorded
+# 1x to UT 55. Stop, CommitTree, stop (RC-6), then `RevertToLaunch` from the rover. The
+# committed future now flies the rover after the reverted clock (UT 25.4): `evidence=flies`
+# (GUESS: a fresh recording of the rover's own launch guid in the tree).
 #
 # THE GC-2 PROBE. After the revert, 1x to UT 30 (the hold ghost's frames), then the Space
-# Center BEFORE the root recording's end (about UT 50), so Kerbal X's own committed flight is
+# Center BEFORE the root recording's end (about UT 55), so Kerbal X's own committed flight is
 # still ahead of the clock: a KSC marker Recover of Kerbal X must go through (the revert
 # launch record drops the reverted recordings' claims; without it GC-2 greys Recover), and
 # one of the rover must find no live rover (held; EVA-11's REJECTED shape). GUESS: the KSC
@@ -46,13 +51,14 @@ id = "SR-1-stock-revert-holds-future-use"
 #
 # GUESSES the first flight confirms: every absolute UT (fixture UT 25.42; StartRecording
 # lands before UT 35, EVA-14 measured its start near UT 27); `futureUses=2` (Kerbal X's root
-# and the rover's segment) is NOT pinned, only `held=1 added=1 launchVesselSkipped=1`; the
+# and the rover's recording) is NOT pinned, only `held=1 added=1 launchVesselSkipped=1`; the
 # Revert launch record's `recordings=` count (pinned [1-9]); `saved=1` on the flight-load
 # restore (memory had no holds before the revert); the hold ghost line's `from=` value
-# (pinned either); the recordings count (2: the root and the rover segment; window 2..3 in
-# case the optimizer cuts the root at the switch).
+# (pinned either); the recordings count (2: the root and the rover's recording; window 2..3
+# in case the optimizer cuts one); that the drive moves the rover (EC 1000, roverWheel1) and
+# fires the watch (trigger LandedMotion or PartStateChange, pinned \\w+).
 #
-# RECORDINGS: Kerbal X's root (BG after the switch) + the rover's switch segment = 2.
+# RECORDINGS: Kerbal X's root (BG after the switch) + the rover's post-switch recording = 2.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) no committed flight
 # commits a tree that flies a pre-existing vessel and then reverts, so no host flight is
@@ -62,9 +68,9 @@ id = "SR-1-stock-revert-holds-future-use"
 # after the first green flight.
 # =====================================================================================
 tier = "nightly"
-description = "SR-1: a stock Revert to Launch holds a vessel a committed future flight uses (PR #3000). On eva-construct-pad a recording on the pad Kerbal X switches (stock map Switch-To) onto the landed rover, which becomes a switch segment of the tree; commit in flight, then Revert to Launch: the revert holds the rover (held=1, scene=FLIGHT, worldEdit=kept-for-flight-hold-restore), skips and records Kerbal X as the revert launch vessel, lands focused on Kerbal X, and the flight load's hold restore despawns the rover behind a hold ghost; at the Space Center GC-2 lets the reverted Kerbal X be recovered while its own flight is still ahead, and finds no live rover."
+description = "SR-1: a stock Revert to Launch holds a vessel a committed future flight uses (PR #3000). On eva-construct-pad a recording on the pad Kerbal X switches (stock map Switch-To) onto the landed rover and drives it, so the post-switch watch records the rover in the tree; commit in flight, then Revert to Launch: the revert holds the rover (held=1, scene=FLIGHT, worldEdit=kept-for-flight-hold-restore), skips and records Kerbal X as the revert launch vessel, lands focused on Kerbal X, and the flight load's hold restore despawns the rover behind a hold ghost; at the Space Center GC-2 lets the reverted Kerbal X be recovered while its own flight is still ahead, and finds no live rover."
 instanceProfile = "stock-minimal"
-tags = ["SR-1", "stock-revert", "revert-to-launch", "rewind-hold", "switch-segment", "map-switch-to",
+tags = ["SR-1", "stock-revert", "revert-to-launch", "rewind-hold", "post-switch-auto-record", "map-switch-to", "drive",
         "foreign-vessel", "GC-2", "ksc", "recover", "reading-run"]
 
 [fixture]
@@ -88,8 +94,14 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "35", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "sr1-switch" },                    expect = "OK" },
   { cmd = "SimulateStockSwitchClick", args = { pid = "1871615455" },         expect = "OK", budget = 120 },
+  # The landed rover's intent is refused (on-surface-defer-to-trigger) and the post-switch
+  # watch arms on it as an outsider; 1x past the watch's settle, then a short drive is the
+  # trigger that starts the rover's recording in Kerbal X's tree.
+  { cmd = "WarpToUT",   args = { ut = "40", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "sr1-drive" },                     expect = "OK" },
+  { cmd = "DriveVessel", args = { wheelThrottle = "0.5", seconds = "5" },    expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "50", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "55", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
   # CommitTree re-takes the committed tree for the still-active rover; stop it (RC-6).
@@ -120,14 +132,17 @@ D18 = ["committed-interaction-claiming"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Kerbal X's root and the rover's switch segment (header).
+# Kerbal X's root and the rover's post-switch recording (header).
 count = { min = 2, max = 3 }
 
 [expectations.logContracts]
 required = [
-  # ACT 1: the launch flight recorded, the rover a standalone switch segment of its tree.
+  # ACT 1: the launch flight recorded, the rover's switch refused and its watch fired by the drive.
   "startrecording recordingId=[0-9a-f]+ already=false",
-  "MISSIONMARK label=sr1-switch ut=(?:(?!committree committed=true)[\\s\\S])*?created intentId=\\S+ sessionId=\\S+ treeId=\\S+ parentRecId=\\S+ segmentRecId=\\S+ branchPointId=\\S+ sourcePid=[0-9]+ focusedPid=1871615455 focusedName='rover fuel 0' reason=MapSwitchTo ",
+  "MISSIONMARK label=sr1-switch ut=(?:(?!MISSIONMARK label=sr1-drive )[\\s\\S])*?refused: reason=on-surface-defer-to-trigger intentId=\\S+ action=MapSwitchTo markerTargetPid=1871615455",
+  "MISSIONMARK label=sr1-switch ut=(?:(?!MISSIONMARK label=sr1-drive )[\\s\\S])*?Post-switch auto-record armed: vessel='rover fuel 0' pid=1871615455 tracked=False reason=vessel switch to outsider while idle",
+  "MISSIONMARK label=sr1-drive ut=(?:(?!committree committed=true)[\\s\\S])*?Post-switch trigger accepted: vessel='rover fuel 0' pid=1871615455 trigger=\\w+ decision=StartFreshRecording",
+  "MISSIONMARK label=sr1-drive ut=(?:(?!committree committed=true)[\\s\\S])*?drivevessel end: outcome=\\S+ vessel=rover fuel 0 pid=1871615455 ",
   "MISSIONMARK label=sr1-switch ut=[\\s\\S]*?committree committed=true",
   # ACT 2: the revert, classified StockRevert into FLIGHT.
   "reverttolaunch start pid=1871615455 name='rover fuel 0' ",
@@ -151,6 +166,8 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "switchclick rejected",
+  "drivevessel rejected",
+  "Post-switch fresh start refused: vessel=.rover fuel 0. ",
   "reverttolaunch rejected",
   "reverttolaunch error",
   "Load classified: early=\\w+ refined=QuickloadFlight ",
