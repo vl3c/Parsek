@@ -137,6 +137,10 @@ namespace Parsek
         private double ghostDevJumpWindowMax;
         private bool postJumpSamplePending;
         private string lastFollowJumpKind;
+        // A re-key to another copy of a loop: the drone stands at the old copy until its first
+        // write at the new one, and that frame's sample still reads the old spot, so the write
+        // opens the jump sample window (kind LoopCopyRekey) like a target jump.
+        private bool loopCopyRekeyWritePending;
 
         // Admission (8.1 / 8.2): the last verdict, the cached one the greyed controls poll, and the
         // baseline the in-watch re-check compares against (8.4).
@@ -672,6 +676,7 @@ namespace Parsek
             ghostDevJumpWindowMax = 0.0;
             postJumpSamplePending = false;
             lastFollowJumpKind = null;
+            loopCopyRekeyWritePending = false;
             lastBodyMatchKey = null;
             winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = 0;
             winMaxDev = 0.0;
@@ -1227,6 +1232,16 @@ namespace Parsek
                 ghostDevSkips++;
                 return;
             }
+            // The watch moved to another copy of the loop (a W press, the watched copy gone) and
+            // the follow has not re-keyed yet: the drone still stands at the old copy this frame.
+            if (FarWatchGapDecisions.FollowCycleChanged(followedCycle, FarWatchGapDecisions.EffectiveFollowCycle(
+                    host.WatchedOverlapCycleIndexForFarWatch, host.SlotLoopCycleForFarWatch(ghostIndex))))
+            {
+                ghostDevJumpSkips++;
+                if (dev > ghostDevJumpWindowMax)
+                    ghostDevJumpWindowMax = dev;
+                return;
+            }
             if (FarWatchDecisions.InFollowJumpSampleWindow(ReadFrameCountCore(), ghostDevSkipUntilFrame))
             {
                 ghostDevJumpSkips++;
@@ -1460,7 +1475,10 @@ namespace Parsek
                         "drone first follow write at the ghost jumpM={0} body={1} rec=#{2}",
                         dev.ToString("F1", ic), body.bodyName, index));
                     ReplaceViewAfterDroneJump(holdView, heldView, dev);
+                    if (loopCopyRekeyWritePending)
+                        OpenRekeySampleWindow(index);
                 }
+                loopCopyRekeyWritePending = false;
                 if (targetMoved)
                     NoteFollowTargetJump(soiHop ? "SoiHop" : "SameBody", dev, soiHop ? double.NaN : targetJumpM,
                         body.bodyName, index, world);
@@ -1470,6 +1488,22 @@ namespace Parsek
                 if (pendingWatchEntryIndex >= 0)
                     pendingWatchEntryReady = true;
             }
+        }
+
+        /// <summary>
+        /// The first write after a re-key to another loop copy: the drone-to-ghost sample of this
+        /// frame still reads the drone at the old copy, so the short sample window opens (no
+        /// follow jump is counted: the target did not jump, the follow moved).
+        /// </summary>
+        private void OpenRekeySampleWindow(int index)
+        {
+            lastFollowJumpKind = FarWatchDecisions.LoopCopyRekeyJumpKind;
+            ghostDevJumpWindowMax = 0.0;
+            postJumpSamplePending = true;
+            ghostDevSkipUntilFrame = ReadFrameCountCore() + FarWatchDecisions.FollowJumpSampleSkipFrames;
+            ParsekLog.Info(DroneTag, string.Format(ic,
+                "drone written at the re-keyed loop copy rec=#{0}; ghost deviation samples skip {1} frame(s)",
+                index, FarWatchDecisions.FollowJumpSampleSkipFrames));
         }
 
         /// <summary>
