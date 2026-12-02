@@ -57,7 +57,8 @@ namespace Parsek.Tests
             RewatchSession.WarpRatesForTesting = () => lowMode ? Rails : ladder;
             RewatchSession.PhysicsWarpRatesForTesting = () => lowMode ? ladder : Physics;
             RewatchSession.LowWarpModeForTesting = () => lowMode;
-            RewatchSession.FixedDeltaTimeForTesting = () => 0.02;
+            RewatchSession.FrameBoundRealSForTesting = () => 0.02;
+            ParsekLog.ClockOverrideForTesting = () => realNow;
             RewatchSession.SetWarpRateForTesting = (i, instant) =>
             {
                 requests.Add(i);
@@ -505,6 +506,35 @@ namespace Parsek.Tests
             Assert.Equal(1, logLines.Count(l => l.Contains("End approach: warp settle window opens")));
             Assert.Empty(screenMessages);
             Assert.StartsWith("warp held: mission ends in", RewatchSession.ReadOverlayFacts().HintText);
+        }
+
+        // catches: an auto warp (harness WarpToUT, a stock warp-to) that re-raises the same rung
+        // every Update inside the settle flooding the log at about 60 Info lines a second.
+        [Fact]
+        public void Session_AutoWarpReRaisingEveryFrame_ClampLogIsRateLimitedPerPair()
+        {
+            Watching();
+            ut = EndUT - 5.0 - 2.5;
+            RewatchSession.Tick();
+            // Half a second of frames, each re-raising 1000x before the session's Update.
+            for (int f = 0; f < 25; f++)
+            {
+                warpIndex = 5;
+                RewatchSession.Tick();
+                Assert.Equal(0, warpIndex);
+                realNow += 0.02f;
+            }
+            Assert.Equal(25, RewatchSession.EndApproachCaps);
+            Assert.Equal(1, logLines.Count(l => l.Contains("End approach: warp held rateIndex=5 -> 0")));
+            // A different pair prints at once.
+            warpIndex = 3;
+            RewatchSession.Tick();
+            Assert.Equal(1, logLines.Count(l => l.Contains("End approach: warp held rateIndex=3 -> 0")));
+            // After a second the same pair prints again with the suppressed count.
+            realNow += 1.0f;
+            warpIndex = 5;
+            RewatchSession.Tick();
+            Assert.Contains(logLines, l => l.Contains("End approach: warp held rateIndex=5 -> 0") && l.Contains("| suppressed=24"));
         }
 
         // catches: a cap or a hint that binds long before the settle (the player warps freely there).

@@ -1726,7 +1726,7 @@ namespace Parsek
             ResetJumpTestSeams();
             WatchedLineEndForTesting = null;
             PhysicsWarpRatesForTesting = null;
-            FixedDeltaTimeForTesting = null;
+            FrameBoundRealSForTesting = null;
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>

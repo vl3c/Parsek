@@ -39,8 +39,6 @@ namespace Parsek
         private static bool endApproachStarted;
         // The settle window's one opening line was logged this visit.
         private static bool endApproachWindowLogged;
-        // The real time of the last approach Update (frame length for the overshoot guard), NaN before the first.
-        private static double endApproachLastReal = double.NaN;
         // The real time of the last warp clamp (the hint stays up a second after it), NaN for none.
         private static double endApproachLastClampReal = double.NaN;
         // The hint line says the warp is held (set each approach Update).
@@ -50,8 +48,8 @@ namespace Parsek
         internal static Func<string, string, RewatchLineEnd> WatchedLineEndForTesting;
         /// <summary>Test seam: stock's physics (LOW) rate ladder (null = the game's).</summary>
         internal static Func<IList<float>> PhysicsWarpRatesForTesting;
-        /// <summary>Test seam: the physics tick in real seconds (null = the game's).</summary>
-        internal static Func<double> FixedDeltaTimeForTesting;
+        /// <summary>Test seam: the most real seconds one Update can advance, max(fixedDeltaTime, maximumDeltaTime) (null = the game's).</summary>
+        internal static Func<double> FrameBoundRealSForTesting;
 
         /// <summary>Profile builds the approach ran this visit (the cache's own count).</summary>
         internal static int EndApproachBuilds => endApproachBuilds;
@@ -79,12 +77,10 @@ namespace Parsek
             ReadWarp(out rateIndex, out rate);
             bool low = ReadLowWarpMode();
             double realNow = RealNow();
-            double frameReal = double.IsNaN(endApproachLastReal) ? 0.0 : realNow - endApproachLastReal;
-            endApproachLastReal = realNow;
-            // A hitch longer than this is not taken as the next frame's length.
-            if (!(frameReal > 0.0) || frameReal > 0.25)
-                frameReal = 0.0;
-            double tick = Math.Max(ReadFixedDeltaTime(), frameReal);
+            // The most game time one Update can advance, in real seconds: Unity caps a frame's
+            // delta at Time.maximumDeltaTime (KSP's max physics delta-time setting), so a hitch
+            // can never carry the clock further than this at the current rate.
+            double tick = ReadFrameBoundRealS();
             IList<float> rates = low ? ReadPhysicsWarpRates() : ReadWarpRates();
             var inputs = new RewatchEndApproachInputs
             {
@@ -130,12 +126,16 @@ namespace Parsek
                             RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(end.EndUT)),
                             RewatchDecisions.FormatUT(end.EndUT), end.LineId ?? "(none)"));
                     }
-                    // Every clamp is logged: past the first few frames of the approach a clamp
-                    // only follows a player's warp key.
-                    ParsekLog.Info(Tag, string.Format(ic,
+                    // Rate-limited per (from, to) pair: a new pair prints at once, but an auto
+                    // warp (the harness WarpToUT, a stock warp-to) re-raising the same rung every
+                    // Update inside the settle would otherwise print about 60 lines a second.
+                    ParsekLog.InfoRateLimited(Tag,
+                        "end-approach-clamp-" + rateIndex.ToString(ic) + "-" + result.RateIndex.ToString(ic),
+                        string.Format(ic,
                         "End approach: warp held rateIndex={0} -> {1} rate={2} remainingS={3} inSettle={4} mode={5} (clamp {6}; silent)",
                         rateIndex, result.RateIndex, rate.ToString("0.##", ic), result.RemainingSeconds.ToString("0.00", ic),
-                        result.InSettleWindow, low ? "physics" : "rails", endApproachCaps));
+                        result.InSettleWindow, low ? "physics" : "rails", endApproachCaps),
+                        1.0);
                     SetWarpRateSilent(result.RateIndex);
                     endApproachHintActive = true;
                     return;
@@ -174,17 +174,17 @@ namespace Parsek
             }
         }
 
-        private static double ReadFixedDeltaTime()
+        private static double ReadFrameBoundRealS()
         {
-            return FixedDeltaTimeForTesting != null ? FixedDeltaTimeForTesting() : ReadFixedDeltaTimeCore();
+            return FrameBoundRealSForTesting != null ? FrameBoundRealSForTesting() : ReadFrameBoundRealSCore();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static double ReadFixedDeltaTimeCore()
+        private static double ReadFrameBoundRealSCore()
         {
             try
             {
-                double dt = UnityEngine.Time.fixedDeltaTime;
+                double dt = Math.Max(UnityEngine.Time.fixedDeltaTime, UnityEngine.Time.maximumDeltaTime);
                 return dt > 0.0 ? dt : RewatchEndApproach.DefaultTickRealS;
             }
             catch (Exception)
@@ -279,7 +279,6 @@ namespace Parsek
             endApproachCaps = 0;
             endApproachStarted = false;
             endApproachWindowLogged = false;
-            endApproachLastReal = double.NaN;
             endApproachLastClampReal = double.NaN;
             endApproachHintActive = false;
         }
