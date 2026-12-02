@@ -31,7 +31,7 @@ Not released yet.
 - **In a rewatch, F opens the mission's Profile;** a row's >>> under "Warp to..." warps there,
   stopping 10 s before it (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
 - **A rewatch's end countdown starts 5 s before the end,** after 3 quiet seconds at 1x: warp drops
-  there at once, silently. (REWATCH-END-WARP-SETTLE)
+  there at once, silently, and the camera stays put to the end. (REWATCH-END-WARP-SETTLE)
 - **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
   without a stock map icon. (MAP-MARKER-GHOST-MENU)
 - **Drag the Watching box where you like.** It stays on screen and remembers its spot; double-click

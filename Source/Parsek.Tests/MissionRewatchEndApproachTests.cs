@@ -14,7 +14,7 @@ namespace Parsek.Tests
     /// rails or physics, never earlier, never raised, never while a jump owns the warp; a warp
     /// raised inside the settle goes back to 1x with the hint; it starts at once on an
     /// overshoot, and keeps today's path with no end UT; the far watch holds the drone when its
-    /// target is gone during the countdown.
+    /// target is gone during the countdown and does not move it onto its end orbit while ending.
     /// </summary>
     [Collection("Sequential")]
     public class MissionRewatchEndApproachTests : IDisposable
@@ -583,6 +583,31 @@ namespace Parsek.Tests
         {
             Assert.Equal((FarWatchLostTargetHold)expected,
                 FarWatchGapDecisions.DecideRewatchLostTargetHold(rewatch, drone, held, inertial));
+        }
+
+        // catches: the drone moved onto its end orbit under the restore message (the playtest's
+        // 1.7 km camera jump on the leave frame), or the placement lost outside a rewatch's Ending.
+        [Theory]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(false, false, false)]
+        public void KeepsDroneAtRewatchEnd_OnlyWhileARewatchEnds(bool rewatch, bool ending, bool expected)
+        {
+            Assert.Equal(expected, FarWatchGapDecisions.KeepsDroneAtRewatchEnd(rewatch, ending));
+        }
+
+        // catches: the keep decision dropped from the past-end hold's placement.
+        [Fact]
+        public void Wiring_ThePastEndPlacementIsSkippedWhileARewatchEnds()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.Gaps.cs"));
+            int keep = src.IndexOf("FarWatchGapDecisions.KeepsDroneAtRewatchEnd(rewatch, RewatchSession.State == RewatchState.Ending)", StringComparison.Ordinal);
+            int place = src.IndexOf("PlaceDroneOnEndOrbit(\"past-end\"", StringComparison.Ordinal);
+            Assert.True(keep > 0 && place > keep, "keep=" + keep + " place=" + place);
+            Assert.True(src.IndexOf("else", keep, StringComparison.Ordinal) < place);
         }
 
         // catches: the hold dropped from the two no-target returns of the follow tick.
