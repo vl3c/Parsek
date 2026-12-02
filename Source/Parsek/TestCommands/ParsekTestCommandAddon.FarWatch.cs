@@ -628,6 +628,11 @@ namespace Parsek.TestCommands
                 TryCompleteFarWatchAutosave(elapsed);
                 return;
             }
+            if (farWatchPendingOp == FarWatchOp.OrbitContract)
+            {
+                TryCompleteFarWatchOrbitContract(elapsed);
+                return;
+            }
             if (farWatchPendingOp == FarWatchOp.MarkerMenu)
             {
                 TryCompleteFarWatchMarkerMenu(elapsed);

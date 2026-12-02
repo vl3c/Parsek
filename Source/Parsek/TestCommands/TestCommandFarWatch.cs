@@ -44,6 +44,16 @@ namespace Parsek.TestCommands
         NotOpened,
     }
 
+    /// <summary>What a pending <c>op=orbitcontract</c> does on this poll.</summary>
+    internal enum OrbitContractSettle
+    {
+        KeepWaiting,
+        /// <summary>The drone's situation is the one stock derives where it is: build the contract.</summary>
+        Settled,
+        /// <summary>The budget ran out first: build the contract anyway, logged <c>settled=False</c>.</summary>
+        TimedOut,
+    }
+
     /// <summary>What a pending FarWatch step does on this poll.</summary>
     internal enum FarWatchCompletionDecision
     {
@@ -81,9 +91,10 @@ namespace Parsek.TestCommands
     /// must run; it reads no other key) destroys the player ship through stock's
     /// <c>Vessel.Die</c>, so the far watch's own loss path runs (design 7.6: the abort, the
     /// drone left active, stock's flight-ended screen); it answers at once with the status.
-    /// FLIGHT, TWO-PHASE for start, stop, markermenu and autosave
+    /// FLIGHT, TWO-PHASE for start, stop, markermenu, autosave and orbitcontract
     /// stop (120 s): start answers OK once the watch reaches Following, stop once it is back
-    /// to Idle; status answers at once (with the return point and the warp limit). Follow moves
+    /// to Idle, orbitcontract once stock has re-derived the drone's situation where it is
+    /// (<see cref="DecideOrbitContractSettle"/>); status answers at once (with the return point and the warp limit). Follow moves
     /// the drone with the ghost at any body (step 4), starting the far watch directly on a
     /// ghost past the near-watch range or at another body; hold keeps it beside the ship and
     /// needs no ghost camera. <c>via=map</c> (follow only) presses the map ghost menu's Watch
@@ -155,6 +166,12 @@ namespace Parsek.TestCommands
 
         /// <summary>The goal's deviation window (stock's default for a satellite orbit, percent).</summary>
         internal const double OrbitContractDeviation = 10.0;
+        /// <summary>
+        /// How long <c>op=orbitcontract</c> waits for stock to re-derive the drone's situation at
+        /// the drone's current place (real seconds); past it the contract is built anyway and the
+        /// line reads <c>settled=False</c>.
+        /// </summary>
+        internal const double OrbitContractSettleBudgetSeconds = 5.0;
         internal const string MarkerNotDrawnReason = "marker-not-drawn";
         internal const string MarkerMenuNotOpenedReason = "marker-menu-not-opened";
         internal const string MarkerMenuNotOpenReason = "marker-menu-not-open";
@@ -460,6 +477,38 @@ namespace Parsek.TestCommands
         {
             return !double.IsNaN(eccentricity) && eccentricity >= 0.0 && eccentricity < 1.0
                 && !double.IsNaN(semiMajorAxis) && !double.IsInfinity(semiMajorAxis) && semiMajorAxis > 0.0;
+        }
+
+        /// <summary>
+        /// The situation stock's <c>Vessel.updateSituation</c> gives the drone where it is now:
+        /// FLYING below the atmosphere top (stock reads <c>staticPressurekPa &gt; 0</c>), else by
+        /// its orbit (<see cref="GhostMapSituationPolicy.Resolve"/>, stock's airborne branches).
+        /// The drone is never landed or splashed. A non-finite altitude reads as outside.
+        /// </summary>
+        internal static Vessel.Situations ExpectedDroneSituation(double altitude, double eccentricity,
+            double apoapsisRadius, double sphereOfInfluence, double periapsisAltitude,
+            bool bodyHasAtmosphere, double atmosphereDepth)
+        {
+            bool inside = bodyHasAtmosphere && !double.IsNaN(altitude) && !double.IsInfinity(altitude)
+                && altitude < atmosphereDepth;
+            return GhostMapSituationPolicy.Resolve(inside, eccentricity, apoapsisRadius, sphereOfInfluence,
+                periapsisAltitude, bodyHasAtmosphere, atmosphereDepth);
+        }
+
+        /// <summary>
+        /// What a pending <c>op=orbitcontract</c> does on this poll. Stock re-derives a vessel's
+        /// situation only in its <c>LateUpdate</c>, from the static pressure the flight integrator
+        /// measures in <c>FixedUpdate</c>, so right after the far watch moves the drone (the first
+        /// follow write can jump it hundreds of kilometres) its situation still names the old
+        /// place for a frame or two. The contract waits until the situation is the one stock
+        /// derives where the drone is, or until the budget runs out.
+        /// </summary>
+        internal static OrbitContractSettle DecideOrbitContractSettle(Vessel.Situations droneSituation,
+            Vessel.Situations expected, double elapsed, double budget)
+        {
+            if (droneSituation == expected) return OrbitContractSettle.Settled;
+            if (double.IsNaN(elapsed) || elapsed >= budget) return OrbitContractSettle.TimedOut;
+            return OrbitContractSettle.KeepWaiting;
         }
 
         /// <summary>

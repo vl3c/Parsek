@@ -77,6 +77,8 @@ Not released yet.
 
 ### Fixed
 
+- **Dev: lane FW-28's orbit check waits for the camera drone to settle on its orbit.**
+  (FAR-WATCH-DRONE-SITUATION-STALE)
 - **A far watch on a looped mission waiting for its next launch returns to your ship at once,**
   not first trying to follow the copy that just ended. (FAR-WATCH-MISSION-COPY-WATCH-EXITS)
 - **A watch follows a flight to its end.** At high warp it moves on at each recording seam; a ship
