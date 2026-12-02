@@ -82,6 +82,55 @@ namespace Parsek.Tests
                 Assert.True(p.HasValue(k), k);
         }
 
+        // FW-28 (todo FAR-WATCH-DRONE-SITUATION-STALE): the situation stock derives for the
+        // drone where it is, the one orbitcontract waits for. Kerbin: R 600 km, atmosphere 70 km.
+        [Theory]
+        // The FW-28 ghost's parking orbit: sma 679912, ecc 0.0044, Pe about 77 km.
+        [InlineData(80000.0, 0.0044, 682904.0, 84159286.0, 76920.0, true, 70000.0, Vessel.Situations.ORBITING)]
+        // Inside the atmosphere: FLYING whatever the orbit.
+        [InlineData(50.0, 0.9948, 600200.0, 84159286.0, -599000.0, true, 70000.0, Vessel.Situations.FLYING)]
+        [InlineData(69999.0, 0.0044, 682904.0, 84159286.0, 76920.0, true, 70000.0, Vessel.Situations.FLYING)]
+        // Above it on an orbit dipping into it: SUB_ORBITAL.
+        [InlineData(90000.0, 0.05, 720000.0, 84159286.0, 30000.0, true, 70000.0, Vessel.Situations.SUB_ORBITAL)]
+        // Open orbit or apoapsis past the SOI: ESCAPING.
+        [InlineData(500000.0, 1.2, double.NaN, 84159286.0, 100000.0, true, 70000.0, Vessel.Situations.ESCAPING)]
+        [InlineData(500000.0, 0.9, 9e7, 84159286.0, 100000.0, true, 70000.0, Vessel.Situations.ESCAPING)]
+        // Airless body (Mun: R 200 km): no FLYING; Pe below the surface is SUB_ORBITAL.
+        [InlineData(10.0, 0.01, 210000.0, 2429559.0, 5000.0, false, 0.0, Vessel.Situations.ORBITING)]
+        [InlineData(10000.0, 0.3, 300000.0, 2429559.0, -20000.0, false, 0.0, Vessel.Situations.SUB_ORBITAL)]
+        // A non-finite altitude reads as outside the atmosphere.
+        [InlineData(double.NaN, 0.0044, 682904.0, 84159286.0, 76920.0, true, 70000.0, Vessel.Situations.ORBITING)]
+        public void ExpectedDroneSituation_IsStocksRuleWhereTheDroneIs(double altitude, double ecc, double apR,
+            double soi, double peA, bool atmo, double depth, Vessel.Situations expected)
+        {
+            Assert.Equal(expected, TestCommandFarWatch.ExpectedDroneSituation(altitude, ecc, apR, soi, peA, atmo, depth));
+        }
+
+        // The FW-28 flight: the drone built beside the pad ship as FLYING, moved 842 km onto the
+        // orbit; 43 ms later its situation still read FLYING, so the op waits, never builds on it.
+        [Theory]
+        [InlineData(Vessel.Situations.FLYING, Vessel.Situations.ORBITING, 0.043, 5.0, "KeepWaiting")]
+        [InlineData(Vessel.Situations.ORBITING, Vessel.Situations.ORBITING, 0.08, 5.0, "Settled")]
+        // Already settled on the first poll (FW-31's drone, built ORBITING in orbit).
+        [InlineData(Vessel.Situations.ORBITING, Vessel.Situations.ORBITING, 0.0, 5.0, "Settled")]
+        // A drone that never settles: the contract is still built, logged settled=False.
+        [InlineData(Vessel.Situations.FLYING, Vessel.Situations.ORBITING, 5.0, 5.0, "TimedOut")]
+        [InlineData(Vessel.Situations.FLYING, Vessel.Situations.ORBITING, double.NaN, 5.0, "TimedOut")]
+        // Settled wins over an exhausted budget.
+        [InlineData(Vessel.Situations.ORBITING, Vessel.Situations.ORBITING, 9.0, 5.0, "Settled")]
+        public void OrbitContractSettle_WaitsForStocksSituationWhereTheDroneIs(Vessel.Situations sit,
+            Vessel.Situations expected, double elapsed, double budget, string want)
+        {
+            Assert.Equal(want, TestCommandFarWatch.DecideOrbitContractSettle(sit, expected, elapsed, budget).ToString());
+        }
+
+        [Fact]
+        public void OrbitContractSettle_BudgetIsShortAgainstTheVerbBudget()
+        {
+            Assert.True(TestCommandFarWatch.OrbitContractSettleBudgetSeconds > 0.0);
+            Assert.True(TestCommandFarWatch.OrbitContractSettleBudgetSeconds < TestCommandFarWatch.BudgetSeconds);
+        }
+
         // FW-27: loseship destroys the running watch's own ship and reads no other key.
         [Fact]
         public void Parse_LoseShip_ReadsNoOtherKey()

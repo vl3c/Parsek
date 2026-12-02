@@ -21,7 +21,12 @@ id = "FW-28-far-watch-orbit-contract-fence"
 # (the watched ghost's) goes into the goal, the contract is loaded Offered and accepted through
 # stock's own `Contract.Accept`, so Parsek books the accept as for any contract
 # (`AddEvent: ContractAccepted`). The positive control is stock's own test run once on the
-# drone at that moment: `atOrbit=True`.
+# drone at that moment: `atOrbit=True`. The op is two-phase: it first waits (at most 5 s) until
+# the drone's situation is the one stock derives where the drone is, because the far watch's
+# first follow write moves the drone hundreds of km and stock re-derives the situation only in
+# the next LateUpdate after its next FixedUpdate (first flight `2026-12-02_1623` built the
+# contract one frame after the jump and read `atOrbit=False droneSit=FLYING`; todo
+# FAR-WATCH-DRONE-SITUATION-STALE): `drone situation settled droneSit=ORBITING ... settled=True`.
 #
 # HOST AND GEOMETRY: FW-7's (`cs-career-mun2`, Career, a Jumping Flea launched unrecorded on
 # the pad, the looped `CS Mun Flyby` tree). Its upper stage recording 9304afa7 holds Kerbin
@@ -105,6 +110,7 @@ required = [
   "startloopplayback initiated:",
   "\\[FarWatch\\] FarWatch transition from=\\S+ to=Following ",
   "farwatch start complete ",
+  "farwatch orbitcontract drone situation settled droneSit=ORBITING expectedSit=ORBITING settled=True ",
   "farwatch orbitcontract created contract=[0-9a-f-]+ type=SatelliteContract body=Kerbin sma=[0-9]+ ecc=[0-9.]+ inc=[0-9.]+ state=Active accepted=True renderer=True atOrbit=True ",
   "AddEvent: ContractAccepted key='[0-9a-f-]+'",
   "\\[FarWatchFence\\] fenced SpecificOrbitParameter.OnUpdate vessel=0 droneActive=True",
