@@ -123,6 +123,8 @@ Not released yet.
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **Launching a ship again after a rewind no longer leaves an empty view** when a later mission
   uses the first copy; the new launch stays yours. (CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY)
+- **Loading a quicksave flying a ship a later mission uses now takes you to the Space Center,**
+  with a message saying when that ship can be flown again.
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly

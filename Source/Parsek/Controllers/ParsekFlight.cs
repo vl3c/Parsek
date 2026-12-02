@@ -2544,9 +2544,17 @@ namespace Parsek
             }
 
             // Phase 6b: Evaluate ghost chains and ghost claimed vessels
+            uint flightReadyPlayerPid = activeVessel != null ? activeVessel.persistentId : 0u;
+            bool playerGhostedBeforeChainFeed = flightReadyPlayerPid != 0
+                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
             SpawnHost.EvaluateAndApplyGhostChains();
+            bool playerGhostedByChainFeed = !playerGhostedBeforeChainFeed && flightReadyPlayerPid != 0
+                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
             PlaybackHost.RestoreReFlyInvokeHoldsFromMarker(Planetarium.GetUniversalTime());
             PlaybackHost.RestoreRewindVesselHolds(Planetarium.GetUniversalTime());
+            // A flight load outside Re-Fly onto a vessel a committed flight claims: the chain
+            // feed ghosted it, so the player leaves for the Space Center (design 12.5).
+            OnFlightReadyClaimedPlayerVesselLeave(flightReadyPlayerPid, playerGhostedByChainFeed);
 
             // Capture active vessel PID at scene entry for stateless spawn dedup bypass.
             // After revert, the pad vessel shares the same PID as recorded vessels — at
