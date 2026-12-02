@@ -223,6 +223,8 @@ namespace Parsek
             int debrisGone = 0;
             int skippedTimelineInactive = 0;
             int staleStampOtherLaunch = 0;
+            List<RecordingTree> pickUpSearchTrees = null;
+            List<string> pickUpSearchTreeStates = null;
 
             for (int i = 0; i < committed.Count; i++)
             {
@@ -255,6 +257,39 @@ namespace Parsek
                         $"is an adoption stamp held by another launch of the craft " +
                         $"(recGuid={VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid) ?? "(none)"} " +
                         $"liveGuid={spawnedVesselGuid}) - treating the stamped vessel as gone");
+                }
+
+                // A recorded kerbal picked the vessel up (a foreign ground part retrieval or a
+                // construction pick-up, adopted at its destroy as an InventoryTransfer member
+                // stamped Disassembled): another flight took it over, it did not die. Keep the
+                // claim untouched so that flight's commit can mark this terminal spawn
+                // superseded (spawned-pid-match) and a rewind's strip scope keeps the pid as
+                // committed history; a reset here would re-spawn the vessel the kerbal carries.
+                // A discarded pick-up leaves no member, and the next frame counts the death.
+                if (pickUpSearchTrees == null)
+                    pickUpSearchTrees = CollectPickUpSearchTrees(
+                        host.activeTree, PendingTreeSlot.PendingTree, RecordingStore.CommittedTrees,
+                        out pickUpSearchTreeStates);
+                Recording pickUpMember = ForeignInventoryTransfer.FindPickUpMemberOfSpawnClaim(
+                    rec, pickUpSearchTrees, out int pickUpTreeIndex);
+                if (pickUpMember != null)
+                {
+                    // The claim stays kept on every flight frame, so the line is formatted
+                    // only when the rate limiter lets it print.
+                    if (ParsekLog.TryClaimRateLimitSlot(
+                            "I|Policy|spawn-claim-picked-up|" + (rec.RecordingId ?? "(none)") + "|" +
+                            (pickUpMember.RecordingId ?? "(none)") + "|" +
+                            pickUpSearchTreeStates[pickUpTreeIndex],
+                            ParsekLog.DefaultRateLimitSeconds, out int pickUpSuppressed))
+                    {
+                        string pickUpLine = FormatSpawnClaimPickedUpLog(
+                            i, rec, pickUpMember, pickUpSearchTrees[pickUpTreeIndex],
+                            pickUpSearchTreeStates[pickUpTreeIndex]);
+                        ParsekLog.Info("Policy", pickUpSuppressed > 0
+                            ? pickUpLine + " | suppressed=" + pickUpSuppressed.ToString(CultureInfo.InvariantCulture)
+                            : pickUpLine);
+                    }
+                    continue;
                 }
 
                 // A recovered vessel is gone because the player recovered it, not because it
@@ -413,6 +448,60 @@ namespace Parsek
             Func<Recording, string> snapshotGuidReader = null)
         {
             return VesselLaunchIdentity.SpawnClaimStillHeld(rec, foundPid, foundGuid, snapshotGuidReader);
+        }
+
+        /// <summary>
+        /// The trees <see cref="RunSpawnDeathChecks"/> searches for the kerbal pick-up that took
+        /// a gone spawned vessel, in order: the live active tree (the pick-up's flight, not yet
+        /// committed), the pending tree (awaiting the merge dialog), then the committed trees
+        /// (after the commit, so the claim is not reset a frame later). A discarded tree is in
+        /// none of them. <paramref name="states"/> names each entry's source for the log. Pure.
+        /// </summary>
+        internal static List<RecordingTree> CollectPickUpSearchTrees(
+            RecordingTree activeTree, RecordingTree pendingTree,
+            IReadOnlyList<RecordingTree> committedTrees, out List<string> states)
+        {
+            var trees = new List<RecordingTree>();
+            states = new List<string>();
+            if (activeTree != null)
+            {
+                trees.Add(activeTree);
+                states.Add("active");
+            }
+            if (pendingTree != null && !ReferenceEquals(pendingTree, activeTree))
+            {
+                trees.Add(pendingTree);
+                states.Add("pending");
+            }
+            if (committedTrees != null)
+            {
+                for (int i = 0; i < committedTrees.Count; i++)
+                {
+                    RecordingTree tree = committedTrees[i];
+                    if (tree == null || ReferenceEquals(tree, activeTree)
+                        || ReferenceEquals(tree, pendingTree))
+                        continue;
+                    trees.Add(tree);
+                    states.Add("committed");
+                }
+            }
+            return trees;
+        }
+
+        internal static string FormatSpawnClaimPickedUpLog(
+            int index, Recording rec, Recording member, RecordingTree memberTree, string treeState)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Spawned vessel picked up by a recorded kerbal: #{0} \"{1}\" (id={2}) pid={3} " +
+                "member={4} tree={5} ({6}) - not a spawn death, spawn claim kept for the " +
+                "supersede at that flight's commit",
+                index,
+                rec?.VesselName ?? "",
+                rec?.RecordingId ?? "(none)",
+                rec != null ? rec.SpawnedVesselPersistentId : 0u,
+                member?.RecordingId ?? "(none)",
+                memberTree?.Id ?? "(none)",
+                treeState ?? "unknown");
         }
 
         /// <summary>

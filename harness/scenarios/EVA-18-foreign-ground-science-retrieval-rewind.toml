@@ -1,0 +1,289 @@
+schema = 1
+id = "EVA-18-foreign-ground-science-retrieval-rewind"
+# =====================================================================================
+# EVA-18 (todo SEALED-FATE-RULINGS-2026-11-30, the ground-science bullet; fix on branch
+# `claude/project-thread-bl2hhq-groundsci`, PR #2989, xUnit ForeignGroundPartRetrievalTests).
+# AUTHORED 2026-12-02 on branch `claude/project-thread-bl2hhq-lanes`. LIVE-PROVEN 2026-12-02:
+# `2026-12-02_2209` PASS attempt 1 (the fourth flight; the second and third found todo
+# SPAWN-CLAIM-RESET-BY-FOREIGN-PICKUP in two layers). The original note follows: its first
+# flight is a READING run. It needs a DLL carrying PR #2989 (the signature lines below are
+# new there: `Foreign ground part retrieval signalled:` and the Disassembled terminal with
+# `reason=foreign-ground-part-retrieved`; a log without them ran the wrong DLL).
+#
+# THE DEFECT. A deployed ground part placed by an EARLIER committed flight and picked up by a
+# LATER committed flight's EVA kerbal left no record in the later tree: the Removed signal
+# records only on a placed-part member of the kerbal's own tree, and stock kills the
+# retrieved part's vessel from `OnRetractCompleted` with the construction panel closed, so
+# the EVA-construction classifier reads Destroyed and the foreign construction pick-up never
+# sees it. After a rewind to before the retrieval the part stayed real: the player could
+# pick it up a second time while the replayed kerbal carried the first copy, and it kept
+# doing science. The fix: the first `onGroundSciencePartRemoved` of a part outside the tree
+# reads the foreign-transfer gate and remembers the tree and the kerbal's recording
+# (`Foreign ground part retrieval signalled:`); at the destroy seam's BackgroundMap miss,
+# after the construction pick-up declines, `TryAdoptForeignGroundPartRetrieval` adopts the
+# part as the kerbal's InventoryTransfer member stamped Disassembled at once (`Recording
+# terminal: kind=Disassembled reason=foreign-ground-part-retrieved`), so the rewind's vessel
+# hold takes the real part out of the rewound world (`evidence=flies`) and nothing spawns it
+# back.
+#
+# HOST: `eva-construct-pad` (EVA-12 / EVA-13 / EVA-16): Kerbal X PRELAUNCH on the pad (pid
+# 3620499050, VESSEL index 0 and active, Valentina, Bob and Bill aboard) and the crewless
+# `rover fuel 0` (pid 1871615455) LANDED ~153 m away, used ONLY as a step anchor on flat
+# ground outside the KSC exclusion zone (EVA-12's use). SANDBOX, fixture UT 25.42. THE
+# INVENTORY PATCH (EVA-5's recipe, stock's compact CSV form): Bob carries
+# `evaChute,DeployedSeismicSensor`, Bill only `evaChute`, so Bill has a free slot and room
+# (chute 10 L + seismometer 25 L under the kerbal's 40 L) for the pick-up.
+#
+# THE STORY.
+#   ACT A (tree A, Bob's flight): Bob out (unrecorded), 12 m from the rover on bearing 200,
+#     a recording starts on him, he places the seismometer facing away from the rover
+#     (`label = "seis"` captures its vesselPid), steps to 12 m on bearing 140 (~13 m from
+#     the part), and the tree is committed IN FLIGHT. The commit's SpawnTreeLeaves adopts
+#     the still-standing placed part as its member's spawn (`source vessel pid=<P> already
+#     exists - adopting instead of spawning duplicate`): the earlier-flight shape of
+#     ForeignGroundPartRetrievalTests `TheEarlierFlightsPlacedPart_IsKeptForTheHold_...`.
+#     EVA-13's StopRecording + DiscardTree drop the copy the commit re-takes for the still
+#     active Bob; the stock switch click returns to Kerbal X; a 10x rails warp to UT 100
+#     makes tree A HISTORY for tree B's rewind (tree B's adjustedUT is its start - 15 s, so
+#     A's activation starts, about UT 30-40, lie far before it; EVA-13's gap).
+#   ACT B (tree B, Bill's flight): Bill out, 2 m from the placed seismometer on bearing 200
+#     (the step anchored on `${seis.vesselPid}`; the Pick Up event reaches 4 m), a recording
+#     starts on him, 1x to UT 130 (THE HOLD WINDOW, below), the stock Pick Up
+#     (`EvaGroundScience action=pickup`: `ModuleGroundPart.RetrievePart` through its
+#     BaseEvent, exactly the PAW button; the verb completes once the vessel is gone and his
+#     inventory holds the part), a step to 30 m from the rover (EVA-12's end spot, clear of
+#     Bob and the part's spot), commit in flight. B's commit links A's adopted terminal spawn
+#     to the retrieval member (`reason=spawned-pid-match`).
+#   ACT C: Rewind-to-Launch of tree B (`tree=latest`), EVA-13's Space Center SaveGame +
+#     LoadGame into FLIGHT on the pad Kerbal X, and 1x flight time to UT 165, past Bill's
+#     end. The rewind's strip scope keeps P as A's committed history (its superseding
+#     continuation flies a transfer-adopted vessel, so it does not re-produce it), the hold
+#     takes P out of the rewound world (`held=1`, `evidence=flies`, the retrieval member as
+#     its rec), the flight load restores the hold, the hold ghost draws the part until the
+#     retrieval UT, and Bill spawns at his end carrying the seismometer: one copy.
+#
+# THE HOLD WINDOW. The flight load restores a hold only while the clock is before its first
+# claim (`ReFlyInvokeHold.DecideReloadAction`: `claim-passed` otherwise), and the reload lands
+# a little after the rewind's adjustedUT (B start - 15 s) plus the Space Center time of the
+# SaveGame. A pick-up right after StartRecording would leave ~15 s, so the 1x wait to UT 130
+# puts the claim ~35 s after the adjustedUT. 130 assumes B's StartRecording lands before
+# UT ~125 (UT 100 + the EVA exit and one step; EVA-13 measured its take at about UT 105-110
+# on the same timeline); WarpToUT refuses a past target as a driver INVALID, so a late start
+# reads INVALID, never PARSEK-FAIL.
+#
+# RECORDINGS: tree A 2 (Bob and the placed seismometer member) + tree B 2 (Bill and the
+# retrieval member) = 4, the two marks pin 2 and 4. Source-derived (one placement member,
+# one adoption member; the switch click's armed trees and the commits' re-taken copies are
+# discarded before anything records), never measured.
+#
+# GUESSES the first flight confirms (read these first): every absolute UT (100 / 130 / 165);
+# the in-flight commit's leaf adoption of the placed part (if that line is missing, P has no
+# A-side spawn stamp, the supersede and strip-scope pins cannot print, and the hold must
+# still read `held=1 ... evidence=flies` on the member alone; re-cut the shape pins, not the
+# hold pins); `chainHolds=0 futureHolds=1` (pure: the retrieval chain is terminated, ruled by
+# `TheChainClaim_IsTerminated_SoTheHoldComesFromTheMembersLaunch`); the hold ghost shown
+# before the claim and released `claimed` / `covered-by-recording`; Bill's
+# `storedParts=2 [DeployedSeismicSensor x1, evaChute x1]` (ordinal order).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) no host flight is a
+# prefix: EVA-12 / EVA-13 / EVA-16 share the fixture but none places a ground part, and EVA-10
+# picks up its OWN tree's member (the in-tree path this lane forbids); (2) every wait is an
+# explicit-UT WarpToUT; (3) the UT 130 1x wait is the hold window the reload needs, the UT 165
+# wait is Bill's end plus margin, the UT 100 warp is the history gap at 10x; (4) / (5) no
+# burns, no coast; (6) every verb fails fast on its own refusal, retry once; (7) recordings
+# pinned 4..4, parts exact; (8) nightly until measured; (9) flight_efficiency.py after the
+# first green flight.
+# =====================================================================================
+tier = "nightly"
+description = "EVA-18: a ground-science part placed by an earlier flight and picked up by a later flight's EVA kerbal is held through a rewind. On eva-construct-pad Bob Kerman places a seismometer 150 m from the pad in his own recorded flight, committed; after a 10x history gap Bill Kerman picks it up through its stock Pick Up in a second recorded flight, so the part joins Bill's tree as an InventoryTransfer member stamped Disassembled (foreign-ground-part-retrieved); after Rewind-to-Launch of Bill's flight the real part is held out of the rewound world (evidence flies) with a hold ghost until the pick-up, never spawns again, and Bill spawns at his end with the one seismometer."
+instanceProfile = "stock-minimal"
+tags = ["eva", "inventory", "ground-science", "breaking-ground", "foreign-vessel", "cross-tree", "rewind-to-launch", "rewind-hold", "EVA-18", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva-construct-pad"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.crewInventory]]
+kerbal    = "Bob Kerman"
+inventory = "evaChute,DeployedSeismicSensor"
+
+[[fixture.crewInventory]]
+kerbal    = "Bill Kerman"
+inventory = "evaChute"
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: boot hygiene.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva18-boot" },                    expect = "OK" },
+  # ACT A: tree A, Bob places the seismometer and the flight is committed in flight.
+  { cmd = "EvaExit",    args = { kerbal = "Bob Kerman", release = "true" },   expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "1871615455", distance = "12", bearing = "200" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, label = "seis", expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "1871615455", distance = "12", bearing = "140" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active Bob: stop it and drop the
+  # re-taken copy (EVA-13), so no tree is live when the focus leaves him.
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva18-a-committed-${c0.count}" }, expect = "OK" },
+  # Back to the pad Kerbal X, then the history gap (tree B's adjustedUT lies past all of A).
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },         expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "100", maxRate = "10" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "eva18-history-gap" },             expect = "OK" },
+  # ACT B: tree B, Bill picks the part up through its own Pick Up.
+  { cmd = "EvaExit",    args = { kerbal = "Bill Kerman", release = "true" },  expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "${seis.vesselPid}", distance = "2", bearing = "200" }, expect = "OK", budget = 120 },
+  # The switch click above armed the post-switch auto-record watch, and Bill's EvaExit is a
+  # crew change it answers with a fresh Kerbal X tree; with autoRecordOnEva off no EVA
+  # branch follows, so that tree has no recording for Bill. Drop it before he records.
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  # THE HOLD WINDOW (header): the claim lands ~35 s after the rewind's adjustedUT.
+  { cmd = "WarpToUT",   args = { ut = "130", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "pickup", part = "DeployedSeismicSensor" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "1871615455", distance = "30", bearing = "200" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva18-b-committed-${c1.count}" }, expect = "OK" },
+  # ACT C: Rewind-to-Launch of tree B, then EVA-13's flight reload on the pad Kerbal X.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "eva18-rewound" },                   expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "eva18-rewound" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # 1x past Bill's end (the pick-up at ~UT 130, his commit a few seconds later).
+  { cmd = "WarpToUT",   args = { ut = "165", maxRate = "1" },                expect = "OK", budget = 240 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva18-spawned-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-c-${c2.rec2}-${c2.rec2spawned}-${c2.rec2spawnedPid}-d-${c2.rec3}-${c2.rec3spawned}-${c2.rec3spawnedPid}-end" }, expect = "OK" },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D7  = ["inventory-place-remove"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+D18 = ["committed-interaction-claiming"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Tree A's Bob and placed member, tree B's Bill and retrieval member (header).
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  # ACT A: Bob places the seismometer as his own tree's member (EVA-5's place path).
+  "evaexit complete kerbal=Bob Kerman ",
+  "evagroundscience step complete kerbal=Bob Kerman anchor=rover fuel 0 ",
+  "evagroundscience place start kerbal=Bob Kerman part=DeployedSeismicSensor slot=1 inventory=0:evaChute,1:DeployedSeismicSensor",
+  "startrecording recordingId=([0-9a-f]+) already=false[\\s\\S]*Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=\\1 bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
+  "committree committed=true",
+  # THE SHAPE (1): the in-flight commit adopts the standing part as its member's spawn.
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*SpawnTreeLeaves leaf '[^'\\r\\n]*': source vessel pid=\\1 already exists - adopting instead of spawning duplicate",
+  "MISSIONMARK label=eva18-a-committed-2 ",
+  "switchclick complete site=map targetPid=3620499050 targetName=Kerbal X [^\\r\\n]*activeVesselPid=3620499050 switched=true",
+  "MISSIONMARK label=eva18-history-gap ",
+  # ACT B: Bill picks up the part tree A placed, through its stock Pick Up.
+  "evaexit complete kerbal=Bill Kerman ",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*evagroundscience step start kerbal=Bill Kerman anchor=[^\\r\\n]* anchorPid=\\1 ",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) partPid=([0-9]+) [\\s\\S]*evagroundscience pickup start kerbal=Bill Kerman part=DeployedSeismicSensor partPid=\\2 vesselPid=\\1 ",
+  "evagroundscience pickup complete part=DeployedSeismicSensor partPid=[0-9]+ vesselPid=[0-9]+ slot=1",
+  # THE FIX (1): the first Removed signal of a part outside Bill's tree is noted for his
+  # recording, and the destroy seam adopts it, stamped Disassembled with the foreign reason.
+  "MISSIONMARK label=eva18-history-gap [\\s\\S]*startrecording recordingId=([0-9a-f]+) already=false[\\s\\S]*Foreign ground part retrieval signalled: part='DeployedSeismicSensor' vesselPid=[0-9]+ kerbalRec=\\1 ut=[0-9.]+; adopting it at its destroy",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*Foreign ground part retrieval signalled: part='DeployedSeismicSensor' vesselPid=\\1 ",
+  "Foreign ground part retrieval signalled: part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*Recording terminal: kind=Disassembled reason=foreign-ground-part-retrieved vessel='[^'\\r\\n]*' pid=\\1 parts=1 rec=[0-9a-f]+ ut=[0-9.]+",
+  "Foreign ground part retrieval signalled: part='DeployedSeismicSensor' vesselPid=([0-9]+) kerbalRec=([0-9a-f]+) [\\s\\S]*Foreign ground part retrieval adopted: vesselPid=\\1 part='DeployedSeismicSensor' kerbalRec=\\2 parent=signal signalled=True ",
+  # THE SHAPE (2): B's commit links A's adopted terminal spawn to the retrieval member.
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*[A-Za-z]+: terminal spawn for recording '\\2' vessel='[^'\\r\\n]*' superseded by continuation '[0-9a-f]+' vesselPid=\\1 reason=spawned-pid-match",
+  "Recording terminal: kind=Disassembled reason=foreign-ground-part-retrieved [^\\r\\n]*rec=([0-9a-f]+) [\\s\\S]*terminal spawn for recording '[0-9a-f]+' vessel='[^'\\r\\n]*' superseded by continuation '\\1' vesselPid=[0-9]+ reason=spawned-pid-match",
+  "MISSIONMARK label=eva18-b-committed-4 ",
+  # ACT C: the rewind of tree B.
+  "invokerewindtolaunch target resolved tree=[0-9a-f]{32} resolvedBy=LatestKeyword arg=latest committedTrees=2",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # THE FIX (2): the strip scope keeps the part as A's committed history.
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*Rewind-to-Launch initiated to UT [\\s\\S]*Rewind strip scope: spawned pid=\\1 of '[^'\\r\\n]*' \\(id=\\2\\) is not re-produced by its superseding continuation '[0-9a-f]+': it flies the vessel its tree adopted by inventory transfer",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*Rewind-to-Launch initiated to UT [\\s\\S]*Rewind strip scope: keep spawned pid=\\1 of '[^'\\r\\n]*' \\(id=\\2\\) as committed history ",
+  # THE FIX (3): the rewind holds the real part for the retrieval member (evidence flies),
+  # the one hold of the rewind (the retrieval chain is terminated: no chain hold).
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*Rewind-to-Launch initiated to UT [\\s\\S]*\\[RewindHold\\] Rewind held vessel for its committed future: pid=\\1 name='[^'\\r\\n]*' guid=[0-9a-f]{32} rec=[0-9a-f]+ firstClaimUT=[0-9.]+ evidence=flies flying=[1-9][0-9]* snapshot=yes",
+  "Recording terminal: kind=Disassembled reason=foreign-ground-part-retrieved [^\\r\\n]*rec=([0-9a-f]+) [\\s\\S]*Rewind-to-Launch initiated to UT [\\s\\S]*\\[RewindHold\\] Rewind held vessel for its committed future: pid=[0-9]+ [^\\r\\n]* rec=\\1 [^\\r\\n]*evidence=flies ",
+  "Rewind-to-Launch initiated to UT [\\s\\S]*\\[RewindHold\\] Rewind vessel hold: survivors=[0-9]+ held=1 chainHolds=0 futureHolds=1 ",
+  # THE FIX (4): the flight load restores the hold and draws the part until the pick-up.
+  "invokerewindtolaunch complete [\\s\\S]*\\[ClaimedHoldGhost\\] Rewind vessel holds restored on flight load: saved=1 restored=1 ",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*invokerewindtolaunch complete [\\s\\S]*\\[Ghoster\\] Held vessel tracked without a live vessel: pid=\\1 ",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*invokerewindtolaunch complete [\\s\\S]*\\[ClaimedHoldGhost\\] Claimed vessel hold ghost shown: pid=\\1 name='[^'\\r\\n]*' chain=[0-9]+ source=snapshot-surface body=Kerbin parts=1 firstClaimUT=[0-9.]+ UT=[0-9.]+ from=[a-z-]+",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*Claimed vessel hold ghost shown: pid=\\1 [\\s\\S]*Claimed vessel hold ghost released: pid=\\1 name='[^'\\r\\n]*' reason=(claimed|covered-by-recording) ",
+  # Bill spawns at his end with the one seismometer (and his chute).
+  "invokerewindtolaunch complete [\\s\\S]*(?:Vessel respawned|SpawnAtPosition: vessel spawned) \\(sit=[A-Z_]+, pid=([0-9]+)[,)][^\\r\\n]* storedParts=2 \\[DeployedSeismicSensor x1, evaChute x1\\][\\s\\S]*MISSIONMARK label=eva18-spawned-[^\\r\\n]*-true-\\1-",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "switchclick refused",
+  "switchclick failed",
+  "Ground part placement not recorded",
+  "Ground part placement dropped",
+  # The retrieval missed: the gate declined, or the death read as no retrieval.
+  "Foreign ground part retrieval not recorded",
+  "Foreign ground part death: [^\\r\\n]*not a retrieval",
+  # One pick-up, one adoption.
+  "Foreign ground part retrieval signalled:[\\s\\S]*Foreign ground part retrieval signalled:",
+  "Recording terminal: kind=Disassembled reason=foreign-ground-part-retrieved[\\s\\S]*Recording terminal: kind=Disassembled reason=foreign-ground-part-retrieved",
+  # The part is not Bill's tree's member: the in-tree retrieval path must not run.
+  "Part event captured: InventoryPartRemoved 'DeployedSeismicSensor'",
+  "Recording terminal: kind=Disassembled reason=ground-part-retrieved ",
+  "Foreign inventory transfer: no background recorder",
+  "lost its member recording",
+  "invokerewindtolaunch refused",
+  # THE OLD BUG SHAPE: the part left real in the rewound world (no hold), or stripped and lost.
+  "Rewind vessel hold: [^\\r\\n]* held=0 ",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*Rewind strip scope: strip spawned pid=\\1 ",
+  "Stripping orphaned spawned vessel",
+  "Claimed vessel hold ghost not drawn",
+  # The held part is never a live vessel the ghoster hides, and it never spawns back.
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*\\[Ghoster\\] Vessel ghosted: pid=\\1 ",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*invokerewindtolaunch complete [\\s\\S]*(?:Vessel respawned|SpawnAtPosition: vessel spawned) \\(sit=[A-Z_]+, pid=\\1[,)]",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) [\\s\\S]*Chain tip spawn: pid=\\1 ",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  # A second seismometer anywhere.
+  "storedParts=[0-9]+ \\[[^\\]\\r\\n]*DeployedSeismicSensor x[2-9]",
+]
+
+[runtime]
+# EVA-13's measured-safe 2100 for the same two-tree shape (a commit, a switch click, a 10x
+# history gap, a second EVA flight, a rewind and a flight reload), less its 1x act A wait,
+# plus this lane's ~25 s hold-window wait and the ~25 s longer tail to UT 165.
+budgetSeconds = 2100
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

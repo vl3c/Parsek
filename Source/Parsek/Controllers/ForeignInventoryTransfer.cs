@@ -486,6 +486,77 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The kerbal pick-up that took <paramref name="holder"/>'s spawned vessel: an
+        /// InventoryTransfer member stamped <see cref="TerminalState.Disassembled"/> (a foreign
+        /// construction pick-up or a foreign ground part retrieval, both adopted at the vessel's
+        /// destroy) whose recorded vessel is the holder's spawn claim
+        /// (<see cref="VesselLaunchIdentity.LiveVesselIsRecordedSpawn"/> against the member's
+        /// pid and launch guid: a unique spawn pid matches alone, an adoption stamp also needs
+        /// the guids not to conclusively differ). Searched in the given trees in order; the
+        /// first match wins and <paramref name="memberTreeIndex"/> names its tree. Null when
+        /// none. Pure.
+        /// </summary>
+        internal static Recording FindPickUpMemberOfSpawnClaim(
+            Recording holder, IReadOnlyList<RecordingTree> trees, out int memberTreeIndex)
+        {
+            memberTreeIndex = -1;
+            if (holder == null || holder.SpawnedVesselPersistentId == 0 || trees == null)
+                return null;
+            // Fast path: once the pick-up's flight committed, its commit marked this spawn
+            // superseded by that member (spawned-pid-match), so a keyed lookup per tree finds
+            // it without walking every recording on every flight frame.
+            string supersededBy = holder.TerminalSpawnSupersededByRecordingId;
+            if (!string.IsNullOrEmpty(supersededBy))
+            {
+                for (int t = 0; t < trees.Count; t++)
+                {
+                    RecordingTree tree = trees[t];
+                    if (tree?.Recordings == null) continue;
+                    if (tree.Recordings.TryGetValue(supersededBy, out Recording marked)
+                        && IsPickUpMemberOfSpawnClaim(holder, tree, marked))
+                    {
+                        memberTreeIndex = t;
+                        return marked;
+                    }
+                }
+            }
+            for (int t = 0; t < trees.Count; t++)
+            {
+                RecordingTree tree = trees[t];
+                if (tree?.Recordings == null) continue;
+                foreach (Recording member in tree.Recordings.Values)
+                {
+                    if (!IsPickUpMemberOfSpawnClaim(holder, tree, member))
+                        continue;
+                    memberTreeIndex = t;
+                    return member;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The per-member test of <see cref="FindPickUpMemberOfSpawnClaim"/>: a recording of
+        /// <paramref name="tree"/> other than <paramref name="holder"/> that is one of its
+        /// InventoryTransfer members, stamped Disassembled, flying the holder's spawn claim.
+        /// </summary>
+        internal static bool IsPickUpMemberOfSpawnClaim(
+            Recording holder, RecordingTree tree, Recording member)
+        {
+            if (member == null || ReferenceEquals(member, holder)
+                || member.VesselPersistentId != holder.SpawnedVesselPersistentId
+                || member.TerminalStateValue != TerminalState.Disassembled)
+                return false;
+            if (!string.IsNullOrEmpty(holder.RecordingId)
+                && string.Equals(member.RecordingId, holder.RecordingId, StringComparison.Ordinal))
+                return false;
+            if (!IsTransferMember(tree, member))
+                return false;
+            return VesselLaunchIdentity.LiveVesselIsRecordedSpawn(
+                holder, member.VesselPersistentId, member.RecordedVesselGuid);
+        }
+
+        /// <summary>
         /// <paramref name="recordings"/> without the InventoryTransfer members and the holders
         /// whose spawn is a vessel their tree adopted (<see cref="FindAdoptedForeignVesselMember"/>):
         /// the candidate set for the rewind's launch-identity strip, where a match on one of
