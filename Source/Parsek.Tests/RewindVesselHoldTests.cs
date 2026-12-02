@@ -140,6 +140,179 @@ namespace Parsek.Tests
             Assert.Equal(ReFlyInvokeHold.EvidenceChanges, entry.Evidence);
         }
 
+        // ---------- Klaw grab of an asteroid (SEALED-FATE-RULINGS-2026-11-30) -----
+
+        private const uint RockPid = 1490391000u;
+        private const string RockGuid = "33333333333333333333333333333333";
+        private const uint ProbePid = 2710401000u;
+
+        // A later committed flight grabs the rock with a Klaw at UT 1500 (a Dock merge naming
+        // the rock as the partner) and ends Recovered, so the ghost chain it makes is terminated
+        // and holds nothing: the change claim is the only hold.
+        private static RecordingTree BuildKlawGrabTree(string stampedRockGuid)
+        {
+            var tree = new RecordingTree { Id = "tree-klaw" };
+            var probe = Rec("probe", ProbePid, GuidB, 1100.0, 1500.0);
+            probe.TreeId = tree.Id;
+            tree.Recordings[probe.RecordingId] = probe;
+            tree.RootRecordingId = probe.RecordingId;
+            var (bp, child) = ParsekFlight.BuildMergeBranchData(
+                new List<string> { "probe" }, tree.Id, 1500.0, BranchPointType.Dock, ProbePid, "AST Klaw",
+                transferKind: RouteConnectionKind.Grapple,
+                branchPartnerPid: RockPid, branchPartnerGuid: stampedRockGuid);
+            tree.BranchPoints.Add(bp);
+            probe.ChildBranchPointId = bp.Id;
+            child.TreeId = tree.Id;
+            child.RecordedVesselGuid = GuidB;
+            child.ExplicitEndUT = 2000.0;
+            child.TerminalStateValue = TerminalState.Recovered;
+            tree.Recordings[child.RecordingId] = child;
+            return tree;
+        }
+
+        private static ConfigNode AsteroidVesselNode()
+        {
+            var vessel = new ConfigNode("VESSEL");
+            vessel.AddValue("pid", RockGuid);
+            vessel.AddValue("persistentId", RockPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            vessel.AddValue("name", "Ast. VPA-167");
+            vessel.AddValue("type", "SpaceObject");
+            var part = vessel.AddNode("PART");
+            part.AddValue("name", "PotatoRoid");
+            part.AddNode("MODULE").AddValue("name", "ModuleAsteroid");
+            vessel.AddNode("DISCOVERY").AddValue("state", "29");
+            return vessel;
+        }
+
+        [Fact]
+        public void KlawGrabOfAnAsteroid_Stamped_IsHeldUntilTheGrab_EvidenceChanges()
+        {
+            string why;
+            Assert.True(VesselSnapshotOps.IsSpaceObjectOnlySnapshot(AsteroidVesselNode(), out why));
+
+            var tree = BuildKlawGrabTree(RockGuid);
+            int skipped;
+            var claims = ReFlyInvokeHold.CollectChangeClaims(
+                new List<RecordingTree> { tree }, RewindUT, null, out skipped);
+            var claim = Assert.Single(claims);
+            Assert.Equal(RockPid, claim.Pid);
+            Assert.Equal(RockGuid, claim.LaunchGuid);
+            Assert.Equal("dock", claim.Kind);
+            Assert.Equal("probe", claim.RecordingId);
+
+            // The chain the grab makes ends Recovered: terminated, it holds nothing.
+            var chains = GhostChainWalker.ComputeAllGhostChains(
+                new List<RecordingTree> { tree }, RewindUT, supersedes: null);
+            Assert.Empty(RewindVesselHold.CollectChainHolds(chains, RewindUT, pid => RockGuid));
+
+            int matchedWithoutFuture;
+            var future = ReFlyInvokeHold.Classify(
+                new List<(uint, string)> { (RockPid, RockGuid) }, null,
+                new List<Recording>(tree.Recordings.Values), new List<GameAction>(), claims, RewindUT,
+                out matchedWithoutFuture);
+            var held = RewindVesselHold.Merge(new List<ReFlyHoldEntry>(), future);
+            var entry = Assert.Single(held);
+            Assert.Equal(RockPid, entry.Pid);
+            Assert.Equal(1500.0, entry.FirstClaimUT);
+            Assert.Equal(ReFlyInvokeHold.EvidenceChanges, entry.Evidence);
+            Assert.Equal("probe", entry.RecordingId);
+
+            // The held rock's node in the rewind save is the SpaceObject one.
+            var flightState = new ConfigNode("FLIGHTSTATE");
+            flightState.AddNode(AsteroidVesselNode());
+            Assert.NotNull(ReFlyInvokeHold.FindHeldVesselNode(flightState, RockPid, entry.LaunchGuid));
+        }
+
+        [Fact]
+        public void KlawGrabOfAnAsteroid_Unstamped_IsHeldOnlyThroughTheSpaceObjectPidMatch()
+        {
+            // A grab recorded before the branch point stamped the partner's guid (1.0.3 and
+            // earlier): the claim's launch resolves to nothing, since no recording of the
+            // claiming tree flies the rock.
+            var tree = BuildKlawGrabTree(null);
+            int skipped;
+            var claims = ReFlyInvokeHold.CollectChangeClaims(
+                new List<RecordingTree> { tree }, RewindUT, null, out skipped);
+            var claim = Assert.Single(claims);
+            Assert.Null(claim.LaunchGuid);
+
+            // The hole: no positive launch match, the terminated chain holds nothing, the rock
+            // stays real after the rewind.
+            int matchedWithoutFuture;
+            var before = ReFlyInvokeHold.Classify(
+                new List<(uint, string)> { (RockPid, RockGuid) }, null,
+                new List<Recording>(tree.Recordings.Values), new List<GameAction>(), claims, RewindUT,
+                out matchedWithoutFuture);
+            Assert.Empty(before);
+            var chains = GhostChainWalker.ComputeAllGhostChains(
+                new List<RecordingTree> { tree }, RewindUT, supersedes: null);
+            Assert.Empty(RewindVesselHold.CollectChainHolds(chains, RewindUT, pid => RockGuid));
+
+            // The fix: a space object's pid is not craft-baked, so the claim takes its guid.
+            Assert.Equal(1, ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
+                claims, new Dictionary<uint, string> { { RockPid, RockGuid } }));
+            var after = ReFlyInvokeHold.Classify(
+                new List<(uint, string)> { (RockPid, RockGuid) }, null,
+                new List<Recording>(tree.Recordings.Values), new List<GameAction>(), claims, RewindUT,
+                out matchedWithoutFuture);
+            var entry = Assert.Single(after);
+            Assert.Equal(1500.0, entry.FirstClaimUT);
+            Assert.Equal(ReFlyInvokeHold.EvidenceChanges, entry.Evidence);
+        }
+
+        [Fact]
+        public void AdoptSpaceObjectClaimLaunches_OnlyFillsAMissingGuidOnASpaceObject()
+        {
+            var claims = new List<ReFlyInvokeHold.ChangeClaim>
+            {
+                new ReFlyInvokeHold.ChangeClaim { Pid = RockPid, LaunchGuid = null, UT = 1500.0, Kind = "dock" },
+                // A stamped guid is never overwritten, even one that differs.
+                new ReFlyInvokeHold.ChangeClaim { Pid = 901u, LaunchGuid = GuidA, UT = 1500.0, Kind = "dock" },
+                // An ordinary vessel's craft-baked pid still needs a positive launch match.
+                new ReFlyInvokeHold.ChangeClaim { Pid = 42u, LaunchGuid = "", UT = 1500.0, Kind = "dock" },
+                null,
+            };
+            var spaceObjects = new Dictionary<uint, string> { { RockPid, RockGuid }, { 901u, GuidB } };
+
+            Assert.Equal(1, ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(claims, spaceObjects));
+            Assert.Equal(RockGuid, claims[0].LaunchGuid);
+            Assert.Equal(GuidA, claims[1].LaunchGuid);
+            Assert.Equal("", claims[2].LaunchGuid);
+
+            Assert.Equal(0, ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(claims, null));
+            Assert.Equal(0, ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(null, spaceObjects));
+            Assert.Equal(0, ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
+                new List<ReFlyInvokeHold.ChangeClaim>
+                {
+                    new ReFlyInvokeHold.ChangeClaim { Pid = 5u, LaunchGuid = null }
+                },
+                new Dictionary<uint, string> { { 5u, null } }));
+        }
+
+        [Fact]
+        public void BothHolds_AdoptTheSpaceObjectClaims()
+        {
+            string scenario = ReadSourceFile("Controllers/ParsekScenario.RewindVesselHold.cs");
+            Assert.Contains("ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(\n                changeClaims, CollectSpaceObjectGuids(protoVessels));",
+                scenario.Replace("\r\n", "\n"));
+            string invoke = ReadSourceFile("Rewind/RewindInvoker.StripActivate.cs");
+            Assert.Contains("ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(\n                changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));",
+                invoke.Replace("\r\n", "\n"));
+        }
+
+        private static string ReadSourceFile(string relative)
+        {
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 10 && !string.IsNullOrEmpty(dir); i++)
+            {
+                string candidate = System.IO.Path.Combine(dir, "Source", "Parsek", relative);
+                if (System.IO.File.Exists(candidate))
+                    return System.IO.File.ReadAllText(candidate);
+                dir = System.IO.Path.GetDirectoryName(dir);
+            }
+            throw new System.IO.FileNotFoundException(relative);
+        }
+
         // ---------- Chain holds -------------------------------------------
 
         [Fact]

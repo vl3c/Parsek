@@ -263,6 +263,41 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>
+        /// Pure: gives every claim that has no launch guid and names a space object of the
+        /// rewind's world (an asteroid or comet) that object's own launch guid, so the classifier
+        /// matches it by pid. A klaw grab is a Dock onto the rock; its branch point carries the
+        /// rock's guid only when the build that recorded it stamped one (from PR #2902, after
+        /// 1.0.3), and no recording of the claiming tree flies the rock, so the claim's launch
+        /// resolved to nothing and the grabbed rock stayed real after a rewind whenever the chain
+        /// feed dropped it (a grabbing flight that ends recovered or destroyed). A space object's
+        /// pid is not craft-baked (stock generates it when it spawns the object, unique among live
+        /// vessels), so a pid match on one is the same object; every other vessel still needs a
+        /// positive launch match. <paramref name="spaceObjectGuidByPid"/> maps each space object's
+        /// pid to its launch guid. Returns how many claims took a guid (the callers' summary
+        /// lines carry it as <c>spaceObjectClaims=</c>).
+        /// </summary>
+        internal static int AdoptSpaceObjectClaimLaunches(
+            IList<ChangeClaim> claims, IReadOnlyDictionary<uint, string> spaceObjectGuidByPid)
+        {
+            if (claims == null || spaceObjectGuidByPid == null || spaceObjectGuidByPid.Count == 0)
+                return 0;
+            int adopted = 0;
+            for (int i = 0; i < claims.Count; i++)
+            {
+                ChangeClaim claim = claims[i];
+                if (claim == null || claim.Pid == 0u) continue;
+                if (VesselLaunchIdentity.NormalizeGuid(claim.LaunchGuid) != null) continue;
+                string guid;
+                if (!spaceObjectGuidByPid.TryGetValue(claim.Pid, out guid)
+                    || VesselLaunchIdentity.NormalizeGuid(guid) == null)
+                    continue;
+                claim.LaunchGuid = guid;
+                adopted++;
+            }
+            return adopted;
+        }
+
         /// <summary>One vessel of the rewind's world and the kerbals aboard it.</summary>
         internal struct CrewedSurvivor
         {

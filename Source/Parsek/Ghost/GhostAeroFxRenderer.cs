@@ -137,6 +137,23 @@ namespace Parsek
         private int framesCopiesOn;
         private bool cameraStateLogged;
         private bool fxCopyReenabledLogged;
+        // A mod that replaces stock's aero FX (Firefly) zeroes AERO_FX_QUALITY; looked up once
+        // per scene (assemblies load once per process). Null when none is loaded.
+        private bool replacementModChecked;
+        private string replacementMod;
+        private bool detailRaisedLogged;
+
+        /// <summary>
+        /// In-game test only: forces the "a mod replaced stock's aero FX" answer (null = read
+        /// the loaded assemblies).
+        /// </summary>
+        internal static bool? StockFxReplacedOverrideForTesting;
+
+        /// <summary>In-game test only: the sheath submeshes the last drawing frame submitted.</summary>
+        internal static int LastSubmittedForTesting => instance != null ? instance.lastSubmitted : 0;
+
+        /// <summary>In-game test only: how many times the FX camera copy has rendered.</summary>
+        internal static int FxCopyRendersForTesting => instance != null ? instance.fxCopyRenders : 0;
 
         /// <summary>
         /// The <c>AerodynamicsFX</c> constants from the loaded <c>PhysicsGlobals</c>, read once a
@@ -310,6 +327,51 @@ namespace Parsek
             instance = go.AddComponent<GhostAeroFxRenderer>();
             ParsekLog.Verbose("ReentryFx", "Ghost aero FX renderer created for the flight scene");
             return instance;
+        }
+
+        private bool StockFxReplacedByMod()
+        {
+            if (StockFxReplacedOverrideForTesting.HasValue) return StockFxReplacedOverrideForTesting.Value;
+            if (!replacementModChecked)
+            {
+                replacementModChecked = true;
+                replacementMod = FindStockAeroFxReplacementMod();
+                ParsekLog.Info("ReentryFx", replacementMod != null
+                    ? $"Stock aero FX replacement mod detected: {replacementMod}"
+                    : "No stock aero FX replacement mod loaded");
+            }
+            return replacementMod != null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string FindStockAeroFxReplacementMod()
+        {
+            foreach (AssemblyLoader.LoadedAssembly loaded in AssemblyLoader.loadedAssemblies)
+            {
+                if (loaded == null) continue;
+                string match = GhostAeroFx.MatchStockAeroFxReplacement(loaded.name, loaded.dllName);
+                if (match != null) return match;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The detail level ghost sheaths draw at this frame (<see cref="GhostAeroFx.GhostDetailLevel"/>);
+        /// says once per scene when it is raised over stock's zero.
+        /// </summary>
+        private int GhostDetailLevel()
+        {
+            int stockLevel = stockFx != null ? stockFx.detailLevel : 0;
+            int level = GhostAeroFx.GhostDetailLevel(stockLevel, stockLevel <= 0 && StockFxReplacedByMod());
+            if (level != stockLevel && !detailRaisedLogged)
+            {
+                detailRaisedLogged = true;
+                ParsekLog.Info("ReentryFx", string.Format(CultureInfo.InvariantCulture,
+                    "Ghost aero FX detail raised: stock detailLevel={0} (aero FX quality turned off by {1}) -> " +
+                    "ghost detailLevel={2}; ghosts draw stock's flames, the mod draws the player's vessel",
+                    stockLevel, StockFxReplacedOverrideForTesting.HasValue ? "test override" : replacementMod, level));
+            }
+            return level;
         }
 
         private void OnEnable()
@@ -628,7 +690,7 @@ namespace Parsek
             bool ready = ResolveStock();
             bool mapView = MapView.MapIsEnabled;
             bool thermalDebug = PhysicsGlobals.ThermalColorsDebug;
-            int detailLevel = stockFx != null ? stockFx.detailLevel : 0;
+            int detailLevel = ready ? GhostDetailLevel() : (stockFx != null ? stockFx.detailLevel : 0);
             bool stockOn = ready && stockCameraComponent != null && stockCameraComponent.enabled;
             bool stockLightAvailable = ready && stockLight != null;
             fxLayerMask = ready && stockCameraComponent != null ? stockCameraComponent.cullingMask : ~0;
@@ -935,7 +997,8 @@ namespace Parsek
         private bool DrawSheath(Offer o, Bounds bounds, float cameraDistance, int slot, bool stockOn, float now)
         {
             AeroFxDrawValues v = GhostAeroFx.Blend(condensation, heat, o.fx, o.aeroState);
-            int lod = GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, stockFx.detailLevel);
+            int detailLevel = GhostDetailLevel();
+            int lod = GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, detailLevel);
             Vector3 effectDirection = -o.flowDirection;
 
             // The ghost's own occlusion map: stock's velocity camera, boxed and stood off as stock
@@ -944,7 +1007,8 @@ namespace Parsek
             // Each drawing ghost renders its own depth map at stock's occlusion size; the map must
             // live until the FX copy renders, which is why it is not shared between ghosts.
             RenderTexture depthMap = AcquireDepthMap(slot,
-                GhostAeroFx.OcclusionResolution(stockCamera.occlusionMapResolution), now);
+                GhostAeroFx.GhostOcclusionResolution(stockCamera.occlusionMapResolution, stockFx.detailLevel,
+                    detailLevel), now);
             Transform vt = velocityCamera.transform;
             vt.position = bounds.center - effectDirection * box;
             vt.forward = effectDirection;
@@ -1076,7 +1140,7 @@ namespace Parsek
 
         private void DriveCameras(Camera mainCamera, float reach)
         {
-            int lod = GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, stockFx.detailLevel);
+            int lod = GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, GhostDetailLevel());
             float fov = mainCamera.fieldOfView;
 
             // The copies render from their parent's pose (stock's FX camera parent, the main
@@ -1260,7 +1324,7 @@ namespace Parsek
         {
             var capture = new GhostAeroFxDiagnosticCapture { Label = pendingCaptureLabel };
             var report = new StringBuilder();
-            int lod = GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, stockFx.detailLevel);
+            int lod = GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, GhostDetailLevel());
             MaterialPropertyBlock mpb = blocks.Count > 0 ? blocks[0] : null;
             var clear = new Color32(0, 0, 0, 0);
             // The capture ghost is slot 0; its own box, far and matrix (the shared velocity camera
@@ -1548,7 +1612,7 @@ namespace Parsek
             sb.Append("] depth=").Append(depthShader != null
                 ? depthShader.name + (depthShader.isSupported ? "" : "(unsupported)") : "null");
             sb.Append(" lod=").Append(stockCamera != null && stockFx != null
-                ? GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, stockFx.detailLevel).ToString(CultureInfo.InvariantCulture)
+                ? GhostAeroFx.ShaderLod(stockCamera.ReplacementShaders.Length, GhostDetailLevel()).ToString(CultureInfo.InvariantCulture)
                 : "-");
             sb.Append(" fxTexture=").Append(stockCamera != null && stockCamera.texture != null ? stockCamera.texture.name : "null");
             return sb.ToString();
