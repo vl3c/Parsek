@@ -53,6 +53,8 @@ namespace Parsek.Tests
             // WARP-REQUEST-SURVIVES-A-FAILED-REWIND: a Warp to time request belongs to the game
             // it was armed in; no Warp to time path crosses a Cold load between arm and consume.
             typeof(WarpToTimeRequest),
+            // CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY: the claimed-vessel leave's queued message.
+            typeof(ClaimedPlayerVesselLeave),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -92,6 +94,7 @@ namespace Parsek.Tests
             FacilityStatePatcher.ResetForTesting();
             RecordingGroupStore.ResetForTesting();
             WarpToTimeRequest.ResetForTesting();
+            ClaimedPlayerVesselLeave.ResetForTesting();
             ResetColdLoaderStores();
         }
 
@@ -894,7 +897,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=15"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=16"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 

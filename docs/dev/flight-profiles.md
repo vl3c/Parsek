@@ -27,7 +27,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Never used by any lane
 
-- Seam verbs (of 71 implemented): none
+- Seam verbs (of 72 implemented): `CleanVessel`
 - Dimension values (2 of 251 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
 - In-game test categories (4 of 157 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `PartParity`
 
@@ -741,6 +741,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MemoryProbe | 1 | RFF 1 |
 | PlaceBeside | 1 | RSQ 1 |
 | SafeWriteCrash | 1 | ST 1 |
+| CleanVessel | - | - |
 
 ## Lanes per in-game test category
 
@@ -1456,7 +1457,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | H5-invariants-corpus | daily | gloops-airshow +inj all-synthetic | seam | - | - | RecordingInvariants | CORPUS RE-MEASURED 2026-08-11 |
 | H50-ghost-chains | nightly | gloops-airshow +inj all-synthetic | seam | - | - | GhostChains | FLOWN 2026-08-28_2224, PASS attempt 1, 71... |
 | H51-save-load | nightly | mun-orbit-recorded | seam | Mun | - | SaveLoad | LIVE-PROVEN 2026-08-28 |
-| H52-reentry-fx | nightly | gloops-airshow | seam | - | - | ReentryFx | LIVE-PROVEN 2026-08-28 |
+| H52-reentry-fx | nightly | gloops-airshow | seam | - | - | ReentryFx | LIVE-PROVEN 2026-12-02 |
 | H53-scene-and-patch | nightly | gloops-airshow +inj all-synthetic | seam | - | - | SceneAndPatch | FLOWN 2026-08-28_2227, PASS attempt 1, 70... |
 | H54-missions | nightly | duna-one-recorded | seam | Duna | - | Missions | FLOWN 2026-08-28_2228, PASS attempt 1, 52... |
 | H55-route-dock-capture-isolated | nightly | logi-cargo-pad | seam | - | - | RouteDockCapture | LIVE-PROVEN 2026-09-02 |

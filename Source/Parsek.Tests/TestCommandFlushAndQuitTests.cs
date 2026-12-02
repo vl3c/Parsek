@@ -93,6 +93,8 @@ namespace Parsek.Tests
         [InlineData("MemoryProbe", false)]
         // PlaceBeside moves the active vessel.
         [InlineData("PlaceBeside", true)]
+        // CleanVessel recovers a vessel.
+        [InlineData("CleanVessel", true)]
         // PartParitySweep spawns and removes vessels.
         [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)

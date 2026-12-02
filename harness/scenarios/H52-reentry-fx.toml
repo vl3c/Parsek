@@ -17,6 +17,11 @@ tier = "nightly"
 # worth contrasting with H43 in this same wave, where a superficially similar
 # "one guarded cell" reading turned out to hide three live-geometry conditions.
 #
+# 2026-12-02: the atmosphere guard moved into the shared `DriveLiveSheath` scaffold, which
+# the fourth cell (`Y1_ReentrySheath_DrawsWhenAModReplacedStockFire`) also runs; its one
+# extra guard, "No stock AerodynamicsFX in this flight scene", cannot fire in a stock
+# flight scene. The same reachability argument holds for all four cells.
+#
 # THE FORM IS AN EXACT PIN ON FIRST AUTHORING, the H7-H20 precedent, and it is earned
 # by a REACHABILITY argument rather than by an absence of guards. What the ordinary
 # group's own comment calls "a reachable-Skip scan" is the test: a guard that CANNOT
@@ -100,20 +105,29 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 # ANTI-VACUITY: tally pinned WHOLE, and derivable exactly.
-#  - total=3 is ATTRIBUTE-EXACT: 3 `[InGameTest(Category = "ReentryFx")]` declarations,
+#  - total=4 is ATTRIBUTE-EXACT: 4 `[InGameTest(Category = "ReentryFx")]` declarations,
 #    all `Scene = GameScenes.FLIGHT`, in `RuntimeTests.cs`. Nothing is batch-disabled, so
 #    the ATTRIBUTE FLOOR is 0.
 #  - skipped=0 rests on the reachability argument in the header: the single guard in the
 #    category is an atmosphere check, and this host is on Kerbin.
 #  - failed=0 is the ASSERTION.
-#  - passed=3 follows.
+#  - passed=4 follows.
 #  - scene=FLIGHT is the gloops-airshow Focusable route, MEASURED by H13 / H5 / H29.
 #  - the Y1 sheath cell's own post-assertion summary line (see the header): the D6
 #    `reentry-fx` claim token. `fx` must read above one half (the cell asserts it),
 #    `state` full reentry heat, the decision one of stock's own gates or Draw, and at
 #    least one mesh.
-required  = ["BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ReentryFx scene=FLIGHT",
-             "\\[ReentryFx\\] Y1_ReentrySheath: stock scalar drove the ghost sheath on Kerbin: fx=(?:0\\.[5-9][0-9]{2}|1\\.000) state=1\\.00 decision=(?:Draw|DetailOff|NoStockAssets) meshes=[1-9][0-9]* speed=[0-9]+m/s"]
+#  - the Firefly cell's own post-assertion line (2026-12-02, owner ruling: when a mod
+#    that replaces stock's aero FX zeroed AERO_FX_QUALITY, ghosts draw stock's sheath at
+#    detail 3). This install's AERO_FX_QUALITY is 0, which is exactly the state Firefly
+#    leaves; the cell forces the replacement answer on and must read Draw, a submitted
+#    sheath and FX-copy renders. The renderer's once-per-scene "detail raised" line is
+#    pinned alongside it, so the production raise (not only the test's assertions) is
+#    witnessed in the log.
+required  = ["BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=ReentryFx scene=FLIGHT",
+             "\\[ReentryFx\\] Y1_ReentrySheath: stock scalar drove the ghost sheath on Kerbin: fx=(?:0\\.[5-9][0-9]{2}|1\\.000) state=1\\.00 decision=(?:Draw|DetailOff|NoStockAssets) meshes=[1-9][0-9]* speed=[0-9]+m/s",
+             "\\[ReentryFx\\] Y1_ReentrySheath: replaced stock fire still draws the ghost sheath on Kerbin: stockDetail=0 decision=Draw submitted=[1-9][0-9]* fxCopyRenders=[1-9][0-9]* frames=5",
+             "\\[ReentryFx\\] Ghost aero FX detail raised: stock detailLevel=0 \\(aero FX quality turned off by test override\\) -> ghost detailLevel=3"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

@@ -1312,6 +1312,7 @@ namespace Parsek
             if (index < 0)
             {
                 ParsekLog.Warn(Tag, "watched ghost recording is gone; ending the watch");
+                HoldRewatchDroneWithoutTarget("ghost-recording-gone");
                 RequestEnd(FarWatchEndReason.GhostGone);
                 return;
             }
@@ -1618,6 +1619,7 @@ namespace Parsek
                         string.Format(ic,
                         "follow watch lost its watch-mode target rec=#{0} id={1}; ending the watch",
                         ghostIndex, ghostRecordingId ?? "(null)"));
+                    HoldRewatchDroneWithoutTarget("watch-target-lost");
                     RequestEnd(FarWatchEndReason.WatchExit);
                     return false;
             }

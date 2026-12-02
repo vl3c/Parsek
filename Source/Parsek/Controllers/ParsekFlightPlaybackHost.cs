@@ -2899,7 +2899,8 @@ namespace Parsek
                     copy = ReFlyInvokeHold.FindHeldVesselNode(rpFlightState, entry.Pid, entry.LaunchGuid);
                 }
                 string action = ReFlyInvokeHold.DecideReloadAction(
-                    entry, currentUT, host.vesselGhoster.IsGhosted(entry.Pid), live != null, liveGuid, copy != null);
+                    entry, currentUT, host.vesselGhoster.IsGhosted(entry.Pid), live != null, liveGuid, copy != null,
+                    IsFreshRolloutVessel(live, entry.Pid));
                 switch (action)
                 {
                     case "claim-passed": claimPassed++; continue;
@@ -2940,6 +2941,12 @@ namespace Parsek
                 $"marker={(marker.LoadedFromSave ? "save" : "memory")} keptLive={keptLive.ToString(ic)}");
         }
 
+        /// <summary>The live vessel on a held pid is the one that rolled out fresh from the editor in this scene.</summary>
+        private static bool IsFreshRolloutVessel(Vessel live, uint pid)
+        {
+            return live != null && pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid;
+        }
+
         /// <summary>
         /// Rewind design 10.13 on a flight load: the vessels the last plain rewind held back for
         /// their committed future (<see cref="RewindVesselHold"/>) are absent from the world, so
@@ -2969,7 +2976,7 @@ namespace Parsek
                 string liveGuid = live != null && live.id != Guid.Empty ? live.id.ToString("N") : null;
                 string action = ReFlyInvokeHold.DecideReloadAction(
                     entry, currentUT, host.vesselGhoster.IsGhosted(entry.Pid), live != null, liveGuid,
-                    hold.Snapshot != null);
+                    hold.Snapshot != null, IsFreshRolloutVessel(live, entry.Pid));
                 switch (action)
                 {
                     case "claim-passed": claimPassed++; continue;
