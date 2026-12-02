@@ -3,7 +3,7 @@
 # of RecordingStore, GameStateStore, MilestoneStore, GameStateRecorder, LedgerOrchestrator,
 # KspStatePatcher, ParsekScenario, InertRecordingTrees, RewindContext, RewindInvokeContext,
 # RouteRunPrompt, FacilityStatePatcher, RecordingGroupStore, RecordingSidecarStore, RecordingFileJanitor,
-# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry, RewindLauncher and SidecarVerifiedStamps must be reset by that helper; SaveScopedSessionResetTests
+# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry, RewindLauncher, SidecarVerifiedStamps and ClaimedPlayerVesselLeave must be reset by that helper; SaveScopedSessionResetTests
 # proves each one (set, reset, read) and fails on a field that is on neither side.
 # Format: one `Type.field reason` per line; auto-property backing fields use the property name.
 RecordingStore.ApplicationIsPlayingForTesting test seam
@@ -81,6 +81,8 @@ ParsekScenario.onLoadInProgress OnLoad's own in-progress flag, true while the re
 ParsekScenario.PersistentSavePathOverrideForTesting test seam
 ParsekScenario.s_instance the live scenario instance (a process object, not save state)
 FacilityStatePatcher.IC constant culture
+ClaimedPlayerVesselLeave.ic constant culture
+ClaimedPlayerVesselLeave.SeamStepPendingProvider the armed command seam's step probe, installed once at its Awake, not save state
 RecordingSidecarStore.launchIdentityHydrateRuleInstalled write-once marker of the type initialiser that installs VesselLaunchIdentity.SnapshotHydrateRule, not save state
 RecordingSidecarStore.SkipSidecarCurrencyCheckForTesting test seam
 RecordingSidecarStore.WriteReadableSidecarMirrorsOverrideForTesting test seam

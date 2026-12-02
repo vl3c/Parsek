@@ -53,6 +53,7 @@ namespace Parsek.Tests
             "ParsekFlight.BlockedChainTipGhost.cs",
             "ParsekFlight.BreakupChildSeed.cs",
             "ParsekFlight.ClaimedVesselHoldGhost.cs",
+            "ParsekFlight.ClaimedVesselLeave.cs",
             "ParsekFlight.Finalization.cs",
             "ParsekFlight.GroundPartPlacement.cs",
             "ParsekFlight.TailLift.cs",

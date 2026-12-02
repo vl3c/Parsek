@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-02 (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY, the recommended option): one screen message joins (3.14, **96** producers, was 95): `<vessel> is
+held for a committed later flight and can be flown from <date>. Returned to the Space Center.`,
+posted at the Space Center once after a flight load outside Re-Fly onto a vessel a committed later
+flight claims ghosted it and left FLIGHT (`ClaimedPlayerVesselLeave`). No new window, dialog or control.
+
 SURFACE CHANGE 2026-12-02 (Mission Rewatch jump, owner rulings 2026-12-01 18:44Z to 19:57Z,
 `docs/dev/design-mission-rewatch.md` 13, todo MISSION-REWATCH-JUMP): one Mission Rewatch screen
 message joins (3.14, **95** producers, was 94): `Warping to <row> (<body>), T+<time>` when a jump
@@ -1598,7 +1603,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (95 producers)
+### 3.14 Screen messages (96 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -1623,7 +1628,9 @@ WATCH-END-COUNTDOWN): the watch-end countdown `Watch ending: back to <ship> in N
 (`WatchModeController.TickEndCountdown`), one message a second for N = 5..1, each lasting a
 second, while a watch ends at the end of its recording. One has joined (95, 2026-12-02,
 design-mission-rewatch.md 13): `Warping to <row> (<body>), T+<time>` when a rewatch's jump to a
-mission moment starts (`RewatchSession.StartJump`), one per jump.
+mission moment starts (`RewatchSession.StartJump`), one per jump. One has joined (96, 2026-12-02, todo
+CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY): the claimed-vessel leave's message, queued in FLIGHT and
+posted by the Space Center (`ClaimedPlayerVesselLeave.TickPendingNotice`), one per leave.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -1639,6 +1646,7 @@ mission moment starts (`RewatchSession.StartJump`), one per jump.
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Recordings table / group picker | 6 (`UI/RecordingsTableUI.cs` 5, `UI/GroupPickerUI.cs` 1) | |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | |
 | Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool |

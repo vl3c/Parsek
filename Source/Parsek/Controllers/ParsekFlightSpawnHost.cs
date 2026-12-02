@@ -102,7 +102,7 @@ namespace Parsek
 
             ParsekLog.Info("Ghoster",
                 string.Format(CultureInfo.InvariantCulture,
-                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted, {2} kept live (Re-Fly vessel)",
+                    "Ghost chains evaluated: {0} chain(s), {1} vessel(s) ghosted, {2} kept live (Re-Fly vessel or another launch)",
                     chains.Count, ghostedCount, exemptCount));
         }
 
@@ -142,6 +142,11 @@ namespace Parsek
 
         internal static string LiveVesselGuidOrNull(uint pid)
         {
+            if (VesselGhoster.ResolveClaimedVesselForTesting != null)
+            {
+                VesselGhoster.ClaimedVesselForGhosting seamed = VesselGhoster.ResolveClaimedVesselForTesting(pid);
+                return seamed != null ? seamed.LaunchGuid : null;
+            }
             Vessel vessel = FlightRecorder.FindVesselByPid(pid);
             return vessel != null && vessel.id != Guid.Empty ? vessel.id.ToString("N") : null;
         }
@@ -159,9 +164,13 @@ namespace Parsek
             exemptCount = 0;
             // A live Re-Fly session's vessel is never despawned, however far ahead a committed
             // claim on it lies (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER). Its chain stays
-            // active; only the despawn is withheld. Any other claimed vessel, the active one
-            // included, is ghosted (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY).
+            // active; only the despawn is withheld. A live vessel on a claimed pid that is
+            // another launch of the craft (its launch guid, or the fresh rollout of this scene)
+            // is not the claimed vessel and stays live too; any other claimed vessel, the active
+            // one included, is ghosted (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY).
             uint reFlyVesselPid = ResolveReFlyVesselPid();
+            uint freshRolloutPid = SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid;
+            var notHeld = new List<KeyValuePair<uint, string>>();
             foreach (var kvp in chains)
             {
                 uint pid = kvp.Key;
@@ -199,9 +208,22 @@ namespace Parsek
                 // and only those that exist in the scene. Tree recordings may reference vessels
                 // that were never spawned (e.g., synthetic test data or vessels in a different
                 // SOI/scene).
+                notHeld.Clear();
                 List<uint> claimPids = VesselGhoster.RemoveChainGhostExemptions(
-                    ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull),
+                    ParsekFlight.SelectChainPidsToGhost(pid, chain, LiveVesselGuidOrNull, freshRolloutPid, notHeld),
                     pid, chain, reFlyVesselPid, ref exemptCount);
+                for (int n = 0; n < notHeld.Count; n++)
+                {
+                    uint otherPid = notHeld[n].Key;
+                    if (!VesselGhoster.ClaimedVesselInScene(otherPid))
+                        continue;
+                    exemptCount++;
+                    ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                        "Chain vessel pid={0} kept live: {1} (chain={2} spawnUT={3:F1} chainLaunch={4} " +
+                        "liveLaunch={5}) - another launch of the claimed vessel's craft, not the claimed vessel",
+                        otherPid, notHeld[n].Value, pid, chain.SpawnUT, chain.LaunchGuid ?? "(none)",
+                        LiveVesselGuidOrNull(otherPid) ?? "(none)"));
+                }
                 for (int c = 0; c < claimPids.Count; c++)
                 {
                     uint claimPid = claimPids[c];

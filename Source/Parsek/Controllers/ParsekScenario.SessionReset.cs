@@ -106,7 +106,9 @@ namespace Parsek
                     + " reason=" + (reason ?? "unspecified"));
             RewindInvokeContext.Clear();
             RouteRunPrompt.ResetForSaveLoad("save-scoped-reset");
-            storesReset += 3;
+            // A claimed-vessel leave's queued message belongs to the scene the leave opened.
+            ClaimedPlayerVesselLeave.ResetPendingNotice();
+            storesReset += 4;
 
             // A Warp to time request belongs to the game it was armed in. No Warp to time path
             // crosses a Cold load between arm and consume (a plain rewind's load is PlainRewind,

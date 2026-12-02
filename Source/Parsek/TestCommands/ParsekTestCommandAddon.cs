@@ -274,6 +274,10 @@ namespace Parsek.TestCommands
                 GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
                 GameEvents.onLevelWasLoaded.Add(OnLevelWasLoaded);
                 GameEvents.onFlightReady.Add(OnSeamFlightReady);
+                // A step awaiting its completion expects the scene to stay: the claimed
+                // player vessel's leave to the Space Center waits for it.
+                ClaimedPlayerVesselLeave.SeamStepPendingProvider =
+                    () => instance != null && instance.awaitingCompletion;
                 // Parallel harness runs: move this window to the harness's virtual desktop
                 // and hand the foreground back (PARSEK_AUTOMATION_DESKTOP_ID /
                 // PARSEK_AUTOMATION_RETURN_FOREGROUND); one Info line, report-only.
