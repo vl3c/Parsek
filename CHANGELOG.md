@@ -75,6 +75,8 @@ Not released yet.
 
 ### Fixed
 
+- **Dev: lane FW-28's orbit check waits for the camera drone to settle on its orbit.**
+  (FAR-WATCH-DRONE-SITUATION-STALE)
 - **A watch follows a flight to its end.** At high warp it moves on at each recording seam; a ship
   flying on later coasts on its orbit, never sinking into the ground. (WATCH-END-CONTINUATION-COAST)
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
