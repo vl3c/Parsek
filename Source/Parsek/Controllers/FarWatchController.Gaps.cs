@@ -391,6 +391,7 @@ namespace Parsek
                     index, followedCycle, cycle));
                 followSampled = false;
                 followJumpPending = true;
+                loopCopyRekeyWritePending = true;
                 droneFollowWritten = false;
                 prevBody = null;
                 prevUT = double.NaN;
