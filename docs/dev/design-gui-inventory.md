@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-02 (todo REWATCH-END-WARP-SETTLE, `docs/dev/design-mission-rewatch.md`
+11.21): wording only. In a Mission Rewatch the Watching box's existing hint line reads `warp held:
+mission ends in N s  |  [ ] leave` during the 3 s settle at 1x before the end countdown and for a
+second after the end approach changes the warp, then the usual hint. The approach's warp changes
+no longer post stock's warp-rate screen message. No new window, dialog, overlay or message producer.
+
 SURFACE CHANGE 2026-12-02 (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY, the recommended option): one screen message joins (3.14, **96** producers, was 95): `<vessel> is
 held for a committed later flight and can be flown from <date>. Returned to the Space Center.`,
 posted at the Space Center once after a flight load outside Re-Fly onto a vessel a committed later

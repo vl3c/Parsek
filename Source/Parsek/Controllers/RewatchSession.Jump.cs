@@ -472,6 +472,35 @@ namespace Parsek
             SetWarpRateCore(index, instant);
         }
 
+        /// <summary>
+        /// An instant rate change with no stock rate message (the end approach's hold, design
+        /// 11.21; the 3-argument form the far watch and the Ending's drop use). The test seam
+        /// receives it as an instant request.
+        /// </summary>
+        private static void SetWarpRateSilent(int index)
+        {
+            if (SetWarpRateForTesting != null)
+            {
+                SetWarpRateForTesting(index, true);
+                return;
+            }
+            SetWarpRateSilentCore(index);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SetWarpRateSilentCore(int index)
+        {
+            try
+            {
+                TimeWarp.SetRate(index, true, false);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "end-approach-setrate-threw", "End approach: time warp SetRate("
+                    + index.ToString(ic) + ", silent) threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void SetWarpRateCore(int index, bool instant)
         {
