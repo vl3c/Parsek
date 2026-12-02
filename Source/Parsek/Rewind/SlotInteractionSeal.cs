@@ -134,12 +134,14 @@ namespace Parsek
             out SealingClaim claim)
         {
             claim = null;
-            SealingClaim positiveClaim = null;
             if (slotVesselRecordings == null || slotVesselRecordings.Count == 0
                 || committedTrees == null
                 || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
                 return false;
 
+            ICollection<string> excluded = excludedRecordingIds != null && excludedRecordingIds.Count > 0
+                ? excludedRecordingIds : null;
+            SealingClaim positiveClaim = null;
             for (int t = 0; t < committedTrees.Count; t++)
             {
                 RecordingTree tree = committedTrees[t];
@@ -148,100 +150,120 @@ namespace Parsek
                     && string.Equals(tree.Id, slotTreeId, StringComparison.Ordinal);
                 // Built on the first own-tree candidate only, so a frame with none pays nothing.
                 HashSet<string> ownClosure = null;
-
-                for (int b = 0; tree.BranchPoints != null && b < tree.BranchPoints.Count; b++)
-                {
-                    BranchPoint bp = tree.BranchPoints[b];
-                    if (bp == null || bp.TargetVesselPersistentId == 0u) continue;
-                    if (!GhostingTriggerClassifier.IsClaimingBranchPoint(bp.Type)) continue;
-                    if (!(bp.UT > rewindUT)) continue;
-                    bool earlier = claim == null || bp.UT < claim.UT;
-                    if (!earlier && positiveClaim != null && !(bp.UT < positiveClaim.UT)) continue;
-                    bool merge = bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Board;
-                    List<string> claimants = merge ? bp.ParentRecordingIds : bp.ChildRecordingIds;
-                    string claimant = claimants != null && claimants.Count > 0 ? claimants[0] : null;
-
-                    string claimGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
-                        tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid);
-                    bool positive;
-                    Recording matched = MatchSlotVessel(
-                        slotVesselRecordings, bp.TargetVesselPersistentId, claimGuid, out positive);
-                    if (matched == null) continue;
-                    if (!earlier && !positive) continue;
-
-                    if (excludedRecordingIds != null && excludedRecordingIds.Count > 0
-                        && IsOwnBranchPoint(bp, claimant, excludedRecordingIds)) continue;
-                    if (ownTree)
-                    {
-                        if (ownClosure == null)
-                            ownClosure = BuildOwnClosure(
-                                tree, slotVesselRecordings, supersedes, rewindUT, rewindBranchPointId);
-                        if (IsOwnBranchPoint(bp, claimant, ownClosure)) continue;
-                    }
-
-                    var found = new SealingClaim
-                    {
-                        ReasonCode = ReasonCode,
-                        PlayerReason = PlayerReason,
-                        TreeId = tree.Id,
-                        BranchPointId = bp.Id,
-                        Kind = bp.Type.ToString(),
-                        UT = bp.UT,
-                        ClaimantRecordingId = claimant,
-                        Pid = bp.TargetVesselPersistentId,
-                        SlotRecordingId = matched.RecordingId,
-                        IdentityPositive = positive,
-                    };
-                    if (earlier) claim = found;
-                    if (positive && (positiveClaim == null || found.UT < positiveClaim.UT))
-                        positiveClaim = found;
-                }
-
-                if (tree.Recordings == null) continue;
-                foreach (Recording rec in tree.Recordings.Values)
-                {
-                    if (rec == null || rec.IsDebris || rec.VesselPersistentId == 0u) continue;
-                    if (string.IsNullOrEmpty(rec.RecordingId)) continue;
-                    if (excludedRecordingIds != null && excludedRecordingIds.Contains(rec.RecordingId)) continue;
-                    bool positive;
-                    Recording matched = MatchSlotVessel(
-                        slotVesselRecordings, rec.VesselPersistentId, rec.RecordedVesselGuid, out positive);
-                    if (matched == null) continue;
-                    if (ownTree)
-                    {
-                        // The vessel's own history before the separation, and its own closure.
-                        if (!(rec.StartUT > rewindUT)) continue;
-                        if (ownClosure == null)
-                            ownClosure = BuildOwnClosure(
-                                tree, slotVesselRecordings, supersedes, rewindUT, rewindBranchPointId);
-                        if (ownClosure.Contains(rec.RecordingId)) continue;
-                    }
-                    double useUT;
-                    string evidence;
-                    if (!ReFlyInvokeHold.TryFirstFutureUse(rec, ledgerActions, rewindUT, out useUT, out evidence))
-                        continue;
-                    bool earlier = claim == null || useUT < claim.UT;
-                    bool earlierPositive = positive && (positiveClaim == null || useUT < positiveClaim.UT);
-                    if (!earlier && !earlierPositive) continue;
-                    var found = new SealingClaim
-                    {
-                        ReasonCode = ReasonCode,
-                        PlayerReason = PlayerReason,
-                        TreeId = tree.Id,
-                        BranchPointId = null,
-                        Kind = evidence,
-                        UT = useUT,
-                        ClaimantRecordingId = rec.RecordingId,
-                        Pid = rec.VesselPersistentId,
-                        SlotRecordingId = matched.RecordingId,
-                        IdentityPositive = positive,
-                    };
-                    if (earlier) claim = found;
-                    if (earlierPositive) positiveClaim = found;
-                }
+                ScanBranchPointClaims(tree, ownTree, rewindUT, slotVesselRecordings, supersedes,
+                    rewindBranchPointId, excluded, ref ownClosure, ref claim, ref positiveClaim);
+                ScanRecordingClaims(tree, ownTree, rewindUT, slotVesselRecordings, ledgerActions, supersedes,
+                    rewindBranchPointId, excluded, ref ownClosure, ref claim, ref positiveClaim);
             }
             if (claim != null) claim.PositiveIdentityClaim = positiveClaim;
             return claim != null;
+        }
+
+        private static bool IsEarlierClaim(double ut, SealingClaim than) => than == null || ut < than.UT;
+
+        // Keeps the two running answers of one claim walk: the earliest claim (the verdict) and
+        // the earliest claim whose identity is positive (the writable one).
+        private static void OfferClaim(SealingClaim found, ref SealingClaim claim, ref SealingClaim positiveClaim)
+        {
+            if (IsEarlierClaim(found.UT, claim)) claim = found;
+            if (found.IdentityPositive && IsEarlierClaim(found.UT, positiveClaim)) positiveClaim = found;
+        }
+
+        private static HashSet<string> OwnClosureOf(
+            ref HashSet<string> ownClosure, RecordingTree tree, IReadOnlyList<Recording> slotVesselRecordings,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes, double rewindUT, string rewindBranchPointId)
+            => ownClosure ?? (ownClosure = BuildOwnClosure(
+                tree, slotVesselRecordings, supersedes, rewindUT, rewindBranchPointId));
+
+        private static void ScanBranchPointClaims(
+            RecordingTree tree, bool ownTree, double rewindUT, IReadOnlyList<Recording> slotVesselRecordings,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes, string rewindBranchPointId,
+            ICollection<string> excluded, ref HashSet<string> ownClosure,
+            ref SealingClaim claim, ref SealingClaim positiveClaim)
+        {
+            for (int b = 0; tree.BranchPoints != null && b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (bp == null || bp.TargetVesselPersistentId == 0u) continue;
+                if (!GhostingTriggerClassifier.IsClaimingBranchPoint(bp.Type)) continue;
+                if (!(bp.UT > rewindUT)) continue;
+                bool earlier = IsEarlierClaim(bp.UT, claim);
+                if (!earlier && !IsEarlierClaim(bp.UT, positiveClaim)) continue;
+                bool merge = bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Board;
+                List<string> claimants = merge ? bp.ParentRecordingIds : bp.ChildRecordingIds;
+                string claimant = claimants != null && claimants.Count > 0 ? claimants[0] : null;
+
+                string claimGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
+                    tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid);
+                bool positive;
+                Recording matched = MatchSlotVessel(
+                    slotVesselRecordings, bp.TargetVesselPersistentId, claimGuid, out positive);
+                if (matched == null) continue;
+                if (!earlier && !positive) continue;
+
+                if (excluded != null && IsOwnBranchPoint(bp, claimant, excluded)) continue;
+                if (ownTree && IsOwnBranchPoint(bp, claimant, OwnClosureOf(ref ownClosure, tree,
+                        slotVesselRecordings, supersedes, rewindUT, rewindBranchPointId)))
+                    continue;
+
+                OfferClaim(new SealingClaim
+                {
+                    ReasonCode = ReasonCode,
+                    PlayerReason = PlayerReason,
+                    TreeId = tree.Id,
+                    BranchPointId = bp.Id,
+                    Kind = bp.Type.ToString(),
+                    UT = bp.UT,
+                    ClaimantRecordingId = claimant,
+                    Pid = bp.TargetVesselPersistentId,
+                    SlotRecordingId = matched.RecordingId,
+                    IdentityPositive = positive,
+                }, ref claim, ref positiveClaim);
+            }
+        }
+
+        private static void ScanRecordingClaims(
+            RecordingTree tree, bool ownTree, double rewindUT, IReadOnlyList<Recording> slotVesselRecordings,
+            IReadOnlyList<GameAction> ledgerActions, IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            string rewindBranchPointId, ICollection<string> excluded, ref HashSet<string> ownClosure,
+            ref SealingClaim claim, ref SealingClaim positiveClaim)
+        {
+            if (tree.Recordings == null) return;
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (rec == null || rec.IsDebris || rec.VesselPersistentId == 0u) continue;
+                if (string.IsNullOrEmpty(rec.RecordingId)) continue;
+                if (excluded != null && excluded.Contains(rec.RecordingId)) continue;
+                bool positive;
+                Recording matched = MatchSlotVessel(
+                    slotVesselRecordings, rec.VesselPersistentId, rec.RecordedVesselGuid, out positive);
+                if (matched == null) continue;
+                // In the slot's own tree: the vessel's own history before the separation, and
+                // its own closure.
+                if (ownTree
+                    && (!(rec.StartUT > rewindUT)
+                        || OwnClosureOf(ref ownClosure, tree, slotVesselRecordings, supersedes, rewindUT,
+                            rewindBranchPointId).Contains(rec.RecordingId)))
+                    continue;
+                double useUT;
+                string evidence;
+                if (!ReFlyInvokeHold.TryFirstFutureUse(rec, ledgerActions, rewindUT, out useUT, out evidence))
+                    continue;
+                if (!IsEarlierClaim(useUT, claim) && !(positive && IsEarlierClaim(useUT, positiveClaim))) continue;
+                OfferClaim(new SealingClaim
+                {
+                    ReasonCode = ReasonCode,
+                    PlayerReason = PlayerReason,
+                    TreeId = tree.Id,
+                    BranchPointId = null,
+                    Kind = evidence,
+                    UT = useUT,
+                    ClaimantRecordingId = rec.RecordingId,
+                    Pid = rec.VesselPersistentId,
+                    SlotRecordingId = matched.RecordingId,
+                    IdentityPositive = positive,
+                }, ref claim, ref positiveClaim);
+            }
         }
 
         /// <summary>
