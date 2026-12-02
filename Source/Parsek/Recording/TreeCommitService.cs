@@ -92,6 +92,11 @@ namespace Parsek
                 foreach (Recording rec in tree.Recordings.Values)
                     PredictedTouchdownStockFate.StampIfStockHoldsVesselNow(rec, "CommitTree");
             bool committed = CommitTreeCore(tree);
+            // Rewind design section 1.8 rule 3: a tree that uses the vessel of another flight's
+            // Re-Fly slot seals that slot for good; write it into the slot tip's MergeState.
+            // Skipped while a Re-Fly marker is live (the merge's marker clear writes it).
+            if (committed)
+                SupersedeCommit.PersistInteractionSeals(ParsekScenario.Instance, "commit-tree");
             // A commit (a merge, a Re-Fly union swapping older recordings in by reference, a
             // replace commit of a copy-on-write clone) can put back older names on legs a
             // vessel name decision covers; re-apply them (design-vessel-and-mission-names.md 7.4).

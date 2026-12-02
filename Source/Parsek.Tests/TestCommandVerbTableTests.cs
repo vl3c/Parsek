@@ -63,6 +63,7 @@ namespace Parsek.Tests
         [InlineData("LeaveTrackingStation")]
         [InlineData("MemoryProbe")]
         [InlineData("PlaceBeside")]
+        [InlineData("CleanVessel")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -250,7 +251,9 @@ namespace Parsek.Tests
             // PlaceBeside is ADDITIVE (69 -> 70; reserved unchanged at 4): stock's Rendezvous
             // cheat, so a lane can put a rescue craft beside a stranded pod (RSQ-5).
             // Rewatch is ADDITIVE (70 -> 71; reserved unchanged at 4): Mission Rewatch step 1.
-            Assert.Equal(71, TestCommandVerbs.ImplementedVerbNames.Count);
+            // CleanVessel is ADDITIVE (71 -> 72; reserved unchanged at 4): stock's auto-clean
+            // of a named unloaded vessel, the recovery that can run during a live Re-Fly.
+            Assert.Equal(72, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

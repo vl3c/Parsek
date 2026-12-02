@@ -348,6 +348,8 @@ namespace Parsek.TestCommands
         void MemoryProbe(ParsedCommand cmd);
         // ----- PlaceBeside (the active vessel put in orbit beside another, stock's Rendezvous cheat) -----
         void PlaceBeside(ParsedCommand cmd);
+        // ----- CleanVessel (stock's auto-clean of a named unloaded vessel in FLIGHT: a recovery) -----
+        void CleanVessel(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -826,6 +828,9 @@ namespace Parsek.TestCommands
                 ["MemoryProbe"] = VerbSceneRequirement.RequiresGameLoaded,
                 // PlaceBeside: RequiresFlight, it moves the active vessel.
                 ["PlaceBeside"] = VerbSceneRequirement.RequiresFlight,
+                // CleanVessel: RequiresFlight, stock's auto-clean runs on a FLIGHT vessel; the
+                // default 60 s budget (the clean is synchronous, the completion a few frames).
+                ["CleanVessel"] = VerbSceneRequirement.RequiresFlight,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -1101,6 +1106,9 @@ namespace Parsek.TestCommands
                 case "Recover":
                 case "TrackingStationRecover":
                 case "KscMarkerRecover":
+                // CleanVessel recovers a vessel: never over a LoadGame's scene change or a
+                // re-fly merge journal mid-finalize (a live Re-Fly session itself is fine).
+                case "CleanVessel":
                 // The Tracking Station route changes scene through stock's own save + load:
                 // never over a LoadGame's scene change or a re-fly merge journal mid-finalize.
                 case "GoToTrackingStation":

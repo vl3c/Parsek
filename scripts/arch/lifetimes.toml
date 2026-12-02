@@ -730,6 +730,7 @@ reason = "launch identity rules"
 [type.fields]
 GuidLinkRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 SnapshotHydrateRule = "process: dependency-inversion rule installed once by RecordingSidecarStore.EnsureLaunchIdentityHydrateRuleInstalled"
+linkRowsVersion = "process: version counter VesselNameStore moves through NoteLinkRowsChanged whenever the link rows change; caches key on it, never reset"
 
 [[type]]
 name = "Parsek.WarpToTimeRequest"
@@ -783,6 +784,20 @@ name = "Parsek.SupersedeCommit"
 reason = "the Re-Fly supersede merge"
 [type.fields]
 SealCreditWalkCountForTesting = "process: instrumentation counter ResolveReplayNotCounted increments; only test resets zero it"
+
+[[type]]
+name = "Parsek.SlotInteractionSeal"
+default = "process"
+reason = "the slot interaction seal's committed-tree claim cache, keyed on the live scenario's identity and every version the claim walk reads; EnsureCacheCurrent drops it when any of them moves, so a load (a new scenario) rebuilds it by itself"
+[type.fields]
+treeClaimCache = "process: cache keyed on the scenario identity, RecordingStore.StateVersion, the committed tree count, the supersede, ledger and tombstone versions and the launch identity link rows version"
+cacheScenarioIdentity = "process: the cache's scenario-identity key"
+cacheStoreVersion = "process: the cache's RecordingStore.StateVersion key"
+cacheTreeCount = "process: the cache's committed tree count key"
+cacheSupersedeVersion = "process: the cache's supersede state version key"
+cacheLedgerVersion = "process: the cache's Ledger.StateVersion key"
+cacheTombstoneVersion = "process: the cache's tombstone state version key"
+cacheLinkVersion = "process: the cache's VesselLaunchIdentity.LinkRowsVersion key"
 
 [[type]]
 name = "Parsek.TreeDiscardPurge"

@@ -133,6 +133,8 @@ Not released yet.
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
+- **That ship's Re-Fly slot is now closed for good in the save,** and a Re-Fly running on it when
+  a route seals it can only be discarded. (REFLY-INTERACTION-SEAL-PERSIST)
 - **Launching a ship again after a rewind no longer leaves an empty view** when a later mission
   uses the first copy; the new launch stays yours. (CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY)
 - **Loading a quicksave flying a ship a later mission uses now takes you to the Space Center,**
