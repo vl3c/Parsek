@@ -89,24 +89,15 @@ namespace Parsek
         /// Pure: the second arm of the hold, the rewind hold classifier's own future-use arm
         /// (<c>ParsekScenario.ScanCommittedFutureUses</c>: a committed recording of this launch
         /// flies or recovers it, a committed dock or board changes it, a committed rescue takes a
-        /// kerbal out of it, after <paramref name="currentUT"/>; positive launch identity only).
-        /// A stock revert's launch vessel is never held by it: after a Revert to Launch the pad
-        /// vessel shares pid and guid with the reverted flight's committed launch, and the stock
-        /// revert hold hands it back to the player (<c>RewindVesselHold.SelectStockRevertHoldEntries</c>).
-        /// It is known as the scene-entry vessel (<paramref name="sceneEntryPid"/> /
-        /// <paramref name="sceneEntryGuid"/>, memory only) and as a recorded revert launch
-        /// (<paramref name="revertLaunches"/>, saved with the holds, so the exemption outlives a
-        /// scene change and a cold load). Positive identity only. Returns the use or null.
+        /// kerbal out of it, after the current UT; positive launch identity only). A stock
+        /// revert's launch vessel is handed back to the player only for the reverted flight's
+        /// own claims: the scan drops those per claim (<c>RewindVesselHold.IsRevertLaunchClaim</c>,
+        /// saved with the holds, so it outlives a scene change and a cold load), and a claim by
+        /// any other tree still holds the vessel. Returns the use of <paramref name="pid"/> or null.
         /// </summary>
-        internal static ReFlyHoldEntry SelectFutureUse(
-            IList<ReFlyHoldEntry> futureEntries, uint pid, string liveGuid,
-            uint sceneEntryPid, string sceneEntryGuid,
-            IReadOnlyList<RewindVesselHold.RevertLaunch> revertLaunches)
+        internal static ReFlyHoldEntry SelectFutureUse(IList<ReFlyHoldEntry> futureEntries, uint pid)
         {
             if (futureEntries == null || pid == 0u) return null;
-            if (RewindVesselHold.IsRevertLaunchVessel(pid, liveGuid, sceneEntryPid, sceneEntryGuid)
-                || RewindVesselHold.IsRevertLaunch(pid, liveGuid, revertLaunches))
-                return null;
             for (int i = 0; i < futureEntries.Count; i++)
             {
                 if (futureEntries[i] != null && futureEntries[i].Pid == pid)
@@ -304,10 +295,7 @@ namespace Parsek
                 spaceObjects = new Dictionary<uint, string> { { pid, liveGuid } };
             ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
                 world, spaceObjects, now, includeChains: false, changeClaims: out _);
-            return SelectFutureUse(scan.FutureEntries, pid, liveGuid,
-                SceneEntryVesselScope.SceneEntryActiveVesselPid,
-                SceneEntryVesselScope.SceneEntryActiveVesselGuid,
-                RewindVesselHold.RevertLaunches);
+            return SelectFutureUse(scan.FutureEntries, pid);
         }
 
         /// <summary>
@@ -343,10 +331,7 @@ namespace Parsek
                 entries = scan.FutureEntries;
             }
             for (int i = 0; i < world.Count; i++)
-                result.Add(SelectFutureUse(entries, world[i].pid, world[i].guid,
-                    SceneEntryVesselScope.SceneEntryActiveVesselPid,
-                    SceneEntryVesselScope.SceneEntryActiveVesselGuid,
-                    RewindVesselHold.RevertLaunches));
+                result.Add(SelectFutureUse(entries, world[i].pid));
             return result;
         }
 

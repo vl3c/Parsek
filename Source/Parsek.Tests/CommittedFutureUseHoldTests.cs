@@ -107,14 +107,57 @@ namespace Parsek.Tests
 
         private static ParsekScenario.CommittedFutureUseScan Scan(
             List<RecordingTree> trees, double cutoff,
-            List<(uint pid, string guid, IList<string> crew)> world, Func<Recording, bool> replays = null)
+            List<(uint pid, string guid, IList<string> crew)> world, Func<Recording, bool> replays = null,
+            IReadOnlyList<RewindVesselHold.RevertLaunch> revertLaunches = null)
+        {
+            return Scan(trees, cutoff, world, out _, replays, revertLaunches);
+        }
+
+        private static ParsekScenario.CommittedFutureUseScan Scan(
+            List<RecordingTree> trees, double cutoff,
+            List<(uint pid, string guid, IList<string> crew)> world,
+            out List<ReFlyInvokeHold.ChangeClaim> changeClaims, Func<Recording, bool> replays = null,
+            IReadOnlyList<RewindVesselHold.RevertLaunch> revertLaunches = null)
         {
             var ers = new List<Recording>();
             foreach (var t in trees)
                 ers.AddRange(t.Recordings.Values);
             return ParsekScenario.ScanCommittedFutureUses(
                 world, null, trees, GhostChainWalker.ComputeAllGhostChains(trees, cutoff, supersedes: null),
-                ers, new List<GameAction>(), null, cutoff, replays, out _);
+                ers, new List<GameAction>(), null, cutoff, replays, revertLaunches, out changeClaims);
+        }
+
+        /// <summary>The pad flight P: its own launch (pad vessel) flown from the reverted clock to 1400.</summary>
+        private static RecordingTree PadFlightTree()
+        {
+            var tree = new RecordingTree { Id = "tree-P", TreeName = "Pad", RootRecordingId = "P" };
+            var flight = Rec("P", tree.Id, PadPid, GuidPad, RevertUT, 1400.0, TerminalState.Orbiting);
+            tree.Recordings[flight.RecordingId] = flight;
+            return tree;
+        }
+
+        /// <summary>A later tree R whose tug docks to the pad vessel (PadPid, GuidPad) at 1500, then crashes.</summary>
+        private static RecordingTree LaterDockToPadVesselTree()
+        {
+            var tree = new RecordingTree { Id = "tree-R", TreeName = "Tug R", RootRecordingId = "R" };
+            var tug = Rec("R", tree.Id, TugPid, GuidTug, 1100.0, 1500.0);
+            tug.ChildBranchPointId = "bp-r-dock";
+            // Ends destroyed, so no ghost chain claims the vessel: only the future-use arm sees the dock.
+            var merged = Rec("R-merged", tree.Id, TugPid, GuidTug, 1500.0, 1700.0, TerminalState.Destroyed);
+            merged.ParentBranchPointId = "bp-r-dock";
+            tree.Recordings[tug.RecordingId] = tug;
+            tree.Recordings[merged.RecordingId] = merged;
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp-r-dock",
+                Type = BranchPointType.Dock,
+                UT = 1500.0,
+                TargetVesselPersistentId = PadPid,
+                TargetVesselGuid = GuidPad,
+                ParentRecordingIds = new List<string> { "R" },
+                ChildRecordingIds = new List<string> { "R-merged" },
+            });
+            return tree;
         }
 
         // ---------- the shared predicate ------------------------------------
@@ -189,7 +232,7 @@ namespace Parsek.Tests
             };
 
             var selected = RewindVesselHold.SelectStockRevertHoldEntries(
-                future, chain, existing, PadPid, GuidPad, null, pid => worldGuid[pid],
+                future, chain, existing, PadPid, GuidPad, pid => worldGuid[pid],
                 out int launchSkipped, out int chainSkipped, out int alreadyHeld);
 
             var only = Assert.Single(selected);
@@ -209,35 +252,78 @@ namespace Parsek.Tests
                 new ReFlyHoldEntry { Pid = PadPid, LaunchGuid = GuidA, FirstClaimUT = 1200.0, Evidence = "flies" },
             };
             var selected = RewindVesselHold.SelectStockRevertHoldEntries(
-                future, null, null, PadPid, GuidPad, null, pid => GuidA,
+                future, null, null, PadPid, GuidPad, pid => GuidA,
                 out int launchSkipped, out _, out _);
             Assert.Single(selected);
             Assert.Equal(0, launchSkipped);
         }
 
         [Fact]
-        public void StockRevertSelection_AnEarlierRevertsLaunchVessel_IsSkippedWithNoSceneEntry()
+        public void RevertLaunch_ExemptsOnlyItsOwnTreesClaims_BeforeTheMerge()
         {
-            var future = new List<ReFlyHoldEntry>
-            {
-                new ReFlyHoldEntry { Pid = PadPid, FirstClaimUT = 1200.0, Evidence = "flies" },
-            };
+            // P's own flight of the pad vessel (to 1400) was handed back at a revert; a later
+            // tree R docks to the same vessel at 1500. The exempt "flies" use must not hide R's
+            // dock: the entry is R's change, first claim 1500.
+            var trees = new List<RecordingTree> { PadFlightTree(), LaterDockToPadVesselTree() };
             var launches = new List<RewindVesselHold.RevertLaunch>
             {
-                new RewindVesselHold.RevertLaunch { Pid = PadPid, Guid = GuidPad },
+                new RewindVesselHold.RevertLaunch { Pid = PadPid, Guid = GuidPad, TreeIds = new List<string> { "tree-P" } },
             };
-            var selected = RewindVesselHold.SelectStockRevertHoldEntries(
-                future, null, null, 0u, null, launches, pid => GuidPad,
-                out int launchSkipped, out _, out _);
-            Assert.Empty(selected);
-            Assert.Equal(1, launchSkipped);
+            var scan = Scan(trees, RevertUT + 1.0, World((PadPid, GuidPad)), revertLaunches: launches);
+            var use = Assert.Single(scan.FutureEntries);
+            Assert.Equal("changes", use.Evidence);
+            Assert.Equal("R", use.RecordingId);
+            Assert.Equal(1500.0, use.FirstClaimUT);
+            Assert.Equal(1, scan.RevertLaunchClaimsSkipped);
 
-            // The same craft relaunched (fresh guid) is not that revert's launch vessel.
-            selected = RewindVesselHold.SelectStockRevertHoldEntries(
-                future, null, null, 0u, null, launches, pid => GuidA,
-                out launchSkipped, out _, out _);
-            Assert.Single(selected);
-            Assert.Equal(0, launchSkipped);
+            // Without R, nothing uses the handed-back vessel.
+            scan = Scan(new List<RecordingTree> { PadFlightTree() }, RevertUT + 1.0, World((PadPid, GuidPad)),
+                revertLaunches: launches);
+            Assert.Empty(scan.FutureEntries);
+
+            // A same-craft relaunch (fresh guid) is not the recorded vessel: P does not fly it,
+            // and the record exempts nothing of it either.
+            Assert.False(RewindVesselHold.IsRevertLaunchClaim(PadPid, GuidA, "tree-P", launches));
+            Assert.False(RewindVesselHold.IsRevertLaunchClaim(PadPid, GuidPad, "tree-R", launches));
+            Assert.True(RewindVesselHold.IsRevertLaunchClaim(PadPid, GuidPad, "tree-P", launches));
+        }
+
+        [Fact]
+        public void ReviewCell_A_AStationHandedBackEarlier_IsHeldForALaterTreesDock()
+        {
+            // The station (StationPid, GuidA) was a revert's launch vessel, handed back from its
+            // own tree. Tug T's later tree docks to it at 1500; reverting T's flight must hold it.
+            RewindVesselHold.AddRevertLaunch(StationPid, GuidA, new List<string> { "tree-S" }, "stock-revert");
+            var trees = new List<RecordingTree> { DockThenCrashTree(GuidA) };
+            var scan = Scan(trees, RevertUT, World((StationPid, GuidA), (TugPid, GuidTug)),
+                revertLaunches: RewindVesselHold.RevertLaunches);
+
+            var selected = RewindVesselHold.SelectStockRevertHoldEntries(
+                scan.FutureEntries, scan.ChainEntries, RewindVesselHold.Holds, TugPid, GuidTug,
+                pid => pid == StationPid ? GuidA : GuidTug,
+                out int launchSkipped, out _, out _);
+            var held = Assert.Single(selected);
+            Assert.Equal(StationPid, held.Pid);
+            Assert.Equal(1, launchSkipped);
+        }
+
+        [Fact]
+        public void CollectRevertLaunchTreeIds_NamesTheTreesWhoseUsesTheRevertSkipped()
+        {
+            var trees = new List<RecordingTree> { PadFlightTree(), LaterDockToPadVesselTree() };
+            var ers = new List<Recording>();
+            foreach (var t in trees) ers.AddRange(t.Recordings.Values);
+            Scan(trees, RevertUT + 1.0, World((PadPid, GuidPad)), out var claims);
+
+            var ids = ParsekScenario.CollectRevertLaunchTreeIds(
+                PadPid, GuidPad, trees, ers, new List<GameAction>(), claims, RevertUT + 1.0, null);
+            Assert.Equal(new[] { "tree-P", "tree-R" }, ids.ToArray());
+
+            // Not replaying: no use, no tree; another launch of the craft: nothing.
+            Assert.Equal(new[] { "tree-R" }, ParsekScenario.CollectRevertLaunchTreeIds(
+                PadPid, GuidPad, trees, ers, new List<GameAction>(), claims, RevertUT + 1.0, rec => false).ToArray());
+            Assert.Empty(ParsekScenario.CollectRevertLaunchTreeIds(
+                PadPid, GuidA, trees, ers, new List<GameAction>(), claims, RevertUT + 1.0, null));
         }
 
         [Fact]
@@ -253,7 +339,7 @@ namespace Parsek.Tests
                 new RewindVesselHold.Hold { Entry = new ReFlyHoldEntry { Pid = StationPid, LaunchGuid = GuidB } },
             };
             var selected = RewindVesselHold.SelectStockRevertHoldEntries(
-                future, null, otherLaunch, PadPid, GuidPad, null, pid => GuidA,
+                future, null, otherLaunch, PadPid, GuidPad, pid => GuidA,
                 out _, out _, out int alreadyHeld);
             Assert.Single(selected);
             Assert.Equal(0, alreadyHeld);
@@ -266,7 +352,7 @@ namespace Parsek.Tests
                     new RewindVesselHold.Hold { Entry = new ReFlyHoldEntry { Pid = StationPid, LaunchGuid = heldGuid } },
                 };
                 selected = RewindVesselHold.SelectStockRevertHoldEntries(
-                    future, null, same, PadPid, GuidPad, null, pid => GuidA,
+                    future, null, same, PadPid, GuidPad, pid => GuidA,
                     out _, out _, out alreadyHeld);
                 Assert.Empty(selected);
                 Assert.Equal(1, alreadyHeld);
@@ -396,16 +482,22 @@ namespace Parsek.Tests
             string body = Between(hold, "private void ApplyStockRevertVesselHolds(", "private static List<(uint pid, string guid, IList<string> crew)> ReadVesselCrews(");
             int scan = body.IndexOf("ScanLiveCommittedFutureUses(", StringComparison.Ordinal);
             int select = body.IndexOf("RewindVesselHold.SelectStockRevertHoldEntries(", StringComparison.Ordinal);
-            int record = body.IndexOf("RewindVesselHold.AddRevertLaunch(launchPid, launchGuid, RewindHoldSourceStockRevert);", StringComparison.Ordinal);
+            int collect = body.IndexOf("CollectRevertLaunchTreeIds(\n                    launchPid, launchGuid, RecordingStore.CommittedTrees, scan.Ers, scan.Els,\n                    changeClaims,", StringComparison.Ordinal);
+            int record = body.IndexOf("RewindVesselHold.AddRevertLaunch(\n                    launchPid, launchGuid, revertTrees, RewindHoldSourceStockRevert);", StringComparison.Ordinal);
+            int recordGuard = body.IndexOf("if (launchVesselSkipped > 0)", StringComparison.Ordinal);
             int strip = body.IndexOf("bool strip = StockRevertStripsWorld(landingScene);", StringComparison.Ordinal);
             int take = body.IndexOf("HoldWorldVessels(", StringComparison.Ordinal);
             int add = body.IndexOf("RewindVesselHold.AddHolds(held, RewindHoldSourceStockRevert);", StringComparison.Ordinal);
             int keepReturn = body.IndexOf("if (held.Count <= 0 || !strip)\n                return;", StringComparison.Ordinal);
             int reconcileAfterStrip = body.IndexOf("ReconcileSpawnStateAfterStrip(", StringComparison.Ordinal);
+            Assert.True(select < recordGuard && recordGuard < collect && collect < record);
             Assert.True(scan >= 0 && scan < select && select < record && record < strip && strip < take
                 && take < add && add < keepReturn && keepReturn < reconcileAfterStrip);
             Assert.Contains("removeFromWorld: strip);", body);
-            Assert.Contains("RewindVesselHold.RevertLaunches,", body);
+            Assert.DoesNotContain("RewindVesselHold.RevertLaunches", body);
+            // The scan reads the revert launches itself, per claim.
+            string live = Between(hold, "internal static CommittedFutureUseScan ScanLiveCommittedFutureUses(", "internal static List<RewindVesselHold.Hold> HoldWorldVessels(");
+            Assert.Contains("RewindVesselHold.RevertLaunches, out changeClaims);", live);
             Assert.DoesNotContain("RewindVesselHold.Replace(", body);
             Assert.DoesNotContain(".RemoveAt(", body);
             Assert.DoesNotContain("protoVessels.Remove(", body);
@@ -431,27 +523,17 @@ namespace Parsek.Tests
         // ---------- GC-2 / Fly gate ------------------------------------------
 
         [Fact]
-        public void Gate_SelectFutureUse_ExemptsOnlyTheSceneEntryVessel()
+        public void Gate_SelectFutureUse_FindsTheVesselsUse()
         {
             var entries = new List<ReFlyHoldEntry>
             {
                 new ReFlyHoldEntry { Pid = PadPid, Evidence = "flies" },
                 new ReFlyHoldEntry { Pid = StationPid, Evidence = "changes" },
             };
-            Assert.Null(ClaimedVesselDisposalGate.SelectFutureUse(entries, PadPid, GuidPad, PadPid, GuidPad, null));
-            Assert.NotNull(ClaimedVesselDisposalGate.SelectFutureUse(entries, PadPid, GuidA, PadPid, GuidPad, null));
-            Assert.NotNull(ClaimedVesselDisposalGate.SelectFutureUse(entries, StationPid, GuidA, PadPid, GuidPad, null));
-            Assert.Null(ClaimedVesselDisposalGate.SelectFutureUse(entries, 99u, GuidA, 0u, null, null));
-            Assert.Null(ClaimedVesselDisposalGate.SelectFutureUse(null, StationPid, GuidA, 0u, null, null));
-
-            // A recorded revert launch is exempt with no scene-entry vessel, by positive identity.
-            var launches = new List<RewindVesselHold.RevertLaunch>
-            {
-                new RewindVesselHold.RevertLaunch { Pid = PadPid, Guid = GuidPad },
-            };
-            Assert.Null(ClaimedVesselDisposalGate.SelectFutureUse(entries, PadPid, GuidPad, 0u, null, launches));
-            Assert.NotNull(ClaimedVesselDisposalGate.SelectFutureUse(entries, PadPid, GuidA, 0u, null, launches));
-            Assert.NotNull(ClaimedVesselDisposalGate.SelectFutureUse(entries, PadPid, null, 0u, null, launches));
+            Assert.Equal("changes", ClaimedVesselDisposalGate.SelectFutureUse(entries, StationPid).Evidence);
+            Assert.Null(ClaimedVesselDisposalGate.SelectFutureUse(entries, 99u));
+            Assert.Null(ClaimedVesselDisposalGate.SelectFutureUse(null, StationPid));
+            Assert.Null(ClaimedVesselDisposalGate.SelectFutureUse(entries, 0u));
         }
 
         [Fact]
@@ -496,15 +578,18 @@ namespace Parsek.Tests
             Assert.False(ClaimedVesselDisposalGate.IsHeldLive(StationPid, GuidA, "test", out _));
         }
 
+        private static void CommitTree(RecordingTree tree)
+        {
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            foreach (Recording rec in tree.Recordings.Values)
+                RecordingStore.AddCommittedInternal(rec);
+        }
+
         private static void CommitPadFlight()
         {
             // A tree committed during the reverted flight flies its own launch vessel after the
             // reverted clock; after a Revert to Launch that vessel is the pad vessel.
-            var tree = new RecordingTree { Id = "tree-P", TreeName = "Pad", RootRecordingId = "P" };
-            var flight = Rec("P", tree.Id, PadPid, GuidPad, RevertUT, 1400.0, TerminalState.Orbiting);
-            tree.Recordings[flight.RecordingId] = flight;
-            RecordingStore.AddCommittedTreeForTesting(tree);
-            RecordingStore.AddCommittedInternal(flight);
+            CommitTree(PadFlightTree());
             ClaimedVesselDisposalGate.UtOverrideForTesting = () => RevertUT + 1.0;
         }
 
@@ -514,25 +599,25 @@ namespace Parsek.Tests
             CommitPadFlight();
             Assert.True(ClaimedVesselDisposalGate.IsHeldLive(PadPid, GuidPad, "test", out _));
 
-            // Same session, still the scene-entry vessel.
-            SceneEntryVesselScope.SceneEntryActiveVesselPid = PadPid;
-            SceneEntryVesselScope.SceneEntryActiveVesselGuid = GuidPad;
-            Assert.False(ClaimedVesselDisposalGate.IsHeldLive(PadPid, GuidPad, "test", out _));
-
-            // The revert recorded it: another flight later (the scene-entry value moved on).
-            Assert.True(RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, "stock-revert"));
+            // The revert recorded it with its own tree: not greyed, whatever the scene entry.
+            Assert.Equal(1, RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, new List<string> { "tree-P" }, "stock-revert"));
             SceneEntryVesselScope.SceneEntryActiveVesselPid = StationPid;
             SceneEntryVesselScope.SceneEntryActiveVesselGuid = GuidA;
             Assert.False(ClaimedVesselDisposalGate.IsHeldLive(PadPid, GuidPad, "test", out _));
             Assert.Contains(logLines, l => l.Contains("[RewindHold]")
-                && l.Contains("Revert launch vessel recorded: pid=7 guid=" + GuidPad));
+                && l.Contains("Revert launch vessel recorded: pid=7 guid=" + GuidPad + " trees=tree-P newTrees=1"));
+
+            // A later tree docks to it at 1500: held again for that dock.
+            CommitTree(LaterDockToPadVesselTree());
+            Assert.True(ClaimedVesselDisposalGate.IsHeldLive(PadPid, GuidPad, "test", out _));
+            Assert.Contains(logLines, l => l.Contains("Claimed vessel held by a committed future use: pid=7 evidence=changes rec=R"));
         }
 
         [Fact]
         public void Gate_TheRevertedFlightsPadVessel_AfterAColdReload_IsNotGreyed()
         {
             CommitPadFlight();
-            RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, "stock-revert");
+            RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, new List<string> { "tree-P" }, "stock-revert");
             var parsekNode = new ConfigNode("SCENARIO");
             RewindVesselHold.SaveInto(parsekNode);
             Assert.NotNull(parsekNode.GetNode(RewindVesselHold.NodeName));
@@ -548,6 +633,7 @@ namespace Parsek.Tests
             var only = Assert.Single(RewindVesselHold.RevertLaunches);
             Assert.Equal(PadPid, only.Pid);
             Assert.Equal(GuidPad, only.Guid);
+            Assert.Equal(new[] { "tree-P" }, only.TreeIds.ToArray());
             Assert.Empty(RewindVesselHold.Holds);
             Assert.False(ClaimedVesselDisposalGate.IsHeldLive(PadPid, GuidPad, "test", out _));
 
@@ -557,16 +643,31 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AddRevertLaunch_NeedsPidAndGuid_AndDedupes()
+        public void ReviewCell_B_AHandedBackStation_IsHeldLiveForALaterTreesDock()
         {
-            Assert.False(RewindVesselHold.AddRevertLaunch(PadPid, null, "t"));
-            Assert.False(RewindVesselHold.AddRevertLaunch(0u, GuidPad, "t"));
-            Assert.True(RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, "t"));
-            Assert.False(RewindVesselHold.AddRevertLaunch(PadPid, GuidPad.ToUpperInvariant(), "t"));
-            Assert.Single(RewindVesselHold.RevertLaunches);
-            Assert.True(RewindVesselHold.IsRevertLaunch(PadPid, GuidPad, RewindVesselHold.RevertLaunches));
-            Assert.False(RewindVesselHold.IsRevertLaunch(PadPid, GuidA, RewindVesselHold.RevertLaunches));
-            Assert.False(RewindVesselHold.IsRevertLaunch(PadPid, null, RewindVesselHold.RevertLaunches));
+            RewindVesselHold.AddRevertLaunch(StationPid, GuidA, new List<string> { "tree-S" }, "stock-revert");
+            CommitTree(DockThenCrashTree(GuidA));
+            ClaimedVesselDisposalGate.UtOverrideForTesting = () => RevertUT;
+            Assert.True(ClaimedVesselDisposalGate.IsHeldLive(StationPid, GuidA, "test", out GhostChain claiming));
+            Assert.Null(claiming);
+        }
+
+        [Fact]
+        public void AddRevertLaunch_NeedsPidGuidAndTrees_AndMerges()
+        {
+            var p = new List<string> { "tree-P" };
+            Assert.Equal(0, RewindVesselHold.AddRevertLaunch(PadPid, null, p, "t"));
+            Assert.Equal(0, RewindVesselHold.AddRevertLaunch(0u, GuidPad, p, "t"));
+            Assert.Equal(0, RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, new List<string>(), "t"));
+            Assert.Empty(RewindVesselHold.RevertLaunches);
+            Assert.Equal(1, RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, p, "t"));
+            Assert.Equal(0, RewindVesselHold.AddRevertLaunch(PadPid, GuidPad.ToUpperInvariant(), p, "t"));
+            Assert.Equal(1, RewindVesselHold.AddRevertLaunch(PadPid, GuidPad, new List<string> { "tree-P", "tree-N" }, "t"));
+            var only = Assert.Single(RewindVesselHold.RevertLaunches);
+            Assert.Equal(new[] { "tree-P", "tree-N" }, only.TreeIds.ToArray());
+            Assert.NotNull(RewindVesselHold.FindRevertLaunch(PadPid, GuidPad, RewindVesselHold.RevertLaunches));
+            Assert.Null(RewindVesselHold.FindRevertLaunch(PadPid, GuidA, RewindVesselHold.RevertLaunches));
+            Assert.Null(RewindVesselHold.FindRevertLaunch(PadPid, null, RewindVesselHold.RevertLaunches));
         }
 
         [Fact]

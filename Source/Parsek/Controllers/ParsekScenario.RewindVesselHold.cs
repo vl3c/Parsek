@@ -176,6 +176,7 @@ namespace Parsek
             public int RescueRowsSkipped;
             public int MatchedWithoutFuture;
             public int FliesNotReplayed;
+            public int RevertLaunchClaimsSkipped;
         }
 
         /// <summary>
@@ -190,8 +191,12 @@ namespace Parsek
         /// recording skipped; a space object's claim with no launch guid takes the object's), and
         /// the committed rescues out of it. A use counts only by POSITIVE launch identity, and a
         /// flying recording only when it will replay (<paramref name="replays"/>, null = every
-        /// recording replays). The plain rewind, the Discard Re-fly, the stock revert hold and
-        /// the GC-2 / Fly gate (<c>ClaimedVesselDisposalGate.IsHeldLive</c>) all read this.
+        /// recording replays). A use of a recorded stock revert launch vessel by one of that
+        /// revert's own trees (<paramref name="revertLaunches"/>,
+        /// <see cref="RewindVesselHold.IsRevertLaunchClaim"/>) is dropped per claim, before the
+        /// uses merge, so a later claim by another tree still holds it. The plain rewind, the
+        /// Discard Re-fly, the stock revert hold and the GC-2 / Fly gate
+        /// (<c>ClaimedVesselDisposalGate.IsHeldLive</c>) all read this.
         /// </summary>
         internal static CommittedFutureUseScan ScanCommittedFutureUses(
             IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
@@ -203,6 +208,7 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
             double cutoffUT,
             Func<Recording, bool> replays,
+            IReadOnlyList<RewindVesselHold.RevertLaunch> revertLaunches,
             out List<ReFlyInvokeHold.ChangeClaim> changeClaims)
         {
             var scan = new CommittedFutureUseScan { Chains = chains, Ers = ers, Els = els };
@@ -267,15 +273,81 @@ namespace Parsek
             changeClaims.AddRange(rescueClaims);
             scan.ChangeClaimCount = changeClaims.Count;
 
+            Func<uint, string, string, bool> claimExempt = null;
+            if (revertLaunches != null && revertLaunches.Count > 0)
+            {
+                var treeByRecording = BuildTreeIdByRecording(trees, ers);
+                claimExempt = (pid, guid, recId) =>
+                {
+                    string treeId;
+                    return !string.IsNullOrEmpty(recId) && treeByRecording.TryGetValue(recId, out treeId)
+                        && RewindVesselHold.IsRevertLaunchClaim(pid, guid, treeId, revertLaunches);
+                };
+            }
             int matchedWithoutFuture;
             int fliesNotReplayed;
+            int revertLaunchClaimsSkipped;
             scan.FutureEntries = ReFlyInvokeHold.Classify(
                 survivors, null, ers, els,
-                changeClaims, cutoffUT, rec => replays == null || replays(rec),
-                out matchedWithoutFuture, out fliesNotReplayed);
+                changeClaims, cutoffUT, rec => replays == null || replays(rec), claimExempt,
+                out matchedWithoutFuture, out fliesNotReplayed, out revertLaunchClaimsSkipped);
             scan.MatchedWithoutFuture = matchedWithoutFuture;
             scan.FliesNotReplayed = fliesNotReplayed;
+            scan.RevertLaunchClaimsSkipped = revertLaunchClaimsSkipped;
             return scan;
+        }
+
+        /// <summary>
+        /// Pure: recording id -> tree id over <paramref name="trees"/> and <paramref name="ers"/>
+        /// (a recording's own <c>TreeId</c>, else the tree that holds it).
+        /// </summary>
+        internal static Dictionary<string, string> BuildTreeIdByRecording(
+            IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> ers)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (trees != null)
+                for (int t = 0; t < trees.Count; t++)
+                    if (trees[t]?.Recordings != null && !string.IsNullOrEmpty(trees[t].Id))
+                        foreach (var kv in trees[t].Recordings)
+                            if (!string.IsNullOrEmpty(kv.Key) && !map.ContainsKey(kv.Key))
+                                map[kv.Key] = trees[t].Id;
+            if (ers != null)
+                for (int i = 0; i < ers.Count; i++)
+                    if (ers[i] != null && !string.IsNullOrEmpty(ers[i].RecordingId)
+                        && !string.IsNullOrEmpty(ers[i].TreeId))
+                        map[ers[i].RecordingId] = ers[i].TreeId;
+            return map;
+        }
+
+        /// <summary>
+        /// Pure: the trees a stock revert hands its launch vessel back from: the tree of every
+        /// use the scan counted for (<paramref name="pid"/>, <paramref name="guid"/>) at the
+        /// revert (<see cref="ReFlyInvokeHold.CollectFutureClaimantRecordingIds"/>). The vessel
+        /// was launched at the reverted-to clock, so every committed claim on it then is the
+        /// reverted session's own; a tree committed later is not in the list.
+        /// </summary>
+        internal static List<string> CollectRevertLaunchTreeIds(
+            uint pid, string guid,
+            IReadOnlyList<RecordingTree> trees,
+            IReadOnlyList<Recording> ers,
+            IReadOnlyList<GameAction> els,
+            IReadOnlyList<ReFlyInvokeHold.ChangeClaim> changeClaims,
+            double cutoffUT,
+            Func<Recording, bool> replays)
+        {
+            var result = new List<string>();
+            List<string> recIds = ReFlyInvokeHold.CollectFutureClaimantRecordingIds(
+                pid, guid, ers, els, changeClaims, cutoffUT, replays);
+            if (recIds.Count == 0) return result;
+            Dictionary<string, string> treeOf = BuildTreeIdByRecording(trees, ers);
+            for (int i = 0; i < recIds.Count; i++)
+            {
+                string treeId;
+                if (treeOf.TryGetValue(recIds[i], out treeId) && !string.IsNullOrEmpty(treeId)
+                    && !result.Contains(treeId))
+                    result.Add(treeId);
+            }
+            return result;
         }
 
         /// <summary>
@@ -302,7 +374,8 @@ namespace Parsek
             return ScanCommittedFutureUses(
                 world, spaceObjectGuidByPid, trees, chains,
                 EffectiveState.ComputeERS(), EffectiveState.ComputeELS(), supersedes, cutoffUT,
-                rec => RewindSpawnScope.WillReplayAfterRewind(rec, cutoffUT), out changeClaims);
+                rec => RewindSpawnScope.WillReplayAfterRewind(rec, cutoffUT),
+                RewindVesselHold.RevertLaunches, out changeClaims);
         }
 
         /// <summary>
@@ -427,10 +500,10 @@ namespace Parsek
             }
             List<ProtoVessel> protoVessels = flightState.protoVessels;
             List<(uint pid, string guid, IList<string> crew)> world = ReadVesselCrews(protoVessels);
-            List<ReFlyInvokeHold.ChangeClaim> unusedChangeClaims;
+            List<ReFlyInvokeHold.ChangeClaim> changeClaims;
             CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
                 world, CollectSpaceObjectGuids(protoVessels), cutoffUT, includeChains: true,
-                changeClaims: out unusedChangeClaims);
+                changeClaims: out changeClaims);
 
             var worldGuid = new Dictionary<uint, string>();
             for (int i = 0; i < world.Count; i++)
@@ -441,13 +514,23 @@ namespace Parsek
             int launchVesselSkipped, chainSkipped, alreadyHeld;
             List<ReFlyHoldEntry> selected = RewindVesselHold.SelectStockRevertHoldEntries(
                 scan.FutureEntries, scan.ChainEntries, RewindVesselHold.Holds,
-                launchPid, launchGuid, RewindVesselHold.RevertLaunches,
+                launchPid, launchGuid,
                 pid => { string g; return worldGuid.TryGetValue(pid, out g) ? g : null; },
                 out launchVesselSkipped, out chainSkipped, out alreadyHeld);
-            // The revert handed the launch vessel back to the player: GC-2 must keep leaving it
-            // alone after the scene-entry value moves on (another flight, a cold load).
+            // The revert handed the launch vessel back to the player: record it with the trees
+            // whose uses of it this revert skipped, so GC-2 and a later revert keep leaving it to
+            // the player after the scene-entry value moves on (another flight, a cold load),
+            // while a claim on it by any later tree still holds it. Only on a real scene-entry
+            // match in this world (a Revert to the editor has no launch vessel in it).
+            int revertTreesRecorded = 0;
             if (launchVesselSkipped > 0)
-                RewindVesselHold.AddRevertLaunch(launchPid, launchGuid, RewindHoldSourceStockRevert);
+            {
+                List<string> revertTrees = CollectRevertLaunchTreeIds(
+                    launchPid, launchGuid, RecordingStore.CommittedTrees, scan.Ers, scan.Els,
+                    changeClaims, cutoffUT, rec => RewindSpawnScope.WillReplayAfterRewind(rec, cutoffUT));
+                revertTreesRecorded = RewindVesselHold.AddRevertLaunch(
+                    launchPid, launchGuid, revertTrees, RewindHoldSourceStockRevert);
+            }
 
             bool strip = StockRevertStripsWorld(landingScene);
             int notInWorld, claimsReleased;
@@ -459,12 +542,14 @@ namespace Parsek
                 "Stock revert vessel hold: world={0} futureUses={1} held={2} added={3} " +
                 "launchVesselSkipped={4} chainHeldSkipped={5} alreadyHeld={6} notInWorld={7} " +
                 "changeClaims={8} claimsSkipped={9} spawnClaimsReleased={10} fliesNotReplayed={11} " +
-                "spaceObjectClaims={12} holdsNow={13} cutoffUT={14:F1} scene={15} worldEdit={16}",
+                "spaceObjectClaims={12} holdsNow={13} cutoffUT={14:F1} scene={15} worldEdit={16} " +
+                "earlierRevertClaimsSkipped={17} revertTreesRecorded={18}",
                 world.Count, scan.FutureEntries.Count, held.Count, added,
                 launchVesselSkipped, chainSkipped, alreadyHeld, notInWorld,
                 scan.ChangeClaimCount, scan.ClaimsSkipped, claimsReleased, scan.FliesNotReplayed,
                 scan.SpaceObjectClaims, RewindVesselHold.Holds.Count, cutoffUT, landingScene,
-                strip ? "stripped" : "kept-for-flight-hold-restore"));
+                strip ? "stripped" : "kept-for-flight-hold-restore",
+                scan.RevertLaunchClaimsSkipped, revertTreesRecorded));
             if (held.Count <= 0 || !strip)
                 return;
             ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(protoVessels), recordings);
