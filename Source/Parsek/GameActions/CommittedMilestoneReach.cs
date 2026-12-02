@@ -93,6 +93,14 @@ namespace Parsek
             internal int RecordBandsAtOrAbove;
             /// <summary>Parent (body) nodes this pass set reached because a subtree node is reached.</summary>
             internal int ParentsReached;
+            /// <summary>Record nodes this pass set to a committed unpaid reach (todo
+            /// REPLAY-RECORD-UNPAID-REACH-LOST).</summary>
+            internal int RecordReachesRaised;
+            /// <summary>Record nodes whose live record already holds the committed unpaid reach.</summary>
+            internal int RecordReachesAtOrAbove;
+            /// <summary>Record nodes with a committed unpaid reach left alone because a threshold
+            /// is paid (live or committed), or the reach is not inside the unpaid band.</summary>
+            internal int RecordReachesSkipped;
         }
 
         /// <summary>
@@ -414,6 +422,49 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: true for a <see cref="GameActionType.MilestoneRecordReached"/> row naming a
+        /// world record with a usable value (todo REPLAY-RECORD-UNPAID-REACH-LOST).
+        /// </summary>
+        internal static bool IsRecordReachRow(GameAction action)
+        {
+            return action != null
+                && action.Type == GameActionType.MilestoneRecordReached
+                && !string.IsNullOrEmpty(action.MilestoneId)
+                && MilestonesModule.IsRepeatableWorldRecordMilestone(action.MilestoneId)
+                && MilestonesModule.IsUsableRecordReach(action.MilestoneRecordReach, action.UT);
+        }
+
+        /// <summary>
+        /// Pure: per world record, the highest unpaid reach the reach rows at or before
+        /// <paramref name="clockUT"/> give and that row's UT (the earliest on a tie), skipping
+        /// rows tagged to a recording in <paramref name="excludedRecordingIds"/> (a live Re-Fly
+        /// session's suppressed subtree). <paramref name="excludedRows"/> counts the rows it dropped.
+        /// </summary>
+        internal static Dictionary<string, MilestonesModule.RecordReach> CollectRecordReachesAtOrBefore(
+            IEnumerable<GameAction> actions, double clockUT, ICollection<string> excludedRecordingIds,
+            out int excludedRows)
+        {
+            var reaches = new Dictionary<string, MilestonesModule.RecordReach>(StringComparer.Ordinal);
+            List<GameAction> rows = CollectRowsAtOrBefore(actions, clockUT, excludedRecordingIds,
+                IsRecordReachRow, out excludedRows);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction a = rows[i];
+                MilestonesModule.RecordReach current;
+                if (reaches.TryGetValue(a.MilestoneId, out current)
+                    && (current.Value > a.MilestoneRecordReach
+                        || (current.Value == a.MilestoneRecordReach && current.UT <= a.UT)))
+                    continue;
+                reaches[a.MilestoneId] = new MilestonesModule.RecordReach
+                {
+                    Value = a.MilestoneRecordReach,
+                    UT = a.UT,
+                };
+            }
+            return reaches;
+        }
+
+        /// <summary>
         /// Pure: per milestone id, the completion kinds the kind rows at or before
         /// <paramref name="clockUT"/> give (each kind's earliest UT), skipping rows tagged to a
         /// recording in <paramref name="excludedRecordingIds"/> (a live Re-Fly session's
@@ -457,7 +508,8 @@ namespace Parsek
                 return next;
             foreach (var a in actions)
             {
-                if (!IsMirroredRow(a))
+                // An unpaid record reach is mirrored too (REPLAY-RECORD-UNPAID-REACH-LOST).
+                if (!IsMirroredRow(a) && !IsRecordReachRow(a))
                     continue;
                 if (a.UT > afterUT && a.UT < next)
                     next = a.UT;
@@ -627,6 +679,100 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Sets every repeatable world-record node of <paramref name="tree"/> with a committed
+        /// unpaid reach in <paramref name="reaches"/> reached with that value and the reach row's
+        /// date, when its live record is lower or it is unreached (todo
+        /// REPLAY-RECORD-UNPAID-REACH-LOST). Add-only and unpaid-only: a node with a committed
+        /// threshold at the clock (<paramref name="committedCounts"/>) or a live paid band, a
+        /// complete node, and a reach outside the unpaid first band are left alone, and the
+        /// record is never lowered. No <c>Reach()</c>, no event, no reward.
+        /// <paramref name="raisedIds"/> receives "id:live->reach" for each raise.
+        /// </summary>
+        internal static void RaiseCommittedUnpaidReaches(
+            ProgressTree tree, IDictionary<string, MilestonesModule.RecordReach> reaches,
+            IDictionary<string, int> committedCounts,
+            FieldInfo reachedField, FieldInfo completeField, string pathPrefix,
+            ref ReachCounts counts, List<string> raisedIds)
+        {
+            if (tree == null || reaches == null || reaches.Count == 0
+                || reachedField == null || completeField == null)
+                return;
+
+            for (int i = 0; i < tree.Count; i++)
+            {
+                ProgressNode node = tree[i];
+                if (node == null) continue;
+
+                string nodeId = node.Id ?? "";
+                string qualifiedId = string.IsNullOrEmpty(pathPrefix)
+                    ? nodeId
+                    : pathPrefix + "/" + nodeId;
+
+                MilestonesModule.RecordReach reach;
+                if (reaches.TryGetValue(qualifiedId, out reach)
+                    && KspStatePatcher.IsRepeatableRecordType(node))
+                {
+                    RaiseUnpaidReach(node, qualifiedId, reach, committedCounts,
+                        reachedField, completeField, ref counts, raisedIds);
+                }
+
+                if (node.Subtree != null && node.Subtree.Count > 0)
+                {
+                    RaiseCommittedUnpaidReaches(node.Subtree, reaches, committedCounts,
+                        reachedField, completeField, qualifiedId, ref counts, raisedIds);
+                }
+            }
+        }
+
+        // The record patch's own tolerance (KspStatePatcher.RecordStateEpsilon).
+        private const double RecordReachEpsilon = 0.000001;
+
+        private static void RaiseUnpaidReach(
+            ProgressNode node, string qualifiedId, MilestonesModule.RecordReach reach,
+            IDictionary<string, int> committedCounts,
+            FieldInfo reachedField, FieldInfo completeField,
+            ref ReachCounts counts, List<string> raisedIds)
+        {
+            int committed;
+            if (committedCounts != null && committedCounts.TryGetValue(qualifiedId, out committed)
+                && committed > 0)
+            {
+                counts.RecordReachesSkipped++;
+                return;
+            }
+            if (node.IsComplete
+                || !KspStatePatcher.TryReadRepeatableRecordImpliedPaidCount(node, out int livePaid)
+                || livePaid > 0)
+            {
+                counts.RecordReachesSkipped++;
+                return;
+            }
+            if (double.IsNaN(KspStatePatcher.ResolveUnpaidReachInput(node, 0, reach.Value, qualifiedId)))
+            {
+                counts.RecordReachesSkipped++;
+                return;
+            }
+            double liveRecord = KspStatePatcher.ReadRepeatableRecordValue(node);
+            if (node.IsReached && !double.IsNaN(liveRecord)
+                && liveRecord >= reach.Value - RecordReachEpsilon)
+            {
+                counts.RecordReachesAtOrAbove++;
+                return;
+            }
+            if (!KspStatePatcher.PatchRepeatableRecordNode(node, 0, qualifiedId, reachedField, completeField,
+                    authoritativeRepeatableRecordState: false, out bool changed, unpaidReach: reach.Value)
+                || !changed)
+            {
+                counts.RecordReachesAtOrAbove++;
+                return;
+            }
+            MilestoneNodeDetails.SyncRecordReachDate(node, reach.UT, bandMoved: true, qualifiedId, null);
+            counts.RecordReachesRaised++;
+            raisedIds?.Add(qualifiedId + ":" + (double.IsNaN(liveRecord) ? 0.0 : liveRecord).ToString("R", IC)
+                + "->" + reach.Value.ToString("R", IC));
+        }
+
+        /// <summary>
         /// The live pass: marks stock's progress nodes for every once-ever world-first the
         /// committed ledger credits at or before <paramref name="clockUT"/>. Called from the
         /// deferred branch of the recalculation (a patch held back by a live or pending tree)
@@ -662,8 +808,10 @@ namespace Parsek
                 rows, clockUT, suppressed, out int excludedParameters);
             List<GameAction> scanRows = CollectRowsAtOrBefore(
                 rows, clockUT, suppressed, IsResourceScanRow, out int excludedScans);
+            Dictionary<string, MilestonesModule.RecordReach> recordReaches = CollectRecordReachesAtOrBefore(
+                rows, clockUT, suppressed, out int excludedReaches);
             int excludedRows = excludedOnceEver + excludedRecord + excludedScience
-                + excludedParameters + excludedScans + excludedKinds;
+                + excludedParameters + excludedScans + excludedKinds + excludedReaches;
 
             // The subject mirror is replaced on every pass (never merged): it is the committed
             // science at this clock, read lazily by ScienceSubjectPatch.
@@ -671,7 +819,7 @@ namespace Parsek
             subjectScienceMirrorClock = clockUT;
 
             if (credited.Count == 0 && recordCounts.Count == 0 && subjectScience.Count == 0
-                && parameters.Count == 0 && scanRows.Count == 0)
+                && parameters.Count == 0 && scanRows.Count == 0 && recordReaches.Count == 0)
             {
                 ParsekLog.VerboseOnChange(Tag, "apply-none|" + why,
                     "none|" + excludedRows.ToString(IC),
@@ -684,14 +832,15 @@ namespace Parsek
             var counts = new ReachCounts();
             var markedIds = new List<string>();
             var raisedIds = new List<string>();
+            var reachIds = new List<string>();
             int parametersCompleted = 0;
             int scansUnlocked = 0;
             string treeSkip = null;
             using (SuppressionGuard.ResourcesAndReplay())
             {
-                if (credited.Count > 0 || recordCounts.Count > 0)
-                    MirrorProgressNodes(credited, creditingRows, walkKinds, recordCounts, clockUT, ref counts,
-                        markedIds, raisedIds, out treeSkip);
+                if (credited.Count > 0 || recordCounts.Count > 0 || recordReaches.Count > 0)
+                    MirrorProgressNodes(credited, creditingRows, walkKinds, recordCounts, recordReaches,
+                        clockUT, ref counts, markedIds, raisedIds, reachIds, out treeSkip);
                 if (parameters.Count > 0)
                     parametersCompleted = MirrorContractParameters(parameters, clockUT);
                 if (scanRows.Count > 0)
@@ -717,9 +866,15 @@ namespace Parsek
                 $"subjectsMirrored={subjectScience.Count.ToString(IC)} " +
                 $"parameters={parameters.Count.ToString(IC)} parametersCompleted={parametersCompleted.ToString(IC)} " +
                 $"scans={scanRows.Count.ToString(IC)} scansUnlocked={scansUnlocked.ToString(IC)} " +
-                $"reFlySuppressedRows={excludedRows.ToString(IC)}";
+                $"reFlySuppressedRows={excludedRows.ToString(IC)}" +
+                (recordReaches.Count > 0
+                    ? $" recordReaches={recordReaches.Count.ToString(IC)} " +
+                      $"recordReachesRaised={counts.RecordReachesRaised.ToString(IC)} " +
+                      $"recordReachesAtOrAbove={counts.RecordReachesAtOrAbove.ToString(IC)} " +
+                      $"recordReachesSkipped={counts.RecordReachesSkipped.ToString(IC)}"
+                    : "");
             if (counts.Marked > 0 || counts.ParentsReached > 0 || counts.RecordBandsRaised > 0
-                || parametersCompleted > 0 || scansUnlocked > 0)
+                || counts.RecordReachesRaised > 0 || parametersCompleted > 0 || scansUnlocked > 0)
             {
                 ParsekLog.Info(Tag,
                     $"Apply: marked {counts.Marked.ToString(IC)} stock progress node(s) complete without " +
@@ -730,6 +885,7 @@ namespace Parsek
                     $"(reason={why}; {summary}) " +
                     "ids=[" + KspStatePatcher.ComposeBoundedIdentitySample(markedIds, IdSampleCap) + "] " +
                     "records=[" + KspStatePatcher.ComposeBoundedIdentitySample(raisedIds, IdSampleCap) + "] " +
+                    "unpaidRecordReaches=[" + KspStatePatcher.ComposeBoundedIdentitySample(reachIds, IdSampleCap) + "] " +
                     $"parentsReached={counts.ParentsReached.ToString(IC)}");
             }
             else
@@ -737,14 +893,17 @@ namespace Parsek
                 ParsekLog.VerboseOnChange(Tag, "apply-noop|" + why, summary,
                     $"Apply: nothing to mark at clock={clockUT.ToString("F1", IC)} (reason={why}; {summary})");
             }
-            return counts.Marked + counts.RecordBandsRaised + parametersCompleted + scansUnlocked;
+            return counts.Marked + counts.RecordBandsRaised + counts.RecordReachesRaised
+                + parametersCompleted + scansUnlocked;
         }
 
         private static void MirrorProgressNodes(
             HashSet<string> credited, Dictionary<string, GameAction> creditingRows,
             Dictionary<string, MilestoneNodeDetails.NodeKinds> walkKinds,
-            Dictionary<string, int> recordCounts, double clockUT,
-            ref ReachCounts counts, List<string> markedIds, List<string> raisedIds, out string skip)
+            Dictionary<string, int> recordCounts,
+            Dictionary<string, MilestonesModule.RecordReach> recordReaches, double clockUT,
+            ref ReachCounts counts, List<string> markedIds, List<string> raisedIds, List<string> reachIds,
+            out string skip)
         {
             ProgressTree tree = ReadProgressTree(out skip);
             if (tree == null)
@@ -767,6 +926,8 @@ namespace Parsek
             MarkCreditedNodes(tree, credited, reachedField, completeField, "", ref counts, markedIds,
                 creditingRows, clockUT, walkKinds);
             RaiseCommittedRecordBands(tree, recordCounts, reachedField, completeField, "", ref counts, raisedIds);
+            RaiseCommittedUnpaidReaches(tree, recordReaches, recordCounts, reachedField, completeField, "",
+                ref counts, reachIds);
         }
 
         private static int MirrorContractParameters(List<CreditedContractParameter> parameters, double clockUT)

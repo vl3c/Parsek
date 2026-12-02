@@ -402,17 +402,59 @@ namespace Parsek.Tests
         // ---- controls -----------------------------------------------------------------------
 
         [Fact]
-        public void AeroControls_ColdIsZero_HotBeatsTheFlicker()
+        public void AeroControls_ColdIsTheBackgroundsOwnMotion_HotBeatsTheFlicker()
         {
-            Assert.Equal("ok", Plan.AeroColdVerdict(0));
-            Assert.Equal("bad", Plan.AeroColdVerdict(6));
-            Assert.Equal("n/a", Plan.AeroColdVerdict(-1));
+            // FXC-1 2026-11-28_1908 at 75 km: A8 - B read 0 against two-frame noise up to 129.
+            Assert.Equal("ok", Plan.AeroColdVerdict(0, 129));
+            Assert.Equal("ok", Plan.AeroColdVerdict(129, 129));
+            Assert.Equal("bad", Plan.AeroColdVerdict(130, 129));
+            Assert.Equal("bad", Plan.AeroColdVerdict(6, 0));
+            Assert.Equal("n/a", Plan.AeroColdVerdict(-1, 129));
+            Assert.Equal("n/a", Plan.AeroColdVerdict(0, -1));
             // X0's m375: the camera switch that did not hold read 13955 against noise 13016 to 16777.
             Assert.Equal("bad", Plan.AeroHotVerdict(13955, 16777));
             Assert.Equal("ok", Plan.AeroHotVerdict(40000, 16777));
             Assert.Equal("n/a", Plan.AeroHotVerdict(40000, -1));
             Assert.Equal("above", Plan.ControlAeroColdMark);
             Assert.Equal("m375", Plan.ControlAeroHotMark);
+        }
+
+        private static Color32[] Frame(int w, int h, params (int X, int Y, byte V)[] lit)
+        {
+            var px = new Color32[w * h];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 255);
+            foreach (var p in lit) px[p.Y * w + p.X] = new Color32(p.V, p.V, p.V, 255);
+            return px;
+        }
+
+        [Fact]
+        public void TwoFrameNoise_IsTheLargestDifferenceTwoFramesApart()
+        {
+            var frames = new Dictionary<string, Color32[]>();
+            for (int k = 1; k <= Plan.ConsecutiveFrames; k++) frames["A" + k] = Frame(4, 4);
+            Assert.Equal(0, Plan.TwoFrameNoise(frames));
+            // A5 differs from A3 and A7 in two pixels: the noise is 2.
+            frames["A5"] = Frame(4, 4, (0, 0, 200), (1, 1, 200));
+            Assert.Equal(2, Plan.TwoFrameNoise(frames));
+            frames.Remove("A6");
+            Assert.Equal(-1, Plan.TwoFrameNoise(frames));
+        }
+
+        [Fact]
+        public void FlameMean_AveragesTheEightFrames_InsideTheRect()
+        {
+            var frames = new Dictionary<string, Color32[]>();
+            // A flicker: odd frames bright, even frames dim, a pixel outside the rect ignored.
+            for (int k = 1; k <= Plan.ConsecutiveFrames; k++)
+                frames["A" + k] = Frame(4, 4, (1, 1, (byte)(k % 2 == 1 ? 200 : 100)), (3, 3, 255));
+            var m = Plan.FlameMean(frames, 4, new Plan.PxRect(0, 0, 3, 3));
+            Assert.Equal(8, m.Frames);
+            Assert.Equal(1.0, m.Lit, 9);
+            Assert.Equal(150.0, m.Luminance, 6);
+            // Under the threshold is not lit; no frames reads 0.
+            var dark = new Dictionary<string, Color32[]> { ["A1"] = Frame(4, 4, (1, 1, (byte)(Plan.DiffThreshold - 1))) };
+            Assert.Equal(0.0, Plan.FlameMean(dark, 4, new Plan.PxRect(0, 0, 4, 4)).Lit);
+            Assert.Equal(0, Plan.FlameMean(new Dictionary<string, Color32[]>(), 4, new Plan.PxRect(0, 0, 4, 4)).Frames);
         }
 
         // ---- index --------------------------------------------------------------------------

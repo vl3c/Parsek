@@ -300,7 +300,21 @@ namespace Parsek
         /// No value, not resource-impacting, retired with its owner by a Re-Fly supersede.
         /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
         /// </summary>
-        MilestoneKindAchieved = 43
+        MilestoneKindAchieved = 43,
+
+        /// <summary>
+        /// A world record (<c>RecordsAltitude</c> / <c>Depth</c> / <c>Speed</c> /
+        /// <c>Distance</c>) first reached without pay: the record stood in its unpaid first band,
+        /// below the first reward threshold (todo REPLAY-RECORD-UNPAID-REACH-LOST, owner ruling
+        /// 2026-12-01). Carries <see cref="GameAction.MilestoneId"/> and
+        /// <see cref="GameAction.MilestoneRecordReach"/> (the record value); its UT is the last
+        /// improvement's, the date stock gives the node. Tagged to the live recording and
+        /// written when its tree commits, one row per (milestone, recording); the replay restores
+        /// the node reached with that value and date while no threshold of the record is paid.
+        /// Zero money, not resource-impacting, retired with its owner by a Re-Fly supersede.
+        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        MilestoneRecordReached = 44
     }
 
     /// <summary>
@@ -1037,6 +1051,12 @@ namespace Parsek
 
         internal const string MilestoneKindKey = "milestoneKind";
 
+        /// <summary><see cref="GameActionType.MilestoneRecordReached"/> rows: the unpaid record
+        /// value stock held at the row's UT (NaN when unknown).</summary>
+        internal double MilestoneRecordReach = double.NaN;
+
+        internal const string MilestoneRecordReachKey = "milestoneRecordReach";
+
         internal const string MilestoneMannedUTKey = "milestoneMannedUT";
         internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
 
@@ -1471,6 +1491,11 @@ namespace Parsek
                     if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
                     if (MilestoneKind != null) node.AddValue(MilestoneKindKey, MilestoneKind);
                     break;
+                case GameActionType.MilestoneRecordReached:
+                    if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
+                    if (!double.IsNaN(MilestoneRecordReach) && !double.IsInfinity(MilestoneRecordReach))
+                        node.AddValue(MilestoneRecordReachKey, MilestoneRecordReach.ToString("R", IC));
+                    break;
                 case GameActionType.ScienceLabEarning:
                     SerializeScienceLabEarning(node);
                     break;
@@ -1659,6 +1684,10 @@ namespace Parsek
                 case GameActionType.MilestoneKindAchieved:
                     a.MilestoneId = node.GetValue("milestoneId");
                     a.MilestoneKind = node.GetValue(MilestoneKindKey);
+                    break;
+                case GameActionType.MilestoneRecordReached:
+                    a.MilestoneId = node.GetValue("milestoneId");
+                    a.MilestoneRecordReach = ParseOptionalUT(node, MilestoneRecordReachKey);
                     break;
                 case GameActionType.ScienceLabEarning:
                     DeserializeScienceLabEarning(node, a);

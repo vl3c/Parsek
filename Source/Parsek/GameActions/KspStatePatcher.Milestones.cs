@@ -273,24 +273,38 @@ namespace Parsek
                 bool recordWasReached = node.IsReached;
                 bool recordWasComplete = node.IsComplete;
                 double recordBefore = ReadRepeatableRecordValue(node);
+                // An unpaid first-band reach (todo REPLAY-RECORD-UNPAID-REACH-LOST) counts only
+                // while no threshold of the record is credited: a paid band is the rows' own.
+                MilestonesModule.RecordReach unpaidReach = default;
+                bool hasUnpaidReach = effectiveCount <= 0
+                    && milestones.TryGetRecordReach(qualifiedId, out unpaidReach);
                 if (PatchRepeatableRecordNode(
                     node, effectiveCount, qualifiedId, reachedField, completeField,
-                    authoritativeRepeatableRecordState, out bool repeatableChanged))
+                    authoritativeRepeatableRecordState, out bool repeatableChanged,
+                    hasUnpaidReach ? unpaidReach.Value : double.NaN))
                 {
+                    double recordAfter = ReadRepeatableRecordValue(node);
+                    bool bandMoved = recordWasReached != node.IsReached
+                        || recordWasComplete != node.IsComplete
+                        || Math.Abs(recordAfter - recordBefore) > RecordStateEpsilon;
                     if (milestones.TryGetLastRecordCreditUT(qualifiedId, out double lastCreditUT))
                     {
-                        double recordAfter = ReadRepeatableRecordValue(node);
-                        bool bandMoved = recordWasReached != node.IsReached
-                            || recordWasComplete != node.IsComplete
-                            || Math.Abs(recordAfter - recordBefore) > RecordStateEpsilon;
                         MilestoneNodeDetails.SyncRecordDate(node, lastCreditUT, bandMoved,
+                            qualifiedId, detailCounts);
+                    }
+                    else if (hasUnpaidReach && node.IsReached && !node.IsComplete
+                        && Math.Abs(recordAfter - unpaidReach.Value) <= RecordStateEpsilon)
+                    {
+                        // The node holds the reach row's value: it gets that row's date, the
+                        // UT of the improvement stock last dated it with.
+                        MilestoneNodeDetails.SyncRecordReachDate(node, unpaidReach.UT, bandMoved,
                             qualifiedId, detailCounts);
                     }
                     if (milestones.GetPreLedgerRecordPaidCount(qualifiedId) > 0)
                         seedRecordBands++;
                     if (repeatableChanged)
                     {
-                        if (effectiveCount > 0)
+                        if (effectiveCount > 0 || (hasUnpaidReach && node.IsReached))
                             credited++;
                         else
                             unreached++;
@@ -861,7 +875,8 @@ namespace Parsek
         internal static bool PatchRepeatableRecordNode(
             ProgressNode node, int effectiveCount, string qualifiedId,
             FieldInfo reachedField, FieldInfo completeField,
-            bool authoritativeRepeatableRecordState, out bool changed)
+            bool authoritativeRepeatableRecordState, out bool changed,
+            double unpaidReach = double.NaN)
         {
             changed = false;
 
@@ -893,17 +908,23 @@ namespace Parsek
                 return true;
             }
 
+            // The committed unpaid reach (todo REPLAY-RECORD-UNPAID-REACH-LOST), only while no
+            // threshold is credited and only strictly inside the unpaid first band: stock derives
+            // its next reward threshold from `record` on load, so a value at or past a threshold
+            // it never paid would stop it paying that threshold.
+            double reachInput = ResolveUnpaidReachInput(node, effectiveCount, unpaidReach, qualifiedId);
             RepeatableRecordState targetState;
             if (authoritativeRepeatableRecordState)
             {
-                if (!TryComputeRepeatableRecordState(node, effectiveCount, out targetState))
+                if (!TryComputeRepeatableRecordState(node, effectiveCount, reachInput, out targetState))
                     return false;
             }
             else
             {
                 double liveRecord = NormalizeRepeatableRecordValue(recordField.GetValue(node), double.MaxValue);
+                double currentRecord = double.IsNaN(reachInput) ? liveRecord : Math.Max(liveRecord, reachInput);
                 if (!TryComputeRepeatableRecordState(
-                    node, effectiveCount, liveRecord, out targetState))
+                    node, effectiveCount, currentRecord, out targetState))
                 {
                     return false;
                 }
@@ -973,14 +994,74 @@ namespace Parsek
                     $"complete={targetState.Complete.ToString(IC)} " +
                     $"record={targetState.Record.ToString("F1", IC)} " +
                     $"nextThreshold={targetState.RewardThreshold.ToString("F1", IC)} " +
-                    $"nextInterval={targetState.RewardInterval.ToString(IC)}");
+                    $"nextInterval={targetState.RewardInterval.ToString(IC)}" +
+                    (double.IsNaN(reachInput)
+                        ? ""
+                        : $" unpaidReach={reachInput.ToString("R", IC)} (from a committed reach row)"));
             }
 
             return true;
         }
 
+        /// <summary>
+        /// The first reward threshold of a repeatable record node (stock's
+        /// <c>FindNextRecord(0, max, round, ref interval)</c>, decompiled KSP 1.12.5): a record
+        /// strictly below it has paid nothing. False when the node is not a record node or the
+        /// threshold is not a finite value.
+        /// </summary>
+        internal static bool TryGetFirstRecordThreshold(ProgressNode node, out double threshold)
+        {
+            threshold = double.NaN;
+            if (!TryGetRepeatableRecordDefinition(node, out double maxRecord, out double roundValue))
+                return false;
+            int interval = 1;
+            double first = FinePrint.Utilities.ProgressUtilities.FindNextRecord(
+                0.0, maxRecord, roundValue, ref interval);
+            if (double.IsNaN(first) || double.IsInfinity(first) || first == double.MaxValue || first <= 0.0)
+                return false;
+            threshold = first;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the unpaid reach value the record patch may use, NaN when none. Only while no
+        /// threshold is credited (<paramref name="effectiveCount"/> 0) and only a positive value
+        /// strictly below the first reward threshold (todo REPLAY-RECORD-UNPAID-REACH-LOST): the
+        /// unpaid band never reaches into a paid one.
+        /// </summary>
+        internal static double ClampUnpaidReach(int effectiveCount, double unpaidReach, double firstThreshold)
+        {
+            if (effectiveCount > 0 || double.IsNaN(unpaidReach) || double.IsInfinity(unpaidReach)
+                || unpaidReach <= RecordStateEpsilon)
+                return double.NaN;
+            if (double.IsNaN(firstThreshold) || !(unpaidReach < firstThreshold - RecordStateEpsilon))
+                return double.NaN;
+            return unpaidReach;
+        }
+
+        /// <summary>
+        /// <see cref="ClampUnpaidReach"/> against the node's own first threshold, with a
+        /// rate-limited line when a reach is refused for reaching into a paid band.
+        /// </summary>
+        internal static double ResolveUnpaidReachInput(
+            ProgressNode node, int effectiveCount, double unpaidReach, string qualifiedId)
+        {
+            if (double.IsNaN(unpaidReach) || effectiveCount > 0)
+                return double.NaN;
+            TryGetFirstRecordThreshold(node, out double firstThreshold);
+            double input = ClampUnpaidReach(effectiveCount, unpaidReach, firstThreshold);
+            if (double.IsNaN(input))
+            {
+                ParsekLog.VerboseRateLimited(Tag, "record-reach-refused-" + (qualifiedId ?? ""),
+                    $"PatchMilestones: unpaid reach of record '{qualifiedId ?? ""}' refused " +
+                    $"(reach={unpaidReach.ToString("R", IC)} firstThreshold={firstThreshold.ToString("R", IC)}): " +
+                    "only a value strictly inside the unpaid first band is restored");
+            }
+            return input;
+        }
+
         /// <summary>The live <c>record</c> value of a repeatable record node, NaN when it has none.</summary>
-        private static double ReadRepeatableRecordValue(ProgressNode node)
+        internal static double ReadRepeatableRecordValue(ProgressNode node)
         {
             if (!IsRepeatableRecordType(node))
                 return double.NaN;

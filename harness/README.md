@@ -1678,8 +1678,14 @@ in its 1280x720 window (the earlier ~5 GB VRAM figure was a fullscreen copy).
 Free RAM is 14.8 GB with no KSP running and 6.07 GB at its lowest with two
 copies flying. One, two and three copies all ran at full speed (no slowdown),
 three with 1.7 GB of RAM free; RAM is the limit. So: 2 copies while the owner
-uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 4.4 GB on disk (Squad and SquadExpansion
-are junctions to the dev install).
+uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 0.7 GB on disk (Squad and SquadExpansion
+are junctions to the dev install, and the 3.7 GB of Unity asset files in `KSP_x64_Data` are hard links
+to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files").
+
+**Disk floor.** `run.py` refuses a lane `INVALID(disk-floor)` before staging or booting KSP when the disk
+that holds the instance has under 15 GB free (`hlib.DISK_FLOOR_DEFAULT_GB`; `PARSEK_HARNESS_DISK_FLOOR_GB`
+overrides it, `0` turns it off). Not retryable and flake-exempt; every remaining lane of the selection
+refuses the same way until space is freed.
 
 **Provisioning a copy.**
 

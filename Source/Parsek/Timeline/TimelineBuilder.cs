@@ -837,6 +837,7 @@ namespace Parsek
             if (isLegacyEventVisible != null && !isLegacyEventVisible(e)) return false;
             if (GameStateStore.IsMilestoneFilteredEvent(e.eventType)) return false;
             if (e.eventType == GameStateEventType.MilestoneKindAdded) return false;
+            if (e.eventType == GameStateEventType.MilestoneRecordReached) return false;
             return !IsFreePartUnlockEvent(e);
         }
 
@@ -917,9 +918,11 @@ namespace Parsek
                     continue;
                 }
 
-                // A milestone's crew kind (REPLAY-MANNED-UPGRADE-LOST) is the replay's
-                // bookkeeping for a stock flag, not an event of the career.
-                if (action.Type == GameActionType.MilestoneKindAchieved)
+                // A milestone's crew kind (REPLAY-MANNED-UPGRADE-LOST) and an unpaid world
+                // record reach (REPLAY-RECORD-UNPAID-REACH-LOST) are the replay's bookkeeping
+                // for stock state, not events of the career.
+                if (action.Type == GameActionType.MilestoneKindAchieved
+                    || action.Type == GameActionType.MilestoneRecordReached)
                 {
                     poolAdjustmentSkipped++;
                     continue;
@@ -1299,6 +1302,8 @@ namespace Parsek
                     if (GameStateStore.IsMilestoneFilteredEvent(e.eventType)) continue;
                     // A milestone's crew kind is replay bookkeeping, not a career event.
                     if (e.eventType == GameStateEventType.MilestoneKindAdded) continue;
+                    // So is an unpaid world record reach (REPLAY-RECORD-UNPAID-REACH-LOST).
+                    if (e.eventType == GameStateEventType.MilestoneRecordReached) continue;
 
                     if (IsFreePartUnlockEvent(e))
                     {

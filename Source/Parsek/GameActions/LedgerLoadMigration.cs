@@ -102,6 +102,8 @@ namespace Parsek
                 case GameActionType.ResourceScanUnlocked:
                 // MilestoneKindAchieved records a progress node's crew kind; no pool moves.
                 case GameActionType.MilestoneKindAchieved:
+                // MilestoneRecordReached records an unpaid world record; no pool moves.
+                case GameActionType.MilestoneRecordReached:
                 case GameActionType.FacilityDestruction:
                 case GameActionType.StrategyDeactivate:
                 case GameActionType.FundsInitial:

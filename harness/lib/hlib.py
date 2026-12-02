@@ -15970,13 +15970,55 @@ FLAKE_NUMERATOR_VERDICTS: Tuple[str, ...] = (VERDICT_INVALID, VERDICT_KILLED)
 # The pipelined post-quit worker raised (a harness defect, not the scenario): the
 # lane gets an INVALID row naming the exception. Not retryable, flake-exempt.
 POST_QUIT_ERROR_SUBKIND = "post-quit-error"
+# The disk that holds the instance has less free space than the run floor: the
+# lane refuses before staging or booting KSP (a full disk mid-flight truncates
+# saves and logs). Machine state, not the scenario: not retryable, flake-exempt.
+DISK_FLOOR_SUBKIND = "disk-floor"
 FLAKE_EXEMPT_INVALID_SUBKINDS: Tuple[str, ...] = (
     VENV_INVALID_SUBKIND, "instance-locked", "instance-busy", POST_QUIT_ERROR_SUBKIND,
+    DISK_FLOOR_SUBKIND,
     # The selection-start Parsek.Tests build failed: a property of the worktree, and
     # every selected scenario receives the same row before any KSP boot.
     TESTS_BUILD_INVALID_SUBKIND,
     # Parallel-run refusals (see PARALLEL_RUN_INVALID_SUBKINDS): machine state.
 ) + PARALLEL_RUN_INVALID_SUBKINDS
+
+
+# The run floor: run.py refuses a lane INVALID(disk-floor) when the disk that
+# holds the instance has less free space than this. A flight writes a few hundred
+# MB (save, logs, screenshots) and KSP itself needs headroom, so 15 GB stops the
+# flights well before the disk fills. Override with PARSEK_HARNESS_DISK_FLOOR_GB
+# (a number of GB; 0 turns the floor off).
+DISK_FLOOR_DEFAULT_GB = 15.0
+DISK_FLOOR_ENV = "PARSEK_HARNESS_DISK_FLOOR_GB"
+
+
+def disk_floor_bytes(env_value: Optional[str]) -> int:
+    """The run floor in bytes from the env override (None / empty / unparsable /
+    negative -> the default; 0 -> 0, the floor off)."""
+    gb = DISK_FLOOR_DEFAULT_GB
+    if env_value is not None and str(env_value).strip() != "":
+        try:
+            parsed = float(str(env_value).strip())
+            if parsed >= 0:
+                gb = parsed
+        except ValueError:
+            pass
+    return int(gb * 1024 * 1024 * 1024)
+
+
+def decide_disk_floor(free_bytes: Optional[int], floor_bytes: int) -> Tuple[bool, str]:
+    """(ok, reason) for the pre-launch free-space check. An unknown free space
+    (None) or a floor of 0 passes: the check must never refuse a lane on a probe
+    it could not make."""
+    if floor_bytes <= 0:
+        return True, "floor-off"
+    if free_bytes is None:
+        return True, "free-unknown"
+    if free_bytes < floor_bytes:
+        return False, ("free %.1f GB is under the %.1f GB floor"
+                       % (free_bytes / 1024.0 ** 3, floor_bytes / 1024.0 ** 3))
+    return True, "ok"
 
 
 def flake_entry_is_exempt(attempt: Dict) -> bool:
