@@ -4341,7 +4341,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H49-tree-integrity":        ("TreeIntegrity", 4, "FLIGHT"),
         "H50-ghost-chains":          ("GhostChains", 4, "FLIGHT"),
         "H51-save-load":             ("SaveLoad", 4, "FLIGHT"),
-        "H52-reentry-fx":            ("ReentryFx", 3, "FLIGHT"),
+        # 2026-12-02: a fourth cell (the ghost sheath still draws when Firefly zeroed stock's fire).
+        "H52-reentry-fx":            ("ReentryFx", 4, "FLIGHT"),
         "H53-scene-and-patch":       ("SceneAndPatch", 7, "FLIGHT"),
         "H54-missions":              ("Missions", 13, "FLIGHT"),
         # KERBAL-INVENTORY-NOT-RESTORED-AT-SPAWN's live half (2026-09-27): two FLIGHT
