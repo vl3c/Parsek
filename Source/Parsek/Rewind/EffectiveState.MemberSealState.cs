@@ -27,6 +27,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The loaded scenario's tombstone version, or 0 when none is loaded. For a cache
+        /// outside this module that reads <see cref="ComputeELS"/>.
+        /// </summary>
+        internal static int CurrentTombstoneStateVersion()
+        {
+            return ParsekScenario.Instance?.TombstoneStateVersion ?? 0;
+        }
+
+        /// <summary>
+        /// The loaded scenario as an opaque identity (null when none is loaded), so a cache
+        /// outside this module drops its entries when the scenario instance changes.
+        /// </summary>
+        internal static object CurrentScenarioIdentity()
+        {
+            ParsekScenario scenario = ParsekScenario.Instance;
+            return object.ReferenceEquals(null, scenario) ? null : scenario;
+        }
+
+        /// <summary>
         /// The MergeState a tree member counts as for a "can this tree still change"
         /// gate (route candidacy, the SealSlot seam). A Rewind Point slot's open /
         /// closed bit lives on its effective chain+supersede tip only: Seal, Stash, the
