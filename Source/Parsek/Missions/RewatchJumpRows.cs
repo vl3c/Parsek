@@ -68,7 +68,7 @@ namespace Parsek
         /// <summary>A target closer than this to the clock is no jump: the row reads Already passed.</summary>
         internal const double MinAheadSeconds = 2.0;
 
-        internal const string CellAheadLabel = ">";
+        internal const string CellAheadLabel = ">>>";
         internal const string CellTargetLabel = "x";
         internal const string AheadTooltip = "Warp to this moment (arrives 10 s before it)";
         internal const string AheadArrivalTooltip = "Warp to this moment (arrives 30 s before it)";

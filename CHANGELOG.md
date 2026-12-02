@@ -28,8 +28,8 @@ Not released yet.
   "Preparing the rewatch..." while your save is copied, without pausing the game.
 - **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
   then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
-- **In a rewatch, F opens the mission's Profile;** a row's > warps there, stopping 10 s before it
-  (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
+- **In a rewatch, F opens the mission's Profile;** a row's >>> under "Warp to..." warps there,
+  stopping 10 s before it (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
 - **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
   without a stock map icon. (MAP-MARKER-GHOST-MENU)
 - **Drag the Watching box where you like.** It stays on screen and remembers its spot; double-click
