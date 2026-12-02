@@ -685,6 +685,20 @@ rewind UT (`evidence=flies`, first claim = the pick-up), so the part leaves the 
 as a hold ghost until the pick-up, and nothing spawns it back. Before this, nothing recorded the
 death and the rewound world kept the old part beside whatever the replayed kerbal made of it.
 
+**A foreign ground part retrieved (2026-12-02, todo SEALED-FATE-RULINGS-2026-11-30).** A deployed
+ground part an earlier flight placed is not a member of the retrieving kerbal's tree, and stock kills
+its vessel from `OnRetractCompleted` with the construction panel closed, so neither seam above saw it.
+The first `onGroundSciencePartRemoved` of a part outside the tree reads the transfer gate and, when it
+adopts, remembers the tree and the kerbal's recording (`Foreign ground part retrieval signalled:`; the
+death comes about 4.7 s later, when the player may have switched away). At the destroy seam's
+BackgroundMap miss, after the construction pick-up declines, `TryAdoptForeignGroundPartRetrieval`
+adopts the part when that signal was seen or `deployedOnGround` reads false (the member rule), as an
+InventoryTransfer member shaped like the construction pick-up's: one `PartRemoved` event (`groundpart
+part=<name> action=retrieve pid=<part pid>`), its last pose, `Disassembled` at the destroy UT
+(`reason=foreign-ground-part-retrieved`; skips log `Foreign ground part retrieval not recorded:
+stage=...`). The rewind holds the real part the same way, and the member's pid marks the earlier
+flight's end spawn of the part superseded.
+
 ### 4.13 Flag Plants
 
 A flag a kerbal plants (`GameEvents.afterFlagPlanted`, after the stock site-name dialog) is captured

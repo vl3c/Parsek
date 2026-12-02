@@ -77,6 +77,10 @@ Not released yet.
 
 ### Fixed
 
+- **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't
+  draw on ghosts, so ghosts now draw stock's flames. (GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY)
+- **Dev: lane FW-28's orbit check waits for the camera drone to settle on its orbit.**
+  (FAR-WATCH-DRONE-SITUATION-STALE)
 - **A far watch on a looped mission waiting for its next launch returns to your ship at once,**
   not first trying to follow the copy that just ended. (FAR-WATCH-MISSION-COPY-WATCH-EXITS)
 - **A watch follows a flight to its end.** At high warp it moves on at each recording seam; a ship
@@ -111,6 +115,10 @@ Not released yet.
   then empty, and the kerbal joins your crew when that flight ends. (REWOUND-RESCUE-POD-STAYS-LIVE)
 - **A rescue pod comes back at its pickup after a second rewind** to a launch made while it was a
   ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
+- **Ground science picked up by a later flight is a ghost after a rewind** to before the pickup,
+  so it can't be picked up twice or keep working. (SEALED-FATE-RULINGS-2026-11-30)
+- **A Klaw-grabbed asteroid is a ghost after a rewind** to before the grab, also for grabs recorded
+  by 1.0.3 and earlier.
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no
@@ -127,6 +135,8 @@ Not released yet.
   with a message saying when that ship can be flown again.
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
+- **A chuted stage you recover during a Re-Fly frees its crew at the recovery** once the Re-Fly is
+  merged, not at its predicted landing. (ABANDONED-STAGE-REFLY-RECOVERY-TOUCHDOWN)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
   point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**

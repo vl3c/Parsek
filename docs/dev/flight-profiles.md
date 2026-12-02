@@ -20,8 +20,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 171 |
 | seam-only lanes | 604 |
-| LIVE-PROVEN date in status row | 656 |
-| no LIVE-PROVEN date | 119 |
+| LIVE-PROVEN date in status row | 658 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -68,7 +68,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | FLY | 6 | - | 6 | - | - | - | 6 |
 | FORGE | 10 | - | - | 10 | - | 9 | 5 |
 | FRM | 2 | - | - | 2 | - | - | 2 |
-| FW | 27 | - | - | 27 | - | - | 25 |
+| FW | 27 | - | - | 27 | - | - | 27 |
 | FXC | 1 | - | - | 1 | - | - | 1 |
 | FXR | 1 | - | - | 1 | - | - | 1 |
 | GA | 1 | - | - | 1 | - | - | 1 |
@@ -388,8 +388,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 506 | 139 | 436 | RF 30, V 26, RW 25, B 24, QL 23, FW 22, GUI 19, LAB 18 +109 |
-| Mun | 80 | 15 | 69 | RW 22, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +18 |
+| Kerbin | 506 | 139 | 438 | RF 30, V 26, RW 25, B 24, QL 23, FW 22, GUI 19, LAB 18 +109 |
+| Mun | 80 | 15 | 70 | RW 22, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +18 |
 | Minmus | 14 | 5 | 10 | V 6, B 5, AP 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -690,7 +690,7 @@ Lanes per family (rows) per timeline operation (columns).
 | GoToEditor | 100 | RW 25, CS 11, RSQ 5, CI 4, FW 3, IR 3, LAB 3, STR 3, CT 2, FAR 2 +32 |
 | StartLoopPlayback | 99 | V 58, FW 17, TP 7, WL 3, LF 2, AP 1, AT 1, EVA 1, FAR 1, GS 1 +7 |
 | LaunchFromEditor | 98 | RW 25, CS 11, RSQ 5, CI 4, FW 3, IR 3, LAB 3, STR 3, CT 2, FAR 2 +30 |
-| PartAction | 85 | LAB 17, MINE 14, RW 9, ASR 5, VN 5, RF 4, CX 3, SRV 3, AST 2 +20 |
+| PartAction | 86 | LAB 17, MINE 14, RW 9, ASR 5, VN 5, RF 4, CX 3, SRV 3, AST 2 +21 |
 | UiAction | 74 | GUI 28, VN 10, RW 7, RFF 6, KB 4, L 3, RSC 3, LF 2, WTT 2, EVA 1 +8 |
 | InvokeRewind | 73 | RF 25, QL 6, RB 5, RW 5, S 5, CI 3, VN 3, LAB 2, RFK 2, RFN 2 +14 |
 | KscAction | 72 | RW 18, L 10, CS 7, RSQ 5, KB 4, PADX 3, QL 3, STR 3, CT 2, GUI 2 +12 |
@@ -1311,10 +1311,10 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-25-far-watch-snap-back-unsafe-ship | operator | kerbin-splashdown-pod-snapback | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
 | FW-26-far-watch-w-buttons-during-watch | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
 | FW-27-far-watch-ship-lost-screen | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
-| FW-28-far-watch-orbit-contract-fence | operator | cs-career-mun2 | seam | Kerbin, Mun | warp, time-jump, scene-change | - | FIRST FLIGHT 2026-12-02 2026-12-02_1623 P... |
+| FW-28-far-watch-orbit-contract-fence | operator | cs-career-mun2 | seam | Kerbin, Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-02 |
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-30-far-watch-w-overlap-copies | operator | kerbin-splashdown-overlap-loop | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
-| FW-31-far-watch-w-mission-copies | operator | eva2-lko-crewed | seam | Kerbin | warp | - | stock-minimal; pending-flight |
+| FW-31-far-watch-w-mission-copies | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
 | FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
 | FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-29 |
@@ -1456,7 +1456,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | H5-invariants-corpus | daily | gloops-airshow +inj all-synthetic | seam | - | - | RecordingInvariants | CORPUS RE-MEASURED 2026-08-11 |
 | H50-ghost-chains | nightly | gloops-airshow +inj all-synthetic | seam | - | - | GhostChains | FLOWN 2026-08-28_2224, PASS attempt 1, 71... |
 | H51-save-load | nightly | mun-orbit-recorded | seam | Mun | - | SaveLoad | LIVE-PROVEN 2026-08-28 |
-| H52-reentry-fx | nightly | gloops-airshow | seam | - | - | ReentryFx | LIVE-PROVEN 2026-08-28 |
+| H52-reentry-fx | nightly | gloops-airshow | seam | - | - | ReentryFx | LIVE-PROVEN 2026-12-02 |
 | H53-scene-and-patch | nightly | gloops-airshow +inj all-synthetic | seam | - | - | SceneAndPatch | FLOWN 2026-08-28_2227, PASS attempt 1, 70... |
 | H54-missions | nightly | duna-one-recorded | seam | Duna | - | Missions | FLOWN 2026-08-28_2228, PASS attempt 1, 52... |
 | H55-route-dock-capture-isolated | nightly | logi-cargo-pad | seam | - | - | RouteDockCapture | LIVE-PROVEN 2026-09-02 |

@@ -333,7 +333,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
                     "onGroundSciencePartRemoved: part='{0}' vesselPid={1} is not a placed-part " +
-                    "tree member, nothing recorded", partName, vesselPid));
+                    "tree member, nothing recorded on a member", partName, vesselPid));
                 return RemovedSignalOutcome.NotAMember;
             }
 
@@ -349,6 +349,128 @@ namespace Parsek
                 "onGroundSciencePartRemoved: repeat pick-up signal for part='{0}' pid={1} rec={2} " +
                 "(retract completed), deduplicated", partName, partPid, member.RecordingId));
             return RemovedSignalOutcome.Deduplicated;
+        }
+
+        /// <summary>The <c>reason=</c> token of a foreign retrieval's <c>Recording terminal:</c> line.</summary>
+        internal const string ForeignRetrievedLogReason = "foreign-ground-part-retrieved";
+
+        /// <summary>
+        /// The kerbal the tree records took a ground part that is NOT a member of the tree (a
+        /// part an earlier flight placed) at its first <c>onGroundSciencePartRemoved</c>
+        /// (<c>ModuleGroundPart.RetrievePart</c>). Stock kills the part's vessel about 4.7 s
+        /// later from <c>OnRetractCompleted</c>, by which time the player may have switched
+        /// away from the kerbal, so the transfer gate is read at the signal and its answer
+        /// (the tree and the kerbal's recording) is carried to the destroy seam.
+        /// </summary>
+        internal sealed class ForeignRetrievalSignal
+        {
+            public string TreeId;
+            public string KerbalRecordingId;
+            public double SignalUT;
+        }
+
+        /// <summary>
+        /// Remember a foreign retrieval only when the Removed signal found no placed-part
+        /// member AND the foreign-vessel transfer gate adopts the vessel (the tree records its
+        /// EVA kerbal in the foreground, the vessel is real, not a ghost, and no recording of
+        /// the tree carries it).
+        /// </summary>
+        internal static bool ShouldNoteForeignRetrieval(
+            RemovedSignalOutcome outcome, ForeignInventoryTransferVerdict verdict)
+        {
+            return outcome == RemovedSignalOutcome.NotAMember
+                && verdict == ForeignInventoryTransferVerdict.Adopt;
+        }
+
+        /// <summary>
+        /// Records the first signal for <paramref name="vesselPid"/>; the repeat signal of the
+        /// same pick-up (retract completed) keeps the first. Returns false for a repeat or
+        /// unusable input.
+        /// </summary>
+        internal static bool NoteForeignRetrievalSignal(
+            Dictionary<uint, ForeignRetrievalSignal> pending, uint vesselPid, string treeId,
+            string kerbalRecordingId, double ut)
+        {
+            if (pending == null || vesselPid == 0u || string.IsNullOrEmpty(treeId)
+                || string.IsNullOrEmpty(kerbalRecordingId))
+                return false;
+            if (pending.ContainsKey(vesselPid))
+                return false;
+            pending[vesselPid] = new ForeignRetrievalSignal
+            {
+                TreeId = treeId,
+                KerbalRecordingId = kerbalRecordingId,
+                SignalUT = ut
+            };
+            return true;
+        }
+
+        /// <summary>
+        /// Did a ground part outside the tree die because a kerbal picked it up? The same
+        /// evidence as a member's retrieval (<see cref="IsRetrievalDeath"/>): the foreign
+        /// Removed signal was seen for this vessel, or its root part's
+        /// <c>ModuleGroundPart.deployedOnGround</c> reads false at the destroy seam (stock
+        /// clears it at the start of <c>RetrievePart</c>; a crash leaves it true). A vessel with
+        /// no ground part reads <c>null</c>, which is no evidence.
+        /// </summary>
+        internal static bool IsForeignRetrievalDeath(bool signalSeen, bool? deployedOnGround)
+        {
+            return IsRetrievalDeath(true, signalSeen, deployedOnGround);
+        }
+
+        /// <summary>
+        /// The kerbal recording a signalled foreign retrieval adopts under: the recording the
+        /// gate named at the signal, when it is still a recording of <paramref name="tree"/>.
+        /// Null otherwise (no signal, another tree, the recording gone); the caller then reads
+        /// the gate again at the destroy seam.
+        /// </summary>
+        internal static Recording ResolveSignalledRetrievalParent(
+            RecordingTree tree, ForeignRetrievalSignal signal)
+        {
+            if (tree?.Recordings == null || signal == null
+                || string.IsNullOrEmpty(signal.KerbalRecordingId)
+                || !string.Equals(tree.Id, signal.TreeId, StringComparison.Ordinal))
+                return null;
+            Recording rec;
+            return tree.Recordings.TryGetValue(signal.KerbalRecordingId, out rec) ? rec : null;
+        }
+
+        /// <summary>
+        /// The retrieval of a foreign ground part: the part went into the kerbal's inventory and
+        /// stock killed its vessel. A <see cref="SegmentEventType.PartRemoved"/> (a ghosting
+        /// trigger) like the construction pick-up; only the details differ.
+        /// </summary>
+        internal static SegmentEvent BuildForeignRetrievalSegmentEvent(
+            double ut, string partName, uint partPid)
+        {
+            return new SegmentEvent
+            {
+                ut = ut,
+                type = SegmentEventType.PartRemoved,
+                details = string.Format(CultureInfo.InvariantCulture,
+                    "groundpart part={0} action=retrieve pid={1}",
+                    string.IsNullOrEmpty(partName) ? "unknown" : partName,
+                    partPid)
+            };
+        }
+
+        internal static string FormatForeignRetrievalNotedLog(
+            string partName, uint vesselPid, string kerbalRecId, double ut)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Foreign ground part retrieval signalled: part='{0}' vesselPid={1} kerbalRec={2} " +
+                "ut={3:F2}; adopting it at its destroy",
+                string.IsNullOrEmpty(partName) ? "(null)" : partName,
+                vesselPid, kerbalRecId ?? "(null)", ut);
+        }
+
+        internal static string FormatForeignRetrievalSkipLog(
+            string stage, ForeignInventoryTransferVerdict verdict, uint vesselPid, string partName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Foreign ground part retrieval not recorded: stage={0} reason={1} vesselPid={2} part='{3}'",
+                stage ?? "(null)", verdict, vesselPid,
+                string.IsNullOrEmpty(partName) ? "(none)" : partName);
         }
 
         internal static string FormatMemberCreatedLog(

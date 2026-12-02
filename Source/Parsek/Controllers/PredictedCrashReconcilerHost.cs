@@ -212,7 +212,8 @@ namespace Parsek
         /// records stock's deletion of a craft it held in this timeline, and drops a touchdown or
         /// a final orbit stock contradicted (held on another body or orbit). A live tree that docked with or boarded the craft owns it (the
         /// commit takes the predicted ending over); a recovery or termination row explains a
-        /// disappearance (Q13).
+        /// disappearance (Q13), and a touchdown gone with a VesselRecovered row before its
+        /// touchdown UT (a recovery a Re-Fly Merge recorded) is converted to Recovered there.
         /// </summary>
         private PredictedTouchdownPassResult RunTouchdownPass(
             double ut, float now, Func<Recording, bool> ownedBySession,
@@ -242,6 +243,19 @@ namespace Parsek
             for (int i = 0; i < pass.Sighted.Count; i++)
                 if (PredictedTouchdownStockFate.NoteStockHeld(pass.Sighted[i], ut))
                     stamped++;
+
+            // Q13 late, as the crash pass does: a recovery before the touchdown that the live
+            // handler skipped (a Re-Fly session was running) and the session's Merge recorded as
+            // a VesselRecovered row is converted here (todo ABANDONED-STAGE-REFLY-RECOVERY-TOUCHDOWN).
+            int recovered = 0;
+            if (pass.RemovedByPlayer.Count > 0)
+            {
+                recovered = ParsekScenario.ApplyDeferredRecoveryOfCommittedPredictions(
+                    pass.RemovedByPlayer, EffectiveState.EarliestVesselRecoveredRowUTLive, ownedElsewhere,
+                    PredictedTouchdownStockFate.LogTag + ":" + SceneName, out List<string> notConverted);
+                for (int i = 0; i < notConverted.Count; i++)
+                    touchdownFailedIds.Add(notConverted[i]);
+            }
 
             for (int i = 0; i < pass.StockDeleted.Count; i++)
             {
@@ -280,8 +294,9 @@ namespace Parsek
 
             string summary = PredictedTouchdownStockFate.FormatPassSummary(
                 pass, SceneName, ut, deleted, contradicted, failed) +
-                " stamped=" + stamped.ToString(CultureInfo.InvariantCulture);
-            if (deleted > 0 || contradicted > 0 || failed > 0)
+                " stamped=" + stamped.ToString(CultureInfo.InvariantCulture) +
+                " recovered=" + recovered.ToString(CultureInfo.InvariantCulture);
+            if (deleted > 0 || contradicted > 0 || failed > 0 || recovered > 0)
                 ParsekLog.Info(PredictedTouchdownStockFate.LogTag, summary);
             else if (pass.Candidates > 0)
                 ParsekLog.VerboseRateLimited(PredictedTouchdownStockFate.LogTag, "pass-" + SceneName, summary);
