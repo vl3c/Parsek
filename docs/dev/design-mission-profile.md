@@ -560,6 +560,25 @@ later change.
   says `Loops every <period>` in the root hover only.
 - Basic and Advanced: the same window and columns.
 
+### 6.1 The rewatch's row action (2026-12-02, owner rulings 2026-12-01)
+
+An extension of the owner-ruled window, not a new surface: during a Mission Rewatch of THIS
+window's mission (and only then) the window gains a narrow first column with one cell per row, and
+the rewatch's F key opens and closes the window on the rewatched mission (owner, 2026-12-01: "maybe
+F should open the profile window so the player can choose what to fast forward to"; "F is good").
+A row ahead of the clock carries `>`, which warps there through a real time warp and arrives 10 s
+before the row's moment (30 s before a touchdown, splashdown or dock); the running warp's row
+carries `x` (stop); rows behind the clock carry a greyed `>` ("Already passed. Time only moves
+forward in a rewatch"); the phase the mission is in now is drawn bold; while the rewatch enters or
+ends every cell is greyed ("Not available now"). Summary rows, the End row, clipped spans, instants
+after a line's end and other missions' docks have no cell. At the Space Center, in a normal flight
+or watch, and in a rewatch of another mission the window is exactly as sections 2 to 6 describe.
+The rules are pure (`Missions/RewatchJumpRows.cs`), the press goes to the rewatch session through
+`RewatchHooks` and runs from its next Update; the warp itself is `docs/dev/design-mission-rewatch.md`
+section 13. In the visit the window also draws with the Parsek main window closed, since F opened
+it. A start at a row from the Space Center ("Rewatch from this moment") is the owner's next step,
+not built.
+
 ## 7. Seams for automation and the gallery
 
 - `UiAction op=target window=profile mission=<id>` opens it on a mission and reports the row count

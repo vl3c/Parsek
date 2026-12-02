@@ -51,6 +51,9 @@ namespace Parsek
         // One tree level of indent in the Element cell, and the caret's slot.
         internal const float IndentPerDepth = 14f;
         internal const float CaretSlotWidth = 18f;
+        // The rewatch's jump cell (design-mission-rewatch.md 13), drawn first, only in a rewatch
+        // of this window's mission.
+        internal const float ColW_Jump = 22f;
 
         private static readonly string CaretDown = new string(new[] { (char)0x25BC });
         private static readonly string CaretRight = new string(new[] { (char)0x25B6 });
@@ -510,8 +513,23 @@ namespace Parsek
         /// view of rows. The vertical scrollbar is forced so the gutter the header reserves
         /// is always taken (the Log's contract, ParsekUI.TableRowHorizontalInsetPx).
         /// </summary>
+        // The rewatch's jump facts for this draw (design-mission-rewatch.md 13): read once per
+        // event, so a Layout and its Repaint see the same cells.
+        private RewatchJumpFacts jumpFacts;
+        private string currentPhaseKey;
+
+        private void ReadJumpFacts()
+        {
+            jumpFacts = RewatchHooks.CallJumpFacts(treeId);
+            currentPhaseKey = jumpFacts.InVisit
+                ? RewatchJumpRows.FindCurrentPhaseKey(rows,
+                    RewatchJumpRows.ResolveWatchedLineId(profile, jumpFacts.WatchedRecordingId), jumpFacts.NowUT)
+                : null;
+        }
+
         private void DrawProfileTable()
         {
+            ReadJumpFacts();
             GUILayout.BeginVertical(parentUI.GetTableBodyBoxStyle(), GUILayout.ExpandHeight(true));
             DrawColumnHeader();
             scrollPos = GUILayout.BeginScrollView(scrollPos, false, true,
@@ -529,6 +547,8 @@ namespace Parsek
         {
             GUIStyle header = parentUI.GetColumnHeaderStyle();
             GUILayout.BeginHorizontal(parentUI.GetTableHeaderRowStyle());
+            if (jumpFacts.InVisit)
+                GUILayout.Label("", header, GUILayout.Width(ColW_Jump));
             GUILayout.Label("Time", header, GUILayout.Width(ColW_Time));
             GUILayout.Label("Element", header, GUILayout.ExpandWidth(true));
             GUILayout.Label("Location", header, GUILayout.Width(ColW_Location));
@@ -559,6 +579,13 @@ namespace Parsek
                 string hover = !string.IsNullOrEmpty(row.Hover) ? row.Hover : (row.Element ?? "");
                 // Same shared row container as the header row above (one inset).
                 GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
+                bool current = false;
+                if (jumpFacts.InVisit)
+                {
+                    RewatchJumpRowState jump = RewatchJumpRows.DecideRowState(row, jumpFacts, currentPhaseKey);
+                    current = jump == RewatchJumpRowState.Current;
+                    DrawJumpCell(row, jump, ColW_Jump);
+                }
                 GUILayout.Label(new GUIContent(row.Time ?? "", hover), cellStyle, GUILayout.Width(ColW_Time));
                 // The Element cell expands like the Log's Event cell: the tree indent, the
                 // caret (phases and line headers) or its empty slot, then the label.
@@ -568,7 +595,8 @@ namespace Parsek
                 GUILayout.BeginHorizontal(GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
                 GUILayout.Space(Mathf.Max(0, row.Depth) * IndentPerDepth);
                 DrawCaretSlot(row);
-                GUILayout.Label(new GUIContent(row.Element ?? "", hover), ElementStyleFor(row, cellStyle),
+                GUILayout.Label(new GUIContent(row.Element ?? "", hover),
+                    current ? strongCellLabel : ElementStyleFor(row, cellStyle),
                     GUILayout.MinWidth(0f));
                 GUILayout.EndHorizontal();
                 GUILayout.Label(new GUIContent(row.Location ?? "", hover), cellStyle, GUILayout.Width(ColW_Location));
@@ -579,6 +607,47 @@ namespace Parsek
                 GUILayout.Label(new GUIContent(row.Result ?? "", hover), cellStyle, GUILayout.Width(ColW_Result));
                 GUILayout.EndHorizontal();
             }
+        }
+
+        /// <summary>
+        /// One row's jump cell (design-mission-rewatch.md 13): `&gt;` ahead of the clock, `x` on the
+        /// running jump's row, a greyed `&gt;` behind the clock and while the rewatch enters or
+        /// ends (the reason in the hover strip), nothing on a row that is no moment. A press is
+        /// queued for the session's next Update.
+        /// </summary>
+        private void DrawJumpCell(MissionProfileRow row, RewatchJumpRowState state, float width)
+        {
+            if (state == RewatchJumpRowState.None)
+            {
+                GUILayout.Space(width);
+                return;
+            }
+            bool live = state == RewatchJumpRowState.Ahead || state == RewatchJumpRowState.Target;
+            string tip = RewatchJumpRows.TooltipFor(state, row);
+            string label = state == RewatchJumpRowState.Target
+                ? RewatchJumpRows.CellTargetLabel : RewatchJumpRows.CellAheadLabel;
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && live;
+            bool pressed = GUILayout.Button(new GUIContent(label, live ? tip : null), caretStyle,
+                GUILayout.Width(width));
+            GUI.enabled = wasEnabled;
+            DisabledHoverEcho.CarryLastControl(live, tip);
+            if (pressed && live)
+                PressJumpCell(row, state);
+        }
+
+        private void PressJumpCell(MissionProfileRow row, RewatchJumpRowState state)
+        {
+            if (state == RewatchJumpRowState.Target)
+            {
+                ParsekLog.Info("UI", $"Profile window jump stop pressed: row={row.Key} mission={missionId ?? "<none>"}");
+                RewatchJumpRows.PressStop();
+                return;
+            }
+            RewatchJumpRequest request = RewatchJumpRows.BuildRequest(rows, row, "profile");
+            string refusal = RewatchHooks.CallRequestJump(request);
+            ParsekLog.Info("UI", $"Profile window jump pressed: row={row.Key} label=\"{request.Label}\" " +
+                $"mission={missionId ?? "<none>"} {(refusal == null ? "queued" : "refused=" + refusal)}");
         }
 
         private void DrawCaretSlot(MissionProfileRow row)
@@ -618,6 +687,21 @@ namespace Parsek
             ReleaseInputLock();
             ParsekLog.Verbose("UI",
                 $"Profile window closed: tree={treeId ?? "<null>"} mission={missionId ?? "<none>"}");
+        }
+
+        /// <summary>The window is open on this tree (the rewatch's F key toggles it).</summary>
+        public bool IsOpenOnTree(string targetTreeId)
+            => isOpen && !string.IsNullOrEmpty(targetTreeId)
+                && string.Equals(treeId, targetTreeId, StringComparison.Ordinal);
+
+        /// <summary>Closes the window from a key (the rewatch's F), with one Info line.</summary>
+        public void CloseFromKey(string why)
+        {
+            if (!isOpen)
+                return;
+            Close();
+            ParsekLog.Info("UI", $"Profile window closed by {why ?? "key"}: tree={treeId ?? "<null>"} " +
+                $"mission={missionId ?? "<none>"}");
         }
 
         // ------------------------------------------------------------------ lookups

@@ -28,6 +28,8 @@ Not released yet.
   "Preparing the rewatch..." while your save is copied, without pausing the game.
 - **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
   then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
+- **In a rewatch, F opens the mission's Profile;** a row's > warps there, stopping 10 s before it
+  (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
 - **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
   without a stock map icon. (MAP-MARKER-GHOST-MENU)
 - **Drag the Watching box where you like.** It stays on screen and remembers its spot; double-click
@@ -77,6 +79,8 @@ Not released yet.
 
 - **Dev: lane FW-28's orbit check waits for the camera drone to settle on its orbit.**
   (FAR-WATCH-DRONE-SITUATION-STALE)
+- **A far watch on a looped mission waiting for its next launch returns to your ship at once,**
+  not first trying to follow the copy that just ended. (FAR-WATCH-MISSION-COPY-WATCH-EXITS)
 - **A watch follows a flight to its end.** At high warp it moves on at each recording seam; a ship
   flying on later coasts on its orbit, never sinking into the ground. (WATCH-END-CONTINUATION-COAST)
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays

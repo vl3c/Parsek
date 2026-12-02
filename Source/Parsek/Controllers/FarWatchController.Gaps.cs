@@ -760,7 +760,11 @@ namespace Parsek
             Recording rec = committed[root];
             double ut = Planetarium.GetUniversalTime();
             double loopUT = host.ResolveGhostPlaybackUTForFarWatch(root, rec, ut);
-            bool flying = FarWatchGapDecisions.IsCopyFlying(loopUT, rec.StartUT, rec.EndUT);
+            // Between two launches the span clock is pinned at the span end, the last member's own
+            // end UT, so the clock alone reads as inside its window while the engine hides every
+            // member.
+            bool betweenLaunches = host.IsMissionBetweenLaunchesForFarWatch(root, rec, ut);
+            bool flying = FarWatchGapDecisions.IsCopyFlying(loopUT, rec.StartUT, rec.EndUT, betweenLaunches);
             Vector3d world = Vector3d.zero;
             bool resolved = flying && host.Positioner.TryResolvePlaybackWorldPosition(root, rec, null, loopUT, out world);
             CelestialBody body = resolved ? FlightGlobals.getMainBody(world) : null;
@@ -769,9 +773,10 @@ namespace Parsek
             FarWatchMissionCopyStep step = FarWatchGapDecisions.DecideMissionCopyAfterHold(
                 state == FarWatchState.Following && followGhost, flying, resolved, onShipBody, dist);
             ParsekLog.Info(Tag, string.Format(ic,
-                "mission copy after the hold root=#{0} id={1} flying={2} onShipBody={3} distToShipKm={4} step={5}",
+                "mission copy after the hold root=#{0} id={1} flying={2} onShipBody={3} distToShipKm={4} step={5} betweenLaunches={6} loopUT={7}",
                 root, rec.RecordingId, flying, onShipBody,
-                double.IsNaN(dist) ? "n/a" : (dist / 1000.0).ToString("F1", ic), step));
+                double.IsNaN(dist) ? "n/a" : (dist / 1000.0).ToString("F1", ic), step, betweenLaunches,
+                loopUT.ToString("F2", ic)));
             switch (step)
             {
                 case FarWatchMissionCopyStep.HandBackNear:
