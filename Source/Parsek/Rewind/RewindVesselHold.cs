@@ -39,6 +39,7 @@ namespace Parsek
         internal const string NodeName = "REWIND_VESSEL_HOLDS";
         internal const string HoldNodeName = "HOLD";
         internal const string SnapshotNodeName = "VESSEL";
+        internal const string RevertLaunchNodeName = "REVERT_LAUNCH";
 
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
@@ -51,6 +52,39 @@ namespace Parsek
         }
 
         private static readonly List<Hold> holds = new List<Hold>();
+
+        /// <summary>
+        /// The launch vessel of a stock revert (the pad vessel after a Revert to Launch) and the
+        /// committed recordings whose uses of it that revert skipped: the reverted flight's own
+        /// recordings fly the same launch later, but the revert handed that vessel back to the
+        /// player, so those claims hold and grey nothing. The scope is the recordings themselves
+        /// (<see cref="RecordingIds"/>) and their optimizer pieces (<see cref="Chains"/>: an
+        /// optimizer split keeps the head's id and puts both halves on one chain, a merge keeps
+        /// the earlier piece of a chain). Any other claim on the vessel, a later flight of it in
+        /// the same tree (a switch continuation is a new recording on no chain) included, still
+        /// holds it.
+        /// </summary>
+        internal sealed class RevertLaunch
+        {
+            public uint Pid;
+            public string Guid;
+            public List<string> RecordingIds = new List<string>();
+            public List<RevertLaunchChain> Chains = new List<RevertLaunchChain>();
+        }
+
+        /// <summary>One optimizer chain of a revert launch's own recordings (tree id + chain id).</summary>
+        internal sealed class RevertLaunchChain
+        {
+            public string TreeId;
+            public string ChainId;
+        }
+
+        internal const string RevertLaunchChainNodeName = "CHAIN";
+
+        private static readonly List<RevertLaunch> revertLaunches = new List<RevertLaunch>();
+
+        /// <summary>The stock revert launch vessels the hold and GC-2 leave alone (saved with the holds).</summary>
+        internal static IReadOnlyList<RevertLaunch> RevertLaunches => revertLaunches;
 
         /// <summary>The live holds of the last plain rewind (empty when none).</summary>
         internal static IReadOnlyList<Hold> Holds => holds;
@@ -105,7 +139,289 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             holds.Clear();
+            revertLaunches.Clear();
         }
+
+        /// <summary>
+        /// Pure: the same held vessel. Pid equal, and the launch guids do not conclusively differ
+        /// (a known guid on both sides must match; an unknown one falls back to the pid).
+        /// </summary>
+        internal static bool IsSameHeldVessel(uint pidA, string guidA, uint pidB, string guidB)
+        {
+            return pidA != 0u && pidA == pidB
+                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(guidA, guidB);
+        }
+
+        /// <summary>
+        /// Records the launch vessel of a stock revert (pid AND a known launch guid; a vessel
+        /// with no guid cannot be told from a relaunch of the same craft, so it is not recorded)
+        /// with the claiming recordings the revert handed back (<paramref name="claimants"/>:
+        /// each one's id, and its tree + chain when it is on a chain), merged into an existing
+        /// record of the same vessel. Returns how many recording ids were new.
+        /// </summary>
+        internal static int AddRevertLaunch(uint pid, string guid, IList<Recording> claimants, string reason)
+        {
+            string g = VesselLaunchIdentity.NormalizeGuid(guid);
+            int count = 0;
+            if (claimants != null)
+                for (int i = 0; i < claimants.Count; i++)
+                    if (claimants[i] != null && !string.IsNullOrEmpty(claimants[i].RecordingId)) count++;
+            if (pid == 0u || g == null || count == 0)
+            {
+                ParsekLog.Verbose(Tag, string.Format(ic,
+                    "Revert launch vessel not recorded: pid={0} guid={1} claimants={2} (needs all three) reason={3}",
+                    pid, guid ?? "(none)", count, reason ?? "unspecified"));
+                return 0;
+            }
+            RevertLaunch r = FindRevertLaunch(pid, g, revertLaunches);
+            if (r == null)
+            {
+                r = new RevertLaunch { Pid = pid, Guid = g };
+                revertLaunches.Add(r);
+            }
+            int added = 0;
+            for (int i = 0; i < claimants.Count; i++)
+            {
+                Recording rec = claimants[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                if (!r.RecordingIds.Contains(rec.RecordingId))
+                {
+                    r.RecordingIds.Add(rec.RecordingId);
+                    added++;
+                }
+                AddChain(r, rec.TreeId, rec.ChainId);
+            }
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Revert launch vessel recorded: pid={0} guid={1} recordings={2} chains={3} newRecordings={4} records={5} reason={6}",
+                pid, g, string.Join(",", r.RecordingIds.ToArray()), r.Chains.Count, added, revertLaunches.Count,
+                reason ?? "unspecified"));
+            return added;
+        }
+
+        private static void AddChain(RevertLaunch r, string treeId, string chainId)
+        {
+            if (string.IsNullOrEmpty(treeId) || string.IsNullOrEmpty(chainId)) return;
+            for (int c = 0; c < r.Chains.Count; c++)
+                if (r.Chains[c] != null
+                    && string.Equals(r.Chains[c].TreeId, treeId, StringComparison.Ordinal)
+                    && string.Equals(r.Chains[c].ChainId, chainId, StringComparison.Ordinal))
+                    return;
+            r.Chains.Add(new RevertLaunchChain { TreeId = treeId, ChainId = chainId });
+        }
+
+        /// <summary>Replaces the recorded revert launch vessels (a load's own, or none).</summary>
+        internal static void ReplaceRevertLaunches(IList<RevertLaunch> next, string reason)
+        {
+            int before = revertLaunches.Count;
+            revertLaunches.Clear();
+            if (next != null)
+            {
+                for (int i = 0; i < next.Count; i++)
+                {
+                    RevertLaunch r = next[i];
+                    string g = VesselLaunchIdentity.NormalizeGuid(r?.Guid);
+                    if (r == null || r.Pid == 0u || g == null || r.RecordingIds == null || r.RecordingIds.Count == 0)
+                        continue;
+                    RevertLaunch into = FindRevertLaunch(r.Pid, g, revertLaunches);
+                    if (into == null)
+                    {
+                        into = new RevertLaunch { Pid = r.Pid, Guid = g };
+                        revertLaunches.Add(into);
+                    }
+                    for (int t = 0; t < r.RecordingIds.Count; t++)
+                        if (!string.IsNullOrEmpty(r.RecordingIds[t]) && !into.RecordingIds.Contains(r.RecordingIds[t]))
+                            into.RecordingIds.Add(r.RecordingIds[t]);
+                    if (r.Chains != null)
+                        for (int c = 0; c < r.Chains.Count; c++)
+                            if (r.Chains[c] != null)
+                                AddChain(into, r.Chains[c].TreeId, r.Chains[c].ChainId);
+                }
+            }
+            if (before != 0 || revertLaunches.Count != 0)
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Revert launch vessels replaced: before={0} after={1} reason={2}",
+                    before, revertLaunches.Count, reason ?? "unspecified"));
+        }
+
+        /// <summary>
+        /// Pure: the record of (<paramref name="pid"/>, <paramref name="guid"/>) in
+        /// <paramref name="launches"/>, or null. Positive identity only: pid equal and both
+        /// launch guids known and equal, so a relaunch of the same craft (craft-baked pid, fresh
+        /// guid) is not it.
+        /// </summary>
+        internal static RevertLaunch FindRevertLaunch(uint pid, string guid, IReadOnlyList<RevertLaunch> launches)
+        {
+            if (launches == null) return null;
+            for (int i = 0; i < launches.Count; i++)
+            {
+                if (launches[i] != null && IsRevertLaunchVessel(pid, guid, launches[i].Pid, launches[i].Guid))
+                    return launches[i];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: is the claim of recording <paramref name="claimant"/> on vessel
+        /// (<paramref name="pid"/>, <paramref name="guid"/>) one a stock revert handed back? Only
+        /// when that vessel is a recorded revert launch and the claimant is one of the record's
+        /// recordings or an optimizer piece of one: its tree + chain is a recorded chain, or the
+        /// chain a recorded recording is on now (<paramref name="recordingById"/>; a split after
+        /// the revert gives a chainless head its first chain). A recording on no chain matches by
+        /// id only.
+        /// </summary>
+        internal static bool IsRevertLaunchClaim(
+            uint pid, string guid, Recording claimant, IReadOnlyList<RevertLaunch> launches,
+            Func<string, Recording> recordingById)
+        {
+            if (claimant == null || string.IsNullOrEmpty(claimant.RecordingId)) return false;
+            RevertLaunch r = FindRevertLaunch(pid, guid, launches);
+            if (r == null) return false;
+            if (r.RecordingIds != null && r.RecordingIds.Contains(claimant.RecordingId)) return true;
+            if (string.IsNullOrEmpty(claimant.ChainId) || string.IsNullOrEmpty(claimant.TreeId)) return false;
+            if (r.Chains != null)
+                for (int c = 0; c < r.Chains.Count; c++)
+                    if (r.Chains[c] != null
+                        && string.Equals(r.Chains[c].TreeId, claimant.TreeId, StringComparison.Ordinal)
+                        && string.Equals(r.Chains[c].ChainId, claimant.ChainId, StringComparison.Ordinal))
+                        return true;
+            if (recordingById != null && r.RecordingIds != null)
+            {
+                for (int i = 0; i < r.RecordingIds.Count; i++)
+                {
+                    Recording own = recordingById(r.RecordingIds[i]);
+                    if (own != null && !string.IsNullOrEmpty(own.ChainId)
+                        && string.Equals(own.TreeId, claimant.TreeId, StringComparison.Ordinal)
+                        && string.Equals(own.ChainId, claimant.ChainId, StringComparison.Ordinal))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Adds every hold of <paramref name="more"/> no hold carries yet (the same pid, with the
+        /// launch guids not conclusively different, <see cref="IsSameHeldVessel"/>), keeping the
+        /// held set (a stock revert's holds join those of the last rewind, whose vessels the
+        /// reverted world no longer has). Returns how many were added.
+        /// </summary>
+        internal static int AddHolds(IList<Hold> more, string reason)
+        {
+            if (more == null || more.Count == 0)
+                return 0;
+            int before = holds.Count;
+            int added = 0;
+            for (int i = 0; i < more.Count; i++)
+            {
+                Hold h = more[i];
+                if (h?.Entry == null || h.Entry.Pid == 0u) continue;
+                bool present = false;
+                for (int j = 0; j < holds.Count; j++)
+                {
+                    if (holds[j]?.Entry != null
+                        && IsSameHeldVessel(holds[j].Entry.Pid, holds[j].Entry.LaunchGuid,
+                            h.Entry.Pid, h.Entry.LaunchGuid))
+                    {
+                        present = true;
+                        break;
+                    }
+                }
+                if (present) continue;
+                holds.Add(h);
+                added++;
+            }
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Rewind vessel holds added: before={0} added={1} after={2} reason={3}",
+                before, added, holds.Count, reason ?? "unspecified"));
+            return added;
+        }
+
+        /// <summary>
+        /// Pure: the future uses a stock revert holds (rewind design 1.8 rule 5). Left out: the
+        /// reverted flight's own launch vessel (<paramref name="launchVesselPid"/> with a launch
+        /// guid known and equal to <paramref name="launchVesselGuid"/>, the scene-entry vessel;
+        /// after a Revert to Launch it is the pad vessel, which intentionally shares pid and guid
+        /// with that flight's committed launch, and a Revert to the editor has no such vessel; an
+        /// earlier revert's own claims were already dropped by the scan), a vessel a chain claims
+        /// (<paramref name="chainEntries"/>: the flight load's chain feed holds it, as it did
+        /// before), and a vessel already held (<paramref name="existing"/>, the same pid with the
+        /// launch guids not conclusively different). <paramref name="worldGuidOf"/> answers a
+        /// pid's launch guid in the reverted world.
+        /// </summary>
+        internal static List<ReFlyHoldEntry> SelectStockRevertHoldEntries(
+            IList<ReFlyHoldEntry> futureEntries,
+            IList<ReFlyHoldEntry> chainEntries,
+            IReadOnlyList<Hold> existing,
+            uint launchVesselPid,
+            string launchVesselGuid,
+            Func<uint, string> worldGuidOf,
+            out int launchVesselSkipped,
+            out int chainSkipped,
+            out int alreadyHeld)
+        {
+            launchVesselSkipped = 0;
+            chainSkipped = 0;
+            alreadyHeld = 0;
+            var result = new List<ReFlyHoldEntry>();
+            if (futureEntries == null)
+                return result;
+            var chainPids = new HashSet<uint>();
+            if (chainEntries != null)
+                for (int i = 0; i < chainEntries.Count; i++)
+                    if (chainEntries[i] != null) chainPids.Add(chainEntries[i].Pid);
+            for (int i = 0; i < futureEntries.Count; i++)
+            {
+                ReFlyHoldEntry e = futureEntries[i];
+                if (e == null || e.Pid == 0u) continue;
+                string guid = worldGuidOf != null ? worldGuidOf(e.Pid) : null;
+                if (guid == null) guid = e.LaunchGuid;
+                if (IsRevertLaunchVessel(e.Pid, guid, launchVesselPid, launchVesselGuid))
+                {
+                    launchVesselSkipped++;
+                    continue;
+                }
+                if (chainPids.Contains(e.Pid))
+                {
+                    chainSkipped++;
+                    continue;
+                }
+                bool held = false;
+                if (existing != null)
+                {
+                    for (int h = 0; h < existing.Count; h++)
+                    {
+                        ReFlyHoldEntry x = existing[h]?.Entry;
+                        if (x != null && IsSameHeldVessel(x.Pid, x.LaunchGuid, e.Pid, guid))
+                        {
+                            held = true;
+                            break;
+                        }
+                    }
+                }
+                if (held)
+                {
+                    alreadyHeld++;
+                    continue;
+                }
+                result.Add(e);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: is the vessel (<paramref name="pid"/>, <paramref name="guid"/>) the scene-entry
+        /// vessel (<paramref name="launchVesselPid"/>, <paramref name="launchVesselGuid"/>)? Pid
+        /// equal and both launch guids known and equal: a relaunch of the same craft (a
+        /// craft-baked pid, a fresh guid) is not it.
+        /// </summary>
+        internal static bool IsRevertLaunchVessel(
+            uint pid, string guid, uint launchVesselPid, string launchVesselGuid)
+        {
+            if (pid == 0u || pid != launchVesselPid) return false;
+            string a = VesselLaunchIdentity.NormalizeGuid(guid);
+            string b = VesselLaunchIdentity.NormalizeGuid(launchVesselGuid);
+            return a != null && b != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
 
         /// <summary>
         /// Pure: every vessel an active ghost chain holds back at <paramref name="rewindUT"/>
@@ -268,6 +584,33 @@ namespace Parsek
                 WriteHoldNode(root, h);
                 written++;
             }
+            for (int i = 0; i < revertLaunches.Count; i++)
+            {
+                RevertLaunch r = revertLaunches[i];
+                if (r == null || r.Pid == 0u || string.IsNullOrEmpty(r.Guid)
+                    || r.RecordingIds == null || r.RecordingIds.Count == 0)
+                    continue;
+                if (root == null)
+                    root = parsekNode.AddNode(NodeName);
+                ConfigNode n = root.AddNode(RevertLaunchNodeName);
+                n.AddValue("pid", r.Pid.ToString(ic));
+                n.AddValue("guid", r.Guid);
+                for (int t = 0; t < r.RecordingIds.Count; t++)
+                    if (!string.IsNullOrEmpty(r.RecordingIds[t]))
+                        n.AddValue("rec", r.RecordingIds[t]);
+                if (r.Chains != null)
+                {
+                    for (int c = 0; c < r.Chains.Count; c++)
+                    {
+                        RevertLaunchChain ch = r.Chains[c];
+                        if (ch == null || string.IsNullOrEmpty(ch.TreeId) || string.IsNullOrEmpty(ch.ChainId))
+                            continue;
+                        ConfigNode cn = n.AddNode(RevertLaunchChainNodeName);
+                        cn.AddValue("tree", ch.TreeId);
+                        cn.AddValue("chain", ch.ChainId);
+                    }
+                }
+            }
             return written;
         }
 
@@ -306,6 +649,37 @@ namespace Parsek
                     VesselName = nodes[i].GetValue("vesselName"),
                     Snapshot = snap != null ? snap.CreateCopy() : null,
                 });
+            }
+            return result;
+        }
+
+        /// <summary>Reads the revert launch vessels a <see cref="SaveInto"/> wrote; empty when none.</summary>
+        internal static List<RevertLaunch> LoadRevertLaunchesFrom(ConfigNode parsekNode)
+        {
+            var result = new List<RevertLaunch>();
+            ConfigNode root = parsekNode?.GetNode(NodeName);
+            if (root == null)
+                return result;
+            ConfigNode[] nodes = root.GetNodes(RevertLaunchNodeName);
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                uint pid;
+                if (!uint.TryParse(nodes[i].GetValue("pid"), NumberStyles.Integer, ic, out pid) || pid == 0u)
+                    continue;
+                string g = VesselLaunchIdentity.NormalizeGuid(nodes[i].GetValue("guid"));
+                if (g == null)
+                    continue;
+                var r = new RevertLaunch { Pid = pid, Guid = g };
+                string[] recs = nodes[i].GetValues("rec");
+                for (int t = 0; t < recs.Length; t++)
+                    if (!string.IsNullOrEmpty(recs[t]) && !r.RecordingIds.Contains(recs[t]))
+                        r.RecordingIds.Add(recs[t]);
+                if (r.RecordingIds.Count == 0)
+                    continue;
+                ConfigNode[] chains = nodes[i].GetNodes(RevertLaunchChainNodeName);
+                for (int c = 0; c < chains.Length; c++)
+                    AddChain(r, chains[c].GetValue("tree"), chains[c].GetValue("chain"));
+                result.Add(r);
             }
             return result;
         }

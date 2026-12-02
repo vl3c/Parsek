@@ -179,8 +179,8 @@ members = [
 [sites.IsGhostMapVessel]
 "Parsek.Patches.FarWatchRendezvousFencePatch::IsGhostMapVesselCore(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "todo GHOST-MAP-RENDEZVOUS-PAYS: stock Rendezvous refuses a ghost map vessel on either side of the pair at any time; the drone has its own Rendezvous fence (10.2)" }
 "Parsek.ChainTipStaleVessel::FindLiveVessel(uint32,Vessel&,ProtoVessel&)" = { count = 2, codes = ["DRONE-NA"], audit = "C Recording/ChainTipStaleVessel.cs:1036; C Recording/ChainTipStaleVessel.cs:1051" }
-"Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:169" }
-"Parsek.ClaimedVesselDisposalGate::IsHeldLive(uint32,string,string,Parsek.GhostChain&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:96" }
+"Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 2, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:213; C Patches/ClaimedVesselDisposalGate.cs:236 (the future-use arm skips a ghost map ProtoVessel too)" }
+"Parsek.ClaimedVesselDisposalGate::IsHeldLive(uint32,string,string,Parsek.GhostChain&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:129" }
 "Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
 "Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:761" }
 "Parsek.FarWatchController::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "far-watch-gaps 2026-11-28, item 17: the end spawn's target by pid, never a ghost map ProtoVessel (as DeferredActivateVessel); a spawned recording's pid is never the drone's" }

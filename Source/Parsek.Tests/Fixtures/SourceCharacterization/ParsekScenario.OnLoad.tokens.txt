@@ -382,6 +382,10 @@ A:ctx.Phase
 S:"discard-refly-vessel-holds"
 C:ApplyDiscardReFlyVesselHolds
 C:KerbalsModule.ReadLoadedSaveUT
+A:ctx.Phase
+S:"revert-vessel-holds"
+C:ApplyStockRevertVesselHolds
+C:KerbalsModule.ReadLoadedSaveUT
 A:revertPruneCutoffUTForRoutes
 A:ctx.Phase
 S:"revert-milestones"

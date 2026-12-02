@@ -1881,6 +1881,16 @@ namespace Parsek
                 ctx.Phase = "discard-refly-vessel-holds";
                 ApplyDiscardReFlyVesselHolds(recordings, KerbalsModule.ReadLoadedSaveUT());
             }
+            // A stock revert lands in the launch world while the committed trees stay in memory:
+            // hold what a tree committed during the reverted flight uses after the reverted clock
+            // (rewind design 1.8 rule 5), adding to the holds memory kept. Into FLIGHT the vessel
+            // list is left alone (stock focuses by index after this OnLoad); the flight load's
+            // hold restore despawns the held vessels.
+            else if (refinedLoadKind == LoadKind.StockRevert)
+            {
+                ctx.Phase = "revert-vessel-holds";
+                ApplyStockRevertVesselHolds(recordings, KerbalsModule.ReadLoadedSaveUT(), HighLogic.LoadedScene);
+            }
 
             // The revert prune's launch boundary, read by the route reconcile below.
             double revertPruneCutoffUTForRoutes = double.NaN;

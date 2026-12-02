@@ -142,7 +142,12 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 Name = "RewindVesselHold", Store = typeof(RewindVesselHold),
                 Save = n => RewindVesselHold.SaveInto(n), Reset = RewindVesselHold.ResetForTesting,
-                Load = n => RewindVesselHold.Replace(RewindVesselHold.LoadFrom(n), "round-trip test"),
+                Load = n =>
+                {
+                    RewindVesselHold.Replace(RewindVesselHold.LoadFrom(n), "round-trip test");
+                    RewindVesselHold.ReplaceRevertLaunches(
+                        RewindVesselHold.LoadRevertLaunchesFrom(n), "round-trip test");
+                },
                 Spec = () => new FieldSpec(typeof(RewindVesselHold)),
                 NestedSpecs = () => new[]
                 {

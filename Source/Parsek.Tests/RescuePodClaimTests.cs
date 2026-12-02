@@ -531,11 +531,16 @@ namespace Parsek.Tests
             string text = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
                 "Source", "Parsek", "Controllers", "ParsekScenario.RewindVesselHold.cs")).Replace("\r\n", "\n");
 
-            string apply = Between(text, "private int ApplyRewindVesselHolds(", "internal static List<ReFlyInvokeHold.ChangeClaim> CollectRescueClaimsForWorld(");
-            int read = apply.IndexOf("CollectRescueClaimsForWorld(\n                ReadVesselCrews(protoVessels)", StringComparison.Ordinal);
-            int add = apply.IndexOf("changeClaims.AddRange(rescueClaims);", StringComparison.Ordinal);
+            string apply = Between(text, "private int ApplyRewindVesselHolds(", "internal sealed class CommittedFutureUseScan");
+            string scanCore = Between(text, "internal static CommittedFutureUseScan ScanCommittedFutureUses(",
+                "internal static CommittedFutureUseScan ScanLiveCommittedFutureUses(");
+            int read = scanCore.IndexOf("CollectRescueClaimsForWorld(\n                world, els", StringComparison.Ordinal);
+            int add = scanCore.IndexOf("changeClaims.AddRange(rescueClaims);", StringComparison.Ordinal);
+            int scanClassify = scanCore.IndexOf("ReFlyInvokeHold.Classify(", StringComparison.Ordinal);
+            Assert.True(read >= 0 && read < add && add < scanClassify, "the rescue claims join the change claims before Classify");
+            int scan = apply.IndexOf("ScanLiveCommittedFutureUses(\n                ReadVesselCrews(protoVessels)", StringComparison.Ordinal);
             int classify = apply.IndexOf("ReFlyInvokeHold.Classify(", StringComparison.Ordinal);
-            Assert.True(read >= 0 && read < add && add < classify, "the rescue claims join the change claims before Classify");
+            Assert.True(scan >= 0 && scan < classify, "the rewind hold reads the shared scan before the carried pods' uses");
 
             string release = Between(text, "private static void ReleaseDueRescuePods(double currentUT)", "ReadFlightGlobalsReadyCore()\n        {");
             Assert.Contains("RewindVesselHold.RunRescuePodReleasePass(", release);
