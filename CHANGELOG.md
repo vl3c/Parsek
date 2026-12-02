@@ -121,6 +121,8 @@ Not released yet.
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
   taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
+- **That ship's Re-Fly slot is now closed for good in the save,** and a Re-Fly running on it when
+  a route seals it can only be discarded. (REFLY-INTERACTION-SEAL-PERSIST)
 - **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
   with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
 - **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
