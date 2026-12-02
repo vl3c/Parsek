@@ -45,7 +45,7 @@ namespace Parsek.Tests
                 InstallScenario(RpA());
                 WireReaper();
 
-                Assert.True(TreeCommitService.CommitTree(MissionBDocks()));
+                Assert.True(TreeCommitService.CommitTree(MissionBDocks(stampedGuid: StationGuid)));
 
                 Assert.Equal(MergeState.Immutable, Tip(a, "a_station").MergeState);
                 Assert.True(Tip(a, "a_station").FilesDirty);
@@ -54,7 +54,7 @@ namespace Parsek.Tests
                 Assert.Contains(logLines, l => l.Contains("[Supersede]")
                     && l.Contains("Interaction seal written: rp=rp_a slot=0 tip=a_station " +
                         "mergeState=CommittedProvisional->Immutable claimTree=tree_b kind=Dock bp=bp_dock")
-                    && l.Contains("context=commit-tree"));
+                    && l.Contains("identity=positive context=commit-tree"));
                 Assert.Contains(logLines, l => l.Contains("Interaction seal persist (commit-tree): checked=2 sealed=1"));
             }
             finally
@@ -64,14 +64,14 @@ namespace Parsek.Tests
             }
         }
 
-        // catches: sealing a slot from under a running Re-Fly (the session's own tree is held
-        // out of the committed list), and a pass that is not idempotent.
+        // catches: sealing a slot from under a running Re-Fly (the session owns its rewind
+        // point's slots until it merges or is discarded), and a pass that is not idempotent.
         [Fact]
         public void Persist_SkippedWhileAReFlyMarkerIsLive_ThenWrittenOnce()
         {
             RecordingTree a = MissionA(MergeState.CommittedProvisional);
             Commit(a);
-            Commit(MissionBDocks());
+            Commit(MissionBDocks(stampedGuid: StationGuid));
             InstallScenario(RpA());
             WireReaper();
             ParsekScenario.Instance.ActiveReFlySessionMarker = new ReFlySessionMarker
@@ -142,7 +142,7 @@ namespace Parsek.Tests
         {
             RecordingTree a = MissionA(MergeState.CommittedProvisional);
             Commit(a);
-            Commit(MissionBDocks());
+            Commit(MissionBDocks(stampedGuid: StationGuid));
             RewindPoint rp = RpA();
             rp.ChildSlots.RemoveAt(1);
             InstallScenario(rp);
@@ -154,7 +154,108 @@ namespace Parsek.Tests
             Assert.Empty(ParsekScenario.Instance.RewindPoints);
             Assert.Contains(logLines, l => l.Contains("Interaction seal written: rp=rp_a slot=0")
                 && l.Contains("context=load-sweep"));
-            Assert.Contains(logLines, l => l.Contains("Interaction seal persist (load-sweep): checked=1 sealed=1 rpsReaped=1"));
+            Assert.Contains(logLines, l => l.Contains("Interaction seal persist (load-sweep): checked=1 sealed=1 pidOnly=0 rpsReaped=1"));
+        }
+
+        // catches: an irreversible write on a doubtful identity. A dock whose partner guid is
+        // unknown (a fixture-era branch point, no recording of the pid in the claiming tree)
+        // is a pid-only match: the gate still refuses the slot ("every doubt seals"), but the
+        // tip stays CommittedProvisional and the pass logs it once.
+        [Fact]
+        public void Persist_APidOnlyClaim_SealsTheGate_ButIsNotWritten()
+        {
+            RecordingTree a = MissionA(MergeState.CommittedProvisional);
+            Commit(a);
+            Commit(MissionBDocks());
+            RewindPoint rp = InstallScenario(RpA());
+            WireReaper();
+
+            SlotInteractionSeal.SealingClaim claim;
+            Assert.True(SlotInteractionSeal.IsSlotSealed(rp, rp.ChildSlots[0], null, null, out claim));
+            Assert.False(claim.IdentityPositive);
+            Assert.Null(claim.PositiveIdentityClaim);
+
+            var r = SupersedeCommit.PersistInteractionSeals(ParsekScenario.Instance, "test");
+            SupersedeCommit.PersistInteractionSeals(ParsekScenario.Instance, "test");
+
+            Assert.Equal(0, r.Sealed);
+            Assert.Equal(1, r.NotWrittenPidOnly);
+            Assert.Equal(MergeState.CommittedProvisional, Tip(a, "a_station").MergeState);
+            Assert.False(Tip(a, "a_station").FilesDirty);
+            Assert.Single(logLines, l => l.Contains("[Supersede]")
+                && l.Contains("Interaction seal not written: rp=rp_a slot=0 tip=a_station identity=pid-only")
+                && l.Contains("claimTree=tree_b kind=Dock bp=bp_dock"));
+            Assert.True(SlotInteractionSeal.IsSlotSealed(rp, rp.ChildSlots[0], null, null, out claim));
+        }
+
+        // catches: a doubtful earlier claim hiding a positive later one. The gate reports the
+        // earliest claim; the write takes the earliest positive one.
+        [Fact]
+        public void Persist_ADoubtfulEarlierClaim_StillWritesTheLaterPositiveOne()
+        {
+            RecordingTree a = MissionA(MergeState.CommittedProvisional);
+            Commit(a);
+            Commit(MissionBDocks());
+            const double LaterDockUT = DockUT + 100.0;
+            var cShip = Rec("c_ship", "tree_c", 3488240999u, "cccccccc000000000000000000000001",
+                8000, LaterDockUT, TerminalState.Docked);
+            cShip.ChildBranchPointId = "bp_dock_c";
+            var cMerged = Rec("c_merged", "tree_c", 3488240999u, "cccccccc000000000000000000000001",
+                LaterDockUT, 9300, TerminalState.Orbiting);
+            cMerged.ParentBranchPointId = "bp_dock_c";
+            RecordingTree c = Tree("tree_c", cShip, cMerged);
+            c.RootRecordingId = cShip.RecordingId;
+            c.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_dock_c",
+                UT = LaterDockUT,
+                Type = BranchPointType.Dock,
+                ParentRecordingIds = new List<string> { "c_ship" },
+                ChildRecordingIds = new List<string> { "c_merged" },
+                TargetVesselPersistentId = StationPid,
+                TargetVesselGuid = StationGuid,
+            });
+            Commit(c);
+            RewindPoint rp = InstallScenario(RpA());
+            WireReaper();
+
+            SlotInteractionSeal.SealingClaim claim;
+            Assert.True(SlotInteractionSeal.IsSlotSealed(rp, rp.ChildSlots[0], null, null, out claim));
+            Assert.Equal("tree_b", claim.TreeId);
+            Assert.False(claim.IdentityPositive);
+            Assert.NotNull(claim.PositiveIdentityClaim);
+            Assert.Equal("tree_c", claim.PositiveIdentityClaim.TreeId);
+
+            var r = SupersedeCommit.PersistInteractionSeals(ParsekScenario.Instance, "test");
+
+            Assert.Equal(1, r.Sealed);
+            Assert.Equal(MergeState.Immutable, Tip(a, "a_station").MergeState);
+            Assert.Contains(logLines, l => l.Contains("Interaction seal written: rp=rp_a slot=0")
+                && l.Contains("claimTree=tree_c kind=Dock bp=bp_dock_c") && l.Contains("identity=positive"));
+        }
+
+        [Fact]
+        public void IdentityStrength_GuidEqualOrLinkedOrGenuineSpawnPid_IsPositive_PidOnlyIsNot()
+        {
+            var station = new Recording
+            {
+                RecordingId = "s", VesselPersistentId = StationPid, RecordedVesselGuid = StationGuid,
+            };
+            Assert.True(SlotInteractionSeal.IsPositiveIdentityMatch(station, StationPid, StationGuid));
+            Assert.False(SlotInteractionSeal.IsPositiveIdentityMatch(station, StationPid, null));
+            Assert.False(SlotInteractionSeal.IsPositiveIdentityMatch(
+                new Recording { RecordingId = "u", VesselPersistentId = StationPid }, StationPid, StationGuid));
+
+            Assert.True(VesselNameStore.AddLink("eeeeeeee000000000000000000000003", StationGuid,
+                VesselIdentityLinkKind.Spawn, "test"));
+            Assert.True(SlotInteractionSeal.IsPositiveIdentityMatch(
+                station, StationPid, "eeeeeeee000000000000000000000003"));
+
+            station.SpawnedVesselPersistentId = SpawnPid;
+            Assert.True(SlotInteractionSeal.IsPositiveIdentityMatch(station, SpawnPid, null));
+            // An adoption stamp reuses the craft-baked pid: still pid-only without a guid.
+            station.SpawnedVesselPersistentId = StationPid;
+            Assert.False(SlotInteractionSeal.IsPositiveIdentityMatch(station, StationPid, null));
         }
 
         // ---------------------------------------------------------------- rule 3: merge refused
@@ -308,8 +409,8 @@ namespace Parsek.Tests
             Assert.Equal(6, SlotInteractionSeal.CacheMissesForTesting);
 
             // A link row (the store that holds them moves the identity's link version).
-            Assert.True(VesselNameStore.AddLink("dddddddd000000000000000000000001",
-                "dddddddd000000000000000000000002", VesselIdentityLinkKind.Spawn, "test"));
+            Assert.True(VesselNameStore.AddLink("eeeeeeee000000000000000000000001",
+                "eeeeeeee000000000000000000000002", VesselIdentityLinkKind.Spawn, "test"));
             SlotInteractionSeal.IsSlotSealed(rp, station, null, null, out claim);
             Assert.Equal(7, SlotInteractionSeal.CacheMissesForTesting);
             Assert.Equal(1, SlotInteractionSeal.CacheHitsForTesting);

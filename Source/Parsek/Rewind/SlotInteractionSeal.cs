@@ -63,6 +63,19 @@ namespace Parsek
             public string ClaimantRecordingId;
             public uint Pid;
             public string SlotRecordingId;
+            /// <summary>
+            /// True when this claim names the slot vessel positively: both launch guids known
+            /// and equal (link rows followed), or the KSP-unique pid of a genuine Parsek spawn of
+            /// it. False for a pid match the guids only fail to contradict (an unknown guid on
+            /// either side, every doubt seals): it still seals the slot, but is never written.
+            /// </summary>
+            public bool IdentityPositive;
+            /// <summary>
+            /// The earliest tree claim on the slot whose identity is positive (this claim when it
+            /// is); null when every claim found is a doubtful pid-only match. The seal writer
+            /// (<c>SupersedeCommit.PersistInteractionSeals</c>) writes only on this one.
+            /// </summary>
+            public SealingClaim PositiveIdentityClaim;
         }
 
         /// <summary>
@@ -121,6 +134,7 @@ namespace Parsek
             out SealingClaim claim)
         {
             claim = null;
+            SealingClaim positiveClaim = null;
             if (slotVesselRecordings == null || slotVesselRecordings.Count == 0
                 || committedTrees == null
                 || double.IsNaN(rewindUT) || double.IsInfinity(rewindUT))
@@ -141,16 +155,19 @@ namespace Parsek
                     if (bp == null || bp.TargetVesselPersistentId == 0u) continue;
                     if (!GhostingTriggerClassifier.IsClaimingBranchPoint(bp.Type)) continue;
                     if (!(bp.UT > rewindUT)) continue;
-                    if (claim != null && !(bp.UT < claim.UT)) continue;
+                    bool earlier = claim == null || bp.UT < claim.UT;
+                    if (!earlier && positiveClaim != null && !(bp.UT < positiveClaim.UT)) continue;
                     bool merge = bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Board;
                     List<string> claimants = merge ? bp.ParentRecordingIds : bp.ChildRecordingIds;
                     string claimant = claimants != null && claimants.Count > 0 ? claimants[0] : null;
 
                     string claimGuid = MissionCrossTreeDock.ResolveClaimLaunchGuid(
                         tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid);
+                    bool positive;
                     Recording matched = MatchSlotVessel(
-                        slotVesselRecordings, bp.TargetVesselPersistentId, claimGuid);
+                        slotVesselRecordings, bp.TargetVesselPersistentId, claimGuid, out positive);
                     if (matched == null) continue;
+                    if (!earlier && !positive) continue;
 
                     if (excludedRecordingIds != null && excludedRecordingIds.Count > 0
                         && IsOwnBranchPoint(bp, claimant, excludedRecordingIds)) continue;
@@ -162,7 +179,7 @@ namespace Parsek
                         if (IsOwnBranchPoint(bp, claimant, ownClosure)) continue;
                     }
 
-                    claim = new SealingClaim
+                    var found = new SealingClaim
                     {
                         ReasonCode = ReasonCode,
                         PlayerReason = PlayerReason,
@@ -173,7 +190,11 @@ namespace Parsek
                         ClaimantRecordingId = claimant,
                         Pid = bp.TargetVesselPersistentId,
                         SlotRecordingId = matched.RecordingId,
+                        IdentityPositive = positive,
                     };
+                    if (earlier) claim = found;
+                    if (positive && (positiveClaim == null || found.UT < positiveClaim.UT))
+                        positiveClaim = found;
                 }
 
                 if (tree.Recordings == null) continue;
@@ -182,8 +203,9 @@ namespace Parsek
                     if (rec == null || rec.IsDebris || rec.VesselPersistentId == 0u) continue;
                     if (string.IsNullOrEmpty(rec.RecordingId)) continue;
                     if (excludedRecordingIds != null && excludedRecordingIds.Contains(rec.RecordingId)) continue;
+                    bool positive;
                     Recording matched = MatchSlotVessel(
-                        slotVesselRecordings, rec.VesselPersistentId, rec.RecordedVesselGuid);
+                        slotVesselRecordings, rec.VesselPersistentId, rec.RecordedVesselGuid, out positive);
                     if (matched == null) continue;
                     if (ownTree)
                     {
@@ -198,8 +220,10 @@ namespace Parsek
                     string evidence;
                     if (!ReFlyInvokeHold.TryFirstFutureUse(rec, ledgerActions, rewindUT, out useUT, out evidence))
                         continue;
-                    if (claim != null && !(useUT < claim.UT)) continue;
-                    claim = new SealingClaim
+                    bool earlier = claim == null || useUT < claim.UT;
+                    bool earlierPositive = positive && (positiveClaim == null || useUT < positiveClaim.UT);
+                    if (!earlier && !earlierPositive) continue;
+                    var found = new SealingClaim
                     {
                         ReasonCode = ReasonCode,
                         PlayerReason = PlayerReason,
@@ -210,9 +234,13 @@ namespace Parsek
                         ClaimantRecordingId = rec.RecordingId,
                         Pid = rec.VesselPersistentId,
                         SlotRecordingId = matched.RecordingId,
+                        IdentityPositive = positive,
                     };
+                    if (earlier) claim = found;
+                    if (earlierPositive) positiveClaim = found;
                 }
             }
+            if (claim != null) claim.PositiveIdentityClaim = positiveClaim;
             return claim != null;
         }
 
@@ -307,23 +335,48 @@ namespace Parsek
         /// spawn of it (<see cref="VesselLaunchIdentity.CandidateMatchesRecording"/> with
         /// <c>matchSpawn</c>: a tip spawn regenerates the pid and stores the fresh one as
         /// <see cref="Recording.SpawnedVesselPersistentId"/>, so a later mission docking to
-        /// the spawned station names that pid). Null when none matches.
+        /// the spawned station names that pid). Null when none matches. A positive match
+        /// (<see cref="IsPositiveIdentityMatch"/>) is preferred over a doubtful one, and
+        /// <paramref name="identityPositive"/> says which was returned.
         /// </summary>
         private static Recording MatchSlotVessel(
-            IReadOnlyList<Recording> slotVesselRecordings, uint pid, string claimGuid)
+            IReadOnlyList<Recording> slotVesselRecordings, uint pid, string claimGuid,
+            out bool identityPositive)
         {
+            identityPositive = false;
+            Recording doubtful = null;
             for (int i = 0; i < slotVesselRecordings.Count; i++)
             {
                 Recording rec = slotVesselRecordings[i];
                 if (rec == null || rec.IsDebris) continue;
-                if (VesselLaunchIdentity.CandidateMatchesRecording(
-                        rec, pid, claimGuid, matchSource: true, matchSpawn: true))
+                bool matched = VesselLaunchIdentity.CandidateMatchesRecording(
+                        rec, pid, claimGuid, matchSource: true, matchSpawn: true)
+                    || (rec.VesselPersistentId == pid
+                        && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, claimGuid));
+                if (!matched) continue;
+                if (IsPositiveIdentityMatch(rec, pid, claimGuid))
+                {
+                    identityPositive = true;
                     return rec;
-                if (rec.VesselPersistentId == pid
-                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, claimGuid))
-                    return rec;
+                }
+                if (doubtful == null) doubtful = rec;
             }
-            return null;
+            return doubtful;
+        }
+
+        /// <summary>
+        /// Pure: whether a match of <paramref name="pid"/> / <paramref name="claimGuid"/> to
+        /// <paramref name="rec"/> is positive rather than only not contradicted: the pid of a
+        /// genuine Parsek spawn of it (KSP-unique, not an adoption stamp that reuses the
+        /// craft-baked pid), or both launch guids known and naming the same identity (equal, or
+        /// joined by a link row). A craft-baked pid with an unknown guid on either side is not.
+        /// </summary>
+        internal static bool IsPositiveIdentityMatch(Recording rec, uint pid, string claimGuid)
+        {
+            if (rec == null || pid == 0u) return false;
+            uint spawned = rec.SpawnedVesselPersistentId;
+            if (spawned != 0u && spawned == pid && spawned != rec.VesselPersistentId) return true;
+            return VesselLaunchIdentity.GuidsPositivelySameIdentity(rec.RecordedVesselGuid, claimGuid);
         }
 
         /// <summary>
@@ -349,7 +402,9 @@ namespace Parsek
                     if (stop == null || !StopDelivers(stop)) continue;
                     uint pid = stop.Endpoint.VesselPersistentId;
                     if (pid == 0u) continue;
-                    Recording matched = MatchSlotVessel(slotVesselRecordings, pid, stop.Endpoint.LaunchGuid);
+                    bool positive;
+                    Recording matched = MatchSlotVessel(
+                        slotVesselRecordings, pid, stop.Endpoint.LaunchGuid, out positive);
                     if (matched == null) continue;
                     claim = new SealingClaim
                     {
@@ -360,6 +415,7 @@ namespace Parsek
                         UT = double.NaN,
                         Pid = pid,
                         SlotRecordingId = matched.RecordingId,
+                        IdentityPositive = positive,
                     };
                     return true;
                 }
