@@ -3828,39 +3828,100 @@ namespace Parsek
         /// Pure: every vessel pid an active chain holds back on a flight load, the chain key
         /// first, then each claim folded into it (a tug that docks to a depot and carries it to
         /// a station ends both: the walker folds the station's chain into the depot's, and
-        /// ghosting the key alone leaves the stale station live for the tip to adopt). A folded
-        /// claim whose live vessel is conclusively another launch of the same craft (a
-        /// craft-baked pid) is left out; the key keeps its pid-only ghosting.
+        /// ghosting the key alone leaves the stale station live for the tip to adopt). A pid
+        /// whose live vessel is conclusively another launch of the same craft (a craft-baked
+        /// pid: the claim's launch guid and the live one both known and not joined by a link
+        /// row) is left out, the key included (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY:
+        /// a fresh launch of the claimed vessel's craft keeps its pid when the claimed vessel is
+        /// not live). An unknown guid on either side keeps the pid held: every doubt seals.
         /// <paramref name="liveGuidOf"/> answers the live vessel's launch guid for a pid (null
         /// when unknown or not live).
         /// </summary>
         internal static List<uint> SelectChainPidsToGhost(
             uint chainKey, GhostChain chain, Func<uint, string> liveGuidOf)
         {
+            return SelectChainPidsToGhost(chainKey, chain, liveGuidOf, 0u, null);
+        }
+
+        /// <summary>
+        /// <see cref="SelectChainPidsToGhost(uint, GhostChain, Func{uint, string})"/> for the
+        /// flight load, which also knows the vessel that rolled out fresh from the editor in
+        /// this scene (<paramref name="freshRolloutPid"/>, 0 = none,
+        /// <see cref="SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid"/>): a brand-new
+        /// launch is never the vessel a committed flight claims, even when the claim carries no
+        /// launch guid. Every pid left out is added to <paramref name="notHeld"/> (when not null)
+        /// with its reason, <see cref="ChainClaimNotHeldOtherLaunch"/> or
+        /// <see cref="ChainClaimNotHeldFreshRollout"/>.
+        /// </summary>
+        internal static List<uint> SelectChainPidsToGhost(
+            uint chainKey, GhostChain chain, Func<uint, string> liveGuidOf, uint freshRolloutPid,
+            List<KeyValuePair<uint, string>> notHeld)
+        {
             var pids = new List<uint>();
+            var seen = new HashSet<uint>();
             if (chainKey != 0)
-                pids.Add(chainKey);
+            {
+                seen.Add(chainKey);
+                string keyGuid = chain != null && chain.OriginalVesselPid == chainKey ? chain.LaunchGuid : null;
+                TryHoldChainClaim(chainKey, keyGuid, chainKey, liveGuidOf, freshRolloutPid, pids, notHeld);
+            }
             if (chain == null || chain.ClaimedVessels == null)
                 return pids;
             List<ChainClaimedVessel> held = chain.HeldBackVessels();
             for (int i = 0; i < held.Count; i++)
             {
                 ChainClaimedVessel claim = held[i];
-                if (claim.Pid == 0 || pids.Contains(claim.Pid))
+                if (claim.Pid == 0 || !seen.Add(claim.Pid))
                     continue;
-                string liveGuid = liveGuidOf != null ? liveGuidOf(claim.Pid) : null;
-                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(liveGuid, claim.LaunchGuid))
-                {
-                    ParsekLog.Verbose("Ghoster",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Folded chain claim not held back: pid={0} chain={1} liveLaunch={2} claimLaunch={3} " +
-                            "(another launch of the same craft)",
-                            claim.Pid, chainKey, liveGuid, claim.LaunchGuid ?? "(none)"));
-                    continue;
-                }
-                pids.Add(claim.Pid);
+                TryHoldChainClaim(claim.Pid, claim.LaunchGuid, chainKey, liveGuidOf, freshRolloutPid, pids, notHeld);
             }
             return pids;
+        }
+
+        internal const string ChainClaimNotHeldOtherLaunch = "other-launch";
+        internal const string ChainClaimNotHeldFreshRollout = "fresh-rollout";
+
+        /// <summary>
+        /// Pure: why the live vessel on a chain-claimed pid is not the claimed vessel, or null
+        /// when it is (or may be) and stays held. <see cref="ChainClaimNotHeldFreshRollout"/>
+        /// when it is the vessel that rolled out fresh from the editor in this scene;
+        /// <see cref="ChainClaimNotHeldOtherLaunch"/> when its launch guid and the claim's are
+        /// both known and differ with no link row joining them
+        /// (<see cref="VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks"/>).
+        /// </summary>
+        internal static string ResolveChainClaimNotHeldReason(
+            uint pid, string claimGuid, string liveGuid, uint freshRolloutPid)
+        {
+            if (pid == 0)
+                return null;
+            if (freshRolloutPid != 0 && pid == freshRolloutPid)
+                return ChainClaimNotHeldFreshRollout;
+            if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(liveGuid, claimGuid))
+                return ChainClaimNotHeldOtherLaunch;
+            return null;
+        }
+
+        private static void TryHoldChainClaim(
+            uint pid, string claimGuid, uint chainKey, Func<uint, string> liveGuidOf, uint freshRolloutPid,
+            List<uint> pids, List<KeyValuePair<uint, string>> notHeld)
+        {
+            string liveGuid = liveGuidOf != null ? liveGuidOf(pid) : null;
+            string reason = ResolveChainClaimNotHeldReason(pid, claimGuid, liveGuid, freshRolloutPid);
+            if (reason == null)
+            {
+                pids.Add(pid);
+                return;
+            }
+            if (notHeld != null)
+                notHeld.Add(new KeyValuePair<uint, string>(pid, reason));
+            // Asked per frame by the Space Center / Tracking Station disposal gate: rate-limited
+            // per pid and reason (a changed answer prints at once).
+            ParsekLog.VerboseRateLimited("Ghoster",
+                string.Format(CultureInfo.InvariantCulture, "chain-claim-not-held|{0}|{1}|{2}", pid, chainKey, reason),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Chain claim not held back: pid={0} chain={1} reason={2} liveLaunch={3} claimLaunch={4} " +
+                    "(not the claimed vessel)",
+                    pid, chainKey, reason, liveGuid ?? "(none)", claimGuid ?? "(none)"));
         }
 
         /// <summary>

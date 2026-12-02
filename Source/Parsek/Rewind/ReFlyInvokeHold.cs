@@ -436,20 +436,24 @@ namespace Parsek
         /// Pure: what a reload does with one saved hold entry. <c>claim-passed</c> when the
         /// clock is at or past its first claim (the committed recording plays the vessel now),
         /// <c>already-held</c> when the chain feed holds it, <c>other-launch</c> when a live
-        /// vessel with that pid is conclusively another launch, <c>hold-live</c> when the
+        /// vessel with that pid is conclusively another launch or is the vessel that rolled out
+        /// fresh from the editor in this scene (<paramref name="liveIsFreshRollout"/>: a new
+        /// launch of the craft keeps its craft-baked pid when the held vessel is not live, todo
+        /// CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY), <c>hold-live</c> when the
         /// vessel is live (despawn it as the invoke did), <c>no-snapshot</c> when it is gone and
         /// the rewind point's save has no copy, else <c>restore</c>.
         /// </summary>
         internal static string DecideReloadAction(
             ReFlyHoldEntry entry, double currentUT, bool alreadyGhosted, bool live, string liveGuid,
-            bool hasRewindSaveCopy)
+            bool hasRewindSaveCopy, bool liveIsFreshRollout = false)
         {
             if (entry == null || entry.Pid == 0u) return "invalid";
             if (!double.IsNaN(currentUT) && currentUT >= entry.FirstClaimUT) return "claim-passed";
             if (alreadyGhosted) return "already-held";
             if (live)
             {
-                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(liveGuid, entry.LaunchGuid))
+                if (liveIsFreshRollout
+                    || VesselLaunchIdentity.GuidsConclusivelyDiffer(liveGuid, entry.LaunchGuid))
                     return "other-launch";
                 return "hold-live";
             }
