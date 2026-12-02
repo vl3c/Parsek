@@ -8,274 +8,194 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+### Added
+
+- **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map and time
+  warp too, while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)
+- **A far watch follows the whole flight.** It keeps your warp rate, camera angle and zoom across
+  recordings, moon crossings and near-watch handovers; the watched ghost stays visible at any warp.
+- **A far-watched ghost that ends stays in view:** in orbit it stays in orbit, landed it holds,
+  then the watch moves on or hands back; a crash no longer takes the camera with it.
+- **A far watch hands your ship back as you left it,** with your camera view; a landed ship stays
+  at rest and ready to launch, and a ship at sea no longer keeps you waiting 30 s.
+- **In a far watch the navball shows the ghost's attitude** and W reaches the newer copy of a loop.
+  The camera can't start a rescue, track an asteroid or take an Alarm Clock alarm.
+- **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
+  it from stock's pad view; at its end, or on [ or ], a 5 s countdown returns you to your save.
+- **A rewatch stays on its mission.** W and Watch reach only its vessels, the map stays with it,
+  nothing switches vessel, and Rewind, Warp to and spawn controls are greyed. (MISSION-REWATCH)
+- **A rewatch says what you watch:** "Rewatching: mission, vessel, T+time" in the top box, and
+  "Preparing the rewatch..." while your save is copied, without pausing the game.
+- **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
+  then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
+- **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
+  without a stock map icon. (MAP-MARKER-GHOST-MENU)
+- **Drag the Watching box where you like.** It stays on screen and remembers its spot; double-click
+  puts it back. Its default spot no longer covers the time warp dial.
+- **The watch camera's horizon turns ease over a second;** a ghost standing still faces north.
+- **A vessel's Log lists what you did to its parts**: deploys, gear, bays, lights, chutes, engine
+  burns, experiments run (new flights) and the science each flight sent home.
+- **The Log says when science data changes hands**: taken by a kerbal, stored, sent, lost or thrown
+  away (new flights), and what is still aboard at the end of a flight. (SCIENCE-DATA-MOVES)
+- **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
+
 ### Changed
 
-- **Flying next to a ghost no longer pays the Rendezvous world-first.** Only a real vessel counts.
-  (GHOST-MAP-RENDEZVOUS-PAYS)
-- **Watching a far ghost no longer starts a rescue or tracks an asteroid it passes.** Only your own
-  ship can. (FAR-WATCH-DRONE-LOAD-BUBBLE-CHANGES-DISCOVERY)
-- **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
-  not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
-- **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
-  while one is open and come back when it closes. (PARSEK-DIALOG-BEHIND-WINDOWS)
-- **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
-  reaches it, like Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
-- **Esc closes the Parsek window in front**, the main window last; closing the main window closes
-  every Parsek window. (ESC-CLOSES-WINDOWS)
 - **The near watch reaches 200 km instead of 300 km;** past it the far watch takes over.
-- **In a far watch, W reaches the newer copy of a recording that loops with overlapping copies,**
-  near your ship through the near watch. (FAR-WATCH-W-OVERLAP-COPIES)
-- **Watching a recording you looped with its own Loop toggle no longer ends the moment it starts.**
-  (PLAIN-LOOP-WATCH-ENDS-AT-ONCE)
-- **Time warp goes to 1x when a watch ends** and the camera comes back to your ship, whatever the
-  rate was during the watch. (WATCH-END-WARP-TO-1X)
-- **A watched ghost that ends under time warp now drops warp to 1x and becomes real at once,**
-  instead of waiting for you to stop warping. (WATCH-END-SPAWN-WAITS-FOR-WARP)
+- **When a watch ends, warp goes to 1x and the camera returns to your ship.** Reaching the
+  recording's end first counts down 5 s, which [ or ] skips. (WATCH-END-COUNTDOWN)
+- **A watched ghost that turns real does so at once, even under warp, and no longer switches you to
+  it;** a message names the new vessel and where it is. (WATCH-END-SPAWN-RETURNS)
 - **No "vessel is close" notice during a watch or rewatch:** Real Spawn Control's nearby check
   waits until the watch ends. (WATCH-PROXIMITY-TOAST)
-- **A watch that reaches the end of its recording counts down 5 s at 1x** before the camera returns
-  to your ship; a ghost turns real at the start, [ or ] skips it. (WATCH-END-COUNTDOWN)
-- **A watch at high warp now moves on to the next part of the flight** at each recording seam
-  instead of stalling until you open the map. (WATCH-CHAIN-SEAM-WARP-HIDDEN)
-- **A watched ghost that becomes a real vessel no longer switches you to it.** The camera returns
-  to your ship and a message names the new vessel and where it is. (WATCH-END-SPAWN-RETURNS)
+- **Flying next to a ghost no longer pays the Rendezvous world-first.** Only a real vessel counts.
+  (GHOST-MAP-RENDEZVOUS-PAYS)
+- **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
+  not orbits it already left or will reach later. (MAP-PASSED-SEGMENTS-DRAWN)
+- **Fly and Switch To are greyed for a ship a later mission still uses** until that mission
+  reaches it, like Recover; the button's tooltip says why. (FLY-GATE-CLAIMED-VESSEL)
+- **Ghost RCS puffs only from the nozzles that fire, and only while they fire** (new flights).
+  Older recordings no longer puff nonstop. (RCS-PER-NOZZLE-RECORDING)
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
   at, not up to 5% off; new flights only. (ENGINE-THROTTLE-EVENT-STEP)
-- **The main window's Close button sits level with the version text** in its bottom row.
-- **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
-- **A ghost's RCS block puffs only from the nozzles that fired,** such as one side for a
-  translation; new flights only. (RCS-PER-NOZZLE-RECORDING)
-- **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
-- **The Missions window opens twice as tall as the main Parsek window,** kept on screen.
-- **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
-  (TIMELINE-OPEN-SCROLLS-TO-NOW)
+- **Parsek confirm dialogs are no longer hidden behind Parsek windows:** the windows step aside
+  while one is open and come back when it closes. (PARSEK-DIALOG-BEHIND-WINDOWS)
+- **Esc closes the Parsek window in front**, the main window last; closing the main window closes
+  every Parsek window. (ESC-CLOSES-WINDOWS)
 - **Mission Log and Profile show one row per engine burn,** with its length; close burns fold
   under one row you can open. Hovering a row shows its game date and time. (LOG-ENGINE-BURN-ROWS)
+- **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
+- **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
+  (TIMELINE-OPEN-SCROLLS-TO-NOW)
+- **The Missions window opens twice as tall as the main Parsek window,** kept on screen.
+- **The Recordings table's Loop, Archive and Duration headers fit on one line** at any UI Scale.
+- **The main window's Close button sits level with the version text** in its bottom row.
 - **Replaced readable .txt recording copies are deleted at once,** not kept 14 days like the real
   recording files; only saves with that debug setting on have them. (DEBUG-MIRRORS-HELD)
 
 ### Fixed
 
-- **A world record you set without pay, such as a short dive, survives a rewind and fast-forward**
-  with its value and date. (REPLAY-RECORD-UNPAID-REACH-LOST)
-- **A rescue pod comes back at its pickup after a second rewind** to a launch made while it was a
-  ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
-- **A watched ship no longer snaps its orientation when its replay switches to orbit or to its
-  next recording;** in orbit it points along its path and turns smoothly. (GHOST-ATTITUDE-SEAMS)
-- **Saving is faster in a career with many recordings:** a save no longer re-reads every unchanged
-  recording file, so scene changes and quicksaves stop stalling. (SAVE-CLEAN-RECORDINGS-RECHECKED)
-- **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
-  clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
-- **A watch at high warp no longer misses a short later flight of the vessel and goes home;** it
-  follows on to it and to its end. (FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP)
-- **The ship on the pad stays ready to launch after a far watch to the Mun;** it no longer turns
-  merely landed. (FAR-WATCH-PAD-SHIP-PRELAUNCH-LOST-AT-SOI-HOP)
-- **After a rewind, a kerbal you rescued joins your crew when the rescue flight ends,** not
-  before, with no free stand-in meanwhile. (REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER)
-- **After a rewind, the pod a committed rescue emptied is a ghost until that rescue,** then an
-  empty derelict; its contract cannot be completed early. (REWOUND-RESCUE-POD-STAYS-LIVE)
-- **A watched ghost no longer shows a stray pressure sensor beside it;** Parsek's hidden map
-  marker for the ghost stays hidden up close. (GHOST-MARKER-PART-DRAWN)
-- **A ghost waiting at warp to turn real keeps its map orbit line and icon;** the vessel it
-  becomes shows its map icon at once, no map toggle. (SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH)
-- **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
-  keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
-- **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"
-  names; nothing was there. (WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH)
-- **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
-  taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
-- **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
-  the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
-- **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
-  with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
-- **A watched ghost keeps coasting on its orbit until a flight you took over later starts,** and
-  a held ghost no longer drifts into the ground. (WATCH-COAST-SWITCH-CHILD)
-- **Flying a vessel again after it coasted unrecorded continues it in a new piece,** so its ghost
-  no longer cuts straight across the coast. (COMMITTED-RESTORE-RESUMES-ACROSS-GAP)
-- **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
-  point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
-- **After a rewind and fast-forward, kerbals' flight counts and pad-only flights are restored**;
-  XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
-- **A crashing ghost's predicted coast shows its line on the map,** not only its icon.
-  (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
-- **A ghost that kept flying after its last time warp ends where the vessel ended,** not back at
-  the end of the warp. (FLIGHT-END-SEGMENT-BEFORE-POINTS)
-- **Flying a vessel on from the Tracking Station no longer rewrites how its earlier flight ended**
-  (its orbit and saved craft). (TERMINAL-ORBIT-RESTAMPED-BY-LATER-RECORDING)
-- **A map ghost no longer stops partway along its orbit** when the flight was saved during time
-  warp. (ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN)
-- **Ghost CommNet no longer relays from a vessel left on an escape path** until a later flight of
-  it starts; nothing else showed it there. (ESCAPE-END-COMMNET-ONLY)
-- **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
-  a second.
-- **Ghost telescoping pistons slide out every segment,** not just the top one, as the real piston
-  does.
-- **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
-  the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
-- **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
-  blades pitch at once, and the AV-R8 and delta winglets move. (GHOST-SURFACE-DEPLOY-MOTION)
-- **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
-  rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
+- **A watch follows a flight to its end.** At high warp it moves on at each recording seam; a ship
+  that flies on later coasts on its orbit until that flight starts. (WATCH-END-CONTINUATION-COAST)
 - **A Timeline launch row's W watches the whole flight,** not only its first piece, so it stays
   on while the ghost flies a later part of it. (TIMELINE-WATCH-OPTIMIZER-PIECES)
-- **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
-  not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
-- **A ghost's bays, panels, dishes, ladders, legs and drills move the way the real part does,**
-  easing, pausing and folding the full way round, not in one straight line.
-- **ReStock's surface scanner screen lights up on its ghost with the real one,** not a clip later.
-- **A replayed parachute opens over the seconds the real one took** instead of snapping open at
-  each stage. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
-- **A far-watched ghost that ends in orbit stays in orbit** instead of the camera, the ghost and its
-  map icon falling into the planet after the end. (FAR-WATCH-PAST-END-DRONE-FALLS)
-- **A ghost coasting until a later recording takes over keeps its map orbit line** through the gap.
-- **The far watch keeps your camera angle and zoom** instead of switching modes by altitude or
-  zooming out when it moves to the next recording in map view. (FAR-WATCH-CAMERA-VIEW-LOST)
-- **The far watch keeps your warp rate and camera view** when it takes over from the near watch
-  and when it hands back to it on the ghost, instead of dropping to 1x. (FAR-WATCH-WARP-RATE-CARRY)
-- **Watching a ship that flies on in a later recording no longer ends at the first one.** Its
-  ghost coasts on its orbit, then the watch follows the later one. (WATCH-END-CONTINUATION-COAST)
-- **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
-  legs.** (TS-GHOSTS-OF-FINISHED-CHAIN-LEGS)
-- **The map no longer draws part of a flight before that flight starts,** such as a stray line
-  in front of a ghost's path near the Mun. (MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY)
-- **A ghost's map menu Watch button is as wide as Focus and Set As Target** above it, no longer
-  sticking out of the menu.
-- **After a rewind and fast-forward, the game remembers which planets and moons you reached,** so
-  it no longer offers a Mun flyby again. (REPLAY-DROPS-BODY-MILESTONE-NODES)
-- **After a rewind and fast-forward, replayed milestones keep their dates, crew, vessel and manned
-  status** instead of showing date 0. (REPLAY-MILESTONE-DETAILS-LOST)
-- **After a rewind and a jump forward, milestones you did both crewed and uncrewed stay both,** so
-  stock no longer offers the other kind again. (REPLAY-MANNED-UPGRADE-LOST)
-- **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
-  orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
-- **Saves no longer grow a little with every rewind.** Stock's contract-offer kerbals are no longer
-  logged as career events. (GAMESTATE-STORE-GROWS-PER-REWIND-CYCLE)
+- **Watching a recording you looped with its own Loop toggle no longer ends the moment it starts.**
+  (PLAIN-LOOP-WATCH-ENDS-AT-ONCE)
+- **Watching a looped mission follows a docking.** The camera goes with your ship into the docked
+  vessel and back out when it undocks. (LOOP-WATCH-STAYS-ON-THE-DOCKED-SHIP)
 - **Opening the map while watching a ghost centres the map on that ghost** again.
   (WATCH-MAP-FOCUS-GHOST-LOOKUP)
+- **A watched ship no longer snaps its orientation when its replay switches to orbit or to its
+  next recording;** in orbit it points along its path and turns smoothly. (GHOST-ATTITUDE-SEAMS)
+- **A watched ghost no longer shows a stray pressure sensor beside it;** Parsek's hidden map
+  marker for the ghost stays hidden up close. (GHOST-MARKER-PART-DRAWN)
+- **Saving is faster in a career with many recordings:** a save no longer re-reads every unchanged
+  recording file, so scene changes and quicksaves stop stalling. (SAVE-CLEAN-RECORDINGS-RECHECKED)
+- **F9 loads onto the vessel you saved on.** With a ghost replaying in orbit, a quickload or far
+  Switch-To could focus a later vessel, such as your flag. (SAVE-ACTIVE-INDEX-AFTER-GHOST-STRIP)
+- **Saves no longer grow a little with every rewind.** Stock's contract-offer kerbals are no longer
+  logged as career events. (GAMESTATE-STORE-GROWS-PER-REWIND-CYCLE)
+- **After a rewind and fast-forward, milestones keep their dates, crew, vessel, crewed status and
+  the bodies you reached,** so stock no longer offers them again. (REPLAY-MILESTONE-DETAILS-LOST)
+- **After a rewind and fast-forward, kerbals' flight counts and pad-only flights are restored**;
+  XP is unchanged. (REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET)
+- **A world record you set without pay, such as a short dive, survives a rewind and fast-forward**
+  with its value and date. (REPLAY-RECORD-UNPAID-REACH-LOST)
+- **Debris you left in orbit or on the ground comes back after a rewind and fast-forward;**
+  clearing it is up to you. (REPLAY-ORBITING-DEBRIS-NOT-RESTORED)
+- **After a rewind, a committed rescue plays out on time:** the pod is a ghost until the pickup,
+  then empty, and the kerbal joins your crew when that flight ends. (REWOUND-RESCUE-POD-STAYS-LIVE)
+- **A rescue pod comes back at its pickup after a second rewind** to a launch made while it was a
+  ghost; it was lost for good. (REWOUND-RESCUE-POD-LOST-AT-REWIND-TO-A-LAUNCH-MADE-WHILE-HELD)
+- **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
+  orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no
   longer read as you dismissing them. (TOURIST-DEPARTURE-READ-AS-DISMISSAL)
 - **A launch whose recording starts just after it leaves prelaunch keeps its rollout cost in its
   mission,** such as a Flea pad test. (LAUNCH-SITE-LANDED-START-ROLLOUT-UNCLAIMED)
 - **A Mission Profile orbit row after leaving a moon's SOI shows that planet's orbit,** not the
   moon's flyby numbers. (PROFILE-SOI-EXIT-ORBIT-READS-PREVIOUS-BODY)
-- **Older recordings' ghosts no longer puff RCS nonstop.** Faint readings that can't be told from
-  silence now draw no puffs. (GHOST-RCS-PUFFS-BELOW-DEADBAND)
-- **Ghost RCS stops puffing when its thrusters stop.** It no longer fires the whole time RCS is
-  switched on; new flights only. (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
-- **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
-  instead of exploding. (GHOST-NO-WATER-SPLASH)
-- **Upper stage ghosts lose the engine shroud at staging.** Older recordings and craft saved with
-  other variant mods included. (GHOST-SHROUD-KEPT-AFTER-STAGING)
-- **The dropped stage's ghost keeps the shroud or heat shield fairing it carried away**, as stock
-  shows it on the falling piece; older recordings too. (GHOST-DEBRIS-LACKS-CARRIED-FAIRING)
-- **Looped missions show their dropped boosters.** A looping launch's debris now shows on every
-  loop, not only after a rewind. (MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL)
-- **Ghost explosions, puffs, launch dust and reentry fire stay in the air they were made in.**
-  They no longer ride along with your own vessel while it flies.
-- **Ghost launch dust spreads flat across the ground** like stock's, instead of a ring standing
-  upright around the rocket.
-- **Ghost launch dust looks like stock's:** a faint haze that thins as the engine climbs, spray
-  over water, and the pad's own smoke on the pad. (GHOST-LAUNCH-DUST-NOT-STOCK)
-- **A ghost crash at the Space Center or with the game paused uses KSP's own explosion**, the same
-  grey smoke as in flight, once you have been in flight that session.
-- **Before your first flight of a session, a ghost crash looks like KSP's too:** grey smoke, with
-  fire and a flash only for the bigger crashes.
-- **Solid booster ghosts draw their exhaust sparks.** The Flea, Hammer, Thumper and the other
-  boosters with sparks showed only their flame and smoke.
-- **Ghost blasts close together at the Space Center merge into one**, as KSP merges them in
-  flight. (GHOST-STOCK-COPY-NO-MERGE)
-- **A ghost part destroyed at the Space Center or with the game paused shows KSP's explosion**,
-  not a tiny puff. (GHOST-PART-DESTROYED-FALLBACK-PUFF)
-- **A crashing ghost explodes like the real craft:** one stock blast per part, merged as KSP does,
-  not one big dark blast sized by its length. (GHOST-CRASH-ONE-LENGTH-SIZED-BLAST)
-- **A ghost part that blows up at 2 km/s or faster shows KSP's bigger blast,** as the real part
-  does at that speed. (GHOST-PART-EXPLOSION-NO-SPEED-TERM)
-- **Ghost lamps fade on and off as the real lamp does** instead of snapping.
-- **A ghost's decoupler puffs like the real one.** It plays its own white gas burst when it fires;
-  a part that just breaks off draws nothing. (GHOST-DECOUPLE-PUFF-NOT-STOCK)
-- **A ghost decoupler torn off by a crash or overload stays silent,** as the real one does; new
-  flights only. (GHOST-DECOUPLER-TORN-OFF-BURSTS)
-- **F9 loads onto the vessel you saved on.** With a ghost replaying in orbit, a quickload or far
-  Switch-To could focus a later vessel, such as your flag. (SAVE-ACTIVE-INDEX-AFTER-GHOST-STRIP)
-- **Watching a looped mission follows a docking.** The camera goes with your ship into the docked
-  vessel and back out when it undocks. (LOOP-WATCH-STAYS-ON-THE-DOCKED-SHIP)
+- **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
+  taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
+- **A stage you recover during a Re-Fly now ends Recovered** once the Re-Fly is merged, not crashed
+  with its crew dead. (ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY)
+- **Leaving for the Space Center or Tracking Station right after a separation keeps its Re-Fly
+  point;** its rewind save was lost. (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
+- **A quickload taken mid-burst no longer leaves the ghost's jetpack or RCS plume running;**
+  the burst ends where the save was made. (QUICKLOAD-LEAVES-A-BURST-OPEN)
+- **Flying a vessel again after it coasted unrecorded continues it in a new piece,** so its ghost
+  no longer cuts straight across the coast. (COMMITTED-RESTORE-RESUMES-ACROSS-GAP)
+- **Flying a ship again from the Tracking Station or the map keeps it one flight in its mission,**
+  not a second ship with its own launch and end. (SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS)
+- **Flying a vessel on from the Tracking Station no longer rewrites how its earlier flight ended**
+  (its orbit and saved craft). (TERMINAL-ORBIT-RESTAMPED-BY-LATER-RECORDING)
 - **Part states survive a takeover mid-flight.** Panels, chutes, wheels and lights that changed
   while nothing recorded now show on the replay. (PART-STATES-LOST-AT-PROMOTION)
-- **Many burning ghosts no longer slow the game.** Only the 4 nearest wear full reentry fire; the
-  rest show a faint glow. (GHOST-REENTRY-FIRE-PERF)
-- **Ghost reentry fire looks like stock's,** and a fast ghost in thick air shows stock's white
-  condensation, each with its own direction and strength. (GHOST-REENTRY-FIRE-NOT-STOCK)
-- **A heat shield's ghost drops its fairing at staging**, as the real one does, instead of keeping
-  it and wearing fire on it. (GHOST-REENTRY-FIRE-NOT-STOCK)
-- **Ghosts of resizable B9PartSwitch parts keep the size you picked.** A Utility Weight set to
-  2.5 m or 5 m used to replay at its default 1.25 m. (todo GHOST-B9-SUBTYPE-TRANSFORMS)
+- **A ghost that kept flying after its last time warp ends where the vessel ended,** not back at
+  the end of the warp. (FLIGHT-END-SEGMENT-BEFORE-POINTS)
+- **A map ghost no longer stops partway along its orbit** when the flight was saved during time
+  warp. (ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN)
+- **A ghost's map line no longer drops out** on a crashing ghost's predicted coast or while it
+  coasts until a later recording takes over. (FAR-WATCH-PREDICTED-COAST-MAP-LINE)
+- **A ghost waiting at warp to turn real keeps its map orbit line and icon;** the vessel it
+  becomes shows its map icon at once, no map toggle. (SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH)
+- **The map no longer draws part of a flight before that flight starts,** such as a stray line
+  in front of a ghost's path near the Mun. (MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY)
+- **After a rewind and fast-forward, the Tracking Station no longer shows ghosts of finished flight
+  legs.** (TS-GHOSTS-OF-FINISHED-CHAIN-LEGS)
+- **A ghost's map menu Watch button is as wide as Focus and Set As Target** above it.
+- **Ghost CommNet no longer relays from a vessel left on an escape path** until a later flight of
+  it starts; nothing else showed it there. (ESCAPE-END-COMMNET-ONLY)
+- **A looped interplanetary mission's first launch shows on the pad** at the time its "Warp to"
+  names; nothing was there. (WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH)
+- **Looped missions show their dropped boosters.** A looping launch's debris now shows on every
+  loop, not only after a rewind. (MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL)
 - **In an overlapping loop each ghost ends when its own recording ends.** It no longer stands frozen
   until the next launch, or explodes a launch late. (OVERLAP-PRIMARY-HELD-PAST-ITS-RECORDED-END)
+- **Ghost reentry fire and white condensation look like stock's;** the 4 nearest burning ghosts
+  wear full fire, the rest a faint glow. (GHOST-REENTRY-FIRE-NOT-STOCK)
+- **A heat shield's ghost drops its fairing at staging**, as the real one does, instead of keeping
+  it and wearing fire on it.
+- **At staging the upper stage's ghost loses its engine shroud and the dropped stage's ghost keeps
+  it,** as stock shows; older recordings too. (GHOST-SHROUD-KEPT-AFTER-STAGING)
+- **A crashing ghost explodes like the real craft:** one stock blast per part, merged as KSP does,
+  and bigger at 2 km/s or faster. (GHOST-CRASH-ONE-LENGTH-SIZED-BLAST)
+- **Ghost blasts at the Space Center or with the game paused look like KSP's,** close ones merged,
+  not a tiny puff; before your first flight of a session, grey smoke, fire only for big crashes.
+- **Ghost explosions, puffs, launch dust and reentry fire stay in the air they were made in.**
+  They no longer ride along with your own vessel while it flies.
+- **Ghost launch dust looks like stock's:** a faint haze spread flat across the ground that thins
+  as the engine climbs, spray over water, and the pad's own smoke. (GHOST-LAUNCH-DUST-NOT-STOCK)
+- **Solid booster ghosts draw their exhaust sparks.** The Flea, Hammer, Thumper and the other
+  boosters with sparks showed only their flame and smoke.
+- **A ghost decoupler plays its own white gas burst when it fires,** like the real one; a part that
+  breaks off, or a decoupler torn off by force (new flights), draws nothing.
+- **Ghosts now splash when they hit water, like the real craft;** a part lost in the sea splashes
+  instead of exploding. (GHOST-NO-WATER-SPLASH)
+- **Ghost jet plumes and smoke match the real engine** instead of running a little strong in
+  the air; the Juno's smoke trail was about twice too long. (GHOST-JET-AIR-TEMPERATURE)
+- **A ghost RAPIER's air-mode flames at low throttle no longer pulse in step;** each nozzle
+  keeps its own beat, like the real engine. (GHOST-RAPIER-AIR-LOW-PARTICLE-PHASE)
 - **Replayed RCS puffs, jet nozzles and fans look like the real ones.** RCS puffs keep their
   speed, Whiplash and Panther nozzles open and close, the Goliath fan spins, Caravel bells glow.
-- **Ghost parts start moving when the real ones did.** Replayed panels, gear, bays, doors and
-  ladders opened only once the recorded part had finished. (GHOST-DEPLOY-MOTION-TIMING-2026-11-26)
+- **Ghost parts move like the real ones:** bays, panels, dishes, ladders, legs, drills and chutes
+  start when the real part did and ease, pause and fold as it does.
+- **Ghost hinges, rotation servos and pistons move smoothly** instead of in small jumps four times
+  a second, and telescoping pistons slide out every segment.
+- **Replayed control surfaces deploy at the real speed and turn the same way;** prop and rotor
+  blades pitch at once, and the AV-R8 and delta winglets move. (GHOST-SURFACE-DEPLOY-MOTION)
+- **Ghost lamps fade on and off as the real lamp does,** and ReStock's surface scanner screen
+  lights up with the real one, not a clip later.
+- **ReStock claws and rover wheels keep their rods and shocks joined on ghosts** instead of the
+  rods floating apart from their cylinders. (GHOST-RESTOCK-CONSTRAINTS)
+- **Ghosts of resizable B9PartSwitch parts keep the size you picked.** A Utility Weight set to
+  2.5 m or 5 m used to replay at its default 1.25 m. (GHOST-B9-SUBTYPE-TRANSFORMS)
 - **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
   going back to its part. (SCIENCE-DATA-MOVES)
-- **Dev: a ghost map vessel that fails to tear down logs why** (the error type and where), not a
-  blank message. (GHOST-DIE-WARN-HIDES-EXCEPTION-TYPE)
-- **Dev: a reputation reward under 1 point no longer logs a false reconcile warning.**
-  (REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD)
-- **Dev: early careers no longer log a warning on every flight** about the missing orbit
-  predictor before the Tracking Station upgrade. (SOLVER-UNAVAILABLE-WARN-EARLY-CAREER)
-- **Dev: relaunching after a revert to the VAB no longer logs a false funds warning** for the
-  rollout. (KSC-ROLLOUT-RECONCILE-COUNTS-REVERTED-ROLLOUT)
-- **Dev: the log notes running drill and ISRU animations for every ghost,** not just the first
-  one. (CONVERTER-LOOP-DRIVE-LOG-SHARED-KEY-2026-11-24)
-- **Dev: a crashed stage that is already marked destroyed no longer logs a warning** when its
-  recording closes. (ABANDONED-STAGE-ALREADY-FINALIZED-WARN)
-
-### Added
-
-- **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
-  it from a pad countdown; at its end, or on [ or ], a 5 s countdown returns you to your save.
-- **A rewatch stays on its mission.** W and Watch reach only its vessels, the map stays with it,
-  nothing switches vessel, and Rewind, Warp to and spawn controls are greyed. (MISSION-REWATCH)
-- **A rewatch opens on stock's own pad view,** with no glimpse of the camera drone's orbit first.
-- **A rewatch shows what you watch:** the top box reads "Rewatching: mission, vessel, T+time".
-- **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
-  then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
-- **Starting a rewatch is faster and says so:** "Preparing the rewatch..." shows while your save
-  is copied, which no longer pauses the game to checksum every file.
-- **The watch camera's horizon turns ease over a second;** a ghost standing still faces north.
-- **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map too,
-  while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)
-- **A far watch hands your ship back as you left it.** The camera returns to your own view, and
-  a ship floating at sea no longer keeps you waiting 30 s. (FAR-WATCH-CAMERA-DRONE)
-- **A far watch starts on a ghost at another body, and time warp works in it.** Right after a
-  launch it waits a moment for your ship to settle first. (FAR-WATCH-CAMERA-DRONE)
-- **A far-watched ghost that ends as a real ship, in orbit or landed, hands the camera back.**
-  If your ship is lost, the camera goes to where it was. (FAR-WATCH-CAMERA-DRONE)
-- **During a far watch the Alarm Clock cannot add an alarm for the camera.** Its Add button is
-  greyed for vessel alarms and says to stop watching first. (FAR-WATCH-CAMERA-DRONE)
-- **In a far watch the navball shows the ghost's attitude, and W reaches the mission's newer copy.**
-- **A watched ghost that explodes no longer takes the flight camera with it.** The camera moves to
-  your ship or the view first, and a far watch that cannot hand back ends cleanly. (FW-14)
-- **A far watch crossing into a moon's SOI no longer reads the ghost's jump as drift.** (FW-5)
-- **A far-watched ghost that ends stays in view until the watch ends.** The camera no longer
-  jumps far away at the ghost's crash. (FAR-WATCH-FOLLOW-PAST-RECORDING-END)
-- **Warp at any rate while far-watching a ghost; a parked ship no longer cuts the watch short.**
-  Rails warp too; only your own ship's path can end it. (FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME)
-- **The ghost you watch stays visible at high time warp.** Other ghosts still hide above 50x.
-  (FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP)
-- **A watched looped mission that lands now holds at its end, then moves on or ends the watch.**
-  No more waiting on an invisible ghost for the next launch. (FAR-WATCH-CHAIN-LOOP-END-TRAP)
-- **A landed ship no longer jolts when a far watch hands it back.** It stays at rest, and a ship
-  on the pad stays ready to launch. (FAR-WATCH-HANDBACK-UNPACK-BOUNCE)
-- **A vessel's Log lists what you did to its parts**: deploys, gear, bays, lights, chutes, engine
-  burns, experiments run (new flights) and the science each flight sent home.
-- **The Log says when science data changes hands**: taken by a kerbal, stored, sent, lost or thrown
-  away (new flights), and what is still aboard at the end of a flight. (SCIENCE-DATA-MOVES)
-- **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
-- **Drag the Watching box where you like.** It stays fully on screen and remembers its spot;
-  double-click puts it back. Its default spot no longer covers the time warp dial.
-- **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
-  without a stock map icon. (MAP-MARKER-GHOST-MENU)
+- **Dev: fewer false log warnings** for sub-point reputation rewards, the early-career orbit
+  predictor, rollouts after a revert to the VAB, and stages already marked destroyed.
+- **Dev: clearer logs.** A failed ghost map teardown names its error, and drill and ISRU animations
+  are logged for every ghost, not just the first.
 
 ## 1.0.3
 
