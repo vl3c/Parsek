@@ -76,6 +76,11 @@ namespace Parsek
     {
         public readonly List<Recording> StockDeleted = new List<Recording>();
         public readonly List<Recording> Contradicted = new List<Recording>();
+        // Predicted touchdowns gone with a recovery or termination row (Q13): the host converts
+        // the ones a Re-Fly Merge recorded as recovered before the touchdown (todo
+        // ABANDONED-STAGE-REFLY-RECOVERY-TOUCHDOWN). A final orbit is never listed: no recovery
+        // converts one (PredictedEndingRecovery.DecideRecovery).
+        public readonly List<Recording> RemovedByPlayer = new List<Recording>();
         // Candidates whose vessel stock holds right now (the host stamps StockHeldVesselUT).
         public readonly List<Recording> Sighted = new List<Recording>();
         // The earliest UT at which a held final orbit's prediction changes conic: worth a pass then.
@@ -385,6 +390,10 @@ namespace Parsek
                         case PredictedTouchdownOutcome.Contradicted:
                             seen.Add(key);
                             result.Contradicted.Add(rec);
+                            break;
+                        case PredictedTouchdownOutcome.RemovedByPlayer:
+                            if (candidate.IsPredictedTouchdown)
+                                result.RemovedByPlayer.Add(rec);
                             break;
                     }
                 }
