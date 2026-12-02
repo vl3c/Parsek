@@ -11715,6 +11715,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "(todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER): the interaction seal at the "
             "seam, rp0 slot 0 of bdock-recorded REJECTED, slot 1 still OK. Owes a flight, "
             "then a fold into RH-1, not a human call",
+        "CI-12-fresh-launch-claimed-pid-kept-live.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-12-02, NEVER FLOWN "
+            "(todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY): on bdock-recorded, RH-1's "
+            "Re-Fly of rp0 slot 1 merged, then the Kerbal X craft (baked pid 3620499050, "
+            "the station a later docking claims) launched from the SPH and kept live by "
+            "the chain feed. Owes a flight, then a fold into RH-1, not a human call",
         "RH-1-live-rp-handle-rewind.toml":
             "operator by the reading-run discipline (V1/V2/V24W precedent); AUTHORED "
             "2026-09-08, NEVER FLOWN, reading pending. Owes a flight, not a human call",
