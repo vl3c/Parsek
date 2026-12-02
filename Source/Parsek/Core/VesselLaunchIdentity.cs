@@ -36,6 +36,21 @@ namespace Parsek
         /// </summary>
         internal static Func<string, string, bool> GuidLinkRule;
 
+        private static int linkRowsVersion;
+
+        /// <summary>
+        /// Moves whenever the link rows <see cref="GuidLinkRule"/> reads change (a row added, the
+        /// rows loaded or cleared), so a cache of a verdict that went through the rule keys on it
+        /// without referencing the store that holds the rows. Starts at 0 each session.
+        /// </summary>
+        internal static int LinkRowsVersion => linkRowsVersion;
+
+        /// <summary>Called by the store that holds the link rows after it changed them.</summary>
+        internal static void NoteLinkRowsChanged()
+        {
+            unchecked { linkRowsVersion++; }
+        }
+
         /// <summary>
         /// Re-hydrates a recording's dropped end snapshot from its <c>_vessel.craft</c> sidecar.
         /// Installed by the sidecar store (<c>RecordingSidecarStore.EnsureLaunchIdentityHydrateRuleInstalled</c>,

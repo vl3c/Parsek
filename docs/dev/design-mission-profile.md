@@ -563,7 +563,8 @@ later change.
 ### 6.1 The rewatch's row action (2026-12-02, owner rulings 2026-12-01)
 
 An extension of the owner-ruled window, not a new surface: during a Mission Rewatch of THIS
-window's mission (and only then) the window gains a first column headed `Warp to...` with one button cell per row, and
+window's mission (and only then) the window gains a first column headed `Warp to...` with one button cell per row (the
+skin's default button height, like the Missions window's buttons; owner 2026-12-02 20:43Z), and
 the rewatch's F key opens and closes the window on the rewatched mission (owner, 2026-12-01: "maybe
 F should open the profile window so the player can choose what to fast forward to"; "F is good").
 A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 10 s

@@ -337,6 +337,9 @@ namespace Parsek
                 $"End reason=merged sess={sessionId} provisional={provisionalId}");
             AdvancePhase(scenario, MergeJournal.Phases.MarkerCleared);
             RecalcAfterMarkerCleared(sessionId, "merge-journal-marker-cleared");
+            // Design section 1.8 rule 3: the merged tree's commit ran while the marker was
+            // live, so the interaction seals it made are written now (before Durable Save #2).
+            SupersedeCommit.PersistInteractionSeals(scenario, "merge-journal-marker-cleared");
             MaybeInject(Phase.MarkerCleared);
 
             AdvancePhase(scenario, MergeJournal.Phases.Durable2Done);
@@ -904,6 +907,7 @@ namespace Parsek
                 // finds nothing to append). ParsekScenario.OnLoad's own recalc
                 // runs BEFORE RunFinisher, so it cannot stand in for this one.
                 RecalcAfterMarkerCleared(sessionId, "merge-journal-finisher-marker-cleared");
+                SupersedeCommit.PersistInteractionSeals(scenario, "merge-journal-finisher-marker-cleared");
                 AdvancePhase(scenario, MergeJournal.Phases.Durable2Done);
                 DurableSave("finisher-durable2", persistSynchronously: false);
                 stepsDriven++;

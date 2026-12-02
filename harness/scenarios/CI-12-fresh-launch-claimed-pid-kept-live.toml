@@ -96,7 +96,7 @@ tier = "operator"
 # The rp id, the station pid and the tree / tip ids are fixture literals
 # (bdock-recorded is frozen), pinned as CI-2 and RF-22 pin them.
 #
-# STATUS: AUTHORED 2026-12-02, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-02 on its first flight (`2026-12-02_2107` PASS attempt 1).
 # =====================================================================================
 description = "Fresh launch of a craft whose baked pid a future chain claims (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY): on bdock-recorded, Re-Fly rp0 slot 1 and merge (the station Kerbal X, pid 3620499050, stays out of the world, claimed by the later docking), then launch the same Kerbal X craft from the SPH onto the Runway. It rolls out with pid 3620499050, the chain feed keeps it live (fresh-rollout / other-launch), nothing ghosts it, and the ship is there to read."
 instanceProfile = "stock-minimal"

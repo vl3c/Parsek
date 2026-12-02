@@ -15,7 +15,7 @@ namespace Parsek.Tests
     /// crashed) at UT 382.7; mission B docks to the station at UT 8949.3.
     /// </summary>
     [Collection("Sequential")]
-    public class SlotInteractionSealTests : IDisposable
+    public partial class SlotInteractionSealTests : IDisposable
     {
         private const uint StationPid = 3620499050u;
         private const uint StagePid = 3702669050u;
@@ -42,6 +42,7 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             Ledger.ResetForTesting();
             Parsek.Logistics.RouteStore.ResetForTesting();
+            VesselNameStore.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
             RewindInvokeContext.Clear();
@@ -61,12 +62,15 @@ namespace Parsek.Tests
             RewindInvoker.ResolveAbsoluteQuicksavePathOverrideForTesting = null;
             RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = null;
             RewindInvoker.NowUtProviderForTesting = null;
+            RewindPointReaper.ResetTestOverrides();
+            MergeDialog.ReShowRefusedMergeDialogForTesting = null;
             ParsekLog.ResetRateLimitsForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             RecordingStore.ResetForTesting();
             Ledger.ResetForTesting();
             Parsek.Logistics.RouteStore.ResetForTesting();
+            VesselNameStore.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
             try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true); }
@@ -206,7 +210,7 @@ namespace Parsek.Tests
             RecordingTree a = MissionA();
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, null, out claim));
             Assert.Equal("tree_b", claim.TreeId);
             Assert.Equal("bp_dock", claim.BranchPointId);
             Assert.Equal("Dock", claim.Kind);
@@ -221,7 +225,7 @@ namespace Parsek.Tests
             RecordingTree a = MissionA();
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_stage"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
+                RpUT, Slot(a, "a_stage"), "tree_a", Trees(a, MissionBDocks()), null, null, null, null, out claim));
         }
 
         private const uint TugPid = 3702669777u;
@@ -280,7 +284,7 @@ namespace Parsek.Tests
             RecordingTree a = MissionAWithTugDockingLater();
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, null, out claim));
             Assert.Equal("tree_a", claim.TreeId);
             Assert.Equal("bp_tugdock", claim.BranchPointId);
             Assert.Equal("a_tug2", claim.ClaimantRecordingId);
@@ -288,7 +292,7 @@ namespace Parsek.Tests
 
             // The tug's own dock is its own branch: its slot stays open.
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_stage"), "tree_a", Trees(a), null, null, null, out claim));
+                RpUT, Slot(a, "a_stage"), "tree_a", Trees(a), null, null, null, null, out claim));
         }
 
         // catches: a closure that crosses the rewind point's own branch point. The station's
@@ -307,12 +311,12 @@ namespace Parsek.Tests
             SlotInteractionSeal.SealingClaim claim;
             // The separation at the rewind UT is never crossed.
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_root"), "tree_a", Trees(a), null, null, null, out claim));
+                RpUT, Slot(a, "a_root"), "tree_a", Trees(a), null, null, null, null, out claim));
             Assert.Equal("bp_tugdock", claim.BranchPointId);
             // Nor is the rewind point's own branch point when it was stamped a little later.
             a.BranchPoints[0].UT = RpUT + 0.02;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_root"), "tree_a", Trees(a), null, null, "bp_sep", out claim));
+                RpUT, Slot(a, "a_root"), "tree_a", Trees(a), null, null, "bp_sep", null, out claim));
             Assert.Equal("bp_tugdock", claim.BranchPointId);
         }
 
@@ -327,7 +331,7 @@ namespace Parsek.Tests
             a.Recordings["a_merged"].RecordedVesselGuid = StationGuid;
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, null, out claim));
             Assert.Equal(ReFlyInvokeHold.EvidenceFlies, claim.Kind);
             Assert.Equal("a_merged", claim.ClaimantRecordingId);
         }
@@ -373,7 +377,7 @@ namespace Parsek.Tests
             });
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, null, out claim));
         }
 
         // The own closure follows a Re-Fly fork through its supersede row: the fork's own
@@ -403,10 +407,10 @@ namespace Parsek.Tests
             };
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, rows, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, rows, null, null, out claim));
             // Without the row the fork reads as an unrelated recording of the station.
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a), null, null, null, null, out claim));
         }
 
         // catches: a pid-only identity match. A revert-merge spawns the station at its tip
@@ -420,17 +424,17 @@ namespace Parsek.Tests
             RecordingTree bToSpawn = MissionBDocks(stampedGuid: SpawnGuid);
             bToSpawn.BranchPoints[0].TargetVesselPersistentId = SpawnPid;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, bToSpawn), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, bToSpawn), null, null, null, null, out claim));
 
             a.Recordings["a_station"].SpawnedVesselPersistentId = SpawnPid;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, bToSpawn), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, bToSpawn), null, null, null, null, out claim));
             Assert.Equal("bp_dock", claim.BranchPointId);
             Assert.Equal(SpawnPid, claim.Pid);
 
             var flown = Rec("b_spawn_member", "tree_b", SpawnPid, SpawnGuid, 8500, 8600, TerminalState.Orbiting);
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", flown)), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", flown)), null, null, null, null, out claim));
             Assert.Equal("b_spawn_member", claim.ClaimantRecordingId);
 
             Assert.True(SlotInteractionSeal.TryFindDeliveringRoute(
@@ -444,7 +448,7 @@ namespace Parsek.Tests
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
                 RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks(dockUT: 350.0)), null, null, null,
-                out claim));
+                null, out claim));
         }
 
         [Fact]
@@ -454,13 +458,13 @@ namespace Parsek.Tests
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
                 RpUT, Slot(a, "a_station"), "tree_a",
-                Trees(a, MissionBDocks(stampedGuid: "cccccccc000000000000000000000009")), null, null, null, out claim));
+                Trees(a, MissionBDocks(stampedGuid: "cccccccc000000000000000000000009")), null, null, null, null, out claim));
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
                 RpUT, Slot(a, "a_station"), "tree_a",
-                Trees(a, MissionBDocks(stampedGuid: StationGuid)), null, null, null, out claim));
+                Trees(a, MissionBDocks(stampedGuid: StationGuid)), null, null, null, null, out claim));
             // No guid on either side: a pid match seals (every doubt seals).
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, null, out claim));
         }
 
         [Fact]
@@ -471,7 +475,7 @@ namespace Parsek.Tests
             RecordingTree a = MissionA();
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, MissionBDocks()), null, null, null, null, out claim));
             Assert.Equal("bp_dock", claim.BranchPointId);
         }
 
@@ -484,7 +488,7 @@ namespace Parsek.Tests
             var ship = Rec("b_ship", "tree_b", ShipPid, ShipGuid, 8000, 9200, TerminalState.Orbiting);
             SlotInteractionSeal.SealingClaim claim;
             Assert.False(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", ship)), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", ship)), null, null, null, null, out claim));
         }
 
         [Fact]
@@ -498,7 +502,7 @@ namespace Parsek.Tests
             SlotInteractionSeal.SealingClaim claim;
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
                 RpUT, Slot(a, "a_station"), "tree_a", Trees(a, Tree("tree_b", adopted)), null, null, null,
-                out claim));
+                null, out claim));
             Assert.Equal(ReFlyInvokeHold.EvidenceFlies, claim.Kind);
             Assert.Equal("b_station_member", claim.ClaimantRecordingId);
             Assert.Equal(8500, claim.UT);
@@ -523,12 +527,12 @@ namespace Parsek.Tests
             undockOnly.BranchPoints.Clear();
             undockOnly.BranchPoints.Add(b.BranchPoints[1]);
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, undockOnly), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, undockOnly), null, null, null, null, out claim));
             Assert.Equal("Undock", claim.Kind);
             Assert.Equal("b_station_after", claim.ClaimantRecordingId);
 
             Assert.True(SlotInteractionSeal.TryFindSealingClaim(
-                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, b), null, null, null, out claim));
+                RpUT, Slot(a, "a_station"), "tree_a", Trees(a, b), null, null, null, null, out claim));
             Assert.Equal("bp_dock", claim.BranchPointId);
         }
 

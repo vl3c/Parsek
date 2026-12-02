@@ -20,14 +20,14 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 171 |
 | seam-only lanes | 605 |
-| LIVE-PROVEN date in status row | 658 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 659 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
 ## Never used by any lane
 
-- Seam verbs (of 71 implemented): none
+- Seam verbs (of 72 implemented): `CleanVessel`
 - Dimension values (2 of 251 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
 - In-game test categories (4 of 157 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `PartParity`
 
@@ -47,7 +47,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | BDOCK | 2 | - | 1 | 1 | - | 2 | 2 |
 | BOAT | 1 | - | - | 1 | - | 1 | 1 |
 | CA | 1 | - | 1 | - | - | 1 | 1 |
-| CI | 12 | 1 | 7 | 4 | - | 2 | 10 |
+| CI | 12 | 1 | 7 | 4 | - | 2 | 11 |
 | CL | 2 | - | 1 | 1 | - | 2 | 2 |
 | CLK | 1 | - | 1 | - | - | - | 1 |
 | CN | 6 | - | 4 | 2 | - | - | 6 |
@@ -388,7 +388,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 507 | 139 | 438 | RF 30, V 26, RW 25, B 24, QL 23, FW 22, GUI 19, LAB 18 +109 |
+| Kerbin | 507 | 139 | 439 | RF 30, V 26, RW 25, B 24, QL 23, FW 22, GUI 19, LAB 18 +109 |
 | Mun | 80 | 15 | 70 | RW 22, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +18 |
 | Minmus | 14 | 5 | 10 | V 6, B 5, AP 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -741,6 +741,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MemoryProbe | 1 | RFF 1 |
 | PlaceBeside | 1 | RSQ 1 |
 | SafeWriteCrash | 1 | ST 1 |
+| CleanVessel | - | - |
 
 ## Lanes per in-game test category
 
@@ -1098,7 +1099,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | CI-1-eva-switch-bg-member | daily | eva2-lko-crewed | seam | Kerbin | warp, vessel-switch | - | LIVE-PROVEN 2026-09-08 |
 | CI-10-chain-tip-ksc-marker-recover-no-respawn | nightly | gloops-airshow +inj chain-tip-r... | seam | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-10-04 |
 | CI-11-chain-tip-krpc-recover-no-respawn | nightly | gloops-airshow +inj chain-tip-r... | ci11_krpc_recover | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-10-04 |
-| CI-12-fresh-launch-claimed-pid-kept-live | operator | bdock-recorded | seam | Kerbin | re-fly, scene-change | - | AUTHORED 2026-12-02, NEVER FLOWN |
+| CI-12-fresh-launch-claimed-pid-kept-live | operator | bdock-recorded | seam | Kerbin | re-fly, scene-change | - | LIVE-PROVEN 2026-12-02 |
 | CI-2-refly-claim-tip-pid | operator | bdock-recorded | seam | Kerbin | re-fly, time-jump | - | LIVE-PROVEN 2026-09-08 |
 | CI-3-chain-rederive-readback | operator | bdock-recorded | seam | Kerbin | re-fly, reload, save | - | LIVE-PROVEN 2026-09-22 |
 | CI-4-cross-tree-chain-pooled | operator | bdock-second-dock-recorded | seam | Kerbin | re-fly | - | LIVE-PROVEN 2026-09-23 |

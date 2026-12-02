@@ -1130,6 +1130,13 @@ namespace Parsek.TestCommands
                 TryCompleteKscMarkerRecover(now);
                 return;
             }
+            // CleanVessel, in the .CleanVessel.cs partial: stock's auto-clean of a named
+            // unloaded vessel, answered once its recovery was observed and it is gone.
+            if (completionVerb == TestCommandCleanVessel.Verb)
+            {
+                TryCompleteCleanVessel(now);
+                return;
+            }
             // ReFlyRevert, in the .ReFlyRevert.cs partial: the Esc menu's Revert during a
             // live Re-Fly, answered on the chosen button's outcome.
             if (completionVerb == TestCommandReFlyRevert.Verb)
@@ -1426,6 +1433,7 @@ namespace Parsek.TestCommands
             recoverIntoReFlyDialog = false;
             RemoveTsRecoverListeners();
             RemoveKscRecoverListeners();
+            RemoveCleanVesselListeners();
             // A fly-site click's scene-load listener must never outlive its command either.
             RemoveFlyClickListener();
             // A DriveVessel callback must never outlive its command either: a stale one
@@ -1869,6 +1877,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.MemoryProbe(ParsedCommand cmd) => MemoryProbeImpl(cmd);
         // PlaceBeside: body in the sibling ParsekTestCommandAddon.PlaceBeside.cs (single-phase).
         void ITestCommandExecutor.PlaceBeside(ParsedCommand cmd) => PlaceBesideImpl(cmd);
+        // CleanVessel: body + two-phase completion in ParsekTestCommandAddon.CleanVessel.cs.
+        void ITestCommandExecutor.CleanVessel(ParsedCommand cmd) => CleanVesselImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -1957,6 +1967,7 @@ namespace Parsek.TestCommands
                 case "LeaveTrackingStation": exec.LeaveTrackingStation(cmd); break;
                 case "MemoryProbe": exec.MemoryProbe(cmd); break;
                 case "PlaceBeside": exec.PlaceBeside(cmd); break;
+                case "CleanVessel": exec.CleanVessel(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;
