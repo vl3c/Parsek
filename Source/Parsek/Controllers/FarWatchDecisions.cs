@@ -413,6 +413,9 @@ namespace Parsek
             return skipUntilFrame >= 0 && frame <= skipUntilFrame;
         }
 
+        /// <summary>The jump kind a re-key to another loop copy reports on its post-window sample.</summary>
+        internal const string LoopCopyRekeyJumpKind = "LoopCopyRekey";
+
         /// <summary>The gee window is restarted when the ghost's body changes (an unknown previous body never restarts it).</summary>
         internal static bool ShouldRestartGeeWindow(string previousBody, string body)
         {
