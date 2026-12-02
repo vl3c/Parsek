@@ -108,6 +108,117 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Adds every hold of <paramref name="more"/> whose pid no hold carries yet, keeping the
+        /// held set (a stock revert's holds join those of the last rewind, whose vessels the
+        /// reverted world no longer has). Returns how many were added.
+        /// </summary>
+        internal static int AddHolds(IList<Hold> more, string reason)
+        {
+            if (more == null || more.Count == 0)
+                return 0;
+            int before = holds.Count;
+            int added = 0;
+            for (int i = 0; i < more.Count; i++)
+            {
+                Hold h = more[i];
+                if (h?.Entry == null || h.Entry.Pid == 0u) continue;
+                bool present = false;
+                for (int j = 0; j < holds.Count; j++)
+                {
+                    if (holds[j]?.Entry != null && holds[j].Entry.Pid == h.Entry.Pid)
+                    {
+                        present = true;
+                        break;
+                    }
+                }
+                if (present) continue;
+                holds.Add(h);
+                added++;
+            }
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Rewind vessel holds added: before={0} added={1} after={2} reason={3}",
+                before, added, holds.Count, reason ?? "unspecified"));
+            return added;
+        }
+
+        /// <summary>
+        /// Pure: the future uses a stock revert holds (rewind design 1.8 rule 5). Left out: the
+        /// reverted flight's own launch vessel, the scene-entry vessel
+        /// (<paramref name="launchVesselPid"/> with a launch guid known and equal to
+        /// <paramref name="launchVesselGuid"/>; after a Revert to Launch it is the pad vessel,
+        /// which intentionally shares pid and guid with that flight's committed launch, and a
+        /// Revert to the editor has no such vessel), a vessel a chain claims
+        /// (<paramref name="chainEntries"/>: the flight load's chain feed holds it, as it did
+        /// before), and a vessel already held (<paramref name="existing"/>).
+        /// <paramref name="worldGuidOf"/> answers a pid's launch guid in the reverted world.
+        /// </summary>
+        internal static List<ReFlyHoldEntry> SelectStockRevertHoldEntries(
+            IList<ReFlyHoldEntry> futureEntries,
+            IList<ReFlyHoldEntry> chainEntries,
+            IReadOnlyList<Hold> existing,
+            uint launchVesselPid,
+            string launchVesselGuid,
+            Func<uint, string> worldGuidOf,
+            out int launchVesselSkipped,
+            out int chainSkipped,
+            out int alreadyHeld)
+        {
+            launchVesselSkipped = 0;
+            chainSkipped = 0;
+            alreadyHeld = 0;
+            var result = new List<ReFlyHoldEntry>();
+            if (futureEntries == null)
+                return result;
+            var chainPids = new HashSet<uint>();
+            if (chainEntries != null)
+                for (int i = 0; i < chainEntries.Count; i++)
+                    if (chainEntries[i] != null) chainPids.Add(chainEntries[i].Pid);
+            var heldPids = new HashSet<uint>();
+            if (existing != null)
+                for (int i = 0; i < existing.Count; i++)
+                    if (existing[i]?.Entry != null) heldPids.Add(existing[i].Entry.Pid);
+            for (int i = 0; i < futureEntries.Count; i++)
+            {
+                ReFlyHoldEntry e = futureEntries[i];
+                if (e == null || e.Pid == 0u) continue;
+                if (IsRevertLaunchVessel(e.Pid, worldGuidOf != null ? worldGuidOf(e.Pid) : null,
+                        launchVesselPid, launchVesselGuid))
+                {
+                    launchVesselSkipped++;
+                    continue;
+                }
+                if (chainPids.Contains(e.Pid))
+                {
+                    chainSkipped++;
+                    continue;
+                }
+                if (heldPids.Contains(e.Pid))
+                {
+                    alreadyHeld++;
+                    continue;
+                }
+                result.Add(e);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: is the vessel (<paramref name="pid"/>, <paramref name="guid"/>) the scene-entry
+        /// vessel (<paramref name="launchVesselPid"/>, <paramref name="launchVesselGuid"/>)? Pid
+        /// equal and both launch guids known and equal: a relaunch of the same craft (a
+        /// craft-baked pid, a fresh guid) is not it.
+        /// </summary>
+        internal static bool IsRevertLaunchVessel(
+            uint pid, string guid, uint launchVesselPid, string launchVesselGuid)
+        {
+            if (pid == 0u || pid != launchVesselPid) return false;
+            string a = VesselLaunchIdentity.NormalizeGuid(guid);
+            string b = VesselLaunchIdentity.NormalizeGuid(launchVesselGuid);
+            return a != null && b != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
+
+        /// <summary>
         /// Pure: every vessel an active ghost chain holds back at <paramref name="rewindUT"/>
         /// (spawn UT ahead, not terminated), the chain key and each folded claim, as hold entries
         /// with evidence <see cref="EvidenceChain"/> and the claim's first UT. A folded claim

@@ -36,10 +36,17 @@ namespace Parsek
         /// <summary>Test seam: replaces the live UT read.</summary>
         internal static Func<double> UtOverrideForTesting;
 
+        /// <summary>
+        /// Test seam: replaces the live future-use scan of one vessel (pid, launch guid, crew,
+        /// space-object flag, UT) with a canned answer (null = no use).
+        /// </summary>
+        internal static Func<uint, string, IList<string>, bool, double, ReFlyHoldEntry> FutureUseOverrideForTesting;
+
         internal static void ResetForTesting()
         {
             ChainsOverrideForTesting = null;
             UtOverrideForTesting = null;
+            FutureUseOverrideForTesting = null;
         }
 
         /// <summary>
@@ -78,6 +85,32 @@ namespace Parsek
             return IsHeldLive(v.persistentId, LiveGuidOf(v), site, out claiming);
         }
 
+        /// <summary>
+        /// Pure: the second arm of the hold, the rewind hold classifier's own future-use arm
+        /// (<c>ParsekScenario.ScanCommittedFutureUses</c>: a committed recording of this launch
+        /// flies or recovers it, a committed dock or board changes it, a committed rescue takes a
+        /// kerbal out of it, after <paramref name="currentUT"/>; positive launch identity only).
+        /// The scene-entry vessel is never held by it (<paramref name="sceneEntryPid"/> /
+        /// <paramref name="sceneEntryGuid"/>: after a Revert to Launch the pad vessel shares pid
+        /// and guid with the reverted flight's committed launch, and the stock revert hold leaves
+        /// it live too, <c>RewindVesselHold.SelectStockRevertHoldEntries</c>). Returns the use or
+        /// null.
+        /// </summary>
+        internal static ReFlyHoldEntry SelectFutureUse(
+            IList<ReFlyHoldEntry> futureEntries, uint pid, string liveGuid,
+            uint sceneEntryPid, string sceneEntryGuid)
+        {
+            if (futureEntries == null || pid == 0u) return null;
+            if (RewindVesselHold.IsRevertLaunchVessel(pid, liveGuid, sceneEntryPid, sceneEntryGuid))
+                return null;
+            for (int i = 0; i < futureEntries.Count; i++)
+            {
+                if (futureEntries[i] != null && futureEntries[i].Pid == pid)
+                    return futureEntries[i];
+            }
+            return null;
+        }
+
         /// <summary>The launch guid of a live vessel, or null when it has none.</summary>
         internal static string LiveGuidOf(Vessel v)
         {
@@ -95,10 +128,21 @@ namespace Parsek
             {
                 if (GhostMapPresence.IsGhostMapVessel(pid)) return false;
                 Dictionary<uint, GhostChain> chains = ReadChains();
-                if (chains == null || chains.Count == 0) return false;
-                bool held = IsHeldByCommittedFuture(chains, pid, ReadUT(),
-                    p => p == pid ? liveGuid : LiveGuidOf(p), out claiming);
-                return held;
+                bool hasChains = chains != null && chains.Count > 0;
+                bool futureArm = HasFutureUseInputs();
+                if (!hasChains && !futureArm) return false;
+                double now = ReadUT();
+                if (hasChains
+                    && IsHeldByCommittedFuture(chains, pid, now,
+                        p => p == pid ? liveGuid : LiveGuidOf(p), out claiming))
+                    return true;
+                claiming = null;
+                if (!futureArm) return false;
+                Vessel live = FutureUseOverrideForTesting == null ? FlightRecorder.FindVesselByPid(pid) : null;
+                ReFlyHoldEntry use = ReadFutureUse(pid, liveGuid, ReadCrew(live), IsSpaceObject(live), now);
+                if (use == null) return false;
+                LogFutureUseHold(site, pid, use);
+                return true;
             }
             catch (Exception ex)
             {
@@ -176,8 +220,33 @@ namespace Parsek
                 }
                 if (candidates.Count == 0) return none;
                 Dictionary<uint, GhostChain> chains = ReadChains();
-                if (chains == null || chains.Count == 0) return none;
-                return SelectHeld(chains, ReadUT(), candidates, LiveGuidOf);
+                bool hasChains = chains != null && chains.Count > 0;
+                bool futureArm = HasFutureUseInputs();
+                if (!hasChains && !futureArm) return none;
+                double now = ReadUT();
+                List<HeldVessel> held = hasChains
+                    ? SelectHeld(chains, now, candidates, LiveGuidOf)
+                    : new List<HeldVessel>();
+                if (!futureArm) return held;
+                var rest = new List<ProtoVessel>();
+                for (int i = 0; i < vessels.Count; i++)
+                {
+                    ProtoVessel pv = vessels[i];
+                    if (pv == null || pv.persistentId == 0u) continue;
+                    if (GhostMapPresence.IsGhostMapVessel(pv.persistentId)) continue;
+                    bool already = false;
+                    for (int h = 0; h < held.Count; h++)
+                        if (held[h].Pid == pv.persistentId) { already = true; break; }
+                    if (!already) rest.Add(pv);
+                }
+                List<ReFlyHoldEntry> uses = ReadFutureUses(rest, now);
+                for (int i = 0; i < rest.Count; i++)
+                {
+                    if (uses[i] == null) continue;
+                    LogFutureUseHold(site, rest[i].persistentId, uses[i]);
+                    held.Add(new HeldVessel { Pid = rest[i].persistentId, Name = rest[i].vesselName, Claiming = null });
+                }
+                return held;
             }
             catch (Exception ex)
             {
@@ -205,7 +274,131 @@ namespace Parsek
                 + "' pid=" + pid.ToString(ic)
                 + " chainTip=" + (claiming?.TipRecordingId ?? "<none>")
                 + " spawnUT=" + (claiming != null ? claiming.SpawnUT.ToString("R", ic) : "NaN")
-                + " - a committed future flight holds this vessel until its chain tip spawns");
+                + (claiming != null
+                    ? " - a committed future flight holds this vessel until its chain tip spawns"
+                    : " - a committed future flight flies, recovers or changes this vessel later"));
+        }
+
+        /// <summary>
+        /// The future-use arm for one live vessel at <paramref name="now"/>: the rewind hold
+        /// classifier's scan over that vessel alone (no chain walk: the chain arm ran first),
+        /// then <see cref="SelectFutureUse"/>.
+        /// </summary>
+        private static ReFlyHoldEntry ReadFutureUse(
+            uint pid, string liveGuid, IList<string> crew, bool spaceObject, double now)
+        {
+            if (FutureUseOverrideForTesting != null)
+                return FutureUseOverrideForTesting(pid, liveGuid, crew, spaceObject, now);
+            if (ChainsOverrideForTesting != null) return null;
+            if (pid == 0u || double.IsNaN(now) || double.IsInfinity(now)) return null;
+            var world = new List<(uint pid, string guid, IList<string> crew)>
+            {
+                (pid, liveGuid, crew ?? new List<string>())
+            };
+            Dictionary<uint, string> spaceObjects = null;
+            if (spaceObject && VesselLaunchIdentity.NormalizeGuid(liveGuid) != null)
+                spaceObjects = new Dictionary<uint, string> { { pid, liveGuid } };
+            ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
+                world, spaceObjects, now, includeChains: false);
+            return SelectFutureUse(scan.FutureEntries, pid, liveGuid,
+                SceneEntryVesselScope.SceneEntryActiveVesselPid,
+                SceneEntryVesselScope.SceneEntryActiveVesselGuid);
+        }
+
+        /// <summary>
+        /// The future-use arm for several vessels at once (one scan over all of them), in the
+        /// order of <paramref name="vessels"/>: each slot holds that vessel's use or null.
+        /// </summary>
+        private static List<ReFlyHoldEntry> ReadFutureUses(List<ProtoVessel> vessels, double now)
+        {
+            var result = new List<ReFlyHoldEntry>();
+            if (vessels == null) return result;
+            var world = new List<(uint pid, string guid, IList<string> crew)>();
+            var spaceObjects = new Dictionary<uint, string>();
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                ProtoVessel pv = vessels[i];
+                string guid = pv.vesselID != Guid.Empty ? pv.vesselID.ToString("N") : null;
+                IList<string> crew = ReadCrew(pv);
+                bool spaceObject = pv.vesselType == VesselType.SpaceObject;
+                world.Add((pv.persistentId, guid, crew ?? new List<string>()));
+                if (spaceObject && guid != null && !spaceObjects.ContainsKey(pv.persistentId))
+                    spaceObjects[pv.persistentId] = guid;
+                if (FutureUseOverrideForTesting != null)
+                    result.Add(FutureUseOverrideForTesting(pv.persistentId, guid, crew, spaceObject, now));
+            }
+            if (FutureUseOverrideForTesting != null) return result;
+            List<ReFlyHoldEntry> entries = null;
+            if (ChainsOverrideForTesting == null && world.Count > 0
+                && !double.IsNaN(now) && !double.IsInfinity(now))
+            {
+                ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
+                    world, spaceObjects.Count > 0 ? spaceObjects : null, now, includeChains: false);
+                entries = scan.FutureEntries;
+            }
+            for (int i = 0; i < world.Count; i++)
+                result.Add(SelectFutureUse(entries, world[i].pid, world[i].guid,
+                    SceneEntryVesselScope.SceneEntryActiveVesselPid,
+                    SceneEntryVesselScope.SceneEntryActiveVesselGuid));
+            return result;
+        }
+
+        /// <summary>
+        /// Whether the future-use arm can find anything: a test answer is installed, or (with no
+        /// chain test seam) the effective recording set is not empty. Keeps a game with no
+        /// committed recording off the clock and vessel reads, as before.
+        /// </summary>
+        private static bool HasFutureUseInputs()
+        {
+            if (FutureUseOverrideForTesting != null) return true;
+            if (ChainsOverrideForTesting != null) return false;
+            IReadOnlyList<Recording> ers = EffectiveState.ComputeERS();
+            return ers != null && ers.Count > 0;
+        }
+
+        private static void LogFutureUseHold(string site, uint pid, ReFlyHoldEntry use)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.VerboseRateLimited(Tag,
+                "future-use-hold-" + pid.ToString(ic) + "-" + (use.Evidence ?? "?") + "-" + (use.RecordingId ?? "?"),
+                "Claimed vessel held by a committed future use: pid=" + pid.ToString(ic)
+                + " evidence=" + (use.Evidence ?? "?") + " rec=" + (use.RecordingId ?? "<none>")
+                + " firstClaimUT=" + use.FirstClaimUT.ToString("R", ic)
+                + " site=" + (site ?? "?") + " - the rewind hold classifier's own arm");
+        }
+
+        private static IList<string> ReadCrew(Vessel v)
+        {
+            if (v == null) return null;
+            List<ProtoCrewMember> crew = null;
+            try { crew = v.protoVessel != null ? v.protoVessel.GetVesselCrew() : v.GetVesselCrew(); }
+            catch (Exception) { crew = null; }
+            return CrewNames(crew);
+        }
+
+        private static IList<string> ReadCrew(ProtoVessel pv)
+        {
+            if (pv == null) return null;
+            List<ProtoCrewMember> crew = null;
+            try { crew = pv.GetVesselCrew(); }
+            catch (Exception) { crew = null; }
+            return CrewNames(crew);
+        }
+
+        private static IList<string> CrewNames(List<ProtoCrewMember> crew)
+        {
+            var names = new List<string>();
+            if (crew != null)
+                for (int c = 0; c < crew.Count; c++)
+                    if (crew[c] != null && !string.IsNullOrEmpty(crew[c].name))
+                        names.Add(crew[c].name);
+            return names;
+        }
+
+        private static bool IsSpaceObject(Vessel v)
+        {
+            try { return v != null && v.vesselType == VesselType.SpaceObject; }
+            catch (Exception) { return false; }
         }
 
         private static Dictionary<uint, GhostChain> ReadChains()

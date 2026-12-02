@@ -121,6 +121,8 @@ Not released yet.
   so it can't be picked up twice or keep working. (SEALED-FATE-RULINGS-2026-11-30)
 - **A Klaw-grabbed asteroid is a ghost after a rewind** to before the grab, also for grabs recorded
   by 1.0.3 and earlier.
+- **After a revert, a vessel a mission committed in that flight uses is a ghost until the use;**
+  Fly, Recover and Delete grey out for a vessel later flights use. (SEALED-FATE-RULINGS-2026-11-30)
 - **Ghost replays can no longer complete stock milestones or contract goals,** such as a first
   orbit, by entering a new situation. (GHOST-MAP-VESSEL-SITUATION-EVENTS)
 - **No more "Cannot dismiss" message after a tourism contract.** Stock's own tourist cleanup is no

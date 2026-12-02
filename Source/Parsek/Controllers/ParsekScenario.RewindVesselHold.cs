@@ -109,62 +109,211 @@ namespace Parsek
             List<RewindVesselHold.Hold> carriedRescueHolds =
                 new List<RewindVesselHold.Hold>(RewindVesselHold.Holds);
             var survivors = CollectSurvivingVesselIdentities(protoVessels);
+            CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
+                ReadVesselCrews(protoVessels), CollectSpaceObjectGuids(protoVessels), rewindUT,
+                includeChains: true);
+            Dictionary<uint, GhostChain> chains = scan.Chains;
+            List<ReFlyInvokeHold.ChangeClaim> changeClaims = scan.ChangeClaims;
+            var els = scan.Els;
+
+            List<ReFlyHoldEntry> merged = RewindVesselHold.Merge(scan.ChainEntries, scan.FutureEntries);
+            int notInWorld, claimsReleased;
+            List<RewindVesselHold.Hold> held = HoldWorldVessels(
+                protoVessels, merged, "rewind-hold", out notInWorld, out claimsReleased);
+
+            // A carried hold may predate the session's use of the released derelict (a launch
+            // save's own hold, RewindVesselHold.AddLandedRescueHolds): a pod the committed future
+            // itself flies, recovers, docks to or chains is left to that flight.
+            int podMatched, podFliesNotReplayed, rescueDropped;
+            List<ReFlyHoldEntry> carriedPodUses = ReFlyInvokeHold.Classify(
+                RewindVesselHold.CollectRescuePodIdentities(carriedRescueHolds), null,
+                scan.Ers, els, changeClaims, rewindUT,
+                rec => RewindSpawnScope.WillReplayAfterRewind(rec, rewindUT),
+                out podMatched, out podFliesNotReplayed);
+            carriedRescueHolds = RewindVesselHold.DropRescueHoldsTheFutureUses(
+                carriedRescueHolds, carriedPodUses, chains != null ? chains.Keys : null, out rescueDropped);
+
+            int rescueCarried;
+            List<RewindVesselHold.Hold> withCarried = RewindVesselHold.MergeCarriedRescueHolds(
+                held, carriedRescueHolds, rewindUT, CollectSurvivingVesselIdentities(protoVessels),
+                out rescueCarried);
+            RewindVesselHold.Replace(withCarried, source);
+            ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Rewind vessel hold: survivors={0} held={1} chainHolds={2} futureHolds={3} notInWorld={4} " +
+                "matchedWithoutFuture={5} changeClaims={6} claimsSkipped={7} spawnClaimsReleased={8} " +
+                "chainsNotReplayed={9} fliesNotReplayed={10} rescueClaims={11} rescueRowsSkipped={12} " +
+                "rescueHoldsCarried={13} spaceObjectClaims={14} cutoffUT={15:F1} source={16}",
+                survivors.Count, held.Count, scan.ChainEntries.Count, scan.FutureEntries.Count, notInWorld,
+                scan.MatchedWithoutFuture, changeClaims.Count, scan.ClaimsSkipped, claimsReleased,
+                scan.ChainsNotReplayed, scan.FliesNotReplayed, scan.RescueClaims, scan.RescueRowsSkipped,
+                rescueCarried, scan.SpaceObjectClaims, rewindUT, source));
+            return held.Count;
+        }
+
+        /// <summary>
+        /// What <see cref="ScanCommittedFutureUses"/> found: the chain holds (empty when the
+        /// chain arm was not asked for), the flies / recovery / changes / rescue uses, and the
+        /// inputs and counts the callers log or reuse.
+        /// </summary>
+        internal sealed class CommittedFutureUseScan
+        {
+            public List<ReFlyHoldEntry> ChainEntries = new List<ReFlyHoldEntry>();
+            public List<ReFlyHoldEntry> FutureEntries = new List<ReFlyHoldEntry>();
+            public List<ReFlyInvokeHold.ChangeClaim> ChangeClaims = new List<ReFlyInvokeHold.ChangeClaim>();
+            public Dictionary<uint, GhostChain> Chains;
+            public IReadOnlyList<Recording> Ers;
+            public IReadOnlyList<GameAction> Els;
+            public int ChainsNotReplayed;
+            public int ClaimsSkipped;
+            public int SpaceObjectClaims;
+            public int RescueClaims;
+            public int RescueRowsSkipped;
+            public int MatchedWithoutFuture;
+            public int FliesNotReplayed;
+        }
+
+        /// <summary>
+        /// Pure: the one predicate for "the committed future uses this vessel after
+        /// <paramref name="cutoffUT"/>" (rewind design 10.13 and 1.8 rule 5), over the vessels of
+        /// <paramref name="world"/> (pid, launch guid, the kerbals aboard). The chain arm
+        /// (<see cref="RewindVesselHold.CollectChainHolds(Dictionary{uint, GhostChain}, double, Func{uint, string}, Func{string, bool}, out int)"/>)
+        /// runs only when <paramref name="chains"/> is not null. The other arm is
+        /// <see cref="ReFlyInvokeHold.Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, IReadOnlyList{ReFlyInvokeHold.ChangeClaim}, double, Func{Recording, bool}, out int, out int)"/>
+        /// over the committed recordings of each vessel's launch (flies, recovery), the docks and
+        /// boards of <paramref name="trees"/> onto it (a claim by a superseded or non-replaying
+        /// recording skipped; a space object's claim with no launch guid takes the object's), and
+        /// the committed rescues out of it. A use counts only by POSITIVE launch identity, and a
+        /// flying recording only when it will replay (<paramref name="replays"/>, null = every
+        /// recording replays). The plain rewind, the Discard Re-fly, the stock revert hold and
+        /// the GC-2 / Fly gate (<c>ClaimedVesselDisposalGate.IsHeldLive</c>) all read this.
+        /// </summary>
+        internal static CommittedFutureUseScan ScanCommittedFutureUses(
+            IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
+            IReadOnlyDictionary<uint, string> spaceObjectGuidByPid,
+            IReadOnlyList<RecordingTree> trees,
+            Dictionary<uint, GhostChain> chains,
+            IReadOnlyList<Recording> ers,
+            IReadOnlyList<GameAction> els,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            double cutoffUT,
+            Func<Recording, bool> replays)
+        {
+            var scan = new CommittedFutureUseScan { Chains = chains, Ers = ers, Els = els };
+            var survivors = new List<(uint pid, string guid)>();
             var guidByPid = new Dictionary<uint, string>();
-            for (int i = 0; i < survivors.Count; i++)
+            if (world != null)
             {
-                if (survivors[i].pid != 0u && !guidByPid.ContainsKey(survivors[i].pid))
-                    guidByPid[survivors[i].pid] = survivors[i].guid;
+                for (int i = 0; i < world.Count; i++)
+                {
+                    survivors.Add((world[i].pid, world[i].guid));
+                    if (world[i].pid != 0u && !guidByPid.ContainsKey(world[i].pid))
+                        guidByPid[world[i].pid] = world[i].guid;
+                }
             }
             Func<uint, string> guidOf = pid =>
             {
                 string g;
                 return guidByPid.TryGetValue(pid, out g) ? g : null;
             };
-
-            List<RecordingTree> trees = RecordingStore.CommittedTrees;
-            Dictionary<uint, GhostChain> chains = trees != null && trees.Count > 0
-                ? GhostChainWalker.ComputeAllGhostChains(trees, rewindUT)
-                : null;
-            // A hold is only as good as the replay that ends it: a recording the rewind will not
+            var byId = new Dictionary<string, Recording>(StringComparer.Ordinal);
+            if (ers != null)
+                for (int i = 0; i < ers.Count; i++)
+                    if (ers[i] != null && !string.IsNullOrEmpty(ers[i].RecordingId) && !byId.ContainsKey(ers[i].RecordingId))
+                        byId[ers[i].RecordingId] = ers[i];
+            // A hold is only as good as the replay that ends it: a recording the load will not
             // play (historical, RewindSpawnScope.WillReplayAfterRewind - the strip and spawn gates'
             // own predicate) would neither ghost nor spawn the vessel back, so its use holds
             // nothing and the vessel stays live as before.
             Func<string, bool> recordingReplays = id =>
-                RewindSpawnScope.WillReplayAfterRewind(FindEffectiveRecordingById(id), rewindUT);
-            int chainsNotReplayed;
-            List<ReFlyHoldEntry> chainEntries = RewindVesselHold.CollectChainHolds(
-                chains, rewindUT, guidOf, recordingReplays, out chainsNotReplayed);
+            {
+                Recording rec;
+                if (string.IsNullOrEmpty(id) || !byId.TryGetValue(id, out rec)) return false;
+                return replays == null || replays(rec);
+            };
 
-            var supersededClaimants = GhostChainWalker.BuildSupersededClaimantMap(RecordingSupersedes);
+            if (chains != null)
+            {
+                int chainsNotReplayed;
+                scan.ChainEntries = RewindVesselHold.CollectChainHolds(
+                    chains, cutoffUT, guidOf, recordingReplays, out chainsNotReplayed);
+                scan.ChainsNotReplayed = chainsNotReplayed;
+            }
+
+            var supersededClaimants = GhostChainWalker.BuildSupersededClaimantMap(supersedes);
             int claimsSkipped;
             List<ReFlyInvokeHold.ChangeClaim> changeClaims = ReFlyInvokeHold.CollectChangeClaims(
-                trees, rewindUT,
+                trees, cutoffUT,
                 id => supersededClaimants.ContainsKey(id) || !recordingReplays(id),
                 out claimsSkipped);
-            int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
-                changeClaims, CollectSpaceObjectGuids(protoVessels));
+            scan.ClaimsSkipped = claimsSkipped;
+            scan.SpaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
+                changeClaims, spaceObjectGuidByPid);
             // A committed rescue takes its kerbal out of the vessel he was stranded in: that
             // vessel is held until the pickup and released empty after it (RewindVesselHold.ReleaseDueRescuePods).
-            var els = EffectiveState.ComputeELS();
             int rescueRowsSkipped;
             List<ReFlyInvokeHold.ChangeClaim> rescueClaims = CollectRescueClaimsForWorld(
-                ReadVesselCrews(protoVessels), els, rewindUT,
+                world, els, cutoffUT,
                 id => !supersededClaimants.ContainsKey(id) && recordingReplays(id),
                 out rescueRowsSkipped);
+            scan.RescueRowsSkipped = rescueRowsSkipped;
+            scan.RescueClaims = rescueClaims.Count;
             changeClaims.AddRange(rescueClaims);
+            scan.ChangeClaims = changeClaims;
+
             int matchedWithoutFuture;
             int fliesNotReplayed;
-            List<ReFlyHoldEntry> futureEntries = ReFlyInvokeHold.Classify(
-                survivors, null, EffectiveState.ComputeERS(), els,
-                changeClaims, rewindUT, rec => RewindSpawnScope.WillReplayAfterRewind(rec, rewindUT),
+            scan.FutureEntries = ReFlyInvokeHold.Classify(
+                survivors, null, ers, els,
+                changeClaims, cutoffUT, rec => replays == null || replays(rec),
                 out matchedWithoutFuture, out fliesNotReplayed);
+            scan.MatchedWithoutFuture = matchedWithoutFuture;
+            scan.FliesNotReplayed = fliesNotReplayed;
+            return scan;
+        }
 
-            List<ReFlyHoldEntry> merged = RewindVesselHold.Merge(chainEntries, futureEntries);
+        /// <summary>
+        /// <see cref="ScanCommittedFutureUses"/> over the live committed state: the committed
+        /// trees, ERS, ELS and the scenario's supersede rows, a recording replaying when
+        /// <see cref="RewindSpawnScope.WillReplayAfterRewind"/> says so at
+        /// <paramref name="cutoffUT"/>. <paramref name="includeChains"/> walks the ghost chains
+        /// for the chain arm (the GC-2 gate reads its chains itself).
+        /// </summary>
+        internal static CommittedFutureUseScan ScanLiveCommittedFutureUses(
+            IReadOnlyList<(uint pid, string guid, IList<string> crew)> world,
+            IReadOnlyDictionary<uint, string> spaceObjectGuidByPid,
+            double cutoffUT,
+            bool includeChains)
+        {
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            Dictionary<uint, GhostChain> chains = includeChains && trees != null && trees.Count > 0
+                ? GhostChainWalker.ComputeAllGhostChains(trees, cutoffUT)
+                : null;
+            var scenario = Instance;
+            IReadOnlyList<RecordingSupersedeRelation> supersedes =
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
+            return ScanCommittedFutureUses(
+                world, spaceObjectGuidByPid, trees, chains,
+                EffectiveState.ComputeERS(), EffectiveState.ComputeELS(), supersedes, cutoffUT,
+                rec => RewindSpawnScope.WillReplayAfterRewind(rec, cutoffUT));
+        }
+
+        /// <summary>
+        /// Takes every vessel of <paramref name="entries"/> out of <paramref name="protoVessels"/>
+        /// with a copy of it as its hold ghost's shape, releases the end spawn claim of every
+        /// recording that flies it (so it comes back at their end) and logs one line per held
+        /// vessel. <paramref name="notInWorld"/> counts entries with no vessel in the list.
+        /// </summary>
+        private static List<RewindVesselHold.Hold> HoldWorldVessels(
+            List<ProtoVessel> protoVessels, IList<ReFlyHoldEntry> entries, string logContext,
+            out int notInWorld, out int claimsReleased)
+        {
+            notInWorld = 0;
+            claimsReleased = 0;
             var held = new List<RewindVesselHold.Hold>();
-            int notInWorld = 0, claimsReleased = 0;
-            for (int m = 0; m < merged.Count; m++)
+            if (entries == null) return held;
+            for (int m = 0; m < entries.Count; m++)
             {
-                ReFlyHoldEntry entry = merged[m];
+                ReFlyHoldEntry entry = entries[m];
                 int index = FindHeldProtoVesselIndex(protoVessels, entry.Pid, entry.LaunchGuid);
                 if (index < 0)
                 {
@@ -191,7 +340,7 @@ namespace Parsek
                 for (int r = 0; r < entry.FlyingRecordingIds.Count; r++)
                 {
                     if (VesselGhoster.ReleaseTipSpawnClaimOnGhostedVessel(
-                            FindEffectiveRecordingById(entry.FlyingRecordingIds[r]), entry.Pid, "rewind-hold"))
+                            FindEffectiveRecordingById(entry.FlyingRecordingIds[r]), entry.Pid, logContext))
                         claimsReleased++;
                 }
 
@@ -204,34 +353,76 @@ namespace Parsek
                 held.Add(hold);
                 ParsekLog.Info(RewindVesselHold.Tag, RewindVesselHold.FormatHeldLine(hold));
             }
+            return held;
+        }
 
-            // A carried hold may predate the session's use of the released derelict (a launch
-            // save's own hold, RewindVesselHold.AddLandedRescueHolds): a pod the committed future
-            // itself flies, recovers, docks to or chains is left to that flight.
-            int podMatched, podFliesNotReplayed, rescueDropped;
-            List<ReFlyHoldEntry> carriedPodUses = ReFlyInvokeHold.Classify(
-                RewindVesselHold.CollectRescuePodIdentities(carriedRescueHolds), null,
-                EffectiveState.ComputeERS(), els, changeClaims, rewindUT,
-                rec => RewindSpawnScope.WillReplayAfterRewind(rec, rewindUT),
-                out podMatched, out podFliesNotReplayed);
-            carriedRescueHolds = RewindVesselHold.DropRescueHoldsTheFutureUses(
-                carriedRescueHolds, carriedPodUses, chains != null ? chains.Keys : null, out rescueDropped);
+        internal const string RewindHoldSourceStockRevert = "stock-revert";
 
-            int rescueCarried;
-            List<RewindVesselHold.Hold> withCarried = RewindVesselHold.MergeCarriedRescueHolds(
-                held, carriedRescueHolds, rewindUT, CollectSurvivingVesselIdentities(protoVessels),
-                out rescueCarried);
-            RewindVesselHold.Replace(withCarried, source);
+        /// <summary>
+        /// Rewind design 1.8 rule 5 on a stock revert (todo SEALED-FATE-RULINGS-2026-11-30): a
+        /// revert keeps the committed trees in memory and lands in the launch (or pre-launch)
+        /// world, so a tree committed during the reverted flight (a pre-switch Merge) can fly,
+        /// recover, destroy or dock to a vessel of that world after the reverted clock. The
+        /// ghost-chain feed holds the chain claims in flight; this pass holds the rest, as a plain
+        /// rewind does: every vessel <see cref="ScanCommittedFutureUses"/> finds a future use of
+        /// at the loaded save's clock leaves flightState for a hold that is ADDED to memory's
+        /// (<see cref="RewindVesselHold.AddHolds"/>; memory's holds stay, their vessels are not
+        /// in this world). Never held (<see cref="RewindVesselHold.SelectStockRevertHoldEntries"/>):
+        /// the reverted flight's own launch vessel (the scene-entry vessel, which intentionally
+        /// shares pid and guid with that flight's committed launch), a vessel a chain claims (the
+        /// chain feed's), and one already held. A vessel a Revert to Launch already loaded is
+        /// despawned by the flight load's hold restore (<c>RestoreRewindVesselHolds</c>, hold-live).
+        /// </summary>
+        private void ApplyStockRevertVesselHolds(IReadOnlyList<Recording> recordings, double loadedSaveUT)
+        {
+            double cutoffUT = ResolveDiscardReFlyHoldCutoffUT(loadedSaveUT);
+            if (double.IsNaN(cutoffUT))
+            {
+                ParsekLog.Warn(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Stock revert vessel hold skipped: the loaded save's clock is unusable (loadedSaveUT={0}); " +
+                    "no vessel of the reverted world is held", loadedSaveUT));
+                return;
+            }
+            var flightState = HighLogic.CurrentGame?.flightState;
+            if (flightState == null || flightState.protoVessels == null)
+            {
+                ParsekLog.Verbose(RewindVesselHold.Tag, "Stock revert vessel hold skipped: no flightState");
+                return;
+            }
+            List<ProtoVessel> protoVessels = flightState.protoVessels;
+            List<(uint pid, string guid, IList<string> crew)> world = ReadVesselCrews(protoVessels);
+            CommittedFutureUseScan scan = ScanLiveCommittedFutureUses(
+                world, CollectSpaceObjectGuids(protoVessels), cutoffUT, includeChains: true);
+
+            var worldGuid = new Dictionary<uint, string>();
+            for (int i = 0; i < world.Count; i++)
+                if (world[i].pid != 0u && !worldGuid.ContainsKey(world[i].pid))
+                    worldGuid[world[i].pid] = world[i].guid;
+            int launchVesselSkipped, chainSkipped, alreadyHeld;
+            List<ReFlyHoldEntry> selected = RewindVesselHold.SelectStockRevertHoldEntries(
+                scan.FutureEntries, scan.ChainEntries, RewindVesselHold.Holds,
+                SceneEntryVesselScope.SceneEntryActiveVesselPid,
+                SceneEntryVesselScope.SceneEntryActiveVesselGuid,
+                pid => { string g; return worldGuid.TryGetValue(pid, out g) ? g : null; },
+                out launchVesselSkipped, out chainSkipped, out alreadyHeld);
+
+            int notInWorld, claimsReleased;
+            List<RewindVesselHold.Hold> held = HoldWorldVessels(
+                protoVessels, selected, "stock-revert-hold", out notInWorld, out claimsReleased);
+            int added = RewindVesselHold.AddHolds(held, RewindHoldSourceStockRevert);
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
-                "Rewind vessel hold: survivors={0} held={1} chainHolds={2} futureHolds={3} notInWorld={4} " +
-                "matchedWithoutFuture={5} changeClaims={6} claimsSkipped={7} spawnClaimsReleased={8} " +
-                "chainsNotReplayed={9} fliesNotReplayed={10} rescueClaims={11} rescueRowsSkipped={12} " +
-                "rescueHoldsCarried={13} spaceObjectClaims={14} cutoffUT={15:F1} source={16}",
-                survivors.Count, held.Count, chainEntries.Count, futureEntries.Count, notInWorld,
-                matchedWithoutFuture, changeClaims.Count, claimsSkipped, claimsReleased,
-                chainsNotReplayed, fliesNotReplayed, rescueClaims.Count, rescueRowsSkipped,
-                rescueCarried, spaceObjectClaims, rewindUT, source));
-            return held.Count;
+                "Stock revert vessel hold: world={0} futureUses={1} held={2} added={3} " +
+                "launchVesselSkipped={4} chainHeldSkipped={5} alreadyHeld={6} notInWorld={7} " +
+                "changeClaims={8} claimsSkipped={9} spawnClaimsReleased={10} fliesNotReplayed={11} " +
+                "spaceObjectClaims={12} holdsNow={13} cutoffUT={14:F1}",
+                world.Count, scan.FutureEntries.Count, held.Count, added,
+                launchVesselSkipped, chainSkipped, alreadyHeld, notInWorld,
+                scan.ChangeClaims.Count, scan.ClaimsSkipped, claimsReleased, scan.FliesNotReplayed,
+                scan.SpaceObjectClaims, RewindVesselHold.Holds.Count, cutoffUT));
+            if (held.Count <= 0)
+                return;
+            ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(protoVessels), recordings);
+            CrewReservationManager.RescueOrphanedCrew(protoVessels);
         }
 
         /// <summary>

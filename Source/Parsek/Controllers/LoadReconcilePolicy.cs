@@ -1135,7 +1135,9 @@ namespace Parsek
             + "pickup hold (evidence rescue), which is released in place when the clock reaches the pickup, so "
             + "the loaded node's rescue holds replace memory's (RewindVesselHold.MergeRescueHoldsFromSave): a "
             + "revert to a launch made before the release gets the hold back for a world that lacks the pod, "
-            + "a save written after it brings none";
+            + "a save written after it brings none. A stock revert then ADDS the holds of what the committed "
+            + "future uses in the reverted-to world (ParsekScenario.ApplyStockRevertVesselHolds, rewind design "
+            + "1.8 rule 5), keeping memory's";
 
         // The landed world of these three loads can lack a rescue pod an earlier rewind held
         // (a launch or a rewind point written while it was held), so no recompute finds it again.

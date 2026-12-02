@@ -663,6 +663,9 @@ call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase revert-strip
 call ParsekScenario.ReleaseRevertCleanupOutsideFlight
 phase tree-state-restore
+phase revert-vessel-holds
+call KerbalsModule.ReadLoadedSaveUT
+call ParsekScenario.ApplyStockRevertVesselHolds
 phase revert-milestones
 call MilestoneStore.RestoreMutableState
 call PendingTreeSlot.UnstashPendingTreeOnRevert
