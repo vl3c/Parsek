@@ -1,0 +1,175 @@
+schema = 1
+id = "SR-1-stock-revert-holds-future-use"
+# =====================================================================================
+# SR-1: A STOCK REVERT TO LAUNCH HOLDS A VESSEL A COMMITTED FUTURE FLIGHT USES (PR #3000,
+# todo SEALED-FATE-RULINGS-2026-11-30, its stock revert Fix; rewind design 1.8 "As built:
+# rule 5 beyond the chain"). AUTHORED 2026-12-02 on `claude/project-thread-bl2hhq-revertlane`,
+# NEVER FLOWN: a reading run. Every pin below is derived from the source named beside it;
+# the ones marked GUESS are what the first flight confirms or re-pins.
+#
+# THE RULE. A stock revert keeps the committed trees in memory and lands in the launch world.
+# A tree committed during the reverted flight can fly a vessel of that world after the
+# reverted clock; `ParsekScenario.ApplyStockRevertVesselHolds` holds every such vessel (the
+# same `ScanCommittedFutureUses` predicate a plain rewind reads), never the reverted flight's
+# own launch vessel (`launchVesselSkipped`, recorded with the holds as a revert launch, so
+# GC-2 leaves it to the player), and, into FLIGHT, leaves the held vessel in the vessel list
+# (stock focuses by index after OnLoad; `worldEdit=kept-for-flight-hold-restore`) for the
+# flight load's hold restore to despawn (`RestoreRewindVesselHolds`, hold-live).
+#
+# HOST: `eva-construct-pad` (EVA-11 / EVA-13 / EVA-14). Kerbal X PRELAUNCH on the pad (pid
+# 3620499050, launch guid cb9f5ae95a7b4ec29f88bc81d2a32600, vessel 0 of the save) and the
+# crewless rover `rover fuel 0` (pid 1871615455, vessel 2) LANDED 153 m off, loaded at the
+# load. The save loads into FLIGHT on Kerbal X, so stock's PostInitState is that load and
+# Revert to Launch is available (VN-5's shape on gs1-two-stage-pad). The rover is listed
+# AFTER the pad vessel, so this host does not stress the focus-index half of the fix (a
+# held vessel listed before the launch vessel); it pins only that the launch vessel is still
+# the active one after the revert. No committed fixture has a pre-existing vessel listed
+# before a launchable pad vessel within physics range.
+#
+# THE STORY. Recording starts on Kerbal X (the launch flight), 1x to UT 35, then a stock map
+# Switch-To onto the rover (`SimulateStockSwitchClick`, the MapSwitchTo intent; target
+# loaded, not committed, so no pre-switch dialog): the rover becomes a standalone switch
+# segment of Kerbal X's tree (RSQ-5's shape: a vessel the tree never flew), recorded 1x to
+# UT 50. Stop, CommitTree (the in-flight commit also clears the switch segment session,
+# `ParsekFlightMergeFlow`, so the revert's scene exit runs no no-op discard), stop (RC-6),
+# then `RevertToLaunch` from the rover. The committed future now flies the rover after the
+# reverted clock (UT 25.4): `evidence=flies` (GUESS, RSQ-5's evidence for its segment).
+#
+# THE GC-2 PROBE. After the revert, 1x to UT 30 (the hold ghost's frames), then the Space
+# Center BEFORE the root recording's end (about UT 50), so Kerbal X's own committed flight is
+# still ahead of the clock: a KSC marker Recover of Kerbal X must go through (the revert
+# launch record drops the reverted recordings' claims; without it GC-2 greys Recover), and
+# one of the rover must find no live rover (held; EVA-11's REJECTED shape). GUESS: the KSC
+# load's world lacks the rover (the flight hold despawned it), so the refusal reason is
+# `kscrecover-vessel-not-found`; a greyed `kscrecover-button-locked` would also answer
+# REJECTED, which is why the step pins only REJECTED and the log pins forbid a completion.
+#
+# GUESSES the first flight confirms: every absolute UT (fixture UT 25.42; StartRecording
+# lands before UT 35, EVA-14 measured its start near UT 27); `futureUses=2` (Kerbal X's root
+# and the rover's segment) is NOT pinned, only `held=1 added=1 launchVesselSkipped=1`; the
+# Revert launch record's `recordings=` count (pinned [1-9]); `saved=1` on the flight-load
+# restore (memory had no holds before the revert); the hold ghost line's `from=` value
+# (pinned either); the recordings count (2: the root and the rover segment; window 2..3 in
+# case the optimizer cuts the root at the switch).
+#
+# RECORDINGS: Kerbal X's root (BG after the switch) + the rover's switch segment = 2.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) no committed flight
+# commits a tree that flies a pre-existing vessel and then reverts, so no host flight is
+# reusable; (2) every wait is an explicit-UT WarpToUT at 1x; (3) the dwells are the two
+# recordings' own spans and 5 s of hold ghost; (4)/(5) no burns, no coast; (6) every verb
+# fails fast, retry once; (7) count 2..3; (8) nightly until measured; (9) flight_efficiency.py
+# after the first green flight.
+# =====================================================================================
+tier = "nightly"
+description = "SR-1: a stock Revert to Launch holds a vessel a committed future flight uses (PR #3000). On eva-construct-pad a recording on the pad Kerbal X switches (stock map Switch-To) onto the landed rover, which becomes a switch segment of the tree; commit in flight, then Revert to Launch: the revert holds the rover (held=1, scene=FLIGHT, worldEdit=kept-for-flight-hold-restore), skips and records Kerbal X as the revert launch vessel, lands focused on Kerbal X, and the flight load's hold restore despawns the rover behind a hold ghost; at the Space Center GC-2 lets the reverted Kerbal X be recovered while its own flight is still ahead, and finds no live rover."
+instanceProfile = "stock-minimal"
+tags = ["SR-1", "stock-revert", "revert-to-launch", "rewind-hold", "switch-segment", "map-switch-to",
+        "foreign-vessel", "GC-2", "ksc", "recover", "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva-construct-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: boot hygiene.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # ACT 1: the launch flight recorded, then the Switch-To onto the rover.
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "35", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "sr1-switch" },                    expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "1871615455" },         expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "50", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active rover; stop it (RC-6).
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sr1-committed-${c0.count}" },     expect = "OK" },
+  # ACT 2: stock Revert to Launch, from the rover.
+  { cmd = "RevertToLaunch",                                       label = "rv", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "sr1-reverted-active-${rv.activePid}" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "30", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "sr1-held" },                      expect = "OK" },
+  # ACT 3: GC-2 at the Space Center while Kerbal X's committed flight is still ahead.
+  { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "sr1-ksc" },                       expect = "OK" },
+  { cmd = "KscMarkerRecover", args = { pid = "1871615455" },                 expect = "REJECTED", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "3620499050" },                 expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+D18 = ["committed-interaction-claiming"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Kerbal X's root and the rover's switch segment (header).
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+required = [
+  # ACT 1: the launch flight recorded, the rover a standalone switch segment of its tree.
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "MISSIONMARK label=sr1-switch ut=(?:(?!committree committed=true)[\\s\\S])*?created intentId=\\S+ sessionId=\\S+ treeId=\\S+ parentRecId=\\S+ segmentRecId=\\S+ branchPointId=\\S+ sourcePid=[0-9]+ focusedPid=1871615455 focusedName='rover fuel 0' reason=MapSwitchTo ",
+  "MISSIONMARK label=sr1-switch ut=[\\s\\S]*?committree committed=true",
+  # ACT 2: the revert, classified StockRevert into FLIGHT.
+  "reverttolaunch start pid=1871615455 name='rover fuel 0' ",
+  "reverttolaunch start [\\s\\S]*?Load classified: early=\\w+ refined=StockRevert scene=FLIGHT",
+  # THE FIX: the rover held for its committed future, the vessel left in the list for the flight load.
+  "reverttolaunch start (?:(?!reverttolaunch complete)[\\s\\S])*?\\[RewindHold\\][^\\r\\n]*Rewind held vessel for its committed future: pid=1871615455 name='rover fuel 0' guid=\\S+ rec=\\S+ firstClaimUT=[0-9]+\\.[0-9] evidence=flies flying=[1-9][0-9]* snapshot=yes",
+  "reverttolaunch start (?:(?!reverttolaunch complete)[\\s\\S])*?Stock revert vessel hold: world=[0-9]+ futureUses=[1-9][0-9]* held=1 added=1 launchVesselSkipped=1 [^\\r\\n]* scene=FLIGHT worldEdit=kept-for-flight-hold-restore ",
+  # The reverted flight's own launch vessel recorded with the holds (GC-2 leaves it alone).
+  "reverttolaunch start (?:(?!reverttolaunch complete)[\\s\\S])*?Revert launch vessel recorded: pid=3620499050 guid=cb9f5ae95a7b4ec29f88bc81d2a32600 recordings=[1-9][0-9]* [^\\r\\n]*reason=stock-revert",
+  # The flight load's hold restore despawns the live rover behind a hold ghost.
+  "reverttolaunch start [\\s\\S]*?Rewind vessel holds restored on flight load: saved=[1-9][0-9]* restored=0 heldLive=1 ",
+  "reverttolaunch start [\\s\\S]*?Ghosting vessel: pid=1871615455 name=rover fuel 0 ",
+  "reverttolaunch start (?:(?!MISSIONMARK label=sr1-ksc )[\\s\\S])*?Claimed vessel hold ghost shown: pid=1871615455 name='rover fuel 0' [^\\r\\n]*from=(?:despawn|rewind-save)",
+  # The launch vessel is the active vessel after the revert.
+  "reverttolaunch complete pid=3620499050 name='Kerbal X' situation=PRELAUNCH elapsed=",
+  "MISSIONMARK label=sr1-reverted-active-3620499050 ",
+  # ACT 3: GC-2 at the Space Center.
+  "MISSIONMARK label=sr1-ksc ut=[\\s\\S]*?kscrecover rejected reason=kscrecover-(?:vessel-not-found|button-locked) ",
+  "MISSIONMARK label=sr1-ksc ut=[\\s\\S]*?kscrecover complete pid=3620499050 vessel=Kerbal X ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick rejected",
+  "reverttolaunch rejected",
+  "reverttolaunch error",
+  "Load classified: early=\\w+ refined=QuickloadFlight ",
+  # The defect: a revert that holds nothing the committed future uses.
+  "Stock revert vessel hold: [^\\r\\n]* held=0 ",
+  "Stock revert vessel hold skipped",
+  # The fix's other half: the launch vessel is never held, and never despawned.
+  "Rewind held vessel for its committed future: pid=3620499050 ",
+  "Ghosting vessel: pid=3620499050 ",
+  # GC-2 never greys the reverted launch vessel, and no live rover is recovered.
+  "Blocked [^\\r\\n]* of claimed vessel '[^'\\r\\n]*' pid=3620499050 ",
+  "kscrecover complete pid=1871615455 ",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
