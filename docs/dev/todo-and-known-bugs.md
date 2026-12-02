@@ -20,7 +20,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY~~: with Firefly installed, ghosts showed no reentry flames, only their red heat glow [FILED 2026-12-02 from the owner's Steam rewatch (capsule reentry at 1x, main 7c7bd5b44); FIXED 2026-12-02 on branch `claude/project-thread-61xy7w`; owner ruling 2026-12-02 19:09Z "Ghosts draw stock-style flames"; visual, medium]
+## ~~GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY~~: with Firefly installed, ghosts showed no reentry flames, only their red heat glow [FILED 2026-12-02 from the owner's Steam rewatch (capsule reentry at 1x, main 7c7bd5b44); FIXED 2026-12-02 on branch `claude/project-thread-61xy7w`, H52 LIVE-PROVEN `2026-12-02_1940` PASS (`decision=Draw submitted=2 fxCopyRenders=5`); owner ruling 2026-12-02 19:09Z "Ghosts draw stock-style flames"; visual, medium]
 
 Cause: Firefly 1.0.6 sets `GameSettings.AERO_FX_QUALITY` to 0 at startup ("[Firefly] Turning the quality down to minimal"; the owner's settings.cfg then reads 0) because it replaces stock's flames with its own, drawn on real vessels only. Stock's `AerodynamicsFX.OnSettingsUpdate` copies that setting into `detailLevel`, and the ghost sheath (P9 Y1) follows stock's gate: `DecideSheath` read `DetailOff`, so the frame line read `candidates=0 drawn=0 other=N` for the whole 30 s reentry while the per-part glow ran at intensity 1.00. Deferred was not involved.
 
