@@ -2362,6 +2362,23 @@ namespace Parsek
                     $"re-aim substituted {substituted} member trajectory(ies) this frame");
         }
 
+        /// <summary>
+        /// Whether a loop-cycle watch must end because its recording is no longer a member of a
+        /// mission loop unit. A recording that loops on its own (its own Loop toggle, no mission
+        /// loop) was never a unit member, and the engine keeps drawing its cycles, so its watch
+        /// stays. A watch that was on a unit member last frame ends when the member is dropped,
+        /// whatever the recording's own toggle says: the unit's ghost is torn down.
+        /// </summary>
+        internal static bool ShouldExitWatchForLeftLoopUnit(
+            bool isUnitMember, bool loopsOnItsOwn, bool wasUnitMember)
+        {
+            if (isUnitMember) return false;
+            return wasUnitMember || !loopsOnItsOwn;
+        }
+
+        // The watched recording index while it was a mission loop unit member (-1 otherwise).
+        private int watchedUnitMemberIndex = -1;
+
         // Recompute the Mission LoopUnitSet only when its inputs change, then push the cached set
         // into the engine every frame. The signature captures everything MissionLoopUnitBuilder.Build
         // reads that can move the unit: the looping mission's identity (Id), tree (TreeId), cadence
@@ -2442,16 +2459,34 @@ namespace Parsek
             // camera latches onto a destroyed transform, leaving FlightCamera.Target null and
             // flooding stock KSP (FlightGlobals / Sun / CrewHatchController / AmbienceControl) with
             // NREs. Gated on WatchedLoopCycleIndex >= 0 so only loop-cycle watches are affected (a
-            // plain non-loop watch is never a unit member and must not be disturbed).
-            if (host.watchMode != null
-                && host.watchMode.WatchedRecordingIndex >= 0
-                && host.watchMode.WatchedLoopCycleIndex >= 0
-                && !host.cachedLoopUnits.IsMember(host.watchMode.WatchedRecordingIndex))
+            // plain non-loop watch is never a unit member and must not be disturbed), and a watch on a
+            // recording that loops on its own Loop toggle and was never a unit member stays.
+            if (host.watchMode == null
+                || host.watchMode.WatchedRecordingIndex < 0
+                || host.watchMode.WatchedLoopCycleIndex < 0)
+                watchedUnitMemberIndex = -1;
+            else
             {
-                ParsekLog.Info("CameraFollow",
-                    $"Watched mission member #{host.watchMode.WatchedRecordingIndex} left the loop unit " +
-                    "(interval trimmed out or loop off) - exiting watch before its ghost is torn down");
-                host.watchMode.ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonLoopUnitLeft);
+                int watchedIdx = host.watchMode.WatchedRecordingIndex;
+                bool isUnitMember = host.cachedLoopUnits.IsMember(watchedIdx);
+                Recording watchedRec = committed != null && watchedIdx < committed.Count
+                    ? committed[watchedIdx] : null;
+                bool loopsOnItsOwn = WatchModeController.RecordingLoopsOnItsOwn(watchedRec);
+                bool wasUnitMember = watchedUnitMemberIndex == watchedIdx;
+                watchedUnitMemberIndex = isUnitMember ? watchedIdx : -1;
+                if (ShouldExitWatchForLeftLoopUnit(isUnitMember, loopsOnItsOwn, wasUnitMember))
+                {
+                    ParsekLog.Info("CameraFollow",
+                        $"Watched mission member #{watchedIdx} left the loop unit " +
+                        "(interval trimmed out or loop off) - exiting watch before its ghost is torn down");
+                    host.watchMode.ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonLoopUnitLeft);
+                }
+                else if (!isUnitMember)
+                {
+                    ParsekLog.VerboseRateLimited("CameraFollow", $"plain-loop-watch-{watchedIdx}",
+                        $"Watched loop cycle on #{watchedIdx} is the recording's own loop (no mission loop unit): " +
+                        $"watch kept cycle={host.watchMode.WatchedLoopCycleIndex}");
+                }
             }
         }
 
