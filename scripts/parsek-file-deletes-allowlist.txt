@@ -59,6 +59,13 @@ Source/Parsek/TestCommands/ParsekTestCommandAddon.CaptureScreenshot.cs 1
 # Harness NewGame command: stock's New Game overwrite of the run's own saves/<save> folder
 # (files, then directories, keeping the top-level Ships/), at the main menu with no game loaded.
 Source/Parsek/TestCommands/ParsekTestCommandAddon.NewGame.cs 4
+# Mission Rewatch's return point (design-mission-rewatch.md 5.2, 6.2): the marker's own
+# temp + rename and the copy / point directory under GameData/Parsek/PluginData/Rewatch
+# (5 hits), and the restore that puts a WHOLE save folder back as it was before the visit
+# (6.2: a file the marker does not list is deleted, sidecars included). Like NewGame, every
+# save that could name a deleted sidecar is the visit's own and is replaced with the folder,
+# so the collector's rule has nothing left to protect there.
+Source/Parsek/Controllers/RewatchReturnPoint.cs 7
 # Part parity sweep (automation / in-game test only): op=reset removes its own label directory
 # under <KSP root>/parsek-partparity/<label>/, and the sweep deletes its own inflight.txt there
 # (once when a stale one is resolved at step start, once after each case) and its own

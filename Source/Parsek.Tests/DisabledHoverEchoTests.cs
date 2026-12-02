@@ -141,6 +141,8 @@ namespace Parsek.Tests
                 TimelineBudget, "Timeline warp - already running");
             yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, true),
                 TimelineBudget, "Timeline warp - deferred to KSC");
+            yield return Row(TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, true),
+                TimelineBudget, "Timeline warp - rewatching");
 
             yield return Row(RecordingsTableUI.LoopToggleDisabledReason(null),
                 RecordingsBudget, "Loop toggle - aggregate");
@@ -153,6 +155,16 @@ namespace Parsek.Tests
                 RecordingsBudget, "Mission watch - not in flight");
             yield return Row(MissionsWindowUI.MissionWatchDisabledReason(true, false),
                 RecordingsBudget, "Mission watch - nothing flying");
+            // The mission's Rewatch at the Space Center (design-mission-rewatch.md 5.1).
+            yield return Row(RewatchDecisions.HoverWrongScene, RecordingsBudget, "Mission rewatch - wrong scene");
+            yield return Row(RewatchDecisions.HoverSessionActive, RecordingsBudget, "Mission rewatch - running");
+            yield return Row(RewatchDecisions.HoverNoRoot, RecordingsBudget, "Mission rewatch - no root");
+            yield return Row(RewatchDecisions.HoverReFly, RecordingsBudget, "Mission rewatch - Re-Fly");
+            yield return Row(RewatchDecisions.HoverMergeUnfinished, RecordingsBudget, "Mission rewatch - merge");
+            yield return Row(RewatchDecisions.HoverPendingTree, RecordingsBudget, "Mission rewatch - pending tree");
+            yield return Row(RewatchDecisions.HoverPreviousPending, RecordingsBudget, "Mission rewatch - previous");
+            yield return Row(RewatchDecisions.HoverDiskSpace, RecordingsBudget, "Mission rewatch - disk");
+            yield return Row(RewatchDecisions.HoverNoLaunchSaveFallback, RecordingsBudget, "Mission rewatch - no launch save");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(false, true, false, true, true),
                 RecordingsBudget, "Mission warp - wrong scene");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(true, false, false, true, true),

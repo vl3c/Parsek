@@ -197,6 +197,10 @@ count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
+  # The proximity scan stands down during the watch (todo WATCH-PROXIMITY-TOAST).
+  "(?s)enterwatchmode complete: .*?\\[Flight\\] Proximity check skipped while a watch runs \\(watching=(?:True|False) drone=(?:True|False)\\)",
+  # The watch-end countdown on the near watch's end spawn (todo WATCH-END-COUNTDOWN).
+  "(?s)MISSIONMARK label=mine6-replay-before-end .*?\\[WatchEnd\\] watch end countdown: start reason=ghost-spawned rec=#([0-9]+) id=[0-9a-f]+ ship='Miner Watcher' seconds=5 spawnedPid=([0-9]+).*?\\[Policy\\] End spawn countdown: #\\1 \\\"Mining Rover RC\\\" id=[0-9a-f]+ pid=\\2 .*?watch end countdown: tick 1 reason=ghost-spawned rec=#\\1.*?watch end countdown: end reason=ghost-spawned rec=#\\1 elapsed=[4-6]\\.[0-9]s.*?\\[Policy\\] End spawn countdown complete: #\\1 id=[0-9a-f]+ pid=\\2 .*?\\[WatchEnd\\] watch end: the watched ghost is now a real vessel pid=\\2 name='Mining Rover RC' [^\\r\\n]*watch=near focus=StayOnShip",
   # --- ACT 1: the presses (TestCommandPartAction.cs:626-639 FormatAppliedLine) ---
   "partaction applied button=deploy pid=110406740 part='MiniDrill' [^\\r\\n]*count=4",
   "partaction applied button=startconverter pid=110406740 part='MiniDrill' [^\\r\\n]*converter='Surface Harvester' [^\\r\\n]*count=4",
@@ -273,6 +277,9 @@ required = [
   "(?s)MISSIONMARK label=mine6-spawned-true-.*?partaction applied button=inspect pid=[0-9]+ part='MiniISRU' [^\\r\\n]*state='(?:(?!:active=1)[^'\\r\\n])*' count=1 ",
 ]
 forbidden = [
+  "watch end countdown: start [^\\r\\n]*ship='#",
+  "watch end countdown: start [^\\r\\n]*ship='\\(none\\)'",
+  "watch end countdown: interrupted by=",
   "Idle on pad at scene exit",
   # Todo WATCH-END-SPAWN-RETURNS: the watch end never switches to the spawned rover.
   "Activated spawned vessel pid=",

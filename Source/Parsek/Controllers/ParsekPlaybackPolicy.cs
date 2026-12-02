@@ -146,6 +146,9 @@ namespace Parsek
             // Tell the engine which slot a continuation coast waits on to take its vessel over.
             engine.IsContinuationCoastTakeover = (idx, ut) => IsContinuationCoastTakeoverSlot(idx, ut);
 
+            // Tell the engine which slot the watch moves to at its end, so warp keeps it built.
+            engine.IsWatchSuccessorWarpExemptSlot = (idx, watched, ut) => IsWatchSuccessorWarpExemptSlot(idx, watched, ut);
+
             ParsekLog.Info("Policy", "ParsekPlaybackPolicy created and subscribed to engine events");
         }
 
@@ -1021,6 +1024,10 @@ namespace Parsek
                 bool isWarp = IsWarpActiveOverrideForTesting != null
                     ? IsWarpActiveOverrideForTesting()
                     : IsAnyWarpActiveFromGlobalsCore();
+                // The watched ghost's spawn is never deferred: warp goes to 1x now and the
+                // completion takes the 1x path below (owner ruling 2026-12-01 16:44Z).
+                if (ShouldExitWarpForWatchedEndSpawn(isWarp, isWatched))
+                    isWarp = ExitWarpForWatchedEndSpawn(evt);
                 var committedForRetire = RecordingStore.CommittedRecordings;
                 if (!evt.Flags.isMidChain
                     && evt.Index >= 0 && evt.Index < committedForRetire.Count)
@@ -1091,14 +1098,6 @@ namespace Parsek
                     var committed = RecordingStore.CommittedRecordings;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
-                        // If watching, the watch ends for the spawn (item 17, owner ruling
-                        // 2026-12-01 11:29Z): the camera stays on the player's vessel
-                        if (isWatched)
-                        {
-                            ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);
-                            host.ExitWatchModeFromPolicy(WatchEndWarp.ReasonGhostSpawned);
-                        }
-
                         if (SpawnVesselOrChainTipOverrideForTesting != null)
                             SpawnVesselOrChainTipOverrideForTesting(committed[evt.Index], evt.Index);
                         else
@@ -1107,13 +1106,26 @@ namespace Parsek
                         // Check if spawn actually succeeded
                         spawned = committed[evt.Index].VesselSpawned;
 
+                        // A watched spawn counts down with the camera held, then hands the
+                        // vessel over (todo WATCH-END-COUNTDOWN); the ghost stays meanwhile.
+                        if (isWatched && TryStartEndSpawnCountdown(evt, committed[evt.Index], spawned))
+                            return;
+
+                        // Otherwise the watch ends for the spawn (item 17, owner ruling
+                        // 2026-12-01 11:29Z): the camera stays on the player's vessel
+                        if (isWatched)
+                        {
+                            ArmFarWatchEndSpawnSwitch(evt.Index, committed[evt.Index]);
+                            ExitWatchModeForHandoff(WatchEndWarp.ReasonGhostSpawned);
+                        }
+
                         // If spawn succeeded and we were watching, announce the spawned vessel
                         // (focus goes to it only when the player's vessel is gone)
                         if (spawned && isWatched)
                         {
                             uint spawnedPid = committed[evt.Index].SpawnedVesselPersistentId;
                             if (spawnedPid != 0)
-                                host.OnWatchedGhostSpawnedFromPolicy(spawnedPid);
+                                NotifyWatchedGhostSpawned(spawnedPid);
                         }
 
                         // A permanent CannotSpawnSafely verdict is not a blocked spawn: no retry
@@ -1206,7 +1218,7 @@ namespace Parsek
                     var scenarioForActivation = ParsekScenario.Instance;
                     var supersedesForActivation = object.ReferenceEquals(null, scenarioForActivation)
                         ? null : scenarioForActivation.RecordingSupersedes;
-                    if (evt.Index >= 0 && evt.Index < committed.Count
+                    bool waitsForContinuation = evt.Index >= 0 && evt.Index < committed.Count
                         && GhostPlaybackLogic.TryGetPendingWatchActivationUT(
                             committed[evt.Index],
                             committed,
@@ -1214,7 +1226,18 @@ namespace Parsek
                             engine.HasActiveGhost,
                             out pendingContinuationUT,
                             supersedesForActivation,
-                            CurrentWatchedIdentityGuid()))
+                            CurrentWatchedIdentityGuid());
+                    // The watch ends here: the countdown replaces the few-second hold (not in a
+                    // rewatch, whose own Ending countdown follows the old hold).
+                    bool countdown = WatchEndCountdown.ShouldCountDownEndHold(waitsForContinuation)
+                        && RegularEndCountdownRuns(WatchEndCountdown.ReasonGhostEnded, evt.Index, evt.Flags.recordingId);
+                    if (countdown)
+                    {
+                        holdSeconds = WatchEndCountdown.Seconds;
+                        holdUntilRealTime = holdStartedRealTime + holdSeconds;
+                        holdMaxRealTime = holdUntilRealTime;
+                    }
+                    if (waitsForContinuation)
                     {
                         GhostPlaybackLogic.ComputePendingWatchHoldWindow(
                             holdSeconds,
@@ -1236,6 +1259,8 @@ namespace Parsek
                         }
                     }
                     StartEndWatchHold(holdUntilRealTime, pendingContinuationUT, holdMaxRealTime);
+                    if (countdown)
+                        StartEndHoldCountdown(evt);
 
                     // Trigger explosion if terminal was Destroyed
                     engine.TriggerExplosionIfDestroyed(evt.State, evt.Trajectory, evt.Index,

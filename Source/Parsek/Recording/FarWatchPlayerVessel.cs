@@ -11,14 +11,27 @@ namespace Parsek
     /// </summary>
     internal static class FarWatchPlayerVessel
     {
-        /// <summary>The player ship, or the active vessel when no drone exists; null when neither resolves.</summary>
+        /// <summary>
+        /// The player ship, or the active vessel when no drone exists; null when neither
+        /// resolves, and null while a drone exists with no ship behind it (a Mission Rewatch
+        /// flight, design-mission-rewatch.md 5.4: the player has no ship there, and the active
+        /// vessel is the drone).
+        /// </summary>
         internal static Vessel Resolve()
         {
+            if (ResolveIsShipless(CameraDroneIdentity.Exists, CameraDroneIdentity.ShipPid))
+                return null;
             uint pid;
             Guid guid;
             if (!CameraDroneIdentity.TryGetPlayerShip(out pid, out guid))
                 return ReadActiveVesselCore();
             return FindLoadedOrListedCore(pid, guid);
+        }
+
+        /// <summary>Pure: <see cref="Resolve"/> answers null because a drone exists with no ship.</summary>
+        internal static bool ResolveIsShipless(bool droneExists, uint shipPid)
+        {
+            return droneExists && shipPid == 0;
         }
 
         /// <summary>Pure: is a (pid, guid) pair the recorded player ship? An empty guid never matches.</summary>

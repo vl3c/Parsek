@@ -121,6 +121,9 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
+  # The watch-end countdown (todo WATCH-END-COUNTDOWN): the end hold counts down 5 s, then
+  # the hold's expiry hands back as before.
+  "(?s)\\[WatchEnd\\] watch end countdown: start reason=ghost-ended rec=#([0-9]+) id=8da7c2c2a6d84505b4bc121fdb9f528f ship='Jumping Flea' seconds=5 spawnedPid=0.*?Watch hold started for #\\1: 5s terminal=Destroyed.*?watch end countdown: tick 1 reason=ghost-ended rec=#\\1.*?watch end countdown: end reason=ghost-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s.*?Watch hold expired for #\\1 .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
   "\\[PlaybackScope\\] Replay scope installed from the save \\(load Cold\\): inScope=1 ",
   "farwatch start index=[0-9]+ mode=follow via=seam tree=",
   "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
@@ -140,6 +143,9 @@ required = [
   "farwatch status state=Idle ",
 ]
 forbidden = [
+  "watch end countdown: start [^\\r\\n]*ship='#",
+  "watch end countdown: start [^\\r\\n]*ship='\\(none\\)'",
+  "watch end countdown: interrupted by=",
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
   "rails=restore-refused",
   "rails warp mode restore threw",

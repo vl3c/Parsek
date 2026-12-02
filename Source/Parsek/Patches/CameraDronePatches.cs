@@ -28,9 +28,11 @@ namespace Parsek
             if (!CameraDroneIdentity.Exists)
                 return true;
             bool targetIsShip = v != null && FarWatchPlayerVessel.IsPlayerShip(v.persistentId, v.id);
+            bool targetIsRewatchDrone = v != null && CameraDroneIdentity.RewatchNoShip
+                && CameraDroneIdentity.IsDrone(v.persistentId, v.id);
             bool droneLive = IsDroneLiveCore();
             if (!ShouldRefuseSwitch(CameraDroneIdentity.Exists, CameraDroneIdentity.StripPending,
-                    CameraDroneIdentity.SwitchTokenHeld, targetIsShip, droneLive))
+                    CameraDroneIdentity.SwitchTokenHeld, targetIsShip, droneLive, targetIsRewatchDrone))
                 return true;
             __result = false;
             // Any other switch (the map Switch To and alarm Jump end the watch before this,
@@ -54,10 +56,16 @@ namespace Parsek
         /// Pure: refuse a switch while a live far watch owns the drone, unless Parsek holds the
         /// token, or the target is the player ship and the drone is no longer live.
         /// </summary>
+        /// <remarks>
+        /// <paramref name="targetIsRewatchDrone"/> lets the Mission Rewatch flight start focus its
+        /// own drone (design-mission-rewatch.md 5.3: stock's flight start sets the focused vessel
+        /// active, and the drone is that vessel).
+        /// </remarks>
         internal static bool ShouldRefuseSwitch(
-            bool droneExists, bool stripPending, bool tokenHeld, bool targetIsShip, bool droneLive)
+            bool droneExists, bool stripPending, bool tokenHeld, bool targetIsShip, bool droneLive,
+            bool targetIsRewatchDrone = false)
         {
-            if (!droneExists || stripPending || tokenHeld)
+            if (!droneExists || stripPending || tokenHeld || targetIsRewatchDrone)
                 return false;
             if (targetIsShip && !droneLive)
                 return false;

@@ -406,6 +406,16 @@ namespace Parsek
         /// </summary>
         private void Update()
         {
+            // Mission Rewatch (design-mission-rewatch.md 4): the Rewinding wait, the Entering
+            // watchdog and the visit's flight notices, in every game scene.
+            try
+            {
+                RewatchSession.Tick();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("Rewatch", "tick-threw", "Tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
+            }
             if (Planetarium.fetch == null)
                 return;
             // S9 game-mode gate: no route dispatch in an inert game (the static RouteStore
@@ -1066,6 +1076,9 @@ namespace Parsek
             // Far-watch drone ids kept for the strip after a scene exit (design-far-watch.md 7.5):
             // a load starts from a stripped save and no far watch survives a scene change.
             CameraDroneIdentity.ClearOnLoad("OnLoad");
+            // A Mission Rewatch flight start: its drone is focused by this load, so its identity
+            // is set again before stock loads the vessels (design-mission-rewatch.md 5.3).
+            RewatchSession.ReapplyDroneIdentityOnLoad(HighLogic.LoadedScene);
             // Jumped spans belong to the timeline that made them; a load starts another.
             ConverterJumpPolicy.ClearJumpedSpans("OnLoad");
             // The subject science mirror is the committed science at the last mirror pass's
@@ -1238,15 +1251,19 @@ namespace Parsek
             EarlyLoadKind earlyLoadKind = LoadReconcilePolicy.ClassifyEarly(
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFly,
                 classifySaveFileLoad, classifyRevertPending);
+            bool classifyRewatchReturn = ConsumeRewatchColdReturn();
             string coldReason = LoadReconcilePolicy.ResolveColdReason(
                 earlyLoadKind, classifyInitialLoadDone,
-                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder);
+                coldLoadsThisProcess, saveFolderBeforeDetect, HighLogic.SaveFolder, classifyRewatchReturn);
             var classification = new LoadClassificationFacts(
                 classifyInitialLoadDone, classifyRewinding, classifyReFlyInvoke, classifyDiscardReFlyTarget,
                 classifyHandoff, coldReason, classifySaveFileLoad, classifyRevertPending,
                 classifySaveFileLoad ? saveFileIntentAgeFrames : -1,
                 classifySaveFileLoad ? saveFileIntentNodeUT : double.NaN);
             ctx.Classify(classification, earlyLoadKind, coldReason);
+            // Mission Rewatch: the rewind's Space Center, the visit's flight start and the cold
+            // return each reach the session here (design-mission-rewatch.md 5.3, 6.3).
+            RewatchSession.OnScenarioLoad(HighLogic.LoadedScene, coldReason);
             if (earlyLoadKind != EarlyLoadKind.InSession)
                 LogLoadClassification(earlyLoadKind, LoadReconcilePolicy.ToLoadKind(earlyLoadKind), classification);
 

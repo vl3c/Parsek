@@ -1,0 +1,178 @@
+schema = 1
+id = "MRW-4-rewatch-crash-recovery"
+# =====================================================================================
+# MISSION REWATCH CRASH RECOVERY: THE GAME DIES MID-REWATCH, THE NEXT START PUTS THE SAVE
+# BACK. THE FIRST TWO-BOOT LANE.
+#
+# AUTHORED 2026-12-01 (branch `rewatch-twoboot`, docs/dev/design-mission-rewatch.md 6.4
+# and 11.20; the harness facility: design-autotest-harness-core.md "Two-boot lanes").
+# FIRST FLOWN 2026-12-01: `2026-12-01_1918` PARSEK-FAIL attempt 1 (664 s wall, mission 349 s;
+# leased copy stock-minimal, DLL built from this branch on 42c1251bb plus the recovery
+# message line). The two-boot facility did its job: boot 1 exited 13.9 s after the abandon
+# answered (`Quit state=Watching: the seam's abandon keeps the return point ...`), boot 2
+# launched with no re-staging, and its main-menu recovery logged `Recovered unfinished
+# rewatch folder=b1-pad-craft restored=4 deleted=0 unchanged=18 verified=True statOnly=5
+# hashed=17` before the LoadGame; careerCompare mrw4-ref vs mrw4-after clean (kerbals 5,
+# vessels 1, milestones 6). The one red: `Recovery message shown folder=b1-pad-craft
+# posted=False`, the recovery's screen message is dropped (todo
+# REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), quarantined by its two exact tokens. Re-flown with
+# the quarantine: `2026-12-01_2002` EXPECTED-FAIL attempt 1 (705 s wall, the same lines,
+# careerCompare PASS). FIXED on this branch: the addon's Awake runs inside
+# SceneManager.sceneLoaded, while stock's ScreenMessages refuses posts until
+# onLevelWasLoaded (a frame later), so the message now posts from the main menu's first
+# frame that takes it (`Recovery message shown folder=<f> posted=True frames=<n>`); the
+# quarantine is lifted and posted=True is required. LIVE-PROVEN on the fix:
+# `2026-12-01_2051` PASS attempt 1 (649 s wall, leased copy stock-minimal-2):
+# `Recovery message shown folder=b1-pad-craft posted=True frames=3`, careerCompare PASS.
+#
+# THE TWO-BOOT SHAPE: `Rewatch op=abandon` is the seam's test-only op that answers OK, arms
+# `RewatchSession.ArmAbandonQuit` and quits the game WITHOUT leaving the rewatch: the quit
+# path keeps the return point (`Quit state=<s>: the seam's abandon keeps the return point
+# for the next start's recovery`) and the marker and the copy stay in
+# GameData/Parsek/PluginData/Rewatch/. Its `relaunchAfter = "exit"` makes run.py wait for
+# the process to exit, set boot 1's KSP.log / Player.log aside and launch KSP again on the
+# SAME install with NO re-staging (the save, the channel files and the marker stay as boot
+# 1 left them). Boot 2's `RewatchRecoveryAddon` runs at the main menu, before the seam's
+# LoadGame, finds a Ready marker of another process and puts the folder back from the
+# copy. When the drive ends the two boots' logs are stitched into one KSP.log (a
+# `[harness] ---- relaunch: boot 2 ...` line between them), so one logContract reads boot
+# 1's entry lines and boot 2's recovery lines in order.
+#
+# HOST: MRW-1's (`b1-pad-craft`, SANDBOX): B1's pad hop records the mission and its
+# Rewind-to-Launch save in-run (see MRW-1's header for why no fixture can carry it).
+#
+# WHAT IT PROVES (design 6.4, 8 row 3):
+#   1. Boot 1 enters a rewatch (return point saved, the rewind, the drone adopted) and the
+#      process ends with no Leave and no restore of its own.
+#   2. Boot 2's main-menu recovery restores the folder from the copy, verified
+#      (`Recovered unfinished rewatch folder=b1-pad-craft restored=<n> ... verified=True`;
+#      restored is non-zero by design: the rewind and the flight start write the save) and
+#      shows its one screen message (`Recovery message shown ... posted=True`).
+#   3. The save boot 2 loads equals the save before the entry (careerCompare mrw4-ref vs
+#      mrw4-after, gating), and saving works after the recovery.
+#
+# LOG VALIDATION: the C# validator reads the latest session only (boot 2's); boot 2 records
+# nothing, so its REC rules are suppressed (hlib.spec_expects_live_recording_in_last_boot).
+# Boot 1's lines are read by the logContract below.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: MRW-1's prefix up to the start; a lane of its own because it quits.
+#   2 no idle waits: none; the relaunch waits for the exit (bounded at 120 s).
+#   3 minimal dwells: no warp; the abandon follows the start.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: verified pinned, the folder pinned, counts non-zero.
+#   8 tier: operator (two boots plus B1's hop; MRW-1 measured 457-476 s for one boot).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch crash recovery on b1-pad-craft, the first two-boot lane: B1's pad hop records a mission; at the Space Center Rewatch op=start enters the rewatch and op=abandon quits the game mid-rewatch, keeping the return point; run.py relaunches KSP on the same install without re-staging; boot 2's main-menu recovery puts the folder back (verified) with its one screen message, and the save it loads equals the save before the entry (careerCompare). First flown 2026-12-01 (`2026-12-01_1918`): the facility, the verified recovery and careerCompare green; the recovery's screen message was dropped (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), fixed on this branch: it now posts from a later main-menu frame."
+instanceProfile = "stock-minimal"
+tags = ["MRW-4", "rewatch", "two-boot", "relaunch", "crash-recovery", "save-compare", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b1_pad_hop"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: boot 1 LoadGame 240 + mission 900 + ExitToSpaceCenter 120 + SaveGame
+# 120 + Rewatch start 300 + status + abandon + the exit wait 120; boot 2's boot and
+# LoadGame 300 + SaveGame 120 + FlushAndQuit; about 2300; runtime 3000.
+steps = [
+  # ---- boot 1 ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # The reference save: the save as it stands before the entry.
+  { cmd = "SaveGame",          args = { name = "mrw4-ref" },                               expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },                   expect = "OK", budget = 300 },
+  # The start's OK is state=Watching with the drone adopted; status reads it once more.
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  # Boot 1 ends here: OK, then the game quits mid-rewatch keeping the return point.
+  { cmd = "Rewatch",           args = { op = "abandon" },                                  expect = "OK", relaunchAfter = "exit" },
+  # ---- boot 2: the recovery addon ran at the main menu before this LoadGame ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "mrw4-after" },                             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+chuteArmMaxRateMps    = 30
+chuteFullDeployAltMeters = 2500
+landedSituations      = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 360
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw4-ref", candidate = "mrw4-after" } ]
+# MRW-1's flights compared 5 kerbals, 1 vessel and 6 milestones on this host.
+minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until a reading run matches it: the hop's one committed tree.
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # Boot 1.
+  "\\[Rewatch\\] Return point saved folder=b1-pad-craft files=[1-9][0-9]* bytes=[0-9]+ ms=[0-9]+ ",
+  "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
+  "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "rewatch abandon: OK, then the game quits mid-rewatch",
+  "\\[Rewatch\\] Quit state=[A-Za-z]+: the seam's abandon keeps the return point for the next start's recovery",
+  # Boot 2: the recovery put the folder back, verified, and showed its one message.
+  "\\[Rewatch\\] Recovered unfinished rewatch folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
+  "\\[Rewatch\\] Recovery message shown folder=b1-pad-craft posted=True",
+  # In this order: boot 1's entry and abandon, no Leave and no restore, boot 2's recovery
+  # before its LoadGame's scene change to the Space Center.
+  "(?s)\\[Rewatch\\] Return point saved .*?\\[Rewatch\\] Adopted drone=(?:(?!\\[Rewatch\\] (?:Leave reason=|Return restore )).)*?\\[Rewatch\\] Quit state=(?:(?!\\[Rewatch\\] (?:Leave reason=|Return restore )).)*?\\[harness\\] ---- relaunch: boot 2 .*?\\[Rewatch\\] Recovered unfinished rewatch folder=b1-pad-craft .*?\\[Rewatch\\] Recovery message shown .*?Scene Change : From MAINMENU to ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  # The abandon bypasses the leave path, so boot 1 never leaves and never restores.
+  "\\[Rewatch\\] Leave reason=",
+  "\\[Rewatch\\] Return restore ",
+  "\\[Rewatch\\] Quit restore done",
+  "\\[Rewatch\\] Recovered unfinished rewatch [^\\n]*verified=False",
+  "\\[Rewatch\\] recovery: folder=[^ ]+ phase=[A-Za-z]+ was written by this game session",
+  "\\[Rewatch\\] recovery: folder=[^ ]+ changed before the visit started",
+  "\\[Rewatch\\] recovery: unreadable return point",
+  "\\[Rewatch\\] recovery threw ",
+  # The recovery's one screen message is posted (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN):
+  # never given up, never lost to the main menu closing first.
+  "\\[Rewatch\\] Recovery message shown [^\\n]*posted=False",
+  "\\[Rewatch\\] Recovery message not shown ",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

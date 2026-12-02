@@ -1205,6 +1205,14 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            // Rewatch, in the .Rewatch.cs partial: start answers at Watching, stop once the
+            // cold return's Space Center settled.
+            if (completionVerb == TestCommandRewatch.Verb)
+            {
+                TryCompleteRewatch(now);
+                return;
+            }
+
             bool done = false;
             string verdict = null;
             List<KeyValuePair<string, string>> payload = null;
@@ -1847,6 +1855,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.EvaMove(ParsedCommand cmd) => EvaMoveImpl(cmd);
         // FarWatch: body + two-phase completion in ParsekTestCommandAddon.FarWatch.cs.
         void ITestCommandExecutor.FarWatch(ParsedCommand cmd) => FarWatchImpl(cmd);
+        // Rewatch: body + two-phase completion in ParsekTestCommandAddon.Rewatch.cs.
+        void ITestCommandExecutor.Rewatch(ParsedCommand cmd) => RewatchImpl(cmd);
         // The Tracking Station route: bodies + two-phase completion in
         // ParsekTestCommandAddon.TrackingStationRoute.cs.
         void ITestCommandExecutor.GoToTrackingStation(ParsedCommand cmd) => GoToTrackingStationImpl(cmd);
@@ -1938,6 +1948,7 @@ namespace Parsek.TestCommands
                 case "PickUpFlag": exec.PickUpFlag(cmd); break;
                 case "EvaMove": exec.EvaMove(cmd); break;
                 case "FarWatch": exec.FarWatch(cmd); break;
+                case "Rewatch": exec.Rewatch(cmd); break;
                 case "GoToTrackingStation": exec.GoToTrackingStation(cmd); break;
                 case "LeaveTrackingStation": exec.LeaveTrackingStation(cmd); break;
                 case "MemoryProbe": exec.MemoryProbe(cmd); break;

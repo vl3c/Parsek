@@ -1277,7 +1277,8 @@ class SpecValidationRejectTests(unittest.TestCase):
         # 69 / 4 after MemoryProbe, an ADDITION by one: the leak soak's reading (RFF-8).
         # 70 / 4 after PlaceBeside, an ADDITION by one: the active vessel put beside another
         # in orbit through stock's Rendezvous cheat (RSQ-5).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 70)
+        # 71 / 4 after Rewatch, an ADDITION by one: Mission Rewatch step 1 (MRW-1).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 71)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11373,6 +11374,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-30-far-watch-w-overlap-copies.toml": "tier=operator by the calibration discipline (authored 2026-12-01, first flight `2026-12-01_2108` INVALID on a host the load sweep un-looped, re-hosted, tag `pending-flight`), NOT debt; design-far-watch.md 13 #30 / 17.4 (branch far-watch-w-overlap, todo FAR-WATCH-W-OVERLAP-COPIES) on `kerbin-splashdown-overlap-loop` (FW-2's host `kerbin-splashdown-recorded` with W1's Kerbal X looping alone every 600 s, harness/tools/build_kerbin_splashdown_overlap_loop.py): W during a far watch offers the newer copy of the plain overlap loop, followed when far, a hand-back to the near watch on it when it flies beside the ship; owed: the first green flight, then the ordinary promotion call",
         "FW-31-far-watch-w-mission-copies.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown, tag `pending-flight`), NOT debt; owner request 2026-12-01 (design-far-watch.md 13 #30 for a looped mission) on FW-22's host `eva2-lko-crewed`: the lane records an orbit-only Kerbal X mission with an EVA (two recordings), loops it every 490 s (unconstrained, so it overlaps), and W during a far watch moves to the mission's newest copy far from the watched one (the drone follows) and beside the ship (the 150 km hand-back); owed: the first flight, then the ordinary promotion call",
         "FW-22-watch-coasts-to-later-recording.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-END-CONTINUATION-COAST on SPW-4's host `eva2-lko-crewed`, which the lane builds into two recordings of Kerbal X with a gap (A ends in orbit, B's commit supersedes A's end spawn), rewinds and reloads four times (near watch, far watch, nobody watching, a far watch left mid-gap then 100x); AUTHORED 2026-11-29, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1109`, its third flight); owed: the ordinary promotion call",
+        "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
+        "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
+        "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
+        "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "FW-24-watch-coasts-to-switch-child.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-COAST-SWITCH-CHILD on FW-22's host `eva2-lko-crewed`, which the lane builds into Kerbal X recorded (A), a gap, then a Tracking Station Fly whose switch segment (B) is A's VesselSwitchContinuation child, rewinds and reloads twice (near watch, far watch); AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_2209`, its third flight); owed: the ordinary promotion call",
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
@@ -15008,6 +15013,14 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # Mission Rewatch step 1: the save after the return equals the save before the entry.
+        "MRW-1-rewatch-the-loop",
+        # The same comparison after a rewatch that ends by itself at the mission's end.
+        "MRW-2-rewatch-ends-by-itself",
+        # Mission Rewatch step 2: the mission-only refusals leave the save as it was.
+        "MRW-3-rewatch-mission-only",
+        # Mission Rewatch crash recovery: boot 2 puts the save back as it was.
+        "MRW-4-rewatch-crash-recovery",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19899,6 +19912,110 @@ class FarWatchSourceSyncTests(unittest.TestCase):
             self.assertIn('case "%s":' % op, text)
 
 
+class RewatchSourceSyncTests(unittest.TestCase):
+    """`Rewatch` (Mission Rewatch step 1, docs/dev/design-mission-rewatch.md 8). Reads OUTSIDE
+    harness/: the verb, arg keys, op values and refusal reasons of the comment-stripped
+    TestCommands/TestCommandRewatch.cs and its dispatcher rows, so the pre-launch validator
+    and a spec's pinned reasons cannot drift from the seam."""
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path),
+                        "the C# Rewatch tables moved; this mirror is vacuous: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_verb_keys_and_values_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandRewatch.cs")
+        arr = StockScreenSourceSyncTests._cs_string_array
+        self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
+        self.assertEqual(list(hlib.REWATCH_ARG_KEYS), ["op", "tree", "check", "target"])
+        self.assertIn('internal const string OpKey = "%s";' % hlib.REWATCH_OP_KEY, text)
+        self.assertIn('internal const string CheckKey = "%s";' % hlib.REWATCH_CHECK_KEY, text)
+        self.assertIn('internal const string TargetKey = "%s";' % hlib.REWATCH_TARGET_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_PROBE_CHECKS), arr(text, "CheckValues"))
+        self.assertIn('CheckMissingReason = "%s";' % hlib.REWATCH_CHECK_MISSING_REASON, text)
+        self.assertIn('CheckInvalidReason = "%s";' % hlib.REWATCH_CHECK_INVALID_REASON, text)
+        self.assertIn('TargetMissingReason = "%s";' % hlib.REWATCH_TARGET_MISSING_REASON, text)
+        for check in hlib.REWATCH_PROBE_CHECKS:
+            self.assertIn('case "%s":' % check, text)
+        # The checks that name a target, as CheckNeedsTarget lists them.
+        needs = text[text.index("internal static bool CheckNeedsTarget("):]
+        needs = needs[:needs.index("}")]
+        named = {"mapfocus": "MapFocus", "mapmenu": "MapMenu", "switch": "Switch", "cycle": "Cycle",
+                 "exitwatch": "ExitWatch", "gates": "Gates"}
+        for check, member in named.items():
+            self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
+                             "RewatchProbeCheck.%s" % member in needs, check)
+        self.assertIn('internal const string TreeKey = "%s";' % hlib.REWATCH_TREE_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_OPS), arr(text, "OpValues"))
+        self.assertIn('OpMissingReason = "%s";' % hlib.REWATCH_OP_MISSING_REASON, text)
+        self.assertIn('OpInvalidReason = "%s";' % hlib.REWATCH_OP_INVALID_REASON, text)
+        self.assertIn('TreeMissingReason = "%s";' % hlib.REWATCH_TREE_MISSING_REASON, text)
+        self.assertIn('ArgUnreadReason = "%s";' % hlib.REWATCH_ARG_UNREAD_REASON, text)
+        self.assertIn('EntryRefusedReasonPrefix = "%s";' % hlib.REWATCH_ENTRY_REFUSED_PREFIX, text)
+        self.assertIn('AbortedReason = "%s";' % hlib.REWATCH_ABORTED_ERROR, text)
+        self.assertIn('TimeoutReason = "%s";' % hlib.REWATCH_TIMEOUT_ERROR, text)
+        self.assertIn('NotWatchingReason = "%s";' % hlib.REWATCH_NOT_WATCHING_REASON, text)
+        self.assertIn('WrongSceneReason = "%s";' % hlib.REWATCH_WRONG_SCENE_REASON, text)
+        self.assertIn('tree == "%s"' % hlib.REWATCH_TREE_NAME_PREFIX, text)
+        self.assertIn("internal const double BudgetSeconds = 240.0;", text)
+        for op in hlib.REWATCH_OPS:
+            self.assertIn('case "%s":' % op, text)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.REWATCH_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.RESERVED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(240.0, hlib.dispatch_deferral_budget(verb))
+        dispatcher = self._source("TestCommands", "TestCommandDispatcher.cs")
+        self.assertIn('["Rewatch"] = VerbSceneRequirement.RequiresGameLoaded,', dispatcher)
+        far = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn("if (verb == TestCommandRewatch.Verb)", far)
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_return_point_path_is_the_c_sharp_one(self):
+        text = self._source("Controllers", "RewatchReturnPoint.cs")
+        for seg in hlib.REWATCH_RETURN_POINT_SEGMENTS:
+            self.assertIn('"%s"' % seg, text)
+
+    def test_the_step_validator(self):
+        v = hlib.validate_rewatch_step
+        self.assertEqual([], v(0, {"op": "start", "tree": "latest"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "name:Mun Express"}))
+        self.assertEqual([], v(0, {"op": "start", "tree": "${c0.tree0}"}))
+        self.assertEqual([], v(0, {"op": "stop"}))
+        self.assertEqual([], v(0, {"op": "status"}))
+        self.assertEqual([], v(0, {"op": "abandon"}))
+        bad = [
+            ({}, "op-missing"),
+            ({"op": "Start", "tree": "a"}, "op-invalid"),
+            ({"op": "start"}, "tree-missing"),
+            ({"op": "start", "tree": ""}, "tree-missing"),
+            ({"op": "start", "tree": "name:"}, "tree-missing"),
+            ({"op": "start", "tree": True}, "tree-missing"),
+            ({"op": "stop", "tree": "a"}, "arg-unread"),
+            ({"op": "start", "tree": "a", "at": "launch"}, "silently ignored"),
+            ({"op": "probe"}, "check-missing"),
+            ({"op": "probe", "check": "warp"}, "check-invalid"),
+            ({"op": "probe", "check": "mapfocus"}, "target-missing"),
+            ({"op": "probe", "check": "switch", "target": ""}, "target-missing"),
+            ({"op": "probe", "check": "cycle", "target": "Mun"}, "arg-unread"),
+            ({"op": "status", "check": "cycle"}, "arg-unread"),
+        ]
+        self.assertEqual([], v(0, {"op": "probe", "check": "cycle"}))
+        self.assertEqual([], v(0, {"op": "probe", "check": "gates"}))
+        self.assertEqual([], v(0, {"op": "probe", "check": "mapfocus", "target": "Mun"}))
+        self.assertEqual([], v(0, {"op": "probe", "check": "switch", "target": "${st.otherVesselPid}"}))
+        for args, reason in bad:
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn(reason, errs[0])
+
+
 class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):
     """The map-geometry pair (`DumpMapGeometry` + `MapCamera`,
     docs/dev/design-map-geometry-dump.md). Reads OUTSIDE harness/: the verbs, arg keys,
@@ -21448,6 +21565,10 @@ class AlarmJumpSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"vessel": "WP Orbital Station", "jump": "always"}))
         self.assertEqual([], v(0, {"pid": "4242"}))
         self.assertEqual([], v(0, {"pid": 4242, "jump": "never"}))
+        # A pid an earlier step answered (MRW-3: Rewatch op=status otherVesselPid) is checked
+        # when it resolves; a malformed reference is still refused.
+        self.assertEqual([], v(0, {"pid": "${st.otherVesselPid}", "jump": "always"}))
+        self.assertEqual(1, len(v(0, {"pid": "${st.otherVesselPid"})))
         for args, token in (({}, "alarmjump-target-arg-missing"),
                             ({"vessel": "A", "pid": "1"}, "alarmjump-target-arg-conflict"),
                             ({"pid": "0"}, "alarmjump-pid-arg-invalid"),
@@ -30573,3 +30694,118 @@ class IdsFileSelectionTests(unittest.TestCase):
         self.assertTrue(line.startswith(hlib.STOP_HONOURED_MARKER))
         self.assertIn("after 3 scenario(s)", line)
         self.assertIn("dropped=9", line)
+
+
+class RelaunchStepTests(unittest.TestCase):
+    """Two-boot lanes: the `relaunchAfter` step key's validation, the boot split, the
+    last-boot log-validation profile and the stitch helpers (pure halves of run.py's
+    relaunch; the real-loop legs are test_run_smoke.TwoBootSmokeTests)."""
+
+    LOAD = {"cmd": "LoadGame", "args": {"save": "${runSave}", "name": "persistent"},
+            "expect": "OK"}
+    QUIT = {"cmd": "FlushAndQuit", "expect": "OK"}
+
+    def _abandon(self, mode="exit", **extra):
+        step = {"cmd": "Rewatch", "args": {"op": "abandon"}, "expect": "OK",
+                "relaunchAfter": mode}
+        step.update(extra)
+        return step
+
+    def _errors(self, steps, driver=None):
+        return hlib.validate_relaunch_steps(steps, driver or {}, "b1-pad-craft")
+
+    def test_the_two_shapes_validate(self):
+        self.assertEqual([], self._errors([self.LOAD, self._abandon("exit"), self.LOAD,
+                                           self.QUIT]))
+        status = {"cmd": "Rewatch", "args": {"op": "status"}, "expect": "OK",
+                  "relaunchAfter": "kill"}
+        self.assertEqual([], self._errors([self.LOAD, status, self.LOAD, self.QUIT]))
+        quit_then = dict(self.QUIT, relaunchAfter="exit")
+        self.assertEqual([], self._errors([self.LOAD, quit_then, self.LOAD, self.QUIT]))
+
+    def test_a_bool_or_unknown_value_is_refused(self):
+        for bad in (True, "yes", 1):
+            errs = self._errors([self.LOAD, self._abandon(bad), self.LOAD, self.QUIT])
+            self.assertTrue(any("must be one of" in e for e in errs), (bad, errs))
+
+    def test_exit_needs_a_quitting_step_and_kill_refuses_one(self):
+        status = {"cmd": "Rewatch", "args": {"op": "status"}, "expect": "OK",
+                  "relaunchAfter": "exit"}
+        errs = self._errors([self.LOAD, status, self.LOAD, self.QUIT])
+        self.assertTrue(any("only follows a step that quits" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon("kill"), self.LOAD, self.QUIT])
+        self.assertTrue(any("races the game's own exit" in e for e in errs), errs)
+
+    def test_expect_ok_not_last_and_the_next_step_is_the_staged_loadgame(self):
+        errs = self._errors([self.LOAD, self._abandon(expect="ERROR"), self.LOAD, self.QUIT])
+        self.assertTrue(any("must expect OK" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon()])
+        self.assertTrue(any("the last step cannot relaunch" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon(), self.QUIT])
+        self.assertTrue(any("must be the next boot's LoadGame" in e for e in errs), errs)
+        other = {"cmd": "LoadGame", "args": {"save": "elsewhere", "name": "persistent"},
+                 "expect": "OK"}
+        errs = self._errors([self.LOAD, self._abandon(), other, self.QUIT])
+        self.assertTrue(any("loads the staged save" in e for e in errs), errs)
+        literal = {"cmd": "LoadGame", "args": {"save": "b1-pad-craft", "name": "persistent"},
+                   "expect": "OK"}
+        self.assertEqual([], self._errors([self.LOAD, self._abandon(), literal, self.QUIT]))
+
+    def test_mission_steps_and_autorun_are_refused(self):
+        mission = {"phase": "mission", "expect": "MISSION-OK", "relaunchAfter": "kill"}
+        errs = self._errors([self.LOAD, mission, self.LOAD, self.QUIT])
+        self.assertTrue(any("mission-phase step" in e for e in errs), errs)
+        errs = self._errors([self.LOAD, self._abandon(), self.LOAD, self.QUIT],
+                            driver={"autorun": {"tests": "X"}})
+        self.assertTrue(any("cannot use autorun" in e for e in errs), errs)
+
+    def test_the_committed_two_boot_lane_validates_and_a_bad_value_reds_it(self):
+        spec = load_spec("MRW-4-rewatch-crash-recovery.toml")
+        res = hlib.validate_spec(spec, load_registry())
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(2, hlib.spec_boot_count(spec))
+        steps = spec["driver"]["steps"]
+        idx = [i for i, s in enumerate(steps) if "relaunchAfter" in s]
+        self.assertEqual(1, len(idx))
+        steps[idx[0]]["relaunchAfter"] = True
+        res = hlib.validate_spec(spec, load_registry())
+        self.assertTrue(any("relaunchAfter" in e for e in res.errors), res.errors)
+
+    def test_boot_split_and_count(self):
+        steps = [self.LOAD, self._abandon(), self.LOAD,
+                 {"cmd": "SaveGame", "args": {"name": "x"}, "expect": "OK"}, self.QUIT]
+        self.assertEqual([[0, 1], [2, 3, 4]], hlib.split_steps_into_boots(steps))
+        self.assertEqual(2, hlib.spec_boot_count({"driver": {"steps": steps}}))
+        self.assertEqual([[0, 1]], hlib.split_steps_into_boots([self.LOAD, self.QUIT]))
+        self.assertEqual(1, hlib.spec_boot_count({"driver": {"steps": [self.LOAD, self.QUIT]}}))
+        self.assertIsNone(hlib.step_relaunch_mode(self.QUIT))
+        self.assertEqual("exit", hlib.step_relaunch_mode(self._abandon()))
+
+    def test_the_log_validation_profile_reads_the_last_boot(self):
+        auto = {"cmd": "SetSetting", "args": {"name": "autoRecordOnLaunch", "value": "true"},
+                "expect": "OK"}
+        one_boot = {"driver": {"steps": [self.LOAD, auto, self.QUIT]}}
+        self.assertTrue(hlib.spec_expects_live_recording_in_last_boot(one_boot))
+        two_boot = {"driver": {"steps": [self.LOAD, auto, self._abandon(), self.LOAD,
+                                         self.QUIT]}}
+        # The spec records in boot 1; the validator reads boot 2's session, which records
+        # nothing, so REC-001 / REC-003 are suppressed there.
+        self.assertTrue(hlib.spec_expects_live_recording(two_boot))
+        self.assertFalse(hlib.spec_expects_live_recording_in_last_boot(two_boot))
+        late = {"driver": {"steps": [self.LOAD, self._abandon(), self.LOAD, auto,
+                                     self.QUIT]}}
+        self.assertTrue(hlib.spec_expects_live_recording_in_last_boot(late))
+
+    def test_set_aside_names_and_stitch(self):
+        self.assertEqual("KSP.boot1.log", hlib.relaunch_set_aside_name("KSP.log", 1))
+        self.assertEqual("Player.boot2.log", hlib.relaunch_set_aside_name("Player.log", 2))
+        self.assertTrue(hlib.is_relaunch_set_aside_name("KSP.boot1.log"))
+        self.assertTrue(hlib.is_relaunch_set_aside_name("Player.boot12.log"))
+        for name in ("KSP.log", "KSP.bootx.log", "Other.boot1.log", "KSP.boot1.log.bak", ""):
+            self.assertFalse(hlib.is_relaunch_set_aside_name(name), name)
+        text = hlib.stitch_boot_logs(["a\r\n", "b", "c\n"])
+        self.assertEqual("a\r\n" + hlib.RELAUNCH_STITCH_MARKER % 2 + "\nb\n"
+                         + hlib.RELAUNCH_STITCH_MARKER % 3 + "\nc\n", text)
+        self.assertNotIn("[Parsek]", hlib.RELAUNCH_STITCH_MARKER)
+        self.assertTrue((hlib.RELAUNCH_STITCH_MARKER % 2).startswith(
+            hlib.RELAUNCH_STITCH_PREFIX + "2 "))

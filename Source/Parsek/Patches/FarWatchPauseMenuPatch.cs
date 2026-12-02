@@ -3,12 +3,30 @@ using HarmonyLib;
 
 namespace Parsek
 {
+    /// <summary>What a blocked-list pause-menu button does now (read live at draw and at click).</summary>
+    internal enum PauseMenuButtonAction
+    {
+        /// <summary>Stock's own button, enabled as stock enables it.</summary>
+        Stock,
+        /// <summary>Greyed: "Stop watching first ([ or ])" (a far watch holds the flight exits).</summary>
+        BlockedByFarWatch,
+        /// <summary>Greyed: "Not available while rewatching" (Revert, Save, Load in a rewatch).</summary>
+        BlockedByRewatch,
+        /// <summary>Enabled, and the click leaves the rewatch instead of stock's save-and-exit.</summary>
+        LeaveRewatch,
+    }
+
     /// <summary>
     /// The pause menu during a far watch (design-far-watch.md 9.3): Save, Load, Revert, Space
     /// Center, Tracking Station, Quit and Main Menu are greyed through stock's own interactable
     /// condition, with stock's own <c>tooltipText</c> carrying "Stop watching first ([ or ])".
     /// The condition reads the far watch live, so the buttons come back the moment it ends, and
     /// in Aborted with no hand-back (7.6), where a scene exit is the only way out.
+    /// During a Mission Rewatch's visit (design-mission-rewatch.md 6.1, step 3) Space Center,
+    /// Tracking Station, Main Menu (and a scenario's Quit) stay enabled and their click leaves
+    /// the rewatch the way [ or ] does (the countdown, a second press skips it), never stock's
+    /// save-and-exit; Revert, Save and Load stay greyed. After a failed restore Main Menu and
+    /// Quit are stock's own again (11.14).
     /// </summary>
     [HarmonyPatch(typeof(PauseMenu), "draw")]
     internal static class FarWatchPauseMenuPatch
@@ -67,13 +85,34 @@ namespace Parsek
             if (button != null && IsBlockedLabel(button.OptionText, labels))
             {
                 Func<bool> original = button.OptionInteractableCondition;
+                Callback originalSelected = button.onOptionSelected;
                 string originalTip = button.tooltipText;
                 DialogGUIButton b = button;
+                string optionText = button.OptionText;
+                bool menuExit = IsMainMenuExitLabel(optionText, labels);
+                bool rewatchExit = IsRewatchExitLabel(optionText, labels);
                 button.OptionInteractableCondition = () =>
                 {
-                    bool blocked = FarWatchHoldsTheFlightExits();
-                    b.tooltipText = blocked ? FarWatchShipSafety.StopWatchingFirstHoverText : originalTip;
-                    return !blocked && (original == null || original());
+                    PauseMenuButtonAction action = ReadAction(menuExit, rewatchExit);
+                    b.tooltipText = TooltipFor(action, menuExit, originalTip);
+                    if (action == PauseMenuButtonAction.LeaveRewatch)
+                        return true;
+                    return action == PauseMenuButtonAction.Stock && (original == null || original());
+                };
+                button.onOptionSelected = () =>
+                {
+                    PauseMenuButtonAction action = ReadAction(menuExit, rewatchExit);
+                    if (action == PauseMenuButtonAction.LeaveRewatch)
+                    {
+                        LeaveRewatchFromPauseMenu(optionText, menuExit);
+                        return;
+                    }
+                    if (action != PauseMenuButtonAction.Stock)
+                    {
+                        ParsekLog.Verbose("FarWatch", "pause menu press refused button=" + optionText + " action=" + action);
+                        return;
+                    }
+                    originalSelected?.Invoke();
                 };
                 n++;
             }
@@ -83,6 +122,85 @@ namespace Parsek
                     n += Wrap(node.children[k], labels, depth + 1);
             }
             return n;
+        }
+
+        private static PauseMenuButtonAction ReadAction(bool menuExit, bool rewatchExit)
+        {
+            return DecideButton(menuExit, rewatchExit, RewatchHooks.CallMainMenuExitOpen(),
+                RewatchHooks.CallIsInVisitFlight(), RewatchHooks.CallIsRunning(), FarWatchHoldsTheFlightExits());
+        }
+
+        /// <summary>The leave hover on an exit kept open in a rewatch, the block hovers, else stock's own.</summary>
+        internal static string TooltipFor(PauseMenuButtonAction action, bool menuExit, string originalTip)
+        {
+            switch (action)
+            {
+                case PauseMenuButtonAction.BlockedByFarWatch:
+                    return FarWatchShipSafety.StopWatchingFirstHoverText;
+                case PauseMenuButtonAction.BlockedByRewatch:
+                    return RewatchHooks.NotWhileRewatchingText;
+                case PauseMenuButtonAction.LeaveRewatch:
+                    return menuExit ? LeaveRewatchToMainMenuHoverText : LeaveRewatchToSpaceCenterHoverText;
+                default:
+                    return originalTip;
+            }
+        }
+
+        internal const string LeaveRewatchToSpaceCenterHoverText =
+            "Leaves the rewatch: your save is put back, then the Space Center";
+        internal const string LeaveRewatchToMainMenuHoverText =
+            "Leaves the rewatch: your save is put back, then the main menu";
+
+        /// <summary>
+        /// The click of an exit kept open in a rewatch: the pause menu closes (so the countdown
+        /// runs; a paused game holds it) and the session takes the end request, the main menu
+        /// as the destination for Main Menu / Quit, the Space Center for the rest. Stock's
+        /// save-and-exit never runs, so nothing writes the rewound game here.
+        /// </summary>
+        private static void LeaveRewatchFromPauseMenu(string optionText, bool menuExit)
+        {
+            ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + (optionText ?? "(none)")
+                + " leaves the rewatch dest=" + (menuExit ? "MAINMENU" : "SPACECENTER")
+                + ": the pause menu closes, stock's save-and-exit does not run");
+            try
+            {
+                if (PauseMenu.exists && PauseMenu.isOpen)
+                    PauseMenu.Close();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewatchDecisions.Tag, "pause menu close threw " + ex.GetType().Name);
+            }
+            RewatchHooks.CallRequestPauseMenuExit(menuExit);
+        }
+
+        /// <summary>
+        /// Pure: what a blocked-list button does. After a failed rewatch restore Main Menu and
+        /// Quit are stock's (11.14: the main menu loads no save, quitting there is the way out).
+        /// In the rewatch's visit the four exits leave the rewatch (step 3). Anything else in a
+        /// rewatch is greyed (Revert, Save, Load; and the exits outside the visit, where the
+        /// scene-load gate would refuse them). Outside a rewatch the far watch's block applies.
+        /// </summary>
+        internal static PauseMenuButtonAction DecideButton(bool isMainMenuExit, bool isRewatchExit,
+            bool rewatchMainMenuOpen, bool rewatchInVisit, bool rewatchRunning, bool farWatchHoldsExits)
+        {
+            if (isMainMenuExit && rewatchMainMenuOpen)
+                return PauseMenuButtonAction.Stock;
+            if (rewatchInVisit && isRewatchExit)
+                return PauseMenuButtonAction.LeaveRewatch;
+            if (rewatchRunning)
+                return PauseMenuButtonAction.BlockedByRewatch;
+            return ExitStaysBlocked(farWatchHoldsExits, isMainMenuExit, rewatchMainMenuOpen)
+                ? PauseMenuButtonAction.BlockedByFarWatch : PauseMenuButtonAction.Stock;
+        }
+
+        /// <summary>Pure: the label is Space Center, Tracking Station, Quit or Main Menu (the last four blocked keys).</summary>
+        internal static bool IsRewatchExitLabel(string optionText, string[] labels)
+        {
+            if (labels == null || labels.Length < 4)
+                return false;
+            int n = labels.Length;
+            return IsBlockedLabel(optionText, new[] { labels[n - 4], labels[n - 3], labels[n - 2], labels[n - 1] });
         }
 
         /// <summary>Pure: a pause-menu label is one of the blocked ones (stock may wrap it in a color tag).</summary>
@@ -97,6 +215,25 @@ namespace Parsek
                     return true;
             }
             return false;
+        }
+
+        /// <summary>Pure: the label is Quit or Main Menu (the last two blocked keys), the ways to the main menu.</summary>
+        internal static bool IsMainMenuExitLabel(string optionText, string[] labels)
+        {
+            if (labels == null || labels.Length < 2)
+                return false;
+            return IsBlockedLabel(optionText, new[] { labels[labels.Length - 2], labels[labels.Length - 1] });
+        }
+
+        /// <summary>
+        /// Pure: a blocked exit stays greyed while the far watch holds the flight exits, except
+        /// Quit and Main Menu once a Mission Rewatch could not put the save back
+        /// (design-mission-rewatch.md 11.14): the main menu loads no save, and quitting the game
+        /// there is how the next start puts the save back.
+        /// </summary>
+        internal static bool ExitStaysBlocked(bool farWatchHoldsExits, bool isMainMenuExit, bool rewatchMainMenuOpen)
+        {
+            return farWatchHoldsExits && !(isMainMenuExit && rewatchMainMenuOpen);
         }
 
         private static bool FarWatchHoldsTheFlightExits()

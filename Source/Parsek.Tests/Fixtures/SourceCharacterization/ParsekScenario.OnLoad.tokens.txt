@@ -16,6 +16,7 @@ C:InFlightRecoveryRequest.Clear
 S:"OnLoad"
 C:CameraDroneIdentity.ClearOnLoad
 S:"OnLoad"
+C:RewatchSession.ReapplyDroneIdentityOnLoad
 C:ConverterJumpPolicy.ClearJumpedSpans
 S:"OnLoad"
 C:CommittedMilestoneReach.ClearSubjectScienceMirror
@@ -93,11 +94,14 @@ A:classifyHandoff
 C:InSessionStagedStateHandoff.DescribeForClassification
 A:earlyLoadKind
 C:LoadReconcilePolicy.ClassifyEarly
+A:classifyRewatchReturn
+C:ConsumeRewatchColdReturn
 A:coldReason
 C:LoadReconcilePolicy.ResolveColdReason
 A:classification
 C:LoadClassificationFacts
 C:ctx.Classify
+C:RewatchSession.OnScenarioLoad
 C:LogLoadClassification
 C:LoadReconcilePolicy.ToLoadKind
 A:initialLoadDone

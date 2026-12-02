@@ -15,7 +15,9 @@ namespace Parsek
     {
         ProjectedVelocity,
         LastForwardFallback,
-        ArbitraryPerpendicularFallback
+        ArbitraryPerpendicularFallback,
+        /// <summary>No usable velocity and no last forward: stock's surface north (FoRModes.SRF_NORTH).</summary>
+        StationaryNorth
     }
 
     internal enum OverlapBridgeRetargetState
@@ -138,6 +140,14 @@ namespace Parsek
         private string lastLoggedWatchTargetMismatch;
         private string lastLoggedWatchFocusKey;
         private string lastLoggedHorizonVectorKey;
+        // The horizon proxy's shown forward and its eased turn (WatchHorizonEase), with the ghost
+        // state and camera mode it belongs to: another of either snaps instead of easing.
+        private WatchHorizonEaseState horizonEase;
+        private GhostPlaybackState horizonEaseOwner;
+        private WatchCameraMode horizonEaseMode;
+        private HorizonForwardSource horizonEaseLastSource;
+        private long horizonEaseLoopCycle;
+        private int horizonEasePlaybackIndex;
         private bool lastMapViewEnabled;
         private bool pendingMapFocusRestore;
         internal bool ensureGhostOrbitRenderersAttempted;
@@ -1167,8 +1177,17 @@ namespace Parsek
                 ? " [Horizon]" : " [Free]";
             const float boxW = WatchOverlayBox.BoxWidth;
             GUIStyle titleStyle = watchOverlayStyle;
-            string[] titleLines = BuildWatchOverlayTitleLines(vesselName, distText, modeLabel,
-                text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding);
+            // Mission Rewatch (design-mission-rewatch.md 2, step 3): the same box reads
+            // "Rewatching: <mission>, <vessel>, T+<time>" (no ship, so no distance) and its hint
+            // names the leave; ParsekFlight.OnGUI does not draw it at all while it is hidden.
+            RewatchOverlayFacts rewatchFacts = RewatchHooks.CallOverlayFacts();
+            bool rewatchTitle = rewatchFacts.Mode == RewatchOverlayMode.Show;
+            string[] titleLines = rewatchTitle
+                ? RewatchDecisions.BuildOverlayTitleLines(rewatchFacts.MissionName, vesselName,
+                    RewatchDecisions.FormatMissionClock(rewatchFacts.ElapsedSeconds, ParsekTimeFormat.SecsPerDay),
+                    text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding)
+                : BuildWatchOverlayTitleLines(vesselName, distText, modeLabel,
+                    text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding);
             float titleH = 22f * titleLines.Length;
             float boxH = titleH + 28f + (string.IsNullOrEmpty(farClause) ? 0f : 18f);
             // The player can drag the box; the stored or default spot is clamped so the
@@ -1184,7 +1203,9 @@ namespace Parsek
             for (int i = 0; i < titleLines.Length; i++)
                 GUI.Label(new Rect(x, y + 5 + 22f * i, boxW, 22f), titleLines[i], watchOverlayStyle);
             float hintY = y + 5 + titleH;
-            GUI.Label(new Rect(x, hintY, boxW, 18f), "[ ] return  |  V camera  |  W cycle", watchOverlayHintStyle);
+            GUI.Label(new Rect(x, hintY, boxW, 18f),
+                rewatchTitle ? RewatchDecisions.OverlayHintText : "[ ] return  |  V camera  |  W cycle",
+                watchOverlayHintStyle);
             if (!string.IsNullOrEmpty(farClause))
                 GUI.Label(new Rect(x, hintY + 18f, boxW, 18f), farClause, watchOverlayHintStyle);
         }
@@ -2143,6 +2164,7 @@ namespace Parsek
 
         private void ResetWatchEntryTransientState()
         {
+            InterruptEndCountdown("watch-entry");
             // Reset entry-time hold and diagnostic state.
             watchEndHoldUntilRealTime = -1;
             watchEndHoldMaxRealTime = -1;
@@ -2248,6 +2270,7 @@ namespace Parsek
             currentCameraMode = WatchCameraMode.Free; // auto-detect will set this on first frame
             ClearRememberedWatchCameraStates();
             lastLoggedHorizonVectorKey = null;
+            ResetHorizonEase();
             // Reset the one-shot EnsureGhostOrbitRenderers latch on every watch
             // session start. Entering watch while map view is already open primes
             // pendingMapFocusRestore to true without an off→on transition, so
@@ -2320,6 +2343,7 @@ namespace Parsek
             lastLoggedWatchTargetMismatch = null;
             lastLoggedWatchFocusKey = null;
             lastLoggedHorizonVectorKey = null;
+            ResetHorizonEase();
             lastMapViewEnabled = false;
             pendingMapFocusRestore = false;
             ensureGhostOrbitRenderersAttempted = false;
@@ -2494,10 +2518,25 @@ namespace Parsek
         internal void ExitWatchMode(bool skipCameraRestore = false, bool preserveLineageProtection = false,
             string endReason = null)
         {
+            // Mission Rewatch (owner ruling 2026-12-01 15:34Z): only [ ] leave a rewatch, so a
+            // player's watch exit (Stop Watching, a W* toggle, Watch on the watched ghost) is
+            // refused; the far watch's own exits carry other reasons and pass.
+            if (watchedRecordingIndex >= 0 && RewatchMissionOnly.RefusesWatchExit(
+                    host != null && host.IsRewatchForWatch && RewatchHooks.CallIsInVisitFlight(),
+                    string.Equals(endReason, WatchEndWarp.ReasonPlayerStop, StringComparison.Ordinal)))
+            {
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Watch exit refused rec=#{0}: only [ or ] leave a rewatch", watchedRecordingIndex));
+                return;
+            }
             // The Watching box stops drawing with watch mode: free its click block and drop
             // any drag before anything else, even when no ghost is watched.
             ReleaseWatchOverlayInput("watch-exit");
             if (watchedRecordingIndex < 0) return;
+            // An end spawn's countdown still hands the vessel over (its own exit ends the watch).
+            if (TryCompleteEndSpawnCountdownEarly(WatchEndWarp.NearReasonToken(endReason), skipCameraRestore))
+                return;
+            InterruptEndCountdown(WatchEndWarp.NearReasonToken(endReason));
             // While the camera drone is the active vessel the normal restore would go to the drone
             // or a ghost transform: skip it and re-target the drone in this same frame below; the
             // ship's camera comes back at the far-watch hand-back (design 7.5). While the drone
@@ -2599,6 +2638,15 @@ namespace Parsek
                 return;
 
             var committed = RecordingStore.CommittedRecordings;
+            // Mission Rewatch (design-mission-rewatch.md 2, owner ruling 2026-12-01 15:53Z): W
+            // steps between the rewatched mission's vessels and EVA kerbals only (debris
+            // skipped), at any body and range (the far watch follows a member anywhere).
+            string rewatchTreeId = host != null && host.IsRewatchForWatch ? RewatchHooks.CallVisitMissionTreeId() : null;
+            if (rewatchTreeId != null)
+            {
+                CycleToNextRewatchMember(committed, rewatchTreeId);
+                return;
+            }
             Func<int, bool> isEligible = idx =>
             {
                 if (idx < 0 || idx >= committed.Count) return false;
@@ -2666,6 +2714,38 @@ namespace Parsek
                 return;
             }
             EnterWatchMode(resolution.NextIndex);
+        }
+
+        /// <summary>
+        /// W in a Mission Rewatch (design-mission-rewatch.md 2): the next flying vessel or EVA
+        /// kerbal of the rewatched mission, in committed order (debris skipped, any body, any
+        /// range: the far watch moves the drone to it); a no-op, logged, when there is no other.
+        /// </summary>
+        private void CycleToNextRewatchMember(IReadOnlyList<Recording> committed, string rewatchTreeId)
+        {
+            Func<int, bool> isEligible = idx =>
+            {
+                if (idx < 0 || idx >= committed.Count) return false;
+                var r = committed[idx];
+                if (r == null) return false;
+                bool member = RewatchMissionOnly.IsMember(rewatchTreeId, r.TreeId);
+                return RewatchMissionOnly.IsCycleCandidate(member, r.IsDebris,
+                    member && HasActiveGhost(idx), member && IsGhostCoverageRetired(idx));
+            };
+            CycleResolution resolution = ResolveCycleTarget(
+                committed, isEligible, watchedRecordingIndex, watchCycleCursorRecordingId);
+            if (!resolution.HasTarget)
+            {
+                ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "W: no other vessel of the mission is flying (from rec=#{0}, flying={1})",
+                    watchedRecordingIndex, resolution.TotalEligible));
+                return;
+            }
+            watchCycleCursorRecordingId = resolution.NextRecordingId;
+            ParsekLog.Info(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Step from=#{0} to=#{1} via=W (pos={2}/{3})", watchedRecordingIndex, resolution.NextIndex,
+                resolution.Position, resolution.TotalEligible));
+            host.EnterWatchMode(resolution.NextIndex);
         }
 
         /// <summary>
@@ -2937,6 +3017,9 @@ namespace Parsek
             // Only the inertial heading above the surface-heading band adds this term; it is never
             // subtracted from the recorded vector (see ResolveWatchHeadingVelocity).
             Vector3 bodyFrameVelocity = (Vector3)body.getRFrmVel(ghostPos);
+            // Stock frames a landed vessel facing surface north (FoRModes.SRF_NORTH), so a
+            // stationary ghost's basis faces north along the spin axis too.
+            Vector3 northAxis = body.bodyTransform != null ? body.bodyTransform.up : Vector3.up;
             var (forward, horizonVelocity, headingVelocity,
                 headingFrame, source) =
                 ComputeWatchHorizonBasis(
@@ -2945,11 +3028,93 @@ namespace Parsek
                     up, state.lastInterpolatedSurfaceVelocity,
                     state.lastInterpolatedSurfaceVelocitySource,
                     state.lastInterpolatedVelocity, bodyFrameVelocity,
-                    state.lastValidHorizonForward);
-            state.horizonProxy.rotation = Quaternion.LookRotation(forward, up);
+                    state.lastValidHorizonForward, northAxis);
+            Vector3 shown = StepHorizonEase(state, forward, up, source);
+            state.horizonProxy.rotation = Quaternion.LookRotation(shown, up);
             state.lastValidHorizonForward = forward;
             LogHorizonForwardState(state, up, forward, horizonVelocity,
                 headingVelocity, bodyFrameVelocity, headingFrame, source);
+        }
+
+        private void ResetHorizonEase()
+        {
+            horizonEase = default(WatchHorizonEaseState);
+            horizonEaseOwner = null;
+        }
+
+        /// <summary>
+        /// The forward the horizon proxy shows this frame: the basis forward, reached over
+        /// <see cref="WatchHorizonEase.DurationSeconds"/> of real time when it turned by more than
+        /// <see cref="WatchHorizonEase.MinAngleDeg"/>; at once for another ghost or camera mode.
+        /// </summary>
+        private Vector3 StepHorizonEase(GhostPlaybackState state, Vector3 forward, Vector3 up,
+            HorizonForwardSource source)
+        {
+            bool ownerChanged = !ReferenceEquals(horizonEaseOwner, state);
+            bool immediate = WatchHorizonEase.ShouldSnap(
+                ownerChanged,
+                horizonEaseMode != currentCameraMode,
+                CurrentWarpRateNow(),
+                !ownerChanged && state.loopCycleIndex != horizonEaseLoopCycle,
+                !ownerChanged && state.playbackIndex < horizonEasePlaybackIndex);
+            horizonEaseOwner = state;
+            horizonEaseMode = currentCameraMode;
+            horizonEaseLoopCycle = state.loopCycleIndex;
+            horizonEasePlaybackIndex = state.playbackIndex;
+            HorizonForwardSource fromSource = horizonEaseLastSource;
+            horizonEaseLastSource = source;
+            Vector3 shown = WatchHorizonEase.Step(ref horizonEase, forward, up, ReadUnscaledDeltaTimeCore(),
+                immediate, out WatchHorizonEaseEvent ev);
+            // Rate-limited: a watch can turn often (a winding descent), and one line per ease would
+            // not stay bounded.
+            if (ev == WatchHorizonEaseEvent.Started)
+            {
+                ParsekLog.InfoRateLimited("CameraFollow", "watch-horizon-ease-start", WatchHorizonEase.FormatStartLine(watchedRecordingIndex,
+                    watchedRecordingId, fromSource.ToString(), source.ToString(), horizonEase.AngleDeg,
+                    ReadCameraViewHeadingToken()), 5.0);
+            }
+            else if (ev == WatchHorizonEaseEvent.Finished)
+            {
+                ParsekLog.InfoRateLimited("CameraFollow", "watch-horizon-ease-done", WatchHorizonEase.FormatEndLine(
+                    watchedRecordingIndex, watchedRecordingId, horizonEase.ElapsedSeconds,
+                    ReadCameraViewHeadingToken()), 5.0);
+            }
+            return shown;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadUnscaledDeltaTimeCore() => Time.unscaledDeltaTime;
+
+        /// <summary>
+        /// The camera's heading around its pivot relative to the ghost's north, in degrees, read
+        /// from where stock placed it (<c>?</c> when unreadable): the ease's start and end lines
+        /// carry it, so a log shows whether the view turned with the basis.
+        /// </summary>
+        private static string ReadCameraViewHeadingToken()
+        {
+            try
+            {
+                FlightCamera cam = FlightCamera.fetch;
+                Transform pivot = cam != null ? cam.GetPivot() : null;
+                if (pivot == null)
+                    return "?";
+                Vector3 pivotPos = pivot.position;
+                Vector3 offset = cam.transform.position - pivotPos;
+                CelestialBody body = FlightGlobals.getMainBody((Vector3d)pivotPos);
+                if (body == null || body.bodyTransform == null || offset.sqrMagnitude < 1e-6f)
+                    return "?";
+                if (!FarWatchCameraCarry.TryHorizonBasis(pivotPos, (Vector3)body.position, body.bodyTransform.up,
+                        out Vector3 hUp, out Vector3 hNorth, out Vector3 hEast))
+                    return "?";
+                FarWatchCameraCarry.HorizonAngles(
+                    FarWatchCameraCarry.ToHorizon(offset.normalized, hUp, hNorth, hEast),
+                    out float _, out float hdg);
+                return hdg.ToString("F1", CultureInfo.InvariantCulture);
+            }
+            catch (Exception)
+            {
+                return "?";
+            }
         }
 
         /// <summary>
@@ -3465,6 +3630,7 @@ namespace Parsek
             if (watchEndHoldUntilRealTime <= 0 && double.IsNaN(watchEndHoldPendingActivationUT))
                 return false;
 
+            TickEndCountdown();
             int idx = watchedRecordingIndex;
             var committed = RecordingStore.CommittedRecordings;
             var ghostStates = host.Engine.ghostStates;
@@ -3480,6 +3646,7 @@ namespace Parsek
                     {
                         ParsekLog.Info("CameraFollow",
                             $"Watch hold auto-follow: #{idx} \u2192 #{nextTarget} (during hold period)");
+                        InterruptEndCountdown(WatchEndCountdown.InterruptedAutoFollow);
                         watchEndHoldUntilRealTime = -1;
                         GhostPlaybackState held;
                         if (ghostStates.TryGetValue(idx, out held) && held != null)
@@ -3529,6 +3696,12 @@ namespace Parsek
             // Hold expired -- no continuation found, destroy and exit
             if (RealtimeNow() >= watchEndHoldUntilRealTime)
             {
+                // An end spawn's countdown hands the spawned vessel over through the policy.
+                if (FinishEndCountdownAtHoldExpiry())
+                {
+                    watchEndHoldUntilRealTime = -1;
+                    return true;
+                }
                 ParsekLog.Info("CameraFollow",
                     $"Watch hold expired for #{idx} at t={watchEndHoldUntilRealTime:F1} \u2014 destroying ghost and exiting watch");
                 watchEndHoldUntilRealTime = -1;

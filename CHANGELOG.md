@@ -29,6 +29,14 @@ Not released yet.
   (PLAIN-LOOP-WATCH-ENDS-AT-ONCE)
 - **Time warp goes to 1x when a watch ends** and the camera comes back to your ship, whatever the
   rate was during the watch. (WATCH-END-WARP-TO-1X)
+- **A watched ghost that ends under time warp now drops warp to 1x and becomes real at once,**
+  instead of waiting for you to stop warping. (WATCH-END-SPAWN-WAITS-FOR-WARP)
+- **No "vessel is close" notice during a watch or rewatch:** Real Spawn Control's nearby check
+  waits until the watch ends. (WATCH-PROXIMITY-TOAST)
+- **A watch that reaches the end of its recording counts down 5 s at 1x** before the camera returns
+  to your ship; a ghost turns real at the start, [ or ] skips it. (WATCH-END-COUNTDOWN)
+- **A watch at high warp now moves on to the next part of the flight** at each recording seam
+  instead of stalling until you open the map. (WATCH-CHAIN-SEAM-WARP-HIDDEN)
 - **A watched ghost that becomes a real vessel no longer switches you to it.** The camera returns
   to your ship and a message names the new vessel and where it is. (WATCH-END-SPAWN-RETURNS)
 - **Recordings keep the settled throttle value.** A replayed engine ends on the throttle you left it
@@ -224,6 +232,17 @@ Not released yet.
 
 ### Added
 
+- **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
+  it from a pad countdown; at its end, or on [ or ], a 5 s countdown returns you to your save.
+- **A rewatch stays on its mission.** W and Watch reach only its vessels, the map stays with it,
+  nothing switches vessel, and Rewind, Warp to and spawn controls are greyed. (MISSION-REWATCH)
+- **A rewatch opens on stock's own pad view,** with no glimpse of the camera drone's orbit first.
+- **A rewatch shows what you watch:** the top box reads "Rewatching: mission, vessel, T+time".
+- **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
+  then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
+- **Starting a rewatch is faster and says so:** "Preparing the rewatch..." shows while your save
+  is copied, which no longer pauses the game to checksum every file.
+- **The watch camera's horizon turns ease over a second;** a ghost standing still faces north.
 - **Watch a ghost far from your ship.** Watch follows a ghost at any body or distance, map too,
   while your ship is safe; [ or ] brings you back. (FAR-WATCH-CAMERA-DRONE)
 - **A far watch hands your ship back as you left it.** The camera returns to your own view, and

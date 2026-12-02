@@ -246,6 +246,15 @@ namespace Parsek
                             oldIdx, newIdx, ghostsBefore, shipGuid.ToString("N")));
                     break;
                 case ActiveVesselIdxOutcome.ShipMissing:
+                    // A Mission Rewatch flight has no ship by design (design-mission-rewatch.md 5.3).
+                    if (CameraDroneIdentity.RewatchNoShip)
+                    {
+                        ParsekLog.Info(Tag, string.Format(ic,
+                            "Save activeVesselIdx {0}: a rewatch flight's drone and no ship (by design); "
+                            + "the drone is stripped with no ship repair (protoVessels={1})",
+                            oldIdx, protoVessels.Count));
+                        break;
+                    }
                     ParsekLog.Error(Tag,
                         string.Format(ic,
                             "Save activeVesselIdx {0}: far-watch drone ids set but no ProtoVessel carries " +
