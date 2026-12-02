@@ -68,7 +68,7 @@ namespace Parsek
         /// <summary>A target closer than this to the clock is no jump: the row reads Already passed.</summary>
         internal const double MinAheadSeconds = 2.0;
 
-        internal const string CellAheadLabel = ">";
+        internal const string CellAheadLabel = ">>>";
         internal const string CellTargetLabel = "x";
         internal const string AheadTooltip = "Warp to this moment (arrives 10 s before it)";
         internal const string AheadArrivalTooltip = "Warp to this moment (arrives 30 s before it)";
@@ -170,6 +170,89 @@ namespace Parsek
                     return found;
             }
             return first;
+        }
+
+        /// <summary>
+        /// The end UT of the line the watched recording flies on (design-mission-rewatch.md 11.21:
+        /// the end countdown starts 5 s before it). The line is <see cref="ResolveWatchedLineId"/>'s,
+        /// taken only when it holds the recording itself (its first-drawn fallback would name
+        /// another vessel's end) and is drawn. NaN, with <paramref name="why"/> naming the reason,
+        /// when no such line exists, when the line ends Docked, Boarded or with no ending (the
+        /// vessel goes on as another line's, or is still flying: the far watch's own end starts
+        /// the countdown then, as before), or when its end UT is not finite.
+        /// </summary>
+        internal static double WatchedLineEndUT(MissionProfile profile, string watchedRecordingId,
+            out string lineId, out string why)
+        {
+            lineId = null;
+            if (profile == null)
+            {
+                why = "no-profile";
+                return double.NaN;
+            }
+            if (string.IsNullOrEmpty(watchedRecordingId))
+            {
+                why = "no-watched-recording";
+                return double.NaN;
+            }
+            string resolved = ResolveWatchedLineId(profile, watchedRecordingId);
+            MissionProfileLine line = FindLineById(profile.Lines, resolved);
+            if (line == null || !HoldsOwn(line, watchedRecordingId))
+            {
+                why = "watched-not-on-a-line";
+                return double.NaN;
+            }
+            lineId = line.LineId;
+            if (!line.IsDrawn)
+            {
+                why = "line-not-drawn";
+                return double.NaN;
+            }
+            Recording last = line.Pieces.Count > 0 ? line.Pieces[line.Pieces.Count - 1] : null;
+            TerminalState? terminal = last != null ? last.TerminalStateValue : null;
+            if (!terminal.HasValue)
+            {
+                why = "line-end-open";
+                return double.NaN;
+            }
+            if (terminal.Value == TerminalState.Docked || terminal.Value == TerminalState.Boarded)
+            {
+                why = "line-ends-" + terminal.Value.ToString().ToLowerInvariant();
+                return double.NaN;
+            }
+            if (double.IsNaN(line.EndUT) || double.IsInfinity(line.EndUT))
+            {
+                why = "no-end-ut";
+                return double.NaN;
+            }
+            why = "ends-" + terminal.Value.ToString().ToLowerInvariant();
+            return line.EndUT;
+        }
+
+        private static MissionProfileLine FindLineById(IList<MissionProfileLine> lines, string lineId)
+        {
+            if (lines == null || string.IsNullOrEmpty(lineId))
+                return null;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                MissionProfileLine l = lines[i];
+                if (l == null)
+                    continue;
+                if (string.Equals(l.LineId, lineId, StringComparison.Ordinal))
+                    return l;
+                MissionProfileLine found = FindLineById(l.Children, lineId);
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
+        private static bool HoldsOwn(MissionProfileLine line, string recordingId)
+        {
+            for (int p = 0; p < line.Pieces.Count; p++)
+                if (line.Pieces[p] != null && string.Equals(line.Pieces[p].RecordingId, recordingId, StringComparison.Ordinal))
+                    return true;
+            return false;
         }
 
         private static string FindLineHolding(MissionProfileLine line, string recordingId)

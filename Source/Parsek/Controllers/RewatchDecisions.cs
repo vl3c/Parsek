@@ -566,7 +566,7 @@ namespace Parsek
         }
 
         /// <summary>The hint line under the rewatch title.</summary>
-        internal const string OverlayHintText = "[ ] leave  |  V camera  |  W next vessel  |  F profile";
+        internal const string OverlayHintText = "[ ] leave  |  V camera  |  W next vessel  |  F forward";
 
         /// <summary>
         /// The mission clock from the root's launch: <c>T-0:10</c> on the pad, <c>T+1:23</c>,

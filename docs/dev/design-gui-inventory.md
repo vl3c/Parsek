@@ -14,10 +14,10 @@ SURFACE CHANGE 2026-12-02 (Mission Rewatch jump, owner rulings 2026-12-01 18:44Z
 message joins (3.14, **95** producers, was 94): `Warping to <row> (<body>), T+<time>` when a jump
 to a mission moment starts. In a rewatch the F key toggles the rewatched mission's Profile window
 (the window also draws with the main window closed then; stock F, SAS hold, is input-locked on the
-drone), and the Profile window of the rewatched mission gains a first column of row cells (`>` warp
-there, `x` stop, a greyed `>` with `Already passed. Time only moves forward in a rewatch`,
+drone), and the Profile window of the rewatched mission gains a first column `Warp to...` of row buttons (`>>>` warp
+there, `x` stop, a greyed `>>>` with `Already passed. Time only moves forward in a rewatch`,
 `The mission is in this phase now` or `Not available now`; 3.7b). The rewatch hint line reads
-`[ ] leave  |  V camera  |  W next vessel  |  F profile`. No new window, dialog or overlay.
+`[ ] leave  |  V camera  |  W next vessel  |  F forward`. No new window, dialog or overlay.
 
 SURFACE CHANGE 2026-12-01 (owner request 18:06Z, todo WATCH-END-COUNTDOWN): the watch-end
 countdown `Watch ending: back to <ship> in N` joins (3.14, **94** producers, was 93). It never runs
@@ -1321,10 +1321,10 @@ or the display names move, and closes when its tree is gone (`Profile window clo
 no longer exists`).
 
 Rewatch extension (2026-12-02, design-mission-profile.md 6.1, design-mission-rewatch.md 13): in a
-Mission Rewatch of this window's mission only, a first column `ColW_Jump` 22 carries one cell per
-moment row: `>` ahead of the clock (`Warp to this moment (arrives 10 s before it)` / `... 30 s
+Mission Rewatch of this window's mission only, a first column headed `Warp to...` (wide enough for the header and the
+`>>>` / `x` buttons, at least `ColW_JumpMin` 64) carries one button per moment row: `>>>` ahead of the clock (`Warp to this moment (arrives 10 s before it)` / `... 30 s
 before it`), `x` on the running jump's row (`Warping here now. Press to stop the warp`), a greyed
-`>` behind the clock (`Already passed. Time only moves forward in a rewatch`) or on the current
+`>>>` behind the clock (`Already passed. Time only moves forward in a rewatch`) or on the current
 phase (`The mission is in this phase now`, its element bold), all greyed `Not available now` while
 the rewatch enters or ends. The rewatch's F key toggles the window on the rewatched mission, and in
 the visit it draws even with the main window closed (`ParsekUI.DrawMissionProfileWindowIfOpen`).
