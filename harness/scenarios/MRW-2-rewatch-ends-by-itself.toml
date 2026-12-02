@@ -15,11 +15,14 @@ id = "MRW-2-rewatch-ends-by-itself"
 # reason=MissionEnded`, `Return restore ... verified=True ... ms=35`, the cold return 4.8 s
 # after the leave, careerCompare clean (kerbals 5, vessels 1, milestones 6).
 #
-# RE-FLIGHT OWED 2026-12-02 (todo REWATCH-END-WARP-SETTLE, design-mission-rewatch.md 11.21):
+# RE-FLOWN GREEN 2026-12-02 (todo REWATCH-END-WARP-SETTLE, design-mission-rewatch.md 11.21):
 # the end approach's warp rule changed (no ladder walk: a silent drop to a 3 s settle at 1x
 # before the countdown, the hint line, every change logged `End approach: warp held`). Leg 1
 # arrives at 1x 5.5 to 6.7 game seconds before the countdown's start, so no pin below reads
-# the old step-down lines and none changed; the flight confirms the 1x path on the new build.
+# the old step-down lines and none changed; flown green on the new build: `2026-12-02_2156`
+# at 6c69e56 and `2026-12-02_2225` at fb19251 (no settle-window or clamp line, warpHeld=0,
+# `Ending starts 5.0 s before`, 7.8 s real at 1x before the countdown). The settle itself (a
+# warp still high inside the window) is not flown by this lane.
 #
 # HOST AND SETUP: MRW-1's, unchanged (B1's pad hop on `b1-pad-craft` records the mission and
 # its `parsek_rw_*` launch save, the Space Center exit auto-merges it, `Rewatch op=start
