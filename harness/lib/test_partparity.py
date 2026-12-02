@@ -1547,7 +1547,8 @@ class PartParitySourceSyncTests(unittest.TestCase):
                              ("BurstTagRadiusM", pp.BURST_TAG_RADIUS_M),
                              ("BurstLateControlSeconds", pp.BURST_LATE_CONTROL_S),
                              ("BurstShiftControlM", pp.BURST_SHIFT_CONTROL_M),
-                             ("BurstPowerControlIndexStep", pp.BURST_POWER_CONTROL_INDEX_STEP)):
+                             ("BurstPowerControlIndexStep", pp.BURST_POWER_CONTROL_INDEX_STEP),
+                             ("BurstPeakPlateauFraction", pp.BURST_PEAK_PLATEAU_FRACTION)):
             with self.subTest(const=name):
                 self.assertEqual(float(mirror), self._num_const(text, name))
         m = re.search(r"internal const int SurfaceFxDefaultThrustProviderModuleIndex = (-?[0-9]+);", text)
@@ -6135,10 +6136,38 @@ class BurstFailLineTests(unittest.TestCase):
         self.assertEqual(["peak-time"], _hand_failing("flame", real, [0, 100, 200, 200, 200, 300, 100, 50]))
         self.assertEqual([], _hand_failing("flame", real, [0, 100, 200, 200, 300, 200, 100, 50]))
 
-    def test_a_peak_tie_is_the_earliest_bin(self):
+    def test_a_peak_tie_is_the_plateau_centre(self):
+        # Two equal tops (bins 2 and 5) centre on bin 4 (3.5, half up): 2 bins from the
+        # ghost's bin 2, a warn (PartParityBurstMetrics.PlateauCentre).
         real = [0, 100, 300, 200, 200, 300, 100, 50]
-        self.assertEqual(2, _hand_side(real)["peakBin"])
+        self.assertEqual([2, 5], pp.burst_peak_plateau([{"envelopePx": e} for e in real]))
+        self.assertEqual(4, _hand_side(real)["peakBin"])
         self.assertEqual([], _hand_failing("flame", real, [0, 100, 300, 200, 200, 200, 100, 50]))
+
+    def test_a_flat_top_reads_its_centre_and_pools_its_colour(self):
+        # P9-burst-dust 2026-11-28_2044, custom-l20 far flame (the C# twin:
+        # PartParityBurstMetricsTests.AFlatTop_ReadsNoPeakTimeAndPoolsItsColour).
+        re_ = [610, 1212, 1641, 2073, 2049, 1845, 1423, 577]
+        ge = [608, 1336, 1765, 2065, 2168, 2193, 1621, 315]
+        chroma = [[0.38, 0.36], [0.48, 0.36], [0.49, 0.33], [0.49, 0.30], [0.51, 0.29], [0.57, 0.23],
+                  [0.63, 0.19], [0.44, 0.34]]
+        real = [{"envelopePx": e, "corePx": e // 2, "chromaticity": chroma[b], "luminance": 100.0 - 10 * b}
+                for b, e in enumerate(re_)]
+        ghost = [{"envelopePx": e, "corePx": e // 2, "chromaticity": chroma[b], "luminance": 100.0 - 10 * b}
+                 for b, e in enumerate(ge)]
+        self.assertEqual([3, 4], pp.burst_peak_plateau(real))
+        self.assertEqual([3, 4, 5], pp.burst_peak_plateau(ghost))
+        rs, gs = pp.burst_measure_side(real), pp.burst_measure_side(ghost)
+        self.assertEqual((3, 4), (rs["peakBin"], gs["peakBin"]))
+        c = pp.burst_compare(rs, gs, None, "flame")
+        self.assertEqual(1.0, c["peakTimeDeltaBins"])
+        self.assertLess(c["chromaDistance"], pp.FX_THRESHOLDS["chromaFail"])
+        p = pp.burst_pooled_plateau(real, [3, 4])
+        self.assertAlmostEqual((2073 * 0.49 + 2049 * 0.51) / (2073 + 2049), p["chromaticity"][0], places=12)
+        self.assertAlmostEqual((2073 * 70.0 + 2049 * 60.0) / (2073 + 2049), p["luminance"], places=12)
+        self.assertIsNone(pp.burst_pooled_plateau(real, []))
+        self.assertIsNone(pp.burst_plateau_centre(real, []))
+        self.assertEqual([], pp.burst_peak_plateau([{}]))
 
     def test_the_weak_core_boundary(self):
         low = pp.FX_PRESENCE_MIN_PX
@@ -6336,7 +6365,8 @@ BROKEN_BURSTS = {
     # name: (ghost {layer: spec}, the measures the flame entries fail, the smoke entries fail)
     "intact": ({}, [], []),
     "late": ({"flame": _bspec("flame", late=2), "smoke": _bspec("smoke", late=2)}, ["onset"], []),
-    "peak-late": ({"flame": _bspec("flame", radii=(0, 5, 6, 7, 8, 9, 9, 10, 8, 6, 5, 0, 0, 0, 0, 0))},
+    # The real top is bins 4 and 5 (centre 5); this ghost's is bin 8, 3 bins late.
+    "peak-late": ({"flame": _bspec("flame", radii=(0, 5, 6, 7, 8, 9, 9, 9, 10, 8, 6, 5, 0, 0, 0, 0))},
                   ["peak-time"], []),
     "cut": ({"flame": _bspec("flame", cut=6)}, ["duration"], []),
     "small": ({"flame": _bspec("flame", scale=0.7), "smoke": _bspec("smoke", scale=0.7)},

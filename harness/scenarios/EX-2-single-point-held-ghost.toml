@@ -162,10 +162,19 @@ required  = [
   # No vessel in the session: pid 0, not settled (`2026-09-23_2110`: the post-timeout
   # retry stops at block=7/150, far from the MaxCollisionBlocks abandon).
   "MISSIONMARK label=ex2-after-hold-count-1-pid-0-spawned-false ",
+  # Todo GHOST-MAP-RENDEZVOUS-PAYS (2026-12-01): the ghost's map vessel loads about 70 m from
+  # the active Kerbal X in LKO, matched velocity, a different mission; stock's Rendezvous
+  # tracked it and completed Kerbin's Rendezvous world-first on every earlier flight
+  # (`2026-11-22_1139`, `2026-11-23_1438`: "[Rendezvous]: Now tracking Ghost: Single Point
+  # Holder vs. Kerbal X", then "[Progress Node Complete]: Rendezvous"). The fence refuses it.
+  "\\[FarWatchFence\\] refused Rendezvous\\.OnVesselLoaded for a ghost map vessel vessel=[0-9]+ loadedIsGhost=True activeIsGhost=False",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "Held ghost spawn succeeded on retry",
+  # Todo GHOST-MAP-RENDEZVOUS-PAYS: no Rendezvous against the ghost, no world-first from it.
+  "\\[Rendezvous\\]: Now tracking Ghost: ",
+  "\\[Progress Node Complete\\]: Rendezvous",
   # The orbital spawn route's own lines (both read off `2026-09-23_2054`, where the
   # 1 s retry spawned the vessel).
   "Spawning vessel: \"Single Point Holder\"",

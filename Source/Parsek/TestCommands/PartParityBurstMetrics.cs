@@ -44,7 +44,8 @@ namespace Parsek.TestCommands
         /// <summary>The first bin with envelope pixels.</summary>
         internal int? OnsetBin;
 
-        /// <summary>The bin of the largest envelope (the earliest on a tie).</summary>
+        /// <summary>The envelope-weighted centre of the peak plateau (the bins within
+        /// <see cref="PartParityFxRules.BurstPeakPlateauFraction"/> of the largest envelope).</summary>
         internal int? PeakBin;
 
         /// <summary>The last bin with core pixels.</summary>
@@ -245,28 +246,92 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>One side's measures over its bins: the bin measures, then the onset (first
-        /// envelope), the peak (largest envelope, earliest on a tie), the last core bin and the
-        /// largest core.</summary>
+        /// envelope), the peak (the peak plateau's envelope-weighted centre,
+        /// <see cref="PeakPlateau"/>), the last core bin and the largest core.</summary>
         internal static PartParityBurstSideMeasures MeasureSide(IList<PartParityBurstBinMeasures> bins)
         {
             var s = new PartParityBurstSideMeasures();
             if (bins == null) return s;
-            int peakEnvelope = 0;
             for (int b = 0; b < bins.Count; b++)
             {
                 PartParityBurstBinMeasures m = bins[b];
                 s.Bins.Add(m);
                 if (m == null) continue;
                 if (m.EnvelopePx > 0 && !s.OnsetBin.HasValue) s.OnsetBin = b;
-                if (m.EnvelopePx > peakEnvelope)
-                {
-                    peakEnvelope = m.EnvelopePx;
-                    s.PeakBin = b;
-                }
                 if (m.CorePx > 0) s.LastCoreBin = b;
                 if (m.CorePx > s.PeakCorePx) s.PeakCorePx = m.CorePx;
             }
+            s.PeakBin = PlateauCentre(s.Bins, PeakPlateau(s.Bins));
             return s;
+        }
+
+        /// <summary>Pure: the peak plateau, the bins (in order) whose envelope is at least
+        /// <c>1 - </c><see cref="PartParityFxRules.BurstPeakPlateauFraction"/> of the largest;
+        /// empty when no bin has an envelope.</summary>
+        internal static List<int> PeakPlateau(IList<PartParityBurstBinMeasures> bins)
+        {
+            var plateau = new List<int>();
+            if (bins == null) return plateau;
+            int largest = 0;
+            foreach (PartParityBurstBinMeasures m in bins)
+                if (m != null && m.EnvelopePx > largest) largest = m.EnvelopePx;
+            if (largest <= 0) return plateau;
+            double floor = (1.0 - PartParityFxRules.BurstPeakPlateauFraction) * largest;
+            for (int b = 0; b < bins.Count; b++)
+                if (bins[b] != null && bins[b].EnvelopePx >= floor) plateau.Add(b);
+            return plateau;
+        }
+
+        /// <summary>Pure: a plateau's envelope-weighted centre bin, rounded half up; null for an
+        /// empty plateau.</summary>
+        internal static int? PlateauCentre(IList<PartParityBurstBinMeasures> bins, IList<int> plateau)
+        {
+            if (bins == null || plateau == null || plateau.Count == 0) return null;
+            double num = 0.0, den = 0.0;
+            foreach (int b in plateau)
+            {
+                num += (double)b * bins[b].EnvelopePx;
+                den += bins[b].EnvelopePx;
+            }
+            return den > 0.0 ? (int)Math.Floor(num / den + 0.5) : (int?)null;
+        }
+
+        /// <summary>
+        /// Pure: one side's colour over its peak plateau, the measures the peak colour and
+        /// brightness read: the chromaticity and the luminance as envelope-weighted means of the
+        /// plateau bins that carry them, the hue histograms summed (<see cref="PartParityFxMetrics.HueL1"/>
+        /// normalises each side), the envelope summed. Null for an empty plateau.
+        /// </summary>
+        internal static PartParityBurstBinMeasures PooledPlateau(IList<PartParityBurstBinMeasures> bins, IList<int> plateau)
+        {
+            if (bins == null || plateau == null || plateau.Count == 0) return null;
+            var o = new PartParityBurstBinMeasures();
+            double cw = 0.0, c0 = 0.0, c1 = 0.0, lw = 0.0, lum = 0.0;
+            foreach (int b in plateau)
+            {
+                PartParityBurstBinMeasures m = bins[b];
+                double e = m.EnvelopePx;
+                o.EnvelopePx += m.EnvelopePx;
+                if (m.Chromaticity != null)
+                {
+                    c0 += e * m.Chromaticity[0];
+                    c1 += e * m.Chromaticity[1];
+                    cw += e;
+                }
+                if (m.Luminance.HasValue)
+                {
+                    lum += e * m.Luminance.Value;
+                    lw += e;
+                }
+                if (m.HueHistogram != null)
+                {
+                    if (o.HueHistogram == null) o.HueHistogram = new double[m.HueHistogram.Length];
+                    for (int i = 0; i < m.HueHistogram.Length && i < o.HueHistogram.Length; i++) o.HueHistogram[i] += m.HueHistogram[i];
+                }
+            }
+            if (cw > 0.0) o.Chromaticity = new[] { c0 / cw, c1 / cw };
+            if (lw > 0.0) o.Luminance = lum / lw;
+            return o;
         }
 
         // =====================================================================================
@@ -290,8 +355,8 @@ namespace Parsek.TestCommands
         /// tank's smoke-and-fire cloud wanders by up to a few metres between trials, so the
         /// real-vs-real noise floor failed the 0.3 line there; at the first core bin it reads
         /// 0.15 to 0.25 while a 3 m shift still reads 1.6 (P9-burst-dust `2026-11-28_1839`).</item>
-        /// <item>The chromaticity distance, the hue L1 and the luminance ratio at each side's OWN
-        /// peak bin, and the chromaticity distance and hue L1 averaged over the bins paired by the
+        /// <item>The chromaticity distance, the hue L1 and the luminance ratio over each side's OWN
+        /// peak plateau (<see cref="PooledPlateau"/>), and the chromaticity distance and hue L1 averaged over the bins paired by the
         /// onset delta (real bin b against ghost bin b + delta, every pair where both are defined):
         /// colour is judged apart from timing, which onset and peak time judge (a ghost 0.5 s late
         /// compared bin by bin is a younger fire, a colour failure that is really a timing one).</item>
@@ -315,7 +380,8 @@ namespace Parsek.TestCommands
                 c.CentroidOffset = CentroidOffset(real.Bins[realFirst.Value]?.CoreCentroid, ghost.Bins[ghostFirst.Value]?.CoreCentroid, source);
             if (real.PeakBin.HasValue && ghost.PeakBin.HasValue)
             {
-                PartParityBurstBinMeasures r = real.Bins[real.PeakBin.Value], g = ghost.Bins[ghost.PeakBin.Value];
+                PartParityBurstBinMeasures r = PooledPlateau(real.Bins, PeakPlateau(real.Bins));
+                PartParityBurstBinMeasures g = PooledPlateau(ghost.Bins, PeakPlateau(ghost.Bins));
                 if (r != null && g != null)
                 {
                     c.ChromaDistance = ChromaDistance(r.Chromaticity, g.Chromaticity);

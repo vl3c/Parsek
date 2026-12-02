@@ -10,6 +10,8 @@ Not released yet.
 
 ### Changed
 
+- **Flying next to a ghost no longer pays the Rendezvous world-first.** Only a real vessel counts.
+  (GHOST-MAP-RENDEZVOUS-PAYS)
 - **Watching a far ghost no longer starts a rescue or tracks an asteroid it passes.** Only your own
   ship can. (FAR-WATCH-DRONE-LOAD-BUBBLE-CHANGES-DISCOVERY)
 - **A ghost's map line shows only the orbit it is on and the climb, burn or descent right after,**
