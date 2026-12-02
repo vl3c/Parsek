@@ -72,6 +72,20 @@ namespace Parsek
         Inertial,
     }
 
+    /// <summary>
+    /// What a rewatch's far watch does with the drone on a tick that has no follow target (its
+    /// ghost is gone while the session counts down; design-mission-rewatch.md 11.21).
+    /// </summary>
+    internal enum FarWatchLostTargetHold
+    {
+        /// <summary>Not a rewatch, no drone, or an inertial past-end hold: no write (the orbit keeps it).</summary>
+        None,
+        /// <summary>A body-fixed hold is set: write it this tick, as the far watch's own hold does.</summary>
+        WriteHold,
+        /// <summary>No hold yet: set the hold point where the drone stands, then write it.</summary>
+        SetAndWriteHold,
+    }
+
     /// <summary>One frame of the switch from the drone to the end spawn's vessel (item 17).</summary>
     internal enum FarWatchEndSpawnSwitchStep
     {
@@ -377,6 +391,26 @@ namespace Parsek
         /// same hold the end spawn takes (<see cref="ChooseEndSpawnHold"/>), so a past-end tick
         /// just before the end-spawn switch never overwrites that orbit with a surface write.
         /// </summary>
+        /// <summary>
+        /// A rewatch's far watch stays Following after its target is gone while the session
+        /// counts down (design-mission-rewatch.md 4, 11.21): the follow tick returns before any
+        /// write, so the free drone would fall. It keeps the hold it had (a body-fixed past-end
+        /// hold is written on), takes one where it stands when it had none, and writes nothing
+        /// under an inertial past-end hold (an orbit end: the drone coasts on the ghost's orbit,
+        /// as that hold does). Outside a rewatch the far watch hands back and nothing is held here.
+        /// </summary>
+        internal static FarWatchLostTargetHold DecideRewatchLostTargetHold(bool rewatch, bool droneUsable,
+            bool surfaceHeld, bool inertialPastEndHold)
+        {
+            if (!rewatch || !droneUsable)
+                return FarWatchLostTargetHold.None;
+            if (surfaceHeld)
+                return FarWatchLostTargetHold.WriteHold;
+            if (inertialPastEndHold)
+                return FarWatchLostTargetHold.None;
+            return FarWatchLostTargetHold.SetAndWriteHold;
+        }
+
         internal static FarWatchEndSpawnHold ChoosePastEndHold(TerminalState? terminal)
         {
             return terminal.HasValue && terminal.Value == TerminalState.Orbiting

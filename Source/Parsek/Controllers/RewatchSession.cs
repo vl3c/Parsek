@@ -611,6 +611,8 @@ namespace Parsek
                     break;
                 case RewatchState.Watching:
                     NoteQuicksaveKeysCore();
+                    // The countdown starts before the watched line's end, at 1x (design 11.21).
+                    TickEndApproach();
                     break;
                 case RewatchState.Ending:
                     NoteQuicksaveKeysCore();
@@ -1604,6 +1606,7 @@ namespace Parsek
             returnToMainMenu = false;
             missionDisplayName = null;
             ClearJump();
+            ClearEndApproach();
         }
 
         /// <summary>
@@ -1719,6 +1722,7 @@ namespace Parsek
             StartForTesting = null;
             pendingDiscardDir = null;
             ResetJumpTestSeams();
+            WatchedLineEndForTesting = null;
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>
