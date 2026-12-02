@@ -22,6 +22,16 @@ namespace Parsek.TestCommands
         MarkerMenu,
         /// <summary>The open ghost marker menu's Watch entry pressed.</summary>
         MarkerWatch,
+        /// <summary>
+        /// The player ship destroyed while a far watch runs (design 7.6, the ship-lost screen):
+        /// a real <c>Vessel.Die</c> on the packed ship, so the watch's own loss path runs.
+        /// </summary>
+        LoseShip,
+        /// <summary>
+        /// The fence proof's contract (FW-28): an Active Satellite contract whose one goal is the
+        /// orbit the drone is on, accepted through stock while a far watch follows.
+        /// </summary>
+        OrbitContract,
     }
 
     /// <summary>What a pending <c>op=markermenu</c> does on this poll.</summary>
@@ -65,6 +75,12 @@ namespace Parsek.TestCommands
     /// entry through the live button's own callback, refused when the entry is greyed
     /// (<c>marker-entry-refused:&lt;reason&gt;</c>); it answers at once, a near watch entered or
     /// a far start begun, so a far start is read with <c>op=status</c>.
+    /// A window button start (<c>via=recordings|timeline|missions</c>) is also taken while a far
+    /// watch runs: it is the W press during the watch, and the far watch acts on it as it does on
+    /// the player's click (<see cref="IsButtonPressDuringFarWatch"/>). <c>op=loseship</c> (a watch
+    /// must run; it reads no other key) destroys the player ship through stock's
+    /// <c>Vessel.Die</c>, so the far watch's own loss path runs (design 7.6: the abort, the
+    /// drone left active, stock's flight-ended screen); it answers at once with the status.
     /// FLIGHT, TWO-PHASE for start, stop, markermenu and autosave
     /// stop (120 s): start answers OK once the watch reaches Following, stop once it is back
     /// to Idle; status answers at once (with the return point and the warp limit). Follow moves
@@ -131,6 +147,14 @@ namespace Parsek.TestCommands
         internal const string AutosaveNotWrittenReason = "autosave-not-written";
         internal const string MapClosedReason = "map-closed";
         internal const string MarkerArgUnreadReason = "marker-arg-unread";
+        internal const string LoseShipArgUnreadReason = "loseship-arg-unread";
+        internal const string NoShipReason = "no-ship";
+        internal const string NotFollowingReason = "far-watch-not-following";
+        internal const string NoOrbitContractReason = "orbit-contract-failed";
+        internal const string OrbitNotBoundReason = "orbit-not-bound";
+
+        /// <summary>The goal's deviation window (stock's default for a satellite orbit, percent).</summary>
+        internal const double OrbitContractDeviation = 10.0;
         internal const string MarkerNotDrawnReason = "marker-not-drawn";
         internal const string MarkerMenuNotOpenedReason = "marker-menu-not-opened";
         internal const string MarkerMenuNotOpenReason = "marker-menu-not-open";
@@ -149,7 +173,7 @@ namespace Parsek.TestCommands
         internal const double AutosaveBudgetSeconds = 60.0;
 
         internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt" };
-        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch" };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship", "orbitcontract" };
         internal static readonly string[] ModeValues = { "follow", "hold" };
         internal static readonly string[] ViaValues = { "seam", "map", "recordings", "timeline", "missions" };
 
@@ -202,7 +226,17 @@ namespace Parsek.TestCommands
                 case "autosave": args.Op = FarWatchOp.Autosave; break;
                 case "markermenu": args.Op = FarWatchOp.MarkerMenu; break;
                 case "markerwatch": args.Op = FarWatchOp.MarkerWatch; break;
+                case "loseship": args.Op = FarWatchOp.LoseShip; break;
+                case "orbitcontract": args.Op = FarWatchOp.OrbitContract; break;
                 default: return OpInvalidReason;
+            }
+            if (args.Op == FarWatchOp.LoseShip || args.Op == FarWatchOp.OrbitContract)
+            {
+                // It acts on the running watch's own ship: nothing else to read.
+                return string.IsNullOrEmpty(index) && string.IsNullOrEmpty(tree) && string.IsNullOrEmpty(mode)
+                    && string.IsNullOrEmpty(via) && string.IsNullOrEmpty(rec) && string.IsNullOrEmpty(dt)
+                    ? null
+                    : LoseShipArgUnreadReason;
             }
             if (args.Op == FarWatchOp.MarkerMenu || args.Op == FarWatchOp.MarkerWatch)
             {
@@ -410,6 +444,73 @@ namespace Parsek.TestCommands
                 && shipPhysicsHold
                 && !double.IsNaN(heldSeconds)
                 && heldSeconds < TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds;
+        }
+
+        /// <summary>
+        /// A window button start while a far watch runs is the player's W press during the watch
+        /// (design-far-watch.md 12.2, 17.6): the row's button is read and pressed as drawn, and its
+        /// one W decision acts (a follow switch, a hand-back to the near watch, or a refusal). Every
+        /// other start, and every setup op, is refused while a far watch runs.
+        /// </summary>
+        /// <summary>
+        /// A stock orbit goal needs a closed orbit: an ellipse (eccentricity under 1) with a
+        /// positive semi-major axis. A flyby's hyperbola is refused.
+        /// </summary>
+        internal static bool IsOrbitContractShape(double eccentricity, double semiMajorAxis)
+        {
+            return !double.IsNaN(eccentricity) && eccentricity >= 0.0 && eccentricity < 1.0
+                && !double.IsNaN(semiMajorAxis) && !double.IsInfinity(semiMajorAxis) && semiMajorAxis > 0.0;
+        }
+
+        /// <summary>
+        /// The CONTRACT node of the fence proof's Satellite contract, field for field what
+        /// stock's <c>Contract.Load</c> and <c>SpecificOrbitParameter.OnLoad</c> read: Offered (the
+        /// caller accepts it through stock), no deadline and no expiry, one goal, the orbit given.
+        /// </summary>
+        internal static ConfigNode BuildOrbitContractNode(string guid, string agentName, int bodyIndex,
+            double inclination, double eccentricity, double sma, double lan, double argumentOfPeriapsis,
+            double meanAnomalyAtEpoch, double epoch)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            var node = new ConfigNode("CONTRACT");
+            node.AddValue("guid", guid);
+            node.AddValue("type", "SatelliteContract");
+            node.AddValue("prestige", "0");
+            node.AddValue("seed", "0");
+            node.AddValue("state", "Offered");
+            node.AddValue("viewed", "Unseen");
+            node.AddValue("agent", agentName ?? string.Empty);
+            node.AddValue("agentName", agentName ?? string.Empty);
+            node.AddValue("deadlineType", "None");
+            node.AddValue("expiryType", "None");
+            node.AddValue("ignoresWeight", "True");
+            // TimeExpiry, TimeDeadline, FundsAdvance, FundsCompletion, FundsFailure, ScienceCompletion,
+            // ReputationCompletion, ReputationFailure, dateExpire, dateAccepted, dateDeadline, dateFinished.
+            node.AddValue("values", "0,0,0,1000,0,0,1,0,0,0,0,0");
+            node.AddValue("targetBody", bodyIndex.ToString(ic));
+            node.AddValue("deviation", OrbitContractDeviation.ToString("R", ic));
+            node.AddValue("orbitType", "0");
+            node.AddValue("placementMode", "0");
+            ConfigNode p = node.AddNode("PARAM");
+            p.AddValue("name", "SpecificOrbitParameter");
+            p.AddValue("state", "Incomplete");
+            p.AddValue("values", "0,0,0,0,0");
+            p.AddValue("TargetBody", bodyIndex.ToString(ic));
+            p.AddValue("deviationWindow", OrbitContractDeviation.ToString("R", ic));
+            p.AddValue("orbitType", "0");
+            p.AddValue("inclination", inclination.ToString("R", ic));
+            p.AddValue("eccentricity", eccentricity.ToString("R", ic));
+            p.AddValue("sma", sma.ToString("R", ic));
+            p.AddValue("lan", lan.ToString("R", ic));
+            p.AddValue("argumentOfPeriapsis", argumentOfPeriapsis.ToString("R", ic));
+            p.AddValue("meanAnomalyAtEpoch", meanAnomalyAtEpoch.ToString("R", ic));
+            p.AddValue("epoch", epoch.ToString("R", ic));
+            return node;
+        }
+
+        internal static bool IsButtonPressDuringFarWatch(FarWatchOp op, string viaButton, bool farWatchRunning)
+        {
+            return farWatchRunning && op == FarWatchOp.Start && !string.IsNullOrEmpty(viaButton);
         }
 
         /// <summary>

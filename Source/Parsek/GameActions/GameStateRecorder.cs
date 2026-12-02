@@ -786,6 +786,10 @@ namespace Parsek
 
             // Progress milestones
             GameEvents.OnProgressComplete.Add(OnProgressComplete);
+            // Unpaid world-record reaches (REPLAY-RECORD-UNPAID-REACH-LOST): stock's record nodes
+            // fire OnProgressReached / OnProgressAchieved on every improvement.
+            GameEvents.OnProgressReached.Add(OnProgressReachedForRecord);
+            GameEvents.OnProgressAchieved.Add(OnProgressAchievedForRecord);
 
             // Kerbal experience: fires immediately AFTER VesselRecovery archives each crew
             // member's flight log into their career log (decompile-verified ordering).
@@ -859,6 +863,8 @@ namespace Parsek
 
             // Progress milestones
             GameEvents.OnProgressComplete.Remove(OnProgressComplete);
+            GameEvents.OnProgressReached.Remove(OnProgressReachedForRecord);
+            GameEvents.OnProgressAchieved.Remove(OnProgressAchievedForRecord);
 
             // Kerbal experience
             GameEvents.onVesselRecoveryProcessing.Remove(OnVesselRecoveryProcessingForExperience);

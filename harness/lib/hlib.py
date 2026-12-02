@@ -5144,7 +5144,8 @@ FARWATCH_REC_KEY = "rec"
 FARWATCH_DT_KEY = "dt"
 FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt")
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
-                                 "markermenu", "markerwatch")
+                                 "markermenu", "markerwatch", "loseship",
+                                 "orbitcontract")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5157,6 +5158,11 @@ FARWATCH_MAX_DT_SECONDS = 21600.0
 # markerwatch names no target (the seam would refuse marker-arg-unread).
 FARWATCH_MARKER_OPS: Tuple[str, ...] = ("markermenu", "markerwatch")
 FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
+# op=loseship destroys the running watch's own ship and reads no other key; op=orbitcontract
+# (FW-28) accepts a stock orbit contract on the drone's orbit and reads no other key either.
+FARWATCH_LOSESHIP_OP = "loseship"
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract")
+FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
 
 
 def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
@@ -5166,7 +5172,7 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     timeline / missions (every via but seam needs follow, which is the default mode, and
     missions needs a tree); for op=start and op=markermenu exactly one of index (a
     non-negative integer or a ${ref}), tree and rec; markermenu / markerwatch read no mode,
-    via or dt, and markerwatch no target; no other key."""
+    via or dt, and markerwatch no target; loseship reads no key but op; no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(FARWATCH_OP_KEY)
@@ -5212,6 +5218,12 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
         elif via == "missions" and FARWATCH_TREE_KEY not in step_args:
             errors.append("%s.%s: the Missions Watch button takes a tree (the seam would refuse "
                           "via-missions-needs-tree)" % (where, FARWATCH_VIA_KEY))
+    if str(op) in FARWATCH_NO_ARG_OPS:
+        unread = sorted(str(k) for k in step_args if k != FARWATCH_OP_KEY)
+        if unread:
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, ", ".join(unread), FARWATCH_LOSESHIP_ARG_UNREAD_REASON))
+        return errors
     if str(op) in FARWATCH_MARKER_OPS:
         # dt is reported once by the dt rule above.
         unread = [k for k in (FARWATCH_MODE_KEY, FARWATCH_VIA_KEY) if k in step_args]
@@ -16266,13 +16278,55 @@ FLAKE_NUMERATOR_VERDICTS: Tuple[str, ...] = (VERDICT_INVALID, VERDICT_KILLED)
 # The pipelined post-quit worker raised (a harness defect, not the scenario): the
 # lane gets an INVALID row naming the exception. Not retryable, flake-exempt.
 POST_QUIT_ERROR_SUBKIND = "post-quit-error"
+# The disk that holds the instance has less free space than the run floor: the
+# lane refuses before staging or booting KSP (a full disk mid-flight truncates
+# saves and logs). Machine state, not the scenario: not retryable, flake-exempt.
+DISK_FLOOR_SUBKIND = "disk-floor"
 FLAKE_EXEMPT_INVALID_SUBKINDS: Tuple[str, ...] = (
     VENV_INVALID_SUBKIND, "instance-locked", "instance-busy", POST_QUIT_ERROR_SUBKIND,
+    DISK_FLOOR_SUBKIND,
     # The selection-start Parsek.Tests build failed: a property of the worktree, and
     # every selected scenario receives the same row before any KSP boot.
     TESTS_BUILD_INVALID_SUBKIND,
     # Parallel-run refusals (see PARALLEL_RUN_INVALID_SUBKINDS): machine state.
 ) + PARALLEL_RUN_INVALID_SUBKINDS
+
+
+# The run floor: run.py refuses a lane INVALID(disk-floor) when the disk that
+# holds the instance has less free space than this. A flight writes a few hundred
+# MB (save, logs, screenshots) and KSP itself needs headroom, so 15 GB stops the
+# flights well before the disk fills. Override with PARSEK_HARNESS_DISK_FLOOR_GB
+# (a number of GB; 0 turns the floor off).
+DISK_FLOOR_DEFAULT_GB = 15.0
+DISK_FLOOR_ENV = "PARSEK_HARNESS_DISK_FLOOR_GB"
+
+
+def disk_floor_bytes(env_value: Optional[str]) -> int:
+    """The run floor in bytes from the env override (None / empty / unparsable /
+    negative -> the default; 0 -> 0, the floor off)."""
+    gb = DISK_FLOOR_DEFAULT_GB
+    if env_value is not None and str(env_value).strip() != "":
+        try:
+            parsed = float(str(env_value).strip())
+            if parsed >= 0:
+                gb = parsed
+        except ValueError:
+            pass
+    return int(gb * 1024 * 1024 * 1024)
+
+
+def decide_disk_floor(free_bytes: Optional[int], floor_bytes: int) -> Tuple[bool, str]:
+    """(ok, reason) for the pre-launch free-space check. An unknown free space
+    (None) or a floor of 0 passes: the check must never refuse a lane on a probe
+    it could not make."""
+    if floor_bytes <= 0:
+        return True, "floor-off"
+    if free_bytes is None:
+        return True, "free-unknown"
+    if free_bytes < floor_bytes:
+        return False, ("free %.1f GB is under the %.1f GB floor"
+                       % (free_bytes / 1024.0 ** 3, floor_bytes / 1024.0 ** 3))
+    return True, "ok"
 
 
 def flake_entry_is_exempt(attempt: Dict) -> bool:

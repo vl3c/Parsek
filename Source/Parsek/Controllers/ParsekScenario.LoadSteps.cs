@@ -86,6 +86,9 @@ namespace Parsek
                 // change within the same save does NOT reset these latches (plan §9).
                 KspStatePatcher.ResetDrawdownGuardSessionLatches();
                 InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropSaveFolderChanged);
+                int droppedStamps = SidecarVerifiedStamps.Clear();
+                ParsekLog.Verbose("Scenario",
+                    $"Save folder change dropped {droppedStamps} sidecar verified stamp(s)");
                 ScenarioLog($"[Parsek Scenario] Save folder changed to '{currentSave}' — resetting session state");
             }
         }

@@ -51,6 +51,14 @@ LAN / MNA / EPH as below (INC and REF stay the source's).
     recording's points). `sit = SUB_ORBITAL`, `alt` / `lat` / `lon` the capsule's place
     at SAVE_UT.
 
+  kerbin-splashdown-pod-snapback (FW-25): the same arc, with its h_safe crossing at
+    SNAPBACK_CROSSING_UT = 22020 and its periapsis at SNAPBACK_PERIAPSIS_INERTIAL_LONGITUDE
+    (162 deg), which puts the capsule about 101 km up and about 114 km from the ascent ghost
+    when FW-25 starts the near watch at UT 21590, flying east faster than the ghost, so the
+    distance passes 190 km (the takeover, refused: the crossing is about 350 s away, inside
+    600 s) and then 200 km (the near watch's cutoff, the snap-back message) about 100 s
+    later, the capsule above the air throughout (the test file recomputes it).
+
 THE FRAME. KSP's inertial longitude is LAN + LPE + true anomaly (for these near-equatorial
 conics) and body-fixed longitude = inertial longitude - Kerbin's rotation angle,
 initialRotation + 360 UT / P. The builder derives initialRotation from the source's own
@@ -63,7 +71,7 @@ under `Parsek/`, the ParsekScenario node (the committed Kerbal X tree), `AddOns/
 Run `python harness/tools/build_far_watch_pod_fixtures.py` to (re)write both fixtures and
 `--check` to re-derive and compare against the committed bytes;
 `harness/lib/test_far_watch_pod_fixtures.py` runs the check in-process and re-derives the
-geometry the two lanes rely on.
+geometry the three lanes rely on.
 
 Stdlib only; ASCII only; no em dashes.
 """
@@ -82,7 +90,8 @@ SOURCE = "kerbin-splashdown-recorded"
 SOURCE_DIR = os.path.join(SAVES, SOURCE)
 IN_AIR = "kerbin-splashdown-pod-in-air"
 SUBORBITAL = "kerbin-splashdown-pod-suborbital"
-TARGETS = (IN_AIR, SUBORBITAL)
+SNAPBACK = "kerbin-splashdown-pod-snapback"
+TARGETS = (IN_AIR, SUBORBITAL, SNAPBACK)
 
 SFS = "persistent.sfs"
 LOADMETA = "persistent.loadmeta"
@@ -106,6 +115,13 @@ SUBORBITAL_PERIAPSIS_ALTITUDE = 60000.0
 SUBORBITAL_APOAPSIS_ALTITUDE = 106400.0
 CROSSING_UT = 22490.0
 PERIAPSIS_INERTIAL_LONGITUDE = 46.0
+
+# FW-25 (the snap-back): the same 60 x 106.4 km arc, timed and turned so the capsule flies
+# east above the air about 114 km from the ascent ghost at the near watch's start and draws
+# away from it past 200 km about 100 s later, while its fall through h_safe is about 350 s
+# after the 190 km takeover attempt (inside RefuseDangerWithinSeconds, so it is refused).
+SNAPBACK_CROSSING_UT = 22020.0
+SNAPBACK_PERIAPSIS_INERTIAL_LONGITUDE = 162.0
 
 
 def _read(path: str) -> bytes:
@@ -210,9 +226,9 @@ def true_anomaly(m_anom: float, ecc: float) -> float:
                             math.sqrt(1.0 - ecc) * math.cos(e_anom / 2.0))
 
 
-def suborbital_mean_anomaly_at_save() -> float:
+def suborbital_mean_anomaly_at_save(crossing_ut: float = CROSSING_UT) -> float:
     sma, ecc = suborbital_shape()
-    apoapsis_ut = CROSSING_UT - seconds_from_apoapsis_to_descent(sma, ecc, KERBIN_SAFE_ALTITUDE)
+    apoapsis_ut = crossing_ut - seconds_from_apoapsis_to_descent(sma, ecc, KERBIN_SAFE_ALTITUDE)
     return (math.pi + mean_motion(sma) * (SAVE_UT - apoapsis_ut)) % (2.0 * math.pi)
 
 
@@ -235,17 +251,18 @@ def derive_in_air_vessel(vessel: str, source_ut: float) -> str:
     return _set(vessel, "LAN", _fmt(lan), 4)
 
 
-def derive_suborbital_vessel(vessel: str) -> str:
+def derive_suborbital_vessel(vessel: str, crossing_ut: float = CROSSING_UT,
+                             periapsis_inertial_longitude: float = PERIAPSIS_INERTIAL_LONGITUDE) -> str:
     sma, ecc = suborbital_shape()
     inc = float(_value(vessel, "INC", 4))
     lan = float(_value(vessel, "LAN", 4))
-    lpe = (PERIAPSIS_INERTIAL_LONGITUDE - lan) % 360.0
-    mna = suborbital_mean_anomaly_at_save()
+    lpe = (periapsis_inertial_longitude - lan) % 360.0
+    mna = suborbital_mean_anomaly_at_save(crossing_ut)
     nu = true_anomaly(mna, ecc)
     radius = sma * (1.0 - ecc * ecc) / (1.0 + ecc * math.cos(nu))
     u = math.radians(lpe) + nu
     lat = math.degrees(math.asin(math.sin(math.radians(inc)) * math.sin(u)))
-    lon = (PERIAPSIS_INERTIAL_LONGITUDE + math.degrees(nu) - rotation_angle(SAVE_UT)) % 360.0
+    lon = (periapsis_inertial_longitude + math.degrees(nu) - rotation_angle(SAVE_UT)) % 360.0
     if lon > 180.0:
         lon -= 360.0
     vessel = _set(vessel, "sit", "SUB_ORBITAL", 3)
@@ -269,8 +286,13 @@ def derive_sfs(source_bytes: bytes, leaf: str) -> bytes:
         raise SystemExit("SAVE_UT must sit between the source clock and the loop anchor")
     start, end = _vessel_span(text, VESSEL_NAME)
     vessel = text[start:end]
-    vessel = (derive_in_air_vessel(vessel, source_ut) if leaf == IN_AIR
-              else derive_suborbital_vessel(vessel))
+    if leaf == IN_AIR:
+        vessel = derive_in_air_vessel(vessel, source_ut)
+    elif leaf == SNAPBACK:
+        vessel = derive_suborbital_vessel(vessel, SNAPBACK_CROSSING_UT,
+                                          SNAPBACK_PERIAPSIS_INERTIAL_LONGITUDE)
+    else:
+        vessel = derive_suborbital_vessel(vessel)
     text = text[:start] + vessel + text[end:]
     text = _set(text, "UT", _fmt(SAVE_UT), 2)
     return text.encode("utf-8")

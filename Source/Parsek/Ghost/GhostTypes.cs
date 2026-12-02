@@ -1280,6 +1280,8 @@ namespace Parsek
         /// </summary>
         public Dictionary<uint, SnapshotPartBaseline> snapshotBaselines =
             new Dictionary<uint, SnapshotPartBaseline>();
+        /// <summary>Engine push / command up sums for the aligned-attitude nose axis.</summary>
+        public GhostAttitudeAxisAccumulator attitudeAxes = new GhostAttitudeAxisAccumulator();
     }
 
     /// <summary>

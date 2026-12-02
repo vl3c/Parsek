@@ -41,6 +41,8 @@ namespace Parsek.Tests
             typeof(RecordingGroupStore),
             // RecordingStore services (ARCH-RECORDINGSTORE-GOD-OBJECT): statics moved off the store.
             typeof(RecordingSidecarStore),
+            // SAVE-CLEAN-RECORDINGS-RECHECKED: the save gate's verified stamps.
+            typeof(SidecarVerifiedStamps),
             typeof(RecordingFileJanitor),
             typeof(SceneEntryVesselScope),
             typeof(CommittedTreeRestoreAttempt),
