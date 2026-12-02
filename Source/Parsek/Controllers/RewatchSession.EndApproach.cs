@@ -18,10 +18,13 @@ namespace Parsek
     /// The approach to the watched line's end (docs/dev/design-mission-rewatch.md 4, 11.21; owner,
     /// 2026-12-02 18:57Z): in Watching the end countdown starts
     /// <see cref="RewatchDecisions.EndCountdownSeconds"/> game seconds before the end UT of the
-    /// line the far watch follows, at 1x, with the ghost still drawn and followed, and a time
-    /// warp above 1x is lowered on the way there. The line's end comes from the mission's Profile,
-    /// built the way the Profile window builds it and rebuilt only when the watched recording or
-    /// the committed state changes. Pure decisions in <see cref="RewatchEndApproach"/>.
+    /// line the far watch follows, at 1x, with the ghost still drawn and followed. Before it the
+    /// clock runs <see cref="RewatchDecisions.EndSettleRealSeconds"/> at 1x: a time warp above 1x
+    /// is brought down within a few frames of the settle, silently (no stock rate message), and a
+    /// warp raised inside the settle goes back to 1x with the reason on the Watching box's hint
+    /// line. The line's end comes from the mission's Profile, built the way the Profile window
+    /// builds it and rebuilt only when the watched recording or the committed state changes.
+    /// Pure decisions in <see cref="RewatchEndApproach"/>.
     /// </summary>
     internal static partial class RewatchSession
     {
@@ -34,20 +37,38 @@ namespace Parsek
         private static int endApproachBuilds;
         private static int endApproachCaps;
         private static bool endApproachStarted;
+        // The settle window's one opening line was logged this visit.
+        private static bool endApproachWindowLogged;
+        // The real time of the last approach Update (frame length for the overshoot guard), NaN before the first.
+        private static double endApproachLastReal = double.NaN;
+        // The real time of the last warp clamp (the hint stays up a second after it), NaN for none.
+        private static double endApproachLastClampReal = double.NaN;
+        // The hint line says the warp is held (set each approach Update).
+        private static bool endApproachHintActive;
 
         /// <summary>Test seam: the watched line's end for (tree, watched recording) (null = build the mission's Profile).</summary>
         internal static Func<string, string, RewatchLineEnd> WatchedLineEndForTesting;
+        /// <summary>Test seam: stock's physics (LOW) rate ladder (null = the game's).</summary>
+        internal static Func<IList<float>> PhysicsWarpRatesForTesting;
+        /// <summary>Test seam: the physics tick in real seconds (null = the game's).</summary>
+        internal static Func<double> FixedDeltaTimeForTesting;
 
         /// <summary>Profile builds the approach ran this visit (the cache's own count).</summary>
         internal static int EndApproachBuilds => endApproachBuilds;
-        /// <summary>Warp step-downs the approach made this visit.</summary>
+        /// <summary>Warp clamps the approach made this visit (each logged at Info).</summary>
         internal static int EndApproachCaps => endApproachCaps;
         /// <summary>This visit's Ending was started by the approach (before the far watch's end).</summary>
         internal static bool EndingStartedByApproach => endApproachStarted;
+        /// <summary>The Watching box's hint says the warp is held for the end.</summary>
+        internal static bool EndApproachHintActive => endApproachHintActive;
+
+        /// <summary>The real seconds a hint stays up after a warp clamp before the settle.</summary>
+        private const double EndApproachHintLingerRealS = 1.0;
 
         /// <summary>One Watching Update of the approach (from <see cref="Tick"/>).</summary>
         private static void TickEndApproach()
         {
+            endApproachHintActive = false;
             if (state != RewatchState.Watching || restoreQueued || pendingLeave)
                 return;
             RewatchLineEnd end = ReadWatchedLineEnd(ReadWatchedRecordingId());
@@ -56,16 +77,27 @@ namespace Parsek
             int rateIndex;
             float rate;
             ReadWarp(out rateIndex, out rate);
+            bool low = ReadLowWarpMode();
+            double realNow = RealNow();
+            double frameReal = double.IsNaN(endApproachLastReal) ? 0.0 : realNow - endApproachLastReal;
+            endApproachLastReal = realNow;
+            // A hitch longer than this is not taken as the next frame's length.
+            if (!(frameReal > 0.0) || frameReal > 0.25)
+                frameReal = 0.0;
+            double tick = Math.Max(ReadFixedDeltaTime(), frameReal);
+            IList<float> rates = low ? ReadPhysicsWarpRates() : ReadWarpRates();
             var inputs = new RewatchEndApproachInputs
             {
                 EndUT = end.EndUT,
                 NowUT = NowUT(),
                 JumpRunning = jumpRunning || jumpPending,
                 Paused = ReadPaused(),
-                LowMode = ReadLowWarpMode(),
+                LowMode = low,
                 CurrentRateIndex = rateIndex,
                 CurrentRate = rate,
-                Rates = ReadWarpRates(),
+                Rates = rates,
+                TickRealS = tick,
+                SettleRealS = RewatchDecisions.EndSettleRealSeconds,
             };
             RewatchEndApproachResult result = RewatchEndApproach.Decide(inputs);
             switch (result.Step)
@@ -80,20 +112,84 @@ namespace Parsek
                             ? "overshot at rateIndex=" + rateIndex.ToString(ic) + " rate=" + rate.ToString("0.##", ic)
                             : "at 1x",
                         (end.EndUT - inputs.NowUT).ToString("0.0", ic),
-                        endApproachCaps > 0 ? " (warp lowered " + endApproachCaps.ToString(ic) + " times on the way)" : ""));
+                        endApproachCaps > 0 ? " (warp held " + endApproachCaps.ToString(ic) + " times on the way)" : ""));
                     BeginEnding(RewatchLeaveReason.MissionEnded);
                     return;
                 case RewatchEndApproachStep.CapWarp:
                     endApproachCaps++;
-                    ParsekLog.InfoRateLimited(Tag, "end-approach-cap-" + result.RateIndex.ToString(ic), string.Format(ic,
-                        "End approach: time warp lowered rateIndex={0} -> {1} rate={2} remainingS={3} to the countdown at {4} (endUT={5} line={6}; step {7})",
-                        rateIndex, result.RateIndex, rate.ToString("0.##", ic), result.RemainingSeconds.ToString("0.0", ic),
-                        RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(end.EndUT)),
-                        RewatchDecisions.FormatUT(end.EndUT), end.LineId ?? "(none)", endApproachCaps), 2.0);
-                    SetWarpRate(result.RateIndex, true);
+                    endApproachLastClampReal = realNow;
+                    if (!endApproachWindowLogged)
+                    {
+                        endApproachWindowLogged = true;
+                        ParsekLog.Info(Tag, string.Format(ic,
+                            "End approach: warp settle window opens remainingS={0} rate={1} rateIndex={2} ladderTopRate={3} settleRealS={4} tickS={5} mode={6} countdownAt={7} (endUT={8} line={9}): the warp goes to 1x silently, {4} s at 1x before the countdown",
+                            result.RemainingSeconds.ToString("0.0", ic), rate.ToString("0.##", ic), rateIndex,
+                            rates != null && rates.Count > 0 ? rates[rates.Count - 1].ToString("0.##", ic) : "?",
+                            RewatchDecisions.EndSettleRealSeconds.ToString("0.0", ic), tick.ToString("0.000", ic),
+                            low ? "physics" : "rails",
+                            RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(end.EndUT)),
+                            RewatchDecisions.FormatUT(end.EndUT), end.LineId ?? "(none)"));
+                    }
+                    // Every clamp is logged: past the first few frames of the approach a clamp
+                    // only follows a player's warp key.
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "End approach: warp held rateIndex={0} -> {1} rate={2} remainingS={3} inSettle={4} mode={5} (clamp {6}; silent)",
+                        rateIndex, result.RateIndex, rate.ToString("0.##", ic), result.RemainingSeconds.ToString("0.00", ic),
+                        result.InSettleWindow, low ? "physics" : "rails", endApproachCaps));
+                    SetWarpRateSilent(result.RateIndex);
+                    endApproachHintActive = true;
                     return;
                 default:
+                    endApproachHintActive = result.InSettleWindow
+                        || (!double.IsNaN(endApproachLastClampReal)
+                            && realNow - endApproachLastClampReal < EndApproachHintLingerRealS);
                     return;
+            }
+        }
+
+        /// <summary>The Watching box's hint line in a rewatch: the end approach's hold, else the default.</summary>
+        private static string ReadEndApproachHint(double nowUT)
+        {
+            if (!EndApproachHintActive || !RewatchEndApproach.HasEnd(endApproachEnd.EndUT))
+                return RewatchDecisions.OverlayHintText;
+            return RewatchDecisions.OverlayHint(true, endApproachEnd.EndUT - nowUT);
+        }
+
+        private static IList<float> ReadPhysicsWarpRates()
+        {
+            return PhysicsWarpRatesForTesting != null ? PhysicsWarpRatesForTesting() : ReadPhysicsWarpRatesCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static IList<float> ReadPhysicsWarpRatesCore()
+        {
+            try
+            {
+                TimeWarp tw = TimeWarp.fetch;
+                return tw != null ? tw.physicsWarpRates : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static double ReadFixedDeltaTime()
+        {
+            return FixedDeltaTimeForTesting != null ? FixedDeltaTimeForTesting() : ReadFixedDeltaTimeCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadFixedDeltaTimeCore()
+        {
+            try
+            {
+                double dt = UnityEngine.Time.fixedDeltaTime;
+                return dt > 0.0 ? dt : RewatchEndApproach.DefaultTickRealS;
+            }
+            catch (Exception)
+            {
+                return RewatchEndApproach.DefaultTickRealS;
             }
         }
 
@@ -170,7 +266,7 @@ namespace Parsek
         {
             if (EndApproachBuilds > 0)
                 ParsekLog.Info(Tag, string.Format(ic,
-                    "End approach: visit summary builds={0} warpLowered={1} startedEarly={2} lastEndUT={3} line={4}",
+                    "End approach: visit summary builds={0} warpHeld={1} startedEarly={2} lastEndUT={3} line={4}",
                     EndApproachBuilds, EndApproachCaps, EndingStartedByApproach,
                     RewatchEndApproach.HasEnd(endApproachEnd.EndUT) ? RewatchDecisions.FormatUT(endApproachEnd.EndUT) : "none",
                     endApproachEnd.LineId ?? "(none)"));
@@ -182,6 +278,10 @@ namespace Parsek
             endApproachBuilds = 0;
             endApproachCaps = 0;
             endApproachStarted = false;
+            endApproachWindowLogged = false;
+            endApproachLastReal = double.NaN;
+            endApproachLastClampReal = double.NaN;
+            endApproachHintActive = false;
         }
     }
 }

@@ -1484,6 +1484,8 @@ namespace Parsek
             facts.MissionName = missionDisplayName;
             double now = UniversalTimeForTesting != null ? UniversalTimeForTesting() : ReadUniversalTimeCore();
             facts.ElapsedSeconds = double.IsNaN(rootStartUT) ? double.NaN : now - rootStartUT;
+            // The end approach's settle (design 11.21): why a raised warp goes back to 1x.
+            facts.HintText = ReadEndApproachHint(now);
             return facts;
         }
 
@@ -1723,6 +1725,8 @@ namespace Parsek
             pendingDiscardDir = null;
             ResetJumpTestSeams();
             WatchedLineEndForTesting = null;
+            PhysicsWarpRatesForTesting = null;
+            FixedDeltaTimeForTesting = null;
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>

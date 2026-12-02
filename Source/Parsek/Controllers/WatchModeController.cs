@@ -1204,7 +1204,7 @@ namespace Parsek
                 GUI.Label(new Rect(x, y + 5 + 22f * i, boxW, 22f), titleLines[i], watchOverlayStyle);
             float hintY = y + 5 + titleH;
             GUI.Label(new Rect(x, hintY, boxW, 18f),
-                rewatchTitle ? RewatchDecisions.OverlayHintText : "[ ] return  |  V camera  |  W cycle",
+                rewatchTitle ? (rewatchFacts.HintText ?? RewatchDecisions.OverlayHintText) : "[ ] return  |  V camera  |  W cycle",
                 watchOverlayHintStyle);
             if (!string.IsNullOrEmpty(farClause))
                 GUI.Label(new Rect(x, hintY + 18f, boxW, 18f), farClause, watchOverlayHintStyle);
