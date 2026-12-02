@@ -14,17 +14,17 @@ id = "FAR-5-laythe-physics-warp-record"
 # kicks the live vessel (its orbit no longer the one its committed leaf recorded) or
 # writes a recording whose terminal orbit is not the one the vessel flies.
 #
-# THE HOST. `jool-laythe-recorded` (SANDBOX, UT 28,816,906.09): 'Duna Rocket' (pid
-# 807470910, Valentina aboard) ORBITING Laythe at SMA 571,060.8 m, ecc 0.028, inc 16.4 deg,
-# the spawned leaf 96d1d5b9 of committed tree 6ec68e87b782476f970a71df8c8b4685
-# (7 recordings), plus an isActive copy the boot discards.
+# THE HOST. `jool-laythe-recorded` (SANDBOX, UT 28,816,905.50, re-harvested 2026-12-01):
+# 'Duna Rocket' (pid 807470910, Valentina aboard) ORBITING Laythe at SMA 572,423.7 m, ecc
+# 0.028, inc 16.4 deg, the spawned leaf 192d9252 of committed tree
+# 6ec68e87b782476f970a71df8c8b4685 (6 recordings), plus an isActive copy the boot discards.
 #
 # THE FLIGHT:
 #   boot   LoadGame (FLIGHT, the committed tip promoted), stop and discard that promotion,
 #          settings (tracers on).
 #   R      StartRecording; WarpToUT +~120 s with ladder=phys (physics warp, 4x, V7W's
 #          tokens); stop, CommitTree (a second tree), stop.
-#   check  LeafVesselPlacement in FLIGHT: the fixture's leaf 96d1d5b9 and, if the commit
+#   check  LeafVesselPlacement in FLIGHT: the fixture's leaf 192d9252 and, if the commit
 #          stamped one, R's own leaf, both against the vessel's live orbit and phase.
 #
 # PRE-REGISTERED READINGS:
@@ -39,7 +39,7 @@ id = "FAR-5-laythe-physics-warp-record"
 #
 # FAST-LANE CHECKLIST: (1) reuse: V7W's warp tokens and V33M's boot, no new flight;
 # (2) explicit-UT warp only; (3)-(5) one 120 s physics coast, no burn; (6) retry `once`;
-# (7) recordings window 8..9 while never flown (the host's 7 plus R, one or two);
+# (7) recordings window 7..8 (the host's 6 plus R, one or two);
 # (8) operator, ~2 min expected; (9) flight_efficiency.py after the first green flight.
 tier = "operator"
 description = "Far-body physics warp: on jool-laythe-recorded the Duna Rocket in Laythe orbit is recorded through ~120 s of 4x physics warp and committed; the vessel must still fly the orbit its committed leaf recorded (elements and phase at the clock), with no spawn pid on two vessels (LeafVesselPlacement in FLIGHT)."
@@ -81,7 +81,7 @@ D14 = ["laythe", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 8, max = 9 }
+count = { min = 7, max = 8 }
 
 [expectations.logContracts]
 required = [
@@ -91,7 +91,7 @@ required = [
   "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=28817060",
   "warptout progress ut=28817060 .*rate=4 rateIndex=3",
   "warptout complete reachedUT=\\S+ ut=28817060 .*maxRate=4 ladder=phys",
-  "Total committed: (?:8|9) recordings, 2 trees",
+  "Total committed: (?:7|8) recordings, 2 trees",
   "MISSIONMARK label=far5-committed ut=[\\s\\S]*?LeafPlacement summary: scene=FLIGHT compared=[1-9][0-9]* ok=[1-9][0-9]* bad=0 absent=0 duplicate=0 unsupported=0 bodies=\\[(?:[A-Za-z]+,)*Laythe(?:,[A-Za-z]+)*\\]",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
 ]

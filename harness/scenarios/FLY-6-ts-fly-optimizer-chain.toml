@@ -13,11 +13,13 @@ id = "FLY-6-ts-fly-optimizer-chain"
 #
 # HOST. `duna-ike-recorded`: one committed tree "DD1 Duna Direct Probe" (pid 2200110044,
 # recordedVesselGuid bf2fbd01..., equal to the live vessel's guid) recorded as one chain
-# (79bde0...) of three pieces: 311d98e3 (index 0, no outgoing branch point), cb6acf4e
-# (index 1, its decouple branch point holds only debris) and 9e2f5bfa (index 2, the end,
-# Orbiting). The live vessel is ORBITING, which the Fly consume needs (FLY-2 is the
-# on-surface defer). The old resolver read pieces 0 and 2 as two ends: this host
-# reproduces the defect. The press is FLY-1's (`SimulateStockSwitchClick site=ts`, the
+# (08b574e0...) of two pieces: 311d98e3 (index 0, the pad head, no outgoing branch
+# point) and 0efa81df (index 1, the end, Orbiting Ike; its decouple branch point holds only
+# debris). Re-harvested 2026-12-01 (B36 on a build carrying PR #2588); the first harvest
+# had three pieces (311d98e3, cb6acf4e, 9e2f5bfa). The live vessel is ORBITING, which the
+# Fly consume needs (FLY-2 is the on-surface defer). The old resolver read a chain piece
+# with no outgoing branch point (piece 0 here) as an end of the vessel; the pin on the
+# last piece below catches a resolver that picks any other piece. The press is FLY-1's (`SimulateStockSwitchClick site=ts`, the
 # stock Fly control), so the committed-tree clone branch runs as for a click.
 #
 # GATES. The resolver's own Info line names the one leaf (piece 2), the creation line
@@ -33,7 +35,7 @@ id = "FLY-6-ts-fly-optimizer-chain"
 # FLY-1. (9) flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "nightly"
-description = "FLY-6: on duna-ike-recorded, load the Tracking Station and press its Fly button on the committed, orbiting DD1 Duna Direct Probe, whose flight is three chain pieces; the consume's resolver must pick the last piece as the one end of the vessel and attach the switch segment under it, not start it standalone."
+description = "FLY-6: on duna-ike-recorded, load the Tracking Station and press its Fly button on the committed, orbiting DD1 Duna Direct Probe, whose flight is two chain pieces; the consume's resolver must pick the last piece as the one end of the vessel and attach the switch segment under it, not start it standalone."
 instanceProfile = "stock-minimal"
 tags = ["FLY-6", "switch-segment", "stock-click", "tracking-station-fly", "D1", "D5"]
 
@@ -68,15 +70,16 @@ D14 = ["sandbox", "scene-ts", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The four committed recordings (three chain pieces and one debris) plus the
-# continuation segment (measured 5 on `2026-11-30_1611_FLY-6-ts-fly-optimizer-chain`).
-count = { min = 5, max = 5 }
+# The three committed recordings (two chain pieces and one debris) plus the
+# continuation segment (measured 5 on `2026-11-30_1611_FLY-6-ts-fly-optimizer-chain`
+# over the first harvest's four; 4 since the 2026-12-01 re-harvest).
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [
   "switchclick fly pressed site=ts targetPid=2200110044 targetName=DD1 Duna Direct Probe control=trackingstation-fly",
   "\\[SwitchIntentPatch\\] TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2200110044 sourceScene=TrackingStation",
-  "\\[SwitchSegmentResolver\\] unique-terminal-leaf treeId=\\S+ focusedPid=2200110044 leafRecId=9e2f5bfa\\S*",
+  "\\[SwitchSegmentResolver\\] unique-terminal-leaf treeId=\\S+ focusedPid=2200110044 leafRecId=0efa81df\\S*",
   "\\[SwitchSegment\\] route=committed-spawned-clone .*focusedPid=2200110044",
   "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2200110044 reason=consumed-into-segment",
   "switchclick complete site=ts targetPid=2200110044 .*switched=true",
