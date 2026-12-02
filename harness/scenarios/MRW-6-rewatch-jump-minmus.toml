@@ -10,7 +10,9 @@ id = "MRW-6-rewatch-jump-minmus"
 # owner request 2026-12-02: "use the Minmus III lander mission from my steam game save to
 # augment MRW-5 for warping to various moments (not only consecutive)"; seam commands are
 # fine "as long as they do what the buttons from the mission profile window would do").
-# NEVER FLOWN.
+# LIVE-PROVEN on its first flight: `2026-12-02_1747` PASS attempt 1 (177 s, c1-career lease, deployed
+# sha256 prefix 9fcbbf2b56de2a11): errS -0.24, -0.25, -0.24, -0.23; the stop dropped rateIndex 5 to 1x;
+# Liftoff refused; restore verified, careerCompare clean.
 #
 # HOST: the operator-local fixture `minmus3-c1` (GITIGNORED, staged on the owner's PC only from
 # his Steam career with harness/tools/stage_local_fixture.py; owner decision 2026-12-02: a local
@@ -61,7 +63,7 @@ tier = "operator"
 description = "Mission Rewatch jumps on the owner's Minmus III lander (operator-local fixture minmus3-c1, c1-career): Rewatch op=start enters the pad countdown; op=profile opens the Profile the way F does; op=jump row=<key> warps forward to non-consecutive moments (the circularization burn, Entered Minmus SOI, the Minmus orbit burns, the touchdown), each arriving at 1x under 1 s from target; op=jumpstop stops a running jump on the row's x and time warp goes back to 1x; a passed row (Liftoff) is refused; op=stop restores the folder (verified) and the save after equals the save before (careerCompare)."
 instanceProfile = "c1-career"
 tags = ["MRW-6", "rewatch", "far-watch", "watch-mode", "minmus", "career", "save-compare",
-        "warp-rails", "operator-local-fixture", "mission-profile"]
+        "warp-rails", "operator-local-fixture", "mission-profile", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/minmus3-c1"
