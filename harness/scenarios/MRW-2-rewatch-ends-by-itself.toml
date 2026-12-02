@@ -48,7 +48,7 @@ id = "MRW-2-rewatch-ends-by-itself"
 # drop instead, and forbids the regular countdown (exactly one countdown in a rewatch). Re-flown
 # green `2026-12-01_2213` (DLL sha256 prefix bf682a2eb9433be4).
 #
-# RE-PINNED 2026-12-02 FOR THE COUNTDOWN BEFORE THE END, RE-FLIGHT OWED (todo
+# RE-PINNED 2026-12-02 FOR THE COUNTDOWN BEFORE THE END, RE-FLOWN GREEN 2026-12-02_1943 (todo
 # REWATCH-END-COUNTDOWN-BEFORE-END, design-mission-rewatch.md 4 and 11.21; owner 2026-12-02
 # 18:57Z: "at the end we should start countdown 5 seconds before the vessel is supposed to spawn
 # real so that we don't lose the camera anchor"). The session now reads the end UT of the line
@@ -115,7 +115,7 @@ id = "MRW-2-rewatch-ends-by-itself"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch on b1-pad-craft, the end by itself: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start enters the rewatch; WarpToUT through the flight to about 6 s before the countdown's start, then a 1x wait: the session reads the end UT of the followed root's line and enters Ending 5 game seconds before it at 1x (the ghost still followed, no far-watch end and no lost target before the count's last number), counts 5 to 1 at 1x with no warp drop, leaves (reason MissionEnded) at about the root's end with the restore message, the folder put back (verified) and the cold return to the Space Center; no real vessel spawned after Ending; the save after equals the save before (careerCompare). LIVE-PROVEN 2026-12-01 (`2026-12-01_1836`); RE-PINNED 2026-12-02 for the countdown before the end, re-flight owed."
+description = "Mission Rewatch on b1-pad-craft, the end by itself: B1's pad hop records a mission with its launch save; at the Space Center Rewatch op=start enters the rewatch; WarpToUT through the flight to about 6 s before the countdown's start, then a 1x wait: the session reads the end UT of the followed root's line and enters Ending 5 game seconds before it at 1x (the ghost still followed, no far-watch end and no lost target before the count's last number), counts 5 to 1 at 1x with no warp drop, leaves (reason MissionEnded) at about the root's end with the restore message, the folder put back (verified) and the cold return to the Space Center; no real vessel spawned after Ending; the save after equals the save before (careerCompare). LIVE-PROVEN 2026-12-01 (`2026-12-01_1836`); RE-PINNED 2026-12-02 for the countdown before the end, re-flown green (`2026-12-02_1943`)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-2", "rewatch", "far-watch", "watch-mode", "kerbin", "save-compare", "flown"]
 
