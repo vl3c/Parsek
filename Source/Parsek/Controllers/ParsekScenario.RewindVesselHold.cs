@@ -22,6 +22,9 @@ namespace Parsek
             {
                 case LoadReconcileAction.Save:
                     RewindVesselHold.Replace(RewindVesselHold.LoadFrom(node), "load " + earlyLoadKind);
+                    // The stock revert launch vessels travel with the holds: the save's own.
+                    RewindVesselHold.ReplaceRevertLaunches(
+                        RewindVesselHold.LoadRevertLaunchesFrom(node), "load " + earlyLoadKind);
                     return;
                 case LoadReconcileAction.Clear:
                 {
@@ -41,6 +44,8 @@ namespace Parsek
                         RewindVesselHold.Replace(carried, "load " + earlyLoadKind + " rescue-holds-carried");
                     else
                         RewindVesselHold.Clear("load " + earlyLoadKind);
+                    // A rewind's world is rebuilt from its own save: no revert launch carries over.
+                    RewindVesselHold.ReplaceRevertLaunches(null, "load " + earlyLoadKind);
                     if (rescueInMemory > 0 || carried.Count > 0)
                         ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
                             "Load ({0}): rewind vessel holds cleared; rescue pickup holds carried={1} " +
@@ -305,10 +310,14 @@ namespace Parsek
         /// with a copy of it as its hold ghost's shape, releases the end spawn claim of every
         /// recording that flies it (so it comes back at their end) and logs one line per held
         /// vessel. <paramref name="notInWorld"/> counts entries with no vessel in the list.
+        /// <paramref name="removeFromWorld"/> false leaves the list alone: the vessel stays in the
+        /// world for the flight load's hold restore to despawn (<c>RestoreRewindVesselHolds</c>,
+        /// hold-live), because a load that lands in FLIGHT picks its focus vessel by its index in
+        /// that list (<see cref="StockRevertStripsWorld"/>).
         /// </summary>
-        private static List<RewindVesselHold.Hold> HoldWorldVessels(
+        internal static List<RewindVesselHold.Hold> HoldWorldVessels(
             List<ProtoVessel> protoVessels, IList<ReFlyHoldEntry> entries, string logContext,
-            out int notInWorld, out int claimsReleased)
+            out int notInWorld, out int claimsReleased, bool removeFromWorld = true)
         {
             notInWorld = 0;
             claimsReleased = 0;
@@ -338,7 +347,8 @@ namespace Parsek
                 }
                 if (string.IsNullOrEmpty(entry.LaunchGuid) && pv.vesselID != Guid.Empty)
                     entry.LaunchGuid = pv.vesselID.ToString("N");
-                protoVessels.RemoveAt(index);
+                if (removeFromWorld)
+                    protoVessels.RemoveAt(index);
 
                 for (int r = 0; r < entry.FlyingRecordingIds.Count; r++)
                 {
@@ -359,6 +369,25 @@ namespace Parsek
             return held;
         }
 
+        /// <summary>
+        /// Pure: does a stock revert's hold pass take its held vessels out of the loaded
+        /// world's vessel list? Not when the revert lands in FLIGHT (Revert to Launch): stock
+        /// runs the scenario OnLoad inside <c>Game.Load</c> before <c>FlightState.Load</c>
+        /// builds the vessels, then focuses <c>FlightGlobals.Vessels[FocusVesselAfterLoad]</c>
+        /// (the post-init active vessel's INDEX) and keeps Revert available only when
+        /// <c>protoVessels[FocusVesselAfterLoad].vesselID</c> is the post-init active vessel's
+        /// (decompiled <c>FlightDriver.RevertToLaunch</c> / <c>Start</c>, KSP 1.12.5). Removing
+        /// a vessel listed before the pad vessel shifts that index: the player would land
+        /// focused on another vessel and lose Revert. There the held vessel stays in the list and
+        /// the flight load's hold restore despawns it once the focus is settled
+        /// (<c>RestoreRewindVesselHolds</c>, hold-live). A Revert to the editor has no focus
+        /// index and takes the vessel out, as a plain rewind does.
+        /// </summary>
+        internal static bool StockRevertStripsWorld(GameScenes landingScene)
+        {
+            return landingScene != GameScenes.FLIGHT;
+        }
+
         internal const string RewindHoldSourceStockRevert = "stock-revert";
 
         /// <summary>
@@ -368,15 +397,19 @@ namespace Parsek
         /// recover, destroy or dock to a vessel of that world after the reverted clock. The
         /// ghost-chain feed holds the chain claims in flight; this pass holds the rest, as a plain
         /// rewind does: every vessel <see cref="ScanCommittedFutureUses"/> finds a future use of
-        /// at the loaded save's clock leaves flightState for a hold that is ADDED to memory's
+        /// at the loaded save's clock gets a hold that is ADDED to memory's
         /// (<see cref="RewindVesselHold.AddHolds"/>; memory's holds stay, their vessels are not
-        /// in this world). Never held (<see cref="RewindVesselHold.SelectStockRevertHoldEntries"/>):
-        /// the reverted flight's own launch vessel (the scene-entry vessel, which intentionally
-        /// shares pid and guid with that flight's committed launch), a vessel a chain claims (the
-        /// chain feed's), and one already held. A vessel a Revert to Launch already loaded is
-        /// despawned by the flight load's hold restore (<c>RestoreRewindVesselHolds</c>, hold-live).
+        /// in this world). Into FLIGHT the vessel stays in the world and the flight load's hold
+        /// restore despawns it; into the editor it leaves the world here
+        /// (<see cref="StockRevertStripsWorld"/>). Never held
+        /// (<see cref="RewindVesselHold.SelectStockRevertHoldEntries"/>): the reverted flight's
+        /// own launch vessel (the scene-entry vessel, which intentionally shares pid and guid
+        /// with that flight's committed launch; recorded with the holds so GC-2 leaves it alone
+        /// after a scene change or a cold load, <see cref="RewindVesselHold.AddRevertLaunch"/>),
+        /// a vessel a chain claims (the chain feed's), and one already held.
         /// </summary>
-        private void ApplyStockRevertVesselHolds(IReadOnlyList<Recording> recordings, double loadedSaveUT)
+        private void ApplyStockRevertVesselHolds(
+            IReadOnlyList<Recording> recordings, double loadedSaveUT, GameScenes landingScene)
         {
             double cutoffUT = ResolveDiscardReFlyHoldCutoffUT(loadedSaveUT);
             if (double.IsNaN(cutoffUT))
@@ -403,28 +436,36 @@ namespace Parsek
             for (int i = 0; i < world.Count; i++)
                 if (world[i].pid != 0u && !worldGuid.ContainsKey(world[i].pid))
                     worldGuid[world[i].pid] = world[i].guid;
+            uint launchPid = SceneEntryVesselScope.SceneEntryActiveVesselPid;
+            string launchGuid = SceneEntryVesselScope.SceneEntryActiveVesselGuid;
             int launchVesselSkipped, chainSkipped, alreadyHeld;
             List<ReFlyHoldEntry> selected = RewindVesselHold.SelectStockRevertHoldEntries(
                 scan.FutureEntries, scan.ChainEntries, RewindVesselHold.Holds,
-                SceneEntryVesselScope.SceneEntryActiveVesselPid,
-                SceneEntryVesselScope.SceneEntryActiveVesselGuid,
+                launchPid, launchGuid, RewindVesselHold.RevertLaunches,
                 pid => { string g; return worldGuid.TryGetValue(pid, out g) ? g : null; },
                 out launchVesselSkipped, out chainSkipped, out alreadyHeld);
+            // The revert handed the launch vessel back to the player: GC-2 must keep leaving it
+            // alone after the scene-entry value moves on (another flight, a cold load).
+            if (launchVesselSkipped > 0)
+                RewindVesselHold.AddRevertLaunch(launchPid, launchGuid, RewindHoldSourceStockRevert);
 
+            bool strip = StockRevertStripsWorld(landingScene);
             int notInWorld, claimsReleased;
             List<RewindVesselHold.Hold> held = HoldWorldVessels(
-                protoVessels, selected, "stock-revert-hold", out notInWorld, out claimsReleased);
+                protoVessels, selected, "stock-revert-hold", out notInWorld, out claimsReleased,
+                removeFromWorld: strip);
             int added = RewindVesselHold.AddHolds(held, RewindHoldSourceStockRevert);
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
                 "Stock revert vessel hold: world={0} futureUses={1} held={2} added={3} " +
                 "launchVesselSkipped={4} chainHeldSkipped={5} alreadyHeld={6} notInWorld={7} " +
                 "changeClaims={8} claimsSkipped={9} spawnClaimsReleased={10} fliesNotReplayed={11} " +
-                "spaceObjectClaims={12} holdsNow={13} cutoffUT={14:F1}",
+                "spaceObjectClaims={12} holdsNow={13} cutoffUT={14:F1} scene={15} worldEdit={16}",
                 world.Count, scan.FutureEntries.Count, held.Count, added,
                 launchVesselSkipped, chainSkipped, alreadyHeld, notInWorld,
                 scan.ChangeClaimCount, scan.ClaimsSkipped, claimsReleased, scan.FliesNotReplayed,
-                scan.SpaceObjectClaims, RewindVesselHold.Holds.Count, cutoffUT));
-            if (held.Count <= 0)
+                scan.SpaceObjectClaims, RewindVesselHold.Holds.Count, cutoffUT, landingScene,
+                strip ? "stripped" : "kept-for-flight-hold-restore"));
+            if (held.Count <= 0 || !strip)
                 return;
             ReconcileSpawnStateAfterStrip(CollectSurvivingVesselIdentities(protoVessels), recordings);
             CrewReservationManager.RescueOrphanedCrew(protoVessels);

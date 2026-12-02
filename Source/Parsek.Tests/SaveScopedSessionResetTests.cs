@@ -512,9 +512,14 @@ namespace Parsek.Tests
             // LoadLedgerHeldWindow's Save cell: InstallAfterLoad(the loaded clock, the saved floor).
             [typeof(LedgerHeldWindow)] = () => LedgerHeldWindow.InstallAfterLoad(
                 0.0, LedgerHeldWindow.ReadSaved(EmptyScenarioNode()), "Load (Cold)"),
-            // The rewind vessel holds' Save cell: Replace(LoadFrom(node)).
-            [typeof(RewindVesselHold)] = () => RewindVesselHold.Replace(
-                RewindVesselHold.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The rewind vessel holds' Save cell: Replace(LoadFrom(node)), then the stock revert
+            // launch vessels saved beside them: ReplaceRevertLaunches(LoadRevertLaunchesFrom(node)).
+            [typeof(RewindVesselHold)] = () =>
+            {
+                RewindVesselHold.Replace(RewindVesselHold.LoadFrom(EmptyScenarioNode()), "load Cold");
+                RewindVesselHold.ReplaceRevertLaunches(
+                    RewindVesselHold.LoadRevertLaunchesFrom(EmptyScenarioNode()), "load Cold");
+            },
             // The removed replay flags' Save cell: Replace(LoadFrom(node)).
             [typeof(RemovedReplayFlags)] = () => RemovedReplayFlags.Replace(
                 RemovedReplayFlags.LoadFrom(EmptyScenarioNode()), "load Cold"),
