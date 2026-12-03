@@ -1034,6 +1034,8 @@ what its tooltip said.
 
 ### The forward pass draws from the icon to the next orbit (owner rulings 2026-12-01)
 
+Current behaviour. A ruling of 2026-12-03 replaces it once built: see the next section.
+
 Player rule: a ghost's map line shows the orbit or path it is on now and the climb, burn or
 descent that comes right after it. It never shows what the ghost already left, and a later
 orbit or transfer appears only once the ghost is on it (stock shows non-active vessels the same
@@ -1050,6 +1052,40 @@ head is on, the head-gated pass draws the leg it is on in full, and a crash coas
 vessel still forward-draws its current arc. The `Render run:` line logs `drawFrom=` and
 `drawStop=`.
 Lane `FRM-2-map-draws-no-passed-segments`.
+
+### NEXT, not built: lines by Mission Profile section (owner ruling 2026-12-03)
+
+The section above is what the renderer does today. The owner ruled its replacement on 2026-12-03
+(`docs/dev/design-mission-profile.md` 4.10 holds the ruling, his wording and the measurement behind
+it; todo MAP-LINES-BY-PROFILE-SECTION). Stated here so nobody extends today's window rule in the
+meantime:
+
+- The unit the map draws is a GROUP: the Mission Profile section the ghost is in, cut further only
+  at a change of body and, inside an orbit section, where a maneuver changes the orbit. Today's
+  unit (the element the head is on plus the legs up to the next new orbit) follows how the flight
+  was recorded: time warp or physics, row cuts.
+- The edges are the Profile's: a maneuver that leaves an orbit opens its group at its first burn's
+  start, a maneuver that arrives in an orbit closes its group at its last burn's end. So a
+  transfer burn is drawn with the transfer arc after it, not with the parking orbit before it, and
+  that arc shows from the start of the burn. This replaces one clause of the 2026-12-01 rule ("a
+  later orbit or transfer appears only once the ghost is on it"); between groups that rule holds:
+  nothing of the next group is drawn.
+- Only the part of the group AHEAD of the ghost is drawn ("people care about where the ghost is
+  going, not where it has been"). A traced leg is drawn from the head on, where today the head's
+  leg is drawn in full; an open arc is clipped from the head on (`GhostOrbitArcPatch`'s clip start
+  becomes the later of the segment start and the head). The exception is an orbit the ghost stays
+  in: it keeps the full stock ellipse, with the maneuver that ends it drawn ahead on it.
+- Not moved: map-vessel and Tracking Station entry eligibility, marker authority, the debris rule,
+  dock and undock edges, the below-surface rule for a conic, seam bridges inside a group, loops and
+  re-aimed arrivals (their units keep today's rules until looked at on their own), and every
+  must-not-regress item of section 12. No new line, colour or marker.
+- Source of the groups: one shared pure function from a recording to its Profile sections, in the
+  Missions module, built first for the Recordings table section headers (design-mission-profile.md
+  4.9). The map reads it per recording; a recording no mission plan covers keeps today's window.
+  Groups are computed when drawn and stored nowhere, so old flights follow too.
+
+It gets its own short design and a clean review before the build, because this file's draw window
+is pinned by lanes (`FRM-2-map-draws-no-passed-segments`, FW-23, RF-7M) that will be re-pinned.
 
 ### The supply route overview line - RETIRED 2026-11-12
 

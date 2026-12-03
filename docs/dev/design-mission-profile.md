@@ -75,6 +75,9 @@ Non-goals for this feature:
 - No graphic phase diagram (the roadmap's later "graph with visuals"); the analyzer below is the
   data it will need.
 - No planning (what a burn should be), only what was flown.
+- No change to the map or the Tracking Station by the window itself. A later change makes their
+  lines follow the sections (owner ruling 2026-12-03, 4.10); it reads the same plan and is its own
+  build.
 - No actions. Every row control stays on the Missions tab: Fly, Stash and Seal per vessel, the
   include checkboxes (vessel, interval, chapter, partner journey) and Go to on a docked partner. The
   Profile cannot take the include checkboxes over: its phases are cut at burns and atmosphere passes,
