@@ -76,6 +76,57 @@ namespace Parsek.Tests
         internal bool InitiatedForTest { set { skyNodeInitiated = value; } get { return skyNodeInitiated; } }
     }
 
+    // Stand-ins for EVE's types, with the decompiled member names (private where EVE's are;
+    // the reader reaches them by reflection only, hence the unused-field pragma).
+#pragma warning disable CS0414
+    internal sealed class FakePqsSphere
+    {
+        public bool isActive;
+    }
+
+    internal sealed class FakeRaymarchedVolume
+    {
+        private bool _enabled;
+        private float volumetricLayerScaledFade = 1f;
+        private float scaledFadeStartAltitude = 200000f;
+        private float scaledFadeEndAltitude = 260000f;
+        public bool enabled { get { return _enabled; } set { _enabled = value; } }
+        public float VolumetricLayerScaledFade => volumetricLayerScaledFade;
+        internal void SetFadeForTest(float fade) { volumetricLayerScaledFade = fade; }
+    }
+
+    internal sealed class FakeClouds2D
+    {
+    }
+
+    internal sealed class FakeCloudsPQS
+    {
+        private string body;
+        private object celestialBody;
+        private FakePqsSphere sphere;
+        private bool scaled = true;
+        private FakeRaymarchedVolume layerRaymarchedVolume;
+        private FakeClouds2D layer2D;
+
+        public FakeCloudsPQS(string body, object celestialBody, FakePqsSphere sphere,
+            bool scaled, FakeRaymarchedVolume volume, FakeClouds2D layer2D)
+        {
+            this.body = body;
+            this.celestialBody = celestialBody;
+            this.sphere = sphere;
+            this.scaled = scaled;
+            layerRaymarchedVolume = volume;
+            this.layer2D = layer2D;
+        }
+    }
+
+#pragma warning restore CS0414
+
+    // A layer type with none of EVE's members, for the warn-once path.
+    internal sealed class FakeBareCloudsPQS
+    {
+    }
+
     internal sealed class FakeNoInstanceRoot
     {
     }
@@ -404,6 +455,227 @@ namespace Parsek.Tests
             Assert.Null(r.ReadInstance());
             Assert.Single(warns);
             Assert.Contains("FakeNoInstanceRoot.Instance: static property not found", warns[0]);
+        }
+
+        // ------------------------------------------------------------ space channel
+
+        [Fact]
+        public void ExpectedRotatingFrame_FollowsStocksThresholdRule()
+        {
+            Assert.Equal(true, RenderProbe.ExpectedRotatingFrame(true, 69999.0, 70000.0));
+            // Stock keeps the flag as it was at exactly the threshold; the probe reads off.
+            Assert.Equal(false, RenderProbe.ExpectedRotatingFrame(true, 70000.0, 70000.0));
+            Assert.Equal(false, RenderProbe.ExpectedRotatingFrame(true, 220000.0, 70000.0));
+            // A body that does not rotate never has a rotating frame.
+            Assert.Equal(false, RenderProbe.ExpectedRotatingFrame(false, 10.0, 70000.0));
+            Assert.Null(RenderProbe.ExpectedRotatingFrame(null, 10.0, 70000.0));
+            Assert.Null(RenderProbe.ExpectedRotatingFrame(true, double.NaN, 70000.0));
+        }
+
+        [Fact]
+        public void SyncTolerance_FloorThenRoundingAllowanceFarAway()
+        {
+            Assert.Equal(1000.0, RenderProbe.SyncToleranceMeters(0.0));
+            // Kerbin from a 220 km orbit: the floor.
+            Assert.Equal(1000.0, RenderProbe.SyncToleranceMeters(820000.0));
+            Assert.Equal(1000.0, RenderProbe.SyncToleranceMeters(double.NaN));
+            // Past 2^19 km the rounding allowance takes over.
+            Assert.Equal(1000.0, RenderProbe.SyncToleranceMeters(524288000.0), 6);
+            Assert.Equal(2000.0, RenderProbe.SyncToleranceMeters(-1048576000.0), 6);
+        }
+
+        [Fact]
+        public void SyncState_OkUpToTheToleranceOffPastIt()
+        {
+            Assert.Equal("ok", RenderProbe.SyncState(0.0, 1000.0));
+            Assert.Equal("ok", RenderProbe.SyncState(1000.0, 1000.0));
+            Assert.Equal("off", RenderProbe.SyncState(1000.001, 1000.0));
+            Assert.Equal("?", RenderProbe.SyncState(double.NaN, 1000.0));
+            Assert.Equal("?", RenderProbe.SyncState(double.PositiveInfinity, 1000.0));
+            Assert.True(RenderProbe.IsOutOfSync(5000.0, 1000.0));
+            Assert.False(RenderProbe.IsOutOfSync(double.NaN, 1000.0));
+        }
+
+        [Fact]
+        public void SpaceLines_Format()
+        {
+            Assert.Equal("body=Kerbin refBody=Kerbin rotatingFrame=False inverseRotation=False"
+                + " expectedRotating=False scaledSync=ok camSync=off",
+                RenderProbe.SpaceKey("Kerbin", "Kerbin", false, false, false, "ok", "off"));
+            Assert.Equal("body=Kerbin refBody=? rotatingFrame=? inverseRotation=True expectedRotating=?"
+                + " scaledSync=? camSync=?",
+                RenderProbe.SpaceKey("Kerbin", null, null, true, null, null, null));
+            Assert.Equal("body=<none>", RenderProbe.SpaceKey(null, "Kerbin", true, true, true, "ok", "ok"));
+
+            CultureInfo saved = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal("threshold=70000 scaledErrM=12.5 camErrM=nan syncTolM=1000 desyncFrames=3 at=frameEnd",
+                    RenderProbe.SpaceVolatile(70000.0, 12.5, double.NaN, 1000.0, 3, "frameEnd"));
+                Assert.Equal("space-desync kind=scaled body=Kerbin errM=48000.5 tolM=1000 ut=123.46",
+                    RenderProbe.FormatSpaceDesync("scaled", "Kerbin", 48000.5, 1000.0, 123.456));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        // ------------------------------------------------------------ EVE
+
+        [Fact]
+        public void EveLayerChannel_StripsThePrefixAndSanitizes()
+        {
+            Assert.Equal("eve.Kerbin-Weather-1", RenderProbe.EveLayerChannel("EVE Clouds: Kerbin-Weather-1"));
+            Assert.Equal("eve.Kerbin_High_Cirrus", RenderProbe.EveLayerChannel("EVE Clouds: Kerbin High Cirrus"));
+            Assert.Equal("eve.Other_Name", RenderProbe.EveLayerChannel("Other Name"));
+            Assert.Equal("eve.?", RenderProbe.EveLayerChannel(null));
+            Assert.Equal("eve.?", RenderProbe.EveLayerChannel("EVE Clouds: "));
+        }
+
+        [Fact]
+        public void EveLayerMatchesBody_ByReferenceElseByName()
+        {
+            object kerbin = new object(), mun = new object();
+            Assert.True(RenderProbe.EveLayerMatchesBody(kerbin, "Kerbin", kerbin, "Kerbin"));
+            // The reference wins over a matching name.
+            Assert.False(RenderProbe.EveLayerMatchesBody(mun, "Kerbin", kerbin, "Kerbin"));
+            // An unread celestialBody falls back to the body name.
+            Assert.True(RenderProbe.EveLayerMatchesBody(null, "Kerbin", kerbin, "Kerbin"));
+            Assert.False(RenderProbe.EveLayerMatchesBody(null, "Mun", kerbin, "Kerbin"));
+            Assert.False(RenderProbe.EveLayerMatchesBody(null, null, kerbin, "Kerbin"));
+        }
+
+        [Fact]
+        public void OrderEveChannels_SortsDedupesAndCaps()
+        {
+            var names = new List<string> { "eve.b", "eve.a", "eve.b", "eve.c" };
+            List<KeyValuePair<int, string>> ordered = RenderProbe.OrderEveChannels(names, 16);
+            Assert.Equal(new[] { "eve.a", "eve.b", "eve.b#2", "eve.c" }, ordered.ConvertAll(p => p.Value).ToArray());
+            Assert.Equal(new[] { 1, 0, 2, 3 }, ordered.ConvertAll(p => p.Key).ToArray());
+
+            List<KeyValuePair<int, string>> capped = RenderProbe.OrderEveChannels(names, 2);
+            Assert.Equal(new[] { "eve.a", "eve.b" }, capped.ConvertAll(p => p.Value).ToArray());
+            Assert.Empty(RenderProbe.OrderEveChannels(null, 16));
+            Assert.Equal("layers=4 total=6", RenderProbe.EveGlobalKey(4, 6, 4));
+            Assert.Equal("layers=20 total=20 shown=16", RenderProbe.EveGlobalKey(20, 20, 16));
+        }
+
+        [Fact]
+        public void EveLayerLines_NoneUnknownAndEnabled()
+        {
+            var s = new RenderProbe.EveLayerState
+            {
+                SphereActive = true, Scaled = false, VolumePresent = true, VolumeEnabled = true,
+                Layer2DPresent = true, VolumetricFade = 0.25f, FadeStartAltitude = 200000f,
+                FadeEndAltitude = 260000f, SphereOffsetMeters = 0.0, CameraAltitudeMeters = 220000.0,
+            };
+            Assert.Equal("active=True scaled=False volume=True layer2D=True", RenderProbe.EveLayerKey(s));
+            Assert.Equal("volFade=0.25 sphereOffM=0.0 camAltKm=220.0 fadeKm=200-260", RenderProbe.EveLayerVolatile(s));
+
+            s.VolumePresent = false;
+            Assert.Equal("active=True scaled=False volume=none layer2D=True", RenderProbe.EveLayerKey(s));
+            Assert.Equal("volFade=none sphereOffM=0.0 camAltKm=220.0", RenderProbe.EveLayerVolatile(s));
+
+            var unknown = new RenderProbe.EveLayerState
+            {
+                VolumePresent = true, SphereOffsetMeters = double.NaN, CameraAltitudeMeters = double.NaN,
+            };
+            Assert.Equal("active=? scaled=? volume=? layer2D=?", RenderProbe.EveLayerKey(unknown));
+            Assert.Equal("volFade=? sphereOffM=nan camAltKm=nan fadeKm=?-?", RenderProbe.EveLayerVolatile(unknown));
+            unknown.VolumePresent = null;
+            Assert.Contains("volume=?", RenderProbe.EveLayerKey(unknown));
+        }
+
+        [Fact]
+        public void EveReader_ReadsTheLayersPrivateMembers()
+        {
+            var warns = new List<string>();
+            var r = new RenderProbeEveReader(typeof(FakeCloudsPQS), warns.Add);
+            Assert.True(r.Installed);
+            object kerbin = new object();
+            var volume = new FakeRaymarchedVolume { enabled = true };
+            volume.SetFadeForTest(0.5f);
+            var layer = new FakeCloudsPQS("Kerbin", kerbin, new FakePqsSphere { isActive = true }, false,
+                volume, new FakeClouds2D());
+
+            RenderProbe.EveLayerState s = r.ReadLayer(layer);
+            Assert.Same(kerbin, s.Body);
+            Assert.Equal("Kerbin", s.BodyName);
+            Assert.Equal(true, s.SphereActive);
+            Assert.Equal(false, s.Scaled);
+            Assert.Equal(true, s.VolumePresent);
+            Assert.Equal(true, s.VolumeEnabled);
+            Assert.Equal(0.5f, s.VolumetricFade);
+            Assert.Equal(200000f, s.FadeStartAltitude);
+            Assert.Equal(260000f, s.FadeEndAltitude);
+            Assert.Equal(true, s.Layer2DPresent);
+            Assert.True(double.IsNaN(s.SphereOffsetMeters));
+            Assert.Empty(warns);
+
+            // A 2D-only layer: no volume, which is not unknown.
+            RenderProbe.EveLayerState flat = r.ReadLayer(
+                new FakeCloudsPQS("Kerbin", kerbin, new FakePqsSphere(), true, null, null));
+            Assert.Equal(false, flat.VolumePresent);
+            Assert.Equal(false, flat.Layer2DPresent);
+            Assert.Equal(false, flat.SphereActive);
+            Assert.Equal("active=False scaled=True volume=none layer2D=False", RenderProbe.EveLayerKey(flat));
+            Assert.Empty(warns);
+        }
+
+        [Fact]
+        public void EveReader_MissingMembersWarnOnceAndReadUnknown()
+        {
+            var warns = new List<string>();
+            var r = new RenderProbeEveReader(typeof(FakeBareCloudsPQS), warns.Add);
+            RenderProbe.EveLayerState s = r.ReadLayer(new FakeBareCloudsPQS());
+            Assert.Null(s.VolumePresent);
+            Assert.Null(s.Layer2DPresent);
+            Assert.Null(s.Scaled);
+            int first = warns.Count;
+            Assert.Equal(6, first);
+            Assert.Contains(warns, w => w == "EVE member FakeBareCloudsPQS.layerRaymarchedVolume: field or property not found; skipped");
+            r.ReadLayer(new FakeBareCloudsPQS());
+            Assert.Equal(first, warns.Count);
+            Assert.Equal("active=? scaled=? volume=? layer2D=?", RenderProbe.EveLayerKey(s));
+        }
+
+        [Fact]
+        public void EveReader_NotInstalledAndFindType()
+        {
+            var r = new RenderProbeEveReader(null, null);
+            Assert.False(r.Installed);
+            Assert.False(r.ReadLayer(null).VolumePresent.HasValue);
+            var asms = new List<Assembly> { typeof(string).Assembly, typeof(RenderProbeTests).Assembly };
+            Assert.Null(RenderProbeEveReader.FindType(asms));
+            Assert.Equal(typeof(FakeCloudsPQS),
+                RenderProbeMemberReader.FindType(asms, new[] { "Parsek.Tests.FakeCloudsPQS" }));
+        }
+
+        [Fact]
+        public void Tracker_RemoveMissing_EvePrefixLeavesScattererAlone()
+        {
+            var t = new RenderProbeChangeTracker(1.0);
+            t.Seed("eve.Kerbin-Weather-1", "k", 0.0);
+            t.Seed("scatterer.Kerbin", "s", 0.0);
+            List<string> gone = t.RemoveMissing(new HashSet<string>(), RenderProbe.EveChannelPrefix);
+            Assert.Equal(new[] { "eve.Kerbin-Weather-1" }, gone);
+            Assert.False(t.TryEmit("scatterer.Kerbin", "s", 5.0, out _, out _));
+        }
+
+        [Fact]
+        public void MemberReader_TryReadTellsNullApartFromUnknown()
+        {
+            var warns = new List<string>();
+            var m = new RenderProbeMemberReader("EVE", warns.Add);
+            var layer = new FakeCloudsPQS("Kerbin", null, null, true, null, null);
+            Assert.True(m.TryRead(layer, "layer2D", out object v));
+            Assert.Null(v);
+            Assert.False(m.TryRead(layer, "noSuchMember", out v));
+            Assert.False(m.TryRead(null, "layer2D", out v));
+            Assert.Single(warns);
+            Assert.StartsWith("EVE member FakeCloudsPQS.noSuchMember:", warns[0]);
         }
 
         // ------------------------------------------------------------ the setting

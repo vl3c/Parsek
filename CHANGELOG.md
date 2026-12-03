@@ -46,8 +46,8 @@ Not released yet.
 - **The Log says when science data changes hands**: taken by a kerbal, stored, sent, lost or thrown
   away (new flights), and what is still aboard at the end of a flight. (SCIENCE-DATA-MOVES)
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
-- **New Diagnostics toggle Render probe** logs camera, warp and Scatterer changes for bug reports;
-  Ctrl+Shift+Y marks the log at the moment you see a problem. (RENDER-PROBE-WHITE-MASK)
+- **New Diagnostics toggle Render probe** logs camera, warp, Scatterer and EVE cloud changes for
+  bug reports; Ctrl+Shift+Y marks the log at the moment you see a problem. (RENDER-PROBE-WHITE-MASK)
 
 ### Changed
 

@@ -708,7 +708,7 @@ namespace Parsek
             // so a change takes effect at once, mid-flight included.
             bool renderProbe = GUILayout.Toggle(s.renderProbe,
                 new GUIContent(" Render probe",
-                    "Logs camera, warp and Scatterer changes. Ctrl+Shift+Y marks the log."));
+                    "Logs camera, warp, Scatterer, EVE changes. Ctrl+Shift+Y marks the log."));
             if (renderProbe != s.renderProbe)
             {
                 s.renderProbe = renderProbe;

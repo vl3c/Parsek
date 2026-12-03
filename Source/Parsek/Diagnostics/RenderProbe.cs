@@ -37,6 +37,31 @@ namespace Parsek
         /// <summary>The most Scatterer bodies one snapshot walks (stock has 17 bodies).</summary>
         internal const int MaxScattererBodies = 64;
 
+        /// <summary>
+        /// The least distance (metres) between where scaled space draws a thing and where
+        /// local space has it that the <c>space</c> channel calls out of sync. Scaled space
+        /// is local space divided by 6000 in floats: a body near the camera (Kerbin from a
+        /// 220 km orbit sits about 137 scaled units away) rounds to about 0.1 m of local
+        /// space, and a full frame of orbital motion is about 40 m (2.3 km/s at 60 fps), so
+        /// a value past 1 km is neither rounding nor a one-frame lag: the two spaces put the
+        /// body (or the camera) in different places.
+        /// </summary>
+        internal const double SyncToleranceFloorMeters = 1000.0;
+
+        /// <summary>
+        /// The rounding allowance as a fraction of the distance the compared point sits from
+        /// the world origin: 16 float steps (2^-23 each) after the 6000x scale-up, which only
+        /// passes the floor for a body more than about 500,000 km away (a vessel in a solar
+        /// orbit or a far Jool orbit).
+        /// </summary>
+        internal const double SyncToleranceFraction = 1.0 / 524288.0;
+
+        /// <summary>The most EVE cloud layers one poll logs (stock Kerbin carries a handful).</summary>
+        internal const int MaxEveLayers = 16;
+
+        /// <summary>Real seconds between two scans for EVE's cloud layer objects.</summary>
+        internal const double EveRescanIntervalSeconds = 5.0;
+
         /// <summary>The MARK hotkey's letter, pressed with Ctrl and Shift held.</summary>
         internal const string MarkChordText = "Ctrl+Shift+Y";
 
@@ -410,6 +435,200 @@ namespace Parsek
             string text = "distFromCamKm=" + (b.DistanceFromCamera.HasValue ? F(b.DistanceFromCamera.Value / 1000.0) : "?");
             if (b.SkyPresent)
                 text += " skyAlt=" + Fl(b.Altitude);
+            return text;
+        }
+
+        // ---------------------------------------------------------------- space (stock)
+
+        /// <summary>
+        /// The rotating frame stock's <c>OrbitPhysicsManager.checkReferenceFrame</c> sets for
+        /// a vessel at <paramref name="altitude"/>: on below the body's
+        /// <c>inverseRotThresholdAltitude</c>, off above it, never for a body that does not
+        /// rotate. Stock leaves the flag as it was at exactly the threshold; this reads that
+        /// as off. Unknown inputs are <c>null</c>.
+        /// </summary>
+        internal static bool? ExpectedRotatingFrame(bool? bodyRotates, double altitude, double threshold)
+        {
+            if (!bodyRotates.HasValue)
+                return null;
+            if (!bodyRotates.Value)
+                return false;
+            if (double.IsNaN(altitude) || double.IsNaN(threshold))
+                return null;
+            return altitude < threshold;
+        }
+
+        /// <summary>
+        /// The out-of-sync tolerance for a point <paramref name="referenceDistance"/> metres
+        /// from the world origin: <see cref="SyncToleranceFloorMeters"/>, or the float
+        /// rounding allowance when that is larger.
+        /// </summary>
+        internal static double SyncToleranceMeters(double referenceDistance)
+        {
+            if (double.IsNaN(referenceDistance) || double.IsInfinity(referenceDistance))
+                return SyncToleranceFloorMeters;
+            return Math.Max(SyncToleranceFloorMeters, Math.Abs(referenceDistance) * SyncToleranceFraction);
+        }
+
+        /// <summary><c>ok</c> up to and including the tolerance, <c>off</c> past it, <c>?</c> when unmeasured.</summary>
+        internal static string SyncState(double errorMeters, double toleranceMeters)
+        {
+            if (double.IsNaN(errorMeters) || double.IsInfinity(errorMeters) || double.IsNaN(toleranceMeters))
+                return "?";
+            return errorMeters <= toleranceMeters ? "ok" : "off";
+        }
+
+        internal static bool IsOutOfSync(double errorMeters, double toleranceMeters)
+        {
+            return SyncState(errorMeters, toleranceMeters) == "off";
+        }
+
+        internal static string SpaceKey(
+            string body, string refBody, bool? rotatingFrame, bool? inverseRotation, bool? expectedRotating,
+            string scaledSync, string camSync)
+        {
+            if (body == null)
+                return "body=<none>";
+            return "body=" + body + " refBody=" + (refBody ?? "?")
+                + " rotatingFrame=" + B(rotatingFrame) + " inverseRotation=" + B(inverseRotation)
+                + " expectedRotating=" + B(expectedRotating)
+                + " scaledSync=" + (scaledSync ?? "?") + " camSync=" + (camSync ?? "?");
+        }
+
+        /// <param name="desyncFrames">Frame-end samples since the last poll in which either comparison was out of sync.</param>
+        /// <param name="measuredAt"><c>frameEnd</c> (after the frame rendered) or <c>update</c> (no frame-end sample yet).</param>
+        internal static string SpaceVolatile(
+            double threshold, double scaledErrMeters, double camErrMeters, double toleranceMeters,
+            int desyncFrames, string measuredAt)
+        {
+            return "threshold=" + F(threshold, "F0") + " scaledErrM=" + F(scaledErrMeters)
+                + " camErrM=" + F(camErrMeters) + " syncTolM=" + F(toleranceMeters, "F0")
+                + " desyncFrames=" + desyncFrames.ToString(CultureInfo.InvariantCulture)
+                + " at=" + (measuredAt ?? "?");
+        }
+
+        /// <summary>One frame where scaled and local space disagreed (rate-limited per kind).</summary>
+        internal static string FormatSpaceDesync(string kind, string body, double errorMeters, double toleranceMeters, double ut)
+        {
+            return "space-desync kind=" + (kind ?? "?") + " body=" + (body ?? "?")
+                + " errM=" + F(errorMeters) + " tolM=" + F(toleranceMeters, "F0") + " ut=" + F(ut, "F2");
+        }
+
+        // ---------------------------------------------------------------- EVE (reflection)
+
+        /// <summary>The GameObject name EVE gives a cloud layer's CloudsPQS (<c>CloudsObject.Apply</c>).</summary>
+        internal const string EveLayerObjectPrefix = "EVE Clouds: ";
+
+        internal const string EveChannelPrefix = "eve.";
+
+        /// <summary>One EVE cloud layer (a live <c>Atmosphere.CloudsPQS</c>) as the probe reads it.</summary>
+        internal struct EveLayerState
+        {
+            internal object Body;
+            internal string BodyName;
+            internal object Sphere;
+            internal bool? SphereActive;
+            internal bool? Scaled;
+            /// <summary>Null when the field could not be read; false for a layer with no volumetric part.</summary>
+            internal bool? VolumePresent;
+            internal bool? VolumeEnabled;
+            internal bool? Layer2DPresent;
+            internal float? VolumetricFade;
+            internal float? FadeStartAltitude;
+            internal float? FadeEndAltitude;
+            internal double SphereOffsetMeters;
+            internal double CameraAltitudeMeters;
+        }
+
+        /// <summary>The layer's channel: <c>eve.</c> plus the layer name from its GameObject name, spaces as _.</summary>
+        internal static string EveLayerChannel(string objectName)
+        {
+            string name = objectName;
+            if (name != null && name.StartsWith(EveLayerObjectPrefix, StringComparison.Ordinal))
+                name = name.Substring(EveLayerObjectPrefix.Length);
+            if (name != null)
+                name = name.Trim();
+            if (string.IsNullOrEmpty(name))
+                name = "?";
+            return EveChannelPrefix + name.Replace(' ', '_');
+        }
+
+        /// <summary>
+        /// True when the layer belongs to the active vessel's body: by reference when the
+        /// layer's <c>celestialBody</c> was read, else by its <c>body</c> name.
+        /// </summary>
+        internal static bool EveLayerMatchesBody(object layerBody, string layerBodyName, object activeBody, string activeBodyName)
+        {
+            if (layerBody != null && activeBody != null)
+                return ReferenceEquals(layerBody, activeBody);
+            return layerBodyName != null && activeBodyName != null
+                && string.Equals(layerBodyName, activeBodyName, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Orders layer channels by name (ordinal; the input index breaks a tie), makes a
+        /// repeated name unique with <c>#2</c>, <c>#3</c>..., and keeps at most
+        /// <paramref name="cap"/>. Returns (input index, channel) pairs.
+        /// </summary>
+        internal static List<KeyValuePair<int, string>> OrderEveChannels(IList<string> channels, int cap)
+        {
+            var order = new List<KeyValuePair<int, string>>();
+            if (channels == null)
+                return order;
+            for (int i = 0; i < channels.Count; i++)
+                order.Add(new KeyValuePair<int, string>(i, channels[i] ?? EveChannelPrefix + "?"));
+            order.Sort((a, b) =>
+            {
+                int c = string.CompareOrdinal(a.Value, b.Value);
+                return c != 0 ? c : a.Key.CompareTo(b.Key);
+            });
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+            var result = new List<KeyValuePair<int, string>>();
+            for (int i = 0; i < order.Count && result.Count < Math.Max(0, cap); i++)
+            {
+                string name = order[i].Value;
+                seen.TryGetValue(name, out int n);
+                n++;
+                seen[name] = n;
+                if (n > 1)
+                    name += "#" + n.ToString(CultureInfo.InvariantCulture);
+                result.Add(new KeyValuePair<int, string>(order[i].Key, name));
+            }
+            return result;
+        }
+
+        internal static string EveGlobalKey(int onBody, int total, int shown)
+        {
+            string key = "layers=" + onBody.ToString(CultureInfo.InvariantCulture)
+                + " total=" + total.ToString(CultureInfo.InvariantCulture);
+            if (shown < onBody)
+                key += " shown=" + shown.ToString(CultureInfo.InvariantCulture);
+            return key;
+        }
+
+        internal static string EveLayerKey(EveLayerState s)
+        {
+            string volume;
+            if (!s.VolumePresent.HasValue) volume = "?";
+            else if (!s.VolumePresent.Value) volume = "none";
+            else volume = B(s.VolumeEnabled);
+            return "active=" + B(s.SphereActive) + " scaled=" + B(s.Scaled)
+                + " volume=" + volume + " layer2D=" + B(s.Layer2DPresent);
+        }
+
+        internal static string EveLayerVolatile(EveLayerState s)
+        {
+            string text;
+            if (s.VolumePresent == false)
+                text = "volFade=none";
+            else
+                text = "volFade=" + Fl(s.VolumetricFade, "F2");
+            text += " sphereOffM=" + F(s.SphereOffsetMeters) + " camAltKm=" + F(s.CameraAltitudeMeters / 1000.0);
+            if (s.VolumePresent == true)
+            {
+                text += " fadeKm=" + (s.FadeStartAltitude.HasValue ? F(s.FadeStartAltitude.Value / 1000.0, "F0") : "?")
+                    + "-" + (s.FadeEndAltitude.HasValue ? F(s.FadeEndAltitude.Value / 1000.0, "F0") : "?");
+            }
             return text;
         }
     }

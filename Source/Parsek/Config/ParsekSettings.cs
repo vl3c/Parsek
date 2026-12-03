@@ -134,12 +134,12 @@ namespace Parsek
         /// <summary>
         /// The flight-scene render probe (<c>Diagnostics/RenderProbeAddon.cs</c>, design
         /// <c>docs/dev/design-render-probe.md</c>): while on it logs one snapshot of the
-        /// camera, floating origin, warp, active vessel and Scatterer state, then only
+        /// camera, floating origin, warp, active vessel, Scatterer and EVE state, then only
         /// changes, under the <c>RenderProbe</c> tag. Cheap enough to leave on; it may be
         /// switched at any time and takes effect on the next frame.
         /// </summary>
         [GameParameters.CustomParameterUI("Render probe",
-            toolTip = "When enabled, log the flight camera, floating origin, warp and Scatterer render state on change to KSP.log, for bug reports.")]
+            toolTip = "When enabled, log the flight camera, floating origin, warp, Scatterer and EVE render state on change to KSP.log, for bug reports.")]
         public bool renderProbe = false;
 
         /// <summary>
