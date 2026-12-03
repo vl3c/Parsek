@@ -160,7 +160,7 @@ required = [
   "reverttolaunch start (?:(?!reverttolaunch complete)[\\s\\S])*?\\[RewindHold\\][^\\r\\n]*Rewind held vessel for its committed future: pid=1871615455 name='rover fuel 0' guid=\\S+ rec=\\S+ firstClaimUT=[0-9]+\\.[0-9] evidence=flies flying=[1-9][0-9]* snapshot=yes",
   "reverttolaunch start (?:(?!reverttolaunch complete)[\\s\\S])*?Stock revert vessel hold: world=[0-9]+ futureUses=[1-9][0-9]* held=1 added=1 launchVesselSkipped=1 [^\\r\\n]* scene=FLIGHT worldEdit=kept-for-flight-hold-restore ",
   # The reverted flight's own launch vessel recorded with the holds (GC-2 leaves it alone).
-  "reverttolaunch start (?:(?!reverttolaunch complete)[\\s\\S])*?Revert launch vessel recorded: pid=3620499050 guid=cb9f5ae95a7b4ec29f88bc81d2a32600 recordings=[1-9][0-9]* [^\\r\\n]*reason=stock-revert",
+  "reverttolaunch start (?:(?!reverttolaunch complete)[\\s\\S])*?Revert launch vessel recorded: pid=3620499050 guid=cb9f5ae95a7b4ec29f88bc81d2a32600 recordings=[0-9a-f,]+ chains=[0-9]+ newRecordings=[1-9][0-9]* [^\\r\\n]*reason=stock-revert",
   # The flight load's hold restore despawns the live rover behind a hold ghost.
   "reverttolaunch start [\\s\\S]*?Rewind vessel holds restored on flight load: saved=[1-9][0-9]* restored=0 heldLive=1 ",
   "reverttolaunch start [\\s\\S]*?Ghosting vessel: pid=1871615455 name=rover fuel 0 ",
