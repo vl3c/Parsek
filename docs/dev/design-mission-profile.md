@@ -960,6 +960,11 @@ ends, so they are one maneuver; then the capture); `Minmus orbit` from T+40:05:2
 After these three: the Recordings table section headers (4.9), then the map and Tracking Station
 lines by section (4.10), then split rule version 4 (4.9 conclusion 3), each as its own change.
 
+Order as run (2026-12-03): after the owner's "can we parallelize more?" the table headers were
+built beside step 2 instead of after step 3. They are derived at draw time from the Profile's plan
+and stored nowhere, so a header shows the section edges of whichever steps the build holds and
+sharpens by itself as steps 2 and 3 land; nothing in them needs rebuilding.
+
 ### 4.9 Recordings, the optimizer, the finalizer and the Profile (measured 2026-12-03)
 
 Owner guidance (2026-12-03): each Recordings table entry stays ONE individual recording (a chain

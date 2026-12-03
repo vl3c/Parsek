@@ -375,7 +375,7 @@ required = [
   # at the 400 fallback; the pre-fix build logs no `mainH=` at all.
   "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Recordings window initial position: x=[0-9]+ y=8 h=[0-9]+ mainH=[1-9][0-9]*",
   # --- the Recordings table's section headers (design-mission-profile.md 4.9, authored
-  # 2026-12-03, NOT FLOWN yet): the fully expanded Recordings capture groups some vessel
+  # 2026-12-03, flown green `2026-12-03_2302`): the fully expanded Recordings capture groups some vessel
   # block's rows under at least one Mission Profile section header. One Verbose line per
   # block grouping rebuild; xUnit `RecordingSectionLookupTests.BdockFixture_SomeVesselBlockDrawsHeaders`
   # proves this host has such a block. The header text is not pinned (the section rules
