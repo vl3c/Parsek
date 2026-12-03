@@ -1067,7 +1067,8 @@ Conclusions, which the rest of the design follows:
    COULD be a section edge (the orbit kind changes across it), and the Profile, reading back from
    the end, says which cuts are edges. A cut inside a section costs nothing (two rows under one
    header); an edge with no cut is the only miss. The version-4 design measures itself by that:
-   the share of phase edges of each kind that have a candidate cut.
+   the share of phase edges of each kind that have a candidate cut. Design (not built):
+   `docs/dev/design-split-rule-v4.md`.
 4. The Recordings table groups rows by section without touching a row (below), for old flights
    too. Owner's go given on the same card: built after the 4.8 steps, before version 4.
 5. The predicted tail should be read by the Profile as what it is: phases from the predicted conic
