@@ -339,6 +339,7 @@ Diagnostics (Advanced only):
 | Ghost render tracing (Warning: huge logs) | Off | Write detailed per-ghost render placement diagnostics to `KSP.log` |
 | Map/TS render tracing (Warning: huge logs) | Off | Write map and Tracking Station ghost rendering to `KSP.log` |
 | Ledger apply tracing (Warning: huge logs) | Off | Write ledger reconstruction and apply detail to `KSP.log` |
+| Render probe | Off | In flight, write the camera, floating origin, time warp and Scatterer render state to `KSP.log` when it changes, for reports of render artifacts. Ctrl+Shift+Y writes a MARK line and a fresh snapshot at the moment you see the problem |
 | Write readable .txt recording copies | Off | Also write human-readable `.txt` copies next to the binary recording files, useful for bug reports. Costs extra disk. An install that already stored this setting keeps its value |
 | In-Game Test Runner | - | Opens a runtime-test window. Ctrl+Shift+T opens a separate one of its own, in any scene |
 | Run Diagnostics Report | - | Dumps a full diagnostics snapshot to `KSP.log` |

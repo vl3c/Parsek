@@ -4021,7 +4021,7 @@ class SettingsSidecarResetSmokeTests(unittest.TestCase):
         self.assertIn("settings-sidecar baseline written phase=teardown", body)
 
     def test_baseline_leaves_the_other_tracked_settings_unset(self):
-        """Only the three tracers (OFF) and the readable-mirror flag (ON) are
+        """Only the four tracer flags (OFF) and the readable-mirror flag (ON) are
         pinned. Writing any other sidecar-tracked setting would override the
         fixture's own GameParameters for every save on the instance - the same bug
         in a different key."""

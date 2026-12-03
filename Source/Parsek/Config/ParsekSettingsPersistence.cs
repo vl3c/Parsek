@@ -48,6 +48,7 @@ namespace Parsek
         private const string GhostRenderTracingKey = "ghostRenderTracing";
         private const string MapRenderTracingKey = "mapRenderTracing";
         private const string LedgerTracingKey = "ledgerTracing";
+        private const string RenderProbeKey = "renderProbe";
         // Install-wide since 2026-09-26: before, these three lived only in the per-save
         // GameParameters node, so an F9 or a rewind reverted them and a new save started
         // from the field initializers.
@@ -69,6 +70,7 @@ namespace Parsek
         private static bool? storedGhostRenderTracing;
         private static bool? storedMapRenderTracing;
         private static bool? storedLedgerTracing;
+        private static bool? storedRenderProbe;
         private static bool? storedVerboseLogging;
         // Raw preset int (0=Low, 1=Medium, 2=High); an out-of-range value never reaches
         // this field (the loader and RecordSamplingDensity both drop it).
@@ -151,6 +153,7 @@ namespace Parsek
                 TryLoadBool(root, path, GhostRenderTracingKey, ref storedGhostRenderTracing);
                 TryLoadBool(root, path, MapRenderTracingKey, ref storedMapRenderTracing);
                 TryLoadBool(root, path, LedgerTracingKey, ref storedLedgerTracing);
+                TryLoadBool(root, path, RenderProbeKey, ref storedRenderProbe);
                 TryLoadBool(root, path, VerboseLoggingKey, ref storedVerboseLogging);
                 storedSamplingDensity = ParseStoredSamplingDensity(root, path);
                 storedGhostAudioVolume = ParseStoredGhostAudioVolume(root, path);
@@ -169,6 +172,7 @@ namespace Parsek
                     $" ghostRenderTracing={(storedGhostRenderTracing.HasValue ? storedGhostRenderTracing.Value.ToString() : "<default>")}" +
                     $" mapRenderTracing={(storedMapRenderTracing.HasValue ? storedMapRenderTracing.Value.ToString() : "<default>")}" +
                     $" ledgerTracing={(storedLedgerTracing.HasValue ? storedLedgerTracing.Value.ToString() : "<default>")}" +
+                    $" renderProbe={(storedRenderProbe.HasValue ? storedRenderProbe.Value.ToString() : "<default>")}" +
                     $" verboseLogging={(storedVerboseLogging.HasValue ? storedVerboseLogging.Value.ToString() : "<default>")}" +
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<default>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<default>")}" +
@@ -461,6 +465,15 @@ namespace Parsek
                     $"Restored ledgerTracing {prev} -> {storedLedgerTracing.Value} from persistent store");
             }
 
+            if (storedRenderProbe.HasValue
+                && storedRenderProbe.Value != settings.renderProbe)
+            {
+                bool prev = settings.renderProbe;
+                settings.renderProbe = storedRenderProbe.Value;
+                ParsekLog.Info(Tag,
+                    $"Restored renderProbe {prev} -> {storedRenderProbe.Value} from persistent store");
+            }
+
             if (storedVerboseLogging.HasValue
                 && storedVerboseLogging.Value != settings.verboseLogging)
             {
@@ -611,6 +624,7 @@ namespace Parsek
                 || storedGhostRenderTracing.HasValue
                 || storedMapRenderTracing.HasValue
                 || storedLedgerTracing.HasValue
+                || storedRenderProbe.HasValue
                 || storedVerboseLogging.HasValue
                 || storedSamplingDensity.HasValue
                 || storedGhostAudioVolume.HasValue
@@ -672,6 +686,9 @@ namespace Parsek
 
         internal static void RecordLedgerTracing(bool value)
             => RecordTracingFlag(ref storedLedgerTracing, value, "RecordLedgerTracing");
+
+        internal static void RecordRenderProbe(bool value)
+            => RecordTracingFlag(ref storedRenderProbe, value, "RecordRenderProbe");
 
         /// <summary>Records the verbose-logging toggle install-wide (Settings window, SetSetting seam).</summary>
         internal static void RecordVerboseLogging(bool value)
@@ -762,6 +779,8 @@ namespace Parsek
                     root.AddValue(MapRenderTracingKey, storedMapRenderTracing.Value.ToString());
                 if (storedLedgerTracing.HasValue)
                     root.AddValue(LedgerTracingKey, storedLedgerTracing.Value.ToString());
+                if (storedRenderProbe.HasValue)
+                    root.AddValue(RenderProbeKey, storedRenderProbe.Value.ToString());
                 if (storedVerboseLogging.HasValue)
                     root.AddValue(VerboseLoggingKey, storedVerboseLogging.Value.ToString());
                 if (storedSamplingDensity.HasValue)
@@ -790,6 +809,7 @@ namespace Parsek
                     $" ghostRenderTracing={(storedGhostRenderTracing.HasValue ? storedGhostRenderTracing.Value.ToString() : "<null>")}" +
                     $" mapRenderTracing={(storedMapRenderTracing.HasValue ? storedMapRenderTracing.Value.ToString() : "<null>")}" +
                     $" ledgerTracing={(storedLedgerTracing.HasValue ? storedLedgerTracing.Value.ToString() : "<null>")}" +
+                    $" renderProbe={(storedRenderProbe.HasValue ? storedRenderProbe.Value.ToString() : "<null>")}" +
                     $" verboseLogging={(storedVerboseLogging.HasValue ? storedVerboseLogging.Value.ToString() : "<null>")}" +
                     $" samplingDensity={(storedSamplingDensity.HasValue ? storedSamplingDensity.Value.ToString(CultureInfo.InvariantCulture) : "<null>")}" +
                     $" ghostAudioVolume={(storedGhostAudioVolume.HasValue ? storedGhostAudioVolume.Value.ToString("R", CultureInfo.InvariantCulture) : "<null>")}" +
@@ -811,6 +831,7 @@ namespace Parsek
             storedGhostRenderTracing = null;
             storedMapRenderTracing = null;
             storedLedgerTracing = null;
+            storedRenderProbe = null;
             storedVerboseLogging = null;
             storedSamplingDensity = null;
             storedGhostAudioVolume = null;
@@ -931,6 +952,14 @@ namespace Parsek
         internal static void SetStoredLedgerTracingForTesting(bool? value)
         {
             storedLedgerTracing = value;
+            loaded = true;
+        }
+
+        internal static bool? GetStoredRenderProbeForTesting() => storedRenderProbe;
+
+        internal static void SetStoredRenderProbeForTesting(bool? value)
+        {
+            storedRenderProbe = value;
             loaded = true;
         }
 
