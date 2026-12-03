@@ -75,5 +75,47 @@ namespace Parsek.Tests
             Assert.Equal((PauseMenuReplayStep)expected, FarWatchPauseMenuButtons.DecideReplay(
                 pending, holds, elapsed, FarWatchController.PauseMenuReplayTimeoutSeconds));
         }
+
+        [Theory]
+        [InlineData(true, true, (int)PauseMenuReplayStep.Cancel)]
+        [InlineData(true, false, (int)PauseMenuReplayStep.Cancel)]
+        [InlineData(false, true, (int)PauseMenuReplayStep.None)]
+        public void DecideReplay_AReopenedMenuCancelsThePress(bool pending, bool holds, int expected)
+        {
+            Assert.Equal((PauseMenuReplayStep)expected, FarWatchPauseMenuButtons.DecideReplay(
+                pending, holds, 1.0, FarWatchController.PauseMenuReplayTimeoutSeconds, menuReopened: true));
+        }
+
+        [Fact]
+        public void LeaveRewatchConfirm_NamesTheDestination()
+        {
+            string toKsc = FarWatchPauseMenuPatch.BuildLeaveRewatchConfirmMessage(menuExit: false);
+            string toMenu = FarWatchPauseMenuPatch.BuildLeaveRewatchConfirmMessage(menuExit: true);
+            Assert.StartsWith("Leave the rewatch?", toKsc);
+            Assert.Contains("the Space Center loads", toKsc);
+            Assert.Contains("the main menu loads", toMenu);
+            Assert.Contains("put back", toMenu);
+            Assert.Equal("ParsekRewatchLeaveConfirm", FarWatchPauseMenuPatch.LeaveRewatchConfirmDialogName);
+        }
+
+        [Fact]
+        public void Wiring_RewatchExitClickAsksBeforeLeaving()
+        {
+            string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Patches", "FarWatchPauseMenuPatch.cs"));
+            string src = System.IO.File.ReadAllText(path);
+            int click = src.IndexOf("action == PauseMenuButtonAction.LeaveRewatch)", System.StringComparison.Ordinal);
+            Assert.True(click >= 0, "LeaveRewatch click branch not found");
+            int ret = src.IndexOf("return;", click, System.StringComparison.Ordinal);
+            string branch = src.Substring(click, ret - click);
+            Assert.Contains("ShowLeaveRewatchConfirmation(", branch);
+            Assert.DoesNotContain("LeaveRewatchFromPauseMenu(", branch);
+            int dialog = src.IndexOf("private static void ShowLeaveRewatchConfirmation", System.StringComparison.Ordinal);
+            Assert.True(dialog >= 0);
+            int leave = src.IndexOf("LeaveRewatchFromPauseMenu(optionText, menuExit)", dialog, System.StringComparison.Ordinal);
+            int recheck = src.IndexOf("RewatchHooks.CallIsInVisitFlight()", dialog, System.StringComparison.Ordinal);
+            Assert.True(recheck > dialog && recheck < leave, "Leave must re-read the visit before leaving");
+        }
     }
 }

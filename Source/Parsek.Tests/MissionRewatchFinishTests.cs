@@ -348,7 +348,9 @@ namespace Parsek.Tests
             string pause = FarWatchSource.Strip(FarWatchSource.Read("Patches", "FarWatchPauseMenuPatch.cs"));
             string wrap = FarWatchSource.Body(pause, "private static int Wrap(");
             Assert.Contains("button.onOptionSelected = () =>", wrap);
-            Assert.Contains("LeaveRewatchFromPauseMenu(optionText, menuExit)", wrap);
+            Assert.Contains("ShowLeaveRewatchConfirmation(optionText, menuExit)", wrap);
+            string confirm = FarWatchSource.Body(pause, "private static void ShowLeaveRewatchConfirmation(");
+            Assert.Contains("LeaveRewatchFromPauseMenu(optionText, menuExit)", confirm);
             string leave = FarWatchSource.Body(pause, "private static void LeaveRewatchFromPauseMenu(");
             int close = leave.IndexOf("PauseMenu.Close()", StringComparison.Ordinal);
             int request = leave.IndexOf("RewatchHooks.CallRequestPauseMenuExit(menuExit)", StringComparison.Ordinal);

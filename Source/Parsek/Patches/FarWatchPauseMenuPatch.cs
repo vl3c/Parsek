@@ -93,7 +93,7 @@ namespace Parsek
                     PauseMenuButtonAction action = ReadAction(menuExit, rewatchExit, saveButton);
                     if (action == PauseMenuButtonAction.LeaveRewatch)
                     {
-                        LeaveRewatchFromPauseMenu(optionText, menuExit);
+                        ShowLeaveRewatchConfirmation(optionText, menuExit);
                         return;
                     }
                     if (action == PauseMenuButtonAction.EndFarWatchThenStock)
@@ -173,6 +173,52 @@ namespace Parsek
             "Leaves the rewatch: your save is put back, then the Space Center";
         internal const string LeaveRewatchToMainMenuHoverText =
             "Leaves the rewatch: your save is put back, then the main menu";
+
+        internal const string LeaveRewatchConfirmDialogName = "ParsekRewatchLeaveConfirm";
+        internal const string LeaveRewatchConfirmTitle = "Confirm: Leave Rewatch";
+        internal const string LeaveRewatchConfirmButton = "Leave";
+        internal const string LeaveRewatchConfirmCancelButton = "Cancel";
+
+        /// <summary>Pure: the leave confirmation's body for the exit pressed.</summary>
+        internal static string BuildLeaveRewatchConfirmMessage(bool menuExit)
+        {
+            return "Leave the rewatch?\n\nYour save is put back as it was, then "
+                + (menuExit ? "the main menu" : "the Space Center") + " loads.";
+        }
+
+        /// <summary>
+        /// An exit kept open in a rewatch asks first (owner request 2026-12-03: "buttons that
+        /// change scene should exit Rewatch and require confirmation"): Leave runs
+        /// <see cref="LeaveRewatchFromPauseMenu"/>, Cancel leaves the pause menu standing.
+        /// </summary>
+        private static void ShowLeaveRewatchConfirmation(string optionText, bool menuExit)
+        {
+            string button = optionText ?? "(none)";
+            ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + button
+                + " asks to leave the rewatch: confirm dialog shown");
+            PopupDialog.SpawnPopupDialog(
+                new UnityEngine.Vector2(0.5f, 0.5f), new UnityEngine.Vector2(0.5f, 0.5f),
+                new MultiOptionDialog(
+                    LeaveRewatchConfirmDialogName,
+                    BuildLeaveRewatchConfirmMessage(menuExit),
+                    LeaveRewatchConfirmTitle,
+                    HighLogic.UISkin,
+                    new DialogGUIButton(LeaveRewatchConfirmButton, () =>
+                    {
+                        // The state can change while the dialog stands: read the action again.
+                        if (!RewatchHooks.CallIsInVisitFlight())
+                        {
+                            ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + button
+                                + " leave confirmed but the rewatch visit is over: nothing to leave");
+                            return;
+                        }
+                        LeaveRewatchFromPauseMenu(optionText, menuExit);
+                    }),
+                    new DialogGUIButton(LeaveRewatchConfirmCancelButton, () =>
+                        ParsekLog.Info(RewatchDecisions.Tag, "Pause menu button=" + button
+                            + " leave cancelled: the rewatch goes on"))),
+                false, HighLogic.UISkin);
+        }
 
         /// <summary>
         /// The click of an exit kept open in a rewatch: the pause menu closes (so the countdown

@@ -10,6 +10,7 @@ namespace Parsek
         Wait,
         Run,
         Drop,
+        Cancel,
     }
 
     /// <summary>
@@ -117,13 +118,17 @@ namespace Parsek
         /// <summary>
         /// Pure: what a pending "end the far watch, then the pause-menu button" does this frame.
         /// The button runs once the far watch no longer holds the flight exits (Idle, or Aborted
-        /// with no hand-back); a hand-back still running past the timeout drops it.
+        /// with no hand-back); a hand-back still running past the timeout drops it. The press
+        /// closed the menu, so a menu open while the replay waits is the player's own reopen:
+        /// their next press decides, and the old one is cancelled.
         /// </summary>
         internal static PauseMenuReplayStep DecideReplay(bool pending, bool farWatchHoldsExits,
-            double elapsedSeconds, double timeoutSeconds)
+            double elapsedSeconds, double timeoutSeconds, bool menuReopened = false)
         {
             if (!pending)
                 return PauseMenuReplayStep.None;
+            if (menuReopened)
+                return PauseMenuReplayStep.Cancel;
             if (!farWatchHoldsExits)
                 return PauseMenuReplayStep.Run;
             return elapsedSeconds > timeoutSeconds ? PauseMenuReplayStep.Drop : PauseMenuReplayStep.Wait;

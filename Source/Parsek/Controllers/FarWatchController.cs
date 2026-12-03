@@ -541,12 +541,20 @@ namespace Parsek
                 return;
             double elapsed = Time.realtimeSinceStartup - pauseMenuReplayArmedRealtime;
             PauseMenuReplayStep step = FarWatchPauseMenuButtons.DecideReplay(
-                pending, HoldsTheFlightExits, elapsed, PauseMenuReplayTimeoutSeconds);
+                pending, HoldsTheFlightExits, elapsed, PauseMenuReplayTimeoutSeconds,
+                menuReopened: ReadPauseMenuOpenCore());
             if (step == PauseMenuReplayStep.Wait)
                 return;
             int labelIndex = pauseMenuReplayLabelIndex;
             string text = pauseMenuReplayText;
             ClearPauseMenuReplay();
+            if (step == PauseMenuReplayStep.Cancel)
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "pause menu button={0} cancelled: the pause menu was opened again during the hand-back ({1:F1}s)",
+                    text ?? "(none)", elapsed));
+                return;
+            }
             if (step == PauseMenuReplayStep.Drop)
             {
                 ParsekLog.Warn(Tag, string.Format(ic,
@@ -567,6 +575,12 @@ namespace Parsek
             ParsekLog.Info(Tag, string.Format(ic,
                 "pause menu button={0} after the far watch ended ({1:F1}s): {2}",
                 text ?? "(none)", elapsed, ran ? "stock's button ran" : "button not found, the menu is left open"));
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ReadPauseMenuOpenCore()
+        {
+            return PauseMenu.exists && PauseMenu.isOpen;
         }
 
         private void ClearPauseMenuReplay()
