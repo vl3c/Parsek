@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -117,7 +118,7 @@ namespace Parsek
         private uint settleShipPid;
 
         // Per-tick batch counters, one summary every TickSummaryIntervalSeconds.
-        private int winTicks, winWrites, winSkips, winFloorClamps, winHoldRenewals;
+        private int winTicks, winWrites, winSkips, winFloorClamps, winHoldRenewals, winRecentres;
         private double winMaxDev;
         // The drone against the ghost the engine drew (16.2), per watch: an independent check of
         // the mover's playback clock, sampled in LateUpdate after the engine placed the ghosts.
@@ -777,7 +778,7 @@ namespace Parsek
             lastFollowJumpKind = null;
             loopCopyRekeyWritePending = false;
             lastBodyMatchKey = null;
-            winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = 0;
+            winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = winRecentres = 0;
             winMaxDev = 0.0;
             invalidStreak = 0;
             switchCameraCaptured = false;
@@ -1123,6 +1124,7 @@ namespace Parsek
                 else if (surfaceHeld)
                     WriteHoldPoint();
             }
+            RecentreOriginOnDrone();
             ApplyRailsWarpMode("tick");
             ApplyWarpCeiling();
 
@@ -1130,8 +1132,36 @@ namespace Parsek
                 FarWatchTransitions.FormatTickSummary(
                     winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals,
                     ghostDevMax, ghostDevSamples, ghostDevSkips)
-                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips),
+                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips)
+                    + FarWatchTransitions.FormatRecentreSuffix(winRecentres),
                 TickSummaryIntervalSeconds);
+        }
+
+        /// <summary>
+        /// 6.3 step 6: the packed drone has no Krakensbane, so every physics tick, after the
+        /// mover, the floating origin is put back on it, as Krakensbane keeps an unpacked ship at
+        /// the origin. Stock's own threshold (500 m) would otherwise move the world in 500 m steps
+        /// several times a second at orbital speed.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RecentreOriginOnDrone()
+        {
+            if (drone == null || destroyingDrone)
+                return;
+            try
+            {
+                Vector3d pos = drone.transform.position;
+                if (!FarWatchDecisions.ShouldRecentreOriginOnDrone(IsActiveVesselCore(drone),
+                        state == FarWatchState.Teardown, pos.magnitude))
+                    return;
+                FloatingOrigin.SetOffset(pos);
+                winRecentres++;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(DroneTag, "origin-recentre-failed",
+                    "origin recentre on the drone failed: " + ex.GetType().Name, TickSummaryIntervalSeconds);
+            }
         }
 
         /// <summary>

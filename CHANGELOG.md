@@ -89,6 +89,8 @@ Not released yet.
 
 ### Fixed
 
+- **Watching a far ghost: Scatterer's atmosphere and EVE's clouds no longer lag and flash.**
+  (RENDER-PROBE-WHITE-MASK)
 - **Map view stays on a watched ghost during its ascent** instead of jumping to empty space.
   (WATCH-MAP-FOCUS-HIDDEN-ICON)
 - **Pause menu works while watching a far ghost:** exits, Load and Revert end the watch first;

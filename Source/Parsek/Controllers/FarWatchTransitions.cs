@@ -427,6 +427,12 @@ namespace Parsek
                 " followJumps={0} jumpSkips={1}", followJumps, jumpSkips);
         }
 
+        /// <summary>The tick summary's origin recentre count (6.3 step 6).</summary>
+        internal static string FormatRecentreSuffix(int recentres)
+        {
+            return string.Format(CultureInfo.InvariantCulture, " recentres={0}", recentres);
+        }
+
         /// <summary>A written follow-target jump (Info, CameraDrone; 16.2).</summary>
         internal static string FormatFollowTargetJumpLine(
             string kind, double droneMoveMeters, double targetJumpMeters, double drawnToTargetMeters,

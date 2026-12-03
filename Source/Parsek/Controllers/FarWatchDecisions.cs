@@ -455,6 +455,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The active drone is put back on the floating origin every physics tick once it has
+        /// moved further than this (design-far-watch.md 6.3 step 6). Held packed at 1x, the drone
+        /// has no Krakensbane, so without it the camera crosses the world at orbital speed and
+        /// stock's 500 m threshold re-centres it several times a second; mods that read the camera
+        /// once per frame (Scatterer, EVE) then draw the atmosphere and clouds a step behind.
+        /// </summary>
+        internal const double OriginRecentreMeters = 1.0;
+
+        /// <summary>
+        /// Whether this physics tick puts the floating origin back on the drone (6.3 step 6):
+        /// only while the drone holds focus (the origin follows the active vessel), never during
+        /// Teardown, and only once it has drifted past <see cref="OriginRecentreMeters"/>.
+        /// A non-finite distance never shifts.
+        /// </summary>
+        internal static bool ShouldRecentreOriginOnDrone(bool droneActive, bool teardown, double droneDistanceFromOriginM)
+        {
+            if (!droneActive || teardown)
+                return false;
+            if (double.IsNaN(droneDistanceFromOriginM) || double.IsInfinity(droneDistanceFromOriginM))
+                return false;
+            return droneDistanceFromOriginM > OriginRecentreMeters;
+        }
+
+        /// <summary>
         /// The velocity the world frame's rotation hides from a finite difference of a vector
         /// <paramref name="rFromFollowBody"/> measured in world coordinates (6.3 step 5): zero
         /// in a non-rotating frame, else <c>omega x r</c> with omega the angular velocity of the
