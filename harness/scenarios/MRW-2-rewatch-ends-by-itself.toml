@@ -24,6 +24,14 @@ id = "MRW-2-rewatch-ends-by-itself"
 # `Ending starts 5.0 s before`, 7.8 s real at 1x before the countdown). The settle itself (a
 # warp still high inside the window) is not flown by this lane.
 #
+# RE-FLIGHT OWED 2026-12-03 (todo REWATCH-WARP-STEPPED-SLOWDOWN, design 11.21): the end
+# approach now steps down one eased, held rung at a time to reach 1x as the settle begins
+# (first line `End approach: warp step-down begins`). No pin changes: WarpToUT's own margins
+# (rung k while rates[k] * 2.5 game s remain, 5x at 2.5) leave every rung before the stepped
+# descent needs it (5x 6.1, 10x 18.7, 50x 59.5, 100x 185.5, 1000x 853.5 game s before the
+# countdown's start against the verb's 8.0+, 30.5+, 130.5+, 255.5+, 2505.5+), so leg 1 is
+# never clamped and still arrives at 1x 5.5 to 6.7 game seconds before the countdown.
+#
 # HOST AND SETUP: MRW-1's, unchanged (B1's pad hop on `b1-pad-craft` records the mission and
 # its `parsek_rw_*` launch save, the Space Center exit auto-merges it, `Rewatch op=start
 # tree=latest`). MRW-1 leaves by the seam's stop, which never counts down (design 11.16);

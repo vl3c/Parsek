@@ -10,11 +10,14 @@ namespace Parsek.Tests
     /// 11.21; owner 2026-12-02 18:57Z, todo REWATCH-END-COUNTDOWN-BEFORE-END): in Watching the
     /// session reads the end UT of the line the far watch follows, enters Ending 5 game seconds
     /// before it at 1x after about 3 real seconds of 1x settle (todo REWATCH-END-WARP-SETTLE): a
-    /// warp above 1x is brought down silently within a few frames of the settle on any ladder,
-    /// rails or physics, never earlier, never raised, never while a jump owns the warp; a warp
-    /// raised inside the settle goes back to 1x with the hint; it starts at once on an
-    /// overshoot, and keeps today's path with no end UT; the far watch holds the drone when its
-    /// target is gone during the countdown and does not move it onto its end orbit while ending.
+    /// warp above 1x steps down one rung at a time, silently, each step eased like stock's over
+    /// 1 s and each rung held 1 s, reaching 1x as the settle begins (owner 2026-12-03, todo
+    /// REWATCH-WARP-STEPPED-SLOWDOWN) on any ladder, rails or physics, never earlier, never
+    /// raised, never while a jump owns the warp; a warp raised inside the settle goes back to 1x
+    /// at once with the hint; it starts at once on an overshoot, and keeps today's path with no
+    /// end UT; the far watch holds the drone when its target is gone during the countdown and does
+    /// not move it onto its end orbit while ending. The session simulation models stock's eased
+    /// change: the rate lerps from the live rate to the new rung over 1 real second.
     /// </summary>
     [Collection("Sequential")]
     public class MissionRewatchEndApproachTests : IDisposable
@@ -28,7 +31,13 @@ namespace Parsek.Tests
         private readonly List<string> logLines = new List<string>();
         private readonly List<string> screenMessages = new List<string>();
         private readonly List<int> requests = new List<int>();
+        private readonly List<bool> instants = new List<bool>();
+        private readonly List<float> requestReals = new List<float>();
         private int warpIndex;
+        // Stock's eased change, simulated: the rate lerps from easeFrom to the rung over the ease.
+        private int easeTo = -1;
+        private double easeFrom;
+        private float easeStart;
         private double ut;
         private bool paused;
         private float realNow;
@@ -50,7 +59,7 @@ namespace Parsek.Tests
             RewatchSession.RealtimeForTesting = () => realNow;
             RewatchSession.UniversalTimeForTesting = () => ut;
             RewatchSession.WarpRateIndexForTesting = () => warpIndex;
-            RewatchSession.WarpRateForTesting = () => ladder[warpIndex];
+            RewatchSession.WarpRateForTesting = () => (float)LiveRate();
             RewatchSession.PausedForTesting = () => paused;
             RewatchSession.WarpTo1xForTesting = () => warpIndex = 0;
             RewatchSession.WarpKeyPressedForTesting = () => false;
@@ -61,7 +70,20 @@ namespace Parsek.Tests
             ParsekLog.ClockOverrideForTesting = () => realNow;
             RewatchSession.SetWarpRateForTesting = (i, instant) =>
             {
+                double from = LiveRate();
                 requests.Add(i);
+                instants.Add(instant);
+                requestReals.Add(realNow);
+                if (instant)
+                {
+                    easeTo = -1;
+                }
+                else
+                {
+                    easeTo = i;
+                    easeFrom = from;
+                    easeStart = realNow;
+                }
                 warpIndex = i;
             };
             RewatchSession.JumpSeamsForTesting = () => new List<double>();
@@ -95,11 +117,27 @@ namespace Parsek.Tests
             RewatchSession.SetOverlayFactsForTesting("R1 - 2 Tourists", 66000.0);
         }
 
-        /// <summary>One frame: the session's tick, then the clock advances at the current rate for a 0.02 s frame.</summary>
+        /// <summary>
+        /// The live rate: the rung's, or inside an eased change (instant=false) stock's linear lerp
+        /// from the rate at the request to the rung over <see cref="RewatchDecisions.WarpStepEaseRealSeconds"/>.
+        /// A rate index set directly by a test is its rung's rate.
+        /// </summary>
+        private double LiveRate()
+        {
+            if (easeTo >= 0 && easeTo == warpIndex)
+            {
+                double t = (realNow - easeStart) / RewatchDecisions.WarpStepEaseRealSeconds;
+                if (t >= 0.0 && t < 1.0)
+                    return easeFrom + (ladder[warpIndex] - easeFrom) * t;
+            }
+            return ladder[warpIndex];
+        }
+
+        /// <summary>One frame: the session's tick, then the clock advances at the live rate for a 0.02 s frame.</summary>
         private void Frame(double frameSeconds = 0.02)
         {
             RewatchSession.Tick();
-            ut += ladder[warpIndex] * frameSeconds;
+            ut += LiveRate() * frameSeconds;
             realNow += (float)frameSeconds;
         }
 
@@ -119,7 +157,7 @@ namespace Parsek.Tests
                     rateAtEnding = rateBefore;
                     return;
                 }
-                ut += ladder[warpIndex] * 0.02;
+                ut += LiveRate() * 0.02;
                 realNow += 0.02f;
             }
         }
@@ -151,65 +189,91 @@ namespace Parsek.Tests
             Assert.False(RewatchEndApproach.ShouldStartEndingEarly(double.PositiveInfinity, now));
         }
 
-        // catches: a cap that raises a low rate, one that binds long before the settle (the
-        // playtest's 17 s ladder walk), or one that lets a frame carry the clock past the settle.
+        private static int Cap(double remaining, float[] rates, int current, double tick = 0.02)
+        {
+            return RewatchEndApproach.EventWarpCap(remaining, rates, current, tick,
+                RewatchDecisions.EndSettleRealSeconds, RewatchDecisions.WarpStepSettleRealSeconds,
+                RewatchDecisions.WarpStepEaseRealSeconds);
+        }
+
+        // catches: a cap that raises a low rate, one that binds long before the rungs below need the
+        // time (the playtest's 17 s ladder walk), one that drops several rungs where the stepped
+        // slowdown still fits, or one that lets the descent run into the settle.
         [Theory]
-        // stock ladder; remaining = game s to the countdown's start, the settle is its last 3 s
+        // stock ladder; remaining = game s to the countdown's start, the settle is its last 3 s;
+        // rung k holds while lead - rates[k] * tick >= the descent below it (each lower rung's
+        // ramp (r[j+1] + r[j]) / 2 game s, plus a 1 s hold above 1x): 5x 3.0, 10x 15.5, 50x 55.5,
+        // 100x 180.5, 1000x 830.5, 10000x 7330.5, 100000x 72330.5 game s.
         [InlineData(5, 10000.0, 0.02, 5)]   // 1000x, far: untouched
-        [InlineData(5, 43.0, 0.02, 5)]      // 1000x: one frame (20 s) is half the 40 s lead
-        [InlineData(5, 42.9, 0.02, 4)]      // just under: 100x
-        [InlineData(7, 4003.0, 0.02, 7)]    // 100000x: two frames to the settle, untouched
-        [InlineData(7, 4002.0, 0.02, 6)]    // then 10000x
-        [InlineData(7, 30.0, 0.02, 4)]      // 27 s lead: 100x (2 s a frame) is the highest under half
-        [InlineData(1, 3.21, 0.02, 1)]      // 5x with 0.21 s of lead: 0.1 s a frame fits
-        [InlineData(1, 3.19, 0.02, 0)]      // under it: 1x
+        [InlineData(5, 853.6, 0.02, 5)]     // 1000x: 830.5 + one 20 s Update fits a 850.6 s lead
+        [InlineData(5, 853.4, 0.02, 4)]     // just under: one rung down, 100x
+        [InlineData(7, 74334.0, 0.02, 7)]   // 100000x: untouched
+        [InlineData(7, 74333.0, 0.02, 6)]   // then 10000x
+        [InlineData(7, 30.0, 0.02, 2)]      // raised late, 27 s lead: 10x is the highest rung that still fits
+        [InlineData(1, 6.11, 0.02, 1)]      // 5x: the 3 s ramp to 1x plus one 0.1 s Update fits a 3.11 s lead
+        [InlineData(1, 6.09, 0.02, 0)]      // under it: the ramp to 1x starts
         [InlineData(4, 3.0, 0.02, 0)]       // inside the settle: 1x from any rung
         [InlineData(7, -1.0, 0.02, 0)]      // past the countdown's start (the overshoot starts Ending)
-        [InlineData(5, 43.0, 0.04, 4)]      // a 0.04 s frame halves what fits
+        [InlineData(5, 853.6, 0.04, 4)]     // a 0.04 s Update needs 40 s more at 1000x
         [InlineData(1, 1e9, 0.02, 1)]       // never raised
         [InlineData(0, 1.0, 0.02, 0)]
         public void EventWarpCap_StockLadder(int current, double remaining, double tick, int expected)
         {
-            Assert.Equal(expected, RewatchEndApproach.EventWarpCap(remaining, Rails, current, tick,
-                RewatchDecisions.EndSettleRealSeconds));
+            Assert.Equal(expected, Cap(remaining, Rails, current, tick));
         }
 
         // catches: a cap that assumes stock's 5x bottom rung or 100000x as the top.
         [Theory]
-        [InlineData(5, 4003.0, 5)]          // 100000x
-        [InlineData(5, 4002.0, 4)]
-        [InlineData(3, 42.9, 2)]            // 1000x -> 100x
-        [InlineData(1, 3.41, 1)]            // 10x bottom rung: 0.2 s a frame fits a 0.41 s lead
-        [InlineData(1, 3.39, 0)]
+        // 10x 5.5, 100x 70.5, 1000x 720.5, 10000x 7220.5, 100000x 72220.5 game s below each rung.
+        [InlineData(5, 74224.0, 5)]         // 100000x
+        [InlineData(5, 74223.0, 4)]
+        [InlineData(3, 743.6, 3)]           // 1000x
+        [InlineData(3, 743.4, 2)]           // 1000x -> 100x
+        [InlineData(1, 8.71, 1)]            // 10x bottom rung: the 5.5 s ramp plus 0.2 s fits a 5.71 s lead
+        [InlineData(1, 8.69, 0)]
         [InlineData(2, 2.0, 0)]
         public void EventWarpCap_BetterTimeWarpLadder(int current, double remaining, int expected)
         {
-            Assert.Equal(expected, RewatchEndApproach.EventWarpCap(remaining, Btw, current, 0.02,
-                RewatchDecisions.EndSettleRealSeconds));
+            Assert.Equal(expected, Cap(remaining, Btw, current));
         }
 
         // catches: physics warp left above 1x through the settle (the old rule skipped it).
         [Theory]
+        // 2x 1.5, 3x 6.0, 4x 12.5 game s below each rung.
         [InlineData(3, 100.0, 3)]
-        [InlineData(3, 3.17, 3)]            // 4x: 0.08 s a frame fits a 0.17 s lead
-        [InlineData(3, 3.15, 2)]
+        [InlineData(3, 15.6, 3)]            // 4x: 12.5 + 0.08 fits a 12.6 s lead
+        [InlineData(3, 15.56, 2)]
         [InlineData(3, 2.9, 0)]
-        [InlineData(1, 3.05, 0)]
+        [InlineData(1, 4.55, 1)]
+        [InlineData(1, 4.53, 0)]
         public void EventWarpCap_PhysicsLadder(int current, double remaining, int expected)
         {
-            Assert.Equal(expected, RewatchEndApproach.EventWarpCap(remaining, Physics, current, 0.02,
-                RewatchDecisions.EndSettleRealSeconds));
+            Assert.Equal(expected, Cap(remaining, Physics, current));
         }
 
         // catches: an unknown ladder read as 1x before the settle, or a NaN clock dropping the warp.
         [Fact]
         public void EventWarpCap_UnknownLadderAndNaN()
         {
-            Assert.Equal(5, RewatchEndApproach.EventWarpCap(100.0, null, 5, 0.02, 3.0));
-            Assert.Equal(0, RewatchEndApproach.EventWarpCap(2.0, null, 5, 0.02, 3.0));
-            Assert.Equal(5, RewatchEndApproach.EventWarpCap(double.NaN, Rails, 5, 0.02, 3.0));
+            Assert.Equal(5, Cap(100.0, null, 5));
+            Assert.Equal(0, Cap(2.0, null, 5));
+            Assert.Equal(5, Cap(double.NaN, Rails, 5));
             // A zero tick reads as stock's 0.02 s.
-            Assert.Equal(5, RewatchEndApproach.EventWarpCap(43.0, Rails, 5, 0.0, 3.0));
+            Assert.Equal(5, Cap(853.6, Rails, 5, 0.0));
+            Assert.Equal(4, Cap(853.4, Rails, 5, 0.0));
+        }
+
+        // catches: the end approach planning its own descent instead of the shared stepped slowdown.
+        [Theory]
+        [InlineData(5, 900.0)]
+        [InlineData(7, 80000.0)]
+        [InlineData(7, 2000.0)]
+        [InlineData(3, 40.0)]
+        public void EventWarpCap_IsTheSteppedSlowdownToTheSettle(int current, double remaining)
+        {
+            Assert.Equal(WarpLadder.SteppedRateIndex(remaining - RewatchDecisions.EndSettleRealSeconds, Rails, current, 0,
+                    RewatchDecisions.WarpStepSettleRealSeconds, RewatchDecisions.WarpStepEaseRealSeconds, 0.02),
+                Cap(remaining, Rails, current));
         }
 
         [Fact]
@@ -232,13 +296,18 @@ namespace Parsek.Tests
             Assert.Equal(0, low.RateIndex);
             Assert.True(low.InSettleWindow);
             Assert.Equal(RewatchEndApproachStep.Hold, RewatchEndApproach.Decide(Inputs(EndUT - 100, 3, low: true)).Step);
-            // 100000x 95 s before the countdown: 1000x (20 s a frame) is the highest under half the 92 s lead.
+            // 100000x 95 s before the countdown: 50x is the highest rung whose descent (55.5 s
+            // below it plus one Update) fits the 92 s lead.
             RewatchEndApproachResult cap = RewatchEndApproach.Decide(Inputs(EndUT - 100, 7));
             Assert.Equal(RewatchEndApproachStep.CapWarp, cap.Step);
-            Assert.Equal(5, cap.RateIndex);
+            Assert.Equal(3, cap.RateIndex);
             Assert.False(cap.InSettleWindow);
-            Assert.Equal(RewatchEndApproachStep.Hold, RewatchEndApproach.Decide(Inputs(EndUT - 100, 4)).Step);
-            Assert.Equal(RewatchEndApproachStep.Hold, RewatchEndApproach.Decide(Inputs(EndUT - 3000, 6)).Step);
+            // 100x 95 s out: one rung down (100x needs 182.5 s); 195 s out it holds.
+            Assert.Equal(3, RewatchEndApproach.Decide(Inputs(EndUT - 100, 4)).RateIndex);
+            Assert.Equal(RewatchEndApproachStep.Hold, RewatchEndApproach.Decide(Inputs(EndUT - 200, 4)).Step);
+            // 10000x needs 7530.5 s: 2995 s out it steps to 1000x, 7995 s out it holds.
+            Assert.Equal(5, RewatchEndApproach.Decide(Inputs(EndUT - 3000, 6)).RateIndex);
+            Assert.Equal(RewatchEndApproachStep.Hold, RewatchEndApproach.Decide(Inputs(EndUT - 8000, 6)).Step);
         }
 
         // ------------------------------------------------------------------ the watched line's end
@@ -285,30 +354,21 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ the session
 
         /// <summary>
-        /// Frames until Ending (as <see cref="RunUntilEnding"/>), noting the real time of the
-        /// first warp request (the settle window's opening) and of the last one (the drop to 1x).
+        /// Frames until Ending (as <see cref="RunUntilEnding"/>), noting the real time of Ending
+        /// and the UT at which the live rate first reached 1x after the step-down began.
         /// </summary>
-        private void RunApproach(out double utAtEnding, out int rateAtEnding, out float firstRequestReal,
-            out float lastRequestReal, out float endingReal)
+        private void RunApproach(out double utAtEnding, out int rateAtEnding, out float endingReal,
+            out double oneXUT)
         {
             utAtEnding = double.NaN;
             rateAtEnding = -1;
-            firstRequestReal = float.NaN;
-            lastRequestReal = float.NaN;
             endingReal = float.NaN;
-            int seen = 0;
+            oneXUT = double.NaN;
             for (int f = 0; f < 400000; f++)
             {
                 double before = ut;
                 int rateBefore = warpIndex;
                 RewatchSession.Tick();
-                if (requests.Count > seen)
-                {
-                    if (seen == 0)
-                        firstRequestReal = realNow;
-                    lastRequestReal = realNow;
-                    seen = requests.Count;
-                }
                 if (RewatchSession.State != RewatchState.Watching)
                 {
                     utAtEnding = before;
@@ -316,52 +376,76 @@ namespace Parsek.Tests
                     endingReal = realNow;
                     return;
                 }
-                ut += ladder[warpIndex] * 0.02;
+                if (double.IsNaN(oneXUT) && requests.Count > 0 && warpIndex == 0 && LiveRate() <= RewatchDecisions.OneXRate)
+                    oneXUT = ut;
+                ut += LiveRate() * 0.02;
                 realNow += 0.02f;
             }
         }
 
-        private void AssertSilentSettle(double at, int rate, float first, float last, float ending,
-            double maxApproachRealS)
+        /// <summary>
+        /// The planned stepped slowdown, read off a simulated approach: exactly
+        /// <paramref name="expected"/> (strictly downward, every rung, ending at 1x), every step
+        /// eased, every rung left above 1x held about the ease plus the hold (2 real s), the live
+        /// rate at 1x about when the settle begins, about the ease plus the settle of real time from
+        /// the last step to Ending at endUT - 5, silent, every step logged, the opening line once.
+        /// </summary>
+        private void AssertSteppedSettle(double at, int rate, float ending, double oneXUT, int[] expected)
         {
+            double ease = RewatchDecisions.WarpStepEaseRealSeconds;
+            double hold = RewatchDecisions.WarpStepSettleRealSeconds;
+            double settle = RewatchDecisions.EndSettleRealSeconds;
             Assert.Equal(RewatchState.Ending, RewatchSession.State);
             Assert.Equal(0, rate);
             Assert.InRange(at, EndUT - 5.0, EndUT - 5.0 + 0.05);
             Assert.True(RewatchSession.EndingStartedByApproach);
-            // About 3 real seconds at 1x before the countdown, never the old dead 5 s...
-            Assert.InRange(ending - last, 3.0f, 3.5f);
-            // ...and the whole approach, from the window's opening, a few seconds (the playtest: 17 s).
-            Assert.InRange(ending - first, 3.0f, (float)maxApproachRealS);
-            Assert.Equal(0, requests[requests.Count - 1]);
-            // Strictly downward, never raised.
+            Assert.Equal(expected, requests.ToArray());
             for (int k = 1; k < requests.Count; k++)
-                Assert.True(requests[k] < requests[k - 1], "requests=" + string.Join(",", requests));
+                Assert.Equal(requests[k - 1] - 1, requests[k]);
+            // Every planned step is stock's eased change.
+            Assert.All(instants, instant => Assert.False(instant));
+            // Each rung the descent passes through: the 1 s ease into it, then the 1 s hold.
+            for (int k = 1; k < requestReals.Count; k++)
+                Assert.InRange(requestReals[k] - requestReals[k - 1], ease + hold - 0.2, ease + hold + 0.25);
+            // 1x reached about when the settle begins...
+            Assert.InRange(RewatchEndApproach.CountdownStartUT(EndUT) - oneXUT, settle - 0.15, settle + 0.15);
+            // ...so the last step's ease plus the settle run before the countdown.
+            Assert.InRange(ending - requestReals[requestReals.Count - 1], ease + settle - 0.2, ease + settle + 0.3);
             // Silent: no stock-like rate message, no Parsek message before the countdown's own.
             Assert.DoesNotContain(screenMessages, m => !m.StartsWith("Rewatch ending:", StringComparison.Ordinal));
-            // Every clamp logged at Info, the window's opening once.
+            // Every step logged at Info, eased, the step-down's opening once.
             Assert.Equal(RewatchSession.EndApproachCaps, logLines.Count(l => l.Contains("[INFO][Rewatch]") && l.Contains("End approach: warp held rateIndex=")));
             Assert.Equal(requests.Count, RewatchSession.EndApproachCaps);
-            Assert.Equal(1, logLines.Count(l => l.Contains("[Rewatch]") && l.Contains("End approach: warp settle window opens")));
+            Assert.Equal(requests.Count, logLines.Count(l => l.Contains("End approach: warp held rateIndex=") && l.Contains("; silent, eased)")));
+            Assert.Equal(1, logLines.Count(l => l.Contains("[Rewatch]") && l.Contains("End approach: warp step-down begins")));
         }
 
         // catches: the playtest's path (1000x through the end): the old ladder walk (3.5 s a rung,
-        // then 5 s of dead 1x) instead of a quick silent drop and about 3 s of 1x before Ending at
-        // endUT - 5.
+        // then 5 s of dead 1x), or the few-frame drop the stepped slowdown replaced, instead of one
+        // eased, held step per rung reaching 1x as the 3 s settle begins and Ending at endUT - 5.
         [Fact]
-        public void Session_At1000x_DropsSilentlyAndEndsAtFiveSecondsBefore_AfterAboutThreeSecondsAt1x()
+        public void Session_At1000x_StepsDownEveryRung_EasedAndHeld_ThenAboutThreeSecondsAt1x()
         {
             Watching();
             ut = EndUT - 5000.0;
             warpIndex = 5;
-            double at;
+            double at, oneXUT;
             int rate;
-            float first, last, ending;
-            RunApproach(out at, out rate, out first, out last, out ending);
-            AssertSilentSettle(at, rate, first, last, ending, 4.5);
-            Assert.Equal(new[] { 4, 3, 2, 1, 0 }, requests.ToArray());
-            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("End approach: warp settle window opens remainingS=")
-                && l.Contains(" rate=1000 rateIndex=5 ladderTopRate=100000 settleRealS=3.0 tickS=0.020 mode=rails"));
-            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("End approach: warp held rateIndex=5 -> 4 rate=1000") && l.Contains("inSettle=False"));
+            float ending;
+            RunApproach(out at, out rate, out ending, out oneXUT);
+            AssertSteppedSettle(at, rate, ending, oneXUT, new[] { 4, 3, 2, 1, 0 });
+            string begins = logLines.Single(l => l.Contains("[Rewatch]") && l.Contains("End approach: warp step-down begins remainingS="));
+            Assert.Contains(" rate=1000 rateIndex=5 ladderTopRate=100000 settleRealS=3.0 tickS=0.020 mode=rails", begins);
+            Assert.Contains("holdS=1.0 easeS=1.0", begins);
+            // The step-down begins when 1000x's descent (830.5 game s) plus one 20 s Update no
+            // longer fits the lead (the settle's 3 s on top): inside one Update of 853.5 s.
+            string remainingText = begins.Substring(begins.IndexOf("remainingS=", StringComparison.Ordinal) + "remainingS=".Length);
+            remainingText = remainingText.Substring(0, remainingText.IndexOf(' '));
+            Assert.InRange(double.Parse(remainingText, System.Globalization.CultureInfo.InvariantCulture), 833.4, 853.6);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("End approach: warp held rateIndex=5 -> 4 rate=1000")
+                && l.Contains("inSettle=False") && l.Contains("(step 1; silent, eased)"));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("End approach: warp held rateIndex=1 -> 0")
+                && l.Contains("(step 5; silent, eased)"));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("End approach: the watched line ends at endUT=67101.8 line=L-rec-capsule watched=rec-capsule")
                 && l.Contains("at 1x: Ending starts 5.0 s before the end") && l.Contains("(warp held 5 times on the way)"));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Ending reason=MissionEnded"));
@@ -370,21 +454,20 @@ namespace Parsek.Tests
             Assert.Equal(1, RewatchSession.EndApproachBuilds);
         }
 
-        // catches: a cap tied to stock's ladder (5x bottom): BetterTimeWarp's 10x bottom and 100000x top.
+        // catches: a slowdown tied to stock's ladder (5x bottom): BetterTimeWarp's 10x bottom and 100000x top.
         [Fact]
-        public void Session_BetterTimeWarpLadder_FromTheTop_DropsSilentlyToTheSettle()
+        public void Session_BetterTimeWarpLadder_FromTheTop_StepsDownEveryRungToTheSettle()
         {
             ladder = Btw;
             Watching();
             ut = EndUT - 2e6;
             warpIndex = 5;
-            double at;
+            double at, oneXUT;
             int rate;
-            float first, last, ending;
-            RunApproach(out at, out rate, out first, out last, out ending);
-            AssertSilentSettle(at, rate, first, last, ending, 5.0);
-            Assert.Equal(new[] { 4, 3, 2, 1, 0 }, requests.ToArray());
-            Assert.Contains(logLines, l => l.Contains("End approach: warp settle window opens") && l.Contains("rate=100000 rateIndex=5 ladderTopRate=100000"));
+            float ending;
+            RunApproach(out at, out rate, out ending, out oneXUT);
+            AssertSteppedSettle(at, rate, ending, oneXUT, new[] { 4, 3, 2, 1, 0 });
+            Assert.Contains(logLines, l => l.Contains("End approach: warp step-down begins") && l.Contains("rate=100000 rateIndex=5 ladderTopRate=100000"));
         }
 
         // catches: physics warp left at 4x through the settle (the old rule left it alone).
@@ -396,12 +479,12 @@ namespace Parsek.Tests
             Watching();
             ut = EndUT - 200.0;
             warpIndex = 3;
-            double at;
+            double at, oneXUT;
             int rate;
-            float first, last, ending;
-            RunApproach(out at, out rate, out first, out last, out ending);
-            AssertSilentSettle(at, rate, first, last, ending, 3.6);
-            Assert.Contains(logLines, l => l.Contains("End approach: warp settle window opens") && l.Contains("ladderTopRate=4") && l.Contains("mode=physics"));
+            float ending;
+            RunApproach(out at, out rate, out ending, out oneXUT);
+            AssertSteppedSettle(at, rate, ending, oneXUT, new[] { 2, 1, 0 });
+            Assert.Contains(logLines, l => l.Contains("End approach: warp step-down begins") && l.Contains("ladderTopRate=4") && l.Contains("mode=physics"));
         }
 
         // catches: a countdown that waits for the far watch's end when the clock runs at 1x.
@@ -481,8 +564,9 @@ namespace Parsek.Tests
             Assert.False(RewatchSession.EndingStartedByApproach);
         }
 
-        // catches: a warp raised inside the settle let through, or put back with stock's rate
-        // message and no hint (the playtest: snapped back every Update with no word).
+        // catches: a warp raised inside the settle let through, put back with stock's rate message
+        // and no hint (the playtest: snapped back every Update with no word), or put back eased
+        // (the clock would run the raised rate through a second of the settle).
         [Fact]
         public void Session_PlayerRaisesWarpInsideTheSettle_BackTo1x_WithTheHint()
         {
@@ -496,14 +580,17 @@ namespace Parsek.Tests
             RewatchSession.Tick();
             Assert.Equal(0, warpIndex);
             Assert.Equal(new[] { 0 }, requests.ToArray());
-            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]") && l.Contains("End approach: warp held rateIndex=6 -> 0 rate=10000") && l.Contains("inSettle=True"));
-            Assert.Contains(logLines, l => l.Contains("End approach: warp settle window opens remainingS=2.0 rate=10000 rateIndex=6"));
+            Assert.Equal(new[] { true }, instants.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]") && l.Contains("End approach: warp held rateIndex=6 -> 0 rate=10000")
+                && l.Contains("inSettle=True") && l.Contains("(step 1; silent, instant)"));
+            Assert.Contains(logLines, l => l.Contains("End approach: warp step-down begins remainingS=2.0 rate=10000 rateIndex=6"));
             // A second press: a second Info line (never rate-limited away).
             warpIndex = 2;
             RewatchSession.Tick();
             Assert.Equal(0, warpIndex);
+            Assert.Equal(new[] { true, true }, instants.ToArray());
             Assert.Equal(2, logLines.Count(l => l.Contains("End approach: warp held rateIndex=")));
-            Assert.Equal(1, logLines.Count(l => l.Contains("End approach: warp settle window opens")));
+            Assert.Equal(1, logLines.Count(l => l.Contains("End approach: warp step-down begins")));
             Assert.Empty(screenMessages);
             Assert.StartsWith("warp held: mission ends in", RewatchSession.ReadOverlayFacts().HintText);
         }
@@ -551,7 +638,7 @@ namespace Parsek.Tests
             Assert.Empty(requests);
             Assert.False(RewatchSession.EndApproachHintActive);
             Assert.Equal(RewatchDecisions.OverlayHintText, RewatchSession.ReadOverlayFacts().HintText);
-            Assert.DoesNotContain(logLines, l => l.Contains("End approach: warp held") || l.Contains("warp settle window"));
+            Assert.DoesNotContain(logLines, l => l.Contains("End approach: warp held") || l.Contains("warp step-down begins"));
         }
 
         // catches: the hint's wording, its rounding, or a culture-dependent number.
@@ -565,7 +652,8 @@ namespace Parsek.Tests
             Assert.Equal("warp held: mission ends in 0 s  |  [ ] leave", RewatchDecisions.OverlayHint(true, -1.0));
         }
 
-        // catches: the approach's warp change posting stock's rate message (the 2-argument SetRate).
+        // catches: the approach's warp change posting stock's rate message (the 2-argument SetRate),
+        // a planned step set instantly (no ease), or an in-settle re-raise set eased.
         [Fact]
         public void Wiring_TheApproachSetsTheRateSilently()
         {
@@ -573,12 +661,16 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string dir = System.IO.Path.Combine(root, "Source", "Parsek", "Controllers");
             string approach = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "RewatchSession.EndApproach.cs"));
-            Assert.Contains("SetWarpRateSilent(result.RateIndex);", approach);
+            Assert.Contains("SetWarpRateSilent(result.RateIndex, result.InSettleWindow);", approach);
             Assert.DoesNotContain("SetWarpRate(result.RateIndex", approach);
             string jump = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "RewatchSession.Jump.cs"));
-            int core = jump.IndexOf("private static void SetWarpRateSilentCore(int index)", StringComparison.Ordinal);
+            int core = jump.IndexOf("private static void SetWarpRateSilentCore(int index, bool instant)", StringComparison.Ordinal);
             Assert.True(core > 0);
-            Assert.True(jump.IndexOf("TimeWarp.SetRate(index, true, false);", core, StringComparison.Ordinal) > core);
+            Assert.True(jump.IndexOf("TimeWarp.SetRate(index, instant, false);", core, StringComparison.Ordinal) > core);
+            // The jump's own steps are silent too (the 3-argument form).
+            int jumpCore = jump.IndexOf("private static void SetWarpRateCore(int index, bool instant)", StringComparison.Ordinal);
+            Assert.True(jumpCore > 0);
+            Assert.True(jump.IndexOf("TimeWarp.SetRate(index, instant, false);", jumpCore, StringComparison.Ordinal) > jumpCore);
         }
 
         // catches: the Profile rebuilt every frame, or never rebuilt for a new watched recording.

@@ -11,8 +11,10 @@ namespace Parsek.Tests
     /// Mission Rewatch's jump to a mission moment (docs/dev/design-mission-rewatch.md 13; owner
     /// rulings 2026-12-01 18:44Z to 19:57Z): F toggles the rewatched mission's Profile only in a
     /// rewatch, the Profile rows' jump cells, the target UT with the 10 s / 30 s leads, the shared
-    /// rails ladder with the seam cap, arrival at 1x, cancel by a warp key or a rate the jump did
-    /// not set, retarget by another row, and the seam's op=jump.
+    /// stepped slowdown (owner 2026-12-03: one rung at a time, each eased like stock's over 1 s and
+    /// held 1 s) with the seam cap, arrival at 1x, cancel by a warp key or a rate the jump did not
+    /// set, retarget by another row, and the seam's op=jump. The session simulation models stock's
+    /// eased change: the rate lerps from the live rate to the new rung over 1 real second.
     /// </summary>
     [Collection("Sequential")]
     public class MissionRewatchJumpTests : IDisposable
@@ -27,6 +29,12 @@ namespace Parsek.Tests
         private bool warpKey;
         private float realNow;
         private readonly List<int> requests = new List<int>();
+        private readonly List<bool> instants = new List<bool>();
+        private readonly List<float> requestReals = new List<float>();
+        // Stock's eased change, simulated: the rate lerps from easeFrom to the rung over the ease.
+        private int easeTo = -1;
+        private double easeFrom;
+        private float easeStart;
 
         public MissionRewatchJumpTests()
         {
@@ -38,14 +46,28 @@ namespace Parsek.Tests
             RewatchSession.RealtimeForTesting = () => realNow;
             RewatchSession.UniversalTimeForTesting = () => ut;
             RewatchSession.WarpRateIndexForTesting = () => warpIndex;
-            RewatchSession.WarpRateForTesting = () => Rails[warpIndex];
+            RewatchSession.WarpRateForTesting = () => (float)LiveRate();
             RewatchSession.PausedForTesting = () => paused;
             RewatchSession.WarpTo1xForTesting = () => warpIndex = 0;
             RewatchSession.WarpKeyPressedForTesting = () => warpKey;
             RewatchSession.WarpRatesForTesting = () => Rails;
+            RewatchSession.FrameBoundRealSForTesting = () => 0.02;
             RewatchSession.SetWarpRateForTesting = (i, instant) =>
             {
+                double from = LiveRate();
                 requests.Add(i);
+                instants.Add(instant);
+                requestReals.Add(realNow);
+                if (instant)
+                {
+                    easeTo = -1;
+                }
+                else
+                {
+                    easeTo = i;
+                    easeFrom = from;
+                    easeStart = realNow;
+                }
                 warpIndex = i;
             };
             RewatchSession.WatchedRecordingIdForTesting = () => "rec-b";
@@ -64,11 +86,27 @@ namespace Parsek.Tests
             RewatchSession.SetOverlayFactsForTesting("Mun Express", 1000.0);
         }
 
-        /// <summary>One frame: the session's tick, then the clock advances at the current rate for a 0.02 s frame.</summary>
+        /// <summary>
+        /// The live rate: the rung's, or inside an eased change (instant=false) stock's linear lerp
+        /// from the rate at the request to the rung over <see cref="RewatchDecisions.WarpStepEaseRealSeconds"/>.
+        /// A rate index set directly by a test is its rung's rate.
+        /// </summary>
+        private double LiveRate()
+        {
+            if (easeTo >= 0 && easeTo == warpIndex)
+            {
+                double t = (realNow - easeStart) / RewatchDecisions.WarpStepEaseRealSeconds;
+                if (t >= 0.0 && t < 1.0)
+                    return easeFrom + (Rails[warpIndex] - easeFrom) * t;
+            }
+            return Rails[warpIndex];
+        }
+
+        /// <summary>One frame: the session's tick, then the clock advances at the live rate for a 0.02 s frame.</summary>
         private void Frame(double frameSeconds = 0.02)
         {
             RewatchSession.Tick();
-            ut += Rails[warpIndex] * frameSeconds;
+            ut += LiveRate() * frameSeconds;
             realNow += (float)frameSeconds;
         }
 
@@ -282,18 +320,26 @@ namespace Parsek.Tests
                 TestCommandWarpToUT.MinRealSecondsAtRate, TestCommandWarpToUT.BottomRungMinRealSeconds));
         }
 
-        // catches: the player's ladder stepping down as slowly as the lane verb (22 s a tenfold step).
+        // catches: the jump stepping down as slowly as the lane verb (22 s a tenfold step), or not
+        // through the shared stepped slowdown (each lower rung's 1 s ease plus its 1 s hold, then
+        // one Update): 5x needs 3.1 s, 10x 15.7, 50x 56.5, 100x 182.5, 1000x 850.5, 10000x
+        // 7530.5, 100000x 74330.5 game seconds to the target.
         [Theory]
-        [InlineData(2.4, 0)]
-        [InlineData(2.5, 1)]
-        [InlineData(4.0, 2)]
-        [InlineData(40.0, 4)]
-        [InlineData(399.0, 4)]
-        [InlineData(400.0, 5)]
-        [InlineData(40000.0, 7)]
-        public void JumpLadder_UsesThePlayersMargins(double remaining, int expected)
+        [InlineData(3.09, 0)]
+        [InlineData(3.11, 1)]
+        [InlineData(15.71, 2)]
+        [InlineData(56.51, 3)]
+        [InlineData(182.49, 3)]
+        [InlineData(182.51, 4)]
+        [InlineData(850.51, 5)]
+        [InlineData(7530.6, 6)]
+        [InlineData(74331.0, 7)]
+        [InlineData(1e7, 7)]
+        public void JumpLadder_IsTheSteppedSlowdown(double remaining, int expected)
         {
-            Assert.Equal(expected, RewatchJumpDrive.SelectRateIndex(0.0, remaining, double.NaN, Rails, 7));
+            Assert.Equal(expected, RewatchJumpDrive.SelectRateIndex(0.0, remaining, double.NaN, Rails, 7, 0.02));
+            Assert.Equal(WarpLadder.SteppedRateIndex(remaining, Rails, 7, 0, RewatchDecisions.WarpStepSettleRealSeconds,
+                RewatchDecisions.WarpStepEaseRealSeconds, 0.02), RewatchJumpDrive.SelectRateIndex(0.0, remaining, double.NaN, Rails, 7, 0.02));
         }
 
         // catches: a chain seam crossed above the seam cap (the far watch's hand-over then misses the
@@ -302,13 +348,23 @@ namespace Parsek.Tests
         public void JumpLadder_SlowsToTheSeamCap_AcrossASeam()
         {
             // Far from the seam: the top rung.
-            Assert.Equal(7, RewatchJumpDrive.SelectRateIndex(0.0, 1e7, 1e6, Rails, 7));
-            // 1000x needs 400 s to the seam; 300 s left: 100x (the cap).
-            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e7, 1e6, Rails, 7));
+            Assert.Equal(7, RewatchJumpDrive.SelectRateIndex(0.0, 1e7, 1e6, Rails, 7, 0.02));
+            // Above the cap a rung needs its stepped descent to 100x (no hold on 100x) plus one
+            // Update before the seam: 1000x 550 + 20 s, 10000x 7050 + 200 s.
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 571.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 569.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(6, RewatchJumpDrive.SelectRateIndex(1e6 - 7251.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 7249.0, 1e7, 1e6, Rails, 7, 0.02));
+            // 300 s left: 100x (the cap).
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e7, 1e6, Rails, 7, 0.02));
             // Inside the pass window: still the cap.
-            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 + 10.0, 1e7, 1e6, Rails, 7));
-            // A rung under the cap is never lifted: near the target the target's ladder wins.
-            Assert.Equal(1, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e6 - 297.0, 1e6, Rails, 7));
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 + 10.0, 1e7, 1e6, Rails, 7, 0.02));
+            // A rung under the cap is never lifted: near the target the target's slowdown wins.
+            Assert.Equal(1, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e6 - 290.0, 1e6, Rails, 7, 0.02));
+            Assert.Equal(0, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e6 - 297.0, 1e6, Rails, 7, 0.02));
+            // A ladder with no rung at or under the cap but 1x: the seam's descent ends at 1x.
+            var steep = new[] { 1f, 1000f, 100000f };
+            Assert.Equal(0, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e7, 1e6, steep, 2, 0.02));
         }
 
         [Fact]
@@ -331,7 +387,7 @@ namespace Parsek.Tests
             {
                 Watching = true, StateName = "Watching", NowUT = now, TargetUT = target, SeamUT = double.NaN,
                 CurrentRateIndex = current, LastAppliedIndex = lastApplied, LastRequestedIndex = lastRequested,
-                Rates = Rails, CeilingIndex = 7,
+                Rates = Rails, CeilingIndex = 7, TickRealS = 0.02,
             };
         }
 
@@ -397,16 +453,20 @@ namespace Parsek.Tests
             Assert.Equal("warp-key", RewatchJumpDrive.DecideTick(i).Reason);
         }
 
-        // catches: a rung stock clamped asked again every frame, and an eased downshift.
+        // catches: a rung stock clamped asked again every frame, and a planned step set instantly
+        // (the stepped slowdown plans every step down as stock's 1 s ease, and every step up eases).
         [Fact]
-        public void Tick_DoesNotReaskAClampedRung_AndDownshiftsInstantly()
+        public void Tick_DoesNotReaskAClampedRung_AndEveryStepIsEased()
         {
             // Asked 7, stock applied 5: hold while the ladder still wants 7.
             Assert.Equal(RewatchJumpStep.Hold, RewatchJumpDrive.DecideTick(Inputs(0, 1e7, 5, 5, 7)).Step);
             RewatchJumpTickResult down = RewatchJumpDrive.DecideTick(Inputs(0, 300, 7, 7, 7));
             Assert.Equal(RewatchJumpStep.SetRate, down.Step);
             Assert.Equal(4, down.RateIndex);
-            Assert.True(down.Instant);
+            Assert.False(down.Instant);
+            RewatchJumpTickResult last = RewatchJumpDrive.DecideTick(Inputs(0, 3.0, 1, 1, 1));
+            Assert.Equal(0, last.RateIndex);
+            Assert.False(last.Instant);
             RewatchJumpTickResult up = RewatchJumpDrive.DecideTick(Inputs(0, 1e7, 0));
             Assert.Equal(7, up.RateIndex);
             Assert.False(up.Instant);
@@ -518,11 +578,50 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump start row=descent") && l.Contains("targetUT=1000000.0"));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump ladder requested=7"));
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Jump arrived row=descent") && l.Contains("errS="));
-            // About 20 real seconds for 1e6 game seconds at these margins.
+            // About 24 real seconds for 1e6 game seconds: 1 s easing up, about 9 s at 100000x,
+            // six rungs of 2 s each and the last ease to 1x.
             Assert.True(realNow < 40f, "realS=" + realNow);
         }
 
-        // catches: a seam crossed at the top rung.
+        // catches: a jump that never reaches the top rung, skips or revisits a rung on its way
+        // down, holds a rung much longer or shorter than stock's 1 s ease plus the 1 s hold, sets a
+        // step instantly, or lands off target or above 1x.
+        [Fact]
+        public void Session_JumpFromFarAway_ReachesTheTop_StepsDownEveryRung_ArrivesAt1xOnTarget()
+        {
+            Watching();
+            ut = 1000.0;
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "far", TargetUT = 2e6, RowUT = 2e6 }));
+            for (int f = 0; f < 100000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+                Frame();
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            Assert.Equal(0, warpIndex);
+            // The arrival (0.25 s before the target) comes in the last moments of the final ease
+            // to 1x; the ease then ends about at the target.
+            Assert.InRange(LiveRate(), 1.0, 2.0);
+            double oneXUT = double.NaN;
+            for (int f = 0; f < 100 && double.IsNaN(oneXUT); f++)
+            {
+                if (LiveRate() <= RewatchDecisions.OneXRate)
+                    oneXUT = ut;
+                else
+                    Frame();
+            }
+            Assert.Equal(8, requests.Count);
+            Assert.Equal(new[] { 7, 6, 5, 4, 3, 2, 1, 0 }, requests.ToArray());
+            Assert.All(instants, instant => Assert.False(instant));
+            for (int k = 2; k < requestReals.Count; k++)
+                Assert.InRange(requestReals[k] - requestReals[k - 1], 1.8f, 2.25f);
+            // 1x reached about at the target, then the arrival within the tolerance.
+            Assert.InRange(2e6 - oneXUT, -0.1, 0.25);
+            Assert.True(Math.Abs(RewatchSession.LastJumpErrorSeconds) < RewatchJumpDrive.ArrivalToleranceSeconds,
+                RewatchSession.LastJumpErrorSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(100000.0, RewatchSession.LastJumpMaxRate);
+            Assert.Contains(logLines, l => l.Contains("Jump ladder requested=6") && l.Contains("instant=false"));
+        }
+
+        // catches: a seam crossed above the cap rung (or with the ease from 1000x far from done),
+        // the seams not counted, or a step set instantly.
         [Fact]
         public void Session_CrossesEverySeamAtTheCap()
         {
@@ -530,18 +629,33 @@ namespace Parsek.Tests
             ut = 1000.0;
             RewatchSession.JumpSeamsForTesting = () => new List<double> { 300000.0, 600000.0 };
             Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest { RowKey = "r", TargetUT = 1e6, RowUT = 1e6 }));
-            double maxAtSeam = 0;
+            double maxRungAtSeam = 0;
+            double maxLiveAtSeam = 0;
             for (int f = 0; f < 100000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
             {
                 double before = ut;
-                Frame();
+                double live = 0;
+                RewatchSession.Tick();
+                live = LiveRate();
+                ut += live * 0.02;
+                realNow += 0.02f;
                 foreach (double seam in new[] { 300000.0, 600000.0 })
                     if (before <= seam && ut >= seam)
-                        maxAtSeam = Math.Max(maxAtSeam, Rails[warpIndex]);
+                    {
+                        maxRungAtSeam = Math.Max(maxRungAtSeam, Rails[warpIndex]);
+                        maxLiveAtSeam = Math.Max(maxLiveAtSeam, live);
+                    }
             }
             Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
-            Assert.True(maxAtSeam <= RewatchJumpDrive.SeamRateCap, "rate at a seam " + maxAtSeam);
+            Assert.True(maxRungAtSeam <= RewatchJumpDrive.SeamRateCap, "rung at a seam " + maxRungAtSeam);
+            // The cap rung is the descent's floor and holds no time, so stock's ease from 1000x
+            // into it ends about at the seam: the live rate there is the cap or the last moments
+            // of that ease (within one Update's margin and the frame's lerp error).
+            Assert.True(maxLiveAtSeam <= RewatchJumpDrive.SeamRateCap * 1.5, "live rate at a seam " + maxLiveAtSeam);
             Assert.Equal(2, RewatchSession.LastJumpSeamsCrossed);
+            // Every step but the arrival's is eased, and the jump went above the cap between seams.
+            Assert.All(instants, instant => Assert.False(instant));
+            Assert.Contains(7, requests);
         }
 
         [Fact]
