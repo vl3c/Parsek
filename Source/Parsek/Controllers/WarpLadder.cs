@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -40,6 +41,58 @@ namespace Parsek
         /// <summary>One-sided: the clock reached (or passed) the target within tolerance.</summary>
         internal static bool HasReached(double currentUT, double targetUT, double toleranceSeconds)
             => currentUT >= targetUT - toleranceSeconds;
+
+        /// <summary>
+        /// The stepped slowdown (owner, 2026-12-03: "transition through the warp thresholds so the
+        /// game has time to adjust rendering and settle ... permitting the game to settle for
+        /// each"), shared by the Mission Rewatch jump and the rewatch end approach, modelled on
+        /// stock's own warp-to (decompiled `TimeWarp.autoWarpTo` / `setRate` / `FixedUpdate`):
+        /// every step down is stock's eased change, the rate lerping linearly to the next rung
+        /// over <paramref name="rampRealS"/> real seconds (stock's lerp is 1 s), and each rung
+        /// above the floor then holds <paramref name="holdRealS"/>. Answers the highest rung
+        /// <c>k</c> in <c>(floor, ceiling]</c> that, after one more Update at it
+        /// (<paramref name="tickRealS"/>, the most one Update can advance), still leaves the game
+        /// time of the whole descent below it: for each lower rung <c>j</c> from <c>k-1</c> down
+        /// to the floor, the ramp into it (<c>(rates[j+1] + rates[j]) / 2 * ramp</c>, a linear
+        /// lerp's average rate) plus, above the floor, its hold (<c>rates[j] * hold</c>). So a
+        /// descent visits every rung on its way to the floor and reaches the floor at about zero
+        /// remaining; with no ramp it is a plain instant step and hold. Answers the floor when
+        /// nothing above it fits or the time is up (NaN, zero or less), the ceiling when the
+        /// ceiling is at or below the floor, and 0 for a missing ladder. Rungs at or below 0 are
+        /// skipped.
+        /// </summary>
+        internal static int SteppedRateIndex(double remainingGameS, IList<float> rates, int ceilingIndex,
+            int floorIndex, double holdRealS, double rampRealS, double tickRealS)
+        {
+            if (rates == null || rates.Count == 0) return 0;
+            int top = Math.Min(ceilingIndex, rates.Count - 1);
+            if (top <= 0) return 0;
+            int floor = Math.Max(0, floorIndex);
+            if (top <= floor) return top;
+            if (double.IsNaN(remainingGameS) || remainingGameS <= 0.0) return floor;
+            double hold = holdRealS > 0.0 && !double.IsInfinity(holdRealS) ? holdRealS : 0.0;
+            double ramp = rampRealS > 0.0 && !double.IsInfinity(rampRealS) ? rampRealS : 0.0;
+            double tick = tickRealS > 0.0 && !double.IsInfinity(tickRealS) ? tickRealS : DefaultTickRealS;
+            int best = floor;
+            double below = 0.0;
+            double lower = rates[floor] > 0.0 ? rates[floor] : 1.0;
+            for (int k = floor + 1; k <= top; k++)
+            {
+                double rate = rates[k];
+                if (rate <= 0.0) continue;
+                // The step from this rung into the one below it.
+                below += (rate + lower) / 2.0 * ramp;
+                if (remainingGameS - rate * tick < below) break;
+                best = k;
+                // Above the floor every rung holds before the next step.
+                below += rate * hold;
+                lower = rate;
+            }
+            return best;
+        }
+
+        /// <summary>Stock's physics tick, used when no frame bound is known.</summary>
+        internal const double DefaultTickRealS = 0.02;
 
         /// <summary>
         /// The rate index to request this frame: the highest <c>i</c> in <c>[0, ceiling]</c> whose

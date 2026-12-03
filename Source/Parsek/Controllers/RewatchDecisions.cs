@@ -182,6 +182,19 @@ namespace Parsek
         /// silently, so that about this much time is left (<see cref="RewatchEndApproach.EventWarpCap"/>).
         /// </summary>
         internal const double EndSettleRealSeconds = 3.0;
+        /// <summary>
+        /// Real seconds each warp rung holds on a rewatch slowdown, the Profile's jump and the end
+        /// approach alike, after the eased step into it (owner card 2026-12-03 14:06Z, "1 s per
+        /// step, jumps and end"; <see cref="WarpLadder.SteppedRateIndex"/>).
+        /// </summary>
+        internal const double WarpStepSettleRealSeconds = 1.0;
+        /// <summary>
+        /// Real seconds each step of a rewatch slowdown eases over: stock's own lerp between warp
+        /// rates (decompiled `TimeWarp.FixedUpdate`: <c>Mathf.Lerp(last_rate, tgt_rate, Time.time
+        /// - LerpStartTime)</c>, so 1 s), the change stock makes for its altitude and SOI limits
+        /// and its own warp-to.
+        /// </summary>
+        internal const double WarpStepEaseRealSeconds = 1.0;
         /// <summary>A rate at or under this (index 0) is 1x.</summary>
         internal const float OneXRate = 1.001f;
 
