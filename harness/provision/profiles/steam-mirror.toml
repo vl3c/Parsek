@@ -16,7 +16,7 @@ instanceDir = "automation/steam-mirror"     # created by CLONE
 # mask over the atmosphere and EVE clouds drawn offset while watching ghosts),
 # which no other profile can host: none carries Scatterer or EVE, and c1-career
 # mirrors the owner's PARTS (for career replays) from the dev install, not his
-# visual mods. It is in no cadence tier and no lane selects it yet.
+# visual mods. It is in no cadence tier; lane FW-34 (operator) flies on it.
 #
 # PERMANENT (owner, 2026-12-03): the provisioned copy is kept for later
 # mod-compatibility testing. Nothing tears it down or removes it automatically:
