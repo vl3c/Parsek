@@ -1115,11 +1115,17 @@ further only where a map line needs it:
 
 The edges are the Profile's own (4.8.2): a maneuver that leaves an orbit opens its group at its
 first burn's start, a maneuver that arrives in an orbit closes its group at its last burn's end.
-A group is drawn whole while the ghost is in it (stated back to him as "each group is one clean
-line the map can draw whole"; his answer: "right") and nothing of the next group is drawn. This replaces one clause of
+A group is one continuous line ("each group is one clean line the map can draw whole"; his answer:
+"right") and nothing of the next group is drawn. Of the group, only the part AHEAD of the ghost is
+drawn (21:55 local: "do you think we should hide segments where the ghost passed, so its cleaner? I
+tend to say yes.. people care about where the ghost is going, not where it has been"; agreed and
+stated back with one exception): a path that goes somewhere (the climb, a transfer, a flyby, a
+descent) starts at the ghost and shrinks as it flies; an orbit the ghost stays in keeps its full
+ellipse, as stock draws every ship, with the maneuver that ends it drawn ahead on it. The exception
+is the default until the owner says the ellipse should be trimmed too. This replaces one clause of
 the 2026-12-01 preview ruling: a transfer or escape arc is drawn from the start of its own
 departure maneuver, because the two are one group; "never a future orbit" still holds between
-groups. A full-loop ellipse stays what it is today (the stock ellipse, nothing ahead).
+groups.
 
 What does not move: which ghosts get a stock map vessel and a Tracking Station entry
 (`IsTerminalStateEligibleForMapPresence`), the debris rule, dock and undock edges, the
