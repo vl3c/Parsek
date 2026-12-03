@@ -1124,8 +1124,11 @@ drawn (21:55 local: "do you think we should hide segments where the ghost passed
 tend to say yes.. people care about where the ghost is going, not where it has been"; agreed and
 stated back with one exception): a path that goes somewhere (the climb, a transfer, a flyby, a
 descent) starts at the ghost and shrinks as it flies; an orbit the ghost stays in keeps its full
-ellipse, as stock draws every ship, with the maneuver that ends it drawn ahead on it (the owner on
-the exception: "absolutely"). This replaces one clause of
+ellipse, as stock draws every ship (the owner on the exception: "absolutely"). An orbit-change
+maneuver (orbit to orbit) belongs to the orbit before it and is drawn ahead on it. A maneuver that
+ends in a fall or a departure (deorbit, transfer, escape, injection) belongs to the group after it
+and is not drawn on the orbit. Every stay with known bound elements keeps its full ellipse,
+whatever its length. This replaces one clause of
 the 2026-12-01 preview ruling: a transfer or escape arc is drawn from the start of its own
 departure maneuver, because the two are one group; "never a future orbit" still holds between
 groups.
@@ -1144,8 +1147,9 @@ so the lookup is per recording (as for the table) and a recording no mission pla
 today's window. Old flights follow too: groups are computed when drawn, nothing is stored. Drawing
 an open arc from the ghost forward (the owner's example: a ghost between Kerbin and Minmus on one
 on-rails coast) needs no new line: `GhostOrbitArcPatch` already clips the stock orbit line to the
-segment's start and end by eccentric anomaly, so the clip's start becomes the later of the segment
-start and the ghost's own time; a span of a full period or more keeps the stock ellipse.
+segment's start and end by eccentric anomaly, so for an open piece (falling or leaving) the clip's
+start becomes the later of the segment start and the ghost's own time; a bound stay keeps the full
+ellipse whatever its span, and a span of a full period or more keeps it too.
 
 The map-side design (groups, draw window, checks, lanes, build order) is
 `docs/dev/design-map-lines-by-section.md`.
