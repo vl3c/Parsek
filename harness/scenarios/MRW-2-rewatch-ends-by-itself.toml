@@ -24,7 +24,8 @@ id = "MRW-2-rewatch-ends-by-itself"
 # `Ending starts 5.0 s before`, 7.8 s real at 1x before the countdown). The settle itself (a
 # warp still high inside the window) is not flown by this lane.
 #
-# RE-FLIGHT OWED 2026-12-03 (todo REWATCH-WARP-STEPPED-SLOWDOWN, design 11.21): the end
+# RE-FLOWN GREEN 2026-12-03 `2026-12-03_1617` at 8673dc2, with the end countdown warp lock
+# (todo REWATCH-WARP-STEPPED-SLOWDOWN, design 11.21): the end
 # approach now steps down one eased, held rung at a time to reach 1x as the settle begins
 # (first line `End approach: warp step-down begins`). No pin changes: WarpToUT's own margins
 # (rung k while rates[k] * 2.5 game s remain, 5x at 2.5) leave every rung before the stepped

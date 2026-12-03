@@ -15,7 +15,8 @@ id = "MRW-5-rewatch-jump"
 # prefix e9afb90377c35f63): to=next errS=-0.25 at 10x, to=last (Touchdown, 30 s lead) errS=-0.24,
 # maxRate=1000, seams=2, realS=16.8; restore verified, careerCompare clean.
 #
-# RE-FLIGHT OWED 2026-12-03 (todo REWATCH-WARP-STEPPED-SLOWDOWN, design 13 item 4): the jump
+# RE-FLOWN GREEN 2026-12-03 `2026-12-03_1609` at 76e6533 (errS -0.22, seams at 100x)
+# (todo REWATCH-WARP-STEPPED-SLOWDOWN, design 13 item 4): the jump
 # now steps down one rung at a time, each eased over 1 s and held 1 s (every step silent; a
 # step down that is not one rung from a settled rate is instant), and above 100x reaches the
 # 100x cap 120 game s before each seam (SeamLeadSeconds). The pins stand:
