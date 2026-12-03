@@ -1102,6 +1102,51 @@ namespace Parsek.Tests
                 ghostPid: 123u, hasGhostVessel: true, hasMapObject: true, hasPlanetariumCamera: false));
         }
 
+        // Steam log 2026-12-03 (Minmus III ascent watch): the restore focused the ghost's map
+        // vessel while the polyline owned the leg and its icon was hidden, so map view pointed at
+        // empty space. A hidden icon must keep the restore pending.
+        [Fact]
+        public void ClassifyMapFocusRestore_GhostIconHidden_StaysPending()
+        {
+            Assert.Equal("ghost-icon-hidden",
+                WatchModeController.ClassifyMapFocusRestore(
+                    ghostPid: 123u,
+                    hasGhostVessel: true,
+                    hasMapObject: true,
+                    hasPlanetariumCamera: true,
+                    ghostIconHidden: true));
+            Assert.False(WatchModeController.CanRestoreMapFocus(
+                ghostPid: 123u, hasGhostVessel: true, hasMapObject: true,
+                hasPlanetariumCamera: true, ghostIconHidden: true));
+            Assert.True(WatchModeController.CanRestoreMapFocus(
+                ghostPid: 123u, hasGhostVessel: true, hasMapObject: true,
+                hasPlanetariumCamera: true, ghostIconHidden: false));
+        }
+
+        [Fact]
+        public void ClassifyMapFocusRestore_MissingPartsOutrankHiddenIcon()
+        {
+            Assert.Equal("map-object-missing",
+                WatchModeController.ClassifyMapFocusRestore(
+                    ghostPid: 123u,
+                    hasGhostVessel: true,
+                    hasMapObject: false,
+                    hasPlanetariumCamera: true,
+                    ghostIconHidden: true));
+        }
+
+        [Theory]
+        [InlineData(true, true, true, true)]
+        [InlineData(false, true, true, false)]
+        [InlineData(true, false, true, false)]
+        [InlineData(true, true, false, false)]
+        public void ShouldHandMapFocusOffHiddenGhost_OnlyWhenMapOnGhostAndIconHidden(
+            bool mapViewEnabled, bool cameraOnGhost, bool iconHidden, bool expected)
+        {
+            Assert.Equal(expected, WatchModeController.ShouldHandMapFocusOffHiddenGhost(
+                mapViewEnabled, cameraOnGhost, iconHidden));
+        }
+
         [Fact]
         public void ClassifyMapFocusRestore_ReturnsSpecificMissingReason()
         {

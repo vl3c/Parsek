@@ -9,7 +9,7 @@ namespace Parsek
         None,
         /// <summary>Nothing to do this Update.</summary>
         Hold,
-        /// <summary>Time warp is above what the remaining time allows: set it to <c>RateIndex</c> (instant, silent).</summary>
+        /// <summary>Time warp is above what the remaining time allows: set it to <c>RateIndex</c> (silent; <c>Instant</c> says how).</summary>
         CapWarp,
         /// <summary>The clock reached the end UT minus the countdown: enter Ending now.</summary>
         StartEnding,
@@ -31,8 +31,8 @@ namespace Parsek
         /// <summary>The ladder of the current warp mode (rails or physics), read live each Update.</summary>
         internal IList<float> Rates;
         /// <summary>
-        /// Real seconds one Update can last: the larger of the physics tick and the last frame's
-        /// real time (a frame can run several physics ticks).
+        /// The most real seconds one Update can advance: the larger of the physics tick and
+        /// Unity's maximumDeltaTime.
         /// </summary>
         internal double TickRealS;
         /// <summary>Real seconds at 1x wanted before the countdown (<see cref="RewatchDecisions.EndSettleRealSeconds"/>).</summary>
@@ -50,6 +50,11 @@ namespace Parsek
         internal double RemainingSeconds;
         /// <summary>The clock is inside the settle: at most the settle's game seconds (at 1x) before the countdown.</summary>
         internal bool InSettleWindow;
+        /// <summary>
+        /// CapWarp sets the rate instantly: inside the settle, or any step that is not a planned
+        /// one-rung step from a settled rate (<see cref="WarpLadder.CanEaseStepDown"/>).
+        /// </summary>
+        internal bool Instant;
     }
 
     /// <summary>
@@ -59,9 +64,10 @@ namespace Parsek
     /// seconds before it, at 1x, while the ghost is still drawn and followed, so the leave comes
     /// at about the end and the camera drone never stands unheld. Before the countdown the clock
     /// runs <see cref="RewatchDecisions.EndSettleRealSeconds"/> at 1x so the renderers settle
-    /// (playtest 2026-12-02 ~21:30Z): a warp above 1x is brought down to 1x within a few frames
-    /// of reaching the settle (<see cref="EventWarpCap"/>, silent, instant), never earlier, and a
-    /// warp raised inside the settle goes back to 1x. Before that the player warps freely.
+    /// (playtest 2026-12-02 ~21:30Z): a warp above 1x steps down one rung at a time, each
+    /// running <see cref="RewatchDecisions.WarpStepSettleRealSeconds"/> (owner card 2026-12-03),
+    /// reaching 1x as the settle begins (<see cref="EventWarpCap"/>, silent, each planned step
+    /// eased), and a warp raised above the cap (inside the settle or before it) goes back at once. Before that the player warps freely.
     /// </summary>
     internal static class RewatchEndApproach
     {
@@ -81,24 +87,21 @@ namespace Parsek
             => HasEnd(endUT) && !double.IsNaN(nowUT) && nowUT >= CountdownStartUT(endUT);
 
         /// <summary>The physics tick used when none is known (stock's 0.02 s).</summary>
-        internal const double DefaultTickRealS = 0.02;
+        internal const double DefaultTickRealS = WarpLadder.DefaultTickRealS;
 
         /// <summary>
         /// The rate index the end approach allows (design 11.21), never above
         /// <paramref name="currentIndex"/>. <paramref name="remainingGameS"/> is the game time to
         /// the countdown's start; the settle begins <paramref name="settleRealS"/> before it (at
-        /// 1x a game second is a real second). Inside the settle: 1x (index 0). Before it, a rung
-        /// is allowed while one Update at it (<paramref name="tickRealS"/> real seconds) covers at
-        /// most half of the game time left to the settle (the far watch's overshoot guard,
-        /// <see cref="FarWatchWarpLimits.CeilingRateIndex"/>): the player's rate is untouched
-        /// until about two frames before the settle at that rate, then the rate falls within a
-        /// few frames, each Update at most halving what is left, and reaches 1x with at most two
-        /// frames of the lowest rung left over, so about <paramref name="settleRealS"/> of 1x
-        /// remains on any ladder (stock's 5x bottom or a mod's 10x, any top). The current rung is
-        /// returned when the ladder is unknown and the settle has not begun.
+        /// 1x a game second is a real second). Inside the settle: 1x (index 0). Before it, the
+        /// stepped slowdown toward the settle (<see cref="WarpLadder.SteppedRateIndex"/>, owner
+        /// card 2026-12-03): the player's rate is untouched until the rungs below it need the time
+        /// left, then the warp steps down one rung at a time, each running
+        /// <paramref name="dwellRealS"/>, and reaches 1x as the settle begins, on any ladder. The
+        /// current rung is returned when the ladder is unknown and the settle has not begun.
         /// </summary>
         internal static int EventWarpCap(double remainingGameS, IList<float> rates, int currentIndex,
-            double tickRealS, double settleRealS)
+            double tickRealS, double settleRealS, double dwellRealS, double easeRealS)
         {
             if (currentIndex <= 0 || double.IsNaN(remainingGameS))
                 return currentIndex;
@@ -107,16 +110,7 @@ namespace Parsek
                 return 0;
             if (rates == null || rates.Count == 0)
                 return currentIndex;
-            double tick = tickRealS > 0.0 && !double.IsInfinity(tickRealS) ? tickRealS : DefaultTickRealS;
-            int top = currentIndex < rates.Count ? currentIndex : rates.Count - 1;
-            int best = 0;
-            for (int k = 1; k <= top; k++)
-            {
-                double r = rates[k];
-                if (r > 0.0 && r * tick <= lead / 2.0)
-                    best = k;
-            }
-            return best;
+            return WarpLadder.SteppedRateIndex(lead, rates, currentIndex, 0, dwellRealS, easeRealS, tickRealS);
         }
 
         /// <summary>
@@ -147,11 +141,18 @@ namespace Parsek
             r.InSettleWindow = !(r.RemainingSeconds > i.SettleRealS);
             if (i.JumpRunning || i.Paused)
                 return r;
-            int capped = EventWarpCap(r.RemainingSeconds, i.Rates, i.CurrentRateIndex, i.TickRealS, i.SettleRealS);
+            int capped = EventWarpCap(r.RemainingSeconds, i.Rates, i.CurrentRateIndex, i.TickRealS, i.SettleRealS,
+                RewatchDecisions.WarpStepSettleRealSeconds, RewatchDecisions.WarpStepEaseRealSeconds);
             if (capped < i.CurrentRateIndex)
             {
                 r.Step = RewatchEndApproachStep.CapWarp;
                 r.RateIndex = capped;
+                r.Instant = r.InSettleWindow
+                    || !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, capped, i.CurrentRate, i.Rates);
+                // An instant cap from a warp still climbing (the player's raise) goes to the
+                // highest rung at or below the live rate, never up to the cap first.
+                if (r.Instant)
+                    r.RateIndex = WarpLadder.InstantStepDownIndex(capped, i.CurrentRate, i.Rates);
             }
             return r;
         }

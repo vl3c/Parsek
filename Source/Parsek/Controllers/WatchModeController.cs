@@ -3551,7 +3551,11 @@ namespace Parsek
             if (pendingMapFocusRestore && !wasPending)
                 ensureGhostOrbitRenderersAttempted = false;
             if (!shouldAttemptRestore)
+            {
+                if (lastMapViewEnabled)
+                    HandMapFocusOffHiddenGhostIcon();
                 return;
+            }
 
             uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(watchedRecordingIndex);
             if (ghostPid == 0)
@@ -3594,7 +3598,8 @@ namespace Parsek
                 ghostPid,
                 hasGhostVessel: true,
                 hasMapObject: ghostVessel.mapObject != null,
-                hasPlanetariumCamera: planetariumCamera != null);
+                hasPlanetariumCamera: planetariumCamera != null,
+                ghostIconHidden: GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(ghostPid));
             if (restoreReason != "ready")
             {
                 LogMapFocusRestoreDecision(ghostPid, ghostVessel, planetariumCamera != null, restoreReason);
@@ -3606,6 +3611,38 @@ namespace Parsek
             pendingMapFocusRestore = false;
             ParsekLog.Info("GhostMap",
                 $"Restored map focus to watched ghost '{ghostVessel.vesselName}' (recIndex={watchedRecordingIndex})");
+        }
+
+        /// <summary>
+        /// The map camera already sits on the watched ghost's map vessel (restored while its icon
+        /// showed, or picked by the player) and the ghost's leg has since passed to the polyline or the
+        /// icon floor: that map vessel is no longer where the ghost is, so the camera goes back to the
+        /// active vessel and the restore re-arms for when the icon returns.
+        /// </summary>
+        private void HandMapFocusOffHiddenGhostIcon()
+        {
+            uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(watchedRecordingIndex);
+            if (ghostPid == 0)
+                return;
+            Vessel ghostVessel = GhostMapPresence.FindGhostMapVesselByPid(ghostPid);
+            if (ghostVessel == null || ghostVessel.mapObject == null)
+                return;
+            PlanetariumCamera planetariumCamera = PlanetariumCamera.fetch;
+            bool cameraOnGhost = planetariumCamera != null
+                && ReferenceEquals(planetariumCamera.target, ghostVessel.mapObject);
+            if (!ShouldHandMapFocusOffHiddenGhost(
+                    MapView.MapIsEnabled,
+                    cameraOnGhost,
+                    cameraOnGhost && GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(ghostPid)))
+                return;
+
+            GhostMapPresence.RetargetPlanetariumCameraOffDyingGhosts(
+                new List<Vessel> { ghostVessel }, "watched-ghost-icon-hidden", sceneTeardown: false);
+            pendingMapFocusRestore = true;
+            ensureGhostOrbitRenderersAttempted = false;
+            ParsekLog.Info("GhostMap",
+                $"Map focus handed off watched ghost '{ghostVessel.vesselName}' (recIndex={watchedRecordingIndex}): " +
+                "its icon is hidden while the trajectory line shows the ghost; focus returns when the icon does");
         }
 
         private static string GetLoadedSceneNameSafe()

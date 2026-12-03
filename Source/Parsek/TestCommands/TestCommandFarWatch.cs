@@ -32,6 +32,12 @@ namespace Parsek.TestCommands
         /// orbit the drone is on, accepted through stock while a far watch follows.
         /// </summary>
         OrbitContract,
+        /// <summary>
+        /// Stock's pause menu (design-far-watch.md 9.3): opened through <c>PauseMenu.Display()</c>,
+        /// one button read (its interactable condition), and pressed through its own
+        /// <c>onOptionSelected</c> when asked.
+        /// </summary>
+        PauseMenu,
     }
 
     /// <summary>What a pending <c>op=markermenu</c> does on this poll.</summary>
@@ -64,6 +70,18 @@ namespace Parsek.TestCommands
 
     /// <summary>
     /// The <c>FarWatch</c> seam verb (docs/dev/design-far-watch.md 17.4, H7), pure half.
+    /// <c>FarWatch op=pausemenu button=&lt;revert|load|save|spacecenter|tracking|quit|mainmenu&gt;
+    /// [press=true|false]</c> opens stock's pause menu (<c>PauseMenu.Display()</c>, so the far
+    /// watch's draw postfix wraps the buttons), finds the button by its label key
+    /// (<c>FarWatchPauseMenuButtons.LabelKeys</c>) and reads its
+    /// <c>OptionInteractableCondition</c>. Without press it closes the menu again and answers OK
+    /// <c>button= labelIndex= interactable= farWatch= pressed=false</c> at once. With
+    /// <c>press=true</c> it runs the button's <c>onOptionSelected</c> (the real click body;
+    /// REJECTED <c>pausemenu-button-disabled</c> on a greyed button, as a click cannot land);
+    /// Space Center, Tracking Station and Main Menu answer once that scene settled
+    /// (<see cref="PauseMenuSceneSettleFrames"/> frames; ERROR <c>pausemenu-timeout</c> past the
+    /// budget), the other buttons at once. It reads no other key (<c>pausemenu-arg-unread</c>),
+    /// and no other op reads button or press.
     /// Grammar:
     /// <c>FarWatch op=start (index=&lt;n&gt; | tree=&lt;id|handle&gt;) [mode=follow|hold] [via=seam|map]</c>,
     /// <c>FarWatch op=stop</c>, <c>FarWatch op=status</c>, <c>FarWatch op=cycle</c>,
@@ -119,6 +137,8 @@ namespace Parsek.TestCommands
         internal const string ViaKey = "via";
         internal const string RecKey = "rec";
         internal const string DtKey = "dt";
+        internal const string ButtonKey = "button";
+        internal const string PressKey = "press";
 
         internal const double BudgetSeconds = 120.0;
 
@@ -163,6 +183,17 @@ namespace Parsek.TestCommands
         internal const string NotFollowingReason = "far-watch-not-following";
         internal const string NoOrbitContractReason = "orbit-contract-failed";
         internal const string OrbitNotBoundReason = "orbit-not-bound";
+        internal const string PauseMenuArgUnreadReason = "pausemenu-arg-unread";
+        internal const string ButtonMissingReason = "button-missing";
+        internal const string ButtonInvalidReason = "button-invalid";
+        internal const string PressInvalidReason = "press-invalid";
+        internal const string NoPauseMenuReason = "no-pause-menu";
+        internal const string PauseMenuButtonMissingReason = "pausemenu-button-missing";
+        internal const string PauseMenuButtonDisabledReason = "pausemenu-button-disabled";
+        internal const string PauseMenuTimeoutReason = "pausemenu-timeout";
+
+        /// <summary>Frames the destination scene of a pressed scene exit must have drawn before the press answers.</summary>
+        internal const int PauseMenuSceneSettleFrames = 15;
 
         /// <summary>The goal's deviation window (stock's default for a satellite orbit, percent).</summary>
         internal const double OrbitContractDeviation = 10.0;
@@ -189,8 +220,10 @@ namespace Parsek.TestCommands
         /// <summary>How long <c>op=autosave</c> waits for persistent.sfs (real seconds).</summary>
         internal const double AutosaveBudgetSeconds = 60.0;
 
-        internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt" };
-        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship", "orbitcontract" };
+        internal static readonly string[] ArgKeys = { "op", "index", "tree", "mode", "via", "rec", "dt", "button", "press" };
+        internal static readonly string[] OpValues = { "start", "stop", "status", "cycle", "node", "alarm", "autosave", "markermenu", "markerwatch", "loseship", "orbitcontract", "pausemenu" };
+        /// <summary>The pause-menu buttons <c>op=pausemenu</c> names, in <c>FarWatchPauseMenuButtons.LabelKeys</c> order.</summary>
+        internal static readonly string[] PauseMenuButtonValues = { "revert", "load", "save", "spacecenter", "tracking", "quit", "mainmenu" };
         internal static readonly string[] ModeValues = { "follow", "hold" };
         internal static readonly string[] ViaValues = { "seam", "map", "recordings", "timeline", "missions" };
 
@@ -211,6 +244,10 @@ namespace Parsek.TestCommands
             internal string Rec;
             /// <summary>Seconds ahead for <c>op=node</c> / <c>op=alarm</c>.</summary>
             internal double Dt;
+            /// <summary>The pause-menu button <c>op=pausemenu</c> reads (one of <see cref="PauseMenuButtonValues"/>), or null.</summary>
+            internal string Button;
+            /// <summary><c>op=pausemenu press=true</c>: the button's click body runs.</summary>
+            internal bool Press;
         }
 
         /// <summary>Parses the args with no <c>via</c>.</summary>
@@ -225,9 +262,16 @@ namespace Parsek.TestCommands
             return TryParseArgs(op, index, tree, mode, via, null, null, out args);
         }
 
-        /// <summary>Parses the args; returns null and fills <paramref name="args"/>, or a refusal reason.</summary>
+        /// <summary>Parses the args with no <c>button</c> or <c>press</c>.</summary>
         internal static string TryParseArgs(string op, string index, string tree, string mode, string via,
             string rec, string dt, out Args args)
+        {
+            return TryParseArgs(op, index, tree, mode, via, rec, dt, null, null, out args);
+        }
+
+        /// <summary>Parses the args; returns null and fills <paramref name="args"/>, or a refusal reason.</summary>
+        internal static string TryParseArgs(string op, string index, string tree, string mode, string via,
+            string rec, string dt, string button, string press, out Args args)
         {
             args = new Args { Index = -1, Follow = true, Dt = double.NaN };
             if (string.IsNullOrEmpty(op))
@@ -245,8 +289,14 @@ namespace Parsek.TestCommands
                 case "markerwatch": args.Op = FarWatchOp.MarkerWatch; break;
                 case "loseship": args.Op = FarWatchOp.LoseShip; break;
                 case "orbitcontract": args.Op = FarWatchOp.OrbitContract; break;
+                case "pausemenu": args.Op = FarWatchOp.PauseMenu; break;
                 default: return OpInvalidReason;
             }
+            if (args.Op == FarWatchOp.PauseMenu)
+                return ParsePauseMenuArgs(index, tree, mode, via, rec, dt, button, press, ref args);
+            // Only the pause-menu op reads a button or press.
+            if (!string.IsNullOrEmpty(button) || !string.IsNullOrEmpty(press))
+                return PauseMenuArgUnreadReason;
             if (args.Op == FarWatchOp.LoseShip || args.Op == FarWatchOp.OrbitContract)
             {
                 // It acts on the running watch's own ship: nothing else to read.
@@ -324,6 +374,92 @@ namespace Parsek.TestCommands
                 args.Tree = tree;
             }
             return null;
+        }
+
+        private static string ParsePauseMenuArgs(string index, string tree, string mode, string via, string rec,
+            string dt, string button, string press, ref Args args)
+        {
+            // The menu is the player's own: no target, mode, via or dt applies.
+            if (!string.IsNullOrEmpty(index) || !string.IsNullOrEmpty(tree) || !string.IsNullOrEmpty(mode)
+                || !string.IsNullOrEmpty(via) || !string.IsNullOrEmpty(rec) || !string.IsNullOrEmpty(dt))
+                return PauseMenuArgUnreadReason;
+            if (string.IsNullOrEmpty(button))
+                return ButtonMissingReason;
+            if (Array.IndexOf(PauseMenuButtonValues, button) < 0)
+                return ButtonInvalidReason;
+            args.Button = button;
+            if (string.IsNullOrEmpty(press) || press == "false")
+                args.Press = false;
+            else if (press == "true")
+                args.Press = true;
+            else
+                return PressInvalidReason;
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: a label index of <c>FarWatchPauseMenuButtons.LabelKeys</c> is the named
+        /// button's (Save carries two label keys, 2 and 3).
+        /// </summary>
+        internal static bool IsPauseMenuButtonLabelIndex(string button, int labelIndex)
+        {
+            switch (button)
+            {
+                case "revert": return labelIndex == 0;
+                case "load": return labelIndex == 1;
+                case "save": return labelIndex == 2 || labelIndex == 3;
+                case "spacecenter": return labelIndex == 4;
+                case "tracking": return labelIndex == 5;
+                case "quit": return labelIndex == 6;
+                case "mainmenu": return labelIndex == 7;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the scene a pressed button leaves the flight for (Space Center, Tracking
+        /// Station, Main Menu); false for the buttons that open a stock dialog in the flight
+        /// (Revert, Load, Quit) or do not leave it (Save).
+        /// </summary>
+        internal static bool TryGetPauseMenuDestination(string button, out TestCommandScene destination)
+        {
+            switch (button)
+            {
+                case "spacecenter": destination = TestCommandScene.SpaceCenter; return true;
+                case "tracking": destination = TestCommandScene.TrackingStation; return true;
+                case "mainmenu": destination = TestCommandScene.MainMenu; return true;
+                default: destination = TestCommandScene.Other; return false;
+            }
+        }
+
+        /// <summary>
+        /// What a pending <c>op=pausemenu press=true</c> on a scene exit does on this poll: OK
+        /// once the destination scene has drawn <see cref="PauseMenuSceneSettleFrames"/> frames,
+        /// ERROR (<see cref="FarWatchCompletionDecision.CompleteEnded"/>) past the budget, else
+        /// wait (the far watch hands back first, then stock's button saves and loads the scene).
+        /// </summary>
+        internal static FarWatchCompletionDecision DecidePauseMenuPressCompletion(TestCommandScene destination,
+            TestCommandScene scene, int framesInDestination, double elapsed, double budget)
+        {
+            if (scene == destination && framesInDestination >= PauseMenuSceneSettleFrames)
+                return FarWatchCompletionDecision.CompleteOk;
+            if (double.IsNaN(elapsed) || elapsed >= budget)
+                return FarWatchCompletionDecision.CompleteEnded;
+            return FarWatchCompletionDecision.KeepWaiting;
+        }
+
+        /// <summary>The pause-menu payload: the button read, its interactable state and the far watch state at the read.</summary>
+        internal static List<KeyValuePair<string, string>> BuildPauseMenuPayload(string button, int labelIndex,
+            bool interactable, FarWatchState farWatchState, bool pressed)
+        {
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("button", string.IsNullOrEmpty(button) ? "none" : button),
+                new KeyValuePair<string, string>("labelIndex", labelIndex.ToString(CultureInfo.InvariantCulture)),
+                new KeyValuePair<string, string>("interactable", interactable ? "True" : "False"),
+                new KeyValuePair<string, string>("farWatch", farWatchState.ToString()),
+                new KeyValuePair<string, string>("pressed", pressed ? "True" : "False"),
+            };
         }
 
         internal struct GhostCandidate

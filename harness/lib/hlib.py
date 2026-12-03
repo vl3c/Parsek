@@ -5155,10 +5155,12 @@ FARWATCH_MODE_KEY = "mode"
 FARWATCH_VIA_KEY = "via"
 FARWATCH_REC_KEY = "rec"
 FARWATCH_DT_KEY = "dt"
-FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt")
+FARWATCH_BUTTON_KEY = "button"
+FARWATCH_PRESS_KEY = "press"
+FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec", "dt", "button", "press")
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
                                  "markermenu", "markerwatch", "loseship",
-                                 "orbitcontract")
+                                 "orbitcontract", "pausemenu")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5176,6 +5178,12 @@ FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 FARWATCH_LOSESHIP_OP = "loseship"
 FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
+# op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
+# press=true, presses it; it reads no other key, and no other op reads button or press.
+FARWATCH_PAUSEMENU_OP = "pausemenu"
+FARWATCH_PAUSEMENU_BUTTONS: Tuple[str, ...] = ("revert", "load", "save", "spacecenter", "tracking",
+                                               "quit", "mainmenu")
+FARWATCH_PAUSEMENU_ARG_UNREAD_REASON = "pausemenu-arg-unread"
 
 
 def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
@@ -5194,6 +5202,12 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     elif str(op) not in FARWATCH_OPS:
         errors.append("%s.%s: %r is not one of %s (the seam would refuse op-invalid)"
                       % (where, FARWATCH_OP_KEY, op, ", ".join(FARWATCH_OPS)))
+    if str(op) == FARWATCH_PAUSEMENU_OP:
+        return _validate_far_watch_pausemenu(where, step_args)
+    pause_keys = sorted(k for k in (FARWATCH_BUTTON_KEY, FARWATCH_PRESS_KEY) if k in step_args)
+    if op is not None and pause_keys:
+        errors.append("%s: only op=pausemenu reads %s (the seam would refuse %s)"
+                      % (where, ", ".join(pause_keys), FARWATCH_PAUSEMENU_ARG_UNREAD_REASON))
     if str(op) in FARWATCH_DT_OPS:
         raw = step_args.get(FARWATCH_DT_KEY)
         if raw is None or str(raw) == "":
@@ -5266,6 +5280,31 @@ def validate_far_watch_step(index: int, step_args: Dict) -> List[str]:
     if extra:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
                       % (where, FARWATCH_VERB, ", ".join(FARWATCH_ARG_KEYS), ", ".join(extra)))
+    return errors
+
+
+def _validate_far_watch_pausemenu(where: str, step_args: Dict) -> List[str]:
+    """op=pausemenu: button from FARWATCH_PAUSEMENU_BUTTONS (required), press true / false
+    (optional), no other key."""
+    errors: List[str] = []
+    unread = sorted(str(k) for k in step_args
+                    if k not in (FARWATCH_OP_KEY, FARWATCH_BUTTON_KEY, FARWATCH_PRESS_KEY))
+    if unread:
+        errors.append("%s: op=pausemenu does not read %s (the seam would refuse %s)"
+                      % (where, ", ".join(unread), FARWATCH_PAUSEMENU_ARG_UNREAD_REASON))
+    button = step_args.get(FARWATCH_BUTTON_KEY)
+    if button is None or str(button) == "":
+        errors.append("%s.%s: required for op=pausemenu (the seam would refuse button-missing)"
+                      % (where, FARWATCH_BUTTON_KEY))
+    elif str(button) not in FARWATCH_PAUSEMENU_BUTTONS:
+        errors.append("%s.%s: %r is not one of %s (the seam would refuse button-invalid)"
+                      % (where, FARWATCH_BUTTON_KEY, button, ", ".join(FARWATCH_PAUSEMENU_BUTTONS)))
+    if FARWATCH_PRESS_KEY in step_args:
+        press = step_args.get(FARWATCH_PRESS_KEY)
+        text = ("true" if press else "false") if isinstance(press, bool) else str(press)
+        if text not in ("true", "false", ""):
+            errors.append("%s.%s: %r is not true/false (the seam would refuse press-invalid)"
+                          % (where, FARWATCH_PRESS_KEY, press))
     return errors
 
 
