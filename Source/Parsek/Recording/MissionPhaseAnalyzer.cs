@@ -60,6 +60,9 @@ namespace Parsek
         public readonly List<ProfileAnchorInput> Anchors = new List<ProfileAnchorInput>();
         public readonly List<ProfileSpan> ExcludedSpans = new List<ProfileSpan>();
         public Func<string, RecordingOptimizer.BodyFacts> BodyFacts;
+        // A child line: the parent line's leg at the separation instant, or null
+        // (MissionPhaseAnalyzer.ParentLegAt; 4.8.3, last paragraph).
+        public ProfilePhase ParentLeg;
     }
 
     /// <summary>The orbit facts at one instant (section 4.3: two axes, not one kind).</summary>

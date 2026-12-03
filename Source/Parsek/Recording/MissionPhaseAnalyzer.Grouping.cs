@@ -30,6 +30,8 @@ namespace Parsek
             public string Rule;
             public string Reason;
             public ProfileAnchorInput Anchor;
+            // The parent line's leg this child line opens in (4.8.3, last paragraph).
+            public ProfilePhase ParentLeg;
         }
 
         private sealed class GroupState
@@ -227,7 +229,10 @@ namespace Parsek
             Item prev = k > 0 ? ctx.Items[k - 1] : null;
             if (prev == null)
             {
-                BeginFromOrbit(st, it.Start, it, "space-start");
+                if (OpensInParentLeg(ctx, it))
+                    Begin(st, it.Start, ProfilePhaseKind.Transfer, it.Body, RuleParentLeg).ParentLeg = ctx.Line.ParentLeg;
+                else
+                    BeginFromOrbit(st, it.Start, it, "space-start");
                 return;
             }
             if (prev.Type == ItemType.Floor)
@@ -242,6 +247,31 @@ namespace Parsek
                 return;
             }
             if (!SameBodyStrict(prev.Body, it.Body)) OnSoiChange(st, k);
+        }
+
+        // A child line released in space whose own recording does not show where it went (no
+        // SOI change of its own) opens in the parent line's leg at the separation, unless its
+        // first coast went around (it stayed in that orbit). A line that reaches the SOI change
+        // reads its own leg by the rules above.
+        private static bool OpensInParentLeg(Ctx ctx, Item first)
+        {
+            ProfilePhase leg = ctx.Line.ParentLeg;
+            if (leg == null || leg.Kind != ProfilePhaseKind.Transfer) return false;
+            if (WentAround(ctx, first)) return false;
+            foreach (Item i in ctx.Items)
+                if (!string.IsNullOrEmpty(i.Body) && !string.IsNullOrEmpty(first.Body) && !SameBodyStrict(i.Body, first.Body))
+                    return false;
+            return true;
+        }
+
+        /// <summary>The parent line's top-level phase at a child's separation instant when it
+        /// is a leg (a Transfer), else null: the one fact the builder hands a child line
+        /// (4.8.3, last paragraph).</summary>
+        internal static ProfilePhase ParentLegAt(PhasePlan parent, double separationUT)
+        {
+            if (parent == null || double.IsNaN(separationUT)) return null;
+            ProfilePhase p = PhaseAt(parent.Phases, separationUT, false);
+            return p != null && p.Kind == ProfilePhaseKind.Transfer ? p : null;
         }
 
         private static void AfterAscent(GroupState st, int k)
@@ -443,7 +473,13 @@ namespace Parsek
                     UnclassifiedReason = m.Reason,
                     Anchor = m.Anchor,
                 };
-                if (p.Kind == ProfilePhaseKind.Transfer) p.TargetBody = ArrivalBody(ctx, p);
+                if (m.ParentLeg != null)
+                {
+                    p.TargetBody = m.ParentLeg.TargetBody;
+                    p.Escape = m.ParentLeg.Escape;
+                    p.FreeReturnBody = m.ParentLeg.FreeReturnBody;
+                }
+                else if (p.Kind == ProfilePhaseKind.Transfer) p.TargetBody = ArrivalBody(ctx, p);
                 ReadPhaseNumbers(ctx, p);
                 ctx.Plan.Phases.Add(p);
             }

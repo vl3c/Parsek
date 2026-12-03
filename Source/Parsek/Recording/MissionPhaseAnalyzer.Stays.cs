@@ -448,7 +448,7 @@ namespace Parsek
         {
             foreach (ProfilePhase p in ctx.Plan.Phases)
             {
-                if (p.Kind != ProfilePhaseKind.Transfer) continue;
+                if (p.Kind != ProfilePhaseKind.Transfer || p.Rule == RuleParentLeg) continue;
                 if (string.IsNullOrEmpty(p.TargetBody))
                 {
                     foreach (ProfilePhase sub in p.SubPhases)

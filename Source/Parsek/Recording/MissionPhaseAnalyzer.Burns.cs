@@ -102,6 +102,7 @@ namespace Parsek
         internal const string RulePeriapsisRaise = "periapsis-raise";
         internal const string RuleDeorbit = "deorbit";
         internal const string RuleApproach = "approach";
+        internal const string RuleParentLeg = "parent-leg";
         internal const string RulePhasing = "phasing";
         internal const string RulePlaneChange = "plane-change";
         internal const string RuleOrbitChange = "orbit-change";

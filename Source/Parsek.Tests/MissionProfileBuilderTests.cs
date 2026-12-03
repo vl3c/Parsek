@@ -178,6 +178,34 @@ namespace Parsek.Tests
             Assert.False(group.HasDataGap);
         }
 
+        // catches (4.8.3, last paragraph): a probe released on the parent's Mun transfer whose
+        // recording ends in mid-coast read alone as a Kerbin orbit; the builder hands it the
+        // parent's leg at the separation.
+        [Fact]
+        public void ChildReleasedOnTheLeg_EndsMidCoast_OpensInTheParentsTransfer()
+        {
+            ProfilePiece ship = new ProfilePiece("ship").Cp(0, 1000, "Kerbin", 680000, 0.005)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1025, "Kerbin", 80000, 80000).Engine(999, 1024)
+                .Cp(1025, 5000, "Kerbin", 6400000, 0.894).Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Ends(TerminalState.Orbiting, "Mun", -500000, 1.7, 9000);
+            Recording root = Leg(ship, 0, 9000, 1, TerminalState.Orbiting);
+            root.VesselName = "Ship";
+            ProfilePiece released = new ProfilePiece("probe", "Probe").Cp(3000, 4000, "Kerbin", 6400000, 0.894)
+                .Ends(TerminalState.Orbiting, "Kerbin", 6400000, 0.894, 4000);
+            Recording probe = Leg(released, 3000, 4000, 7, TerminalState.Orbiting);
+            probe.VesselName = "Probe";
+            probe.ParentAnchorRecordingId = "ship";
+            RecordingTree tree = Tree("ship", new[] { root, probe }, new[]
+            {
+                BP("sep", BranchPointType.JointBreak, 3000, new[] { "ship" }, new[] { "probe" }, "DECOUPLE"),
+            });
+            MissionProfile p = Build(tree);
+            MissionProfileLine line = MissionProfileLineBuilder.All(p.Lines).Single(l => l.LineId == "probe");
+            Assert.Equal("Transfer", string.Join(",", line.Plan.Phases.Select(ph => ph.Kind.ToString())));
+            Assert.Equal("Mun", line.Plan.Phases[0].TargetBody);
+            Assert.Contains(p.Rows, r => r.LineId == "probe" && r.Element == "Transfer to Mun");
+        }
+
         // catches (4.9 conclusion 5): a span or an ending read from the finalizer's prediction
         // shown as if flown: the hover says which part is predicted.
         [Fact]

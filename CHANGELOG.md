@@ -103,6 +103,8 @@ Not released yet.
   a burn before the partner arrived stays an Orbit change.
 - **Mission Profile reads a stage left falling to its predicted end:** the Reentry or Descent shows,
   and the hover says which part is predicted. (PROFILE-PREDICTED-TAIL-BLIND)
+- **Mission Profile: a probe released on the way to the Mun reads "Transfer to Mun",** even when
+  its recording stops before it gets there.
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't
