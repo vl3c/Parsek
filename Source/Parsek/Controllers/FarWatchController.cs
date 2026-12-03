@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -117,7 +118,7 @@ namespace Parsek
         private uint settleShipPid;
 
         // Per-tick batch counters, one summary every TickSummaryIntervalSeconds.
-        private int winTicks, winWrites, winSkips, winFloorClamps, winHoldRenewals;
+        private int winTicks, winWrites, winSkips, winFloorClamps, winHoldRenewals, winRecentres;
         private double winMaxDev;
         // The drone against the ghost the engine drew (16.2), per watch: an independent check of
         // the mover's playback clock, sampled in LateUpdate after the engine placed the ghosts.
@@ -127,6 +128,10 @@ namespace Parsek
         // watched ghost stays drawn at any warp), reported on their own line.
         private double highWarpDevMax;
         private int highWarpDevSamples;
+        // The drone's distance from the floating origin at render time, at 1x, per watch (6.3
+        // step 6): what render mods that read the camera once per frame see the world jump by.
+        private double originDistMax;
+        private int originDistSamples;
         private bool droneFollowWritten;
         // A follow-target jump (an SOI hop or a same-body teleport of the target): the written
         // jump is kept out of maxDevM and the drone-to-ghost sample is skipped for a few rendered
@@ -762,6 +767,8 @@ namespace Parsek
             ghostDevSkips = 0;
             highWarpDevSamples = 0;
             highWarpDevMax = 0.0;
+            originDistSamples = 0;
+            originDistMax = 0.0;
             followVelocityFromDifference = false;
             ghostDevSkipUntilFrame = -1;
             followJumps = 0;
@@ -777,7 +784,7 @@ namespace Parsek
             lastFollowJumpKind = null;
             loopCopyRekeyWritePending = false;
             lastBodyMatchKey = null;
-            winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = 0;
+            winTicks = winWrites = winSkips = winFloorClamps = winHoldRenewals = winRecentres = 0;
             winMaxDev = 0.0;
             invalidStreak = 0;
             switchCameraCaptured = false;
@@ -1123,6 +1130,7 @@ namespace Parsek
                 else if (surfaceHeld)
                     WriteHoldPoint();
             }
+            RecentreOriginOnDrone();
             ApplyRailsWarpMode("tick");
             ApplyWarpCeiling();
 
@@ -1130,8 +1138,51 @@ namespace Parsek
                 FarWatchTransitions.FormatTickSummary(
                     winTicks, winWrites, winSkips, winFloorClamps, winMaxDev, winHoldRenewals,
                     ghostDevMax, ghostDevSamples, ghostDevSkips)
-                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips),
+                    + FarWatchTransitions.FormatFollowJumpSuffix(followJumps, ghostDevJumpSkips)
+                    + FarWatchTransitions.FormatRecentreSuffix(winRecentres),
                 TickSummaryIntervalSeconds);
+        }
+
+        /// <summary>
+        /// 6.3 step 6: the packed drone has no Krakensbane, so every physics tick, after the
+        /// mover, the floating origin is put back on it, as Krakensbane keeps an unpacked ship at
+        /// the origin. Stock's own threshold (500 m) would otherwise move the world in 500 m steps
+        /// several times a second at orbital speed.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RecentreOriginOnDrone()
+        {
+            if (drone == null || destroyingDrone)
+                return;
+            try
+            {
+                Vector3d pos = drone.transform.position;
+                if (!FarWatchDecisions.ShouldRecentreOriginOnDrone(IsActiveVesselCore(drone),
+                        state == FarWatchState.Teardown, pos.magnitude))
+                    return;
+                FloatingOrigin.SetOffset(pos);
+                winRecentres++;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(DroneTag, "origin-recentre-failed",
+                    "origin recentre on the drone failed: " + ex.GetType().Name, TickSummaryIntervalSeconds);
+            }
+        }
+
+        /// <summary>
+        /// One render-time sample of the drone's distance from the floating origin (6.3 step 6),
+        /// at 1x only: under warp the drone moves further per tick by design.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void SampleOriginDistance()
+        {
+            double d = ((Vector3d)drone.transform.position).magnitude;
+            if (!FarWatchDecisions.ShouldSampleOriginDistance(TimeWarp.CurrentRate, d))
+                return;
+            originDistSamples++;
+            if (d > originDistMax)
+                originDistMax = d;
         }
 
         /// <summary>
@@ -1313,6 +1364,7 @@ namespace Parsek
         {
             if (state != FarWatchState.Following || !followGhost || drone == null)
                 return;
+            SampleOriginDistance();
             Vector3d ghostWorld;
             bool rendered;
             bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
@@ -1876,6 +1928,9 @@ namespace Parsek
             if (followGhost)
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatHighWarpDeviationLine(
                     highWarpDevMax, highWarpDevSamples, WarpThresholds.GhostHide, ghostRecordingId));
+            if (followGhost)
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatOriginDistanceLine(
+                    originDistMax, originDistSamples, ghostRecordingId));
             LogPastEndHoldSummary("watch-end");
             pastEndHeldRecordingId = null;
             if (OnPredictedTail)

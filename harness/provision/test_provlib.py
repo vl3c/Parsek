@@ -54,10 +54,17 @@ class RealProfileFileTests(unittest.TestCase):
         self.assertTrue(p.get("devSourcedMods"), "modded-compat devSourcedMods must be non-empty")
 
     def test_every_profile_stack_and_devmods(self):
+        # A profile names its GameData copy set either as a non-empty devSourcedMods
+        # list or as baseGameDataCopy = "all" (enumerated from the base install at
+        # provision time, steam-mirror), never both.
         for name in _every_profile_file():
             p = self._load(name)
             self.assertEqual(p.get("stackComponents"), self.EXPECTED_STACK, name)
-            self.assertTrue(p.get("devSourcedMods"), "%s devSourcedMods must be non-empty" % name)
+            self.assertIsNone(provlib.validate_base_install_profile(p), name)
+            if p.get("baseGameDataCopy") == provlib.BASE_GAMEDATA_COPY_ALL:
+                self.assertNotIn("devSourcedMods", p, name)
+            else:
+                self.assertTrue(p.get("devSourcedMods"), "%s devSourcedMods must be non-empty" % name)
             for entry in p.get("optionalMods", []):
                 self.assertNotIn("stackComponents", entry, name)
 

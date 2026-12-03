@@ -1608,7 +1608,8 @@ CLONE_SKIP_TOPLEVEL: Tuple[str, ...] = (
 CLONE_SKIP_TOPLEVEL_PREFIXES: Tuple[str, ...] = ("crash_", "crash-", "crash ")
 
 
-def clone_toplevel_disposition(name: str, ksp_data_dir_name: str = "KSP_x64_Data") -> str:
+def clone_toplevel_disposition(name: str, ksp_data_dir_name: str = "KSP_x64_Data",
+                               extra_skip: Sequence[str] = ()) -> str:
     """Classify a top-level dev-install entry for CLONE.
 
     Returns one of:
@@ -1617,7 +1618,9 @@ def clone_toplevel_disposition(name: str, ksp_data_dir_name: str = "KSP_x64_Data
       - ``copy-tree-except-junction``: the KSP data dir (copied, but its
         ``StreamingAssets`` subtree is junctioned, not copied -- ``EC-6`` bulk).
       - ``skip``: settings.cfg / saves / Logs / Screenshots / temp / KSP.log /
-        Player.log / any ``crash_*`` dump (N20).
+        Player.log / any ``crash_*`` dump (N20), and any name in ``extra_skip``
+        (a profile's ``cloneSkipTopLevel``, matched case-insensitively; empty for
+        every profile that does not declare one).
       - ``copy``: everything else (exe, buildID64.txt, Internals, PDLauncher,
         top-level files -- the small mutable surface).
     """
@@ -1630,7 +1633,220 @@ def clone_toplevel_disposition(name: str, ksp_data_dir_name: str = "KSP_x64_Data
     lname = name.lower()
     if any(lname.startswith(p) for p in CLONE_SKIP_TOPLEVEL_PREFIXES):
         return "skip"
+    if any(lname == (s or "").lower() for s in extra_skip):
+        return "skip"
     return "copy"
+
+
+# ---------------------------------------------------------------------------
+# External, read-only base installs (profile keys ``baseInstall`` absolute,
+# ``baseInstallReadOnly``, ``baseInstallLinkAssets``, ``baseGameDataCopy = "all"``,
+# ``baseGameDataExclude``, ``cloneSkipTopLevel``). Pure; the shell lists the base
+# GameData and hands the names in. Every profile that sets none of these keys
+# behaves as before.
+# ---------------------------------------------------------------------------
+
+# The one value ``baseGameDataCopy`` takes: copy every GameData entry of the base
+# install except the excluded ones, enumerated at provision time.
+BASE_GAMEDATA_COPY_ALL = "all"
+
+# GameData folder names of the stack components (lower case). The stack installs
+# its own pinned versions; a copy of the base install's would sit beside them.
+STACK_GAMEDATA_FOLDER_NAMES: Tuple[str, ...] = (
+    "krpc", "krpc.mechjeb", "mechjeb2", "parsek", "testingtools")
+
+# Why an entry of the base GameData is not copied (manifest + log vocabulary).
+BASE_EXCLUDE_STOCK_JUNCTION = "stock-junction"
+BASE_EXCLUDE_STACK = "stack-install"
+BASE_EXCLUDE_MM_CACHE = "mm-cache"
+BASE_EXCLUDE_PROFILE = "profile-exclude"
+
+
+def is_absolute_install_path(path: str) -> bool:
+    """True for an absolute path in either the Windows or the POSIX form
+    (``C:/...``, ``C:\\...``, ``\\\\server\\share``, ``/...``). Decided on the
+    string alone so the same profile value classifies the same on every host."""
+    if not path:
+        return False
+    import ntpath
+    return ntpath.isabs(path) or posixpath.isabs(path)
+
+
+def resolve_base_install(umbrella_root: str, base_install: Optional[str]) -> Tuple[str, bool]:
+    """``(path, absolute)`` of a profile's base install. A relative value (every
+    profile before steam-mirror: ``Kerbal Space Program``) joins the umbrella
+    root exactly as before; an absolute value is taken as given."""
+    value = base_install or "Kerbal Space Program"
+    if is_absolute_install_path(value):
+        return value, True
+    import os.path as _osp
+    return _osp.join(umbrella_root, value), False
+
+
+def base_gamedata_exclusion_reason(name: str, profile_excludes: Sequence[str] = ()) -> Optional[str]:
+    """Why a base-install GameData entry is left out of a ``baseGameDataCopy =
+    "all"`` profile's copy set, or None when it is copied. Squad / SquadExpansion
+    are junctioned (the stock payload, as on every profile), the stack folders are
+    installed from the pins, the ModuleManager cache is regenerated on first boot
+    (EC-2), and a profile may name more (case-insensitive)."""
+    lname = (name or "").lower()
+    if name in STOCK_JUNCTION_GAMEDATA or lname in (s.lower() for s in STOCK_JUNCTION_GAMEDATA):
+        return BASE_EXCLUDE_STOCK_JUNCTION
+    if lname in STACK_GAMEDATA_FOLDER_NAMES:
+        return BASE_EXCLUDE_STACK
+    if lname in (c.lower() for c in MM_CACHE_FILES):
+        return BASE_EXCLUDE_MM_CACHE
+    if any(lname == (e or "").lower() for e in profile_excludes):
+        return BASE_EXCLUDE_PROFILE
+    return None
+
+
+def enumerate_base_gamedata(entries: Sequence[str], profile_excludes: Sequence[str] = ()
+                            ) -> Tuple[List[str], Dict[str, str]]:
+    """Split the base install's GameData entry names into ``(copied, excluded)``:
+    the copied names sorted ordinally (a deterministic copy set and manifest), the
+    excluded ones mapped to their reason. Folders and loose files (a root
+    ``ModuleManager.*.dll``, a ``*.cfg``) are treated alike, as ``devSourcedMods``
+    already treats them."""
+    copied: List[str] = []
+    excluded: Dict[str, str] = {}
+    for name in entries:
+        if not name:
+            continue
+        reason = base_gamedata_exclusion_reason(name, profile_excludes)
+        if reason is None:
+            copied.append(name)
+        else:
+            excluded[name] = reason
+    return sorted(copied), excluded
+
+
+def validate_base_install_profile(profile: Dict) -> Optional[str]:
+    """None when the profile's base-install keys are coherent, else the reason.
+    ``baseGameDataCopy`` takes only ``"all"`` and replaces ``devSourcedMods`` (the
+    copy set is enumerated, so a hand list beside it would be a second source of
+    truth); ``baseGameDataExclude`` / ``cloneSkipTopLevel`` are lists of names."""
+    mode = profile.get("baseGameDataCopy")
+    if mode is not None and mode != BASE_GAMEDATA_COPY_ALL:
+        return "baseGameDataCopy must be %r, got %r" % (BASE_GAMEDATA_COPY_ALL, mode)
+    if mode is not None and profile.get("devSourcedMods"):
+        return "baseGameDataCopy = %r replaces devSourcedMods; list exclusions instead" % mode
+    if "baseGameDataExclude" in profile and mode is None:
+        return "baseGameDataExclude needs baseGameDataCopy = %r" % BASE_GAMEDATA_COPY_ALL
+    for key in ("baseGameDataExclude", "cloneSkipTopLevel"):
+        value = profile.get(key)
+        if value is not None and (not isinstance(value, list)
+                                  or not all(isinstance(v, str) and v for v in value)):
+            return "%s must be a list of non-empty names" % key
+    ro = profile.get("baseInstallReadOnly")
+    if ro is not None and not isinstance(ro, bool):
+        return "baseInstallReadOnly must be a bool"
+    link = profile.get("baseInstallLinkAssets")
+    if link is not None and not isinstance(link, bool):
+        return "baseInstallLinkAssets must be a bool"
+    if link and not ro:
+        return "baseInstallLinkAssets needs baseInstallReadOnly = true"
+    return None
+
+
+def expand_base_gamedata_profile(profile: Dict, base_entries: Sequence[str],
+                                 base_install: str) -> Dict:
+    """Return a copy of a ``baseGameDataCopy = "all"`` profile whose
+    ``devSourcedMods`` is the enumerated copy set, plus ``baseGameDataResolved``
+    (the base path, the copied names and the excluded names with their reasons) for
+    the manifest, so VERIFY can re-enumerate the base and see a mod added to or
+    removed from it since. Every later phase reads ``devSourcedMods`` as it always
+    did. A profile without the key is returned unchanged (the same object)."""
+    if profile.get("baseGameDataCopy") != BASE_GAMEDATA_COPY_ALL:
+        return profile
+    copied, excluded = enumerate_base_gamedata(base_entries, profile.get("baseGameDataExclude") or ())
+    out = dict(profile)
+    out["devSourcedMods"] = copied
+    out["baseGameDataResolved"] = {
+        "baseInstall": base_install,
+        "folders": list(copied),
+        "excluded": dict(sorted(excluded.items())),
+        "profileExclude": list(profile.get("baseGameDataExclude") or []),
+        "linkAssets": profile_links_base_gamedata_assets(profile),
+    }
+    return out
+
+
+def base_gamedata_enumeration_drift(recorded: Sequence[str], current: Sequence[str]
+                                    ) -> Tuple[List[str], List[str]]:
+    """``(added, removed)`` between the copy set a provision enumerated and the one
+    the base install yields now (VERIFY). Both empty == the base still matches."""
+    rec, cur = set(recorded or ()), set(current or ())
+    return sorted(cur - rec), sorted(rec - cur)
+
+
+def profile_links_shared_assets(profile: Dict) -> bool:
+    """Whether CLONE hard-links the KSP data dir's shared asset files from the
+    base install. True for every profile on the dev install (as always) and for a
+    ``baseInstallReadOnly`` profile that sets ``baseInstallLinkAssets``; False for a
+    read-only base without it, which is then copied whole. A hard link makes the
+    instance file and the base file ONE file (a write through either name is a
+    write to the other), so only files the game never writes are linked."""
+    if not profile.get("baseInstallReadOnly"):
+        return True
+    return bool(profile.get("baseInstallLinkAssets"))
+
+
+def profile_links_base_gamedata_assets(profile: Dict) -> bool:
+    """True when CLONE hard-links the read-only asset files of the copied GameData
+    entries from a read-only base (``baseInstallReadOnly`` and
+    ``baseInstallLinkAssets``), under base_gamedata_file_link_decision. False for
+    every other profile: their dev-sourced mods are copied, as always."""
+    return bool(profile.get("baseInstallReadOnly")) and bool(profile.get("baseInstallLinkAssets"))
+
+
+# Read-only base, linked: the file types a hard link may carry. Each is an asset
+# the game and its mods only READ after install (textures, models, sounds, asset
+# bundles, compiled plugins and their symbols, a shipped archive). Everything else
+# (``*.cfg`` and every other text or settings type, binary data a mod may write,
+# extensionless files) is a real copy, because a mod rewriting a file in place
+# (.NET File.WriteAll*, StreamWriter, ConfigNode.Save all truncate and rewrite the
+# SAME file) would write through a link into the base install. ``.cfg`` is copied
+# on purpose although part configs are read-only in stock play: Scatterer, EVE and
+# TUFX save their in-game editors' settings into their own ``*.cfg`` files, no
+# rule tells those apart from part configs, and all ``.cfg`` files together are
+# about 12 MB.
+BASE_LINK_FILE_EXTENSIONS: Tuple[str, ...] = (
+    ".argb32", ".bundle", ".dds", ".dll", ".jpeg", ".jpg", ".mdb", ".mp3", ".mu",
+    ".ogg", ".pdb", ".png", ".r8", ".shab", ".tga", ".truecolor", ".unity3d",
+    ".wav", ".zip")
+
+# Link decision vocabulary (log + tests).
+BASE_LINK = "link"
+BASE_LINK_COPY_CACHE = "copy-cache"
+BASE_LINK_COPY_TYPE = "copy-type"
+BASE_LINK_COPY_READONLY_ATTR = "copy-readonly-attr"
+
+
+def base_gamedata_file_link_decision(rel_path: str, read_only_attr: bool = False) -> str:
+    """How CLONE places one file of a read-only base's GameData entry (``rel_path``
+    relative to GameData, either separator) when the profile links assets:
+    ``link`` (hard link to the base file) or the reason it is a real copy.
+
+    - any path segment (directory or file name) containing ``cache``, case
+      insensitive: a cache a mod regenerates (KSPCommunityFixes' TextureCache,
+      Kopernicus/Cache, ScattererAtmosphereCache), whatever its type;
+    - a file with the read-only attribute: removing a name of such a file needs
+      the attribute cleared, and the attribute belongs to the FILE, so clearing it
+      would change the base install's file;
+    - a type outside BASE_LINK_FILE_EXTENSIONS.
+    """
+    norm = (rel_path or "").replace("\\", "/")
+    segs = [x for x in norm.split("/") if x]
+    if any("cache" in x.lower() for x in segs):
+        return BASE_LINK_COPY_CACHE
+    if read_only_attr:
+        return BASE_LINK_COPY_READONLY_ATTR
+    name = segs[-1] if segs else ""
+    ext = posixpath.splitext(name)[1].lower()
+    if ext in BASE_LINK_FILE_EXTENSIONS:
+        return BASE_LINK
+    return BASE_LINK_COPY_TYPE
 
 
 def ksp_data_entry_is_junction(name: str) -> bool:
@@ -2080,7 +2296,7 @@ def mutable_surface_stat_matches(recorded_stat: Optional[Dict],
 @dataclass
 class PlannedAction:
     step: str
-    verb: str  # FETCH | BUILD | CLONE | JUNCTION | COPY | WRITE | DELETE | VERIFY
+    verb: str  # FETCH | BUILD | CLONE | JUNCTION | COPY | LINK | SKIP | WRITE | DELETE | VERIFY
     detail: str
 
 
@@ -2122,6 +2338,26 @@ def build_action_plan(pins: Dict, profile: Dict) -> List[PlannedAction]:
     instance_dir = profile.get("instanceDir", "?")
     plan.append(PlannedAction("CLONE", "CLONE",
         "copy dev install -> %s (mutable surface)" % instance_dir))
+    if profile_links_base_gamedata_assets(profile):
+        plan.append(PlannedAction("CLONE", "LINK",
+            "read-only base %s: KSP data dir shared asset files and GameData asset files "
+            "(%s) hard-linked; caches, read-only-attribute files and every other type "
+            "copied; nothing in the base is written"
+            % (profile.get("baseInstall"), " ".join(BASE_LINK_FILE_EXTENSIONS))))
+    elif profile.get("baseInstallReadOnly"):
+        plan.append(PlannedAction("CLONE", "COPY",
+            "read-only base %s: KSP data dir shared asset files copied, never hard-linked"
+            % profile.get("baseInstall")))
+    if profile.get("cloneSkipTopLevel"):
+        plan.append(PlannedAction("CLONE", "SKIP",
+            "top-level %s (cloneSkipTopLevel)" % ", ".join(profile.get("cloneSkipTopLevel"))))
+    resolved = profile.get("baseGameDataResolved")
+    if resolved:
+        plan.append(PlannedAction("CLONE", "VERIFY",
+            "base GameData enumerated: copy %d, exclude %s"
+            % (len(resolved.get("folders") or []),
+               ", ".join("%s (%s)" % kv for kv in sorted((resolved.get("excluded") or {}).items()))
+               or "-")))
     for tree in STOCK_JUNCTION_TREES:
         plan.append(PlannedAction("CLONE", "JUNCTION",
             "%s/%s -> devInstall" % (instance_dir, tree)))

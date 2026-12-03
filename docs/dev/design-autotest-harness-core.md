@@ -79,7 +79,7 @@ delivers the plan's daily cadence.
   RESERVED for M-B1 and rejected by v1 spec validation.
 - **Automation instance**: a provisioned KSP directory (M-A6), one of the
   profiles in `hlib.INSTANCE_PROFILES` (`stock-minimal`, `modded-compat`,
-  `stock-tree`, `modded-restock`, `c1-career`), carrying a
+  `stock-tree`, `modded-restock`, `c1-career`, `steam-mirror`), carrying a
   `provision-manifest.json` the harness admits against.
 - **Admission**: the pre-launch gate that compares the instance's provision
   manifest against the pins the harness expects (reusing the M-A6 pure
@@ -1172,7 +1172,7 @@ ours stops the selection `INVALID(slot-locked)`.
 
 **kRPC ports, stamped.** Ports are derived, never parsed: profile base
 (stock-minimal 50000, stock-tree 50020, modded-compat 50040, modded-restock
-50060, c1-career 50080) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
+50060, c1-career 50080, steam-mirror 50100) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
 golden kRPC settings with the instance's slot ports (`provlib.stamp_krpc_settings`,
 the bytes provisioning stamps; written only when they differ) and passes the
 same ports to the mission. It then refuses `INVALID(port-busy)` when either
