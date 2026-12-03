@@ -3,9 +3,10 @@ id = "SR-1-stock-revert-holds-future-use"
 # =====================================================================================
 # SR-1: A STOCK REVERT TO LAUNCH HOLDS A VESSEL A COMMITTED FUTURE FLIGHT USES (PR #3000,
 # todo SEALED-FATE-RULINGS-2026-11-30, its stock revert Fix; rewind design 1.8 "As built:
-# rule 5 beyond the chain"). AUTHORED 2026-12-02 on `claude/project-thread-bl2hhq-revertlane`,
-# NEVER FLOWN: a reading run. Every pin below is derived from the source named beside it;
-# the ones marked GUESS are what the first flight confirms or re-pins.
+# rule 5 beyond the chain"). AUTHORED 2026-12-02 on `claude/project-thread-bl2hhq-revertlane`.
+# LIVE-PROVEN 2026-12-03: `2026-12-03_0012` PASS attempt 1 (88 s) on its fourth run. Every
+# pin below is derived from the source named beside it; the ones marked GUESS held on that
+# flight and were left wide.
 #
 # THE RULE. A stock revert keeps the committed trees in memory and lands in the launch world.
 # A tree committed during the reverted flight can fly a vessel of that world after the
