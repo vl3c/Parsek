@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
@@ -36,6 +37,7 @@ namespace Parsek
             internal uint Pid;
             internal bool IsDrone;
             internal string Body;
+            internal CelestialBody BodyRef;
             internal bool Packed;
             internal double Altitude;
             internal double ObtSpeed;
@@ -45,12 +47,29 @@ namespace Parsek
         }
 
         private const string ScattererChannelPrefix = "scatterer.";
+        private const string MeasuredAtFrameEnd = "frameEnd";
+        private const string MeasuredAtUpdate = "update";
 
         private readonly RenderProbeChangeTracker tracker =
             new RenderProbeChangeTracker(RenderProbe.ChangeMinIntervalSeconds);
 
         private RenderProbeScattererReader scatterer;
         private bool scattererLookedUp;
+
+        private RenderProbeEveReader eve;
+        private bool eveLookedUp;
+        private UnityEngine.Object[] eveLayerObjects;
+        private double lastEveScanRealtime = double.NaN;
+
+        // The space channel's frame-end sample: taken after the frame rendered, so scaled
+        // and local space are compared as the frame showed them.
+        private Coroutine spaceFrameEndLoop;
+        private CelestialBody spaceBody;
+        private bool haveFrameEndSample;
+        private CelestialBody frameEndBody;
+        private double frameEndScaledErr, frameEndCamErr, frameEndRefDist;
+        private bool frameEndScaledOff, frameEndCamOff;
+        private int desyncFramesSincePoll;
 
         private bool probeOn;
         private bool sawOffThisScene;
@@ -100,6 +119,7 @@ namespace Parsek
                 if (probeOn)
                 {
                     probeOn = false;
+                    StopSpaceFrameEndLoop();
                     ParsekLog.Info(RenderProbe.Tag, RenderProbe.FormatOff(ReadUT()));
                     tracker.Clear();
                     havePrevVessel = false;
@@ -112,6 +132,7 @@ namespace Parsek
             if (!probeOn)
             {
                 probeOn = true;
+                StartSpaceFrameEndLoop();
                 EmitSnapshot(sawOffThisScene ? "enabled" : "scene-start", 0, now);
                 return;
             }
@@ -154,7 +175,7 @@ namespace Parsek
         {
             lastPollRealtime = now;
             VesselSample vessel = ReadVesselSample();
-            List<Channel> channels = CollectChannels(vessel);
+            List<Channel> channels = CollectChannels(vessel, now, true);
             ParsekLog.Info(RenderProbe.Tag, RenderProbe.FormatSnapshotBegin(reason, ReadUT(), mark));
             tracker.Clear();
             for (int i = 0; i < channels.Count; i++)
@@ -171,26 +192,33 @@ namespace Parsek
         private void Poll(double now)
         {
             VesselSample vessel = ReadVesselSample();
-            List<Channel> channels = CollectChannels(vessel);
-            var liveScatterer = new HashSet<string>(StringComparer.Ordinal);
+            List<Channel> channels = CollectChannels(vessel, now, false);
+            var live = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < channels.Count; i++)
             {
                 Channel c = channels[i];
-                if (c.Name.StartsWith(ScattererChannelPrefix, StringComparison.Ordinal))
-                    liveScatterer.Add(c.Name);
+                live.Add(c.Name);
                 if (tracker.TryEmit(c.Name, c.Key, now, out string previous, out int held))
                     ParsekLog.Info(RenderProbe.Tag, RenderProbe.FormatChange(c.Name, c.Text, previous, held));
             }
-            List<string> gone = tracker.RemoveMissing(liveScatterer, ScattererChannelPrefix);
-            for (int i = 0; i < gone.Count; i++)
-                ParsekLog.Info(RenderProbe.Tag, RenderProbe.FormatChange(gone[i], "<gone>", "<listed>", 0));
+            LogGone(tracker.RemoveMissing(live, ScattererChannelPrefix));
+            LogGone(tracker.RemoveMissing(live, RenderProbe.EveChannelPrefix));
             CheckVesselJump(vessel);
         }
 
-        private List<Channel> CollectChannels(VesselSample vessel)
+        private static void LogGone(List<string> gone)
         {
-            var channels = new List<Channel>(12);
+            for (int i = 0; i < gone.Count; i++)
+                ParsekLog.Info(RenderProbe.Tag, RenderProbe.FormatChange(gone[i], "<gone>", "<listed>", 0));
+        }
+
+        private List<Channel> CollectChannels(VesselSample vessel, double now, bool rescanEve)
+        {
+            var channels = new List<Channel>(16);
             int shifts = shiftsSincePoll;
+            int desyncFrames = desyncFramesSincePoll;
+            desyncFramesSincePoll = 0;
+            spaceBody = vessel.Present ? vessel.BodyRef : null;
             AddChannel(channels, "vessel", (out string key, out string text) => BuildVesselChannel(vessel, out key, out text));
             AddChannel(channels, "watch", ReadWatchChannel);
             AddChannel(channels, "warp", ReadWarpChannel);
@@ -198,6 +226,9 @@ namespace Parsek
             AddChannel(channels, "cameras", ReadCamerasChannel);
             AddChannel(channels, "origin", (out string key, out string text) => ReadOriginChannel(shifts, out key, out text));
             AddScattererChannels(channels);
+            AddChannel(channels, "space",
+                (out string key, out string text) => ReadSpaceChannel(vessel, desyncFrames, out key, out text));
+            AddEveChannels(channels, vessel, now, rescanEve);
             return channels;
         }
 
@@ -327,6 +358,277 @@ namespace Parsek
             }
         }
 
+        // ------------------------------------------------------------ space (stock)
+
+        private void StartSpaceFrameEndLoop()
+        {
+            haveFrameEndSample = false;
+            desyncFramesSincePoll = 0;
+            frameEndScaledOff = frameEndCamOff = false;
+            if (spaceFrameEndLoop == null)
+                spaceFrameEndLoop = StartCoroutine(SpaceFrameEndLoop());
+        }
+
+        private void StopSpaceFrameEndLoop()
+        {
+            if (spaceFrameEndLoop != null)
+            {
+                StopCoroutine(spaceFrameEndLoop);
+                spaceFrameEndLoop = null;
+            }
+            haveFrameEndSample = false;
+            spaceBody = null;
+            frameEndBody = null;
+        }
+
+        /// <summary>
+        /// Runs only while the probe is on: after each rendered frame, compares where scaled
+        /// space and local space put the focused body and the camera, keeps the last result
+        /// for the next poll, counts out-of-sync frames, and logs a <c>space-desync</c> line
+        /// when a comparison goes from in sync to out of sync.
+        /// </summary>
+        private IEnumerator SpaceFrameEndLoop()
+        {
+            var frameEnd = new WaitForEndOfFrame();
+            while (true)
+            {
+                yield return frameEnd;
+                if (probeOn)
+                    SampleSpaceAtFrameEnd();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void SampleSpaceAtFrameEnd()
+        {
+            try
+            {
+                CelestialBody body = spaceBody;
+                if (body == null)
+                {
+                    haveFrameEndSample = false;
+                    frameEndScaledOff = frameEndCamOff = false;
+                    return;
+                }
+                MeasureSpace(body, out double scaledErr, out double camErr, out double refDist);
+                if (!ReferenceEquals(frameEndBody, body))
+                    frameEndScaledOff = frameEndCamOff = false;
+                frameEndBody = body;
+                frameEndScaledErr = scaledErr;
+                frameEndCamErr = camErr;
+                frameEndRefDist = refDist;
+                haveFrameEndSample = true;
+
+                double tol = RenderProbe.SyncToleranceMeters(refDist);
+                bool scaledOff = RenderProbe.IsOutOfSync(scaledErr, tol);
+                bool camOff = RenderProbe.IsOutOfSync(camErr, tol);
+                if (scaledOff || camOff)
+                    desyncFramesSincePoll++;
+                if (scaledOff && !frameEndScaledOff)
+                    ParsekLog.InfoRateLimited(RenderProbe.Tag, "space-desync-scaled",
+                        RenderProbe.FormatSpaceDesync("scaled", body.bodyName, scaledErr, tol, ReadUT()),
+                        RenderProbe.EventLogIntervalSeconds);
+                if (camOff && !frameEndCamOff)
+                    ParsekLog.InfoRateLimited(RenderProbe.Tag, "space-desync-cam",
+                        RenderProbe.FormatSpaceDesync("cam", body.bodyName, camErr, tol, ReadUT()),
+                        RenderProbe.EventLogIntervalSeconds);
+                frameEndScaledOff = scaledOff;
+                frameEndCamOff = camOff;
+            }
+            catch (Exception)
+            {
+                haveFrameEndSample = false;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ReadSpaceChannel(VesselSample v, int desyncFrames, out string key, out string text)
+        {
+            CelestialBody body = v.Present ? v.BodyRef : null;
+            if (body == null)
+            {
+                key = RenderProbe.SpaceKey(null, null, null, null, null, null, null);
+                text = key;
+                return;
+            }
+            double scaledErr, camErr, refDist;
+            string at;
+            if (haveFrameEndSample && ReferenceEquals(frameEndBody, body))
+            {
+                scaledErr = frameEndScaledErr;
+                camErr = frameEndCamErr;
+                refDist = frameEndRefDist;
+                at = MeasuredAtFrameEnd;
+            }
+            else
+            {
+                MeasureSpace(body, out scaledErr, out camErr, out refDist);
+                at = MeasuredAtUpdate;
+            }
+            double tol = RenderProbe.SyncToleranceMeters(refDist);
+            CelestialBody refBody = FlightGlobals.currentMainBody;
+            bool? rotatingFrame = refBody != null ? FlightGlobals.RefFrameIsRotating : (bool?)null;
+            double threshold = body.inverseRotThresholdAltitude;
+            key = RenderProbe.SpaceKey(body.bodyName, refBody != null ? refBody.bodyName : null,
+                rotatingFrame, body.inverseRotation,
+                RenderProbe.ExpectedRotatingFrame(body.rotates, v.Altitude, threshold),
+                RenderProbe.SyncState(scaledErr, tol), RenderProbe.SyncState(camErr, tol));
+            text = RenderProbe.Join(key,
+                RenderProbe.SpaceVolatile(threshold, scaledErr, camErr, tol, desyncFrames, at));
+        }
+
+        /// <summary>
+        /// Where scaled space draws <paramref name="body"/> and the camera, brought back to
+        /// local space (<c>ScaledSpace.ScaledToLocalSpace</c>), against where local space has
+        /// them (<c>CelestialBody.position</c>, the flight camera). <paramref name="refDist"/>
+        /// is the larger distance of the two compared local points from the world origin.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void MeasureSpace(CelestialBody body, out double scaledErr, out double camErr, out double refDist)
+        {
+            scaledErr = double.NaN;
+            camErr = double.NaN;
+            refDist = double.NaN;
+            if (body == null)
+                return;
+            Vector3d bodyPos = body.position;
+            refDist = bodyPos.magnitude;
+            if (body.scaledBody != null)
+            {
+                Vector3d drawn = ScaledSpace.ScaledToLocalSpace(body.scaledBody.transform.position);
+                scaledErr = (drawn - bodyPos).magnitude;
+            }
+            ScaledCamera scaledCamera = ScaledCamera.Instance;
+            FlightCamera fc = FlightCamera.fetch;
+            // In map view stock turns ScaledCamera off and the map camera drives the scaled
+            // camera, so it is nowhere near the flight camera by design: no camera reading then.
+            if (scaledCamera != null && scaledCamera.enabled && !MapView.MapIsEnabled
+                && fc != null && fc.mainCamera != null)
+            {
+                Vector3d camPos = fc.mainCamera.transform.position;
+                Vector3d drawnCam = ScaledSpace.ScaledToLocalSpace(scaledCamera.transform.position);
+                camErr = (drawnCam - camPos).magnitude;
+                refDist = Math.Max(refDist, camPos.magnitude);
+            }
+        }
+
+        // ------------------------------------------------------------ EVE
+
+        private void AddEveChannels(List<Channel> channels, VesselSample vessel, double now, bool rescan)
+        {
+            if (!eveLookedUp)
+            {
+                eveLookedUp = true;
+                Type layerType = null;
+                try
+                {
+                    layerType = RenderProbeEveReader.FindType(AppDomain.CurrentDomain.GetAssemblies());
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(RenderProbe.Tag, "EVE lookup failed: " + ex.GetType().Name);
+                }
+                eve = new RenderProbeEveReader(layerType, message => ParsekLog.Warn(RenderProbe.Tag, message));
+                if (eve.Installed)
+                    ParsekLog.Info(RenderProbe.Tag, "EVE found: type=" + layerType.FullName
+                        + " assembly=" + layerType.Assembly.GetName().Name);
+                else
+                    ParsekLog.Info(RenderProbe.Tag, "EVE not installed");
+            }
+            if (!eve.Installed)
+                return;
+
+            var names = new List<string>();
+            var states = new List<RenderProbe.EveLayerState>();
+            int total = 0;
+            try
+            {
+                if (rescan || eveLayerObjects == null
+                    || RenderProbe.ShouldPoll(now, lastEveScanRealtime, RenderProbe.EveRescanIntervalSeconds))
+                {
+                    eveLayerObjects = FindEveLayerObjects(eve.CloudsPqsType);
+                    lastEveScanRealtime = now;
+                }
+                for (int i = 0; i < eveLayerObjects.Length; i++)
+                {
+                    UnityEngine.Object layer = eveLayerObjects[i];
+                    if (!IsAliveUnityObject(layer))
+                        continue;
+                    total++;
+                    RenderProbe.EveLayerState state = eve.ReadLayer(layer);
+                    if (!vessel.Present
+                        || !RenderProbe.EveLayerMatchesBody(state.Body, state.BodyName, vessel.BodyRef, vessel.Body))
+                        continue;
+                    MeasureEveLayer(state.Sphere, vessel.BodyRef,
+                        out state.SphereOffsetMeters, out state.CameraAltitudeMeters);
+                    names.Add(RenderProbe.EveLayerChannel(ReadUnityObjectName(layer)));
+                    states.Add(state);
+                }
+            }
+            catch (Exception ex)
+            {
+                string err = "error=" + ex.GetType().Name;
+                channels.Add(new Channel { Name = "eve", Key = err, Text = err });
+                return;
+            }
+
+            List<KeyValuePair<int, string>> shown = RenderProbe.OrderEveChannels(names, RenderProbe.MaxEveLayers);
+            string globalKey = RenderProbe.EveGlobalKey(states.Count, total, shown.Count);
+            channels.Add(new Channel { Name = "eve", Key = globalKey, Text = globalKey });
+            for (int i = 0; i < shown.Count; i++)
+            {
+                RenderProbe.EveLayerState s = states[shown[i].Key];
+                string key = RenderProbe.EveLayerKey(s);
+                channels.Add(new Channel
+                {
+                    Name = shown[i].Value,
+                    Key = key,
+                    Text = RenderProbe.Join(key, RenderProbe.EveLayerVolatile(s)),
+                });
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static UnityEngine.Object[] FindEveLayerObjects(Type layerType)
+        {
+            if (layerType == null)
+                return new UnityEngine.Object[0];
+            return UnityEngine.Object.FindObjectsOfType(layerType) ?? new UnityEngine.Object[0];
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsAliveUnityObject(UnityEngine.Object o)
+        {
+            return o != null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ReadUnityObjectName(UnityEngine.Object o)
+        {
+            return o != null ? o.name : null;
+        }
+
+        /// <summary>
+        /// The layer sphere's distance from the body centre (EVE parents the layer to the
+        /// body's PQS, so this is 0 while both sit in one frame) and the flight camera's
+        /// altitude over the body as EVE's <c>checkVisible</c> measures it.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void MeasureEveLayer(object sphere, CelestialBody body, out double sphereOffset, out double camAltitude)
+        {
+            sphereOffset = double.NaN;
+            camAltitude = double.NaN;
+            if (body == null)
+                return;
+            Vector3d bodyPos = body.position;
+            var component = sphere as Component;
+            if (component != null)
+                sphereOffset = ((Vector3d)component.transform.position - bodyPos).magnitude;
+            FlightCamera fc = FlightCamera.fetch;
+            if (fc != null && fc.mainCamera != null)
+                camAltitude = ((Vector3d)fc.mainCamera.transform.position - bodyPos).magnitude - body.Radius;
+        }
+
         // ------------------------------------------------------------ Unity / KSP reads
         // Each helper is NoInlining so no method a unit test can reach compiles a Unity or
         // KSP call, and each catches so a probe read never throws into Update.
@@ -403,6 +705,7 @@ namespace Parsek
                 s.Name = v.vesselName;
                 s.Pid = v.persistentId;
                 s.IsDrone = CameraDrone.Is(v);
+                s.BodyRef = v.mainBody;
                 s.Body = v.mainBody != null ? v.mainBody.bodyName : null;
                 s.Packed = v.packed;
                 s.Altitude = v.altitude;
