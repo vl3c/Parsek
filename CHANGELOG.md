@@ -101,6 +101,8 @@ Not released yet.
   change, every body has a "Deorbit burn", and "Periapsis lowering" opens Aerobraking.
 - **Mission Profile Rendezvous starts at the burn up to the partner:** a wait in a lower orbit or
   a burn before the partner arrived stays an Orbit change.
+- **Mission Profile reads a stage left falling to its predicted end:** the Reentry or Descent shows,
+  and the hover says which part is predicted. (PROFILE-PREDICTED-TAIL-BLIND)
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't

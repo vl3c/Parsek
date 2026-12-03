@@ -1038,7 +1038,7 @@ fills a whole piece and never overlaps a later one: as a building block it is so
 blind inside it: it skips predicted sections and segments by rule (4.3, flown facts only), yet its
 last phase runs to the predicted end, so refly-a's dropped stage reads one `Suborbital flight` of
 2,315 s whose last 1,270 s are the predicted coast, entry and crash, with no `Reentry` edge (todo
-PROFILE-PREDICTED-TAIL-BLIND).
+PROFILE-PREDICTED-TAIL-BLIND). Built in step 2 (conclusion 5 below).
 
 The burn logic is written twice and the copies differ: burn timing (the optimizer cuts on a section
 boundary, the analyzer times from engine events, so every burn cut sits 1.0 s from its Profile
@@ -1081,6 +1081,22 @@ Conclusions, which the rest of the design follows:
    PROFILE-PREDICTED-TAIL-BLIND). It moves into 4.8 step 2, because 4.8.3 (iii) reads the
    Descent back from the line's end: a dropped stage whose recording stops mid-fall has its end
    only in the finalizer's prediction.
+   As built (step 2, `MissionPhaseAnalyzer.AppendPredictedTail`): past the last flown section the
+   analyzer appends the last piece's `Predicted` sections and its predicted conics, clipped to
+   start at the flown end and to end at the piece's end, as spans marked predicted. On a line that
+   ends on the ground (Destroyed, Landed, Splashed) a conic is a coast down to its first
+   descending crossing of the atmosphere top (the conic's own radius, so no frame enters) and an
+   atmosphere span from there to its end; on any other ending it stays one coast, so a stable
+   prediction that dips into the air is no pass. On an airless body a ground ending whose conic
+   has its periapsis under the surface makes the last coast falling (structural tier). Nothing
+   flown is read from the prediction: its elements stay out of the stored tier (no orbit numbers,
+   no delta-v estimate), its altitudes are not a phase's numbers, and an engine still lit when the
+   recording stopped burns to the flown end only. `PhasePlan.PredictedFromUT` is the flown end;
+   each phase carries how much of its end is predicted (`PredictedSeconds`) and each event at or
+   after the flown end `Predicted`; the hover adds "Predicted: the recording stopped before this;
+   read from the orbit predicted then." for a wholly predicted span or event and "The last <time>
+   is predicted: ..." for a partly predicted span. refly-a's dropped stage reads its flown hop and
+   a predicted `Reentry` from the predicted entry to the crash.
 
 Grouping rows by section (owner's go 2026-12-03, not built yet). Inside one vessel's block of the
 Recordings table (`DrawChainBlock`: a header, then one row per recording), section headers go

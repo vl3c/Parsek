@@ -131,6 +131,8 @@ namespace Parsek
         public int MergedBurns = 1;
         // A ground-level burn (landing burn) rather than a space burn.
         public bool FloorBurn;
+        // At or after the line's flown end: read from the finalizer's prediction (4.9).
+        public bool Predicted;
         // A firing before the last one of its maneuver: its own orbit after is a coast inside
         // the maneuver, which the maneuver's name does not rest on (4.8.2).
         public bool InnerFiring;
@@ -173,6 +175,9 @@ namespace Parsek
         public double LeftAtEnd = double.NaN;
         public int Skips;
         public int Passes;
+        // How much of the span's end is past the line's flown end, read from the finalizer's
+        // prediction (4.9 conclusion 5); 0 when none.
+        public double PredictedSeconds;
 
         public double Duration => EndUT - StartUT;
     }
@@ -198,6 +203,9 @@ namespace Parsek
         public readonly List<ProfileDataGap> Gaps = new List<ProfileDataGap>();
         public TerminalState? Terminal;
         public string EndBody;
+        // The end of the flown data when the finalizer's prediction carries the line on from
+        // there (4.9 conclusion 5); NaN when the line has no predicted tail.
+        public double PredictedFromUT = double.NaN;
         public double SpentRecorded = double.NaN;
         public double LeftAtEnd = double.NaN;
         public double LeftAtStart = double.NaN;
@@ -273,6 +281,7 @@ namespace Parsek
             }
             PlaceEvents(ctx);
             ApplyExclusions(ctx);
+            MarkPredicted(ctx);
             CheckTotality(ctx);
             ComputeDeltaV(ctx);
             CountPlan(ctx);

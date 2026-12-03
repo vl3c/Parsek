@@ -477,7 +477,7 @@ namespace Parsek
             double max = double.NaN;
             foreach (Sec s in ctx.Secs)
             {
-                if (s.End < p.StartUT || s.Start > p.EndUT || s.OnRails || s.Relative) continue;
+                if (s.End < p.StartUT || s.Start > p.EndUT || s.OnRails || s.Relative || s.Predicted) continue;
                 if (!float.IsNaN(s.S.maxAltitude) && (double.IsNaN(max) || s.S.maxAltitude > max)) max = s.S.maxAltitude;
                 if (s.Regime == ProfileRegime.Air && s.End <= p.EndUT + 1e-6) p.ExitAltitude = LastAltitude(s);
             }

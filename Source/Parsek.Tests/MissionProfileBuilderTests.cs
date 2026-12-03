@@ -178,6 +178,33 @@ namespace Parsek.Tests
             Assert.False(group.HasDataGap);
         }
 
+        // catches (4.9 conclusion 5): a span or an ending read from the finalizer's prediction
+        // shown as if flown: the hover says which part is predicted.
+        [Fact]
+        public void PredictedTail_PhaseAndEndHoversSaySo()
+        {
+            ProfilePiece piece = new ProfilePiece("drop").Cp(0, 1000, "Kerbin", 680000, 0.005)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Kerbin", 80000, 80000).Engine(999, 1009)
+                .Sec(SegmentEnvironment.ExoBallistic, 1010, 1050, "Kerbin", 84000, 84500);
+            Recording rec = Leg(piece, 0, 1780, 1, TerminalState.Destroyed);
+            rec.OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = 1050, endUT = 1780, epoch = 1050, meanAnomalyAtEpoch = Math.PI, bodyName = "Kerbin",
+                semiMajorAxis = 640000, eccentricity = 0.07, isPredicted = true,
+            });
+            MissionProfile p = Build(Tree("drop", new[] { rec }, new BranchPoint[0]));
+            MissionProfileRow reentry = p.Rows.Single(r => r.PhaseKind == ProfilePhaseKind.Reentry);
+            Assert.EndsWith(MissionProfileBuilder.PredictedSentence, reentry.Hover);
+            MissionProfileRow deorbit = p.Rows.Single(r => r.PhaseKind == ProfilePhaseKind.Deorbit);
+            Assert.Contains("is predicted: the recording stopped", deorbit.Hover);
+            MissionProfileRow orbit = p.Rows.Single(r => r.PhaseKind == ProfilePhaseKind.Orbit);
+            Assert.DoesNotContain("predicted", orbit.Hover);
+            MissionProfileRow end = p.Rows.Single(r => r.EventKind == ProfileEventKind.End);
+            Assert.EndsWith(MissionProfileBuilder.PredictedSentence, end.Hover);
+            MissionProfileRow burn = p.Rows.Single(r => r.EventKind == ProfileEventKind.Burn);
+            Assert.DoesNotContain("predicted", burn.Hover);
+        }
+
         // Two missions: a depot (this mission, pid 42, recorded 0..depotEnd) and a freighter of
         // another mission that docks onto it at 500 and undocks at 600. The dock and the undock
         // live in the freighter's tree only.
