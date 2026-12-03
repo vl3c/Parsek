@@ -81,6 +81,10 @@ Not released yet.
 
 ### Fixed
 
+- **Map view stays on a watched ghost during its ascent** instead of jumping to empty space.
+  (WATCH-MAP-FOCUS-HIDDEN-ICON)
+- **Pause menu works while watching a far ghost:** exits, Load and Revert end the watch first;
+  only Save is greyed. (FAR-WATCH-PAUSE-MENU-EXITS)
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't

@@ -150,7 +150,7 @@ namespace Parsek.Tests
         [InlineData(true, true, true, true, true, true, (int)PauseMenuButtonAction.Stock)]            // Main Menu after a failed restore
         [InlineData(false, true, true, true, true, true, (int)PauseMenuButtonAction.LeaveRewatch)]    // Space Center after a failed restore: retry
         [InlineData(false, true, false, false, true, false, (int)PauseMenuButtonAction.BlockedByRewatch)] // Space Center in the hold
-        [InlineData(false, true, false, false, false, true, (int)PauseMenuButtonAction.BlockedByFarWatch)] // an ordinary far watch
+        [InlineData(false, true, false, false, false, true, (int)PauseMenuButtonAction.EndFarWatchThenStock)] // an ordinary far watch
         [InlineData(true, true, false, false, false, false, (int)PauseMenuButtonAction.Stock)]        // no watch at all
         public void PauseMenuButton_LeavesInTheVisitAndKeepsTheRestGreyed(bool menuExit, bool rewatchExit, bool menuOpen,
             bool inVisit, bool running, bool farHolds, int expected)

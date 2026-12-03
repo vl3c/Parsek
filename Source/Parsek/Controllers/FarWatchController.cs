@@ -506,6 +506,75 @@ namespace Parsek
             RequestEnd(FarWatchEndReason.PlayerStop);
         }
 
+        // A pause-menu button pressed during the far watch (Load, Revert, the exits): it runs
+        // from a freshly drawn menu once the hand-back lets the flight exits go (9.3).
+        private int pauseMenuReplayLabelIndex = -1;
+        private string pauseMenuReplayText;
+        private float pauseMenuReplayArmedRealtime;
+        internal const double PauseMenuReplayTimeoutSeconds = 60.0;
+
+        /// <summary>
+        /// Load, Revert or a flight exit from the pause menu during the far watch (9.3): end the
+        /// watch the way [ or ] does, then run that button once the ship is back.
+        /// </summary>
+        internal void EndFromPauseMenu(int labelIndex, string optionText)
+        {
+            if (!IsRunning || rewatch)
+            {
+                ParsekLog.Verbose(Tag, "pause menu end ignored button=" + (optionText ?? "(none)")
+                    + " running=" + IsRunning + " rewatch=" + rewatch);
+                return;
+            }
+            pauseMenuReplayLabelIndex = labelIndex;
+            pauseMenuReplayText = optionText;
+            pauseMenuReplayArmedRealtime = Time.realtimeSinceStartup;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "pause menu button={0} during the far watch state={1}: ending the watch, the button runs after the hand-back",
+                optionText ?? "(none)", state));
+            RequestEnd(FarWatchEndReason.PlayerStop);
+        }
+
+        private void TickPauseMenuReplay()
+        {
+            bool pending = pauseMenuReplayLabelIndex >= 0;
+            if (!pending)
+                return;
+            double elapsed = Time.realtimeSinceStartup - pauseMenuReplayArmedRealtime;
+            PauseMenuReplayStep step = FarWatchPauseMenuButtons.DecideReplay(
+                pending, HoldsTheFlightExits, elapsed, PauseMenuReplayTimeoutSeconds);
+            if (step == PauseMenuReplayStep.Wait)
+                return;
+            int labelIndex = pauseMenuReplayLabelIndex;
+            string text = pauseMenuReplayText;
+            ClearPauseMenuReplay();
+            if (step == PauseMenuReplayStep.Drop)
+            {
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "pause menu button={0} dropped: the far watch still holds the flight exits after {1:F1}s state={2}",
+                    text ?? "(none)", elapsed, state));
+                return;
+            }
+            bool ran;
+            try
+            {
+                ran = FarWatchPauseMenuButtons.TryRunStockButton(labelIndex);
+            }
+            catch (Exception ex)
+            {
+                ran = false;
+                ParsekLog.Warn(Tag, "pause menu button replay threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+            ParsekLog.Info(Tag, string.Format(ic,
+                "pause menu button={0} after the far watch ended ({1:F1}s): {2}",
+                text ?? "(none)", elapsed, ran ? "stock's button ran" : "button not found, the menu is left open"));
+        }
+
+        private void ClearPauseMenuReplay()
+        {
+            pauseMenuReplayLabelIndex = -1;
+            pauseMenuReplayText = null;
+        }
+
         /// <summary>
         /// A switch to another vessel during the watch (map Switch To, alarm Jump, any other
         /// switch the drone's token refused): hand back first, then today's switch runs with its
@@ -732,6 +801,7 @@ namespace Parsek
         internal void Update()
         {
             UpdateRewatchCurtain();
+            TickPauseMenuReplay();
             if (!IsRunning)
             {
                 RunPostTeardown();
@@ -1874,6 +1944,7 @@ namespace Parsek
 
         internal void OnSceneExit()
         {
+            ClearPauseMenuReplay();
             if (!IsRunning)
             {
                 // A hand-back carry or a resume's camera carry may still wait for the idle tick.
