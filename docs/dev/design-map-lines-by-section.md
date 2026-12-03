@@ -85,7 +85,8 @@ not where time warp started or a recording row ended.
 
 The lookup is being built for the Recordings table section headers (`design-mission-profile.md`
 4.9) in the table-headers working tree. What is there now
-(`/home/user/Parsek-table-headers/Source/Parsek/Missions/RecordingSections.cs`):
+(the answer types and the reader interface in `Source/Parsek/Recording/RecordingSectionTypes.cs`,
+the builder and the cache in `Source/Parsek/Missions/RecordingSections.cs`):
 
 | Type / member | Shape |
 |---------------|-------|
@@ -119,8 +120,9 @@ reds. Both are in the features layer (`scripts/arch/modules.toml:168`).
   `IRecordingSectionSource { RecordingSectionSlice ForRecording(string treeId, string recordingId); }`
   move to the Recording module (model layer, beside `ProfileElementKinds.cs` and `PhasePlan`,
   which already live there). The builder (`RecordingSections`) and the cache
-  (`RecordingSectionCache`, which implements the interface) stay in Missions. This is a move the
-  table-headers change makes before it lands, or the first step of this one (7.4 step 1).
+  (`RecordingSectionCache`, which implements the interface) stay in Missions. The move was done
+  as the first part of 7.4 step 1 (`Source/Parsek/Recording/RecordingSectionTypes.cs`); the
+  cache's `ForRecording` is public because an interface member is implemented by a public one.
 - Each scene controller owns one cache instance for the map, as an instance field, the way it owns
   `cachedLoopUnits` (`ParsekFlight.cs:1185`, `ParsekTrackingStation.cs:120`), and exposes it typed
   as the interface. The renderer already resolves the controller each frame
