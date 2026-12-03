@@ -126,7 +126,7 @@ required = [
   "\\[FarWatch\\] pause menu button=[^\\n]* during the far watch state=Following: ending the watch, the button runs after the hand-back",
   "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=PlayerStop ",
   "\\[FarWatch\\] pause menu button=[^\\n]* after the far watch ended \\([0-9]+\\.[0-9]s\\): stock's button ran",
-  "(?s)farwatch pausemenu press button=tracking .*?\\[FarWatch\\] pause menu button=[^\\n]* during the far watch state=Following.*?FarWatch transition from=Teardown to=Idle reason=PlayerStop .*?\\[FarWatch\\] pause menu button=[^\\n]* after the far watch ended [^\\n]*: stock's button ran.*?farwatch pausemenu complete button=tracking scene=TrackingStation farWatchAtPress=Following ",
+  "(?s)farwatch pausemenu button=tracking [^\\n]*press=True .*?\\[FarWatch\\] pause menu button=[^\\n]* during the far watch state=Following.*?FarWatch transition from=Teardown to=Idle reason=PlayerStop .*?\\[FarWatch\\] pause menu button=[^\\n]* after the far watch ended [^\\n]*: stock's button ran.*?farwatch pausemenu complete button=tracking scene=TrackingStation farWatchAtPress=Following ",
   # 4. The drone stood at the ghost the engine drew (16.2 ghostDevM, bound 10 km).
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
 ]
