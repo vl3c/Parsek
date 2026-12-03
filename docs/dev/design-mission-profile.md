@@ -1465,8 +1465,8 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
   `Descent burns (4)`, not `Deorbit burns (4)`; and 4.8.3 (i) / (ii), so the encounter walk still
   steps over single burns, and a single large burn inside a parent's SOI between two transfers
   still names a second Transfer, as before this step. The rewatch lane MRW-6's descent jump row key
-  carries the burn kind and moves from `Unknown` to `Descent`; it is flown again at step 2 as 4.8.6
-  plans.
+  carries the burn kind and moves from `Unknown` to `Descent`: the spec's key is re-pinned with this
+  step (text only, not flown), and the lane is flown again at step 2 as 4.8.6 plans.
 - Measured over the committed fixtures: space burns named `Burn` went from 55 to 46. The owner's
   Minmus III flight gives the four starts of 4.8.5.
 
