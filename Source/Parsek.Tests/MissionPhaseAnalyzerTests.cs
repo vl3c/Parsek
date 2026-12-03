@@ -561,7 +561,7 @@ namespace Parsek.Tests
             Assert.Equal(ProfileBurnKind.PeriapsisRaise, Name(InAir, InOrbit, afterPass: true));
             Assert.Equal(ProfileBurnKind.Circularization, Name(InAir, InOrbit));
             Assert.Equal(ProfileBurnKind.Deorbit, Name(InOrbit, FallingO));
-            Assert.Equal(ProfileBurnKind.Descent, Name(InOrbit, FallingO, atmo: false));
+            Assert.Equal(ProfileBurnKind.Deorbit, Name(InOrbit, FallingO, atmo: false));
             Assert.Equal(ProfileBurnKind.Phasing, Name(InOrbit, InOrbit, toDock: 1200));
             Assert.Equal(ProfileBurnKind.Approach, Name(InOrbit, InOrbit, toDock: 300));
             Assert.Equal(ProfileBurnKind.PlaneChange, Name(InOrbit, InOrbit, plane: true));
@@ -722,7 +722,7 @@ namespace Parsek.Tests
             PhasePlan plan = Analyze(r);
             Assert.Equal("Orbit,Descent,SurfaceStay", Kinds(plan));
             List<ProfileEvent> burns = Burns(plan);
-            Assert.Equal(ProfileBurnKind.Descent, burns[0].BurnKind);
+            Assert.Equal(ProfileBurnKind.Deorbit, burns[0].BurnKind);
             Assert.Equal(ProfileBurnKind.Landing, burns[1].BurnKind);
             Assert.True(burns[1].FloorBurn);
             ProfileEvent touchdown = Events(plan, ProfileEventKind.Touchdown).Single();
@@ -1204,9 +1204,8 @@ namespace Parsek.Tests
 
         // catches: a deorbit flown in four firings on an airless body judged one firing at a
         // time (only the last one sees the fall, so the Descent starts at the low band), instead
-        // of one maneuver whose leaving edge sits at the first firing's start. The name is
-        // today's airless deorbit name (ProfileBurnKind.Descent); 4.8.4's `Deorbit burn` on
-        // every body comes with step 2.
+        // of one maneuver whose leaving edge sits at the first firing's start, named
+        // `Deorbit burn` on an airless body too (4.8.4).
         [Fact]
         public void Maneuver_DeorbitInFourFiringsAirless_DescentFromTheFirstFiring()
         {
@@ -1216,11 +1215,11 @@ namespace Parsek.Tests
             Assert.Equal(MissionPhaseAnalyzer.RuleDeorbit, plan.Phases[1].Rule);
             List<ProfileEvent> space = Burns(plan).Where(b => !b.FloorBurn).ToList();
             Assert.Equal(4, space.Count);
-            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Descent, b.BurnKind));
+            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Deorbit, b.BurnKind));
             Assert.Equal(ProfileBurnKind.Landing, Burns(plan).Single(b => b.FloorBurn).BurnKind);
             Assert.Equal(1, plan.Maneuvers);
             Assert.Equal(4, plan.ManeuverBurns);
-            // The window groups all four (no row between them): Descent burns (4).
+            // The window groups all four (no row between them): Deorbit burns (4).
             ProfilePhase descent = plan.Phases[1];
             Assert.Equal(4, MissionProfileBuilder.BurnRunLength(descent.Events,
                 descent.Events.IndexOf(space[0]), double.PositiveInfinity, double.PositiveInfinity));
@@ -1237,7 +1236,7 @@ namespace Parsek.Tests
             Assert.Equal(1, plan.Maneuvers);
             ProfilePhase descent = plan.Phases[1];
             List<ProfileEvent> space = Burns(plan).Where(b => !b.FloorBurn).ToList();
-            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Descent, b.BurnKind));
+            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Deorbit, b.BurnKind));
             double inf = double.PositiveInfinity;
             int first = descent.Events.IndexOf(space[0]);
             Assert.Equal(2, MissionProfileBuilder.BurnRunLength(descent.Events, first, inf, inf));

@@ -351,10 +351,16 @@ namespace Parsek
                     if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Deorbit:
-                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Deorbit, b.Body, b.BurnRule);
+                    if (first)
+                        Begin(st, b.BurnStart, st.Ctx.HasAtmosphere(b.Body) ? ProfilePhaseKind.Deorbit : ProfilePhaseKind.Descent,
+                            b.Body, b.BurnRule);
                     break;
-                case ProfileBurnKind.Descent:
-                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Descent, b.Body, b.BurnRule);
+                case ProfileBurnKind.Landing:
+                    if (first && m != null && m.OpensDescent)
+                        Begin(st, b.BurnStart, ProfilePhaseKind.Descent, b.Body, b.BurnRule);
+                    break;
+                case ProfileBurnKind.PeriapsisLowering:
+                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Aerobraking, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Phasing:
                 case ProfileBurnKind.Approach:

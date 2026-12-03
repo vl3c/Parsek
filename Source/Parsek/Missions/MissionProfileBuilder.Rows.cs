@@ -589,7 +589,8 @@ namespace Parsek
             {
                 case ProfileEventKind.Burn:
                     if (e.FloorBurn) return "";
-                    if (e.BurnKind == ProfileBurnKind.Descent && e.After.Tier == ProfileEvidenceTier.Structural)
+                    if ((e.BurnKind == ProfileBurnKind.Deorbit || e.BurnKind == ProfileBurnKind.Landing)
+                        && e.After.Tier == ProfileEvidenceTier.Structural && e.After.Periapsis == ProfilePeriapsis.SubSurface)
                         return "falling (coast to the surface)";
                     return ProfileLabels.OrbitResult(e.After, EncounterPeriapsis(line.Plan, e));
                 case ProfileEventKind.SoiEntry:

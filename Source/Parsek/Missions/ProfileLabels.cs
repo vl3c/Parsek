@@ -99,7 +99,7 @@ namespace Parsek
                 case ProfileBurnKind.Approach:
                     return merged > 1 ? "Approach burns (" + merged.ToString(Ic) + ")" : "Approach burn";
                 case ProfileBurnKind.Deorbit: return "Deorbit burn";
-                case ProfileBurnKind.Descent: return "Descent burn";
+                case ProfileBurnKind.PeriapsisLowering: return "Periapsis lowering";
                 case ProfileBurnKind.Landing: return "Landing burn";
                 default: return "Burn";
             }
@@ -128,7 +128,7 @@ namespace Parsek
                 case ProfileBurnKind.Phasing: return "Phasing burns (" + n + ")";
                 case ProfileBurnKind.Approach: return "Approach burns (" + n + ")";
                 case ProfileBurnKind.Deorbit: return "Deorbit burns (" + n + ")";
-                case ProfileBurnKind.Descent: return "Descent burns (" + n + ")";
+                case ProfileBurnKind.PeriapsisLowering: return "Periapsis lowerings (" + n + ")";
                 case ProfileBurnKind.Landing: return "Landing burns (" + n + ")";
                 default: return "Burns (" + n + ")";
             }

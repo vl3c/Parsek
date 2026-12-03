@@ -188,7 +188,7 @@ namespace Parsek.Tests
                 "1 Transfer to Mun", "2 Transfer burn", "2 Correction", "2 Stage separation (1 piece)", "2 Correction",
                 "2 Entered Mun SOI", "2 Capture burn",
                 "1 Mun orbit",
-                "1 Descent", "2 Descent burn", "2 Landing burn", "2 Touchdown",
+                "1 Descent", "2 Deorbit burn", "2 Landing burn", "2 Touchdown",
                 "1 On the surface", "2 End: Landed",
             }, Shape(p));
             MissionProfileRow header = RowOf(p, "Kerbal X (Jebediah)");
@@ -213,7 +213,7 @@ namespace Parsek.Tests
             Assert.True(RowOf(p, "Capture burn").IsInferred);
             Assert.Equal("about 140 km", RowOf(p, "Capture burn").Result);
             Assert.Equal("3m 1s", RowOf(p, "Mun orbit").Duration);
-            Assert.Equal("falling (coast to the surface)", RowOf(p, "Descent burn").Result);
+            Assert.Equal("falling (coast to the surface)", RowOf(p, "Deorbit burn").Result);
             Assert.Equal("51s", RowOf(p, "Landing burn").Duration);
             Assert.Equal("T+6:24:11", RowOf(p, "Landing burn").Time);
             Assert.Equal("landed 3,854 m", RowOf(p, "Touchdown").Result);

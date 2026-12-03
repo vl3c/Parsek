@@ -97,6 +97,8 @@ Not released yet.
   trim or a deorbit in four firings starts its section at once. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
 - **Mission Profile legs run from orbit to orbit:** a burn on the way is a Correction, and an
   escape reads "Escape from Kerbin", a trip around the Mun "Mun free return".
+- **Mission Profile descents are read back from the landing:** a dip taken back is an Orbit
+  change, every body has a "Deorbit burn", and "Periapsis lowering" opens Aerobraking.
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't

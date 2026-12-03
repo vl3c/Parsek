@@ -258,6 +258,7 @@ namespace Parsek
             else
             {
                 ResolvePasses(ctx);
+                ReadDescents(ctx);
                 NameBurns(ctx);
                 GroupPhases(ctx);
             }

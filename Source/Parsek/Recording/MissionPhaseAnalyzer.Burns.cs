@@ -33,6 +33,8 @@ namespace Parsek
             // A name a stay or leg rule decided (4.8.3), above table 4.4 (4.8.4).
             public ProfileBurnKind? ForcedKind;
             public string ForcedRule;
+            // (iii): the straight-down landing maneuver that opens the Descent.
+            public bool OpensDescent;
         }
 
         /// <summary>Approach burns are the rendezvous burns this close before the dock; the
@@ -125,7 +127,7 @@ namespace Parsek
                 Rule(RuleCapture, 50, MatchesCapture, ProfileBurnKind.Capture),
                 Rule(RuleCorrection, 60, MatchesCorrection, ProfileBurnKind.Correction),
                 Rule(RuleDeparture, 70, MatchesDeparture, ProfileBurnKind.Transfer, NameDeparture),
-                Rule(RuleDeorbit, 90, MatchesDeorbit, ProfileBurnKind.Deorbit, NameDeorbit),
+                Rule(RuleDeorbit, 90, MatchesDeorbit, ProfileBurnKind.Deorbit),
                 Rule(RuleApproach, 100, MatchesApproach, ProfileBurnKind.Approach),
                 Rule(RulePhasing, 110, MatchesPhasing, ProfileBurnKind.Phasing),
                 Rule(RulePlaneChange, 120, MatchesPlaneChange, ProfileBurnKind.PlaneChange),
@@ -163,9 +165,6 @@ namespace Parsek
 
         private static bool MatchesDeorbit(BurnFacts f)
             => f.Before == ProfileOrbitKind.InOrbit && f.After == ProfileOrbitKind.Falling;
-
-        private static ProfileBurnKind NameDeorbit(BurnFacts f)
-            => f.BodyHasAtmosphere ? ProfileBurnKind.Deorbit : ProfileBurnKind.Descent;
 
         private static bool MatchesApproach(BurnFacts f)
             => f.DockAhead && f.SecondsToDock <= ApproachWindowSeconds && OrbitLike(f.Before) && OrbitLike(f.After);
