@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 375
+bound = 392
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -275,6 +275,23 @@ keys = [
     "Parsek.MapRenderTrace::RecordRenderIntent(uint32,bool,string,float64)",
     "Parsek.MapRenderTrace::TryGetFreshRenderIntent(string,int32,Parsek.MapRenderTrace/RenderIntentRecord&)",
     "Parsek.MarkerValidator::ResetTestOverrides()",
+    "Parsek.MeasuredOrbit::AngleDeg(Vector3d,Vector3d)",
+    "Parsek.MeasuredOrbit::CheckBody(Parsek.MeasuredOrbit/BodyConstants)",
+    "Parsek.MeasuredOrbit::CompareRadius(float64,float64)",
+    "Parsek.MeasuredOrbit::ElementsFromState(Vector3d,Vector3d,float64,Parsek.MeasuredOrbit/Elements&)",
+    "Parsek.MeasuredOrbit::FrameSpeedGuardRefuses(float64,float64,Parsek.MeasuredOrbit/BodyConstants)",
+    "Parsek.MeasuredOrbit::IsFinite(float64)",
+    "Parsek.MeasuredOrbit::NearEvent(float64,System.Collections.Generic.IList`1<float64>)",
+    "Parsek.MeasuredOrbit::PickMidpoint(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,int32,int32)",
+    "Parsek.MeasuredOrbit::SelectUsable(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,float64,float64,System.Collections.Generic.IList`1<float64>)",
+    "Parsek.MeasuredOrbit::SweptAngleDeg(Vector3d[])",
+    "Parsek.MeasuredOrbit::ToInertial(Parsek.MeasuredOrbit/Sample,Parsek.MeasuredOrbit/BodyConstants)",
+    "Parsek.MeasuredOrbit::TryMeasureCoast(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,float64,float64,System.Collections.Generic.IList`1<float64>,Parsek.MeasuredOrbit/BodyConstants,Parsek.MeasuredOrbit/CoastMeasurement&)",
+    "Parsek.MeasuredOrbit::TryMeasurePair(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,int32,int32,Parsek.MeasuredOrbit/BodyConstants,Parsek.MeasuredOrbit/Elements&,string&)",
+    "Parsek.MeasuredOrbit::TryPeriodBounds(float64,float64,float64&,float64&)",
+    "Parsek.MeasuredOrbit::TryRelativeChangeBounds(float64,float64,float64&,float64&)",
+    "Parsek.MeasuredOrbit::TrySelectPairs(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,int32&,int32&,bool&,int32&,int32&,string&)",
+    "Parsek.MeasuredOrbit::TrySolveArc(Vector3d,Vector3d,float64,float64,Parsek.MeasuredOrbit/Elements&,string&)",
     "Parsek.MergeDialog::AdoptExistingSourceVesselsForRetainedParentChainTips(Parsek.RecordingTree,System.Collections.Generic.Dictionary`2<string,bool>,string)",
     "Parsek.MergeDialog::ResetTestOverrides()",
     "Parsek.MergeDialog::TryCommitReFlySupersede()",
@@ -331,7 +348,6 @@ keys = [
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
     "Parsek.ReFlyRevertDialog::Show(Parsek.ReFlySessionMarker,System.Action,System.Action,System.Action)",
     "Parsek.Reaim.ReaimTransferSynthesizer::ProjectOntoPlane(Vector3d,Vector3d)",
-    "Parsek.Reaim.UvLambert::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
     "Parsek.Recording::CapturePreReFlyAnchorTrajectory(string)",
     "Parsek.RecordingEndpointResolver::GetPreferredEndpointBodyName(Parsek.Recording)",
@@ -433,6 +449,7 @@ keys = [
     "Parsek.UI.Gallery.GuiMockSession::NoteScopeBroken(Parsek.UI.Gallery.GuiMockSuppressionSite,string)",
     "Parsek.UnfinishedFlightClassifier::Qualifies(Parsek.Recording,Parsek.ChildSlot,Parsek.RewindPoint)",
     "Parsek.UnfinishedFlightClassifier::ResolveSlotListIndexForRecording(Parsek.RewindPoint,Parsek.Recording)",
+    "Parsek.UvLambert::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.VesselGhoster::get_GhostedCount()",
     "Parsek.VesselNameStore::TryGetDockAbsorb(uint32,Parsek.DockAbsorbRow&)",
     "Parsek.VesselNameStore::TryGetLink(string,Parsek.VesselIdentityLink&)",

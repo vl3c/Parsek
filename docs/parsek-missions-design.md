@@ -371,7 +371,7 @@ Engaged in `MissionLoopUnitBuilder.cs:329` only when not phase-locked. `ReaimCla
 - `PadAlignLaunch` snaps the launch to the recorded body-rotation phase (whole sidereal day).
 - `ArrivalHoldPlanner.ComputeArrivalHold` defers the in-SOI replay (loop-clock dead time at the heliocentric-to-capture boundary, the inverse of a loiter cut) so the destination's deorbit rotation phase recurs and the landing lands on the recorded site, or, for a trip that goes on to the destination's moons, so the moon (or the moons' joint configuration) is back where the recording had it (`design-mission-multimoon-alignment.md`, sections 3 and 9).
 
-Per-window playback substitution happens at runtime via `ReaimPlaybackResolver.Shared` -> `ReaimedTrajectory` (OrbitSegments only; delegates identity / PartEvents). The Lambert solve sits behind the `Reaim/ITransferSolver.cs` seam (`UvLambert.cs`). Everything fails closed to the faithful path. The deep derivation (the flexibility chain L0-L9, the arrival-hold / pre-landing-trim math, the destination-SOI arrival-UT solve and its feasibility envelope) lives in `docs/dev/design-mission-periodicity.md` and `docs/dev/done/plans/reaim-interplanetary-transfers.md`; this section is the overview.
+Per-window playback substitution happens at runtime via `ReaimPlaybackResolver.Shared` -> `ReaimedTrajectory` (OrbitSegments only; delegates identity / PartEvents). The Lambert solve sits behind the `Reaim/ITransferSolver.cs` seam (`Trajectory/UvLambert.cs`, pure math shared with the Mission Profile's measured orbit). Everything fails closed to the faithful path. The deep derivation (the flexibility chain L0-L9, the arrival-hold / pre-landing-trim math, the destination-SOI arrival-UT solve and its feasibility envelope) lives in `docs/dev/design-mission-periodicity.md` and `docs/dev/done/plans/reaim-interplanetary-transfers.md`; this section is the overview.
 
 ### 7.6 Concurrent missions and self-overlap
 
@@ -578,7 +578,7 @@ New source files: `Mission.cs`, `MissionStore.cs`, `MissionStructure.cs`, `Missi
 | Span clock + loop-unit types | `GhostPlaybackLogic.SpanClock.cs` (`LoopUnit`, `LoopUnitSet`, `LoopCut`, `TryComputeSpanLoopUT`) |
 | Engine consumption | `GhostPlaybackEngine.cs` (`SetLoopUnits` `:254`, `UpdateUnitMemberPlayback` `:2119`) |
 | Periodicity | `MissionPeriodicity.cs` (`ExtractConstraints` `:283`, `Solve` `:561`, `TryBuildRelaunchSchedule` `:1049`) |
-| Re-aim | `Reaim/ReaimClassifier.cs`, `ReaimWindowPlanner.cs`, `ReaimLoiterCompressor.cs`, `ArrivalHoldPlanner.cs`, `ReaimPlaybackResolver.cs`, `ReaimedTrajectory.cs`, `UvLambert.cs` |
+| Re-aim | `Reaim/ReaimClassifier.cs`, `ReaimWindowPlanner.cs`, `ReaimLoiterCompressor.cs`, `ArrivalHoldPlanner.cs`, `ReaimPlaybackResolver.cs`, `ReaimedTrajectory.cs`; the solver `Trajectory/UvLambert.cs` |
 | Name / group sync | `MissionGroupLink.cs` (`RenameMissionGroup` `:57`) |
 | UI | `UI/MissionsWindowUI.cs` (`DrawMissionsTabContent`, `DrawMissionHeader`, `ShowsLoopAuthoringControls`, `GetLoopUnitSet`), `MissionPresentation.cs`, `MissionVesselRows.cs` |
 | Serialization | `Mission.Save` / `Load` (`Mission.cs:75` / `:93`), `MissionStore.Save` / `Load`, `ParsekScenario.cs:980` / `:2768` |

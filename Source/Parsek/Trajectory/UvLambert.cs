@@ -1,12 +1,15 @@
 using System;
 
-namespace Parsek.Reaim
+namespace Parsek
 {
     // Universal-variable (Bate-Mueller-White / Curtis "Orbital Mechanics for Engineering Students",
     // Algorithm 5.2) single-revolution Lambert solver: given two position vectors, a time of flight,
     // and the central gravitational parameter, find the velocity at each endpoint of the connecting
     // conic. Re-aim uses it to re-plan the heliocentric transfer to the target's CURRENT position each
-    // window (docs/dev/plans/reaim-interplanetary-transfers.md, Phase 1).
+    // window (docs/dev/plans/reaim-interplanetary-transfers.md, Phase 1); the Mission Profile's
+    // measured orbit (MeasuredOrbit, design-mission-profile.md 4.8.1) solves the orbit through two
+    // recorded positions of a coast with it. It sits in the Trajectory module (floor layer) so both
+    // the Recording and the Reaim modules can call it without an upward edge.
     //
     // PURE: Vector3d (double) math only, no Unity scene state, no shared mutable state - fully
     // unit-testable against textbook solutions (Curtis Example 5.2). OUR code (not a port).
