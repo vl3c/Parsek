@@ -15,6 +15,16 @@ id = "MRW-5-rewatch-jump"
 # prefix e9afb90377c35f63): to=next errS=-0.25 at 10x, to=last (Touchdown, 30 s lead) errS=-0.24,
 # maxRate=1000, seams=2, realS=16.8; restore verified, careerCompare clean.
 #
+# RE-FLOWN GREEN 2026-12-03 `2026-12-03_1609` at 76e6533 (errS -0.22, seams at 100x)
+# (todo REWATCH-WARP-STEPPED-SLOWDOWN, design 13 item 4): the jump
+# now steps down one rung at a time, each eased over 1 s and held 1 s (every step silent; a
+# step down that is not one rung from a settled rate is instant), and above 100x reaches the
+# 100x cap 120 game s before each seam (SeamLeadSeconds). The pins stand:
+# 10x needs 15.7 game s to the target (100x 182.5, 1000x 850.5) and the seam cap never limits
+# a rung at or under 100x, so the long jump's first rung (about 1,200 s out) is 100x or more and
+# `maxRate=` reads 100 at least; errS stays inside the 0.25 s tolerance. Watch the seams: the
+# 120 s before each one run at 100x (about 1.2 real s), the successor kept built.
+#
 # HOST: `b2-lko-craft` (B2 / B4's host, SANDBOX), the stock Kerbal X on the pad. No committed
 # fixture carries a Rewind-to-Launch save (CommittedFixtureRewindSaveTests), and MRW-1's pad
 # hop is one chain piece, so the lane produces its mission in-run with B4's own flight: an

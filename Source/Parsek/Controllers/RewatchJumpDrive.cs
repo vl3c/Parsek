@@ -30,6 +30,8 @@ namespace Parsek
         /// <summary>A stock time warp key (increase, decrease, stop) went down this frame.</summary>
         internal bool WarpKeyPressed;
         internal int CurrentRateIndex;
+        /// <summary>The live warp rate (inside an eased change it lags the rung).</summary>
+        internal float CurrentRate;
         /// <summary>The rate index stock applied after the jump's last request (-1 before the first).</summary>
         internal int LastAppliedIndex;
         /// <summary>The jump's last request (-1 before the first).</summary>
@@ -42,6 +44,8 @@ namespace Parsek
         internal int CeilingIndex;
         /// <summary>Stock's warp mode is physics (LOW): its rate indices are not the rails rates the ladder reads.</summary>
         internal bool LowMode;
+        /// <summary>The most real seconds one Update can advance (the larger of the physics tick and Unity's maximumDeltaTime).</summary>
+        internal double TickRealS;
     }
 
     /// <summary>The decision of one jump tick.</summary>
@@ -57,17 +61,15 @@ namespace Parsek
     /// The Mission Rewatch jump's drive, pure (docs/dev/design-mission-rewatch.md 13): a real rails
     /// warp Parsek steps itself (owner, 2026-12-01: "i prefer going through warp, makes it feel
     /// like actually watching the missions instead of teleporting"), on the shared
-    /// <see cref="WarpLadder"/> with a player's margins, slowing to <see cref="SeamRateCap"/>
-    /// across every chain seam of the mission so the far watch's hand-over to the next piece
-    /// (the watched successor's warp-hide exemption) sees the seam, and 1x at the target. A stock
+    /// stepped slowdown (<see cref="WarpLadder.SteppedRateIndex"/>: one rung at a time, each
+    /// settling <see cref="RewatchDecisions.WarpStepSettleRealSeconds"/>, every change silent),
+    /// slowing to <see cref="SeamRateCap"/> across every chain seam of the mission so the far
+    /// watch's hand-over to the next piece (the watched successor's warp-hide exemption) sees the
+    /// seam, and 1x at the target. A stock
     /// warp key or a rate the jump did not set cancels it; the rate is then the player's.
     /// </summary>
     internal static class RewatchJumpDrive
     {
-        /// <summary>Real seconds an upper rung must be able to run before the target (about 20 physics ticks).</summary>
-        internal const double UpperMinRealSeconds = 0.4;
-        /// <summary>Real seconds on the bottom rung (5x): 1x takes over 2.5 game seconds out, as the harness verb's.</summary>
-        internal const double BottomMinRealSeconds = 0.5;
         /// <summary>The clock is at the target within this (one 1x frame plus rounding).</summary>
         internal const double ArrivalToleranceSeconds = 0.25;
         /// <summary>
@@ -79,6 +81,12 @@ namespace Parsek
         internal const double SeamRateCap = 100.0;
         /// <summary>Game seconds after a seam the cap still holds, while the watch moves to the next piece.</summary>
         internal const double SeamPassSeconds = 60.0;
+        /// <summary>
+        /// Game seconds before a seam the cap already holds: the successor is built from 120 game
+        /// seconds before the seam, so the descent to the cap ends there and those 120 s run at
+        /// the cap (1.2 real seconds at 100x), not inside the last ease into it.
+        /// </summary>
+        internal const double SeamLeadSeconds = 120.0;
 
         /// <summary>
         /// The first seam not yet cleared: the smallest seam UT whose pass window
@@ -102,30 +110,28 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The rate index for this frame: the shared ladder toward the target, and above
-        /// <see cref="SeamRateCap"/> only while that rung can still step down before the next seam
-        /// (inside a seam's pass window the cap holds).
+        /// The rate index for this frame: the stepped slowdown toward the target
+        /// (<see cref="WarpLadder.SteppedRateIndex"/>, each rung settles
+        /// <see cref="RewatchDecisions.WarpStepSettleRealSeconds"/> on the way down to 1x at the
+        /// target), and above <see cref="SeamRateCap"/> only while the same stepped slowdown can
+        /// still bring it down to the highest rung at or under the cap by <see cref="SeamLeadSeconds"/>
+        /// before the next seam (from there through the seam's pass window the cap holds).
         /// </summary>
         internal static int SelectRateIndex(double nowUT, double targetUT, double seamUT, IList<float> rates,
-            int ceilingIndex)
+            int ceilingIndex, double tickRealS)
         {
-            double remaining = targetUT - nowUT;
-            int index = WarpLadder.SelectRateIndex(remaining, rates, ceilingIndex, 0.0,
-                UpperMinRealSeconds, BottomMinRealSeconds);
+            double dwell = RewatchDecisions.WarpStepSettleRealSeconds;
+            double ease = RewatchDecisions.WarpStepEaseRealSeconds;
+            int index = WarpLadder.SteppedRateIndex(targetUT - nowUT, rates, ceilingIndex, 0, dwell, ease, tickRealS);
             if (double.IsNaN(seamUT) || rates == null)
                 return index;
-            int bottom = WarpLadder.BottomRungIndex(rates);
-            double toSeam = seamUT - nowUT;
-            for (; index > 0; index--)
-            {
-                double rate = rates[index];
-                if (rate <= SeamRateCap)
-                    break;
-                double margin = WarpLadder.MinRealSecondsForRung(index, bottom, UpperMinRealSeconds, BottomMinRealSeconds);
-                if (rate * margin <= toSeam)
-                    break;
-            }
-            return index;
+            int capFloor = 0;
+            for (int k = 1; k < rates.Count; k++)
+                if (rates[k] > 0.0 && rates[k] <= SeamRateCap)
+                    capFloor = k;
+            int seamCap = WarpLadder.SteppedRateIndex(seamUT - SeamLeadSeconds - nowUT, rates, ceilingIndex, capFloor,
+                dwell, ease, tickRealS);
+            return seamCap < index ? seamCap : index;
         }
 
         /// <summary>
@@ -174,14 +180,22 @@ namespace Parsek
                 r.Step = RewatchJumpStep.Arrived;
                 return r;
             }
-            int desired = SelectRateIndex(i.NowUT, i.TargetUT, i.SeamUT, i.Rates, i.CeilingIndex);
+            int desired = SelectRateIndex(i.NowUT, i.TargetUT, i.SeamUT, i.Rates, i.CeilingIndex, i.TickRealS);
             if (desired == i.CurrentRateIndex)
                 return r;
             if (desired == i.LastRequestedIndex && i.CurrentRateIndex == i.LastAppliedIndex)
                 return r;
             r.Step = RewatchJumpStep.SetRate;
             r.RateIndex = desired;
-            r.Instant = WarpLadder.ShouldSetRateInstantly(desired, i.CurrentRateIndex);
+            // A step is stock's eased change (WarpStepEaseRealSeconds), up as well as down: the
+            // stepped slowdown plans each ramp's game time. A step down is eased only as a planned
+            // one-rung step from a settled rate: stock's ease starts from its previous target rate,
+            // so a step down while the climb still eases would first jump back up to the top rung.
+            r.Instant = desired < i.CurrentRateIndex
+                && !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, desired, i.CurrentRate, i.Rates);
+            // An instant step down from a climb still easing goes no higher than the live rate.
+            if (r.Instant)
+                r.RateIndex = WarpLadder.InstantStepDownIndex(desired, i.CurrentRate, i.Rates);
             return r;
         }
 

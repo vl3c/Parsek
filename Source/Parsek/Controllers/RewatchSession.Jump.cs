@@ -250,6 +250,7 @@ namespace Parsek
                 Paused = ReadPaused(),
                 WarpKeyPressed = ReadWarpKeyPressed(),
                 CurrentRateIndex = rateIndex,
+                CurrentRate = rate,
                 LastAppliedIndex = jumpLastApplied,
                 LastRequestedIndex = jumpLastRequested,
                 NowUT = now,
@@ -257,6 +258,7 @@ namespace Parsek
                 SeamUT = seam,
                 Rates = ReadWarpRates(),
                 LowMode = ReadLowWarpMode(),
+                TickRealS = ReadFrameBoundRealS(),
             };
             inputs.CeilingIndex = inputs.Rates != null ? inputs.Rates.Count - 1 : 0;
             RewatchJumpTickResult result = RewatchJumpDrive.DecideTick(inputs);
@@ -473,26 +475,26 @@ namespace Parsek
         }
 
         /// <summary>
-        /// An instant rate change with no stock rate message (the end approach's hold, design
-        /// 11.21; the 3-argument form the far watch and the Ending's drop use). The test seam
-        /// receives it as an instant request.
+        /// A rate change with no stock rate message (the end approach, design 11.21; the
+        /// 3-argument form the far watch and the Ending's drop use): instant, or stock's eased
+        /// change. The test seam receives the instant flag.
         /// </summary>
-        private static void SetWarpRateSilent(int index)
+        private static void SetWarpRateSilent(int index, bool instant)
         {
             if (SetWarpRateForTesting != null)
             {
-                SetWarpRateForTesting(index, true);
+                SetWarpRateForTesting(index, instant);
                 return;
             }
-            SetWarpRateSilentCore(index);
+            SetWarpRateSilentCore(index, instant);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SetWarpRateSilentCore(int index)
+        private static void SetWarpRateSilentCore(int index, bool instant)
         {
             try
             {
-                TimeWarp.SetRate(index, true, false);
+                TimeWarp.SetRate(index, instant, false);
             }
             catch (Exception ex)
             {
@@ -506,7 +508,8 @@ namespace Parsek
         {
             try
             {
-                TimeWarp.SetRate(index, instant);
+                // Silent (no stock rate message): every step of a rewatch slowdown is Parsek's own.
+                TimeWarp.SetRate(index, instant, false);
             }
             catch (Exception ex)
             {

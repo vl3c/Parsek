@@ -73,6 +73,9 @@ namespace Parsek
         private static int endingShown;
         private static bool endingLeaveIssued;
         private static int endingWarpDrops;
+        // Stock's TIMEWARP control lock is held while Ending (RewatchDecisions.EndingBlocksWarpRaise).
+        private static bool endingWarpLockSet;
+        internal const string EndingWarpLockId = "ParsekRewatchEndingWarp";
         // The visit's one on-screen message (the countdown, then the restore message), replaced in place.
         private static ScreenMessage visitMessage;
         // A leave's restore waits behind its on-screen message until a frame has rendered (6.1).
@@ -120,6 +123,8 @@ namespace Parsek
         internal static Func<float> WarpRateForTesting;
         /// <summary>Test seam: set time warp to 1x (null = the game's).</summary>
         internal static Action WarpTo1xForTesting;
+        /// <summary>Test seam: set (true) or remove (false) the Ending's warp lock (null = stock's InputLockManager).</summary>
+        internal static Action<bool> EndingWarpLockForTesting;
         /// <summary>Test seam: the game is paused (null = the game's).</summary>
         internal static Func<bool> PausedForTesting;
         /// <summary>Test seam: the main-menu return's load (null = the game's).</summary>
@@ -1563,6 +1568,42 @@ namespace Parsek
             state = to;
             stateEnteredReal = RealNow();
             ParsekLog.Info(Tag, "State " + from + " -> " + to + " (" + (why ?? "") + ")");
+            ApplyEndingWarpLock(RewatchDecisions.EndingBlocksWarpRaise(to), "state-" + to);
+        }
+
+        /// <summary>
+        /// Sets or removes stock's TIMEWARP control lock (the warp keys and the warp buttons) for
+        /// the end countdown. Programmatic warp changes (the countdown's own drop to 1x) are not
+        /// affected; a warp raised by anything else is still dropped by <see cref="TickEnding"/>.
+        /// </summary>
+        private static void ApplyEndingWarpLock(bool on, string why)
+        {
+            if (on == endingWarpLockSet)
+                return;
+            endingWarpLockSet = on;
+            if (EndingWarpLockForTesting != null)
+                EndingWarpLockForTesting(on);
+            else
+                ApplyEndingWarpLockCore(on);
+            ParsekLog.Info(Tag, (on ? "Ending: time warp raise blocked (stock TIMEWARP lock " : "Ending: time warp raise unblocked (stock TIMEWARP lock ")
+                + EndingWarpLockId + ", " + (why ?? "") + ")");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ApplyEndingWarpLockCore(bool on)
+        {
+            try
+            {
+                if (on)
+                    InputLockManager.SetControlLock(ControlTypes.TIMEWARP, EndingWarpLockId);
+                else
+                    InputLockManager.RemoveControlLock(EndingWarpLockId);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "Ending: time warp lock " + (on ? "set" : "remove") + " threw "
+                    + ex.GetType().Name + ": " + ex.Message);
+            }
         }
 
         private static void ClearVisit()
@@ -1641,6 +1682,7 @@ namespace Parsek
             pendingLeaveReason = RewatchLeaveReason.Aborted;
             stateEnteredReal = 0f;
             state = RewatchState.Idle;
+            ApplyEndingWarpLock(false, "cold-load");
             ClearVisit();
             diskCheckedFolder = null;
             diskCheckedReal = -1000f;
@@ -1727,6 +1769,7 @@ namespace Parsek
             WatchedLineEndForTesting = null;
             PhysicsWarpRatesForTesting = null;
             FrameBoundRealSForTesting = null;
+            EndingWarpLockForTesting = null;
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>

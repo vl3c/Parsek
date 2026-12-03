@@ -20,9 +20,9 @@ namespace Parsek
     /// <see cref="RewatchDecisions.EndCountdownSeconds"/> game seconds before the end UT of the
     /// line the far watch follows, at 1x, with the ghost still drawn and followed. Before it the
     /// clock runs <see cref="RewatchDecisions.EndSettleRealSeconds"/> at 1x: a time warp above 1x
-    /// is brought down within a few frames of the settle, silently (no stock rate message), and a
-    /// warp raised inside the settle goes back to 1x with the reason on the Watching box's hint
-    /// line. The line's end comes from the mission's Profile, built the way the Profile window
+    /// steps down one eased, held rung at a time to reach 1x as the settle begins, silently (no
+    /// stock rate message), and a warp raised inside the settle goes back to 1x at once with the
+    /// reason on the Watching box's hint line. The line's end comes from the mission's Profile, built the way the Profile window
     /// builds it and rebuilt only when the watched recording or the committed state changes.
     /// Pure decisions in <see cref="RewatchEndApproach"/>.
     /// </summary>
@@ -118,13 +118,15 @@ namespace Parsek
                     {
                         endApproachWindowLogged = true;
                         ParsekLog.Info(Tag, string.Format(ic,
-                            "End approach: warp settle window opens remainingS={0} rate={1} rateIndex={2} ladderTopRate={3} settleRealS={4} tickS={5} mode={6} countdownAt={7} (endUT={8} line={9}): the warp goes to 1x silently, {4} s at 1x before the countdown",
+                            "End approach: warp step-down begins remainingS={0} rate={1} rateIndex={2} ladderTopRate={3} settleRealS={4} tickS={5} mode={6} countdownAt={7} (endUT={8} line={9}) holdS={10} easeS={11}: the warp steps down one rung at a time, silently, each eased over {11} s and held {10} s, then {4} s at 1x before the countdown",
                             result.RemainingSeconds.ToString("0.0", ic), rate.ToString("0.##", ic), rateIndex,
                             rates != null && rates.Count > 0 ? rates[rates.Count - 1].ToString("0.##", ic) : "?",
                             RewatchDecisions.EndSettleRealSeconds.ToString("0.0", ic), tick.ToString("0.000", ic),
                             low ? "physics" : "rails",
                             RewatchDecisions.FormatUT(RewatchEndApproach.CountdownStartUT(end.EndUT)),
-                            RewatchDecisions.FormatUT(end.EndUT), end.LineId ?? "(none)"));
+                            RewatchDecisions.FormatUT(end.EndUT), end.LineId ?? "(none)",
+                            RewatchDecisions.WarpStepSettleRealSeconds.ToString("0.0", ic),
+                            RewatchDecisions.WarpStepEaseRealSeconds.ToString("0.0", ic)));
                     }
                     // Rate-limited per (from, to) pair: a new pair prints at once, but an auto
                     // warp (the harness WarpToUT, a stock warp-to) re-raising the same rung every
@@ -132,11 +134,15 @@ namespace Parsek
                     ParsekLog.InfoRateLimited(Tag,
                         "end-approach-clamp-" + rateIndex.ToString(ic) + "-" + result.RateIndex.ToString(ic),
                         string.Format(ic,
-                        "End approach: warp held rateIndex={0} -> {1} rate={2} remainingS={3} inSettle={4} mode={5} (clamp {6}; silent)",
+                        "End approach: warp held rateIndex={0} -> {1} rate={2} remainingS={3} inSettle={4} mode={5} (step {6}; silent, {7})",
                         rateIndex, result.RateIndex, rate.ToString("0.##", ic), result.RemainingSeconds.ToString("0.00", ic),
-                        result.InSettleWindow, low ? "physics" : "rails", endApproachCaps),
+                        result.InSettleWindow, low ? "physics" : "rails", endApproachCaps,
+                        result.Instant ? "instant" : "eased"),
                         1.0);
-                    SetWarpRateSilent(result.RateIndex);
+                    // A planned one-rung step from a settled rate eases like stock; anything else
+                    // (a raised warp, the settle) goes straight back, because stock's ease starts
+                    // from its previous target rate, not the live one.
+                    SetWarpRateSilent(result.RateIndex, result.Instant);
                     endApproachHintActive = true;
                     return;
                 default:
