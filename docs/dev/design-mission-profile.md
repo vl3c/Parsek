@@ -461,7 +461,7 @@ surface (EVA)` from a touchdown, `Jetpack flight` for a surface-to-surface hop, 
 | bound clear -> bound clear | `Orbit change`; `Plane change` when inclination moves over 2 deg and the Ap / Pe RADII (from the body's centre, not the altitudes: a 0.5 to 6.0 deg burn at 80 km failed the test on altitudes) move under 5 %; `Phasing burn` / `Approach burn` inside a Rendezvous (several approach burns within 10 minutes collapse into one row, `Approach burns (3)`) |
 | bound clear -> falling, the ship comes down on that pass | `Deorbit burn` (every body; `Descent burn` on an airless body until 2026-12-03, too close to `Landing burn`) |
 | bound clear -> bound in-air, braking passes recur after it | `Periapsis lowering` (opens the Aerobraking phase) |
-| falling -> bound clear, inside a Descent or Deorbit before any floor entry | `Abort burn` (the phase reads `Descent (aborted)` / `Deorbit (aborted)`, 4.8.4) |
+| bound clear -> falling, then a maneuver back to bound clear before the ground (the ship never came down) | `Orbit change`, both maneuvers, in the orbit phase (owner ruling 2026-12-03, 4.8.3 iii) |
 | inside a Descent, or in the reentry, after the deorbit maneuver; also the braking maneuver that opens the Descent of a straight-down arrival on an airless body (4.8.3 iii) | `Landing burn`, whatever the height |
 | inside a Deorbit, before the atmosphere entry, staying on a falling path | `Correction` |
 | one side unknown and no structural fact decides | `Burn` |
@@ -770,8 +770,31 @@ The rules, in the order they apply. (ii) is decided for a visit before (i) looks
   trim five minutes after the transfer burn is a `Correction` inside the Transfer (the coast
   between reaches and did not go around); a small transfer burn out of a high orbit does not drag
   the orbit change before it into the Transfer (the coast between does not reach, by the band).
-- (iii) Deorbit and descent.
-  - From a stay, the rule is unchanged and now reads the maneuver: Before bound and clear, After
+- (iii) Deorbit and descent are read BACK FROM THE LANDING (owner ruling 2026-12-03 18:50Z).
+  - A Descent, a Deorbit and a Reentry exist only for a fall that ENDS ON THE GROUND: a Surface
+    floor item after it (a touchdown or splashdown, however short: a touch and go is Descent,
+    `On the surface`, Ascent), a line that ends Destroyed inside the fall's floor run, or a line
+    that ends while still on the fall (nothing brought the ship back up). From that end the read
+    walks back over the final fall, over its floor run and the coasts and `Landing burn`s on it,
+    to the maneuver that put the ship on it: Before bound and clear (or, straight down from a leg,
+    the arrival path), After falling. That maneuver's first burn's start is the edge. On an
+    atmosphere body the walk goes back through the final atmosphere stretch (the Reentry, from its
+    first entry) to the maneuver that lowered the low point into the air (the `Deorbit burn`,
+    which opens the Deorbit); passes before the final one that came back out are Aerobraking
+    (4.8.4), and with no such maneuver the edge is the final entry. A path that is still an orbit
+    by its elements when the last maneuver ends and is brought down by the air alone is read the
+    same way: the walk starts at the ground, not at the elements.
+  - A fall that does NOT end on the ground is orbit maneuvering, however low the ship went. A
+    maneuver that leaves the path falling, followed before the ground by a maneuver back to a
+    bound clear orbit, opens no Descent and no Deorbit: both are `Orbit change`s in the orbit
+    phase, and a low-band run between them with no ground contact stays inside that phase (the
+    low-band fallback already asks for a Surface item after it). An atmosphere dip that exits
+    again keeps its pass reading (4.3 c). There is no `(aborted)` descent.
+  - The low band (the recorder's Approach altitude on an airless body: stock's 100x warp limit,
+    25 km at the Mun, 12 km at Minmus; never tagged while the ship is in orbit) is a backstop
+    only. It places the edge when no maneuver does: an arrival already aimed at the ground with
+    burns only inside the band, or no usable orbit around the burns.
+  - From a stay, the forward reading gives the same maneuver: Before bound and clear, After
     falling, and the ship comes down on that fall (the reading that already tells `Deorbit burn`
     from `Periapsis lowering`, 4.4). It opens the Deorbit (atmosphere) or the Descent (airless) at
     its first burn's start. Burns before it that leave the low point clear are `Orbit change`s (a
@@ -826,12 +849,11 @@ target at the separation instant).
 - `Periapsis lowering`: bound clear to bound in-air, with an aerobraking group after it (4.3 c). It
   opens the Aerobraking phase at its first burn's start; today it sits in the orbit section. When
   the ship comes down on that pass it is the `Deorbit burn`.
-- Aborted legs. A Descent or Deorbit followed, before any floor entry, by a maneuver whose After is
-  bound and clear reads `Descent (aborted)` / `Deorbit (aborted)` and ends at that maneuver's last
-  burn's end (`Abort burn`); the orbit phase resumes. A departure whose After is escaping (energy,
-  not hindsight), followed in the same SOI by a maneuver back to a bound clear orbit with no SOI
-  change between, reads `Escape from <Body> (aborted)` the same way. A transfer that never reached
-  an encounter and never escaped left no trace of the intent and is an `Orbit change`.
+- No aborted legs (owner ruling 2026-12-03 18:50Z): no phase or burn carries an `(aborted)` or
+  `Abort` name. A fall that does not end on the ground opens nothing (4.8.3 iii). The same reading back from the outcome holds for
+  leaving: a departure whose After is escaping, followed in the same SOI by a maneuver back to a
+  bound clear orbit with no SOI change between, is two `Orbit change`s in the orbit phase. A
+  transfer that never reached an encounter and never escaped is an `Orbit change` as before.
 - `<Body> free return`: a leg that leaves an orbit, crosses a child's SOI with no capture and comes
   back to an entry or a stay at the body it left. Today `ArrivalBody` finds no arrival and the
   label is a bare `Transfer`. The `<Body> flyby` sub-phase inside it keeps its name.
@@ -863,7 +885,13 @@ target at the separation instant).
 | Arrival at an airless body, braking maneuver before the low band, never in orbit | Transfer ends and Descent starts at the braking maneuver; `Landing burn`s |
 | Arrival path already aimed at the ground of an airless body, burns only in the low band | Transfer to the low band, then Descent with `Landing burn`s (unchanged) |
 | Arrival at an airless body, far-out burn that aims the path at the ground and leaves it escaping | `Correction` in the Transfer |
-| Deorbit, then a burn back to a clear orbit | `Descent (aborted)`, `Abort burn`, orbit resumes |
+| Deorbit, then a burn back to a clear orbit, never on the ground | two `Orbit change`s; the orbit phase never ends (owner ruling) |
+| The same, the fall dipping into the low band of an airless body before the burn back | the same; the low-band run stays in the orbit phase |
+| Burn to suborbital, burn back to orbit, one revolution, burn to suborbital, touchdown | two `Orbit change`s; Descent from the last maneuver |
+| Deorbit on an airless body, the ship is destroyed on the way down | Descent from the deorbit maneuver, to the destruction |
+| Deorbit on an airless body, the recording ends during the fall | Descent from the deorbit maneuver, to the line's end |
+| Touch and go on an airless body (ground contact for a second, then up) | Descent, `On the surface`, Ascent |
+| Escape burn, then a burn back to a clear orbit before the SOI exit | two `Orbit change`s |
 | Return from the Mun, Pe lowered into the air half way home | `Correction` in `Return to Kerbin`, then Reentry |
 | Return from the Mun into a clear Kerbin orbit, two revolutions, deorbit | Return ends at the SOI exit; `Kerbin orbit`; `Deorbit` |
 | Return from the Mun into a clear Kerbin orbit, recording ends | Return ends at the SOI exit; `Kerbin orbit`; `End: Orbiting Kerbin` |
@@ -1494,15 +1522,18 @@ Section edges (owner request and answers of 2026-12-03, section 4.8):
 | S3 | Bold rows | "all main profile sections should be in bold text" (built: 6.1, 10.2). |
 | S4 | Recordings table rows | Each row stays ONE individual recording (a chain link, the result of the optimizer and finalizer passes); grouping the rows the way the Profile groups its sections is wanted; the optimizer, the finalizer and the Profile "should all work in harmony" (4.9). |
 | S5 | How the Recordings table follows the sections | "Headers, then new cut rules" (decision card, 18:15Z): section headers in the Recordings table first, every row still one recording; then a new split rule version for NEW flights only, old flights never re-cut (4.9 conclusions 3 and 4). |
+| S6 | Descents, and a fall that is undone (18:50Z) | The owner confirmed the readings below (parking-orbit transfer burn, the braking burn of a return into a kept orbit) and added: on an airless body the burn that takes the path from orbital to suborbital starts the Descent; "this should be analyzed by starting from the landing and working back through the recordings"; with an atmosphere "a descent can start from a trajectory which is still an orbit, which passes through the atmosphere, and later atmo braking makes it suborbital", which is why the read starts at the landed state; and a burn to suborbital followed by a burn back to orbit "is not a descent maneuver, no matter how close the vessel gets to the ground, if it does not land, its part of orbital maneuvering" (4.8.3 iii, 4.8.4). The term "injection burn" is not used for the transfer burn out of a parking orbit (his word came from an Apollo documentary's TLI): it is the `Transfer burn`. |
 
 Defaults stated to the owner on 2026-12-03 and not objected to (4.8.4): `Deorbit burn` on every
 body; every burn of a Descent after the deorbit maneuver is a `Landing burn`; a maneuver's burns
 share one name; a measured orbit prints like a stored one with a hover note; plane change on radii;
-the names `Periapsis lowering`, `(aborted)`, `Escape from <Body>`; the rewatch jump rows follow the
+the names `Periapsis lowering`, `Escape from <Body>`; the rewatch jump rows follow the
 new starts.
 
-Readings taken by the design after the 2026-12-03 review, each derived from S1 and open to the
-owner's correction (told to him in the thread the same day):
+Readings taken by the design after the 2026-12-03 review, each derived from S1 and told to the
+owner in the thread the same day. He confirmed the first and the third (S6) and answered the
+second with the read back from the landing (4.8.3 iii), which gives the same edge; the fourth
+stands uncommented:
 
 - "Injection burn" in S1 is the transfer burn out of a parking orbit (it is what his flight shows).
   The `Injection` phase of 3.1, a launch that goes straight into the transfer with no parking
@@ -1577,7 +1608,7 @@ the text above.
 
 Sound as first written, per the review: the rotation sign and the dropped initial rotation, the
 kicks with the revolution stop, a capture in two firings, a capture with a later trim, a deorbit in
-four firings, the two-step descent, the abort, the escape into a solar stay, the exit test for a
+four firings, the two-step descent, the abort (removed afterwards by owner ruling S6), the escape into a solar stay, the exit test for a
 parent, every 4.9 number and the B2 recorder defect (engine events after the terminal orbit's
 epoch in all 13 distinct recordings checked).
 
