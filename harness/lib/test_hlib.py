@@ -11388,6 +11388,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-25-far-watch-snap-back-unsafe-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; todo FAR-WATCH-FENCE-PROOF-FIXTURE (FW-3's snap-back variant) on `kerbin-splashdown-pod-snapback` (W1's host with the capsule on FW-4's arc re-timed, harness/tools/build_far_watch_pod_fixtures.py): a near watch on the ascent ghost reaches 190 km, the takeover is refused unsafe:ReturnTooClose and the 200 km cutoff shows the snap-back message; owed: the first flight, then the ordinary promotion call",
         "FW-26-far-watch-w-buttons-during-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 17.6 / 19.4 on FW-13's host `refly-a-recorded`: the Recordings and Timeline W buttons pressed during a running far watch move the drone between the pod and the probe, and the watched row's W* is not pressed; owed: the first flight, then the ordinary promotion call",
         "FW-27-far-watch-ship-lost-screen.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; design-far-watch.md 7.6 / 19.4 on FW-13's host `refly-a-recorded`: the seam's op=loseship destroys the packed Jumping Flea during the follow, the far watch aborts ShipLost with the drone active, the camera goes to the ship's last place, stock's flight-ended screen shows and its save strips the drone; owed: the first flight, then the ordinary promotion call",
+        "FW-32-far-watch-pause-menu-exit.toml": "tier=operator by the calibration discipline (authored 2026-12-03, never flown), NOT debt; design-far-watch.md 9.3 (revised 2026-12-03, owner request) on FW-10's host `kerbin-splashdown-recorded`: during a far watch the seam's op=pausemenu reads Save greyed and Tracking Station live, and the Tracking Station press ends the far watch first (PlayerStop), then stock's own button runs from a redrawn menu and the Tracking Station loads; owed: the first flight, then the ordinary promotion call",
         "FW-28-far-watch-orbit-contract-fence.toml": "tier=operator by the calibration discipline (authored 2026-12-01, never flown), NOT debt; owner ruling 2026-12-01 20:27Z (todo FAR-WATCH-FENCE-PROOF-FIXTURE) on FW-7's host `cs-career-mun2`: the seam's op=orbitcontract accepts a stock Satellite contract whose goal is the orbit the far-watch drone is on (stock's own orbit test reads atOrbit=True), and the fence keeps the goal, the contract and every milestone from completing while the drone is active; owed: the first flight, then the ordinary promotion call",
         "GA-1-watch-attitude-seams.toml": "tier=operator by the calibration discipline, NOT debt: todo GHOST-ATTITUDE-SEAMS on FW-22's host `eva2-lko-crewed` and FW-22's build plus its act 1 (a near watch of A through its end into the continuation coast and the hand-over to B), gating the watched ghost's aligned axis, the Recorded -> Aligned attitude seam, the watch hand-off seam and their 1.5 s eases; AUTHORED 2026-12-01, never flown; owed: the first flight, then the ordinary promotion call",
         "MV-1-map-view-switch-keeps-icon.toml": "tier=operator by the calibration discipline, NOT debt: todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH on QL-2b's host `career-gs1-two-stage-pad` (a level-0 Tracking Station career), an EVA and a board with map view on; each switch's new active vessel keeps its map icon (`Map view switch: active vessel map state ... action=Restore ... drawNodes=False->True`). Seam-only, no mouse, no focus; operator until measured.",
@@ -19950,6 +19951,36 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertIn("loseship-arg-unread", errs[0])
         text = self._source("TestCommands", "TestCommandFarWatch.cs")
         self.assertIn('case "orbitcontract": args.Op = FarWatchOp.OrbitContract;', text)
+
+    def test_the_pausemenu_op(self):
+        # FW-32 (design 9.3): pausemenu reads one stock pause-menu button and an optional
+        # press; no other key, and no other op reads button or press.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "pausemenu", "button": "save"}))
+        self.assertEqual([], v(0, {"op": "pausemenu", "button": "tracking", "press": "true"}))
+        self.assertEqual([], v(0, {"op": "pausemenu", "button": "revert", "press": False}))
+        bad = [
+            ({"op": "pausemenu"}, "button-missing"),
+            ({"op": "pausemenu", "button": "resume"}, "button-invalid"),
+            ({"op": "pausemenu", "button": "save", "press": "yes"}, "press-invalid"),
+            ({"op": "pausemenu", "button": "save", "index": 1}, "pausemenu-arg-unread"),
+            ({"op": "pausemenu", "button": "save", "dt": 5}, "pausemenu-arg-unread"),
+            ({"op": "status", "button": "save"}, "pausemenu-arg-unread"),
+            ({"op": "start", "index": 1, "press": "true"}, "pausemenu-arg-unread"),
+        ]
+        for args, reason in bad:
+            errs = v(2, args)
+            self.assertEqual(1, len(errs), (args, errs))
+            self.assertIn(reason, errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        arr = StockScreenSourceSyncTests._cs_string_array
+        self.assertEqual(list(hlib.FARWATCH_PAUSEMENU_BUTTONS), arr(text, "PauseMenuButtonValues"))
+        self.assertIn('case "%s": args.Op = FarWatchOp.PauseMenu;' % hlib.FARWATCH_PAUSEMENU_OP, text)
+        self.assertIn('PauseMenuArgUnreadReason = "%s";' % hlib.FARWATCH_PAUSEMENU_ARG_UNREAD_REASON, text)
+        self.assertIn('internal const string ButtonKey = "%s";' % hlib.FARWATCH_BUTTON_KEY, text)
+        self.assertIn('internal const string PressKey = "%s";' % hlib.FARWATCH_PRESS_KEY, text)
+        for reason in ("button-missing", "button-invalid", "press-invalid"):
+            self.assertIn('= "%s";' % reason, text)
 
     def test_the_loseship_op(self):
         # FW-27 (design 7.6, the ship-lost screen): loseship destroys the running watch's own
