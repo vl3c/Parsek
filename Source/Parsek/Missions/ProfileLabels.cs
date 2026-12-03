@@ -63,6 +63,8 @@ namespace Parsek
 
         private static string TransferLabel(ProfilePhase p, string launchBody)
         {
+            if (!string.IsNullOrEmpty(p.FreeReturnBody)) return p.FreeReturnBody + " free return";
+            if (p.Escape && !string.IsNullOrEmpty(p.Body)) return "Escape from " + p.Body;
             string target = p.TargetBody;
             if (string.IsNullOrEmpty(target)) return "Transfer";
             return string.Equals(target, launchBody, StringComparison.Ordinal)

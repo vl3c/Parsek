@@ -81,6 +81,9 @@ namespace Parsek
             public ProfileOrbit EndOrbit;
             // A coast between two burns of one maneuver: it decides nothing (4.8.2).
             public bool InsideManeuver;
+            // (iv): the ground follows before a revolution, so the coast is falling.
+            public bool ForcedFalling;
+            public Visit Visit;
 
             // Burn.
             public double BurnStart;
@@ -459,7 +462,22 @@ namespace Parsek
                 FindElements(ctx, c, i == ctx.Items.Count - 1, lastBurnEnd);
                 if (!c.HasElements) c.HeldAltitude = HeldAltitude(ctx, c);
             }
-            MarkEncounters(ctx);
+            MarkDirectEncounters(ctx);
+            RefreshSides(ctx);
+            BuildManeuvers(ctx);
+            BuildVisits(ctx);
+            ApplyGroundBeatsPeriapsis(ctx);
+            RefreshSides(ctx);
+            // 4.8.3: (ii) is decided for a visit before (i) looks at it.
+            ReadArrivalStays(ctx);
+            WalkDepartures(ctx);
+            RefreshSides(ctx);
+        }
+
+        // The orbit facts of every coast end, every burn side and every maneuver side, from the
+        // coast facts as they stand (elements, holds, encounters, the ground).
+        private static void RefreshSides(Ctx ctx)
+        {
             for (int i = 0; i < ctx.Items.Count; i++)
             {
                 Item c = ctx.Items[i];
@@ -473,7 +491,11 @@ namespace Parsek
                 ctx.Items[i].Before = BurnBeforeOrbit(ctx, i);
                 ctx.Items[i].After = BurnAfterOrbit(ctx, i);
             }
-            BuildManeuvers(ctx);
+            foreach (Maneuver m in ctx.Maneuvers)
+            {
+                m.Before = ctx.Items[m.First].Before;
+                m.After = ctx.Items[m.Last].After;
+            }
         }
 
         // Stored tier: the elements of a non-predicted on-rails checkpoint in the coast; the
@@ -541,9 +563,8 @@ namespace Parsek
         }
 
         // Encounter (hindsight): a coast that ends in an SOI change is an encounter of the next
-        // body; walking back over burns that only corrected the orbit (the semi-major axis moved
-        // by at most BurnCorrectionRelSma) marks the coasts before them too.
-        private static void MarkEncounters(Ctx ctx)
+        // body. Rule (i) (WalkDepartures) marks the coasts before it that were on the way.
+        private static void MarkDirectEncounters(Ctx ctx)
         {
             List<Item> items = ctx.Items;
             for (int i = 0; i + 1 < items.Count; i++)
@@ -555,14 +576,6 @@ namespace Parsek
                 c.EncounterBody = next.Body;
                 c.DirectEncounter = true;
                 c.EncounterIsExit = string.Equals(ctx.Facts(c.Body).ParentName, next.Body, StringComparison.Ordinal);
-                int k = i;
-                while (k - 2 >= 0 && items[k - 1].Type == ItemType.Burn && items[k - 2].Type == ItemType.Coast
-                    && SameBodyStrict(items[k - 2].Body, c.Body) && IsCorrection(items[k - 2], items[k]))
-                {
-                    items[k - 2].EncounterBody = c.EncounterBody;
-                    items[k - 2].EncounterIsExit = c.EncounterIsExit;
-                    k -= 2;
-                }
             }
         }
 
@@ -590,6 +603,12 @@ namespace Parsek
                 o = Held(c.HeldAltitude, c.Body);
             else
                 o = StructuralCoastOrbit(ctx, i);
+            if (c.ForcedFalling && o.Kind != ProfileOrbitKind.Falling)
+            {
+                o.Periapsis = ctx.HasAtmosphere(c.Body) ? ProfilePeriapsis.InAir : ProfilePeriapsis.SubSurface;
+                if (o.Tier == ProfileEvidenceTier.None) o.Tier = ProfileEvidenceTier.Structural;
+                if (o.Energy == ProfileOrbitEnergy.Unknown) o.Energy = ProfileOrbitEnergy.Bound;
+            }
             o.Body = c.Body;
             if (!string.IsNullOrEmpty(c.EncounterBody))
             {

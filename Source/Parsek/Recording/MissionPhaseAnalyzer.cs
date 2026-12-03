@@ -145,6 +145,10 @@ namespace Parsek
         public double EndUT;
         public string Body;
         public string TargetBody;
+        // Transfer: a leg that ends around the parent of the body it left (4.8.4).
+        public bool Escape;
+        // Transfer: a leg that came back to the body it left after this body's flyby.
+        public string FreeReturnBody;
         public string Rule;
         public ProfileEvidenceTier Tier = ProfileEvidenceTier.Structural;
         // Rendezvous / Docked: the dock anchor (partner, which side kept the identity).
@@ -284,6 +288,7 @@ namespace Parsek
             public readonly List<EngineFiring> Firings = new List<EngineFiring>();
             public readonly List<Item> Items = new List<Item>();
             public readonly List<Maneuver> Maneuvers = new List<Maneuver>();
+            public readonly List<Visit> Visits = new List<Visit>();
             public readonly List<PassGroup> PassGroups = new List<PassGroup>();
             public readonly List<DeltaVSnapshot> Snapshots = new List<DeltaVSnapshot>();
             public readonly Dictionary<string, RecordingOptimizer.BodyFacts> FactsCache =

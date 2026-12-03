@@ -1,0 +1,463 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    // Stratum (a), the second half (design section 4.8.3): the phases are STAYS (an orbit, the
+    // surface, docked) joined by LEGS. A VISIT is the line's time around one body between two
+    // SOI changes. Rule (ii) reads a visit entered by an SOI exit into a bound clear orbit
+    // forward from the exit and says whether a stay starts in it and where; rule (i) walks
+    // back from an encounter over the maneuvers of a stay to the one that left it; rule (iv)
+    // lets the ground beat a periapsis. The names (ii) decides go above table 4.4 (4.8.4).
+    internal static partial class MissionPhaseAnalyzer
+    {
+        /// <summary>A coast WENT AROUND when it alone counts this many revolutions.</summary>
+        internal const double WentAroundRevolutions = 0.75;
+
+        /// <summary>A coast reaches the parent's SOI when its apoapsis radius is at least this
+        /// fraction of the SOI radius (or it is escaping).</summary>
+        internal const double ExitReachSoiFraction = 0.9;
+
+        internal const string RuleCorrectionInLeg = "correction-in-leg";
+        internal const string RuleCorrectionBeforeStay = "correction-before-stay";
+        internal const string RuleArrivalCapture = "arrival-capture";
+        internal const string RuleSoiIntoOrbit = "soi-into-orbit";
+
+        /// <summary>One visit: items <see cref="First"/> to <see cref="Last"/> around one body.</summary>
+        private sealed class Visit
+        {
+            public int First;
+            public int Last;
+            public string Body;
+            // Entered by an SOI exit from one of this body's children.
+            public bool EnteredByExit;
+            // Rule (ii) read this visit (entered by an exit into a bound clear orbit).
+            public bool ReadByArrival;
+            // (ii): no stretch of the visit was real; the leg runs across it.
+            public bool NoStay;
+            // (ii): where the stay starts, and the arrival maneuver that started it (null when
+            // it starts at the SOI exit itself).
+            public double StayStartUT = double.NaN;
+            public Maneuver Arrival;
+            public bool StayAtEntry;
+        }
+
+        private enum StretchEnd { SoiChange = 0, LineEnd, Floor, Maneuver, Dock }
+
+        private struct StretchRead
+        {
+            public bool Real;
+            public Maneuver Candidate;
+            public double CandidateUT;
+            public Maneuver EndManeuver;
+        }
+
+        // ------------------------------------------------------------------ visits
+
+        private static void BuildVisits(Ctx ctx)
+        {
+            ctx.Visits.Clear();
+            Visit open = null;
+            for (int i = 0; i < ctx.Items.Count; i++)
+            {
+                Item it = ctx.Items[i];
+                if (open == null || IsSoiChangeAt(ctx, i))
+                {
+                    open = new Visit { First = i, Body = it.Body };
+                    if (i > 0)
+                        open.EnteredByExit = string.Equals(ctx.Facts(ctx.Items[i - 1].Body).ParentName, it.Body,
+                            StringComparison.Ordinal);
+                    ctx.Visits.Add(open);
+                }
+                open.Last = i;
+                if (string.IsNullOrEmpty(open.Body)) open.Body = it.Body;
+                it.Visit = open;
+            }
+        }
+
+        // Item i starts on another body than item i - 1, both in space: an SOI change.
+        private static bool IsSoiChangeAt(Ctx ctx, int i)
+        {
+            if (i <= 0) return false;
+            Item a = ctx.Items[i - 1], b = ctx.Items[i];
+            return IsSpaceItem(a) && IsSpaceItem(b) && !string.IsNullOrEmpty(a.Body) && !string.IsNullOrEmpty(b.Body)
+                   && !SameBodyStrict(a.Body, b.Body);
+        }
+
+        // ------------------------------------------------------------------ coast facts
+
+        /// <summary>A bound clear coast's duration over its own period (stored elements, or the
+        /// circular period at a held altitude); zero for any other coast, a coast inside a
+        /// maneuver, or one the ground claimed (iv).</summary>
+        private static double Revolutions(Ctx ctx, Item c)
+        {
+            if (c.Type != ItemType.Coast || c.InsideManeuver || c.ForcedFalling) return 0;
+            var f = ctx.Facts(c.Body);
+            if (!f.Known || !(f.GravParameter > 0)) return 0;
+            double a;
+            if (c.HasElements)
+            {
+                ProfileOrbit o = FromSegment(c.FirstElements, f, ProfileEvidenceTier.Stored);
+                if (o.Energy != ProfileOrbitEnergy.Bound || o.Periapsis != ProfilePeriapsis.Clear) return 0;
+                a = c.FirstElements.semiMajorAxis;
+            }
+            else if (!double.IsNaN(c.HeldAltitude))
+                a = f.Radius + c.HeldAltitude;
+            else
+                return 0;
+            if (!(a > 0)) return 0;
+            double period = 2 * Math.PI * Math.Sqrt(a * a * a / f.GravParameter);
+            return period > 0 ? (c.End - c.Start) / period : 0;
+        }
+
+        private static bool WentAround(Ctx ctx, Item c) => Revolutions(ctx, c) >= WentAroundRevolutions;
+
+        /// <summary>
+        /// The coast's orbit already gets to <paramref name="target"/> (4.8.3, a copy of the
+        /// optimizer's band test): for a child of the coast's body, its apoapsis radius is at
+        /// least the child's periapsis radius minus its SOI radius and its periapsis radius at
+        /// most the child's apoapsis radius plus its SOI radius; for the parent, it escapes or
+        /// its apoapsis radius reaches <see cref="ExitReachSoiFraction"/> of the SOI radius.
+        /// </summary>
+        private static bool Reaches(Ctx ctx, Item c, string target)
+        {
+            if (string.IsNullOrEmpty(target) || string.IsNullOrEmpty(c.Body)) return false;
+            var f = ctx.Facts(c.Body);
+            if (!f.Known) return false;
+            double ap, pe;
+            if (c.HasElements)
+            {
+                double a = c.LastElements.semiMajorAxis, e = c.LastElements.eccentricity;
+                if (double.IsNaN(a) || double.IsNaN(e)) return false;
+                ap = e < 1 && a > 0 ? a * (1 + e) : double.PositiveInfinity;
+                pe = a * (1 - e);
+            }
+            else if (!double.IsNaN(c.HeldAltitude))
+                ap = pe = f.Radius + c.HeldAltitude;
+            else
+                return false;
+            if (string.Equals(f.ParentName, target, StringComparison.Ordinal))
+                return double.IsInfinity(ap) || (f.SoiRadius > 0 && ap >= ExitReachSoiFraction * f.SoiRadius);
+            var t = ctx.Facts(target);
+            if (!t.Known || !string.Equals(t.ParentName, c.Body, StringComparison.Ordinal)
+                || double.IsNaN(t.OrbitSma) || double.IsNaN(t.SoiRadius))
+                return false;
+            double ecc = double.IsNaN(t.OrbitEcc) ? 0 : t.OrbitEcc;
+            return ap >= t.OrbitSma * (1 - ecc) - t.SoiRadius && pe <= t.OrbitSma * (1 + ecc) + t.SoiRadius;
+        }
+
+        // ------------------------------------------------------------------ (iv)
+
+        // (iv) The ground beats a periapsis: a coast that did not go around and ends at a floor
+        // run that ends on the ground (a touchdown, or the line destroyed inside it) is falling,
+        // whatever its elements say. A pass that exits again is not touched.
+        private static void ApplyGroundBeatsPeriapsis(Ctx ctx)
+        {
+            for (int i = 0; i < ctx.Items.Count; i++)
+            {
+                Item c = ctx.Items[i];
+                if (c.Type != ItemType.Coast || c.InsideManeuver) continue;
+                if (!FloorRunEndsOnGround(ctx, i) || WentAround(ctx, c)) continue;
+                c.ForcedFalling = true;
+            }
+        }
+
+        // The floor run right after item i reaches the surface, or the line ends destroyed
+        // inside it, with no space item between.
+        private static bool FloorRunEndsOnGround(Ctx ctx, int i)
+        {
+            if (i + 1 >= ctx.Items.Count || ctx.Items[i + 1].Type != ItemType.Floor) return false;
+            for (int k = i + 1; k < ctx.Items.Count; k++)
+            {
+                Item it = ctx.Items[k];
+                if (it.Type != ItemType.Floor) return false;
+                if (it.Regime == ProfileRegime.Surface) return true;
+            }
+            return ctx.Plan.Terminal == TerminalState.Destroyed;
+        }
+
+        // ------------------------------------------------------------------ (ii)
+
+        // (ii) Arrival by SOI exit into a bound clear orbit. Each stretch of the visit is read
+        // forward from its start; the first real one says where the stay starts. A visit with
+        // no real stretch has no stay: the leg runs across it.
+        private static void ReadArrivalStays(Ctx ctx)
+        {
+            foreach (Visit v in ctx.Visits)
+            {
+                if (!v.EnteredByExit) continue;
+                Item first = ctx.Items[v.First];
+                if (first.Type != ItemType.Coast || first.StartOrbit.Kind != ProfileOrbitKind.InOrbit) continue;
+                v.ReadByArrival = true;
+                ReadVisitStretches(ctx, v);
+                ForceArrivalNames(ctx, v);
+            }
+        }
+
+        private static void ReadVisitStretches(Ctx ctx, Visit v)
+        {
+            int start = v.First;
+            double startUT = ctx.Items[v.First].Start;
+            Maneuver startManeuver = null;
+            while (true)
+            {
+                StretchRead r = ReadStretch(ctx, v, start, startUT, startManeuver);
+                if (r.Real)
+                {
+                    v.StayStartUT = r.CandidateUT;
+                    v.Arrival = r.Candidate;
+                    v.StayAtEntry = r.Candidate == null;
+                    return;
+                }
+                // Read again from a later maneuver that makes the path bound and clear again.
+                Maneuver back = r.EndManeuver != null ? NextManeuverBackToOrbit(ctx, v, r.EndManeuver) : null;
+                if (back == null)
+                {
+                    v.NoStay = true;
+                    return;
+                }
+                start = back.Last + 1;
+                startUT = ctx.Items[back.Last].BurnEnd;
+                startManeuver = back;
+            }
+        }
+
+        // One stretch, from item `start` to the first of: an SOI change, a floor entry, a
+        // maneuver that leaves the path falling or escaping, a dock, the line's end. The
+        // candidate is the first maneuver in it that changes the semi-major axis by more than
+        // BurnCorrectionRelSma, else the stretch's own start (startManeuver on a re-read).
+        private static StretchRead ReadStretch(Ctx ctx, Visit v, int start, double startUT, Maneuver startManeuver)
+        {
+            var r = new StretchRead();
+            double dock = FirstDockIn(ctx, startUT, ctx.Items[v.Last].End);
+            Maneuver cand = null;
+            double revsFromCand = 0, revsFromStart = 0;
+            StretchEnd end = StretchEnd.SoiChange;
+            bool stopped = false;
+            for (int i = start; i <= v.Last && !stopped; i++)
+            {
+                Item it = ctx.Items[i];
+                if (!double.IsNaN(dock) && it.Start >= dock - 1e-6) { end = StretchEnd.Dock; stopped = true; continue; }
+                if (it.Type == ItemType.Floor) { end = StretchEnd.Floor; stopped = true; continue; }
+                if (it.Type == ItemType.Coast)
+                {
+                    double revs = Revolutions(ctx, it);
+                    revsFromStart += revs;
+                    revsFromCand += revs;
+                    continue;
+                }
+                Maneuver m = it.Maneuver;
+                if (LeavesFallingOrEscaping(m.After)) { end = StretchEnd.Maneuver; r.EndManeuver = m; stopped = true; continue; }
+                if (cand == null && ChangesSemiMajorAxis(m))
+                {
+                    cand = m;
+                    revsFromCand = 0;
+                }
+                i = m.Last;
+            }
+            if (!stopped)
+                end = !double.IsNaN(dock) ? StretchEnd.Dock
+                    : v.Last == ctx.Items.Count - 1 ? StretchEnd.LineEnd : StretchEnd.SoiChange;
+            Maneuver arrival = cand ?? startManeuver;
+            double revsCounted = cand != null ? revsFromCand : revsFromStart;
+            r.Candidate = arrival;
+            r.CandidateUT = arrival != null ? ctx.Items[arrival.Last].BurnEnd : startUT;
+            r.Real = revsCounted >= WentAroundRevolutions || end == StretchEnd.Dock || end == StretchEnd.LineEnd
+                     || (arrival != null && end == StretchEnd.Maneuver);
+            return r;
+        }
+
+        private static bool LeavesFallingOrEscaping(ProfileOrbit after)
+            => after.Kind == ProfileOrbitKind.Falling || after.Energy == ProfileOrbitEnergy.Escaping;
+
+        // Elements on both sides and a semi-major axis change over BurnCorrectionRelSma.
+        private static bool ChangesSemiMajorAxis(Maneuver m)
+        {
+            if (!m.Before.HasElements || !m.After.HasElements) return false;
+            double a0 = m.Before.Elements.semiMajorAxis, a1 = m.After.Elements.semiMajorAxis;
+            if (double.IsNaN(a0) || double.IsNaN(a1)) return false;
+            if (Math.Sign(a0) != Math.Sign(a1)) return true;
+            return Math.Abs(a1 - a0) / Math.Max(1.0, Math.Abs(a0)) > RecordingOptimizer.BurnCorrectionRelSma;
+        }
+
+        private static double FirstDockIn(Ctx ctx, double fromUT, double toUT)
+        {
+            double dock = double.NaN;
+            foreach (ProfileAnchorInput a in ctx.Line.Anchors)
+                if (a.Kind == ProfileEventKind.Docking && a.UT > fromUT + 1e-6 && a.UT <= toUT + 1e-6
+                    && (double.IsNaN(dock) || a.UT < dock))
+                    dock = a.UT;
+            return dock;
+        }
+
+        // The first maneuver after `after` in the visit, before any floor entry, whose orbit
+        // after is bound and clear again.
+        private static Maneuver NextManeuverBackToOrbit(Ctx ctx, Visit v, Maneuver after)
+        {
+            for (int i = after.Last + 1; i <= v.Last; i++)
+            {
+                Item it = ctx.Items[i];
+                if (it.Type == ItemType.Floor) return null;
+                if (it.Type != ItemType.Burn) continue;
+                if (it.Maneuver.After.Kind == ProfileOrbitKind.InOrbit) return it.Maneuver;
+                i = it.Maneuver.Last;
+            }
+            return null;
+        }
+
+        // The names (ii) decides, above table 4.4: every maneuver of a visit with no stay is a
+        // correction; before a real stay, corrections; the arrival maneuver, the capture.
+        private static void ForceArrivalNames(Ctx ctx, Visit v)
+        {
+            foreach (Maneuver m in ManeuversIn(ctx, v))
+            {
+                if (v.NoStay) Force(m, ProfileBurnKind.Correction, RuleCorrectionInLeg);
+                else if (m == v.Arrival) Force(m, ProfileBurnKind.Capture, RuleArrivalCapture);
+                else if (ctx.Items[m.Last].BurnEnd <= v.StayStartUT + 1e-6)
+                    Force(m, ProfileBurnKind.Correction, RuleCorrectionBeforeStay);
+            }
+        }
+
+        private static void Force(Maneuver m, ProfileBurnKind kind, string rule)
+        {
+            m.ForcedKind = kind;
+            m.ForcedRule = rule;
+        }
+
+        private static IEnumerable<Maneuver> ManeuversIn(Ctx ctx, Visit v)
+        {
+            foreach (Maneuver m in ctx.Maneuvers)
+                if (m.First >= v.First && m.First <= v.Last) yield return m;
+        }
+
+        // ------------------------------------------------------------------ (i)
+
+        // (i) Departure: from each coast that ends in an SOI change, walk back over the
+        // maneuvers since the stay began. A maneuver is stepped over only when it passes the
+        // correction test, the coast before it reaches the encounter body and did not go
+        // around, and it is not the first maneuver of the stay. The walk only marks coasts as
+        // on the way; the maneuver it stops at names itself by table 4.4.
+        private static void WalkDepartures(Ctx ctx)
+        {
+            for (int i = 0; i < ctx.Items.Count; i++)
+            {
+                Item c = ctx.Items[i];
+                if (c.Type != ItemType.Coast || !c.DirectEncounter) continue;
+                WalkBackFrom(ctx, i);
+            }
+        }
+
+        private static void WalkBackFrom(Ctx ctx, int coast)
+        {
+            List<Item> items = ctx.Items;
+            Item c = items[coast];
+            Visit v = c.Visit;
+            double stayStart = StayStartBefore(ctx, v, coast);
+            Maneuver firstOfStay = FirstManeuverFrom(ctx, v, stayStart);
+            int k = coast;
+            while (k - 1 >= v.First && items[k - 1].Type == ItemType.Burn)
+            {
+                Maneuver m = items[k - 1].Maneuver;
+                int before = m.First - 1;
+                if (before < v.First || items[before].Type != ItemType.Coast || m == firstOfStay) return;
+                if (!double.IsNaN(stayStart) && items[m.First].BurnStart < stayStart - 1e-6) return;
+                Item coastBefore = items[before];
+                if (!IsCorrection(coastBefore, items[m.Last + 1])) return;
+                if (!Reaches(ctx, coastBefore, c.EncounterBody) || WentAround(ctx, coastBefore)) return;
+                for (int j = before; j < k; j++)
+                {
+                    Item it = items[j];
+                    if (it.Type != ItemType.Coast || !string.IsNullOrEmpty(it.EncounterBody)) continue;
+                    it.EncounterBody = c.EncounterBody;
+                    it.EncounterIsExit = c.EncounterIsExit;
+                }
+                k = before;
+            }
+        }
+
+        // Where the stay the walk may not cross began, before item `before`: the stay (ii)
+        // found, a line that starts in orbit, and the end of the last arriving maneuver (the
+        // orbit before it not in orbit, the orbit after it in orbit). NaN when the visit has no
+        // stay before that item.
+        private static double StayStartBefore(Ctx ctx, Visit v, int before)
+        {
+            if (v.NoStay) return double.NaN;
+            double start = v.StayStartUT;
+            Item first = ctx.Items[v.First];
+            if (v.First == 0 && first.Type == ItemType.Coast && first.StartOrbit.Kind == ProfileOrbitKind.InOrbit)
+                start = Later(start, first.Start);
+            foreach (Maneuver m in ManeuversIn(ctx, v))
+            {
+                if (m.Last >= before) break;
+                if (m.Before.Kind != ProfileOrbitKind.InOrbit && m.After.Kind == ProfileOrbitKind.InOrbit)
+                    start = Later(start, ctx.Items[m.Last].BurnEnd);
+            }
+            return start;
+        }
+
+        private static double Later(double a, double b) => double.IsNaN(a) ? b : Math.Max(a, b);
+
+        // The first maneuver of the visit whose first burn starts at or after `ut`.
+        private static Maneuver FirstManeuverFrom(Ctx ctx, Visit v, double ut)
+        {
+            if (double.IsNaN(ut)) return null;
+            foreach (Maneuver m in ManeuversIn(ctx, v))
+                if (ctx.Items[m.First].BurnStart >= ut - 1e-6) return m;
+            return null;
+        }
+
+        // ------------------------------------------------------------------ legs
+
+        /// <summary>Where a departure's leg ends: the body of the first later visit with a stay
+        /// (or a floor, or the line's last visit), and whether the leg passed another body than
+        /// the one it left and its parent. False when the line never leaves the visit.</summary>
+        private static bool ReadLeg(Ctx ctx, Maneuver m, out string finalBody, out bool passesOther)
+        {
+            finalBody = null;
+            passesOther = false;
+            Visit dep = ctx.Items[m.First].Visit;
+            int vi = ctx.Visits.IndexOf(dep);
+            if (vi < 0 || vi + 1 >= ctx.Visits.Count) return false;
+            string parent = ctx.Facts(dep.Body).ParentName;
+            for (int j = vi + 1; j < ctx.Visits.Count; j++)
+            {
+                Visit w = ctx.Visits[j];
+                finalBody = w.Body;
+                if (!SameBodyStrict(w.Body, dep.Body) && !SameBodyStrict(w.Body, parent)) passesOther = true;
+                if (VisitEndsLeg(ctx, w)) break;
+            }
+            return true;
+        }
+
+        // A visit ends a leg when a stay starts in it, or it reaches the floor.
+        private static bool VisitEndsLeg(Ctx ctx, Visit w)
+        {
+            if (w.ReadByArrival) return !w.NoStay;
+            for (int i = w.First; i <= w.Last; i++)
+                if (ctx.Items[i].Type == ItemType.Floor) return true;
+            foreach (Maneuver m in ManeuversIn(ctx, w))
+                if (m.Before.Kind != ProfileOrbitKind.InOrbit && m.After.Kind == ProfileOrbitKind.InOrbit) return true;
+            return false;
+        }
+
+        // ------------------------------------------------------------------ leg names
+
+        // A transfer that ends around the parent of the body it left (not the launch body) is
+        // an escape; one that comes back to the body it left after a flyby is a free return.
+        private static void NameLegs(Ctx ctx)
+        {
+            foreach (ProfilePhase p in ctx.Plan.Phases)
+            {
+                if (p.Kind != ProfilePhaseKind.Transfer) continue;
+                if (string.IsNullOrEmpty(p.TargetBody))
+                {
+                    foreach (ProfilePhase sub in p.SubPhases)
+                        if (sub.Kind == ProfilePhaseKind.Flyby) { p.FreeReturnBody = sub.Body; break; }
+                    continue;
+                }
+                p.Escape = string.Equals(p.TargetBody, ctx.Facts(p.Body).ParentName, StringComparison.Ordinal)
+                           && !string.Equals(p.TargetBody, ctx.Line.LaunchBodyName, StringComparison.Ordinal);
+            }
+        }
+    }
+}

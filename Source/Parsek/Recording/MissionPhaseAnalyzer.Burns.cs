@@ -30,6 +30,9 @@ namespace Parsek
             public int Burns;
             public ProfileOrbit Before;
             public ProfileOrbit After;
+            // A name a stay or leg rule decided (4.8.3), above table 4.4 (4.8.4).
+            public ProfileBurnKind? ForcedKind;
+            public string ForcedRule;
         }
 
         /// <summary>Approach burns are the rendezvous burns this close before the dock; the
@@ -90,7 +93,6 @@ namespace Parsek
         internal const string RuleCaptureAero = "capture-aerobraking";
         internal const string RuleCapture = "capture";
         internal const string RuleCorrection = "correction";
-        internal const string RuleCorrectionGroupedInLeg = "correction-grouped-in-leg";
         internal const string RuleDeparture = "departure";
         internal const string RulePeriapsisRaise = "periapsis-raise";
         internal const string RuleDeorbit = "deorbit";
@@ -298,7 +300,8 @@ namespace Parsek
         // ------------------------------------------------------------------ naming
 
         // Each maneuver is named once, from the orbits outside it, and every burn of it takes
-        // that name (4.8.2); the coasts inside it decide nothing.
+        // that name (4.8.2); the coasts inside it decide nothing. A name a stay or leg rule
+        // decided (4.8.3) goes above the table (4.8.4).
         private static void NameBurns(Ctx ctx)
         {
             BurnRule[] rules = BurnRules();
@@ -313,14 +316,19 @@ namespace Parsek
                 }
                 if (it.Type != ItemType.Burn || it.Maneuver.First != i) continue;
                 Maneuver m = it.Maneuver;
-                BurnFacts f = FactsOfManeuver(ctx, m, leaving);
-                BurnRule rule = MatchBurnRule(rules, f);
-                ProfileBurnKind kind = rule.Names(f);
-                string ruleName = rule.Name;
-                if (IsDepartureGroupedInLeg(leaving, m.Burns, ruleName))
+                ProfileBurnKind kind;
+                string ruleName;
+                if (m.ForcedKind.HasValue)
                 {
-                    kind = ProfileBurnKind.Correction;
-                    ruleName = RuleCorrectionGroupedInLeg;
+                    kind = m.ForcedKind.Value;
+                    ruleName = m.ForcedRule;
+                }
+                else
+                {
+                    BurnFacts f = FactsOfManeuver(ctx, m, leaving);
+                    BurnRule rule = MatchBurnRule(rules, f);
+                    kind = rule.Names(f);
+                    ruleName = rule.Name;
                 }
                 for (int k = m.First; k <= m.Last; k++)
                 {
@@ -337,16 +345,6 @@ namespace Parsek
                 else if (after == ProfileOrbitKind.InOrbit) leaving = false;
             }
         }
-
-        /// <summary>
-        /// A maneuver of two or more burns inside a leg (in transfer) that the table would name
-        /// a departure is read as a correction. Joining firings gives the maneuver known outer
-        /// sides, and without the leg rules of 4.8.3 (ii) the departure row would then open a
-        /// second transfer inside the first; a single burn keeps the table's reading. Interim
-        /// until the stay and leg rules decide where a leg ends (design 10.3).
-        /// </summary>
-        internal static bool IsDepartureGroupedInLeg(bool inTransfer, int burns, string ruleName)
-            => inTransfer && burns >= 2 && string.Equals(ruleName, RuleDeparture, StringComparison.Ordinal);
 
         private static BurnFacts FactsOfManeuver(Ctx ctx, Maneuver m, bool inTransfer)
         {
@@ -366,6 +364,15 @@ namespace Parsek
             f.TargetIsLaunchBody = !string.IsNullOrEmpty(target)
                 && string.Equals(target, ctx.Line.LaunchBodyName, StringComparison.Ordinal)
                 && !string.Equals(target, first.Body, StringComparison.Ordinal);
+            // A departure is named by where its leg ends (4.8.3 ii): the leg runs across
+            // visits with no stay, so an exit to the parent may still be a transfer elsewhere.
+            if (ReadLeg(ctx, m, out string finalBody, out bool passesOther))
+            {
+                f.TargetIsLaunchBody = string.Equals(finalBody, ctx.Line.LaunchBodyName, StringComparison.Ordinal)
+                    && !string.Equals(finalBody, first.Body, StringComparison.Ordinal);
+                f.HasEncounter = passesOther
+                    || !string.Equals(finalBody, ctx.Facts(first.Body).ParentName, StringComparison.Ordinal);
+            }
             f.PlaneChange = IsPlaneChange(m.Before, m.After);
             f.AfterPass = LastFloorWasAPass(ctx, m.First);
             // A maneuver's time to the dock is from its last burn's end.

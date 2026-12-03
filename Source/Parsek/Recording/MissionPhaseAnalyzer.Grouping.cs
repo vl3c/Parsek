@@ -74,6 +74,7 @@ namespace Parsek
             ApplyDockMarks(st);
             BuildPhasesFromMarks(ctx, st.Marks);
             BuildSubPhases(ctx, st);
+            NameLegs(ctx);
         }
 
         private static bool IsLaunchStart(Ctx ctx)
@@ -306,29 +307,21 @@ namespace Parsek
         }
 
         // An SOI change is never a phase boundary inside a transfer (it is an event); it opens a
-        // transfer when the line was in an orbit, and it ends a transfer when the vessel arrives
-        // in a bound clear orbit with nothing later to change it.
+        // transfer when the line was in an orbit, and it ends a transfer when rule (ii) found
+        // the stay starting at the SOI exit itself.
         private static void OnSoiChange(GroupState st, int k)
         {
             Ctx ctx = st.Ctx;
             Item it = ctx.Items[k];
             if (st.Current == ProfilePhaseKind.Transfer)
             {
-                if (it.StartOrbit.Kind == ProfileOrbitKind.InOrbit && NothingLaterInSpace(ctx, k))
-                    Begin(st, it.Start, ProfilePhaseKind.Orbit, it.Body, "soi-into-orbit");
+                if (it.Visit != null && it.Visit.StayAtEntry)
+                    Begin(st, it.Start, ProfilePhaseKind.Orbit, it.Body, RuleSoiIntoOrbit);
                 return;
             }
             if (st.Current == ProfilePhaseKind.Orbit || st.Current == ProfilePhaseKind.Unclassified
                 || st.Current == ProfilePhaseKind.Circularization || st.Current == ProfilePhaseKind.Rendezvous)
                 Begin(st, it.Start, ProfilePhaseKind.Transfer, ctx.Items[k - 1].Body, "soi-exit");
-        }
-
-        private static bool NothingLaterInSpace(Ctx ctx, int k)
-        {
-            for (int i = k + 1; i < ctx.Items.Count; i++)
-                if (ctx.Items[i].Type != ItemType.Coast || !SameBodyStrict(ctx.Items[i].Body, ctx.Items[k].Body))
-                    return false;
-            return true;
         }
 
         // A phase edge sits on the maneuver, never on one firing (4.8.2): a leaving edge at its
@@ -455,7 +448,7 @@ namespace Parsek
             string body = null;
             foreach (Sec s in ctx.Secs)
             {
-                if (s.Start >= p.EndUT - 1e-6) break;
+                if (s.Start > p.EndUT + 1e-6) break;
                 if (!string.IsNullOrEmpty(s.Body)) body = s.Body;
             }
             return string.Equals(body, p.Body, StringComparison.Ordinal) ? null : body;

@@ -95,6 +95,8 @@ Not released yet.
   only Save is greyed. (FAR-WATCH-PAUSE-MENU-EXITS)
 - **Mission Profile: burns a minute or two apart count as one maneuver,** so a transfer with a
   trim or a deorbit in four firings starts its section at once. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
+- **Mission Profile legs run from orbit to orbit:** a burn on the way is a Correction, and an
+  escape reads "Escape from Kerbin", a trip around the Mun "Mun free return".
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't
