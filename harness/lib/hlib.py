@@ -10832,14 +10832,14 @@ SETTINGS_SIDECAR_RELPATH: Tuple[str, ...] = (
 # ParsekSettingsPersistence.Save emits them (bool.ToString() -> "True"/"False");
 # its reader is bool.TryParse, which accepts either casing.
 TRACER_SETTING_KEYS: Tuple[str, ...] = (
-    "ghostRenderTracing", "mapRenderTracing", "ledgerTracing")
+    "ghostRenderTracing", "mapRenderTracing", "ledgerTracing", "renderProbe")
 
 # Sidecar-tracked settings the baseline pins ON (see the section comment above).
 PINNED_ON_SETTING_KEYS: Tuple[str, ...] = ("writeReadableSidecarMirrors",)
 
 
 def render_settings_sidecar_baseline() -> str:
-    """The exact settings.cfg body the harness stages: the three tracer flags
+    """The exact settings.cfg body the harness stages: the four tracer flags
     pinned False and the readable-mirror flag pinned True, nothing else.
 
     The file format is ConfigNode CONTENTS ONLY (no node-name wrapper) - that is

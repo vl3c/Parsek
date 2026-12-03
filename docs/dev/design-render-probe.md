@@ -16,7 +16,8 @@ holds the camera, floating origin, warp, focus and Scatterer state around that m
   Install-wide like the tracing toggles: persisted in the `ParsekSettingsPersistence` sidecar
   (`GameData/Parsek/PluginData/settings.cfg`, key `renderProbe`) and restored on every save load
   (`[SettingsStore] Restored renderProbe <old> -> <new> from persistent store`). Not in the
-  `SetSetting` seam whitelist and not in the harness sidecar baseline: no lane sets it.
+  `SetSetting` seam whitelist, and the harness sidecar baseline pins it off with the tracer flags
+  (`hlib.TRACER_SETTING_KEYS`): no lane turns it on.
 - Host: `Diagnostics/RenderProbeAddon.cs`, `[KSPAddon(Startup.Flight)]`. FLIGHT only. While the
   setting is off it does one bool read per frame and logs nothing.
 - Turning it on (or entering FLIGHT with it on) logs ONE full snapshot, then only changes. A
@@ -26,7 +27,10 @@ holds the camera, floating origin, warp, focus and Scatterer state around that m
   nothing.
 - Ctrl+Shift+Y (both modifiers, either side) logs a MARK line and a fresh snapshot. Y is
   unbound in stock and unused by Parsek and Scatterer. KSP's own key bindings ignore
-  modifiers, so a chord on a bound key (M = map) would fire both.
+  modifiers, so a chord on a bound key (M = map) would fire both. Left Shift and Left Ctrl are
+  stock's throttle up / down in flight, so holding the chord can nudge the throttle of the
+  active vessel (the two mostly cancel); the right-hand modifiers do not. The chord is read only
+  while the probe is on.
 - Pure half: `Diagnostics/RenderProbe.cs` (formats, thresholds, `RenderProbeChangeTracker`);
   Scatterer reflection: `Diagnostics/RenderProbeScattererReader.cs`; xUnit `RenderProbeTests`.
   Every Unity / KSP read sits in a `[MethodImpl(NoInlining)]` helper of the addon.
