@@ -349,12 +349,14 @@ namespace Parsek.Tests
         {
             // Far from the seam: the top rung.
             Assert.Equal(7, RewatchJumpDrive.SelectRateIndex(0.0, 1e7, 1e6, Rails, 7, 0.02));
-            // Above the cap a rung needs its stepped descent to 100x (no hold on 100x) plus one
-            // Update before the seam: 1000x 550 + 20 s, 10000x 7050 + 200 s.
-            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 571.0, 1e7, 1e6, Rails, 7, 0.02));
-            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 569.0, 1e7, 1e6, Rails, 7, 0.02));
-            Assert.Equal(6, RewatchJumpDrive.SelectRateIndex(1e6 - 7251.0, 1e7, 1e6, Rails, 7, 0.02));
-            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 7249.0, 1e7, 1e6, Rails, 7, 0.02));
+            // Above the cap a rung needs its stepped descent to 100x plus one Update, ending
+            // SeamLeadSeconds (120) before the seam: 1000x 120 + 550 + 20 s, 10000x 120 + 7050 + 200 s.
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 691.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 689.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(6, RewatchJumpDrive.SelectRateIndex(1e6 - 7371.0, 1e7, 1e6, Rails, 7, 0.02));
+            Assert.Equal(5, RewatchJumpDrive.SelectRateIndex(1e6 - 7369.0, 1e7, 1e6, Rails, 7, 0.02));
+            // Inside the 120 s lead: the cap.
+            Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 119.0, 1e7, 1e6, Rails, 7, 0.02));
             // 300 s left: 100x (the cap).
             Assert.Equal(4, RewatchJumpDrive.SelectRateIndex(1e6 - 300.0, 1e7, 1e6, Rails, 7, 0.02));
             // Inside the pass window: still the cap.
@@ -648,10 +650,9 @@ namespace Parsek.Tests
             }
             Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
             Assert.True(maxRungAtSeam <= RewatchJumpDrive.SeamRateCap, "rung at a seam " + maxRungAtSeam);
-            // The cap rung is the descent's floor and holds no time, so stock's ease from 1000x
-            // into it ends about at the seam: the live rate there is the cap or the last moments
-            // of that ease (within one Update's margin and the frame's lerp error).
-            Assert.True(maxLiveAtSeam <= RewatchJumpDrive.SeamRateCap * 1.5, "live rate at a seam " + maxLiveAtSeam);
+            // The descent to the cap ends SeamLeadSeconds before the seam, so the successor's
+            // 120 s build window runs at the cap: the live rate at the seam is the cap itself.
+            Assert.True(maxLiveAtSeam <= RewatchJumpDrive.SeamRateCap + 0.01, "live rate at a seam " + maxLiveAtSeam);
             Assert.Equal(2, RewatchSession.LastJumpSeamsCrossed);
             // Every step but the arrival's is eased, and the jump went above the cap between seams.
             Assert.All(instants, instant => Assert.False(instant));

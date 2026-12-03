@@ -79,6 +79,12 @@ namespace Parsek
         internal const double SeamRateCap = 100.0;
         /// <summary>Game seconds after a seam the cap still holds, while the watch moves to the next piece.</summary>
         internal const double SeamPassSeconds = 60.0;
+        /// <summary>
+        /// Game seconds before a seam the cap already holds: the successor is built from 120 game
+        /// seconds before the seam, so the descent to the cap ends there and those 120 s run at
+        /// the cap (1.2 real seconds at 100x), not inside the last ease into it.
+        /// </summary>
+        internal const double SeamLeadSeconds = 120.0;
 
         /// <summary>
         /// The first seam not yet cleared: the smallest seam UT whose pass window
@@ -106,8 +112,8 @@ namespace Parsek
         /// (<see cref="WarpLadder.SteppedRateIndex"/>, each rung settles
         /// <see cref="RewatchDecisions.WarpStepSettleRealSeconds"/> on the way down to 1x at the
         /// target), and above <see cref="SeamRateCap"/> only while the same stepped slowdown can
-        /// still bring it down to the highest rung at or under the cap by the next seam (inside a
-        /// seam's pass window the cap holds).
+        /// still bring it down to the highest rung at or under the cap by <see cref="SeamLeadSeconds"/>
+        /// before the next seam (from there through the seam's pass window the cap holds).
         /// </summary>
         internal static int SelectRateIndex(double nowUT, double targetUT, double seamUT, IList<float> rates,
             int ceilingIndex, double tickRealS)
@@ -121,7 +127,8 @@ namespace Parsek
             for (int k = 1; k < rates.Count; k++)
                 if (rates[k] > 0.0 && rates[k] <= SeamRateCap)
                     capFloor = k;
-            int seamCap = WarpLadder.SteppedRateIndex(seamUT - nowUT, rates, ceilingIndex, capFloor, dwell, ease, tickRealS);
+            int seamCap = WarpLadder.SteppedRateIndex(seamUT - SeamLeadSeconds - nowUT, rates, ceilingIndex, capFloor,
+                dwell, ease, tickRealS);
             return seamCap < index ? seamCap : index;
         }
 
