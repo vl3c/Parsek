@@ -332,6 +332,40 @@ namespace Parsek.Tests
             Assert.False(MissionProfileWindowUI.SumCareer(null, new HashSet<string> { "a" }).Known);
         }
 
+        // catches: a main phase drawn in the body style (owner, 2026-12-03: "all main profile
+        // sections should be in bold text"), or a sub-phase or an event drawn bold with it.
+        [Fact]
+        public void StrongRows_AreTheSummary_TheLines_AndEachLinesMainPhases()
+        {
+            string line = MissionProfileBuilder.LineKeyPrefix + "rec1";
+            Assert.True(MissionProfileWindowUI.IsStrongRow(new MissionProfileRow { Kind = MissionProfileRowKind.Summary }));
+            Assert.True(MissionProfileWindowUI.IsStrongRow(new MissionProfileRow { Kind = MissionProfileRowKind.Line, Key = line }));
+            Assert.True(MissionProfileWindowUI.IsStrongRow(
+                new MissionProfileRow { Kind = MissionProfileRowKind.Phase, Key = "phase:rec1:Orbit:628.0", ParentKey = line }));
+            // A flyby inside a transfer hangs under the transfer's row.
+            Assert.False(MissionProfileWindowUI.IsStrongRow(
+                new MissionProfileRow { Kind = MissionProfileRowKind.Phase, Key = "phase:rec1:Flyby:900.0", ParentKey = "phase:rec1:Transfer:700.0" }));
+            Assert.False(MissionProfileWindowUI.IsStrongRow(new MissionProfileRow { Kind = MissionProfileRowKind.Phase }));
+            Assert.False(MissionProfileWindowUI.IsStrongRow(new MissionProfileRow { Kind = MissionProfileRowKind.Event, ParentKey = line }));
+            Assert.False(MissionProfileWindowUI.IsStrongRow(new MissionProfileRow { Kind = MissionProfileRowKind.SummaryFact, ParentKey = "summary" }));
+            Assert.False(MissionProfileWindowUI.IsStrongRow(new MissionProfileRow { Kind = MissionProfileRowKind.Empty }));
+            Assert.False(MissionProfileWindowUI.IsStrongRow(null));
+        }
+
+        // catches: the builder's phase rows no longer hanging under a line key, so that the
+        // window's bold rule finds no main phase in a real profile.
+        [Fact]
+        public void Gallery_MunReturn_EveryMainPhaseIsStrong_NoEventIs()
+        {
+            MissionProfile p = GuiMockProfileStates.BuildMunReturn();
+            var lineKeys = new HashSet<string>(p.Rows.Where(r => r.Kind == MissionProfileRowKind.Line).Select(r => r.Key));
+            List<MissionProfileRow> main = p.Rows.Where(r => r.Kind == MissionProfileRowKind.Phase && lineKeys.Contains(r.ParentKey)).ToList();
+            Assert.NotEmpty(main);
+            Assert.All(main, r => Assert.True(MissionProfileWindowUI.IsStrongRow(r), r.Element));
+            Assert.All(p.Rows.Where(r => r.Kind == MissionProfileRowKind.Event),
+                r => Assert.False(MissionProfileWindowUI.IsStrongRow(r), r.Element));
+        }
+
         // catches: an empty or "-" Spent cell drawn orange, or a figure left white (design 2.3).
         [Fact]
         public void SpentIsOrange_OnlyWithAFigure()

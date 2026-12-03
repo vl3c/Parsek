@@ -570,7 +570,8 @@ F should open the profile window so the player can choose what to fast forward t
 A row ahead of the clock carries a `>>>` button, which warps there through a real time warp and arrives 10 s
 before the row's moment (30 s before a touchdown, splashdown or dock); the running warp's row
 carries `x` (stop); rows behind the clock carry a greyed `>>>` ("Already passed. Time only moves
-forward in a rewatch"); the phase the mission is in now is drawn bold; while the rewatch enters or
+forward in a rewatch"); the phase the mission is in now is drawn bold in the house green
+(`StatusColorKind.Green`; every main phase is bold, so bold alone would not mark it); while the rewatch enters or
 ends every cell is greyed ("Not available now"). Summary rows, the End row, clipped spans, instants
 after a line's end and other missions' docks have no cell. At the Space Center, in a normal flight
 or watch, and in a rewatch of another mission the window is exactly as sections 2 to 6 describe.
@@ -832,7 +833,9 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
   from ELS rows tagged to the effective ids (`SumCareer`: science, funds and reputation earnings,
   spendings, penalties, milestones and contract results).
 - Draw: seven columns of 2.3; the Element cell carries the depth indent and a caret slot (a
-  clickable glyph on phases and line headers); Summary and line headers bold, the Empty row muted,
+  clickable glyph on phases and line headers); Summary, line headers and each line's main phases bold
+  (`IsStrongRow`, owner 2026-12-03: "all main profile sections should be in bold text"; a sub-phase
+  hangs under a phase row and stays in the body style), the Empty row muted,
   Spent in `StatusColorKind.Orange` whenever the row has a figure (`DrawsSpentInOrange`, the `~`
   included); every cell carries the row's hover for the single-line strip. Collapse state per
   mission id + row key, cleared on open, kept across rebuilds.
