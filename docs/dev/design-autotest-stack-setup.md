@@ -240,8 +240,9 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Five profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock` and
-  `c1-career`.
+  Six profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  `c1-career` and `steam-mirror` (cloned from the owner's Steam install instead of
+  the dev install, below).
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -444,6 +445,86 @@ lacks. Provision it with `provision.py --profile c1-career` (or claim a lease wi
 `ksp_lease.py claim --profile c1-career` and provision under it with `--lease`); a
 spec selects it with `instanceProfile = "c1-career"`. It is a secondary instance under
 the same byte-identical `Parsek.dll` admission rule outside a lease.
+
+`steam-mirror.toml` (2026-12-03) is the one profile whose clone source is NOT the dev
+install: it copies the owner's Steam play install
+(`C:/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program`) with every mod in
+it (Scatterer, EVE volumetric clouds, Parallax, TUFX, Firefly, ReStock, Waterfall and the
+rest), so the render lanes of todo RENDER-PROBE-WHITE-MASK can fly where the owner sees
+the white mask; no other profile carries Scatterer or EVE. The provisioned copy is
+PERMANENT (owner, 2026-12-03): it is kept for later mod-compatibility testing, and
+nothing tears it down or removes it automatically (`--remove` refuses copy 1 by design,
+no tool deletes a copy on its own, a full run provisions only the profiles its plan
+flies). Six profile keys, all optional and absent from every other profile
+(`test_base_install.SteamMirrorProfileTests` pins that), make it work; a profile without
+them behaves exactly as before:
+
+- `baseInstall` may be ABSOLUTE (`provlib.resolve_base_install`: a Windows or POSIX
+  absolute path is taken as given, a relative one joins the umbrella root as always).
+  Every phase reads the base where it read the dev install (mutable surface, Squad /
+  SquadExpansion junction targets, settings.cfg, buildID64, the BUILD-TT Managed
+  references, the Parsek aux fallback).
+- `baseInstallReadOnly = true`: the base is never written. On its own it turns every
+  hard link off: the KSP data dir's shared Unity asset files are copied and the SF9
+  relink pass is skipped (`provlib.profile_links_shared_assets`). The provision run also
+  never clears an attribute of a file that has more than one name
+  (`provision._unlink_existing_file`: the read-only attribute belongs to the FILE, so
+  clearing it through an instance name would change the base's file); such a refusal
+  surfaces instead. Squad / SquadExpansion stay junctions (read only; every delete
+  unlinks a junction, never follows it).
+- `baseInstallLinkAssets = true` (only with `baseInstallReadOnly`): files the game only
+  reads are hard-linked from the base, everything else is a real copy, so a runtime
+  write never reaches the base through a link (a hard link makes the two names ONE file,
+  and .NET `File.WriteAll*`, `StreamWriter` and `ConfigNode.Save` rewrite a file in
+  place). Linked: the KSP data dir's shared asset files (as every dev-install profile
+  links them; one with the read-only attribute is copied), and each file of a copied
+  GameData entry that `provlib.base_gamedata_file_link_decision` names: a type in
+  `BASE_LINK_FILE_EXTENSIONS` (textures `.dds .png .jpg .jpeg .tga .truecolor .argb32 .r8`,
+  models `.mu`, asset bundles `.unity3d .bundle .shab`, sounds `.wav .ogg .mp3`, plugins
+  `.dll .pdb .mdb`, a shipped `.zip`), PluginData included (EVE's 1.4 GB of cloud
+  textures sit in one). Copied: any path with a segment containing `cache`
+  (KSPCommunityFixes' TextureCache, Kopernicus/Cache, ScattererAtmosphereCache), a file
+  with the read-only attribute, and every other type: every `.cfg` (part configs too:
+  Scatterer, EVE and TUFX save their editors' settings into their own `.cfg` files and
+  no rule tells those apart; all of them are about 12 MB), `.txt .xml .json`, binary
+  data such as `.bin .half .sdf`, extensionless files. The rest of the mutable surface
+  (settings.cfg, the top-level PluginData with KSPBurst's extracted compiler, Managed)
+  is copied as on every profile, and the ModuleManager cache is regenerated.
+  `provision._copy_dev_mod_payload` places each entry by that rule for CLONE and
+  `--repair`; every rewrite unlinks the instance name first (`_unlink_existing_file`),
+  so a re-copy never writes through a link. The hashes are unchanged (a linked file
+  hashes as its base file); CLONE logs the linked / copied totals and the manifest's
+  `baseGameData.linkAssets` records the mode. Measured for the owner's install on
+  2026-12-03: about 1.3 GB copied (GameData 0.32 GB, the rest of the surface 0.98 GB)
+  and about 10.1 GB hard-linked (GameData 6.44 GB, shared assets 3.69 GB).
+- `baseGameDataCopy = "all"` replaces `devSourcedMods` (both at once is refused by
+  `provlib.validate_base_install_profile`, checked in `main`). At the start of `run`
+  (`provision._expand_base_gamedata`) the base GameData is listed and
+  `provlib.expand_base_gamedata_profile` sets `devSourcedMods` to every entry, folders
+  and loose files alike (`ModuleManager.4.3.0.dll`, `Blackrack_TUFX.cfg`), minus
+  `provlib.base_gamedata_exclusion_reason`'s set: Squad / SquadExpansion
+  (`stock-junction`), the stack folders kRPC / KRPC.MechJeb / MechJeb2 / Parsek /
+  TestingTools, case-insensitive (`stack-install`; the stack installs its own pins), the
+  four ModuleManager cache files (`mm-cache`, regenerated on first boot) and
+  `baseGameDataExclude` (`profile-exclude`). From there every entry is an ordinary
+  dev-sourced mod: copied, content-hashed, re-hashed by VERIFY, re-copied by `--repair`.
+- The enumeration is recorded under the manifest's `baseGameData` (base path, copied
+  names, excluded names with their reason, the profile's own exclude list; not an
+  admission key), and VERIFY re-lists the base GameData: an entry added to or removed
+  from it since is drift `baseGameData.folders`, which no targeted repair converges (a
+  full re-provision re-enumerates).
+- `cloneSkipTopLevel` adds top-level names the mutable-surface copy skips
+  (case-insensitive) on top of `CLONE_SKIP_TOPLEVEL`: steam-mirror skips the owner's
+  `CKAN` registry, `ckan.exe` and KSP's `PartDatabase.cfg` cache.
+
+Its `[settings]` applies only the unattended, window and determinism keys over the
+owner's settings.cfg and keeps his graphics (quality preset, texture, shadow and
+terrain shader quality, anti-aliasing): render lanes must draw what he sees, and
+Parallax needs the high terrain shader. Nothing in it is pinned, so a Steam-side mod
+update changes the copy at the next provision. kRPC port block 50100. A dry run
+(`provision.py --profile steam-mirror --dry-run`) lists the enumeration and logs, per
+entry and in total, the bytes the clone would copy and the bytes it would hard-link. In
+no cadence tier; no lane selects it yet.
 
 **Pinned optional mods.** An `[[optionalMods]]` entry carrying `pin = "<pins.toml
 table>"` is never looked up in the dev GameData. Its pins table is `kind =
@@ -750,7 +831,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   when the owner is away.
 - **kRPC ports.** The SETTINGS phase stamps the golden kRPC settings with the
   slot's ports: profile base (stock-minimal 50000, stock-tree 50020,
-  modded-compat 50040, modded-restock 50060, c1-career 50080) + `2*(K-1)` for RPC and the next
+  modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100) + `2*(K-1)` for RPC and the next
   port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to

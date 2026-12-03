@@ -427,6 +427,12 @@ namespace Parsek
                 " followJumps={0} jumpSkips={1}", followJumps, jumpSkips);
         }
 
+        /// <summary>The tick summary's origin recentre count (6.3 step 6).</summary>
+        internal static string FormatRecentreSuffix(int recentres)
+        {
+            return string.Format(CultureInfo.InvariantCulture, " recentres={0}", recentres);
+        }
+
         /// <summary>A written follow-target jump (Info, CameraDrone; 16.2).</summary>
         internal static string FormatFollowTargetJumpLine(
             string kind, double droneMoveMeters, double targetJumpMeters, double drawnToTargetMeters,
@@ -453,6 +459,19 @@ namespace Parsek
         {
             return double.IsNaN(meters) || double.IsInfinity(meters)
                 ? "n/a" : meters.ToString("F1", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The per-watch origin line at the end of a watch (Info, 6.3 step 6): the largest
+        /// render-time distance of the drone from the floating origin at 1x. With the per-tick
+        /// re-centre it stays near zero; stock's own threshold would let it reach 500 m.
+        /// </summary>
+        internal static string FormatOriginDistanceLine(double maxDistanceMeters, int samples, string ghostRecordingId)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "origin distance over the watch samples={0} maxOriginDistM={1} ghostRec={2}",
+                samples, samples > 0 ? maxDistanceMeters.ToString("F1", CultureInfo.InvariantCulture) : "n/a",
+                string.IsNullOrEmpty(ghostRecordingId) ? "(none)" : ghostRecordingId);
         }
 
         /// <summary>The per-watch drone-to-ghost line at the end of a watch (Info, 16.2).</summary>
