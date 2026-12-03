@@ -42,7 +42,7 @@ Plan: stamp the terminal orbit from the vessel's own orbit at the end (or mark i
 
 Seen: refly-a's dropped stage reads one `Suborbital flight` from 33.8 to 2348.5 (2,315 s) whose last 1,270 s are the finalizer's predicted coast, entry and crash (`pred=2[1078.1..2348.5]`, terminal Destroyed): no `Reentry` edge and no event in the predicted part. The analyzer skips predicted sections and segments by rule (flown facts only), yet its last phase runs to the predicted end (`ExplicitEndUT`).
 
-Plan: read the predicted tail as what it is, phases from the predicted conic and the terminal state, marked predicted in the hover and never mixed into flown facts.
+Plan: read the predicted tail as what it is, phases from the predicted conic and the terminal state, marked predicted in the hover and never mixed into flown facts. Scheduled with step 2 of design-mission-profile.md 4.8.6: the Descent is read back from the line's end (4.8.3 iii, owner ruling 2026-12-03), and a dropped stage has its end only in the prediction.
 
 ## ~~SPAWN-CLAIM-RESET-BY-FOREIGN-PICKUP~~: a part an earlier flight placed and a later flight's kerbal picked up spawned again after a rewind [FILED 2026-12-02 from lane EVA-18's first flight (`2026-12-02_2103`, PARSEK-FAIL(expectations): the supersede line, the strip scope's adopted-continuation line and its keep line all missing); FIXED 2026-12-02, branch `claude/project-thread-bl2hhq-eva18` (PR #2992, 1.0.4); second layer FIXED 2026-12-02 after re-flight `2026-12-02_2144` (below); xUnit `PickedUpSpawnClaimTests`, `RewindSpawnScopeUnitTests`; EVA-18 LIVE-PROVEN `2026-12-02_2209` PASS; Re-Fly, spawn, high]
 
