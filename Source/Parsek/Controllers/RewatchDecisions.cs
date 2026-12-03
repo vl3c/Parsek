@@ -507,6 +507,14 @@ namespace Parsek
                 || reason == RewatchLeaveReason.MissionButton || reason == RewatchLeaveReason.PauseMenuExit;
         }
 
+        /// <summary>
+        /// The player cannot raise time warp (stock's warp keys and warp buttons, through stock's
+        /// own TIMEWARP control lock): only during the end countdown (owner, 2026-12-03: "block
+        /// raising warp in the 5 second countdown at the end of rewatch").
+        /// </summary>
+        internal static bool EndingBlocksWarpRaise(RewatchState state)
+            => state == RewatchState.Ending;
+
         /// <summary>Time warp is at 1x: rate index 0 and the rate itself back at 1x (no change under way).</summary>
         internal static bool IsWarpAt1x(int rateIndex, float rate)
         {

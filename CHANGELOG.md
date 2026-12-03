@@ -32,6 +32,8 @@ Not released yet.
   stopping 10 s before it (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
 - **A rewatch's end countdown starts 5 s before the end,** after 3 quiet seconds at 1x, and the
   camera stays put to the end. (REWATCH-END-WARP-SETTLE)
+- **Warp can't be raised during a rewatch's 5 s end countdown;** the warp keys and buttons are
+  locked until it ends. (REWATCH-WARP-STEPPED-SLOWDOWN)
 - **Rewatch warp slows down one step at a time,** easing and holding each rate a second, before
   the end and at a jump's target, so the scenery keeps up. (REWATCH-WARP-STEPPED-SLOWDOWN)
 - **Click a ghost's map marker to watch it.** A small menu with a Watch button opens on ghosts
