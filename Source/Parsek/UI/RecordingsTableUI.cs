@@ -538,6 +538,9 @@ namespace Parsek
             public string Key;
             public string DisplayName;
             public List<int> Members;
+            // A single-row block that a mission folder flattened out of its launched vessel's
+            // block carries that block's key, so the folder draws the run's section headers.
+            public string SectionRunKey;
         }
         private int[] sortedIndices; // maps display row -> CommittedRecordings index
         // Keyed on the store's StateVersion, which every committed-list membership mutation

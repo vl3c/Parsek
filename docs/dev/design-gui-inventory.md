@@ -759,6 +759,16 @@ Group, Loop, Period, Watch, Rewind, Re-Fly blank), and the RECORDING leaf (all c
 is no separate detail row: expansion is a caret that renders CHILD rows of the same kinds,
 with box-drawing connectors and per-level indents.
 
+Section headers (2026-12-03, `UI/RecordingsTableUI.SectionHeaders.cs`, design-mission-profile.md
+4.9): inside an expanded chain or grouped block, and among a mission folder's flattened rows of
+the launched vessel, the rows are grouped under the Mission Profile's sections. A header is a
+text line between rows, not a row kind: the table row style, blank toggle and `#` cells, then
+the header in the Name column at the rows' indent and connector in the bold header weight,
+nothing in the other columns, no tooltip, no control (`Ascent`, `Kerbin orbit - Transfer to
+Minmus`). Rows, their order, their columns and their actions do not change; a row no plan covers
+(debris, a recording of no mission line) gets no header; any sort that would put one header's
+rows apart (name, duration) shows none. Derived at draw time, stored nowhere.
+
 Aggregate cells: a folder's `Duration` is the SPAN its descendants cover
 (`GetGroupSpanDuration`: latest EndUT - earliest StartUT, dataless members skipped), the same
 figure a chain block shows, and the folder / chain Duration sort keys use it; the STASH row's

@@ -951,6 +951,11 @@ namespace Parsek
             // hunting through the tree.
             if (displayBlocks != null)
             {
+                // The launched vessel's flattened rows draw their section headers here (design
+                // 4.9), since the folder row stands in for that vessel's block header.
+                string sectionRunKey = null;
+                SectionRowGrouping runSections = null;
+                int runRow = 0, runLastDrawnGroup = -1;
                 for (int i = 0; i < displayBlocks.Count; i++)
                 {
                     var block = displayBlocks[i];
@@ -959,6 +964,25 @@ namespace Parsek
 
                     string connector = TreeConnector(
                         cornerSection == TreeChildSection.Block && i == lastVisibleBlockIdx);
+                    if (block.Members.Count == 1 && !string.IsNullOrEmpty(block.SectionRunKey))
+                    {
+                        if (!string.Equals(block.SectionRunKey, sectionRunKey, StringComparison.Ordinal))
+                        {
+                            sectionRunKey = block.SectionRunKey;
+                            runSections = GetBlockSectionGrouping(sectionRunKey,
+                                SectionRunMembers(displayBlocks, i), committed);
+                            runRow = 0;
+                            runLastDrawnGroup = -1;
+                        }
+                        if (IsRowVisible(committed[block.Members[0]], supersedes))
+                            runLastDrawnGroup = DrawSectionHeaderIfNew(runSections, runRow, runLastDrawnGroup,
+                                ChildConnectorIndent(depth));
+                        runRow++;
+                    }
+                    else
+                    {
+                        sectionRunKey = null;
+                    }
                     if (block.Members.Count > 1)
                     {
                         if (DrawGroupedRecordingBlock(block.Key, block.DisplayName,

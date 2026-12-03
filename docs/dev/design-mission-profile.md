@@ -1071,8 +1071,8 @@ Conclusions, which the rest of the design follows:
    Descent back from the line's end: a dropped stage whose recording stops mid-fall has its end
    only in the finalizer's prediction.
 
-Grouping rows by section (owner's go 2026-12-03, not built yet). Inside one vessel's block of the
-Recordings table (`DrawChainBlock`: a header, then one row per recording), section headers go
+Grouping rows by section (owner's go 2026-12-03, built the same day, as built below). Inside one
+vessel's block of the Recordings table (`DrawChainBlock`: a header, then one row per recording), section headers go
 between the block header and the rows. A table block is not exactly a Profile line: blocks key on
 the tree and vessel pid or on the chain, while a Profile line follows `VesselIdentity` (across a
 dock the merged leg carries the partner's pid, and an undock re-pids, 4.5). So the headers are
@@ -1091,6 +1091,50 @@ Rows, their order, their columns and every row action stay as they are; the head
 draw time from `MissionProfileBuilder`'s plan for that line and stored nowhere. The owner's flight
 would read: `Ascent`, `Circularization`, `Kerbin orbit - Transfer to Minmus` (one old row),
 `Minmus orbit`, `Descent`, `On the surface`.
+
+As built (2026-12-03). The lookup is `Missions/RecordingSections.cs`, pure and Unity-free. Per
+committed TREE it builds the Profile's own lines and plans with the whole tree as the mission (no
+mission, so no include set and no excluded span: the table lists every recording and the map draws
+every committed recording, so a mission's checkboxes never move a header), through
+`MissionProfileBuilder.BuildAnalyzedLines` (the first half of `BuildProfile`), over the
+ERS-effective recording ids the Profile window uses (`StructureListWindowUI.BuildSectionRequest`).
+`RecordingSectionCache.ForRecording(treeId, recordingId)` returns a `RecordingSectionSlice`, never
+null: its `Line` (`RecordingSectionLine`: the line id and EVERY section of the whole vessel line,
+shared by all its pieces, for a consumer that draws a whole line) and its own `Sections` (those
+covering the recording's UT range); or a none answer whose `NoneReason` says why (`not-on-a-line`
+for debris and ids no line holds, `partner-leg`, `collapsed-to-event`, `merged-into-another-line`,
+`hidden-line`, `no-plan`, `line-has-no-section`, `tree-not-committed`, `build-failed`). A
+`RecordingSection` carries its line id, index, start and end UT, the Profile window's label
+(`ProfileLabels.PhaseLabel`), kind, body and target body; a Prelaunch phase folds into the section
+after it, as the window folds it into Launch. A recording that is a piece of several drawn lines (a
+docked leg) reads the line whose pieces share its vessel pid most. A tree is built on its first
+question after an invalidation and every later question is a dictionary read; every tree is
+dropped together when the key moves: `RecordingStore.StateVersion`, the supersede version
+(`EffectiveState.CurrentSupersedeStateVersion`) and `DisplayNames.Version` (a vessel or mission
+rename moves no StateVersion, and labels carry partner names). A section covers a row when it
+overlaps it by at least the 2 s tolerance or by half its own length, so a section that pokes a
+second past a row boundary does not join the next row's header; a row no longer than the tolerance
+takes the section its middle sits in.
+
+The grouping is `Missions/RecordingSectionGrouping.cs`, pure: rows are cut in time order, a row
+with no sections or of another line always closes the group, and two rows of one line part only
+where a phase edge lies within 2 s of their boundary. Rows that meet or leave a gap have one
+boundary, the span between them; rows that overlap (two recordings of one line flown at once, as
+in `interbody-route-recorded`) have the second's start, and the first's end only when it ends
+inside the second. A combined header lists the group's sections first to last with adjacent equal
+labels read once. Headers are drawn only when the drawn order keeps every group together: the
+default launch-time sort, either direction; a sort by name or duration that would put one group's
+rows apart shows no headers (`order-splits-a-group`), because a header must never repeat over its
+own rows. In the table (`UI/RecordingsTableUI.SectionHeaders.cs`) a header is one row in the
+table's row style: blank Enable and # cells, then the header in the Name column at the rows' own
+indent and connector, bold, no tooltip and no control. It is drawn inside a chain or grouped block
+between the block header and the rows, and in a mission folder over the launched vessel's
+flattened rows (the folder absorbs that vessel's block, so the folder row is its block header). A
+block's grouping is cached by block key and its drawn member order, dropped with the lookup's key,
+and each rebuild logs one Verbose line `Recordings section headers rebuilt: block=... rows=N
+groups=N headers=N shown=true|false reason=... [header xN | ...]` (tag `UI`); the lookup logs one
+`Recording sections built: tree=...` line per tree build (tag `Profile`). Nothing is written to a
+save.
 
 ### 4.10 Map and Tracking Station lines follow the sections (owner ruling 2026-12-03, not built)
 
@@ -1140,7 +1184,10 @@ looked at separately). No new line, colour or marker: only where existing lines 
 
 Build (after the Recordings table headers, with its own short design and a clean review, because
 `GhostTrajectoryPolylineRenderer`'s draw window is guarded by lanes): the recording-to-sections
-lookup of 4.9 is one shared pure function in the Missions module, the table and the map both read
+lookup of 4.9 is one shared pure function in the Missions module (built with the table headers:
+`RecordingSectionCache.ForRecording`, whose slice carries the whole line's sections and a none
+reason; the map adds its own fields, per section its maneuvers, SOI changes and an is-stay flag,
+per line a usable / fallback reason, to those types when it is built), the table and the map both read
 it, and the map's draw window becomes the current group's span in place of the head-to-next-orbit
 span. The Profile follows one mission's chosen vessels and the map draws every committed recording,
 so the lookup is per recording (as for the table) and a recording no mission plan covers keeps

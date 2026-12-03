@@ -374,6 +374,13 @@ required = [
   # leaves room for it. A build that reads the Layout-pass height logs `mainH=0` and opens
   # at the 400 fallback; the pre-fix build logs no `mainH=` at all.
   "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Recordings window initial position: x=[0-9]+ y=8 h=[0-9]+ mainH=[1-9][0-9]*",
+  # --- the Recordings table's section headers (design-mission-profile.md 4.9, authored
+  # 2026-12-03, NOT FLOWN yet): the fully expanded Recordings capture groups some vessel
+  # block's rows under at least one Mission Profile section header. One Verbose line per
+  # block grouping rebuild; xUnit `RecordingSectionLookupTests.BdockFixture_SomeVesselBlockDrawsHeaders`
+  # proves this host has such a block. The header text is not pinned (the section rules
+  # and names are the Profile's own and move with it).
+  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Recordings section headers rebuilt: block='[^']*' rows=[0-9]+ groups=[1-9][0-9]* headers=[1-9][0-9]* shown=true reason=- \\[.+\\]",
   # --- the expansion pair. `state=` carries the direction, which is what makes the two
   # captures either side of them a diff rather than two pictures of the same thing.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction expand window=missions key=all state=true changed=[0-9]+ expanded=[0-9]+ total=[0-9]+",
