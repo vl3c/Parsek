@@ -1121,8 +1121,8 @@ drawn (21:55 local: "do you think we should hide segments where the ghost passed
 tend to say yes.. people care about where the ghost is going, not where it has been"; agreed and
 stated back with one exception): a path that goes somewhere (the climb, a transfer, a flyby, a
 descent) starts at the ghost and shrinks as it flies; an orbit the ghost stays in keeps its full
-ellipse, as stock draws every ship, with the maneuver that ends it drawn ahead on it. The exception
-is the default until the owner says the ellipse should be trimmed too. This replaces one clause of
+ellipse, as stock draws every ship, with the maneuver that ends it drawn ahead on it (the owner on
+the exception: "absolutely"). This replaces one clause of
 the 2026-12-01 preview ruling: a transfer or escape arc is drawn from the start of its own
 departure maneuver, because the two are one group; "never a future orbit" still holds between
 groups.
