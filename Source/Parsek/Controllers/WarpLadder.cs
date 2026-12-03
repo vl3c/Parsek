@@ -4,13 +4,14 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>
-    /// The rails warp ladder Parsek drives itself, pure: pick the highest rate that still leaves
-    /// room to step down before the target, every downshift instant, 1x at the target. Shared by
-    /// the harness <c>WarpToUT</c> verb (<c>TestCommandWarpToUT</c>, which keeps its own margins:
-    /// 2.5 s of real time a rung, 0.5 s on the bottom rung) and the Mission Rewatch jump
-    /// (<see cref="RewatchJumpDrive"/>, a player's margins), so a lane proves the code the player
-    /// runs. A margin is the REAL seconds a rung must be able to run before the target: rung
-    /// <c>i</c> is allowed while <c>rates[i] * margin &lt;= remaining game seconds</c>.
+    /// The warp ladders Parsek drives itself, pure. <see cref="SelectRateIndex"/>: the highest
+    /// rate that still leaves room to step down before the target, every downshift instant, 1x
+    /// at the target, used by the harness <c>WarpToUT</c> verb (<c>TestCommandWarpToUT</c>, its
+    /// own margins: 2.5 s of real time a rung, 0.5 s on the bottom rung). A margin is the REAL
+    /// seconds a rung must be able to run before the target: rung <c>i</c> is allowed while
+    /// <c>rates[i] * margin &lt;= remaining game seconds</c>. <see cref="SteppedRateIndex"/>: the
+    /// stepped slowdown the Mission Rewatch jump (<see cref="RewatchJumpDrive"/>) and end
+    /// approach (<see cref="RewatchEndApproach"/>) use.
     /// </summary>
     internal static class WarpLadder
     {

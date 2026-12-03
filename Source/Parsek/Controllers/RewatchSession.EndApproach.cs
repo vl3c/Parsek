@@ -20,9 +20,9 @@ namespace Parsek
     /// <see cref="RewatchDecisions.EndCountdownSeconds"/> game seconds before the end UT of the
     /// line the far watch follows, at 1x, with the ghost still drawn and followed. Before it the
     /// clock runs <see cref="RewatchDecisions.EndSettleRealSeconds"/> at 1x: a time warp above 1x
-    /// is brought down within a few frames of the settle, silently (no stock rate message), and a
-    /// warp raised inside the settle goes back to 1x with the reason on the Watching box's hint
-    /// line. The line's end comes from the mission's Profile, built the way the Profile window
+    /// steps down one eased, held rung at a time to reach 1x as the settle begins, silently (no
+    /// stock rate message), and a warp raised inside the settle goes back to 1x at once with the
+    /// reason on the Watching box's hint line. The line's end comes from the mission's Profile, built the way the Profile window
     /// builds it and rebuilt only when the watched recording or the committed state changes.
     /// Pure decisions in <see cref="RewatchEndApproach"/>.
     /// </summary>
