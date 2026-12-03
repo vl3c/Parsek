@@ -193,6 +193,9 @@ namespace Parsek
             // so a step down while the climb still eases would first jump back up to the top rung.
             r.Instant = desired < i.CurrentRateIndex
                 && !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, desired, i.CurrentRate, i.Rates);
+            // An instant step down from a climb still easing goes no higher than the live rate.
+            if (r.Instant)
+                r.RateIndex = WarpLadder.InstantStepDownIndex(desired, i.CurrentRate, i.Rates);
             return r;
         }
 

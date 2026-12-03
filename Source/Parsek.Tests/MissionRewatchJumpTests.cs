@@ -478,6 +478,12 @@ namespace Parsek.Tests
             RewatchJumpTickInputs easing = Inputs(0, 3.0, 1, 1, 1);
             easing.CurrentRate = 3f;
             Assert.True(RewatchJumpDrive.DecideTick(easing).Instant);
+            // An instant step down while a climb still eases never sets a rung above the live rate.
+            RewatchJumpTickInputs climbing = Inputs(0, 300, 7, 7, 7);
+            climbing.CurrentRate = 60f;
+            RewatchJumpTickResult low = RewatchJumpDrive.DecideTick(climbing);
+            Assert.True(low.Instant);
+            Assert.Equal(3, low.RateIndex);
             RewatchJumpTickResult up = RewatchJumpDrive.DecideTick(Inputs(0, 1e7, 0));
             Assert.Equal(7, up.RateIndex);
             Assert.False(up.Instant);

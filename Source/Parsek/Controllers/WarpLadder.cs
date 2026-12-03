@@ -118,6 +118,23 @@ namespace Parsek
         internal const double SettledRateTolerance = 0.01;
 
         /// <summary>
+        /// The rung an instant step down sets: <paramref name="targetIndex"/>, or, when the live
+        /// rate is still below that rung (stock still easing a warp the player just raised), the
+        /// highest rung at or below the live rate. A step down never raises the clock's rate, so
+        /// an instant cap from a climbing warp never jumps up to the cap first.
+        /// </summary>
+        internal static int InstantStepDownIndex(int targetIndex, double liveRate, IList<float> rates)
+        {
+            if (rates == null || targetIndex <= 0 || targetIndex >= rates.Count || double.IsNaN(liveRate))
+                return targetIndex;
+            double ceiling = liveRate * (1.0 + SettledRateTolerance);
+            int k = targetIndex;
+            while (k > 0 && rates[k] > ceiling)
+                k--;
+            return k;
+        }
+
+        /// <summary>
         /// The rate index to request this frame: the highest <c>i</c> in <c>[0, ceiling]</c> whose
         /// rate is within the optional cap (<paramref name="maxRateCap"/> at or below 0 means none)
         /// and can run its margin before the target. 0 when nothing qualifies, the ladder is

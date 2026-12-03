@@ -33,6 +33,7 @@ namespace Parsek.Tests
         private readonly List<int> requests = new List<int>();
         private readonly List<bool> instants = new List<bool>();
         private readonly List<float> requestReals = new List<float>();
+        private readonly List<double> requestLives = new List<double>();
         private int warpIndex;
         // Stock's eased change, simulated: the rate lerps from easeFrom to the rung over the ease.
         private int easeTo = -1;
@@ -73,6 +74,7 @@ namespace Parsek.Tests
                 // Stock's eased change starts from its previous TARGET rate (decompiled
                 // assumeWarpRate: last_rate = tgt_rate), not the live one.
                 double from = ladder[warpIndex];
+                requestLives.Add(LiveRate());
                 requests.Add(i);
                 instants.Add(instant);
                 requestReals.Add(realNow);
@@ -653,6 +655,52 @@ namespace Parsek.Tests
             Assert.True(requests.Count > before);
             // The first clamp after the raise (from the raised, still easing rung) is instant.
             Assert.True(instants[before]);
+            Assert.DoesNotContain(logLines, l => l.Contains("overshot at rateIndex="));
+        }
+
+        // catches: an instant clamp above the live rate (V's Steam log 2026-12-03 19:22:05: live
+        // 23x still easing toward 1000x, 124 s left, the cap set 100x instantly, so the clock
+        // jumped UP before it slowed down).
+        [Fact]
+        public void Decide_InstantClampFromAClimbingWarp_NeverAboveTheLiveRate()
+        {
+            RewatchEndApproachInputs i = Inputs(EndUT - 5.0 - 124.0, 3);
+            i.Rates = Btw;
+            i.CurrentRate = 23.1f;
+            RewatchEndApproachResult r = RewatchEndApproach.Decide(i);
+            Assert.Equal(RewatchEndApproachStep.CapWarp, r.Step);
+            Assert.True(r.Instant);
+            Assert.Equal(1, r.RateIndex);
+            // Settled on 1000x: the same cap is the planned one-rung eased step to 100x.
+            i.CurrentRate = 1000f;
+            r = RewatchEndApproach.Decide(i);
+            Assert.False(r.Instant);
+            Assert.Equal(2, r.RateIndex);
+        }
+
+        // catches: the same jump up end to end: the player raises warp while stock still eases it.
+        [Fact]
+        public void Session_PlayerRaisesWarpNearTheEnd_NeverJumpsUpBeforeSlowing()
+        {
+            ladder = Btw;
+            Watching();
+            ut = EndUT - 5.0 - 130.0;
+            warpIndex = 1;
+            RewatchSession.Tick();
+            int before = requests.Count;
+            easeFrom = ladder[warpIndex];
+            easeTo = 3;
+            easeStart = realNow;
+            warpIndex = 3;
+            double at;
+            int rate;
+            RunUntilEnding(out at, out rate);
+            Assert.Equal(0, rate);
+            Assert.InRange(at, EndUT - 5.0 - 0.05, EndUT - 5.0 + 0.05);
+            Assert.True(requests.Count > before);
+            for (int k = before; k < requests.Count; k++)
+                Assert.True(ladder[requests[k]] <= requestLives[k] * 1.01,
+                    "request " + k + " asked rung " + requests[k] + " above the live rate " + requestLives[k]);
             Assert.DoesNotContain(logLines, l => l.Contains("overshot at rateIndex="));
         }
 

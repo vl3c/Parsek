@@ -286,6 +286,22 @@ namespace Parsek.Tests
             Assert.Equal(expected, WarpLadder.CanEaseStepDown(current, target, live, rails));
         }
 
+        // catches: an instant step down that raises the clock first (V's Steam log 2026-12-03:
+        // live 23x easing toward 1000x, capped to 100x instantly = a jump up to 100x).
+        [Theory]
+        [InlineData(2, 23.1, 1)]
+        [InlineData(2, 100.0, 2)]
+        [InlineData(2, 99.5, 2)]
+        [InlineData(2, 5.0, 0)]
+        [InlineData(4, 70000.0, 4)]
+        [InlineData(0, 0.5, 0)]
+        [InlineData(2, double.NaN, 2)]
+        public void InstantStepDownIndex_NeverAboveTheLiveRate(int target, double live, int expected)
+        {
+            float[] btw = { 1f, 10f, 100f, 1000f, 10000f, 100000f };
+            Assert.Equal(expected, WarpLadder.InstantStepDownIndex(target, live, btw));
+        }
+
         [Fact]
         public void CanEaseStepDown_NoLadder_False()
         {

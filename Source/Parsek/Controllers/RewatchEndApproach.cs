@@ -149,6 +149,10 @@ namespace Parsek
                 r.RateIndex = capped;
                 r.Instant = r.InSettleWindow
                     || !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, capped, i.CurrentRate, i.Rates);
+                // An instant cap from a warp still climbing (the player's raise) goes to the
+                // highest rung at or below the live rate, never up to the cap first.
+                if (r.Instant)
+                    r.RateIndex = WarpLadder.InstantStepDownIndex(capped, i.CurrentRate, i.Rates);
             }
             return r;
         }
