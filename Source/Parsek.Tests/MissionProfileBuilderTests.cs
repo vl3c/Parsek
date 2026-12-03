@@ -121,6 +121,63 @@ namespace Parsek.Tests
             Assert.Contains(p.Rows, r => r.Element == "Docked: Station aboard");
         }
 
+        // catches (4.5): the rendezvous walk handed no partner line: the co-parent of a
+        // two-parent dock is the partner, its own legs before the dock its line.
+        [Fact]
+        public void Dock_TwoParents_PartnerLineIsTheCoParent()
+        {
+            var recs = new[]
+            {
+                Leg(Orbiting("ship", 0, 100), 0, 100, 1),
+                Leg(Orbiting("station", 0, 100), 0, 100, 2),
+                Leg(Orbiting("combined", 100, 300), 100, 300, 1, TerminalState.Orbiting),
+            };
+            RecordingTree tree = Tree("ship", recs, new[]
+            {
+                BP("dock", BranchPointType.Dock, 100, new[] { "ship", "station" }, new[] { "combined" }),
+            });
+            MissionProfile p = Build(tree, new HashSet<string> { "station" });
+            ProfileAnchorInput dock = MissionProfileLineBuilder.All(p.Lines).First(l => l.LineId == "ship")
+                .Anchors.Single(a => a.Kind == ProfileEventKind.Docking);
+            Assert.Equal(new[] { "station" }, dock.PartnerPieces.Select(r => r.RecordingId).ToArray());
+        }
+
+        // catches (4.5): a partner recorded by another mission (a single-parent dock claiming
+        // its pid) left without a line: its legs in the other committed tree that start before
+        // the dock are read, the ones after it are not.
+        [Fact]
+        public void Dock_ClaimedPartnerInAnotherTree_PartnerLineFromThatTree()
+        {
+            List<RecordingTree> trees = OtherMissionDockPair(1000);
+            MissionProfile p = Build(trees[1], committed: trees);
+            ProfileAnchorInput dock = MissionProfileLineBuilder.All(p.Lines).First(l => l.LineId == "freighter")
+                .Anchors.Single(a => a.Kind == ProfileEventKind.Docking);
+            Assert.Equal(new[] { "depot" }, dock.PartnerPieces.Select(r => r.RecordingId).ToArray());
+            Assert.Null(MissionProfileLineBuilder.All(Build(trees[1]).Lines).First(l => l.LineId == "freighter")
+                .Anchors.Single(a => a.Kind == ProfileEventKind.Docking).PartnerPieces);
+        }
+
+        // catches (step 1 review): a named maneuver's group row marked as a data gap because
+        // its first firing's own orbit after is the hand-flown coast inside the maneuver.
+        [Fact]
+        public void ManeuverGroupRow_InnerFiringAddsNoDataGap()
+        {
+            ProfilePiece piece = new ProfilePiece("ship").Cp(0, 1000, "Kerbin", 680000, 0.005)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Kerbin", 90000, 90000).Engine(999, 1009)
+                .Sec(SegmentEnvironment.ExoBallistic, 1010, 1060, "Kerbin", 90000, 95000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1060, 1070, "Kerbin", 95000, 95000).Engine(1059, 1069)
+                .Cp(1070, 2000, "Kerbin", 700000, 0.01)
+                .Dv(0, DeltaVTrigger.Start, 3000)
+                .Dv(999, DeltaVTrigger.BurnStart, 3000).Dv(1009, DeltaVTrigger.BurnEnd, 2980)
+                .Dv(1059, DeltaVTrigger.BurnStart, 2980).Dv(1069, DeltaVTrigger.BurnEnd, 2960)
+                .Ends(TerminalState.Orbiting, "Kerbin", 700000, 0.01, 2000);
+            RecordingTree tree = Tree("ship", new[] { Leg(piece, 0, 2000, 1, TerminalState.Orbiting) }, new BranchPoint[0]);
+            MissionProfile p = Build(tree);
+            MissionProfileRow group = p.Rows.Single(r => r.Element == "Orbit changes (2)");
+            Assert.True(group.HasSpent, group.Spent);
+            Assert.False(group.HasDataGap);
+        }
+
         // Two missions: a depot (this mission, pid 42, recorded 0..depotEnd) and a freighter of
         // another mission that docks onto it at 500 and undocks at 600. The dock and the undock
         // live in the freighter's tree only.

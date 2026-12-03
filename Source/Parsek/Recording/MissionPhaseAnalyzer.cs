@@ -35,6 +35,9 @@ namespace Parsek
         // Dock: this mission's ship was absorbed into the partner (its leg ended Docked and the
         // merged leg carries the partner's identity).
         public bool OwnShipAbsorbed;
+        // Dock: the partner's own line (its pieces before the dock, from this tree or another
+        // committed one), read for its orbit by the rendezvous walk (4.5). Null: not known.
+        public List<Recording> PartnerPieces;
         // Eva: the kerbal's line is only a board back within the short-EVA window, so the EVA
         // is one event row and no child line is drawn.
         public bool Collapsed;
@@ -128,6 +131,9 @@ namespace Parsek
         public int MergedBurns = 1;
         // A ground-level burn (landing burn) rather than a space burn.
         public bool FloorBurn;
+        // A firing before the last one of its maneuver: its own orbit after is a coast inside
+        // the maneuver, which the maneuver's name does not rest on (4.8.2).
+        public bool InnerFiring;
 
         // Stagings: the recorded fall in Left the dropped fuel caused.
         public double StagingDrop = double.NaN;
@@ -213,6 +219,8 @@ namespace Parsek
         public int Reflown;
         // Null when the phases tile the line (the totality check); else what broke it.
         public string TilingProblem;
+        // One trace per dock of how the rendezvous walk read it (4.5), for the line's log.
+        public readonly List<string> RendezvousReads = new List<string>();
     }
 
     /// <summary>
@@ -259,6 +267,7 @@ namespace Parsek
             {
                 ResolvePasses(ctx);
                 ReadDescents(ctx);
+                ReadRendezvous(ctx);
                 NameBurns(ctx);
                 GroupPhases(ctx);
             }

@@ -234,7 +234,9 @@ namespace Parsek
                 if (!double.IsNaN(b.SpentRecorded)) spent += b.SpentRecorded;
                 else if (!double.IsNaN(b.SpentEstimate)) { spent += b.SpentEstimate; spentEstimated = true; }
                 else spentKnown = false;
-                if (!b.FloorBurn && !b.After.IsKnown) gap = true;
+                if (!b.FloorBurn && !b.After.IsKnown
+                    && !(b.InnerFiring && b.BurnKind != ProfileBurnKind.Unknown))
+                    gap = true;
                 if (b.After.Tier == ProfileEvidenceTier.Inferred || b.Before.Tier == ProfileEvidenceTier.Inferred)
                     inferred = true;
             }

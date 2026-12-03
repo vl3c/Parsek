@@ -232,9 +232,10 @@ namespace Parsek
             {
                 if (l.Plan == null) continue;
                 ParsekLog.Verbose(Tag, string.Format(Ic,
-                    "Profile line: id={0} name='{1}' pieces={2} ut=[{3:F1},{4:F1}] phases={5} gaps={6} tiling={7}",
+                    "Profile line: id={0} name='{1}' pieces={2} ut=[{3:F1},{4:F1}] phases={5} gaps={6} tiling={7} rendezvous={8}",
                     l.LineId, l.Name, l.Pieces.Count, l.Plan.StartUT, l.Plan.EndUT,
-                    PhaseTrace(l.Plan.Phases), GapTrace(l.Plan.Gaps), l.Plan.TilingProblem ?? "ok"));
+                    PhaseTrace(l.Plan.Phases), GapTrace(l.Plan.Gaps), l.Plan.TilingProblem ?? "ok",
+                    l.Plan.RendezvousReads.Count == 0 ? "none" : string.Join(",", l.Plan.RendezvousReads.ToArray())));
                 foreach (ProfilePhase ph in l.Plan.Phases)
                 {
                     if (ph.Kind != ProfilePhaseKind.Unclassified) continue;

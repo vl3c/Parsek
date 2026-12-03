@@ -99,6 +99,8 @@ Not released yet.
   escape reads "Escape from Kerbin", a trip around the Mun "Mun free return".
 - **Mission Profile descents are read back from the landing:** a dip taken back is an Orbit
   change, every body has a "Deorbit burn", and "Periapsis lowering" opens Aerobraking.
+- **Mission Profile Rendezvous starts at the burn up to the partner:** a wait in a lower orbit or
+  a burn before the partner arrived stays an Orbit change.
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't

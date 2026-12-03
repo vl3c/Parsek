@@ -35,6 +35,9 @@ namespace Parsek
             public string ForcedRule;
             // (iii): the straight-down landing maneuver that opens the Descent.
             public bool OpensDescent;
+            // 4.5: a maneuver of the orbit a dock ends that the rendezvous walk did not reach
+            // (no dock ahead for its name).
+            public bool OutsideRendezvous;
         }
 
         /// <summary>Approach burns are the rendezvous burns this close before the dock; the
@@ -376,7 +379,7 @@ namespace Parsek
             f.AfterPass = LastFloorWasAPass(ctx, m.First);
             // A maneuver's time to the dock is from its last burn's end.
             double dock = NextDockUT(ctx, m.Last);
-            f.DockAhead = !double.IsNaN(dock);
+            f.DockAhead = !double.IsNaN(dock) && !m.OutsideRendezvous;
             f.SecondsToDock = f.DockAhead ? dock - last.BurnEnd : double.NaN;
             return f;
         }
@@ -443,8 +446,8 @@ namespace Parsek
             {
                 Item it = ctx.Items[k];
                 if (it.Type == ItemType.Floor || !SameBody(it.Body, b.Body)) return double.NaN;
-                if (it.Type == ItemType.Burn && (it.After.Kind == ProfileOrbitKind.Leaving
-                    || it.After.Kind == ProfileOrbitKind.Falling))
+                if (it.Type == ItemType.Burn && (ManeuverAfter(it).Kind == ProfileOrbitKind.Leaving
+                    || ManeuverAfter(it).Kind == ProfileOrbitKind.Falling))
                     return double.NaN;
             }
             return dock;

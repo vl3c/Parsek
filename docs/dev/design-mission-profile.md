@@ -237,7 +237,7 @@ never becomes a line (as in the Missions tab).
 | Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks, the line ends there, or an arrival maneuver put it there and it took a further burn to leave, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
 | Transfer | `Transfer to <Body>` / `Return to <launch body>` / `<Body> free return` / `Escape from <Body>` (4.8.4) | start of the departure maneuver out of an orbit (the LAST one when the orbit was raised over several revolutions, owner ruling 2026-12-03, 4.8.3) or end of an injection | the end of the capture maneuver (burn or aerocapture), a direct entry, on an airless body the braking maneuver of a straight-down arrival or else the low band, or, after an SOI exit into a bound clear orbit, the point where that orbit becomes a stay (4.8.3 ii) |
 | Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit | SOI exit (inside the transfer) |
-| Rendezvous | `Rendezvous with <partner>` | the first burn in the orbit phase that ends with a dock (section 4.5) | the dock |
+| Rendezvous | `Rendezvous with <partner>` | the first burn of the earliest maneuver the walk back from the dock reaches, never before the partner is in the SOI (section 4.5) | the dock |
 | Docked | `Docked to <partner>` / `Docked: <partner> aboard` | dock | undock, or the line's end |
 | Deorbit | `Deorbit` (atmosphere body) | start of the maneuver that drops Pe into the atmosphere from an orbit the ship was staying in (4.8.3) | first atmosphere entry |
 | Descent | `Descent` (airless body) | start of the maneuver that drops Pe below the surface, or after which the ship reaches the ground before one more revolution, out of an orbit or straight down from an arrival (4.8.3 iii, iv); with no such maneuver, the transfer's arrival at the low band | touchdown |
@@ -488,9 +488,10 @@ partner came to us), there is no Rendezvous, only the Docking event. Known limit
 change between the partner's arrival and the dock folds into the Rendezvous; P2's closest approach
 from the two recorded trajectories fixes it.
 
-Read back from the dock (proposed 2026-12-03 after the owner asked where else the read from the end
-applies; built with 4.8 step 2 unless he says otherwise). It is rule (i) of 4.8.3 with a ship as
-the target. From the dock the walk goes back over the maneuvers of the Orbit phase while the coast
+Read back from the dock (owner ruling 2026-12-03 22:07Z, decision card "Only when it reaches the
+target": a Rendezvous section exists only if it ends in a dock or arriving beside the target;
+phasing or approach burns that lead nowhere are plain orbit changes; built with 4.8 step 2). It is
+rule (i) of 4.8.3 with a ship as the target. From the dock the walk goes back over the maneuvers of the Orbit phase while the coast
 BEFORE each one already reaches the partner's orbit: its Ap is at or above the partner's Pe radius
 and its Pe at or below the partner's Ap radius, each widened by 5 % of the partner's semi-major
 axis, the partner's orbit read from its own line at that time. The Rendezvous starts at the first
@@ -499,7 +500,20 @@ SOI. A phasing wait in a lower orbit that does not touch the partner's therefore
 orbit phase and the Rendezvous opens at the burn up to the partner (the mirror of "after a phasing
 wait the Transfer starts at the trim", 4.8.3 v); an unrelated orbit change earlier in the phase
 stays an `Orbit change`. With an unknown coast in the walk, or no orbit for the partner, the rule
-above stands. The 5 % is checked against the docking fixtures before it is pinned.
+above stands. The 5 % was checked against the docking fixtures at step 2 (`RendezvousReachFraction`,
+10.3): every coast the walk steps over reaches the band with it, the narrowest by 23 km
+(depot-route, whose first phasing coast misses the partner's unwidened band by about 12 km); no
+walk there moves a phase. "Arriving beside the target" with no dock is not built: the line knows its
+target only from a Dock branch point, so a rendezvous with no dock reads as orbit changes.
+
+The partner's line is every controlled recording of the partner vessel (the co-parent of a
+two-parent dock, else the vessel the branch point claims: its pid, its launch guid not
+conclusively another launch) that starts before the dock, in this tree and the other committed
+trees. Its orbit at a time is a stored (never predicted) orbit whose span holds it; between its
+pieces, the terminal orbit of the latest piece that ended before it orbiting that body (the
+partner sits in it until its next piece starts); a hyperbolic terminal orbit stamped Orbiting is
+the stale stamp of TERMINAL-ORBIT-OLDER-THAN-LAST-BURN and reads as no orbit (the interbody-route
+Mun dock, which keeps the first rule).
 
 At the dock, either ship can be the one KSP keeps. The merged recording takes the DOMINANT vessel's
 identity (`VesselIdentity.cs:150-170`): in bdock-recorded the mission's own Kerbal X is absorbed into
@@ -1643,7 +1657,7 @@ Section edges (owner request and answers of 2026-12-03, section 4.8):
 | S4 | Recordings table rows | Each row stays ONE individual recording (a chain link, the result of the optimizer and finalizer passes); grouping the rows the way the Profile groups its sections is wanted; the optimizer, the finalizer and the Profile "should all work in harmony" (4.9). |
 | S5 | How the Recordings table follows the sections | "Headers, then new cut rules" (decision card, 18:15Z): section headers in the Recordings table first, every row still one recording; then a new split rule version for NEW flights only, old flights never re-cut (4.9 conclusions 3 and 4). |
 | S6 | Descents, and a fall that is undone (18:50Z) | The owner confirmed the readings below (parking-orbit transfer burn, the braking burn of a return into a kept orbit) and added: on an airless body the burn that takes the path from orbital to suborbital starts the Descent; "this should be analyzed by starting from the landing and working back through the recordings"; with an atmosphere "a descent can start from a trajectory which is still an orbit, which passes through the atmosphere, and later atmo braking makes it suborbital", which is why the read starts at the landed state; and a burn to suborbital followed by a burn back to orbit "is not a descent maneuver, no matter how close the vessel gets to the ground, if it does not land, its part of orbital maneuvering" (4.8.3 iii, 4.8.4). The term "injection burn" is not used for the transfer burn out of a parking orbit (his word came from an Apollo documentary's TLI): it is the `Transfer burn`. |
-| S7 | Where else to read from the end (18:56Z) | "think about which other cases could use the idea of starting from the end and working our way back to better understand the chain and section". Answer given the same day (4.2, last paragraph): most rules already do; added the Rendezvous read back from the dock (4.5, proposed), the predicted tail as the line's end (4.9 conclusion 5, moved into step 2), and the version-4 principle that rows cut causally at every candidate edge while the Profile picks the edges (4.9 conclusion 3). |
+| S7 | Where else to read from the end (18:56Z) | "think about which other cases could use the idea of starting from the end and working our way back to better understand the chain and section". Answer given the same day (4.2, last paragraph): most rules already do; added the Rendezvous read back from the dock (4.5; owner ruling 2026-12-03 22:07Z, decision card "Only when it reaches the target"), the predicted tail as the line's end (4.9 conclusion 5, moved into step 2), and the version-4 principle that rows cut causally at every candidate edge while the Profile picks the edges (4.9 conclusion 3). |
 | S8 | How the map and Tracking Station lines relate to the sections (19:09Z to 19:53Z) | "have a subagent analyze the grouping of the trajectory lines renderer in map-view and TS-view ... that system I think should also be synced with this work where possible". After the comparison and a worked flight he described the grouping he wants (quoted in 4.10) and chose "One Profile section at a time" on the card: the map draws the whole section the ghost is in, cut at body and orbit changes, the transfer arc shown from the start of the transfer burn. It replaces one clause of the 2026-12-01 preview ruling (4.10). Built after the table headers. |
 
 Defaults stated to the owner on 2026-12-03 and not objected to (4.8.4): `Deorbit burn` on every
