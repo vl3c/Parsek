@@ -93,12 +93,7 @@ namespace Parsek
                 return profile;
             }
 
-            MissionStructure structure = req.Structure ?? MissionStructureBuilder.Build(req.Tree);
-            List<MissionVesselRow> rows = req.VesselRows ?? BuildVesselRows(req, structure);
-            profile.Lines.AddRange(MissionProfileLineBuilder.Build(req, structure, rows, out MissionProfileLineTally tally));
-            string launchBody = LaunchBody(profile.Lines);
-            foreach (MissionProfileLine line in MissionProfileLineBuilder.All(profile.Lines))
-                if (line.IsDrawn) line.Plan = MissionPhaseAnalyzer.Analyze(ToInput(req, line, launchBody));
+            profile.Lines.AddRange(BuildAnalyzedLines(req, out string launchBody, out MissionProfileLineTally tally));
             MissionProfileForeignDockTally foreign = MissionProfileLineBuilder.AddOtherMissionDocks(req, profile.Lines);
 
             var ctx = new ProfileRowContext { Request = req, Profile = profile, LaunchBody = launchBody };
@@ -110,6 +105,27 @@ namespace Parsek
             LogSummary(profile, watch, tally);
             LogOtherMissionDocks(profile, foreign);
             return profile;
+        }
+
+        /// <summary>
+        /// The vessel lines of a request, each drawn line with its phase plan: the first half
+        /// of <see cref="BuildProfile"/>, shared with the recording-to-sections lookup
+        /// (<see cref="RecordingSections.BuildForTree"/>) so both read the same plans. Pure.
+        /// </summary>
+        internal static List<MissionProfileLine> BuildAnalyzedLines(MissionProfileRequest req,
+            out string launchBody, out MissionProfileLineTally tally)
+        {
+            launchBody = null;
+            tally = default(MissionProfileLineTally);
+            var lines = new List<MissionProfileLine>();
+            if (req?.Tree == null) return lines;
+            MissionStructure structure = req.Structure ?? MissionStructureBuilder.Build(req.Tree);
+            List<MissionVesselRow> rows = req.VesselRows ?? BuildVesselRows(req, structure);
+            lines.AddRange(MissionProfileLineBuilder.Build(req, structure, rows, out tally));
+            launchBody = LaunchBody(lines);
+            foreach (MissionProfileLine line in MissionProfileLineBuilder.All(lines))
+                if (line.IsDrawn) line.Plan = MissionPhaseAnalyzer.Analyze(ToInput(req, line, launchBody));
+            return lines;
         }
 
         /// <summary>The Missions tab's vessel rows of a tree, built through the one entry the

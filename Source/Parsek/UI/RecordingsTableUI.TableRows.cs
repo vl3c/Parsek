@@ -1150,8 +1150,15 @@ namespace Parsek
                     for (int m = 0; m < members.Count; m++)
                         if (IsRowVisible(committed[members[m]], supersedes))
                             lastVisibleMember = m;
+                    // Section headers (design-mission-profile.md 4.9) go between the block
+                    // header and its rows; the rows themselves are drawn exactly as before.
+                    SectionRowGrouping sections = GetBlockSectionGrouping(blockId, members, committed);
+                    int lastDrawnGroup = -1;
                     for (int m = 0; m < members.Count; m++)
                     {
+                        bool visible = IsRowVisible(committed[members[m]], supersedes);
+                        if (visible)
+                            lastDrawnGroup = DrawSectionHeaderIfNew(sections, m, lastDrawnGroup, ChildConnectorIndent(depth));
                         string connector = TreeConnector(m == lastVisibleMember);
                         if (DrawRecordingRow(members[m], committed, now, ChildConnectorIndent(depth), supersedes, connector))
                             return true;

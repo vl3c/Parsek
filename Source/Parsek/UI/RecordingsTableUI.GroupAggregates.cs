@@ -455,7 +455,8 @@ namespace Parsek
                     {
                         Key = (groupName ?? "") + "::rec:" + ri.ToString(CultureInfo.InvariantCulture),
                         DisplayName = null,
-                        Members = new List<int> { ri }
+                        Members = new List<int> { ri },
+                        SectionRunKey = blocks[i].Key
                     });
                 }
             }
