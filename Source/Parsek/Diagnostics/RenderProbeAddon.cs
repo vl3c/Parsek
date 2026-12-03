@@ -500,7 +500,10 @@ namespace Parsek
             }
             ScaledCamera scaledCamera = ScaledCamera.Instance;
             FlightCamera fc = FlightCamera.fetch;
-            if (scaledCamera != null && fc != null && fc.mainCamera != null)
+            // In map view stock turns ScaledCamera off and the map camera drives the scaled
+            // camera, so it is nowhere near the flight camera by design: no camera reading then.
+            if (scaledCamera != null && scaledCamera.enabled && !MapView.MapIsEnabled
+                && fc != null && fc.mainCamera != null)
             {
                 Vector3d camPos = fc.mainCamera.transform.position;
                 Vector3d drawnCam = ScaledSpace.ScaledToLocalSpace(scaledCamera.transform.position);

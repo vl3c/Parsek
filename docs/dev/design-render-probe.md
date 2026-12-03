@@ -215,8 +215,11 @@ the MARK: `scaledSync=off` (with `space-desync kind=scaled` lines) means scaled 
 planet somewhere local space does not have it, so EVE's local-space volume and the scaled
 planet are drawn apart (hypothesis a: the floating origin and `ScaledSpace` offset disagree,
 for example after the drone's own `FloatingOrigin.SetOffset`); `camSync=off` means the scaled camera is not
-where the flight camera is; `rotatingFrame` or `inverseRotation` differing from
+where the flight camera is (map view reads `camSync=?`: stock turns `ScaledCamera` off there
+and the map camera drives the scaled camera); `rotatingFrame` or `inverseRotation` differing from
 `expectedRotating` means the frame is wrong for the vessel's altitude (hypothesis b: the
 drone's cross-body writes); a layer with `volume=True` and `camAltKm` inside `fadeKm` is the
 local-space volume drawing while Kerbin is scaled, and a nonzero `sphereOffM` or an `active` /
-`scaled` pair that disagree point at EVE's own layer state (hypothesis c).
+`scaled` pair that disagree point at EVE's own layer state (hypothesis c). EVE forces
+`scaled=True` on every layer while map view is open (`CloudsPQS.Update`), so read the layer
+pair only from a flight-view snapshot (`map=False` on the `vessel` line).
