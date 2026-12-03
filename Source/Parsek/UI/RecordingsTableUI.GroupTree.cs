@@ -952,44 +952,31 @@ namespace Parsek
             if (displayBlocks != null)
             {
                 // The launched vessel's flattened rows draw their section headers here (design
-                // 4.9), since the folder row stands in for that vessel's block header.
-                string sectionRunKey = null;
-                SectionRowGrouping runSections = null;
-                int runRow = 0, runLastDrawnGroup = -1;
+                // 4.9), since the folder row stands in for that vessel's block header. A row
+                // under a drawn header moves one level in; every other child keeps its place, so
+                // the folder's later children read as the headers' siblings.
+                SectionLayoutStep[] sectionLayout = PlanFolderSectionLayout(displayBlocks, committed,
+                    supersedes, itemsFollow: cornerSection != TreeChildSection.Block);
                 for (int i = 0; i < displayBlocks.Count; i++)
                 {
                     var block = displayBlocks[i];
                     if (block.Members == null || block.Members.Count == 0)
                         continue;
 
-                    string connector = TreeConnector(
-                        cornerSection == TreeChildSection.Block && i == lastVisibleBlockIdx);
-                    if (block.Members.Count == 1 && !string.IsNullOrEmpty(block.SectionRunKey))
-                    {
-                        if (!string.Equals(block.SectionRunKey, sectionRunKey, StringComparison.Ordinal))
-                        {
-                            sectionRunKey = block.SectionRunKey;
-                            runSections = GetBlockSectionGrouping(sectionRunKey,
-                                SectionRunMembers(displayBlocks, i), committed);
-                            runRow = 0;
-                            runLastDrawnGroup = -1;
-                        }
-                        if (IsRowVisible(committed[block.Members[0]], supersedes))
-                            runLastDrawnGroup = DrawSectionHeaderIfNew(runSections, runRow, runLastDrawnGroup,
-                                ChildConnectorIndent(depth));
-                        runRow++;
-                    }
-                    else
-                    {
-                        sectionRunKey = null;
-                    }
+                    SectionLayoutStep step = sectionLayout != null ? sectionLayout[i] : default(SectionLayoutStep);
+                    string connector = sectionLayout != null
+                        ? TreeConnector(step.RowIsLast)
+                        : TreeConnector(cornerSection == TreeChildSection.Block && i == lastVisibleBlockIdx);
+                    if (step.Header != null)
+                        DrawSectionHeaderRow(step.Header, ChildConnectorIndent(depth), step.HeaderIsLast);
                     if (block.Members.Count > 1)
                     {
                         if (DrawGroupedRecordingBlock(block.Key, block.DisplayName,
                             block.Members, depth + 1, committed, now, supersedes, connector))
                             return true;
                     }
-                    else if (DrawRecordingRow(block.Members[0], committed, now, ChildConnectorIndent(depth), supersedes, connector))
+                    else if (DrawRecordingRow(block.Members[0], committed, now,
+                        ChildConnectorIndent(step.Nested ? depth + 1 : depth), supersedes, connector))
                         return true;
                 }
             }

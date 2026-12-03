@@ -1151,16 +1151,20 @@ namespace Parsek
                         if (IsRowVisible(committed[members[m]], supersedes))
                             lastVisibleMember = m;
                     // Section headers (design-mission-profile.md 4.9) go between the block
-                    // header and its rows; the rows themselves are drawn exactly as before.
+                    // header and its rows, at the rows' former level; a row under a drawn
+                    // header moves one level in, any other row keeps its place.
                     SectionRowGrouping sections = GetBlockSectionGrouping(blockId, members, committed);
-                    int lastDrawnGroup = -1;
+                    SectionLayoutStep[] sectionLayout = PlanBlockSectionLayout(sections, members, committed, supersedes);
                     for (int m = 0; m < members.Count; m++)
                     {
-                        bool visible = IsRowVisible(committed[members[m]], supersedes);
-                        if (visible)
-                            lastDrawnGroup = DrawSectionHeaderIfNew(sections, m, lastDrawnGroup, ChildConnectorIndent(depth));
-                        string connector = TreeConnector(m == lastVisibleMember);
-                        if (DrawRecordingRow(members[m], committed, now, ChildConnectorIndent(depth), supersedes, connector))
+                        SectionLayoutStep step = sectionLayout != null ? sectionLayout[m] : default(SectionLayoutStep);
+                        if (step.Header != null)
+                            DrawSectionHeaderRow(step.Header, ChildConnectorIndent(depth), step.HeaderIsLast);
+                        string connector = sectionLayout != null
+                            ? TreeConnector(step.RowIsLast)
+                            : TreeConnector(m == lastVisibleMember);
+                        if (DrawRecordingRow(members[m], committed, now,
+                            ChildConnectorIndent(step.Nested ? depth + 1 : depth), supersedes, connector))
                             return true;
                     }
                 }

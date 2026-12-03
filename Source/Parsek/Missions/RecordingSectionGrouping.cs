@@ -48,14 +48,13 @@ namespace Parsek
         /// <summary>Why <see cref="HeadersShown"/> is false; null when shown.</summary>
         public string Reason;
 
-        /// <summary>The header to draw before the drawn row <paramref name="row"/>, given the
-        /// group of the last row drawn above it in this block (-1 when none), or null.</summary>
-        internal string HeaderBefore(int row, int previousDrawnGroup)
+        /// <summary>The group whose header is drawn over row <paramref name="row"/> (input
+        /// order), or -1: no group, headers not shown, or a group with no header text.</summary>
+        internal int HeadedGroupOf(int row)
         {
-            if (!HeadersShown || row < 0 || row >= GroupOfRow.Length) return null;
+            if (!HeadersShown || row < 0 || row >= GroupOfRow.Length) return -1;
             int g = GroupOfRow[row];
-            if (g < 0 || g == previousDrawnGroup) return null;
-            return Groups[g].Header;
+            return g >= 0 && !string.IsNullOrEmpty(Groups[g].Header) ? g : -1;
         }
 
         internal int HeaderCount
@@ -113,24 +112,28 @@ namespace Parsek
                 return c != 0 ? c : a.CompareTo(b);
             });
 
+            // Each row is compared with the open group's row that reaches furthest in time, not
+            // with the row just before it: a row wholly inside another (two recordings of one
+            // line flown at once) must not move the boundary the next row is judged against.
             SectionRowGroup current = null;
-            int prev = -1;
+            int reach = -1;
             foreach (int i in order)
             {
                 if (!HasSections(rows[i]))
                 {
                     current = null;
-                    prev = i;
+                    reach = -1;
                     continue;
                 }
-                if (current == null || prev < 0 || IsGroupBoundary(rows[prev], rows[i]))
+                if (current == null || reach < 0 || IsGroupBoundary(rows[reach], rows[i]))
                 {
                     current = new SectionRowGroup();
                     result.Groups.Add(current);
+                    reach = i;
                 }
                 current.Rows.Add(i);
                 result.GroupOfRow[i] = result.Groups.Count - 1;
-                prev = i;
+                if (rows[i].EndUT > rows[reach].EndUT) reach = i;
             }
 
             foreach (SectionRowGroup g in result.Groups)
@@ -159,12 +162,13 @@ namespace Parsek
         /// <summary>
         /// True when the boundary between two rows (in time order, both with sections) starts
         /// a new group: the rows read different lines, or a phase edge of their line lies
-        /// within the tolerance of the row boundary. Rows that meet or leave a gap have one
-        /// boundary, the span from the first's end to the second's start (widened by the
-        /// tolerance on both sides). Rows that overlap (two recordings of one line flown at
-        /// once) have no span between them: the boundary is the second's start, and also the
-        /// first's end when the first ends inside the second; never the first's end when the
-        /// second lies wholly inside the first. Pure.
+        /// within the tolerance of the row boundary. <paramref name="earlier"/> is the open
+        /// group's row that reaches furthest in time (only its end and line are read). Rows
+        /// that meet or leave a gap have one boundary, the span from the first's end to the
+        /// second's start (widened by the tolerance on both sides). Rows that overlap (two
+        /// recordings of one line flown at once) have no span between them: the boundary is
+        /// the second's start, and also the first's end when the first ends inside the second;
+        /// never the first's end when the second lies wholly inside the first. Pure.
         /// </summary>
         internal static bool IsGroupBoundary(SectionGroupRow earlier, SectionGroupRow later)
         {

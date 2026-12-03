@@ -763,10 +763,12 @@ Section headers (2026-12-03, `UI/RecordingsTableUI.SectionHeaders.cs`, design-mi
 4.9): inside an expanded chain or grouped block, and among a mission folder's flattened rows of
 the launched vessel, the rows are grouped under the Mission Profile's sections. A header is a
 text line between rows, not a row kind: the table row style, blank toggle and `#` cells, then
-the header in the Name column at the rows' indent and connector in the bold header weight,
-nothing in the other columns, no tooltip, no control (`Ascent`, `Kerbin orbit - Transfer to
-Minmus`). Rows, their order, their columns and their actions do not change; a row no plan covers
-(debris, a recording of no mission line) gets no header; any sort that would put one header's
+the header in the Name column in the bold header weight at the level its rows had, nothing in
+the other columns, no tooltip, no control (`Ascent`, `Kerbin orbit - Transfer to Minmus`). The
+rows of a headed group draw one tree level deeper, under their header; every other row keeps its
+place, so a later sibling never reads as part of the last header. Rows, their order, their columns
+and their actions do not change; a row no plan covers (debris, a recording of no mission line)
+gets no header; any sort that would put one header's
 rows apart (name, duration) shows none. Derived at draw time, stored nowhere.
 
 Aggregate cells: a folder's `Duration` is the SPAN its descendants cover

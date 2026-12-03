@@ -205,9 +205,11 @@ namespace Parsek
 
         /// <summary>
         /// The sections of a line that cover <c>[startUT, endUT]</c>, first to last. A section
-        /// covers the range when it overlaps it by at least the edge tolerance, or by at least
-        /// half its own length (a short section wholly inside), so a section that pokes a
-        /// second or two past a row boundary does not land in the next row's header. A range
+        /// covers the range when it overlaps it by MORE than the edge tolerance, or by more
+        /// than half its own length (a short section wholly inside), so a section that pokes
+        /// up to the tolerance past a row boundary does not land in the next row's header. The
+        /// strict test agrees with the grouping's boundary window, which counts an edge exactly
+        /// the tolerance away from a row boundary as on it. A range
         /// no longer than the tolerance (an instant leg) takes the one section its middle sits
         /// in. Pure.
         /// </summary>
@@ -234,7 +236,7 @@ namespace Parsek
                 double overlap = Math.Min(endUT, s.EndUT) - Math.Max(startUT, s.StartUT);
                 if (overlap <= 0) continue;
                 double need = Math.Min(EdgeToleranceSeconds, 0.5 * (s.EndUT - s.StartUT));
-                if (overlap >= need) list.Add(s);
+                if (overlap > need) list.Add(s);
             }
             return list;
         }

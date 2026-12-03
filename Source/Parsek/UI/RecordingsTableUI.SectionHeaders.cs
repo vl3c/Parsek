@@ -127,12 +127,17 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>The members of the flattened run that starts at <paramref name="start"/>:
-        /// the consecutive single-row blocks carrying its <c>SectionRunKey</c>, in drawn order.</summary>
-        internal static List<int> SectionRunMembers(List<GroupDisplayBlock> blocks, int start)
+        // The members of the run being planned, refilled per run: a cache hit in
+        // GetBlockSectionGrouping then allocates nothing (a rebuild copies the members).
+        private readonly List<int> sectionRunScratch = new List<int>();
+
+        /// <summary>Fills <paramref name="members"/> with the members of the flattened run that
+        /// starts at <paramref name="start"/>: the consecutive single-row blocks carrying its
+        /// <c>SectionRunKey</c>, in drawn order.</summary>
+        internal static void SectionRunMembers(List<GroupDisplayBlock> blocks, int start, List<int> members)
         {
-            var members = new List<int>();
-            if (blocks == null || start < 0 || start >= blocks.Count) return members;
+            members.Clear();
+            if (blocks == null || start < 0 || start >= blocks.Count) return;
             string run = blocks[start].SectionRunKey;
             for (int i = start; i < blocks.Count; i++)
             {
@@ -142,28 +147,163 @@ namespace Parsek
                     break;
                 members.Add(b.Members[0]);
             }
-            return members;
+        }
+
+        /// <summary>One drawn slot of a container (a block's member row, or a mission folder's
+        /// display block) for <see cref="PlanSectionLayout"/>.</summary>
+        internal struct SectionLayoutSlot
+        {
+            /// <summary>Whether the slot draws anything (a hidden row draws nothing).</summary>
+            public bool Visible;
+            /// <summary>The key of the slot's group when that group's header is drawn, unique
+            /// within the container; -1 when the slot is under no drawn header.</summary>
+            public int Group;
+            /// <summary>The group's header text (set when <see cref="Group"/> is not -1).</summary>
+            public string Header;
+        }
+
+        /// <summary>Where one slot draws relative to the section headers.</summary>
+        internal struct SectionLayoutStep
+        {
+            /// <summary>Non-null: draw this header row before the slot, at the container's own
+            /// level.</summary>
+            public string Header;
+            /// <summary>The header takes the corner connector (else the tee).</summary>
+            public bool HeaderIsLast;
+            /// <summary>The slot's row draws one tree level deeper, under its header.</summary>
+            public bool Nested;
+            /// <summary>The slot's row takes the corner connector at its own level.</summary>
+            public bool RowIsLast;
+        }
+
+        /// <summary>The slot of row <paramref name="row"/> of <paramref name="grouping"/>; its
+        /// group key is offset by <paramref name="keyBase"/> so several runs in one container
+        /// never share a key. Pure.</summary>
+        internal static SectionLayoutSlot SectionSlotOf(SectionRowGrouping grouping, int row, bool visible, int keyBase)
+        {
+            int g = grouping != null ? grouping.HeadedGroupOf(row) : -1;
+            return new SectionLayoutSlot
+            {
+                Visible = visible,
+                Group = g < 0 ? -1 : keyBase + g,
+                Header = g < 0 ? null : grouping.Groups[g].Header,
+            };
         }
 
         /// <summary>
-        /// Draws the section header that belongs before the drawn row <paramref name="row"/> of a
-        /// block, when its group differs from the last drawn row's; returns the group now open
-        /// (-1 for a row no plan covers).
+        /// The section-header layout of one container's slots in drawn order (design
+        /// mission-profile 4.9). A row under a drawn header sits one level deeper than the
+        /// header, which keeps the rows' former place; any other slot stays where it was, so a
+        /// row with no sections and every later sibling read as the header's siblings, never as
+        /// part of the last group. A header is drawn before the first VISIBLE slot of its group
+        /// (adjacency over visible slots, so a group whose rows are all hidden draws no header).
+        /// Within a group the last visible row takes the corner; at the container's level the
+        /// last visible item (a header or an unheaded slot) takes it unless
+        /// <paramref name="itemsFollow"/> (later siblings drawn after the slots). With no headed
+        /// slot the result is exactly the table's plain connectors. Pure.
         /// </summary>
-        private int DrawSectionHeaderIfNew(SectionRowGrouping grouping, int row, int lastDrawnGroup, float indentPx)
+        internal static SectionLayoutStep[] PlanSectionLayout(IReadOnlyList<SectionLayoutSlot> slots, bool itemsFollow)
         {
-            if (grouping == null || !grouping.HeadersShown || row < 0 || row >= grouping.GroupOfRow.Length)
-                return -1;
-            string header = grouping.HeaderBefore(row, lastDrawnGroup);
-            if (header != null)
-                DrawSectionHeaderRow(header, indentPx);
-            return grouping.GroupOfRow[row];
+            int n = slots?.Count ?? 0;
+            var steps = new SectionLayoutStep[n];
+            int lastLevelItem = -1, previousGroup = -1;
+            for (int i = 0; i < n; i++)
+            {
+                SectionLayoutSlot slot = slots[i];
+                steps[i].Nested = slot.Group >= 0;
+                if (!slot.Visible) continue;
+                if (slot.Group >= 0 && slot.Group != previousGroup)
+                    steps[i].Header = slot.Header ?? "";
+                if (slot.Group < 0 || steps[i].Header != null) lastLevelItem = i;
+                previousGroup = slot.Group;
+            }
+            int nextGroup = int.MinValue;
+            for (int i = n - 1; i >= 0; i--)
+            {
+                SectionLayoutSlot slot = slots[i];
+                if (!slot.Visible) continue;
+                bool levelLast = i == lastLevelItem && !itemsFollow;
+                steps[i].RowIsLast = slot.Group >= 0 ? slot.Group != nextGroup : levelLast;
+                steps[i].HeaderIsLast = steps[i].Header != null && levelLast;
+                nextGroup = slot.Group;
+            }
+            return steps;
+        }
+
+        /// <summary>
+        /// The section layout of a mission folder's display blocks: the launched vessel's
+        /// flattened run(s) take their grouping's headers, every other block is unheaded. Null
+        /// when no slot sits under a drawn header (the folder then draws exactly as without
+        /// headers), so a folder with no headers allocates nothing here.
+        /// </summary>
+        private SectionLayoutStep[] PlanFolderSectionLayout(List<GroupDisplayBlock> blocks,
+            IReadOnlyList<Recording> committed, IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            bool itemsFollow)
+        {
+            if (blocks == null) return null;
+            SectionLayoutSlot[] slots = null;
+            string runKey = null;
+            SectionRowGrouping run = null;
+            int runRow = 0, keyBase = 0, nextKeyBase = 0;
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                GroupDisplayBlock block = blocks[i];
+                SectionLayoutSlot slot = default(SectionLayoutSlot);
+                slot.Group = -1;
+                if (block.Members != null && block.Members.Count == 1 && !string.IsNullOrEmpty(block.SectionRunKey))
+                {
+                    if (!string.Equals(block.SectionRunKey, runKey, StringComparison.Ordinal))
+                    {
+                        runKey = block.SectionRunKey;
+                        SectionRunMembers(blocks, i, sectionRunScratch);
+                        run = GetBlockSectionGrouping(runKey, sectionRunScratch, committed);
+                        runRow = 0;
+                        keyBase = nextKeyBase;
+                        nextKeyBase += run != null ? run.Groups.Count : 0;
+                    }
+                    slot = SectionSlotOf(run, runRow, false, keyBase);
+                    runRow++;
+                }
+                else
+                {
+                    runKey = null;
+                }
+                if (slot.Group >= 0 && slots == null)
+                {
+                    slots = new SectionLayoutSlot[blocks.Count];
+                    for (int j = 0; j < i; j++)
+                        slots[j] = new SectionLayoutSlot
+                        {
+                            Visible = DisplayBlockRendersAnything(blocks[j], committed, supersedes),
+                            Group = -1,
+                        };
+                }
+                if (slots != null)
+                {
+                    slot.Visible = DisplayBlockRendersAnything(block, committed, supersedes);
+                    slots[i] = slot;
+                }
+            }
+            return slots == null ? null : PlanSectionLayout(slots, itemsFollow);
+        }
+
+        /// <summary>The section layout of a chain or grouped block's member rows (nothing is
+        /// drawn after them inside the block). Null when no header is shown.</summary>
+        private static SectionLayoutStep[] PlanBlockSectionLayout(SectionRowGrouping grouping, List<int> members,
+            IReadOnlyList<Recording> committed, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (grouping == null || !grouping.HeadersShown || members == null) return null;
+            var slots = new SectionLayoutSlot[members.Count];
+            for (int m = 0; m < members.Count; m++)
+                slots[m] = SectionSlotOf(grouping, m, IsRowVisible(committed[members[m]], supersedes), 0);
+            return PlanSectionLayout(slots, itemsFollow: false);
         }
 
         // One header row in the table's row style: blank Enable and # cells, then the header in
-        // the Name column at the rows' own indent and connector, in the table's bold header
-        // weight. No tooltip, no control: it is text between the rows.
-        private void DrawSectionHeaderRow(string header, float indentPx)
+        // the Name column at the container's own level (the indent and connector its rows had
+        // before they moved one level in under it), in the table's bold header weight. No
+        // tooltip, no control: it is text between the rows.
+        private void DrawSectionHeaderRow(string header, float indentPx, bool isLast)
         {
             EnsureSectionHeaderStyles();
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
@@ -171,7 +311,7 @@ namespace Parsek
             GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
             GUILayout.Space(NameColumnLeadGap);
             if (indentPx > 0f) GUILayout.Space(indentPx);
-            GUILayout.Label(TreeConnector(false) + TreeCaret.InlineEmptySlot
+            GUILayout.Label(TreeConnector(isLast) + TreeCaret.InlineEmptySlot
                     + MissionPresentation.EscapeRichText(header),
                 sectionHeaderLabel, GUILayout.ExpandWidth(true));
             GUILayout.EndHorizontal();

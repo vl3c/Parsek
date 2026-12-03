@@ -393,7 +393,10 @@ namespace Parsek.Tests
             {
                 int ga = g.GroupOfRow[i], gb = g.GroupOfRow[i + 1];
                 if (ga < 0 || gb < 0 || ga == gb) continue;
-                Recording ra = b.Committed[b.Members[i]], rb = b.Committed[b.Members[i + 1]];
+                // The earlier side of a cut is the earlier group's row reaching furthest in time
+                // (a row wholly inside another never moves the boundary).
+                int reach = g.Groups[ga].Rows.OrderByDescending(r => b.Committed[b.Members[r]].EndUT).First();
+                Recording ra = b.Committed[b.Members[reach]], rb = b.Committed[b.Members[i + 1]];
                 double tol = RecordingSections.EdgeToleranceSeconds;
                 bool sameLine = g.Groups[ga].Sections[0].LineId == g.Groups[gb].Sections[0].LineId;
                 // The instants that may cut: the gap between rows that meet or part, else the
@@ -459,14 +462,15 @@ namespace Parsek.Tests
             foreach (FixtureBlock b in list)
             {
                 output.WriteLine(b.Key + " '" + b.Name + "' shown=" + b.Grouping.HeadersShown);
-                int last = -1;
+                var slots = new List<RecordingsTableUI.SectionLayoutSlot>();
+                for (int i = 0; i < b.Members.Count; i++)
+                    slots.Add(RecordingsTableUI.SectionSlotOf(b.Grouping, i, true, 0));
+                RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(slots, false);
                 for (int i = 0; i < b.Members.Count; i++)
                 {
-                    string h = b.Grouping.HeaderBefore(i, last);
-                    if (h != null) output.WriteLine("  [" + h + "]");
-                    output.WriteLine("    " + b.Committed[b.Members[i]].VesselName + " "
+                    if (steps[i].Header != null) output.WriteLine("  [" + steps[i].Header + "]");
+                    output.WriteLine((steps[i].Nested ? "      " : "    ") + b.Committed[b.Members[i]].VesselName + " "
                         + b.Committed[b.Members[i]].StartUT.ToString("F0", CultureInfo.InvariantCulture));
-                    last = b.Grouping.GroupOfRow[i];
                 }
             }
             Assert.Contains(list, b => b.Grouping.HeadersShown && b.Grouping.HeaderCount >= 1);
