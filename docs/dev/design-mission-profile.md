@@ -1124,8 +1124,11 @@ drawn (21:55 local: "do you think we should hide segments where the ghost passed
 tend to say yes.. people care about where the ghost is going, not where it has been"; agreed and
 stated back with one exception): a path that goes somewhere (the climb, a transfer, a flyby, a
 descent) starts at the ghost and shrinks as it flies; an orbit the ghost stays in keeps its full
-ellipse, as stock draws every ship, with the maneuver that ends it drawn ahead on it (the owner on
-the exception: "absolutely"). This replaces one clause of
+ellipse, as stock draws every ship (the owner on the exception: "absolutely"). An orbit-change
+maneuver (orbit to orbit) belongs to the orbit before it and is drawn ahead on it. A maneuver that
+ends in a fall or a departure (deorbit, transfer, escape, injection) belongs to the group after it
+and is not drawn on the orbit. Every stay with known bound elements keeps its full ellipse,
+whatever its length. This replaces one clause of
 the 2026-12-01 preview ruling: a transfer or escape arc is drawn from the start of its own
 departure maneuver, because the two are one group; "never a future orbit" still holds between
 groups.
@@ -1144,8 +1147,12 @@ so the lookup is per recording (as for the table) and a recording no mission pla
 today's window. Old flights follow too: groups are computed when drawn, nothing is stored. Drawing
 an open arc from the ghost forward (the owner's example: a ghost between Kerbin and Minmus on one
 on-rails coast) needs no new line: `GhostOrbitArcPatch` already clips the stock orbit line to the
-segment's start and end by eccentric anomaly, so the clip's start becomes the later of the segment
-start and the ghost's own time; a span of a full period or more keeps the stock ellipse.
+segment's start and end by eccentric anomaly, so for an open piece (falling or leaving) the clip's
+start becomes the later of the segment start and the ghost's own time; a bound stay keeps the full
+ellipse whatever its span, and a span of a full period or more keeps it too.
+
+The map-side design (groups, draw window, checks, lanes, build order) is
+`docs/dev/design-map-lines-by-section.md`.
 
 ## 5. Vessel lines
 
@@ -1364,6 +1371,7 @@ section 10): every flight flown after it ships carries real figures.
 |---|---|---|
 | Phase analyzer, pure (stage 1 facts, strata, grouping) | `Recording/MissionPhaseAnalyzer.cs` (+ `.Facts.cs`, `.Passes.cs`, `.Burns.cs`, `.Grouping.cs`, `.Placement.cs`) | Recording / model |
 | Element kinds and phase classes (F4's seed, no player words) | `Recording/ProfileElementKinds.cs` | Recording / model |
+| Measured orbit, pure (4.8.1; solver `Trajectory/UvLambert.cs`, floor) | `Recording/MeasuredOrbit.cs` | Recording / model |
 | Player labels for the kinds | `Missions/ProfileLabels.cs` | Missions / features |
 | Line builder over `MissionStructure` + through line + `VesselIdentity` | `Missions/MissionProfileLines.cs` | Missions / features |
 | Profile builder: lines + plans -> rows with depth, cells, hovers | `Missions/MissionProfileBuilder.cs` (+ `.Rows.cs`, `.Summary.cs`); row model `Missions/MissionProfileRows.cs` | Missions / features |
@@ -1530,6 +1538,49 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
   step (text only, not flown), and the lane is flown again at step 2 as 4.8.6 plans.
 - Measured over the committed fixtures: space burns named `Burn` went from 55 to 46. The owner's
   Minmus III flight gives the four starts of 4.8.5.
+
+As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (2026-12-03).
+
+- The solver moved: `UvLambert` is `Trajectory/UvLambert.cs`, namespace `Parsek` (floor layer),
+  so the Recording module calls it without an upward edge; the re-aim seam calls the same code.
+- `Recording/MeasuredOrbit.cs`, pure static, no Unity or live KSP call, no logging (every refusal
+  is a stable reason string the caller logs): `TryMeasureCoast(points, coastStartUT, coastEndUT,
+  eventUTs, BodyConstants, out CoastMeasurement)` with `BodyConstants` = radius, gravitational
+  parameter, sidereal rotation period. It keeps the usable points (2 s clear of the coast's ends
+  and of every engine or RCS event, de-duplicated by UT, the later entry winning), picks the pair
+  or pairs of 4.8.1, lowers each point through `BoundaryFrame.BodyFixedCartesian` with
+  `lon + 360 ut / rotationPeriod`, and solves the short way with `UvLambert`. Refusals:
+  `body-unknown`, `rotation-period-unknown`, `no-usable-points`, `span-too-short`,
+  `span-too-long`, `under-surface`, `frame-speed`, `transfer-angle` (the path's swept angle,
+  summed over consecutive points, is 180 degrees or more), `no-convergence`, `not-finite`,
+  `half-arc-no-convergence`, `half-arcs-disagree`. Output per slot (`First` / `Last`): semi-major
+  axis, eccentricity, inclination, periapsis and apoapsis radius (+infinity when open), closed.
+  The margins are pure helpers there too: `CompareRadius` (Above / Below / Unknown with the
+  radius moved 1 % either way), `TryPeriodBounds`, `TryRelativeChangeBounds`.
+- The caller's half, not built: gathering the coast's points as one de-duplicated list over the
+  line (Absolute `frames`, or a Relative section's `bodyFixedFrames`, never its anchor-local
+  `frames`; outside the atmosphere and the low band; one body), the coast bounds and the event
+  UTs; the SOI test of the energy axis (closed and Ap inside the SOI, with `CompareRadius`).
+- Accuracy gate (xUnit `MeasuredOrbitTests`, green): over the committed fixtures 77 comparisons
+  (Kerbin 53, Mun 10, Eve 5, Duna 3, Jool 2, Minmus 2, Vall 2), none outside the gate, worst
+  0.152 % in an apsis radius (minmus-mun-recorded, Minmus) and 0.0035 deg in inclination
+  (gilly-orbit-recorded, Eve): the order of the 2026-12-03 script run. Refused there: 1,048 slots
+  with fewer than two usable points, 522 under 60 s, 16 by the frame-speed guard. Synthetic
+  conics (twelve families: low, eccentric, inclined, polar, retrograde, the Minmus and Mun
+  transfers near periapsis, a hyperbolic Mun escape, Duna, Eve) at 60, 120, 180 and 300 s: exact
+  positions recover the conic to 1e-10; 5 m of altitude noise, with or without a one-frame skew on
+  every point, stays inside the gate (worst 0.153 %, the Minmus transfer's apoapsis at 60 s,
+  72 km; 49 km at 300 s); a one-frame skew on the last point only is inside the gate (worst
+  0.19 %) or refused by the half-arc check (the two transfers near periapsis, the escape at 60 s).
+  A flipped rotation sign reds both the fixture gate and the exact-position cells.
+- Not built, stopped on: `BodyFacts.RotationPeriod`. The struct is
+  `RecordingOptimizer.BodyFacts` in `RecordingOptimizer.BurnCuts.cs` (with the headless stock
+  table `StockBodyFacts` and the live reader), which this step was not cleared to edit; the
+  tests carry the stock rotation periods themselves. The wiring step adds the field (or passes
+  the period beside the facts), fills it in the live reader and the stock table, calls
+  `TryMeasureCoast` from `FindElements` when the stored tier found nothing, adds the `Measured`
+  evidence tier, applies the margins in every rule that tests a measured value, and adds the
+  hover wording `measured from the flight path`.
 
 ## 11. Tests
 
