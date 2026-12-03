@@ -152,11 +152,13 @@ namespace Parsek
                 DrawWideRowCell(
                     new GUIContent(
                         RecordingsTableUI.TreeConnector(li == total - 1)
-                        + MissionPresentation.BuildDockedPartnerLabel(
-                            link.ForeignVesselName, partnerMission)
-                        // R5 (design-dock-event-graph.md 7.4): the loiter between the
-                        // partner's recorded end and the dock is stated, never implied.
-                        + FormatLinkLoiterGap(tree, link),
+                        + TreeCaret.InlineEmptySlot
+                        + MissionPresentation.EscapeRichText(
+                            MissionPresentation.BuildDockedPartnerLabel(
+                                link.ForeignVesselName, partnerMission)
+                            // R5 (design-dock-event-graph.md 7.4): the loiter between the
+                            // partner's recorded end and the dock is stated, never implied.
+                            + FormatLinkLoiterGap(tree, link)),
                         MissionPresentation.PartnerJourneyTooltip),
                     1, false);
                 GUILayout.Label(KSPUtil.PrintDateCompact(link.DockUT, true),
@@ -220,7 +222,9 @@ namespace Parsek
             DrawWideRowCell(
                 new GUIContent(
                     RecordingsTableUI.TreeConnector(isLast)
-                    + MissionPresentation.BuildRecordedDockPartnerLabel(row.PartnerText)),
+                    + TreeCaret.InlineEmptySlot
+                    + MissionPresentation.EscapeRichText(
+                        MissionPresentation.BuildRecordedDockPartnerLabel(row.PartnerText))),
                 1, false);
             GUILayout.Label(KSPUtil.PrintDateCompact(row.UT, true),
                 compositionCellLabel, GUILayout.Width(ColW_StartTime));

@@ -59,9 +59,6 @@ namespace Parsek
         // Horizontal space around the measured content, so a button never touches its neighbour.
         internal const float JumpColumnSlackPx = 6f;
 
-        private static readonly string CaretDown = new string(new[] { (char)0x25BC });
-        private static readonly string CaretRight = new string(new[] { (char)0x25B6 });
-
         internal const string CaretExpandedTooltip = "Collapse this element.";
         internal const string CaretCollapsedTooltip = "Expand this element.";
 
@@ -494,12 +491,7 @@ namespace Parsek
             // margins), so its glyph shares the text's line box and baseline, and every row is one
             // height: a horizontal group takes the smallest vertical margin among its cells, so a
             // caret with other margins makes caret rows a different height from leaf rows.
-            caretStyle = new GUIStyle(bodyCellLabel)
-            {
-                padding = new RectOffset(0, 0, bodyCellLabel.padding.top, bodyCellLabel.padding.bottom),
-                margin = new RectOffset(0, 0, bodyCellLabel.margin.top, bodyCellLabel.margin.bottom),
-                clipping = TextClipping.Overflow,
-            };
+            caretStyle = TreeCaret.BuildSlotStyle(bodyCellLabel);
             // The jump button keeps the skin's own button height (font, vertical padding and
             // margins), like the Missions window's Watch and Warp to... buttons (owner,
             // 2026-12-02 20:43Z: "use the default button height for >>> for consistency");
@@ -695,17 +687,16 @@ namespace Parsek
                 $"mission={missionId ?? "<none>"} {(refusal == null ? "queued" : "refused=" + refusal)}");
         }
 
+        // A row with no caret reserves the caret's slot in the caret's own style, so its label
+        // starts where a caret sibling's label does (TreeCaret).
         private void DrawCaretSlot(MissionProfileRow row)
         {
-            if (!row.HasCaret)
-            {
-                GUILayout.Space(CaretSlotWidth);
-                return;
-            }
-            bool collapsed = IsRowCollapsed(missionId, row.Key);
-            var caret = new GUIContent(collapsed ? CaretRight : CaretDown,
-                collapsed ? CaretCollapsedTooltip : CaretExpandedTooltip);
-            if (GUILayout.Button(caret, caretStyle, GUILayout.Width(CaretSlotWidth)))
+            bool collapsed = row.HasCaret && IsRowCollapsed(missionId, row.Key);
+            GUIContent caret = row.HasCaret
+                ? new GUIContent(TreeCaret.Glyph(!collapsed),
+                    collapsed ? CaretCollapsedTooltip : CaretExpandedTooltip)
+                : null;
+            if (TreeCaret.DrawSlot(row.HasCaret, caret, caretStyle, CaretSlotWidth))
                 ToggleCollapsed(row.Key);
         }
 
