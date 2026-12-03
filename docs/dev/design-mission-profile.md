@@ -954,6 +954,9 @@ ends, so they are one maneuver; then the capture); `Minmus orbit` from T+40:05:2
 3. The measured tier (4.8.1): the solver's move, `MeasuredOrbit`, `BodyFacts.RotationPeriod`, the
    accuracy gate first, then the tier in `FindElements` with the margins, the hover wording.
 
+After these three: the Recordings table section headers (4.9), then the map and Tracking Station
+lines by section (4.10), then split rule version 4 (4.9 conclusion 3), each as its own change.
+
 ### 4.9 Recordings, the optimizer, the finalizer and the Profile (measured 2026-12-03)
 
 Owner guidance (2026-12-03): each Recordings table entry stays ONE individual recording (a chain
@@ -1085,6 +1088,51 @@ Rows, their order, their columns and every row action stay as they are; the head
 draw time from `MissionProfileBuilder`'s plan for that line and stored nowhere. The owner's flight
 would read: `Ascent`, `Circularization`, `Kerbin orbit - Transfer to Minmus` (one old row),
 `Minmus orbit`, `Descent`, `On the surface`.
+
+### 4.10 Map and Tracking Station lines follow the sections (owner ruling 2026-12-03, not built)
+
+Measured the same day (the comparison lives outside the repo; its points are restated here). The
+map and the Tracking Station draw a ghost's path in pieces that follow how the flight was RECORDED:
+a stock orbit arc for every stretch spent on rails, a traced line for every stretch flown in
+physics (and for a conic whose periapsis is below the surface), a hard break at a change of body
+and at a row cut. What is on screen at one moment is the piece the ghost is on plus the traced
+lines after it, stopping before the next new orbit, a change of body or a full-loop ellipse (the
+preview ruling of 2026-12-01, `ResolveDrawStopUT`); a piece the ghost has passed hides. So a
+transfer burn is drawn with the parking orbit before it, the transfer arc appears only once the
+ghost is on it, and a traced line starts where time warp was left, a few seconds before its burn.
+
+Owner ruling (20:51 local, then the card "One Profile section at a time"): "from launch to after
+circularization burn.. thats one renderable trajectory; then comes first orbit + burn to change
+orbit; then comes new orbit; then when we get to the start of the transfer burn.. we have all the
+trajectory up to SOI exit; then in Minmus SOI we have the trajectory up to when we have an ellipse
+orbit (at the end of the capture burn)". The map groups by Profile section, and cuts a section
+further only where a map line needs it:
+
+- at a change of body, because every drawn piece lives in one body's frame (a Transfer is one group
+  per SOI);
+- inside an orbit section, where a maneuver changes the orbit: the orbit and the maneuver that
+  ends it are one group, the changed orbit is the next.
+
+The edges are the Profile's own (4.8.2): a maneuver that leaves an orbit opens its group at its
+first burn's start, a maneuver that arrives in an orbit closes its group at its last burn's end.
+A group is drawn whole while the ghost is in it (stated back to him as "each group is one clean
+line the map can draw whole"; his answer: "right") and nothing of the next group is drawn. This replaces one clause of
+the 2026-12-01 preview ruling: a transfer or escape arc is drawn from the start of its own
+departure maneuver, because the two are one group; "never a future orbit" still holds between
+groups. A full-loop ellipse stays what it is today (the stock ellipse, nothing ahead).
+
+What does not move: which ghosts get a stock map vessel and a Tracking Station entry
+(`IsTerminalStateEligibleForMapPresence`), the debris rule, dock and undock edges, the
+below-surface rule for a conic, loops and re-aimed arrivals (their units keep their own rules until
+looked at separately). No new line, colour or marker: only where existing lines start and stop.
+
+Build (after the Recordings table headers, with its own short design and a clean review, because
+`GhostTrajectoryPolylineRenderer`'s draw window is guarded by lanes): the recording-to-sections
+lookup of 4.9 is one shared pure function in the Missions module, the table and the map both read
+it, and the map's draw window becomes the current group's span in place of the head-to-next-orbit
+span. The Profile follows one mission's chosen vessels and the map draws every committed recording,
+so the lookup is per recording (as for the table) and a recording no mission plan covers keeps
+today's window. Old flights follow too: groups are computed when drawn, nothing is stored.
 
 ## 5. Vessel lines
 
@@ -1596,6 +1644,7 @@ Section edges (owner request and answers of 2026-12-03, section 4.8):
 | S5 | How the Recordings table follows the sections | "Headers, then new cut rules" (decision card, 18:15Z): section headers in the Recordings table first, every row still one recording; then a new split rule version for NEW flights only, old flights never re-cut (4.9 conclusions 3 and 4). |
 | S6 | Descents, and a fall that is undone (18:50Z) | The owner confirmed the readings below (parking-orbit transfer burn, the braking burn of a return into a kept orbit) and added: on an airless body the burn that takes the path from orbital to suborbital starts the Descent; "this should be analyzed by starting from the landing and working back through the recordings"; with an atmosphere "a descent can start from a trajectory which is still an orbit, which passes through the atmosphere, and later atmo braking makes it suborbital", which is why the read starts at the landed state; and a burn to suborbital followed by a burn back to orbit "is not a descent maneuver, no matter how close the vessel gets to the ground, if it does not land, its part of orbital maneuvering" (4.8.3 iii, 4.8.4). The term "injection burn" is not used for the transfer burn out of a parking orbit (his word came from an Apollo documentary's TLI): it is the `Transfer burn`. |
 | S7 | Where else to read from the end (18:56Z) | "think about which other cases could use the idea of starting from the end and working our way back to better understand the chain and section". Answer given the same day (4.2, last paragraph): most rules already do; added the Rendezvous read back from the dock (4.5, proposed), the predicted tail as the line's end (4.9 conclusion 5, moved into step 2), and the version-4 principle that rows cut causally at every candidate edge while the Profile picks the edges (4.9 conclusion 3). |
+| S8 | How the map and Tracking Station lines relate to the sections (19:09Z to 19:53Z) | "have a subagent analyze the grouping of the trajectory lines renderer in map-view and TS-view ... that system I think should also be synced with this work where possible". After the comparison and a worked flight he described the grouping he wants (quoted in 4.10) and chose "One Profile section at a time" on the card: the map draws the whole section the ghost is in, cut at body and orbit changes, the transfer arc shown from the start of the transfer burn. It replaces one clause of the 2026-12-01 preview ruling (4.10). Built after the table headers. |
 
 Defaults stated to the owner on 2026-12-03 and not objected to (4.8.4): `Deorbit burn` on every
 body; every burn of a Descent after the deorbit maneuver is a `Landing burn`; a maneuver's burns
