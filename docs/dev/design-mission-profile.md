@@ -636,8 +636,10 @@ the C# numbers differ from these, the tier is not wired in until the difference 
 
 #### 4.8.2 Maneuvers (built first)
 
-Burns of one line on one body with less than `EngineRunGroupGapSeconds` (120 s, the gap the 2.6
-group row already uses) of coast between one's end and the next one's start are ONE MANEUVER,
+Burns of one line on one body with at most `EngineRunGroupGapSeconds` (120 s, the gap the 2.6
+group row already uses, same comparison; the analyzer keeps the number in the Recording module,
+which may not read the Missions constant, and a test pins the two equal) of coast between one's
+end and the next one's start are ONE MANEUVER,
 transitively (five firings 100 s apart are one maneuver). An SOI change, a floor span (atmosphere,
 low band, surface), a dock or an undock between two burns breaks it; a stage separation or any part
 event does not.
