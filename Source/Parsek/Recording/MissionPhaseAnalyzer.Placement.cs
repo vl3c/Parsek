@@ -174,7 +174,9 @@ namespace Parsek
                         BurnKind = it.BurnKind, Rule = it.BurnRule, Before = it.Before, After = it.After,
                         EngineTimed = it.EngineTimed, BurnSeconds = it.BurnEnd - it.BurnStart,
                         AltitudeAtStart = AltitudeAt(ctx, it.First),
-                        Tier = WeakerTier(it.Before.Tier, it.After.Tier),
+                        // The name rests on the maneuver's two sides, not this burn's own.
+                        Tier = it.Maneuver != null ? WeakerTier(it.Maneuver.Before.Tier, it.Maneuver.After.Tier)
+                            : WeakerTier(it.Before.Tier, it.After.Tier),
                     };
                     e.Engines.AddRange(it.Engines);
                     events.Add(e);
@@ -363,6 +365,12 @@ namespace Parsek
         {
             PhasePlan plan = ctx.Plan;
             foreach (ProfilePhase p in plan.Phases) CountPhase(plan, p);
+            foreach (Maneuver m in ctx.Maneuvers)
+            {
+                if (m.Burns < 2) continue;
+                plan.Maneuvers++;
+                plan.ManeuverBurns += m.Burns;
+            }
         }
 
         private static void CountPhase(PhasePlan plan, ProfilePhase p)

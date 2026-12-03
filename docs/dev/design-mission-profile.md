@@ -689,18 +689,19 @@ event does not.
   burn where one is known.
 - A phase edge sits on the maneuver, never on one firing: a leaving edge (transfer, deorbit,
   periapsis lowering) at the first burn's start, an arriving edge (circularization, injection,
-  capture, raise) at the last burn's end. An ascent firing that runs past the atmosphere exit and
-  a circularization at most 120 s after it are one maneuver: `Circularization burns (2)`, and the
-  ascent tail's delta-v counts in the Circularization phase.
+  capture, raise) at the last burn's end. An injection lands the ship on the path it then keeps, so
+  it is an arriving edge like a circularization. An ascent firing that runs past the atmosphere
+  exit and a circularization at most 120 s after it are one maneuver: `Circularization burns (2)`,
+  and the ascent tail's delta-v counts in the Circularization phase.
 - The coasts inside a maneuver decide nothing: no stay, no kind, no mark. A burn out and a burn
   back within two minutes is one maneuver that ended in orbit: an `Orbit change`.
 - Approach burns inside a Rendezvous keep their own 10-minute collapse (4.4); a maneuver's time to
   the dock is measured from its last burn's end.
 
-In code both `BurnBeforeOrbit` and `BurnAfterOrbit` read across the maneuver. Today the first
-takes the previous burn's After when a burn comes right before, and the second returns unknown
-when a burn comes right after or reads the next coast's start orbit; the owner's unknowns are that
-short coast between two firings, which has no orbit and must no longer be asked.
+Naming, the phase marks and the pass raise check read the maneuver's sides, so the `next item is a
+burn: unknown` early return of `BurnAfterOrbit` no longer decides a name. It stays for the burn's
+OWN side, which the burn row's Result and hover show (the orbit after that firing, unknown when the
+next firing follows with no orbit between).
 
 The burn-run helpers the version-3 split rule also calls (`IsBurnSection`, `ExtendBurnRun`,
 `BurnMergeGapSeconds`, `BurnCorrectionRelSma`) are NOT edited: maneuvers are a layer over the burn
@@ -1429,6 +1430,36 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
 - Census: GUI-1 and GUI-4 capture the Profile in Advanced and Basic; GUI-4 also photographs the
   two gallery states; the mirror's `missions` and `profile` epochs are placeholders until those
   flights.
+
+### 10.3 As built: maneuvers, build step 1 of 4.8.6 (2026-12-03)
+
+- Code: `MissionPhaseAnalyzer.Burns.cs`. `BuildManeuvers` runs at the end of stratum (a), after
+  the burn sides are read, and joins a burn to the open maneuver when the coast from the previous
+  burn's end to its start is at most `ManeuverGapSeconds` (120 s of game time, equal to
+  `MissionStructureListBuilder.EngineRunGroupGapSeconds` by `ManeuverGap_EqualsTheWindowsGroupGap`),
+  the body is the same, only coasts on that body lie between, and no dock or undock anchor falls in
+  the gap. A staging or any other part event is no item, so it never breaks one. The maneuver's
+  Before is the first burn's own Before, its After the last burn's own After; the coasts inside are
+  marked and decide nothing (`ReachesOrbitOrLeaves` steps over them).
+- Naming (`NameBurns`) runs once per maneuver over its sides (`FactsOfManeuver`: hindsight from
+  the last burn, the pass before from the first, the time to the dock from the last burn's end)
+  and gives every burn the result. Stage 3 (`OnBurn`) places a leaving mark only on the first burn
+  (at its start) and an arriving mark, the default orbit-reached mark included, only on the last
+  (at its end). The pass table's raise check reads the maneuver's After.
+- Kept per burn: each burn's own Before / After (the row's Result and hover, the delta-v estimate,
+  which therefore stays unknown on a firing with no orbit beside it; the recorded figure covers it).
+  A burn event's evidence tier is the weaker of the maneuver's two sides. The burn-run helpers, the
+  window's `BurnRunLength` and the Approach collapse are unchanged.
+- The plan counts the maneuvers of two or more burns and the burns they hold; the `[Profile]`
+  summary line ends `... rows=N maneuvers=M maneuverBurns=K ms=...`.
+- Not yet (step 2): the names of 4.8.4, so a deorbit in four firings that falls to the ground reads
+  `Descent burns (4)`, not `Deorbit burns (4)`; and 4.8.3 (i) / (ii), so the encounter walk still
+  steps over single burns, and a large burn inside a parent's SOI between two transfers (duna-park,
+  minmus-mun) now names a second Transfer from that maneuver instead of a `Correction`. The rewatch
+  lane MRW-6's descent jump row key carries the burn kind and moves from `Unknown` to `Descent`; it
+  is flown again at step 2 as 4.8.6 plans.
+- Measured over the committed fixtures: space burns named `Burn` went from 55 to 46. The owner's
+  Minmus III flight gives the four starts of 4.8.5.
 
 ## 11. Tests
 

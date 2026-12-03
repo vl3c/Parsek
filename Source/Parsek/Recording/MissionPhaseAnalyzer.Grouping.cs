@@ -170,8 +170,9 @@ namespace Parsek
                 Item it = ctx.Items[i];
                 if (it.Type == ItemType.Floor && (it.Regime == ProfileRegime.Surface || it.PassStart)) return false;
                 if (it.Type == ItemType.Floor && it.Regime == ProfileRegime.Low && i > k + 1) return false;
-                if (it.Type == ItemType.Burn && IsOrbitOrLeaving(it.After)) return true;
-                if (it.Type == ItemType.Coast && (IsOrbitOrLeaving(it.StartOrbit) || IsOrbitOrLeaving(it.EndOrbit)))
+                if (it.Type == ItemType.Burn && IsOrbitOrLeaving(ManeuverAfter(it))) return true;
+                if (it.Type == ItemType.Coast && !it.InsideManeuver
+                    && (IsOrbitOrLeaving(it.StartOrbit) || IsOrbitOrLeaving(it.EndOrbit)))
                     return true;
             }
             return false;
@@ -330,9 +331,14 @@ namespace Parsek
             return true;
         }
 
+        // A phase edge sits on the maneuver, never on one firing (4.8.2): a leaving edge at its
+        // first burn's start, an arriving edge at its last burn's end. Every burn of a maneuver
+        // carries the maneuver's name, so each edge is placed once, from the burn it sits on.
         private static void OnBurn(GroupState st, int k)
         {
             Item b = st.Ctx.Items[k];
+            Maneuver m = b.Maneuver;
+            bool first = m == null || m.First == k, last = m == null || m.Last == k;
             if (k > 0 && st.Ctx.Items[k - 1].Type == ItemType.Floor && st.Current == ProfilePhaseKind.Ascent)
                 CloseAscentAtBurn(st, b);
             switch (b.BurnKind)
@@ -341,30 +347,30 @@ namespace Parsek
                 case ProfileBurnKind.Capture:
                 case ProfileBurnKind.CaptureAerobraking:
                 case ProfileBurnKind.PeriapsisRaise:
-                    Begin(st, b.BurnEnd, ProfilePhaseKind.Orbit, b.Body, b.BurnRule);
+                    if (last) Begin(st, b.BurnEnd, ProfilePhaseKind.Orbit, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Injection:
-                    Begin(st, b.BurnEnd, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
+                    if (last) Begin(st, b.BurnEnd, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Transfer:
                 case ProfileBurnKind.Return:
                 case ProfileBurnKind.Escape:
-                    Begin(st, b.BurnStart, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
+                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Transfer, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Deorbit:
-                    Begin(st, b.BurnStart, ProfilePhaseKind.Deorbit, b.Body, b.BurnRule);
+                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Deorbit, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Descent:
-                    Begin(st, b.BurnStart, ProfilePhaseKind.Descent, b.Body, b.BurnRule);
+                    if (first) Begin(st, b.BurnStart, ProfilePhaseKind.Descent, b.Body, b.BurnRule);
                     break;
                 case ProfileBurnKind.Phasing:
                 case ProfileBurnKind.Approach:
-                    if (st.Current != ProfilePhaseKind.Rendezvous)
+                    if (first && st.Current != ProfilePhaseKind.Rendezvous)
                         Begin(st, b.BurnStart, ProfilePhaseKind.Rendezvous, b.Body, b.BurnRule,
                             null, NextAnchor(st.Ctx, ProfileEventKind.Docking, b.BurnEnd));
                     break;
                 default:
-                    if (st.Current == ProfilePhaseKind.Unclassified && b.After.Kind == ProfileOrbitKind.InOrbit)
+                    if (last && st.Current == ProfilePhaseKind.Unclassified && ManeuverAfter(b).Kind == ProfileOrbitKind.InOrbit)
                         Begin(st, b.BurnEnd, ProfilePhaseKind.Orbit, b.Body, "orbit-reached");
                     break;
             }

@@ -1096,6 +1096,283 @@ namespace Parsek.Tests
             Assert.Equal(MissionPhaseAnalyzer.GapDeltaVStagingUnread, burn.DeltaVGap);
         }
 
+        // ------------------------------------------------------------------ maneuvers (4.8.2)
+
+        // A transfer burn from low Kerbin orbit, a hand-flown physics coast (altitude moving,
+        // so no orbit is inferred), a second firing that starts `gap` seconds after the first
+        // one's engine stops, and the coast to the Mun SOI.
+        private static Recording TransferWithTrim(string id, double gap)
+        {
+            double t = 1039 + gap;
+            return new ProfilePiece(id)
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1040).Engine(999, 1039)
+                .Sec(SegmentEnvironment.ExoBallistic, 1040, t + 1, alt0: 80000, alt1: 95000)
+                .Sec(SegmentEnvironment.ExoPropulsive, t + 1, t + 6).Engine(t, t + 5)
+                .Cp(t + 6, 5000, "Kerbin", MunTransferSma, MunTransferEcc)
+                .Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Ends(TerminalState.Orbiting, "Mun", -500000, 1.7, 9000).Build();
+        }
+
+        // catches: a transfer burn and its trim 60 s later judged one by one (the orbit between
+        // them is unknown, so both read `Burn` and the Transfer waits for the SOI exit), instead
+        // of as one maneuver from the orbit before the first to the encounter after the last.
+        [Fact]
+        public void Maneuver_TransferBurnAndTrim60s_OneTransferFromTheFirstFiring()
+        {
+            PhasePlan plan = Analyze(TransferWithTrim("trim60", 60));
+            List<ProfileEvent> burns = Burns(plan);
+            Assert.True(burns.Count == 2, Trace(plan));
+            Assert.All(burns, b => Assert.Equal(ProfileBurnKind.Transfer, b.BurnKind));
+            Assert.All(burns, b => Assert.Equal(MissionPhaseAnalyzer.RuleDeparture, b.Rule));
+            ProfilePhase transfer = plan.Phases.Single(p => p.Kind == ProfilePhaseKind.Transfer);
+            Assert.Equal(999, transfer.StartUT, 3);
+            Assert.Equal("Mun", transfer.TargetBody);
+            Assert.Equal(1, plan.Maneuvers);
+            Assert.Equal(2, plan.ManeuverBurns);
+            // Each burn row keeps its own orbit after: unknown after the first firing.
+            Assert.False(burns[0].After.IsKnown);
+            Assert.Equal("Mun", burns[1].After.Encounter);
+        }
+
+        // catches: the gap rule drifting from the window's group row (a gap over 120 s breaks,
+        // exactly 120 s still groups) or from game time.
+        [Fact]
+        public void Maneuver_GapOf120sGroups_121sDoesNot()
+        {
+            PhasePlan at120 = Analyze(TransferWithTrim("gap120", 120));
+            Assert.Equal(1, at120.Maneuvers);
+            Assert.All(Burns(at120), b => Assert.Equal(ProfileBurnKind.Transfer, b.BurnKind));
+            Assert.Equal(999, at120.Phases.Single(p => p.Kind == ProfilePhaseKind.Transfer).StartUT, 3);
+
+            PhasePlan at121 = Analyze(TransferWithTrim("gap121", 121));
+            Assert.Equal(0, at121.Maneuvers);
+            List<ProfileEvent> burns = Burns(at121);
+            Assert.True(burns.Count == 2, Trace(at121));
+            Assert.Equal(ProfileBurnKind.Unknown, burns[0].BurnKind);
+            Assert.Equal(ProfileBurnKind.Unknown, burns[1].BurnKind);
+            Assert.Equal("soi-exit", at121.Phases.Single(p => p.Kind == ProfilePhaseKind.Transfer).Rule);
+        }
+
+        // catches: a capture flown in two firings leaving the Transfer open past it (the orbit
+        // between the firings is unknown), or closing it at the first firing's end.
+        [Fact]
+        public void Maneuver_CaptureInTwoFirings90sApart_TransferEndsAtTheSecondFiringsEnd()
+        {
+            Recording r = new ProfilePiece("cap2")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1025).Engine(999, 1024)
+                .Cp(1025, 5000, "Kerbin", MunTransferSma, MunTransferEcc)
+                .Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Sec(SegmentEnvironment.ExoPropulsive, 9000, 9020, "Mun", 150000, 150000).Engine(8999, 9019)
+                .Sec(SegmentEnvironment.ExoBallistic, 9020, 9110, "Mun", 150000, 140000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 9110, 9120, "Mun", 140000, 140000).Engine(9109, 9119)
+                .Cp(9120, 20000, "Mun", 350000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 350000, 0.01, 20000).Build();
+            PhasePlan plan = Analyze(r);
+            Assert.Equal("Orbit,Transfer,Orbit", Kinds(plan));
+            Assert.Equal(9119, plan.Phases[1].EndUT, 3);
+            Assert.Equal("Mun", plan.Phases[2].Body);
+            List<ProfileEvent> burns = Burns(plan);
+            Assert.Equal(ProfileBurnKind.Capture, burns[1].BurnKind);
+            Assert.Equal(ProfileBurnKind.Capture, burns[2].BurnKind);
+            Assert.Same(plan.Phases[1], plan.Phases.First(p => p.Events.Contains(burns[2])));
+        }
+
+        // Low Mun orbit, then four firings 15 to 20 s apart, the fall, the low band with a
+        // landing burn, touchdown. A stage separation between the second and third firing
+        // when `staging` is set.
+        private static PhasePlan FourFiringDeorbit(bool staging)
+        {
+            Recording r = new ProfilePiece(staging ? "deorbit4s" : "deorbit4").StartsOn("Mun")
+                .Cp(0, 1000, "Mun", 230000, 0.01)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010, "Mun", 30000, 30000).Engine(999, 1009)
+                .Sec(SegmentEnvironment.ExoBallistic, 1010, 1030, "Mun", 30000, 29000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1030, 1035, "Mun", 29000, 29000).Engine(1029, 1034)
+                .Sec(SegmentEnvironment.ExoBallistic, 1035, 1050, "Mun", 29000, 28000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1050, 1055, "Mun", 28000, 28000).Engine(1049, 1054)
+                .Sec(SegmentEnvironment.ExoBallistic, 1055, 1070, "Mun", 28000, 27000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1070, 1075, "Mun", 27000, 27000).Engine(1069, 1074)
+                .Sec(SegmentEnvironment.ExoBallistic, 1075, 1500, "Mun", 27000, 12000)
+                .Sec(SegmentEnvironment.Approach, 1500, 1600, "Mun", 12000, 3000).Engine(1540, 1595)
+                .Sec(SegmentEnvironment.SurfaceStationary, 1600, 1700, "Mun", 3000, 3000)
+                .Ends(TerminalState.Landed).Build();
+            var anchors = new List<ProfileAnchorInput>();
+            if (staging) anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.StageSeparation, UT = 1040, Count = 1 });
+            return Analyze(anchors, r);
+        }
+
+        // catches: a deorbit flown in four firings on an airless body judged one firing at a
+        // time (only the last one sees the fall, so the Descent starts at the low band), instead
+        // of one maneuver whose leaving edge sits at the first firing's start. The name is
+        // today's airless deorbit name (ProfileBurnKind.Descent); 4.8.4's `Deorbit burn` on
+        // every body comes with step 2.
+        [Fact]
+        public void Maneuver_DeorbitInFourFiringsAirless_DescentFromTheFirstFiring()
+        {
+            PhasePlan plan = FourFiringDeorbit(staging: false);
+            Assert.Equal("Orbit,Descent,SurfaceStay", Kinds(plan));
+            Assert.Equal(999, plan.Phases[1].StartUT, 3);
+            Assert.Equal(MissionPhaseAnalyzer.RuleDeorbit, plan.Phases[1].Rule);
+            List<ProfileEvent> space = Burns(plan).Where(b => !b.FloorBurn).ToList();
+            Assert.Equal(4, space.Count);
+            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Descent, b.BurnKind));
+            Assert.Equal(ProfileBurnKind.Landing, Burns(plan).Single(b => b.FloorBurn).BurnKind);
+            Assert.Equal(1, plan.Maneuvers);
+            Assert.Equal(4, plan.ManeuverBurns);
+            // The window groups all four (no row between them): Descent burns (4).
+            ProfilePhase descent = plan.Phases[1];
+            Assert.Equal(4, MissionProfileBuilder.BurnRunLength(descent.Events,
+                descent.Events.IndexOf(space[0]), double.PositiveInfinity, double.PositiveInfinity));
+        }
+
+        // catches: a stage separation breaking a maneuver, or the window's grouping changed to
+        // follow maneuvers: the staging row still splits the group in two and both parts carry
+        // the maneuver's name.
+        [Fact]
+        public void Maneuver_StageSeparationBetweenFirings_KeepsOneManeuverTwoGroupsOneName()
+        {
+            PhasePlan plan = FourFiringDeorbit(staging: true);
+            Assert.Equal("Orbit,Descent,SurfaceStay", Kinds(plan));
+            Assert.Equal(1, plan.Maneuvers);
+            ProfilePhase descent = plan.Phases[1];
+            List<ProfileEvent> space = Burns(plan).Where(b => !b.FloorBurn).ToList();
+            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Descent, b.BurnKind));
+            double inf = double.PositiveInfinity;
+            int first = descent.Events.IndexOf(space[0]);
+            Assert.Equal(2, MissionProfileBuilder.BurnRunLength(descent.Events, first, inf, inf));
+            Assert.Equal(ProfileEventKind.StageSeparation, descent.Events[first + 2].Kind);
+            Assert.Equal(2, MissionProfileBuilder.BurnRunLength(descent.Events, first + 3, inf, inf));
+        }
+
+        // catches: a burn out and a burn back within two minutes read as an escape and a
+        // capture (a Transfer and a second Kerbin orbit) from the on-rails coast between them:
+        // the coasts inside a maneuver decide nothing.
+        [Fact]
+        public void Maneuver_BurnOutAndBackInsideTwoMinutes_IsOneOrbitChange()
+        {
+            Recording r = new ProfilePiece("outback")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010).Engine(999, 1009)
+                .Cp(1010, 1060, "Kerbin", -2000000, 1.4)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1060, 1070).Engine(1059, 1069)
+                .Cp(1070, 3000, "Kerbin", 700000, 0.02)
+                .Ends(TerminalState.Orbiting, "Kerbin", 700000, 0.02, 3000).Build();
+            PhasePlan plan = Analyze(r);
+            Assert.Equal("Orbit", Kinds(plan));
+            List<ProfileEvent> burns = Burns(plan);
+            Assert.Equal(2, burns.Count);
+            Assert.All(burns, b => Assert.Equal(ProfileBurnKind.OrbitChange, b.BurnKind));
+            // The first burn's own row still shows the escape it flew.
+            Assert.Equal(ProfileOrbitEnergy.Escaping, burns[0].After.Energy);
+        }
+
+        // catches: two firings 30 s apart with no on-rails span between them left unnamed:
+        // the maneuver is named from the stored orbits outside it (here a plane change).
+        [Fact]
+        public void Maneuver_TwoFirings30sApartNoRailsBetween_NamedFromTheOrbitsOutside()
+        {
+            Recording r = new ProfilePiece("pc2")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc, inc: 0.1)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1015).Engine(999, 1014)
+                .Sec(SegmentEnvironment.ExoBallistic, 1015, 1045, alt0: 80000, alt1: 81000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1045, 1060).Engine(1044, 1059)
+                .Cp(1060, 3000, "Kerbin", LkoSma, LkoEcc, inc: 8.0)
+                .Ends(TerminalState.Orbiting, "Kerbin", LkoSma, LkoEcc, 3000).Build();
+            PhasePlan plan = Analyze(r);
+            List<ProfileEvent> burns = Burns(plan);
+            Assert.Equal(2, burns.Count);
+            Assert.All(burns, b => Assert.Equal(ProfileBurnKind.PlaneChange, b.BurnKind));
+            Assert.All(burns, b => Assert.Equal(ProfileEvidenceTier.Stored, b.Tier));
+            Assert.False(burns[0].After.IsKnown);
+            Assert.False(burns[1].Before.IsKnown);
+        }
+
+        // Two firings 30 s apart in low Kerbin orbit with `between` built into the 30 s.
+        private static PhasePlan TwoFiringsWith(string id, Func<ProfilePiece, ProfilePiece> between,
+            List<ProfileAnchorInput> anchors = null, string secondBody = "Kerbin")
+        {
+            ProfilePiece p = new ProfilePiece(id)
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010).Engine(999, 1009);
+            p = between(p);
+            Recording r = p
+                .Sec(SegmentEnvironment.ExoPropulsive, 1040, 1050, secondBody).Engine(1039, 1049)
+                .Cp(1050, 3000, secondBody, secondBody == "Kerbin" ? 700000 : 350000, 0.02)
+                .Build();
+            return Analyze(anchors, r);
+        }
+
+        // catches: a maneuver carried across an SOI change, a floor span, a dock or an undock,
+        // or broken by a stage separation (4.8.2's break list).
+        [Fact]
+        public void Maneuver_BrokenBySoiFloorDockUndock_NotByAStaging()
+        {
+            Func<ProfilePiece, ProfilePiece> coast = p => p.Sec(SegmentEnvironment.ExoBallistic, 1010, 1040, alt0: 80000, alt1: 81000);
+            Assert.Equal(1, TwoFiringsWith("plain", coast).Maneuvers);
+
+            PhasePlan soi = TwoFiringsWith("soi", p => p
+                .Sec(SegmentEnvironment.ExoBallistic, 1010, 1020, alt0: 80000, alt1: 81000)
+                .Sec(SegmentEnvironment.ExoBallistic, 1020, 1040, "Mun", 2400000, 2390000), secondBody: "Mun");
+            Assert.True(soi.Maneuvers == 0, Trace(soi));
+
+            PhasePlan floor = TwoFiringsWith("floor", p => p
+                .Sec(SegmentEnvironment.ExoBallistic, 1010, 1020, alt0: 72000, alt1: 70500)
+                .Sec(SegmentEnvironment.Atmospheric, 1020, 1030, alt0: 69500, alt1: 69500)
+                .Sec(SegmentEnvironment.ExoBallistic, 1030, 1040, alt0: 70500, alt1: 72000));
+            Assert.True(floor.Maneuvers == 0, Trace(floor));
+
+            PhasePlan dock = TwoFiringsWith("dock", coast, new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.Docking, UT = 1025, RefName = "Station" },
+            });
+            Assert.Equal(0, dock.Maneuvers);
+
+            PhasePlan undock = TwoFiringsWith("undock", coast, new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.Undocking, UT = 1025, RefName = "Station" },
+            });
+            Assert.Equal(0, undock.Maneuvers);
+
+            PhasePlan staged = TwoFiringsWith("staged", coast, new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.StageSeparation, UT = 1025, Count = 1 },
+            });
+            Assert.Equal(1, staged.Maneuvers);
+            List<ProfileEvent> burns = Burns(staged);
+            Assert.Equal(burns[0].BurnKind, burns[1].BurnKind);
+        }
+
+        // catches: an injection flown in two firings opening the Transfer at the first one's
+        // end: an injection is an arriving edge, at the maneuver's last burn's end.
+        [Fact]
+        public void Maneuver_InjectionInTwoFirings_TransferFromTheLastFiringsEnd()
+        {
+            Recording r = new ProfilePiece("inj2").Launch()
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 5)
+                .Sec(SegmentEnvironment.Atmospheric, 5, 180, alt0: 100, alt1: 70000).Engine(4, 150)
+                .Sec(SegmentEnvironment.ExoBallistic, 180, 200, alt0: 70000, alt1: 75000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 200, 220, alt0: 75000, alt1: 78000).Engine(199, 219)
+                .Sec(SegmentEnvironment.ExoBallistic, 220, 260, alt0: 78000, alt1: 85000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 260, 270, alt0: 85000, alt1: 86000).Engine(259, 269)
+                .Cp(270, 5000, "Kerbin", MunTransferSma, MunTransferEcc)
+                .Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Ends(TerminalState.Orbiting, "Mun", -500000, 1.7, 9000).Build();
+            PhasePlan plan = Analyze(r);
+            Assert.Equal("Prelaunch,Ascent,Injection,Transfer", Kinds(plan));
+            Assert.Equal(269, plan.Phases[3].StartUT, 3);
+            Assert.All(Burns(plan), b => Assert.Equal(ProfileBurnKind.Injection, b.BurnKind));
+        }
+
+        // catches: the analyzer's maneuver gap drifting from the window's burn group gap
+        // (4.8.2: the same number and the same comparison; the Recording module may not read
+        // the Missions constant, so the two are pinned equal here).
+        [Fact]
+        public void ManeuverGap_EqualsTheWindowsGroupGap()
+        {
+            Assert.Equal(MissionStructureListBuilder.EngineRunGroupGapSeconds, MissionPhaseAnalyzer.ManeuverGapSeconds);
+        }
+
         // ------------------------------------------------------------------ EVA lines
 
         // catches: EVA lines going through the orbit rules instead of their own small set.

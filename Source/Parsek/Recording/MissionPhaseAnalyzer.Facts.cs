@@ -79,6 +79,8 @@ namespace Parsek
             public bool EncounterIsExit;
             public ProfileOrbit StartOrbit;
             public ProfileOrbit EndOrbit;
+            // A coast between two burns of one maneuver: it decides nothing (4.8.2).
+            public bool InsideManeuver;
 
             // Burn.
             public double BurnStart;
@@ -90,6 +92,7 @@ namespace Parsek
             public ProfileBurnKind BurnKind;
             public string BurnRule;
             public bool InTransfer;
+            public Maneuver Maneuver;
 
             // Atmosphere pass membership (Air items entered from space).
             public PassGroup Pass;
@@ -470,6 +473,7 @@ namespace Parsek
                 ctx.Items[i].Before = BurnBeforeOrbit(ctx, i);
                 ctx.Items[i].After = BurnAfterOrbit(ctx, i);
             }
+            BuildManeuvers(ctx);
         }
 
         // Stored tier: the elements of a non-predicted on-rails checkpoint in the coast; the
