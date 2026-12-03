@@ -20,6 +20,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## RENDER-PROBE-WHITE-MASK: a white mask covers the atmosphere in the flight view while watching ghosts, with Scatterer installed [FILED 2026-12-03 from the owner's Steam install (Scatterer); OPEN, cause unknown; instrument BUILT 2026-12-03 on branch `render-probe-scatterer` (the Render probe toggle); visual, far watch, Scatterer, medium]
+
+Seen: while watching ghosts in FLIGHT (a far watch, so the camera drone is the active vessel and follows the ghost), a white mask lies over the atmosphere. Nothing in KSP.log explains it, and it is not known whether it follows the drone's re-park, a floating-origin jump, a camera clip-plane change, time warp, or Scatterer switching a body between its scaled and local effects.
+
+Instrument: Settings > Diagnostics > Render probe (install-wide, default off). In FLIGHT it logs one snapshot of the focused vessel (drone or ship), the watch state, warp, the flight camera, every enabled Unity camera with its clip planes, the floating origin / Krakensbane and Scatterer's global and per-body state (read by reflection), then only changes, plus `origin-shift` and `vessel-jump` events; Ctrl+Shift+Y writes `[RenderProbe] MARK n=<k>` and a fresh snapshot. Line formats and the Scatterer members read: `docs/dev/design-render-probe.md`.
+
+Next: the owner turns the probe on, plays until the mask shows, presses Ctrl+Shift+Y while it is on screen (and again once it is gone), then runs `python scripts/collect-logs.py white-mask`. Read the `change` lines before each MARK and the snapshot after it. The `vessel-jump` thresholds (speed x game seconds x 1.5 + 2.5 km) are untuned; adjust them after the first report if they flood or stay silent.
+
 ## PROFILE-SECTION-EDGE-UNKNOWN-ORBIT: a Mission Profile section starts late when the burn that opens it is followed by another burn before any time warp [FILED 2026-12-03 from the owner's Steam playtest (career "Parsek C1", mission "Minmus III - SPL"); OPEN; product bug, any flight that trims within a minute or two of a transfer, capture or deorbit burn, medium]
 
 Seen: the 837 m/s Minmus transfer burn and its 2 m/s trim read `Burn` under `Kerbin orbit`, and `Transfer to Minmus` starts at the Minmus SOI entry 36 hours later; the four deorbit firings (111 m/s) read `Burn` under `Minmus orbit`, and `Descent` starts at the low band. Design sections 3.1 and 4.4 already put both burns at the start of the Transfer and the Descent.

@@ -648,6 +648,7 @@ reason = "the per-player settings.cfg store; its other fields are pinned untagge
 [type.fields]
 storedWatchOverlayX = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
 storedWatchOverlayY = "process: settings cache of the Watching box position, read from settings.cfg once and never reset by a load"
+storedRenderProbe = "process: settings cache of the render probe toggle, read from settings.cfg once and never reset by a load"
 
 [[type]]
 name = "Parsek.WatchModeController"

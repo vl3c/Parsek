@@ -106,6 +106,9 @@ namespace Parsek.TestCommands
             ["mapRenderTracing"] = Bool(PersistenceRoute.GameParametersPlusSidecar, "RecordMapRenderTracing"),
             ["ledgerTracing"] = Bool(PersistenceRoute.GameParametersPlusSidecar, "RecordLedgerTracing"),
             ["writeReadableSidecarMirrors"] = Bool(PersistenceRoute.GameParametersPlusSidecar, "RecordReadableSidecarMirrors"),
+            // renderProbe (the sidecar-persisted render probe toggle) is deliberately not
+            // listed: it is an operator-only bug-report instrument that no lane sets, and
+            // the harness sidecar baseline never writes its key, so it stays off there.
         };
 
         /// <summary>
