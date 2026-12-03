@@ -4,12 +4,34 @@ using System.Collections.Generic;
 namespace Parsek
 {
     // Stratum (d), burns (design sections 4.3, 4.4, 4.6): each burn is named from the
-    // resolved orbit facts on its two sides and the anchors around it, with hindsight (a burn
-    // followed by a dock in the same orbit is a phasing or approach burn; a burn whose coast
-    // ends in an encounter is a transfer). Delta-v comes from the recorded snapshots first,
-    // else from an impulsive estimate between two stored conics.
+    // resolved orbit facts on the two sides of its MANEUVER (4.8.2: the orbit before its first
+    // burn and after its last) and the anchors around it, with hindsight (a burn followed by a
+    // dock in the same orbit is a phasing or approach burn; a burn whose coast ends in an
+    // encounter is a transfer). Delta-v comes from the recorded snapshots first, else from an
+    // impulsive estimate between two stored conics.
     internal static partial class MissionPhaseAnalyzer
     {
+        /// <summary>
+        /// Burns of one line on one body with at most this much coast between one's end and
+        /// the next one's start are one maneuver (design 4.8.2; a longer gap breaks it, the
+        /// comparison the window's burn group row makes). Equal to
+        /// <c>MissionStructureListBuilder.EngineRunGroupGapSeconds</c>, which this module may
+        /// not read (Missions is a higher layer); a test pins the two equal.
+        /// </summary>
+        internal const double ManeuverGapSeconds = 120.0;
+
+        /// <summary>One maneuver: burn items <see cref="First"/> to <see cref="Last"/> (only
+        /// coasts between them), judged by <see cref="Before"/> (the orbit before its first
+        /// burn) and <see cref="After"/> (the orbit after its last).</summary>
+        private sealed class Maneuver
+        {
+            public int First;
+            public int Last;
+            public int Burns;
+            public ProfileOrbit Before;
+            public ProfileOrbit After;
+        }
+
         /// <summary>Approach burns are the rendezvous burns this close before the dock; the
         /// same window collapses several approach burns into one row.</summary>
         internal const double ApproachWindowSeconds = 600.0;
@@ -68,6 +90,7 @@ namespace Parsek
         internal const string RuleCaptureAero = "capture-aerobraking";
         internal const string RuleCapture = "capture";
         internal const string RuleCorrection = "correction";
+        internal const string RuleCorrectionGroupedInLeg = "correction-grouped-in-leg";
         internal const string RuleDeparture = "departure";
         internal const string RulePeriapsisRaise = "periapsis-raise";
         internal const string RuleDeorbit = "deorbit";
@@ -181,6 +204,10 @@ namespace Parsek
             return IsFloorExit(prev) ? Falling(ctx, b.Body, ProfileEvidenceTier.Structural) : default(ProfileOrbit);
         }
 
+        // The orbit right after this one burn (its row's Result). Another burn straight after it
+        // leaves that orbit unknown; the name never reads it: a maneuver is judged by the orbit
+        // after its last burn (BuildManeuvers), and a burn carried across an SOI change ends
+        // its maneuver there.
         private static ProfileOrbit BurnAfterOrbit(Ctx ctx, int i)
         {
             Item next = i + 1 < ctx.Items.Count ? ctx.Items[i + 1] : null;
@@ -209,8 +236,69 @@ namespace Parsek
             return o;
         }
 
+        // ------------------------------------------------------------------ maneuvers
+
+        // Stratum (a), 4.8.2: burns of one line on one body with at most ManeuverGapSeconds of
+        // coast between one's end and the next one's start are one maneuver, transitively. An
+        // SOI change, a floor span (atmosphere, low band, surface), a dock or an undock between
+        // two burns breaks it; a stage separation or any other part event does not. A layer
+        // over the burn runs: the runs themselves (RecordingOptimizer.ExtendBurnRun) are the
+        // version-3 split rule's and are not changed here.
+        private static void BuildManeuvers(Ctx ctx)
+        {
+            Maneuver open = null;
+            double openEnd = double.NegativeInfinity;
+            for (int i = 0; i < ctx.Items.Count; i++)
+            {
+                Item b = ctx.Items[i];
+                if (b.Type != ItemType.Burn) continue;
+                if (open == null || !JoinsManeuver(ctx, open, openEnd, i))
+                {
+                    open = new Maneuver { First = i };
+                    ctx.Maneuvers.Add(open);
+                    openEnd = double.NegativeInfinity;
+                }
+                open.Last = i;
+                open.Burns++;
+                openEnd = Math.Max(openEnd, b.BurnEnd);
+                b.Maneuver = open;
+            }
+            foreach (Maneuver m in ctx.Maneuvers)
+            {
+                m.Before = ctx.Items[m.First].Before;
+                m.After = ctx.Items[m.Last].After;
+                for (int k = m.First + 1; k < m.Last; k++)
+                    if (ctx.Items[k].Type == ItemType.Coast) ctx.Items[k].InsideManeuver = true;
+            }
+        }
+
+        // Burn item `next` continues maneuver m (whose burns end at `end`): the same comparison
+        // as the window's burn group row (a gap over ManeuverGapSeconds breaks), the same body,
+        // only same-body coasts since m's last burn, and no dock or undock between.
+        private static bool JoinsManeuver(Ctx ctx, Maneuver m, double end, int next)
+        {
+            Item b = ctx.Items[next];
+            if (b.BurnStart - end > ManeuverGapSeconds) return false;
+            if (!SameBodyStrict(ctx.Items[m.Last].Body, b.Body)) return false;
+            for (int k = m.Last + 1; k < next; k++)
+            {
+                Item it = ctx.Items[k];
+                if (it.Type != ItemType.Coast || !SameBodyStrict(it.Body, b.Body)) return false;
+            }
+            foreach (ProfileAnchorInput a in ctx.Line.Anchors)
+                if ((a.Kind == ProfileEventKind.Docking || a.Kind == ProfileEventKind.Undocking)
+                    && a.UT >= end - 1e-6 && a.UT <= b.BurnStart + 1e-6)
+                    return false;
+            return true;
+        }
+
+        // The orbit after the maneuver a burn belongs to (the orbit after its last burn).
+        private static ProfileOrbit ManeuverAfter(Item b) => b.Maneuver != null ? b.Maneuver.After : b.After;
+
         // ------------------------------------------------------------------ naming
 
+        // Each maneuver is named once, from the orbits outside it, and every burn of it takes
+        // that name (4.8.2); the coasts inside it decide nothing.
         private static void NameBurns(Ctx ctx)
         {
             BurnRule[] rules = BurnRules();
@@ -223,43 +311,67 @@ namespace Parsek
                     leaving = false;
                     continue;
                 }
-                if (it.Type != ItemType.Burn) continue;
-                it.InTransfer = leaving;
-                BurnFacts f = FactsOfBurn(ctx, i);
+                if (it.Type != ItemType.Burn || it.Maneuver.First != i) continue;
+                Maneuver m = it.Maneuver;
+                BurnFacts f = FactsOfManeuver(ctx, m, leaving);
                 BurnRule rule = MatchBurnRule(rules, f);
-                it.BurnKind = rule.Names(f);
-                it.BurnRule = rule.Name;
+                ProfileBurnKind kind = rule.Names(f);
+                string ruleName = rule.Name;
+                if (IsDepartureGroupedInLeg(leaving, m.Burns, ruleName))
+                {
+                    kind = ProfileBurnKind.Correction;
+                    ruleName = RuleCorrectionGroupedInLeg;
+                }
+                for (int k = m.First; k <= m.Last; k++)
+                {
+                    Item b = ctx.Items[k];
+                    if (b.Type != ItemType.Burn) continue;
+                    b.InTransfer = leaving;
+                    b.BurnKind = kind;
+                    b.BurnRule = ruleName;
+                }
                 // In-transfer reads the orbit facts only (never a burn's name): leaving
                 // opens it, reaching an orbit closes it, falling keeps it (a return leg).
-                ProfileOrbitKind after = it.After.Kind;
+                ProfileOrbitKind after = m.After.Kind;
                 if (after == ProfileOrbitKind.Leaving) leaving = true;
                 else if (after == ProfileOrbitKind.InOrbit) leaving = false;
             }
         }
 
-        private static BurnFacts FactsOfBurn(Ctx ctx, int i)
+        /// <summary>
+        /// A maneuver of two or more burns inside a leg (in transfer) that the table would name
+        /// a departure is read as a correction. Joining firings gives the maneuver known outer
+        /// sides, and without the leg rules of 4.8.3 (ii) the departure row would then open a
+        /// second transfer inside the first; a single burn keeps the table's reading. Interim
+        /// until the stay and leg rules decide where a leg ends (design 10.3).
+        /// </summary>
+        internal static bool IsDepartureGroupedInLeg(bool inTransfer, int burns, string ruleName)
+            => inTransfer && burns >= 2 && string.Equals(ruleName, RuleDeparture, StringComparison.Ordinal);
+
+        private static BurnFacts FactsOfManeuver(Ctx ctx, Maneuver m, bool inTransfer)
         {
-            Item b = ctx.Items[i];
+            Item first = ctx.Items[m.First], last = ctx.Items[m.Last];
             var f = new BurnFacts
             {
-                BeforeOrbit = b.Before,
-                AfterOrbit = b.After,
-                Before = b.Before.Kind,
-                After = b.After.Kind,
-                BodyHasAtmosphere = ctx.HasAtmosphere(b.Body),
-                InTransfer = b.InTransfer,
-                HasEncounter = !string.IsNullOrEmpty(b.After.Encounter)
-                    && (!b.After.EncounterIsExit || ArrivesElsewhere(ctx, i)),
+                BeforeOrbit = m.Before,
+                AfterOrbit = m.After,
+                Before = m.Before.Kind,
+                After = m.After.Kind,
+                BodyHasAtmosphere = ctx.HasAtmosphere(first.Body),
+                InTransfer = inTransfer,
+                HasEncounter = !string.IsNullOrEmpty(m.After.Encounter)
+                    && (!m.After.EncounterIsExit || ArrivesElsewhere(ctx, m.Last)),
             };
-            string target = TransferTarget(ctx, b);
+            string target = TransferTarget(ctx, first.Body, m.After);
             f.TargetIsLaunchBody = !string.IsNullOrEmpty(target)
                 && string.Equals(target, ctx.Line.LaunchBodyName, StringComparison.Ordinal)
-                && !string.Equals(target, b.Body, StringComparison.Ordinal);
-            f.PlaneChange = IsPlaneChange(b.Before, b.After);
-            f.AfterPass = LastFloorWasAPass(ctx, i);
-            double dock = NextDockUT(ctx, i);
+                && !string.Equals(target, first.Body, StringComparison.Ordinal);
+            f.PlaneChange = IsPlaneChange(m.Before, m.After);
+            f.AfterPass = LastFloorWasAPass(ctx, m.First);
+            // A maneuver's time to the dock is from its last burn's end.
+            double dock = NextDockUT(ctx, m.Last);
             f.DockAhead = !double.IsNaN(dock);
-            f.SecondsToDock = f.DockAhead ? dock - b.BurnEnd : double.NaN;
+            f.SecondsToDock = f.DockAhead ? dock - last.BurnEnd : double.NaN;
             return f;
         }
 
@@ -293,10 +405,10 @@ namespace Parsek
 
         /// <summary>Where a burn sends the vessel: its encounter, else the parent body when it
         /// escapes.</summary>
-        private static string TransferTarget(Ctx ctx, Item b)
+        private static string TransferTarget(Ctx ctx, string body, ProfileOrbit after)
         {
-            if (!string.IsNullOrEmpty(b.After.Encounter)) return b.After.Encounter;
-            if (b.After.Energy == ProfileOrbitEnergy.Escaping) return ctx.Facts(b.Body).ParentName;
+            if (!string.IsNullOrEmpty(after.Encounter)) return after.Encounter;
+            if (after.Energy == ProfileOrbitEnergy.Escaping) return ctx.Facts(body).ParentName;
             return null;
         }
 

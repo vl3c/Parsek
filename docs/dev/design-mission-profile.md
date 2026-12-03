@@ -324,6 +324,16 @@ profile's LABELS, and the day the optimizer reads anything from this analyzer (P
 separate boundary layer computed from causal evidence only, with a test that truncating a line never
 moves an earlier boundary (section 10).
 
+The same idea stated as a method (owner, 2026-12-03): start from how a stretch ENDS and walk back.
+The rules that do so: the pass groups of 4.3 (c); flyby or arrival; a takeoff as launch, hop or
+flight; the Transfer start (back from the encounter over corrections to the last kick, 4.8.3 i);
+the arrival stay (4.8.3 ii); the Descent, Deorbit and Reentry (back from the ground, 4.8.3 iii);
+the Rendezvous (back from the dock, 4.5). Three consequences. The line's END must be right before
+anything is read back from it, so the predicted tail and the terminal orbit are inputs, not
+decoration (4.9 conclusion 5). The last phase of a flight that is not over is provisional: a ship
+left on a fall reads Descent, and orbit maneuvering if a later piece burns back up. And the rows
+cannot follow: see 4.9 conclusion 3 for what version 4 does instead.
+
 ### 4.3 Three stages: segment, interpret, group
 
 Stage 1, segmentation into neutral spans. The line's sections become a sequence of spans with facts
@@ -477,6 +487,19 @@ same SOI (its own line's start, or its launch UT for a cross-tree partner). When
 partner came to us), there is no Rendezvous, only the Docking event. Known limit: an unrelated orbit
 change between the partner's arrival and the dock folds into the Rendezvous; P2's closest approach
 from the two recorded trajectories fixes it.
+
+Read back from the dock (proposed 2026-12-03 after the owner asked where else the read from the end
+applies; built with 4.8 step 2 unless he says otherwise). It is rule (i) of 4.8.3 with a ship as
+the target. From the dock the walk goes back over the maneuvers of the Orbit phase while the coast
+BEFORE each one already reaches the partner's orbit: its Ap is at or above the partner's Pe radius
+and its Pe at or below the partner's Ap radius, each widened by 5 % of the partner's semi-major
+axis, the partner's orbit read from its own line at that time. The Rendezvous starts at the first
+burn's start of the earliest maneuver the walk reaches, never before the partner exists in the
+SOI. A phasing wait in a lower orbit that does not touch the partner's therefore stays in the
+orbit phase and the Rendezvous opens at the burn up to the partner (the mirror of "after a phasing
+wait the Transfer starts at the trim", 4.8.3 v); an unrelated orbit change earlier in the phase
+stays an `Orbit change`. With an unknown coast in the walk, or no orbit for the partner, the rule
+above stands. The 5 % is checked against the docking fixtures before it is pinned.
 
 At the dock, either ship can be the one KSP keeps. The merged recording takes the DOMINANT vessel's
 identity (`VesselIdentity.cs:150-170`): in bdock-recorded the mission's own Kerbal X is absorbed into
@@ -666,18 +689,19 @@ event does not.
   burn where one is known.
 - A phase edge sits on the maneuver, never on one firing: a leaving edge (transfer, deorbit,
   periapsis lowering) at the first burn's start, an arriving edge (circularization, injection,
-  capture, raise) at the last burn's end. An ascent firing that runs past the atmosphere exit and
-  a circularization at most 120 s after it are one maneuver: `Circularization burns (2)`, and the
-  ascent tail's delta-v counts in the Circularization phase.
+  capture, raise) at the last burn's end. An injection lands the ship on the path it then keeps, so
+  it is an arriving edge like a circularization. An ascent firing that runs past the atmosphere
+  exit and a circularization at most 120 s after it are one maneuver: `Circularization burns (2)`,
+  and the ascent tail's delta-v counts in the Circularization phase.
 - The coasts inside a maneuver decide nothing: no stay, no kind, no mark. A burn out and a burn
   back within two minutes is one maneuver that ended in orbit: an `Orbit change`.
 - Approach burns inside a Rendezvous keep their own 10-minute collapse (4.4); a maneuver's time to
   the dock is measured from its last burn's end.
 
-In code both `BurnBeforeOrbit` and `BurnAfterOrbit` read across the maneuver. Today the first
-takes the previous burn's After when a burn comes right before, and the second returns unknown
-when a burn comes right after or reads the next coast's start orbit; the owner's unknowns are that
-short coast between two firings, which has no orbit and must no longer be asked.
+Naming, the phase marks and the pass raise check read the maneuver's sides, so the `next item is a
+burn: unknown` early return of `BurnAfterOrbit` no longer decides a name. It stays for the burn's
+OWN side, which the burn row's Result and hover show (the orbit after that firing, unknown when the
+next firing follows with no orbit between).
 
 The burn-run helpers the version-3 split rule also calls (`IsBurnSection`, `ExtendBurnRun`,
 `BurnMergeGapSeconds`, `BurnCorrectionRelSma`) are NOT edited: maneuvers are a layer over the burn
@@ -924,8 +948,9 @@ ends, so they are one maneuver; then the capture); `Minmus orbit` from T+40:05:2
    moves is checked one by one; the owner's flight gives the four starts above; the count of burns
    with an unknown side, before and after, is printed over all fixtures and kept in the PR.
 2. The rules of 4.8.3 (ii), (i), (iii), (iv) and the names of 4.8.4, each with its 4.8.5 cases;
-   fixtures re-pinned and Appendix A re-derived from them; the rewatch jump lane MRW-6 flown again,
-   because its jump targets move.
+   the Rendezvous read back from the dock (4.5); the predicted tail as the line's end (4.9
+   conclusion 5); fixtures re-pinned and Appendix A re-derived from them; the rewatch jump lane
+   MRW-6 flown again, because its jump targets move.
 3. The measured tier (4.8.1): the solver's move, `MeasuredOrbit`, `BodyFacts.RotationPeriod`, the
    accuracy gate first, then the tier in `FindElements` with the margins, the hover wording.
 
@@ -1025,12 +1050,20 @@ Conclusions, which the rest of the design follows:
    version 4, for flights committed after it ships. Version 4 keeps every by-design exception
    above (pad time, whole sibling and interplanetary transfers, no cut inside a pass). Owner's go
    given 2026-12-03 (decision card, S5 in section 14): built after the 4.8 steps and the table
-   headers, with its own design section and review first.
+   headers, with its own design section and review first. Its principle: a row is cut when the
+   flight is committed and may not move when the future after it is flown again (4.2), so
+   version 4 cannot read back from the end. It cuts on causal evidence at every maneuver that
+   COULD be a section edge (the orbit kind changes across it), and the Profile, reading back from
+   the end, says which cuts are edges. A cut inside a section costs nothing (two rows under one
+   header); an edge with no cut is the only miss. The version-4 design measures itself by that:
+   the share of phase edges of each kind that have a candidate cut.
 4. The Recordings table groups rows by section without touching a row (below), for old flights
    too. Owner's go given on the same card: built after the 4.8 steps, before version 4.
 5. The predicted tail should be read by the Profile as what it is: phases from the predicted conic
-   and the terminal state, marked predicted in the hover, never mixed into flown facts (a later
-   step; todo PROFILE-PREDICTED-TAIL-BLIND).
+   and the terminal state, marked predicted in the hover, never mixed into flown facts (todo
+   PROFILE-PREDICTED-TAIL-BLIND). It moves into 4.8 step 2, because 4.8.3 (iii) reads the
+   Descent back from the line's end: a dropped stage whose recording stops mid-fall has its end
+   only in the finalizer's prediction.
 
 Grouping rows by section (owner's go 2026-12-03, not built yet). Inside one vessel's block of the
 Recordings table (`DrawChainBlock`: a header, then one row per recording), section headers go
@@ -1398,6 +1431,45 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
   two gallery states; the mirror's `missions` and `profile` epochs are placeholders until those
   flights.
 
+### 10.3 As built: maneuvers, build step 1 of 4.8.6 (2026-12-03)
+
+- Code: `MissionPhaseAnalyzer.Burns.cs`. `BuildManeuvers` runs at the end of stratum (a), after
+  the burn sides are read, and joins a burn to the open maneuver when the coast from the previous
+  burn's end to its start is at most `ManeuverGapSeconds` (120 s of game time, equal to
+  `MissionStructureListBuilder.EngineRunGroupGapSeconds` by `ManeuverGap_EqualsTheWindowsGroupGap`),
+  the body is the same, only coasts on that body lie between, and no dock or undock anchor falls in
+  the gap. A staging or any other part event is no item, so it never breaks one. The maneuver's
+  Before is the first burn's own Before, its After the last burn's own After; the coasts inside are
+  marked and decide nothing (`ReachesOrbitOrLeaves` steps over them).
+- Naming (`NameBurns`) runs once per maneuver over its sides (`FactsOfManeuver`: hindsight from
+  the last burn, the pass before from the first, the time to the dock from the last burn's end)
+  and gives every burn the result. Stage 3 (`OnBurn`) places a leaving mark only on the first burn
+  (at its start) and an arriving mark, the default orbit-reached mark included, only on the last
+  (at its end). The pass table's raise check reads the maneuver's After.
+- Kept per burn: each burn's own Before / After (the row's Result and hover, the delta-v estimate,
+  which therefore stays unknown on a firing with no orbit beside it; the recorded figure covers it).
+  A burn event's evidence tier is the weaker of the maneuver's two sides. The burn-run helpers, the
+  window's `BurnRunLength` and the Approach collapse are unchanged.
+- The plan counts the maneuvers of two or more burns and the burns they hold; the `[Profile]`
+  summary line ends `... rows=N maneuvers=M maneuverBurns=K ms=...`.
+- Interim guard (`IsDepartureGroupedInLeg`): a maneuver of two or more burns flown while the line
+  is in transfer, which the table would name a departure (`Transfer`, `Return`, `Escape`), is named
+  `Correction` with the rule `correction-grouped-in-leg`. Joining the firings gives such a
+  mid-course maneuver known outer sides (a clear orbit of the parent before, an encounter after),
+  and without the leg rules the departure row would open a second Transfer inside the first
+  (duna-park, minmus-mun). A single burn keeps the table's reading, and the in-transfer flag still
+  follows the maneuver's After. Step 2 replaces the guard with 4.8.3 (ii): whether the leg ends at
+  that maneuver is decided by the stay rules, so a mid-course burn of any size inside one leg is a
+  `Correction` and no new leg opens there.
+- Not yet (step 2): the names of 4.8.4, so a deorbit in four firings that falls to the ground reads
+  `Descent burns (4)`, not `Deorbit burns (4)`; and 4.8.3 (i) / (ii), so the encounter walk still
+  steps over single burns, and a single large burn inside a parent's SOI between two transfers
+  still names a second Transfer, as before this step. The rewatch lane MRW-6's descent jump row key
+  carries the burn kind and moves from `Unknown` to `Descent`: the spec's key is re-pinned with this
+  step (text only, not flown), and the lane is flown again at step 2 as 4.8.6 plans.
+- Measured over the committed fixtures: space burns named `Burn` went from 55 to 46. The owner's
+  Minmus III flight gives the four starts of 4.8.5.
+
 ## 11. Tests
 
 ### 11.1 Unit (xUnit, pure)
@@ -1523,6 +1595,7 @@ Section edges (owner request and answers of 2026-12-03, section 4.8):
 | S4 | Recordings table rows | Each row stays ONE individual recording (a chain link, the result of the optimizer and finalizer passes); grouping the rows the way the Profile groups its sections is wanted; the optimizer, the finalizer and the Profile "should all work in harmony" (4.9). |
 | S5 | How the Recordings table follows the sections | "Headers, then new cut rules" (decision card, 18:15Z): section headers in the Recordings table first, every row still one recording; then a new split rule version for NEW flights only, old flights never re-cut (4.9 conclusions 3 and 4). |
 | S6 | Descents, and a fall that is undone (18:50Z) | The owner confirmed the readings below (parking-orbit transfer burn, the braking burn of a return into a kept orbit) and added: on an airless body the burn that takes the path from orbital to suborbital starts the Descent; "this should be analyzed by starting from the landing and working back through the recordings"; with an atmosphere "a descent can start from a trajectory which is still an orbit, which passes through the atmosphere, and later atmo braking makes it suborbital", which is why the read starts at the landed state; and a burn to suborbital followed by a burn back to orbit "is not a descent maneuver, no matter how close the vessel gets to the ground, if it does not land, its part of orbital maneuvering" (4.8.3 iii, 4.8.4). The term "injection burn" is not used for the transfer burn out of a parking orbit (his word came from an Apollo documentary's TLI): it is the `Transfer burn`. |
+| S7 | Where else to read from the end (18:56Z) | "think about which other cases could use the idea of starting from the end and working our way back to better understand the chain and section". Answer given the same day (4.2, last paragraph): most rules already do; added the Rendezvous read back from the dock (4.5, proposed), the predicted tail as the line's end (4.9 conclusion 5, moved into step 2), and the version-4 principle that rows cut causally at every candidate edge while the Profile picks the edges (4.9 conclusion 3). |
 
 Defaults stated to the owner on 2026-12-03 and not objected to (4.8.4): `Deorbit burn` on every
 body; every burn of a Descent after the deorbit maneuver is a `Landing burn`; a maneuver's burns

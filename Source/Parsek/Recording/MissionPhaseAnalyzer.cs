@@ -195,6 +195,9 @@ namespace Parsek
         public int Pieces;
         public int Sections;
         public int Burns;
+        // Maneuvers of two or more burns (4.8.2), and the burns they hold.
+        public int Maneuvers;
+        public int ManeuverBurns;
         public int Events;
         public int DvEstimated;
         public int DvRecorded;
@@ -280,6 +283,7 @@ namespace Parsek
             public readonly List<ProfileSpan> EngineOn = new List<ProfileSpan>();
             public readonly List<EngineFiring> Firings = new List<EngineFiring>();
             public readonly List<Item> Items = new List<Item>();
+            public readonly List<Maneuver> Maneuvers = new List<Maneuver>();
             public readonly List<PassGroup> PassGroups = new List<PassGroup>();
             public readonly List<DeltaVSnapshot> Snapshots = new List<DeltaVSnapshot>();
             public readonly Dictionary<string, RecordingOptimizer.BodyFacts> FactsCache =

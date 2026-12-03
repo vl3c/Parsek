@@ -178,6 +178,8 @@ namespace Parsek
                 profile.Phases += CountPhases(p.Phases);
                 profile.Events += p.Events;
                 profile.Burns += p.Burns;
+                profile.Maneuvers += p.Maneuvers;
+                profile.ManeuverBurns += p.ManeuverBurns;
                 profile.DvEstimated += p.DvEstimated;
                 profile.DvRecorded += p.DvRecorded;
                 profile.Inferred += p.Inferred;
@@ -205,11 +207,12 @@ namespace Parsek
             ParsekLog.Verbose(Tag, string.Format(Ic,
                 "Profile build: mission={0} tree={1} lines={2} phases={3} events={4} burns={5} " +
                 "dvEstimated={6}/{7} dvRecorded={8} inferred={9} orbitUnknown={10} unclassified={11} " +
-                "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} ms={18:F2}",
+                "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} " +
+                "maneuvers={18} maneuverBurns={19} ms={20:F2}",
                 p.MissionId ?? "<none>", p.TreeId ?? "<none>", p.LineCount, p.Phases, p.Events, p.Burns,
                 p.DvEstimated, p.Burns, p.DvRecorded, p.Inferred, p.OrbitUnknown, p.Unclassified,
                 p.Reflown, p.ClippedByInclude, p.Gaps, tally.Partners, tally.Collapsed, p.Rows.Count,
-                watch.Elapsed.TotalMilliseconds));
+                p.Maneuvers, p.ManeuverBurns, watch.Elapsed.TotalMilliseconds));
         }
 
         // One line per build, only when another tree claims a vessel of this one.
