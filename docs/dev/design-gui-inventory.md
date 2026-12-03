@@ -1322,8 +1322,8 @@ first opens, 1160 x 640, floor 480 x 160. Read-only, no complexity gate (both mo
 not in the Basic close set. Design: `docs/dev/design-mission-profile.md` sections 2 and 10.2.
 
 Columns: `Time` 100 (the launch date on the first line row, `T+h:mm:ss` after), `Element` expand
-(depth indent, then a caret on phases and vessel lines, then the label; the Summary block and
-the line headers bold), `Location` 150, `Duration` 80, `Spent` 74 (in the house orange
+(depth indent, then a caret on phases and vessel lines, then the label; the Summary block,
+the line headers and each line's main phases bold), `Location` 150, `Duration` 80, `Spent` 74 (in the house orange
 `StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 74,
 `Orbit / result` 190. Rows are `MissionProfileBuilder.BuildProfile`'s: the Summary block, then
 one vessel line per vessel with its phases and events. Every cell carries the row's hover
@@ -1339,7 +1339,7 @@ Mission Rewatch of this window's mission only, a first column headed `Warp to...
 `>>>` / `x` buttons, at least `ColW_JumpMin` 64) carries one button per moment row: `>>>` ahead of the clock (`Warp to this moment (arrives 10 s before it)` / `... 30 s
 before it`), `x` on the running jump's row (`Warping here now. Press to stop the warp`), a greyed
 `>>>` behind the clock (`Already passed. Time only moves forward in a rewatch`) or on the current
-phase (`The mission is in this phase now`, its element bold), all greyed `Not available now` while
+phase (`The mission is in this phase now`, its element bold and green), all greyed `Not available now` while
 the rewatch enters or ends. The rewatch's F key toggles the window on the rewatched mission, and in
 the visit it draws even with the main window closed (`ParsekUI.DrawMissionProfileWindowIfOpen`).
 

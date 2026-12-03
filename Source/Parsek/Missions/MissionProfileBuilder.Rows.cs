@@ -9,6 +9,10 @@ namespace Parsek
     // under the event that created it. Every cell is a finished string; the window only draws.
     internal static partial class MissionProfileBuilder
     {
+        // The row key of a vessel line starts with this; the window reads it to tell a line's
+        // main phases (rows hanging under a line) from sub-phases (rows hanging under a phase).
+        internal const string LineKeyPrefix = "line:";
+
         private sealed class ProfileRowContext
         {
             public MissionProfileRequest Request;
@@ -84,7 +88,7 @@ namespace Parsek
         {
             ctx.EmittedLines.Add(line.LineId ?? "");
             PhasePlan plan = line.Plan;
-            string key = UniqueKey(ctx, "line:" + line.LineId);
+            string key = UniqueKey(ctx, LineKeyPrefix + line.LineId);
             var header = new MissionProfileRow
             {
                 Kind = MissionProfileRowKind.Line, Depth = depth, Key = key, ParentKey = parentKey,
