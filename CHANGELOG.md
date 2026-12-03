@@ -83,6 +83,8 @@ Not released yet.
 
 ### Fixed
 
+- **Mission Profile: burns a minute or two apart count as one maneuver,** so a transfer with a
+  trim or a deorbit in four firings starts its section at once. (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT)
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't

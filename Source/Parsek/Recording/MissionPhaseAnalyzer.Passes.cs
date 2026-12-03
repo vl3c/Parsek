@@ -227,8 +227,9 @@ namespace Parsek
                 if (items[i].Type == ItemType.Floor) g.LineEndsInSpace = false;
                 if (items[i].Type == ItemType.Burn && g.RaiseBurnItem < 0)
                 {
-                    ProfileOrbit raised = BurnAfterOrbit(ctx, i);
-                    if (raised.Kind == ProfileOrbitKind.InOrbit) g.RaiseBurnItem = i;
+                    // The raise is judged by its maneuver: a raise in two firings reaches its
+                    // orbit only after the second.
+                    if (ManeuverAfter(items[i]).Kind == ProfileOrbitKind.InOrbit) g.RaiseBurnItem = i;
                     break;
                 }
                 if (items[i].Type == ItemType.Floor) break;
