@@ -64,7 +64,7 @@ Seen: a ghost's line is cut where time warp started or stopped, at a change of b
 
 Ruling (design-mission-profile.md 4.10, design-map-ts-render-architecture.md "NEXT, not built"): the map draws one Mission Profile section at a time, cut further only at a change of body and where a maneuver changes the orbit; a leaving maneuver belongs to the group after it, an arriving maneuver to the group before it; only the part ahead of the ghost is drawn, except an orbit the ghost stays in, which keeps its full ellipse. It replaces one clause of the 2026-12-01 rule (MAP-FUTURE-ORBITS-DRAWN): a transfer arc shows from the start of its own burn.
 
-Plan: after the Recordings table section headers, which build the shared recording-to-sections lookup; its own short design and a clean review; lanes FRM-2, FW-23 and RF-7M re-pinned and flown.
+Plan: after the Recordings table section headers, which build the shared recording-to-sections lookup, and after Profile steps 2 and 3 (PROFILE-SECTION-EDGE-UNKNOWN-ORBIT). Design written and reviewed: `docs/dev/design-map-lines-by-section.md` (group rules G1 to G7, the draw window, checks C1 to C14, build steps 0 to 8). Lanes: FRM-2 stays, RF-7M re-pinned, new FRM-3; two owner questions open (a hand-flown orbit with no known shape; aerobraking passes), design section 8.1.
 
 ## PROFILE-PREDICTED-TAIL-BLIND: the Mission Profile shows nothing inside a recording's predicted end [FILED 2026-12-03 from the rows-versus-sections measurement (design-mission-profile.md 4.9); OPEN; display gap, dropped stages and any vessel left to fall, low]
 
