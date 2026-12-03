@@ -1,0 +1,158 @@
+schema = 1
+id = "FW-32-far-watch-pause-menu-exit"
+# =====================================================================================
+# FAR WATCH: STOCK'S PAUSE MENU DURING A FAR WATCH. SAVE IS GREYED; TRACKING STATION STAYS
+# LIVE, AND ITS CLICK ENDS THE FAR WATCH FIRST, THEN STOCK'S OWN BUTTON TAKES THE PLAYER
+# TO THE TRACKING STATION.
+#
+# AUTHORED 2026-12-03 (branch `watch-map-focus-pause-menu`, design
+# `docs/dev/design-far-watch.md` 9.3, revised 2026-12-03 on the owner's request "maybe only
+# saving should be disabled during ghost watching"). NEVER FLOWN: every token below is read
+# from the code, none from a flight.
+#
+# HOST AND GEOMETRY: FW-10's (FW-2's, W1's) `kerbin-splashdown-recorded`, verbatim: the B4
+# pod (pid 2708531065) LANDED 161 deg of arc east of KSC, tree
+# c05c834cd2754892b4588e7ce9220c3f looped, the coast member index 1 live over UT
+# [21761.6, 22403.1] and 1,069.7 km from the pod at UT 21984 (MEASURED by W1). FW-2 and
+# FW-10 flew a far start on it green through the seam.
+#
+# TIMELINE (game time, all at 1x):
+#   21984      TimeJump (FW-2's epoch).
+#   -> 21994   WarpToUT maxRate=1: the pod unpacks before the start (FW-10's reason).
+#   ~21995+    a seam far start on the coast member (Following), then three reads of the
+#              pause menu and one press, each a few frames of real time. The coast member
+#              stays past 200 km for all of it.
+#
+# WHAT IT PROVES (9.3), through the seam's `FarWatch op=pausemenu`, which opens stock's
+# pause menu with `PauseMenu.Display()` (so the far watch's `PauseMenu.draw` postfix wraps
+# the buttons as for the player's Esc), finds the button by its label key and reads its
+# `OptionInteractableCondition`:
+#   1. Save is greyed during the far watch: `interactable=False farWatch=Following`, its
+#      hover "Stop watching first ([ or ])".
+#   2. Tracking Station is live during the far watch: `interactable=True farWatch=Following`
+#      (read without a press; the menu closes again).
+#   3. The Tracking Station press (`press=true`, the button's own `onOptionSelected`, the
+#      real click body) closes the menu and ends the far watch first
+#      (`pause menu button=<label> during the far watch state=Following: ending the watch`),
+#      the hand-back runs to Idle with reason PlayerStop, then the controller draws the menu
+#      again and runs stock's button (`pause menu button=<label> after the far watch ended
+#      (<s>): stock's button ran`), and stock's save-and-exit loads the Tracking Station
+#      (`farwatch pausemenu complete button=tracking scene=TrackingStation`, OK once the
+#      Tracking Station drew 15 frames).
+#   4. The drone stood at the ghost the engine drew (16.2 ghostDevM, FW-10's 10 km bound).
+#
+# RISK, read before calling a red: stock's Tracking Station button saves only when
+# `FlightGlobals.ClearToSave()` reads CLEAR for the ship at the redrawn menu; otherwise it
+# opens its leave-without-saving popup and the press step reads ERROR `pausemenu-timeout`
+# after 120 s. The pod is landed and settled, so CLEAR is expected; the press line and the
+# replay line are still in the log either way.
+#
+# NOT COVERED: Load, Revert, Space Center, Quit and Main Menu (the same wrapped click and
+# replay path, `PauseMenuButtonAction.EndFarWatchThenStock`; one exit proves the path);
+# the menu's pixels (a census lane photographs them); the map-focus fix of the same commit
+# (`Map focus restore decision: ... reason=ghost-icon-hidden`), which needs a far watch on
+# an atmospheric ascent ghost this host does not place (its ascent piece's own ghost ends
+# before the coast member flies, FW-10 2a).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-10's prefix and epoch; one load.
+#   2 no idle waits: the only game-time wait is the 10 s unpack leg.
+#   3 minimal dwells: the reads answer at once; the press answers on the settled scene.
+#   4/5 not applicable.
+#   6 fail fast: retry "none"; every step expects OK.
+#   7 tight windows: recordings count is FW-10's window until measured.
+#   8 tier: operator until measured. Estimated wall about 3 min (one load, a TimeJump, one
+#     start, the hand-back and the Tracking Station load).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Stock's pause menu during a far watch on FW-10's host kerbin-splashdown-recorded (the coast member 1,069.7 km from the landed pod): Save reads greyed, Tracking Station live; its press ends the far watch first (PlayerStop), then stock's own button runs from a redrawn menu and the Tracking Station loads. Authored 2026-12-03, never flown."
+instanceProfile = "stock-minimal"
+tags = ["FW-32", "far-watch", "loop-playback", "watch-mode", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21984" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  # The pod unpacks before the start (see the header).
+  { cmd = "WarpToUT", args = { ut = "21994", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", index = "1" },                  expect = "OK", budget = 120 },
+  # 1. Save is greyed during the far watch.
+  { cmd = "FarWatch", args = { op = "pausemenu", button = "save" },          expect = "OK" },
+  # 2. Tracking Station is live during the far watch (read only, the menu closes again).
+  { cmd = "FarWatch", args = { op = "pausemenu", button = "tracking" },      expect = "OK" },
+  # 3. Its press: the far watch ends first, then stock's button loads the Tracking Station.
+  { cmd = "FarWatch", args = { op = "pausemenu", button = "tracking", press = "true" }, expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "farwatch start index=1 mode=follow via=seam tree=",
+  "\\[FarWatch\\] pause menu buttons wrapped for the far-watch block count=[1-9]",
+  # 1. Save greyed, with the far watch's hover.
+  "farwatch pausemenu button=save labelIndex=[23] label=.* interactable=False farWatch=Following press=False wasOpen=False tooltip=\"Stop watching first \\(\\[ or \\]\\)\"",
+  # 2. Tracking Station live, read without a press.
+  "farwatch pausemenu button=tracking labelIndex=5 label=.* interactable=True farWatch=Following press=False wasOpen=False ",
+  # 3. The press, the end of the far watch, the replay of stock's button, the scene.
+  "farwatch pausemenu button=tracking labelIndex=5 label=.* interactable=True farWatch=Following press=True wasOpen=False ",
+  "farwatch pausemenu press button=tracking labelIndex=5 farWatchBefore=Following farWatchAfter=\\S+ menuOpen=False awaitScene=TrackingStation",
+  "\\[FarWatch\\] pause menu button=[^\\n]* during the far watch state=Following: ending the watch, the button runs after the hand-back",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=PlayerStop ",
+  "\\[FarWatch\\] pause menu button=[^\\n]* after the far watch ended \\([0-9]+\\.[0-9]s\\): stock's button ran",
+  "(?s)farwatch pausemenu button=tracking [^\\n]*press=True .*?\\[FarWatch\\] pause menu button=[^\\n]* during the far watch state=Following.*?FarWatch transition from=Teardown to=Idle reason=PlayerStop .*?\\[FarWatch\\] pause menu button=[^\\n]* after the far watch ended [^\\n]*: stock's button ran.*?farwatch pausemenu complete button=tracking scene=TrackingStation farWatchAtPress=Following ",
+  # 4. The drone stood at the ghost the engine drew (16.2 ghostDevM, bound 10 km).
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+]
+forbidden = [
+  "far-watch-active",
+  "farwatch rejected reason=",
+  "farwatch pausemenu timeout ",
+  "pause menu button=[^\\n]* dropped: ",
+  "pause menu button=[^\\n]* cancelled: ",
+  "button not found, the menu is left open",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

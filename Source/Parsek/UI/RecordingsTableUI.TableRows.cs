@@ -763,11 +763,6 @@ namespace Parsek
         private void DrawRecordingNameCell(int ri, Recording rec,
             IReadOnlyList<Recording> committed, float indentPx, string treeConnector = null)
         {
-            // Uniform 2px nudge so rows (which have a "#" number in col 1) line up
-            // their Name text with the group/chain header Name text above. Group/
-            // chain headers render the arrow at the cell's raw origin; rows'
-            // Name button gets shifted right by this 2px to match visually.
-            GUILayout.Space(2f);
             // Indent inside Name column for grouped/chained subitems.
             if (indentPx > 0f) GUILayout.Space(indentPx);
             string name = string.IsNullOrEmpty(rec.VesselName) ? "Untitled" : rec.VesselName;
@@ -805,12 +800,15 @@ namespace Parsek
             {
                 // Tree connector prefix (├─ / └─) for rows rendered as a subentry
                 // under an expanded group/chain caret. Mirrors the Kerbals window
-                // roster-tree style. Top-level rows pass a null connector.
-                string nameLabel = (treeConnector ?? "") + name;
+                // roster-tree style. Top-level rows pass a null connector. Then the
+                // invisible caret slot, so the name starts where a sibling group's or
+                // chain's name starts after its caret (TreeCaret).
+                string nameLabel = (treeConnector ?? "") + TreeCaret.InlineEmptySlot
+                    + MissionPresentation.EscapeRichText(name);
                 if (GUILayout.Button(
                         new GUIContent(nameLabel,
                             "Click to select; double-click to rename this recording."),
-                        GUI.skin.label, GUILayout.ExpandWidth(true)))
+                        GetRichNameLabelStyle(), GUILayout.ExpandWidth(true)))
                 {
                     float now2 = Time.realtimeSinceStartup;
                     if (lastClickedRecordingId != null && lastClickedRecordingId == rec.RecordingId
@@ -833,6 +831,22 @@ namespace Parsek
                     }
                 }
             }
+        }
+
+        // The leaf Name button's style: the skin label reading rich text, for the invisible
+        // caret slot. Rebuilt when the skin's label changes.
+        private GUIStyle richNameLabelStyle;
+        private GUIStyle richNameLabelSource;
+
+        private GUIStyle GetRichNameLabelStyle()
+        {
+            GUIStyle source = GUI.skin.label;
+            if (richNameLabelStyle == null || !ReferenceEquals(richNameLabelSource, source))
+            {
+                richNameLabelStyle = TreeCaret.RichTextCopy(source);
+                richNameLabelSource = source;
+            }
+            return richNameLabelStyle;
         }
 
         /// <summary>

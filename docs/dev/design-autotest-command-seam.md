@@ -6138,6 +6138,44 @@ Pure halves in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.c
 `FlightGhostMarkerMenuSeamTests` (it also source-gates the click's place in the draw scope
 and that the seam never opens the menu or watches by itself). Lane `FW-21-marker-menu-watch`.
 
+#### FarWatch op=pausemenu (additive; stock's pause menu during a far watch)
+
+**Why.** During a far watch stock's pause menu greys only Save; Load, Revert, Space Center,
+Tracking Station, Quit and Main Menu stay live, and their click ends the far watch first,
+then runs stock's own button from a freshly drawn menu (`design-far-watch.md` 9.3). A lane
+proves that only when the seam reaches the menu the way Esc and a click do: stock's own
+`PauseMenu.Display()` (so `FarWatchPauseMenuPatch`'s `draw` postfix wraps the buttons) and
+the button's own `onOptionSelected`, never by calling `FarWatchController.EndFromPauseMenu`.
+
+**Grammar.** `cmd=FarWatch op=pausemenu button=<revert|load|save|spacecenter|tracking|quit|mainmenu>
+[press=true|false]` (`press` absent = false). Any other key on it, and `button=` / `press=` on
+any other op, is REJECTED `pausemenu-arg-unread`; a missing or unknown button is
+`button-missing` / `button-invalid`, a press other than `true` / `false` `press-invalid` (pure
+`TestCommandFarWatch.TryParseArgs`, mirrored by hlib's `validate_far_watch_step` and
+`FarWatchSourceSyncTests.test_the_pausemenu_op`). The button maps onto
+`FarWatchPauseMenuButtons.LabelKeys` (`IsPauseMenuButtonLabelIndex`; Save carries both of its
+label keys).
+
+**Behaviour.** REJECTED `no-pause-menu` when stock's menu does not exist. The menu is opened
+with `PauseMenu.Display()` when closed, the named `DialogGUIButton` found in its dialog by the
+label key (REJECTED `pausemenu-button-missing`, menu closed again), and its
+`OptionInteractableCondition` read; logged `farwatch pausemenu button= labelIndex= label=""
+interactable= farWatch=<state> press= wasOpen= tooltip=""`. Without a press the menu closes
+again (when the op opened it) and the answer is OK at once with payload `button labelIndex
+interactable farWatch pressed=False`. With `press=true` a greyed button is REJECTED
+`pausemenu-button-disabled` (a click cannot land on it); otherwise `onOptionSelected` runs (the
+click body) and the op logs `farwatch pausemenu press button= labelIndex= farWatchBefore=
+farWatchAfter= menuOpen= awaitScene=`. Space Center, Tracking Station and Main Menu are
+TWO-PHASE (120 s, the verb's budget): OK once that scene has drawn
+`PauseMenuSceneSettleFrames` = 15 frames (`DecidePauseMenuPressCompletion`; logged `farwatch
+pausemenu complete button= scene= farWatchAtPress= elapsed=`, payload plus `scene`), ERROR
+`pausemenu-timeout` past the budget (for example stock's leave-without-saving popup when the
+ship is not clear to save). The other buttons open a stock dialog in the flight or run after
+the hand-back, so they answer OK at once with `pressed=True`; read the rest from the log
+(`pause menu button=<label> after the far watch ended (<s>): stock's button ran`). Pure halves
+in `TestCommandFarWatch`, applier `ParsekTestCommandAddon.FarWatch.cs`, xUnit
+`FarWatchLaneSeamTests`. Lane `FW-32-far-watch-pause-menu-exit`.
+
 ### Addon lifecycle
 
 `ParsekTestCommandAddon` mirrors `TestRunnerShortcut`: `[KSPAddon(KSPAddon.Startup.Instantly, true)]`

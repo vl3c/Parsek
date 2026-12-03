@@ -388,16 +388,16 @@ namespace Parsek
             if (wideCellWidthCache.TryGetValue(depth, out float w) && w > 1f)
             {
                 float h = Mathf.Max(CompositionRowMinHeight,
-                    compositionCellLabel.CalcHeight(content, w));
+                    compositionWideCellLabel.CalcHeight(content, w));
                 clicked = asButton
-                    ? GUILayout.Button(content, compositionCellLabel,
+                    ? GUILayout.Button(content, compositionWideCellLabel,
                         GUILayout.ExpandWidth(true), GUILayout.Height(h))
                     : Label(content, GUILayout.ExpandWidth(true), GUILayout.Height(h));
             }
             else
             {
                 clicked = asButton
-                    ? GUILayout.Button(content, compositionCellLabel, GUILayout.ExpandWidth(true))
+                    ? GUILayout.Button(content, compositionWideCellLabel, GUILayout.ExpandWidth(true))
                     : Label(content, GUILayout.ExpandWidth(true));
             }
             if (Event.current.type == EventType.Repaint)
@@ -410,7 +410,7 @@ namespace Parsek
 
             bool Label(GUIContent c, params GUILayoutOption[] opts)
             {
-                GUILayout.Label(c, compositionCellLabel, opts);
+                GUILayout.Label(c, compositionWideCellLabel, opts);
                 return false;
             }
         }
@@ -691,6 +691,9 @@ namespace Parsek
         // (DrawMissionValueCell), where a long value must not grow the bar's height; a value that
         // clips carries itself as the cell's tooltip.
         private GUIStyle compositionCellLabelNoWrap;
+        // The wide name cell's style: the composition cell reading rich text, for the invisible
+        // caret slot of a row with nothing to expand (TreeCaret). Every caller escapes its text.
+        private GUIStyle compositionWideCellLabel;
         // The mission-header summary line (T1.1): a thin, non-bold, non-wrapping second line inside
         // the header bubble carrying span / duration / vessel + crew counts / outcome / next launch.
         private GUIStyle missionSummaryLabel;
@@ -740,14 +743,6 @@ namespace Parsek
         // Column-header text inset (matches RecordingsTableUI.BodyCellTextIndent so
         // body labels land under their header text).
         private const int BodyCellTextIndent = 5;
-
-        // -- Caret glyphs (built from char codes so the source stays ASCII, the
-        // same way RecordingsTableUI builds its TreeConnector glyphs) --
-        // U+25BC down caret (expanded), U+25B6 right caret (collapsed).
-        private static readonly string CaretDown =
-            new string(new[] { (char)0x25BC, ' ' });
-        private static readonly string CaretRight =
-            new string(new[] { (char)0x25B6, ' ' });
 
         // The mission's collapse caret contents: the glyph alone (MissionPresentation owns which
         // glyph and hover go with which state), allocated once.
@@ -812,6 +807,8 @@ namespace Parsek
                 padding = new RectOffset(BodyCellTextIndent, 0, 0, 5),
                 clipping = TextClipping.Overflow
             };
+
+            compositionWideCellLabel = TreeCaret.RichTextCopy(compositionCellLabel);
 
             // Non-wrapping variant for the mission bar's value cells: a long value clips instead
             // of wrapping the bar taller (the clipped value is the tooltip).

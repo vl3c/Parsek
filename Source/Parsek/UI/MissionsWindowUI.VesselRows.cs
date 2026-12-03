@@ -93,12 +93,14 @@ namespace Parsek
             if (indent > 0f)
                 GUILayout.Space(indent);
             string connector = depth > 0 ? RecordingsTableUI.TreeConnector(isLast) : "";
-            string caret = expandable ? (expanded ? CaretDown : CaretRight) : "";
+            // A row with nothing to expand writes the invisible caret slot, so its name starts
+            // where an expandable sibling's name starts after its caret (TreeCaret).
+            string caret = TreeCaret.InlineCaret(expandable, expanded);
             string partial = loopAuthoring && inclusion == MissionVesselInclusion.Partial
                 ? " (partial)" : "";
             string phrase = row.EventPhrase ?? "";
-            string wide = connector + caret + row.VesselName + partial
-                + (phrase.Length > 0 ? "   " + phrase : "");
+            string wide = connector + caret + MissionPresentation.EscapeRichText(row.VesselName) + partial
+                + (phrase.Length > 0 ? "   " + MissionPresentation.EscapeRichText(phrase) : "");
             // The event chain can outrun the cell, so the full chain rides the tooltip - along
             // with the vessel's final composition ("pod x1, crew x2"), which the flattened row
             // no longer prints inline and which Basic (no interval expansion) could otherwise
@@ -263,7 +265,7 @@ namespace Parsek
             if (indent > 0f)
                 GUILayout.Space(indent);
             string connector = depth > 0 ? RecordingsTableUI.TreeConnector(isLast) : "";
-            string caret = hasChildren ? (collapsed ? CaretRight : CaretDown) : "";
+            string caret = TreeCaret.InlineCaret(hasChildren, !collapsed);
             // "Vessel (composition)" for the FIRST interval of a vessel (and for atoms / EVA rows,
             // whose name already equals the composition); a LATER interval that starts at a
             // separation leads with the delta instead of repeating the vessel name down the
@@ -282,7 +284,7 @@ namespace Parsek
                     node.VesselName, node.CompositionLabel, isFirstInterval,
                     node.StartEvent, peeledSibling);
             }
-            string wide = connector + caret + label;
+            string wide = connector + caret + MissionPresentation.EscapeRichText(label);
 
             // Wrapped-height-correct wide cell (see DrawWideRowCell): a long T1.3 delta label
             // wraps, and the naive ExpandWidth label got a rect a line short.

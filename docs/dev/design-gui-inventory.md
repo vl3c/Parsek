@@ -61,6 +61,15 @@ countdown `Rewatch ending: back to the Space Center in N` (one message replaced 
 and `Restoring your save...` before every leave's restore. `[` `]` now start that countdown
 instead of leaving at once (step 2 took the W* button's leave away). No new window, dialog or control.
 
+STRUCTURAL CHANGE 2026-12-03 (owner request: "buttons that change scene should exit Rewatch and
+require confirmation", `docs/dev/design-mission-rewatch.md` 11.17): the leave-rewatch confirm
+(`ParsekRewatchLeaveConfirm`, "Confirm: Leave Rewatch", `Leave` / `Cancel`) is ADDED, opened by
+the flight pause menu's Space Center, Tracking Station, Main Menu or scenario Quit during a
+Mission Rewatch visit (`FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation`). So the dialog
+population is **22** (was 21), from 20 production spawn sites for 21 production dialogs. It is
+the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent. The tallies
+below keep the historical 21.
+
 STRUCTURAL CHANGE 2026-12-01 (owner ruling 16:48Z, `docs/dev/design-mission-rewatch.md` 9 and
 11.15): the Mission Rewatch confirm dialog (`ParsekMissionRewatchConfirm`, "Confirm: Rewatch
 Mission", `Rewatch` / `Cancel`) is ADDED, opened by the Missions window's Space Center
@@ -1313,8 +1322,8 @@ first opens, 1160 x 640, floor 480 x 160. Read-only, no complexity gate (both mo
 not in the Basic close set. Design: `docs/dev/design-mission-profile.md` sections 2 and 10.2.
 
 Columns: `Time` 100 (the launch date on the first line row, `T+h:mm:ss` after), `Element` expand
-(depth indent, then a caret on phases and vessel lines, then the label; the Summary block and
-the line headers bold), `Location` 150, `Duration` 80, `Spent` 74 (in the house orange
+(depth indent, then a caret on phases and vessel lines, then the label; the Summary block,
+the line headers and each line's main phases bold), `Location` 150, `Duration` 80, `Spent` 74 (in the house orange
 `StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 74,
 `Orbit / result` 190. Rows are `MissionProfileBuilder.BuildProfile`'s: the Summary block, then
 one vessel line per vessel with its phases and events. Every cell carries the row's hover
@@ -1330,7 +1339,7 @@ Mission Rewatch of this window's mission only, a first column headed `Warp to...
 `>>>` / `x` buttons, at least `ColW_JumpMin` 64) carries one button per moment row: `>>>` ahead of the clock (`Warp to this moment (arrives 10 s before it)` / `... 30 s
 before it`), `x` on the running jump's row (`Warping here now. Press to stop the warp`), a greyed
 `>>>` behind the clock (`Already passed. Time only moves forward in a rewatch`) or on the current
-phase (`The mission is in this phase now`, its element bold), all greyed `Not available now` while
+phase (`The mission is in this phase now`, its element bold and green), all greyed `Not available now` while
 the rewatch enters or ends. The rewatch's F key toggles the window on the rewatched mission, and in
 the visit it draws even with the main window closed (`ParsekUI.DrawMissionProfileWindowIfOpen`).
 
@@ -1542,6 +1551,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Fast-Forward` | `ParsekFastForwardConfirm` | `RecordingsTableUI.ShowFastForwardConfirmation` | `FF` / `Forward` on a row, folder, block or mission | 2: `Fast-Forward`, `Cancel` |
 | `Confirm: Warp to Launch` | `ParsekMissionWarpToWindowConfirm` | `MissionsWindowUI.ShowMissionWarpToWindowConfirmation` | an enabled mission `Warp to...` | 2: `Warp`, `Cancel` |
 | `Confirm: Rewatch Mission` (owner ruling 2026-12-01) | `ParsekMissionRewatchConfirm` | `MissionsWindowUI.ShowMissionRewatchConfirmation` | an enabled mission `Rewatch` at the Space Center (never the seam's `Rewatch op=start`, which presses past it) | 2: `Rewatch` (reads the entry gate again, then queues the start), `Cancel` |
+| `Confirm: Leave Rewatch` (owner request 2026-12-03) | `ParsekRewatchLeaveConfirm` | `FarWatchPauseMenuPatch.ShowLeaveRewatchConfirmation` | the pause menu's Space Center, Tracking Station, Main Menu or scenario Quit in a rewatch visit | 2: `Leave` (reads the visit again, then starts the leave the button used to start at once), `Cancel` |
 | `Confirm: Delete Route` | `ParsekLogisticsDeleteRouteConfirm` | `LogisticsWindowUI` | Delete on an Active or Paused route | 2: `Delete`, `Cancel` |
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
 | `Create Supply Route?` | `ParsekLogisticsCreateRouteConfirm` | `LogisticsWindowUI` | `Create Route` on a candidate row | 3: `Create Paused`, `Create and Activate`, `Cancel` |
