@@ -93,6 +93,8 @@ Not released yet.
   (RENDER-PROBE-WHITE-MASK)
 - **Map view stays on a watched ghost during its ascent** instead of jumping to empty space.
   (WATCH-MAP-FOCUS-HIDDEN-ICON)
+- **Map view no longer breaks when a watched ghost hands over to its next recording.**
+  (GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE)
 - **Pause menu works while watching a far ghost:** exits, Load and Revert end the watch first;
   only Save is greyed. (FAR-WATCH-PAUSE-MENU-EXITS)
 - **Mission Profile: burns a minute or two apart count as one maneuver,** so a transfer with a

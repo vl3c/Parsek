@@ -128,6 +128,10 @@ namespace Parsek
         // watched ghost stays drawn at any warp), reported on their own line.
         private double highWarpDevMax;
         private int highWarpDevSamples;
+        // The drone's distance from the floating origin at render time, at 1x, per watch (6.3
+        // step 6): what render mods that read the camera once per frame see the world jump by.
+        private double originDistMax;
+        private int originDistSamples;
         private bool droneFollowWritten;
         // A follow-target jump (an SOI hop or a same-body teleport of the target): the written
         // jump is kept out of maxDevM and the drone-to-ghost sample is skipped for a few rendered
@@ -763,6 +767,8 @@ namespace Parsek
             ghostDevSkips = 0;
             highWarpDevSamples = 0;
             highWarpDevMax = 0.0;
+            originDistSamples = 0;
+            originDistMax = 0.0;
             followVelocityFromDifference = false;
             ghostDevSkipUntilFrame = -1;
             followJumps = 0;
@@ -1165,6 +1171,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// One render-time sample of the drone's distance from the floating origin (6.3 step 6),
+        /// at 1x only: under warp the drone moves further per tick by design.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void SampleOriginDistance()
+        {
+            double d = ((Vector3d)drone.transform.position).magnitude;
+            if (!FarWatchDecisions.ShouldSampleOriginDistance(TimeWarp.CurrentRate, d))
+                return;
+            originDistSamples++;
+            if (d > originDistMax)
+                originDistMax = d;
+        }
+
+        /// <summary>
         /// While the drone holds focus the ship is packed and nobody flies it, so its part count
         /// stays as it was at the hand-over out. A change means a dock, undock, coupling or part
         /// loss reached it: its kept run manifest is voided once (7.4).
@@ -1343,6 +1364,7 @@ namespace Parsek
         {
             if (state != FarWatchState.Following || !followGhost || drone == null)
                 return;
+            SampleOriginDistance();
             Vector3d ghostWorld;
             bool rendered;
             bool resolved = host.TryGetWatchedGhostAnchorForFarWatch(out ghostWorld, out rendered);
@@ -1906,6 +1928,9 @@ namespace Parsek
             if (followGhost)
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatHighWarpDeviationLine(
                     highWarpDevMax, highWarpDevSamples, WarpThresholds.GhostHide, ghostRecordingId));
+            if (followGhost)
+                ParsekLog.Info(Tag, FarWatchTransitions.FormatOriginDistanceLine(
+                    originDistMax, originDistSamples, ghostRecordingId));
             LogPastEndHoldSummary("watch-end");
             pastEndHeldRecordingId = null;
             if (OnPredictedTail)

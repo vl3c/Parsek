@@ -1,0 +1,131 @@
+schema = 1
+id = "FW-33-far-watch-origin-follows-drone"
+# =====================================================================================
+# FAR WATCH: THE FLOATING ORIGIN STAYS ON THE CAMERA DRONE WHILE IT FOLLOWS A FAR GHOST AT 1X.
+#
+# AUTHORED 2026-12-03 (branch `far-watch-drone-origin-per-tick`, design
+# `docs/dev/design-far-watch.md` 6.3 step 6, todo RENDER-PROBE-WHITE-MASK). NEVER FLOWN:
+# every token below is read from the code, none from a flight.
+#
+# WHY: the owner's Steam Mission Rewatch (2026-12-03, Scatterer + EVE) showed the atmosphere
+# and the clouds lagging the surface and pulsing about twice a second. The drone is held
+# packed at 1x, so Krakensbane never takes its velocity: before the fix the camera crossed
+# the world at orbital speed and stock's 500 m threshold re-centred the world several times
+# a second, and render mods that read the camera once per frame drew a step behind. This
+# lane cannot see Scatterer or EVE (no harness install carries them); it proves the cause is
+# gone: the drone's distance from the origin, sampled at render time (LateUpdate, after the
+# ghosts are placed) at 1x, stays near zero for the whole follow.
+#
+# HOST AND GEOMETRY: FW-10's / FW-32's `kerbin-splashdown-recorded`, verbatim: the B4 pod
+# (pid 2708531065) landed 161 deg of arc east of KSC, tree c05c834cd2754892b4588e7ce9220c3f
+# looped, the coast member index 1 live over UT [21761.6, 22403.1] and 1,069.7 km from the
+# pod at UT 21984 (MEASURED by W1). The coast member moves at orbital speed (~2 km/s), so
+# without the re-centre the render-time distance climbs to stock's 500 m between shifts.
+#
+# TIMELINE (game time, all at 1x):
+#   21984      TimeJump (FW-2's epoch).
+#   -> 21994   WarpToUT maxRate=1: the pod unpacks before the start (FW-10's reason).
+#   ~21995     a seam far start on the coast member (Following).
+#   -> 22030   WarpToUT maxRate=1: about 35 s of following at 1x (about 70 km of travel,
+#              some 140 stock re-centres without the fix).
+#   then       FarWatch op=stop: the hand-back writes the per-watch lines.
+#
+# WHAT IT PROVES:
+#   1. The re-centre ran: the tick summary carries `recentres=` with a nonzero count.
+#   2. At render time the drone stayed within 100 m of the origin over at least 100 samples
+#      at 1x (`origin distance over the watch samples=N maxOriginDistM=X`); stock's 500 m
+#      threshold alone reads several hundred metres here.
+#   3. The drone stood at the ghost the engine drew (FW-10's 10 km bound).
+#
+# COUNTER-PROOF owed with the first flight: the same lane on a build with the re-centre call
+# removed must read maxOriginDistM in the hundreds (red).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-32's prefix and epoch; one load.
+#   2 no idle waits: the follow window IS the measurement (35 s game time at 1x).
+#   3 minimal dwells: none beyond the window.
+#   4/5 not applicable.
+#   6 fail fast: retry "none"; every step expects OK.
+#   7 tight windows: recordings count is FW-10's window until measured.
+#   8 tier: operator until measured. Estimated wall about 2.5 min.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Far watch follows FW-10's coast member (kerbin-splashdown-recorded) at 1x for about 35 s: the floating origin is re-centred on the drone every physics tick, so the drone's render-time distance from the origin stays under 100 m (stock's threshold alone lets it reach 500 m, the cause of Scatterer / EVE lag). Authored 2026-12-03, never flown."
+instanceProfile = "stock-minimal"
+tags = ["FW-33", "far-watch", "loop-playback", "watch-mode", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21984" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  # The pod unpacks before the start (see the header).
+  { cmd = "WarpToUT", args = { ut = "21994", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", index = "1" },                  expect = "OK", budget = 120 },
+  # The measurement window: following at 1x.
+  { cmd = "WarpToUT", args = { ut = "22030", maxRate = "1" },                 expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "farwatch start index=1 mode=follow via=seam tree=",
+  # 1. The re-centre ran while following.
+  "\\[CameraDrone\\] ticks=[0-9]+ writes=[0-9]+ [^\\n]* recentres=[1-9][0-9]*",
+  # 2. The render-time distance stayed near the origin (under 100 m, at least 100 samples).
+  "\\[FarWatch\\] origin distance over the watch samples=[1-9][0-9]{2,} maxOriginDistM=[0-9]{1,2}\\.[0-9] ghostRec=",
+  # 3. The drone stood at the ghost the engine drew (bound 10 km).
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+]
+forbidden = [
+  "far-watch-active",
+  "farwatch rejected reason=",
+  "origin recentre on the drone failed",
+  "maxOriginDistM=[0-9]{3,}",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

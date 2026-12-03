@@ -461,6 +461,19 @@ namespace Parsek
                 ? "n/a" : meters.ToString("F1", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// The per-watch origin line at the end of a watch (Info, 6.3 step 6): the largest
+        /// render-time distance of the drone from the floating origin at 1x. With the per-tick
+        /// re-centre it stays near zero; stock's own threshold would let it reach 500 m.
+        /// </summary>
+        internal static string FormatOriginDistanceLine(double maxDistanceMeters, int samples, string ghostRecordingId)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "origin distance over the watch samples={0} maxOriginDistM={1} ghostRec={2}",
+                samples, samples > 0 ? maxDistanceMeters.ToString("F1", CultureInfo.InvariantCulture) : "n/a",
+                string.IsNullOrEmpty(ghostRecordingId) ? "(none)" : ghostRecordingId);
+        }
+
         /// <summary>The per-watch drone-to-ghost line at the end of a watch (Info, 16.2).</summary>
         internal static string FormatGhostDeviationLine(
             double maxGhostDeviationMeters, int samples, int skips, string ghostRecordingId)

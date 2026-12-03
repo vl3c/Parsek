@@ -479,6 +479,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a render-time origin distance sample counts (6.3 step 6): at 1x only (under
+        /// warp the drone moves further per tick by design) and only a finite distance.
+        /// </summary>
+        internal static bool ShouldSampleOriginDistance(double warpRate, double droneDistanceFromOriginM)
+        {
+            if (double.IsNaN(warpRate) || warpRate > 1.0 + 1e-6)
+                return false;
+            return !double.IsNaN(droneDistanceFromOriginM) && !double.IsInfinity(droneDistanceFromOriginM);
+        }
+
+        /// <summary>
         /// The velocity the world frame's rotation hides from a finite difference of a vector
         /// <paramref name="rFromFollowBody"/> measured in world coordinates (6.3 step 5): zero
         /// in a non-rotating frame, else <c>omega x r</c> with omega the angular velocity of the

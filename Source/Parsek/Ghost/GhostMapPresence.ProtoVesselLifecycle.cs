@@ -226,6 +226,7 @@ namespace Parsek
             uint ghostPid = vessel.persistentId;
             bool hadLastKnown = lastKnownByChainPid.TryGetValue(chainPid, out LastKnownGhostFrame last);
 
+            RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
             BeginGhostTeardown();
             try
             {
@@ -791,6 +792,7 @@ namespace Parsek
             // Snapshot last-known frame before Die() destroys the vessel.
             bool hadLastKnown = TryGetLastKnownFrame(recordingIndex, out LastKnownGhostFrame last);
 
+            RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
             BeginGhostTeardown();
             try { vessel.Die(); }
             catch (Exception ex)
