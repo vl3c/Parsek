@@ -70,6 +70,8 @@ Not released yet.
   every Parsek window. (ESC-CLOSES-WINDOWS)
 - **Mission Log and Profile show one row per engine burn,** with its length; close burns fold
   under one row you can open. Hovering a row shows its game date and time. (LOG-ENGINE-BURN-ROWS)
+- **The Mission Profile shows every main section in bold;** in a rewatch the current section is
+  bold and green.
 - **The Mission Profile's delta-v columns read "Spent Δv" and "Left Δv"**; the window opens wider.
 - **The Timeline opens scrolled to now,** the current-time line in view with two rows above it.
   (TIMELINE-OPEN-SCROLLS-TO-NOW)

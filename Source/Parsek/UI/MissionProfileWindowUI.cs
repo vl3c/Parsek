@@ -87,6 +87,7 @@ namespace Parsek
         private GUIStyle bodyCellLabelSource;
         private GUIStyle emptyBodyCellLabel;
         private GUIStyle strongCellLabel;
+        private GUIStyle currentPhaseCellLabel;
         private GUIStyle spentCellLabel;
         private GUIStyle caretStyle;
         // The jump cell's button: the skin button at its default height, horizontal margin zeroed.
@@ -483,6 +484,11 @@ namespace Parsek
             bodyCellLabelSource = sharedCell;
             emptyBodyCellLabel = new GUIStyle(bodyCellLabel) { normal = { textColor = ParsekUI.MutedTextColor } };
             strongCellLabel = new GUIStyle(bodyCellLabel) { fontStyle = FontStyle.Bold };
+            // Every main phase is bold, so the phase a rewatch is in needs a mark of its own.
+            currentPhaseCellLabel = new GUIStyle(strongCellLabel)
+            {
+                normal = { textColor = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Green) }
+            };
             spentCellLabel = new GUIStyle(bodyCellLabel)
             {
                 normal = { textColor = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Orange) }
@@ -633,7 +639,7 @@ namespace Parsek
                 GUILayout.Space(Mathf.Max(0, row.Depth) * IndentPerDepth);
                 DrawCaretSlot(row);
                 GUILayout.Label(new GUIContent(row.Element ?? "", hover),
-                    current ? strongCellLabel : ElementStyleFor(row, cellStyle),
+                    current ? currentPhaseCellLabel : ElementStyleFor(row, cellStyle),
                     GUILayout.MinWidth(0f));
                 GUILayout.EndHorizontal();
                 GUILayout.Label(new GUIContent(row.Location ?? "", hover), cellStyle, GUILayout.Width(ColW_Location));
@@ -700,17 +706,28 @@ namespace Parsek
                 ToggleCollapsed(row.Key);
         }
 
-        // The Empty row reads in the house muted grey, the Summary and line headers bold,
-        // every other element in the body cell style.
+        // The Empty row reads in the house muted grey, the Summary, the line headers and the
+        // main phases bold, every other element in the body cell style.
         private GUIStyle ElementStyleFor(MissionProfileRow row, GUIStyle cellStyle)
         {
             if (row.Kind == MissionProfileRowKind.Empty) return emptyBodyCellLabel;
             return IsStrongRow(row) ? strongCellLabel : cellStyle;
         }
 
-        /// <summary>The Summary block and the vessel-line headers read bold. Pure.</summary>
+        /// <summary>The Summary block, the vessel-line headers and each line's main phases
+        /// read bold (owner, 2026-12-03: "all main profile sections should be in bold text").
+        /// A sub-phase (a flyby inside a transfer, a drive inside a surface stay) hangs under
+        /// a phase row, not under its line, and stays in the body style. Pure.</summary>
         internal static bool IsStrongRow(MissionProfileRow row)
-            => row != null && (row.Kind == MissionProfileRowKind.Summary || row.Kind == MissionProfileRowKind.Line);
+        {
+            if (row == null) return false;
+            if (row.Kind == MissionProfileRowKind.Summary || row.Kind == MissionProfileRowKind.Line) return true;
+            return row.Kind == MissionProfileRowKind.Phase && IsLineKey(row.ParentKey);
+        }
+
+        // A vessel line's row key, as MissionProfileBuilder.EmitLineTree writes it.
+        private static bool IsLineKey(string key)
+            => key != null && key.StartsWith(MissionProfileBuilder.LineKeyPrefix, StringComparison.Ordinal);
 
         /// <summary>Spent holds a figure (recorded, or the <c>~</c> estimate): the house
         /// orange; an empty or <c>-</c> cell keeps the normal colour (design 2.3). Pure.</summary>
