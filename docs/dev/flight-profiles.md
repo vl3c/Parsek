@@ -20,8 +20,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 171 |
 | seam-only lanes | 609 |
-| LIVE-PROVEN date in status row | 662 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 663 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -68,7 +68,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | FLY | 6 | - | 6 | - | - | - | 6 |
 | FORGE | 10 | - | - | 10 | - | 9 | 5 |
 | FRM | 2 | - | - | 2 | - | - | 2 |
-| FW | 28 | - | - | 28 | - | - | 27 |
+| FW | 28 | - | - | 28 | - | - | 28 |
 | FXC | 1 | - | - | 1 | - | - | 1 |
 | FXR | 1 | - | - | 1 | - | - | 1 |
 | GA | 1 | - | - | 1 | - | - | 1 |
@@ -390,7 +390,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 510 | 139 | 441 | RF 30, V 26, RW 25, B 24, FW 23, QL 23, GUI 19, EVA 18 +110 |
+| Kerbin | 510 | 139 | 442 | RF 30, V 26, RW 25, B 24, FW 23, QL 23, GUI 19, EVA 18 +110 |
 | Mun | 80 | 15 | 70 | RW 22, V 8, B 5, CS 5, FW 5, RSQ 5, TP 4, SOI 3, CT 2 +18 |
 | Minmus | 14 | 5 | 10 | V 6, B 5, AP 1, MRW 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1323,7 +1323,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-3-far-watch-refused-in-air | operator | kerbin-splashdown-pod-in-air | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | FW-30-far-watch-w-overlap-copies | operator | kerbin-splashdown-overlap-loop | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
 | FW-31-far-watch-w-mission-copies | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-02 |
-| FW-32-far-watch-pause-menu-exit | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | AUTHORED 2026-12-03, NEVER FLOWN |
+| FW-32-far-watch-pause-menu-exit | operator | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-12-03 |
 | FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
 | FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-29 |
