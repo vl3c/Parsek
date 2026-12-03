@@ -1074,7 +1074,10 @@ meantime:
   going, not where it has been"). A traced leg is drawn from the head on, where today the head's
   leg is drawn in full; an open arc is clipped from the head on (`GhostOrbitArcPatch`'s clip start
   becomes the later of the segment start and the head). The exception is an orbit the ghost stays
-  in: it keeps the full stock ellipse, with the maneuver that ends it drawn ahead on it.
+  in: every stay with known bound elements keeps its full ellipse, whatever its length. An
+  orbit-change maneuver (orbit to orbit) belongs to the orbit before it and is drawn ahead on it; a
+  maneuver that ends in a fall or a departure (deorbit, transfer, escape, injection) belongs to the
+  group after it and is not drawn on the orbit.
 - Not moved: map-vessel and Tracking Station entry eligibility, marker authority, the debris rule,
   dock and undock edges, the below-surface rule for a conic, seam bridges inside a group, loops and
   re-aimed arrivals (their units keep today's rules until looked at on their own), and every
@@ -1086,6 +1089,7 @@ meantime:
 
 It gets its own short design and a clean review before the build, because this file's draw window
 is pinned by lanes (`FRM-2-map-draws-no-passed-segments`, FW-23, RF-7M) that will be re-pinned.
+That design is `docs/dev/design-map-lines-by-section.md`.
 
 ### The supply route overview line - RETIRED 2026-11-12
 
