@@ -1086,6 +1086,7 @@ meantime:
 
 It gets its own short design and a clean review before the build, because this file's draw window
 is pinned by lanes (`FRM-2-map-draws-no-passed-segments`, FW-23, RF-7M) that will be re-pinned.
+That design is `docs/dev/design-map-lines-by-section.md`.
 
 ### The supply route overview line - RETIRED 2026-11-12
 

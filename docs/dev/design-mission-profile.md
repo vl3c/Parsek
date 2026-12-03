@@ -1147,6 +1147,9 @@ on-rails coast) needs no new line: `GhostOrbitArcPatch` already clips the stock 
 segment's start and end by eccentric anomaly, so the clip's start becomes the later of the segment
 start and the ghost's own time; a span of a full period or more keeps the stock ellipse.
 
+The map-side design (groups, draw window, checks, lanes, build order) is
+`docs/dev/design-map-lines-by-section.md`.
+
 ## 5. Vessel lines
 
 Lines are built on the model the Missions tab already uses, so the Profile's lines agree with the
