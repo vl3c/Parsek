@@ -54,7 +54,9 @@ namespace Parsek.Tests
             RewatchSession.FrameBoundRealSForTesting = () => 0.02;
             RewatchSession.SetWarpRateForTesting = (i, instant) =>
             {
-                double from = LiveRate();
+                // Stock's eased change starts from its previous TARGET rate (decompiled
+                // assumeWarpRate: last_rate = tgt_rate), not the live one.
+                double from = Rails[warpIndex];
                 requests.Add(i);
                 instants.Add(instant);
                 requestReals.Add(realNow);
@@ -390,6 +392,7 @@ namespace Parsek.Tests
                 Watching = true, StateName = "Watching", NowUT = now, TargetUT = target, SeamUT = double.NaN,
                 CurrentRateIndex = current, LastAppliedIndex = lastApplied, LastRequestedIndex = lastRequested,
                 Rates = Rails, CeilingIndex = 7, TickRealS = 0.02,
+                CurrentRate = current >= 0 && current < Rails.Length ? Rails[current] : 1f,
             };
         }
 
@@ -458,17 +461,23 @@ namespace Parsek.Tests
         // catches: a rung stock clamped asked again every frame, and a planned step set instantly
         // (the stepped slowdown plans every step down as stock's 1 s ease, and every step up eases).
         [Fact]
-        public void Tick_DoesNotReaskAClampedRung_AndEveryStepIsEased()
+        public void Tick_DoesNotReaskAClampedRung_AndEasesOnlyAPlannedStep()
         {
             // Asked 7, stock applied 5: hold while the ladder still wants 7.
             Assert.Equal(RewatchJumpStep.Hold, RewatchJumpDrive.DecideTick(Inputs(0, 1e7, 5, 5, 7)).Step);
+            // Several rungs down at once: instant (stock's ease would start from 100000x).
             RewatchJumpTickResult down = RewatchJumpDrive.DecideTick(Inputs(0, 300, 7, 7, 7));
             Assert.Equal(RewatchJumpStep.SetRate, down.Step);
             Assert.Equal(4, down.RateIndex);
-            Assert.False(down.Instant);
+            Assert.True(down.Instant);
+            // One rung down from a settled rate: eased.
             RewatchJumpTickResult last = RewatchJumpDrive.DecideTick(Inputs(0, 3.0, 1, 1, 1));
             Assert.Equal(0, last.RateIndex);
             Assert.False(last.Instant);
+            // The same step while the climb into the rung still eases: instant, never a jump back up.
+            RewatchJumpTickInputs easing = Inputs(0, 3.0, 1, 1, 1);
+            easing.CurrentRate = 3f;
+            Assert.True(RewatchJumpDrive.DecideTick(easing).Instant);
             RewatchJumpTickResult up = RewatchJumpDrive.DecideTick(Inputs(0, 1e7, 0));
             Assert.Equal(7, up.RateIndex);
             Assert.False(up.Instant);

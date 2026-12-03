@@ -70,7 +70,9 @@ namespace Parsek.Tests
             ParsekLog.ClockOverrideForTesting = () => realNow;
             RewatchSession.SetWarpRateForTesting = (i, instant) =>
             {
-                double from = LiveRate();
+                // Stock's eased change starts from its previous TARGET rate (decompiled
+                // assumeWarpRate: last_rate = tgt_rate), not the live one.
+                double from = ladder[warpIndex];
                 requests.Add(i);
                 instants.Add(instant);
                 requestReals.Add(realNow);
@@ -624,6 +626,62 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("End approach: warp held rateIndex=5 -> 0") && l.Contains("| suppressed=24"));
         }
 
+        // catches: an eased clamp of a warp the player raised before the settle. Stock's eased
+        // change starts from its previous TARGET rate (assumeWarpRate: last_rate = tgt_rate), so an
+        // eased clamp from a raised 100000x ran up to a second near 100000x, a budget the stepped
+        // slowdown never counted, and the clock overshot the countdown far from the end.
+        [Theory]
+        [InlineData(5, 1500.0)]
+        [InlineData(6, 7000.0)]
+        public void Session_PlayerRaisesWarpBeforeTheSettle_ClampedInstantly_NoOvershoot(int fromIndex, double leftS)
+        {
+            Watching();
+            ut = EndUT - 5.0 - leftS;
+            warpIndex = fromIndex;
+            RewatchSession.Tick();
+            int before = requests.Count;
+            // The player's raise to the top rung: stock eases it from its previous target.
+            easeFrom = ladder[warpIndex];
+            easeTo = 7;
+            easeStart = realNow;
+            warpIndex = 7;
+            double at;
+            int rate;
+            RunUntilEnding(out at, out rate);
+            Assert.Equal(0, rate);
+            Assert.InRange(at, EndUT - 5.0 - 0.05, EndUT - 5.0 + 0.05);
+            Assert.True(requests.Count > before);
+            // The first clamp after the raise (from the raised, still easing rung) is instant.
+            Assert.True(instants[before]);
+            Assert.DoesNotContain(logLines, l => l.Contains("overshot at rateIndex="));
+        }
+
+        // catches: an eased clamp that is not a planned one-rung step from a settled rate.
+        [Fact]
+        public void Decide_EasesOnlyAPlannedOneRungStepFromASettledRate()
+        {
+            // A settled 1000x one rung above the cap: eased.
+            RewatchEndApproachInputs i = Inputs(EndUT - 5.0 - 840.0, 5);
+            RewatchEndApproachResult r = RewatchEndApproach.Decide(i);
+            Assert.Equal(RewatchEndApproachStep.CapWarp, r.Step);
+            Assert.Equal(4, r.RateIndex);
+            Assert.False(r.Instant);
+            // The same step while the rate still eases (stock would restart from 1000x): instant.
+            i.CurrentRate = 700f;
+            r = RewatchEndApproach.Decide(i);
+            Assert.Equal(4, r.RateIndex);
+            Assert.True(r.Instant);
+            // Several rungs at once (a raised warp): instant.
+            r = RewatchEndApproach.Decide(Inputs(EndUT - 5.0 - 840.0, 7));
+            Assert.Equal(RewatchEndApproachStep.CapWarp, r.Step);
+            Assert.True(r.RateIndex < 6);
+            Assert.True(r.Instant);
+            // Inside the settle: instant even for one rung.
+            r = RewatchEndApproach.Decide(Inputs(EndUT - 5.0 - 2.0, 1));
+            Assert.Equal(0, r.RateIndex);
+            Assert.True(r.Instant);
+        }
+
         // catches: a cap or a hint that binds long before the settle (the player warps freely there).
         [Fact]
         public void Session_PlayerRaisesWarpOutsideTheWindow_IsLeftAlone()
@@ -661,7 +719,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string dir = System.IO.Path.Combine(root, "Source", "Parsek", "Controllers");
             string approach = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "RewatchSession.EndApproach.cs"));
-            Assert.Contains("SetWarpRateSilent(result.RateIndex, result.InSettleWindow);", approach);
+            Assert.Contains("SetWarpRateSilent(result.RateIndex, result.Instant);", approach);
             Assert.DoesNotContain("SetWarpRate(result.RateIndex", approach);
             string jump = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "RewatchSession.Jump.cs"));
             int core = jump.IndexOf("private static void SetWarpRateSilentCore(int index, bool instant)", StringComparison.Ordinal);

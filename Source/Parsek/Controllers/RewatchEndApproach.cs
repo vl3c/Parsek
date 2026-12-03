@@ -9,7 +9,7 @@ namespace Parsek
         None,
         /// <summary>Nothing to do this Update.</summary>
         Hold,
-        /// <summary>Time warp is above what the remaining time allows: set it to <c>RateIndex</c> (silent; eased before the settle, instant inside it).</summary>
+        /// <summary>Time warp is above what the remaining time allows: set it to <c>RateIndex</c> (silent; <c>Instant</c> says how).</summary>
         CapWarp,
         /// <summary>The clock reached the end UT minus the countdown: enter Ending now.</summary>
         StartEnding,
@@ -50,6 +50,11 @@ namespace Parsek
         internal double RemainingSeconds;
         /// <summary>The clock is inside the settle: at most the settle's game seconds (at 1x) before the countdown.</summary>
         internal bool InSettleWindow;
+        /// <summary>
+        /// CapWarp sets the rate instantly: inside the settle, or any step that is not a planned
+        /// one-rung step from a settled rate (<see cref="WarpLadder.CanEaseStepDown"/>).
+        /// </summary>
+        internal bool Instant;
     }
 
     /// <summary>
@@ -61,8 +66,8 @@ namespace Parsek
     /// runs <see cref="RewatchDecisions.EndSettleRealSeconds"/> at 1x so the renderers settle
     /// (playtest 2026-12-02 ~21:30Z): a warp above 1x steps down one rung at a time, each
     /// running <see cref="RewatchDecisions.WarpStepSettleRealSeconds"/> (owner card 2026-12-03),
-    /// reaching 1x as the settle begins (<see cref="EventWarpCap"/>, silent, each step eased), and
-    /// a warp raised inside the settle goes back to 1x at once. Before that the player warps freely.
+    /// reaching 1x as the settle begins (<see cref="EventWarpCap"/>, silent, each planned step
+    /// eased), and a warp raised above the cap (inside the settle or before it) goes back at once. Before that the player warps freely.
     /// </summary>
     internal static class RewatchEndApproach
     {
@@ -142,6 +147,8 @@ namespace Parsek
             {
                 r.Step = RewatchEndApproachStep.CapWarp;
                 r.RateIndex = capped;
+                r.Instant = r.InSettleWindow
+                    || !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, capped, i.CurrentRate, i.Rates);
             }
             return r;
         }

@@ -267,5 +267,30 @@ namespace Parsek.Tests
                 return easeFrom + (rates[index] - easeFrom) * t;
             return rates[index];
         }
+
+        // catches: an eased step down that stock would start from its previous target rate (a
+        // multi-rung drop, a rate still easing), or a planned one-rung step set instantly.
+        [Theory]
+        [InlineData(5, 4, 1000.0, true)]
+        [InlineData(5, 4, 995.0, true)]
+        [InlineData(5, 4, 700.0, false)]
+        [InlineData(5, 3, 1000.0, false)]
+        [InlineData(5, 5, 1000.0, false)]
+        [InlineData(5, 6, 1000.0, false)]
+        [InlineData(0, -1, 1.0, false)]
+        [InlineData(8, 7, 1.0, false)]
+        [InlineData(1, 0, double.NaN, false)]
+        public void CanEaseStepDown_OnlyOneRungFromASettledRate(int current, int target, double live, bool expected)
+        {
+            float[] rails = { 1f, 5f, 10f, 50f, 100f, 1000f, 10000f, 100000f };
+            Assert.Equal(expected, WarpLadder.CanEaseStepDown(current, target, live, rails));
+        }
+
+        [Fact]
+        public void CanEaseStepDown_NoLadder_False()
+        {
+            Assert.False(WarpLadder.CanEaseStepDown(1, 0, 5.0, null));
+            Assert.False(WarpLadder.CanEaseStepDown(1, 0, 0.0, new float[] { 1f, 0f }));
+        }
     }
 }

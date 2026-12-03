@@ -137,10 +137,12 @@ namespace Parsek
                         "End approach: warp held rateIndex={0} -> {1} rate={2} remainingS={3} inSettle={4} mode={5} (step {6}; silent, {7})",
                         rateIndex, result.RateIndex, rate.ToString("0.##", ic), result.RemainingSeconds.ToString("0.00", ic),
                         result.InSettleWindow, low ? "physics" : "rails", endApproachCaps,
-                        result.InSettleWindow ? "instant" : "eased"),
+                        result.Instant ? "instant" : "eased"),
                         1.0);
-                    // A planned step eases like stock; a warp raised inside the settle goes straight back.
-                    SetWarpRateSilent(result.RateIndex, result.InSettleWindow);
+                    // A planned one-rung step from a settled rate eases like stock; anything else
+                    // (a raised warp, the settle) goes straight back, because stock's ease starts
+                    // from its previous target rate, not the live one.
+                    SetWarpRateSilent(result.RateIndex, result.Instant);
                     endApproachHintActive = true;
                     return;
                 default:

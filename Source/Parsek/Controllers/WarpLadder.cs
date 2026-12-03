@@ -96,6 +96,28 @@ namespace Parsek
         internal const double DefaultTickRealS = 0.02;
 
         /// <summary>
+        /// Whether a step down from <paramref name="currentIndex"/> to <paramref name="targetIndex"/>
+        /// may use stock's eased change. A non-instant <c>TimeWarp.SetRate</c> lerps from stock's
+        /// previous TARGET rate, not the live one (decompiled <c>assumeWarpRate</c>: <c>last_rate =
+        /// tgt_rate</c>), so an eased step is smooth and on the stepped slowdown's plan only when it
+        /// is one rung down and the live rate has settled on the current rung. Any other step down
+        /// (several rungs, a rate still easing, a warp the player or stock just raised) would first
+        /// run at the old target's full rate for up to a second, so it is set instantly.
+        /// </summary>
+        internal static bool CanEaseStepDown(int currentIndex, int targetIndex, double liveRate, IList<float> rates)
+        {
+            if (rates == null || currentIndex <= 0 || currentIndex >= rates.Count || targetIndex != currentIndex - 1)
+                return false;
+            double rung = rates[currentIndex];
+            if (!(rung > 0.0) || double.IsNaN(liveRate))
+                return false;
+            return Math.Abs(liveRate - rung) <= rung * SettledRateTolerance;
+        }
+
+        /// <summary>The live rate is settled on its rung within this fraction of the rung's rate.</summary>
+        internal const double SettledRateTolerance = 0.01;
+
+        /// <summary>
         /// The rate index to request this frame: the highest <c>i</c> in <c>[0, ceiling]</c> whose
         /// rate is within the optional cap (<paramref name="maxRateCap"/> at or below 0 means none)
         /// and can run its margin before the target. 0 when nothing qualifies, the ladder is

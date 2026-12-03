@@ -250,6 +250,7 @@ namespace Parsek
                 Paused = ReadPaused(),
                 WarpKeyPressed = ReadWarpKeyPressed(),
                 CurrentRateIndex = rateIndex,
+                CurrentRate = rate,
                 LastAppliedIndex = jumpLastApplied,
                 LastRequestedIndex = jumpLastRequested,
                 NowUT = now,

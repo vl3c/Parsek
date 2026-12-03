@@ -30,6 +30,8 @@ namespace Parsek
         /// <summary>A stock time warp key (increase, decrease, stop) went down this frame.</summary>
         internal bool WarpKeyPressed;
         internal int CurrentRateIndex;
+        /// <summary>The live warp rate (inside an eased change it lags the rung).</summary>
+        internal float CurrentRate;
         /// <summary>The rate index stock applied after the jump's last request (-1 before the first).</summary>
         internal int LastAppliedIndex;
         /// <summary>The jump's last request (-1 before the first).</summary>
@@ -185,9 +187,12 @@ namespace Parsek
                 return r;
             r.Step = RewatchJumpStep.SetRate;
             r.RateIndex = desired;
-            // Every step is stock's eased change (WarpStepEaseRealSeconds), down as well as up:
-            // the stepped slowdown plans each ramp's game time.
-            r.Instant = false;
+            // A step is stock's eased change (WarpStepEaseRealSeconds), up as well as down: the
+            // stepped slowdown plans each ramp's game time. A step down is eased only as a planned
+            // one-rung step from a settled rate: stock's ease starts from its previous target rate,
+            // so a step down while the climb still eases would first jump back up to the top rung.
+            r.Instant = desired < i.CurrentRateIndex
+                && !WarpLadder.CanEaseStepDown(i.CurrentRateIndex, desired, i.CurrentRate, i.Rates);
             return r;
         }
 
