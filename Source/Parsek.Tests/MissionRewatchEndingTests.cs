@@ -29,6 +29,7 @@ namespace Parsek.Tests
         private int warpDrops;
         private float now;
         private bool paused;
+        private readonly List<bool> warpLocks = new List<bool>();
 
         public MissionRewatchEndingTests(ITestOutputHelper output)
         {
@@ -54,6 +55,7 @@ namespace Parsek.Tests
                 return new RewatchReturnPoint.RestoreOutcome { Ok = true, Verified = true, Restored = 3 };
             };
             RewatchSession.ColdReturnForTesting = () => coldReturns++;
+            RewatchSession.EndingWarpLockForTesting = on => warpLocks.Add(on);
             tempDir = Path.Combine(Path.GetTempPath(), "parsek_rewatch_end_" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(tempDir);
         }
@@ -199,6 +201,45 @@ namespace Parsek.Tests
             int last = screenMessages.FindLastIndex(m => m.StartsWith("Rewatch ending:", StringComparison.Ordinal));
             Assert.Equal(RewatchDecisions.RestoringText, screenMessages[last + 1]);
             Assert.Contains(logLines, l => l.Contains("Ending countdown done: ") && l.Contains("warpDrops=2"));
+        }
+
+        // catches: the player able to raise time warp during the end countdown (owner,
+        // 2026-12-03: "block raising warp in the 5 second countdown at the end of rewatch"), or
+        // the lock outliving the countdown (stock's control locks survive a scene change).
+        [Fact]
+        public void EndCountdown_LocksStockWarpUntilTheLeave()
+        {
+            Assert.False(RewatchDecisions.EndingBlocksWarpRaise(RewatchState.Watching));
+            Assert.True(RewatchDecisions.EndingBlocksWarpRaise(RewatchState.Ending));
+            Assert.False(RewatchDecisions.EndingBlocksWarpRaise(RewatchState.Returning));
+            Assert.False(RewatchDecisions.EndingBlocksWarpRaise(RewatchState.Idle));
+
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            Assert.Empty(warpLocks);
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.Equal(new[] { true }, warpLocks.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]")
+                && l.Contains("Ending: time warp raise blocked (stock TIMEWARP lock ParsekRewatchEndingWarp, state-Ending)"));
+            for (int s = 0; s < 8 && restoreCalls == 0; s++)
+            {
+                RewatchSession.Tick();
+                now += 1f;
+            }
+            RunQueuedRestore();
+            Assert.Equal(RewatchState.Returning, RewatchSession.State);
+            Assert.Equal(new[] { true, false }, warpLocks.ToArray());
+            Assert.Contains(logLines, l => l.Contains("Ending: time warp raise unblocked") && l.Contains("state-Restoring"));
+        }
+
+        // catches: a cold load (or the test reset) leaving the countdown's warp lock set.
+        [Fact]
+        public void EndCountdown_ColdResetRemovesTheWarpLock()
+        {
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+            RewatchHooks.CallLeave(RewatchLeaveReason.PlayerStop);
+            Assert.Equal(new[] { true }, warpLocks.ToArray());
+            RewatchSession.ResetForTesting();
+            Assert.Equal(new[] { true, false }, warpLocks.ToArray());
         }
 
         // catches: [ ] (or W*) leaving at once and freezing the game with no notice (owner

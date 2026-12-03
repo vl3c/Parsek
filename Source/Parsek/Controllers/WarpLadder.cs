@@ -1,15 +1,17 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
 {
     /// <summary>
-    /// The rails warp ladder Parsek drives itself, pure: pick the highest rate that still leaves
-    /// room to step down before the target, every downshift instant, 1x at the target. Shared by
-    /// the harness <c>WarpToUT</c> verb (<c>TestCommandWarpToUT</c>, which keeps its own margins:
-    /// 2.5 s of real time a rung, 0.5 s on the bottom rung) and the Mission Rewatch jump
-    /// (<see cref="RewatchJumpDrive"/>, a player's margins), so a lane proves the code the player
-    /// runs. A margin is the REAL seconds a rung must be able to run before the target: rung
-    /// <c>i</c> is allowed while <c>rates[i] * margin &lt;= remaining game seconds</c>.
+    /// The warp ladders Parsek drives itself, pure. <see cref="SelectRateIndex"/>: the highest
+    /// rate that still leaves room to step down before the target, every downshift instant, 1x
+    /// at the target, used by the harness <c>WarpToUT</c> verb (<c>TestCommandWarpToUT</c>, its
+    /// own margins: 2.5 s of real time a rung, 0.5 s on the bottom rung). A margin is the REAL
+    /// seconds a rung must be able to run before the target: rung <c>i</c> is allowed while
+    /// <c>rates[i] * margin &lt;= remaining game seconds</c>. <see cref="SteppedRateIndex"/>: the
+    /// stepped slowdown the Mission Rewatch jump (<see cref="RewatchJumpDrive"/>) and end
+    /// approach (<see cref="RewatchEndApproach"/>) use.
     /// </summary>
     internal static class WarpLadder
     {
@@ -40,6 +42,97 @@ namespace Parsek
         /// <summary>One-sided: the clock reached (or passed) the target within tolerance.</summary>
         internal static bool HasReached(double currentUT, double targetUT, double toleranceSeconds)
             => currentUT >= targetUT - toleranceSeconds;
+
+        /// <summary>
+        /// The stepped slowdown (owner, 2026-12-03: "transition through the warp thresholds so the
+        /// game has time to adjust rendering and settle ... permitting the game to settle for
+        /// each"), shared by the Mission Rewatch jump and the rewatch end approach, modelled on
+        /// stock's own warp-to (decompiled `TimeWarp.autoWarpTo` / `setRate` / `FixedUpdate`):
+        /// every step down is stock's eased change, the rate lerping linearly to the next rung
+        /// over <paramref name="rampRealS"/> real seconds (stock's lerp is 1 s), and each rung
+        /// above the floor then holds <paramref name="holdRealS"/>. Answers the highest rung
+        /// <c>k</c> in <c>(floor, ceiling]</c> that, after one more Update at it
+        /// (<paramref name="tickRealS"/>, the most one Update can advance), still leaves the game
+        /// time of the whole descent below it: for each lower rung <c>j</c> from <c>k-1</c> down
+        /// to the floor, the ramp into it (<c>(rates[j+1] + rates[j]) / 2 * ramp</c>, a linear
+        /// lerp's average rate) plus, above the floor, its hold (<c>rates[j] * hold</c>). So a
+        /// descent visits every rung on its way to the floor and reaches the floor at about zero
+        /// remaining; with no ramp it is a plain instant step and hold. Answers the floor when
+        /// nothing above it fits or the time is up (NaN, zero or less), the ceiling when the
+        /// ceiling is at or below the floor, and 0 for a missing ladder. Rungs at or below 0 are
+        /// skipped.
+        /// </summary>
+        internal static int SteppedRateIndex(double remainingGameS, IList<float> rates, int ceilingIndex,
+            int floorIndex, double holdRealS, double rampRealS, double tickRealS)
+        {
+            if (rates == null || rates.Count == 0) return 0;
+            int top = Math.Min(ceilingIndex, rates.Count - 1);
+            if (top <= 0) return 0;
+            int floor = Math.Max(0, floorIndex);
+            if (top <= floor) return top;
+            if (double.IsNaN(remainingGameS) || remainingGameS <= 0.0) return floor;
+            double hold = holdRealS > 0.0 && !double.IsInfinity(holdRealS) ? holdRealS : 0.0;
+            double ramp = rampRealS > 0.0 && !double.IsInfinity(rampRealS) ? rampRealS : 0.0;
+            double tick = tickRealS > 0.0 && !double.IsInfinity(tickRealS) ? tickRealS : DefaultTickRealS;
+            int best = floor;
+            double below = 0.0;
+            double lower = rates[floor] > 0.0 ? rates[floor] : 1.0;
+            for (int k = floor + 1; k <= top; k++)
+            {
+                double rate = rates[k];
+                if (rate <= 0.0) continue;
+                // The step from this rung into the one below it.
+                below += (rate + lower) / 2.0 * ramp;
+                if (remainingGameS - rate * tick < below) break;
+                best = k;
+                // Above the floor every rung holds before the next step.
+                below += rate * hold;
+                lower = rate;
+            }
+            return best;
+        }
+
+        /// <summary>Stock's physics tick, used when no frame bound is known.</summary>
+        internal const double DefaultTickRealS = 0.02;
+
+        /// <summary>
+        /// Whether a step down from <paramref name="currentIndex"/> to <paramref name="targetIndex"/>
+        /// may use stock's eased change. A non-instant <c>TimeWarp.SetRate</c> lerps from stock's
+        /// previous TARGET rate, not the live one (decompiled <c>assumeWarpRate</c>: <c>last_rate =
+        /// tgt_rate</c>), so an eased step is smooth and on the stepped slowdown's plan only when it
+        /// is one rung down and the live rate has settled on the current rung. Any other step down
+        /// (several rungs, a rate still easing, a warp the player or stock just raised) would first
+        /// run at the old target's full rate for up to a second, so it is set instantly.
+        /// </summary>
+        internal static bool CanEaseStepDown(int currentIndex, int targetIndex, double liveRate, IList<float> rates)
+        {
+            if (rates == null || currentIndex <= 0 || currentIndex >= rates.Count || targetIndex != currentIndex - 1)
+                return false;
+            double rung = rates[currentIndex];
+            if (!(rung > 0.0) || double.IsNaN(liveRate))
+                return false;
+            return Math.Abs(liveRate - rung) <= rung * SettledRateTolerance;
+        }
+
+        /// <summary>The live rate is settled on its rung within this fraction of the rung's rate.</summary>
+        internal const double SettledRateTolerance = 0.01;
+
+        /// <summary>
+        /// The rung an instant step down sets: <paramref name="targetIndex"/>, or, when the live
+        /// rate is still below that rung (stock still easing a warp the player just raised), the
+        /// highest rung at or below the live rate. A step down never raises the clock's rate, so
+        /// an instant cap from a climbing warp never jumps up to the cap first.
+        /// </summary>
+        internal static int InstantStepDownIndex(int targetIndex, double liveRate, IList<float> rates)
+        {
+            if (rates == null || targetIndex <= 0 || targetIndex >= rates.Count || double.IsNaN(liveRate))
+                return targetIndex;
+            double ceiling = liveRate * (1.0 + SettledRateTolerance);
+            int k = targetIndex;
+            while (k > 0 && rates[k] > ceiling)
+                k--;
+            return k;
+        }
 
         /// <summary>
         /// The rate index to request this frame: the highest <c>i</c> in <c>[0, ceiling]</c> whose
