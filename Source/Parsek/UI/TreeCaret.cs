@@ -10,9 +10,9 @@ namespace Parsek
     /// A caret drawn as its own control pairs <see cref="DrawSlot"/> with
     /// <see cref="ReserveSlot"/>: the empty slot is a layout rect measured in the caret's own
     /// style and width, never a <c>GUILayout.Space</c>. A space carries no margin, so a label
-    /// after it becomes the first margined cell of its group, and IMGUI folds that label's left
-    /// margin into the gap before the group: the label then starts a margin left of a sibling
-    /// whose label follows a caret. A caret drawn inside a label's own text (caret, space, name) pairs
+    /// after it becomes the first margined cell of its group, and IMGUI drops that label's left
+    /// margin (the group's own margin comes from the space, which has none): the label then
+    /// starts a margin left of a sibling whose label follows a caret. A caret drawn inside a label's own text (caret, space, name) pairs
     /// with <see cref="InlineEmptySlot"/>, the same prefix drawn invisible.
     /// </summary>
     internal static class TreeCaret
