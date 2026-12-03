@@ -57,6 +57,9 @@ between groups (R7).
 | Loops, overlap copies and supply route units keep their own rules (today's window). | 4.10: "loops and re-aimed arrivals (their units keep their own rules until looked at separately)". |
 | A direct ascent onto a transfer (an injection) is a departure: the launch group closes at the injection maneuver's first burn's start and the transfer group opens there. | The owner's "from the start of the transfer burn ... all the trajectory up to SOI exit"; supervisor decision. |
 | A rendezvous is cut like an orbit: the phasing and approach burns are orbit changes. | 4.8.3 rule 1 ("a burn that keeps you in the stay belongs to the stay (orbit change, plane change, phasing)"); supervisor decision. |
+| A deorbit burn, the fall and the atmosphere entry are ONE line to the ground. | The owner's grouping of his own flight: the deorbit burn, the fall and the landing "rendered continuous together". |
+| While a ghost burns to change its orbit, the old orbit stays on screen until the burn ends. | The owner's "first orbit + burn to change orbit" as one group, and the full-ellipse exception. |
+| The map ignores a mission's include set: a vessel a mission hides in its Profile still gets its ghost line by section. | Supervisor default (hiding is a Profile-window choice; the ghost still flies). The owner may overrule it. |
 
 ### 1.3 Goal
 
@@ -100,7 +103,7 @@ How the map builds its request (decisions, each with its reason):
 | Decision | Reason |
 |----------|--------|
 | Per committed TREE, the whole tree as the mission (`MissionProfileRequest.Mission = null`), as the table does. | The map draws every committed recording; a recording is in at most one tree. |
-| No `ExcludedSpans`. | A mission's include set is a Profile-window choice; the ghost still flies an excluded span (Q5). |
+| No `ExcludedSpans`. | A mission's include set is a Profile-window choice; the ghost still flies an excluded span (1.2). |
 | Recording ids are ERS-effective (`EffectiveState.ComputeERS()`). | A superseded recording draws nothing; the ERS / ELS grep gate forbids a raw `CommittedRecordings` read. |
 | Body facts from the live bodies through `RecordingOptimizer.BodyFacts`, filled by the caller. | `MissionPhaseAnalyzer` names no live type; Missions is a headless module and stays one. |
 
@@ -170,7 +173,7 @@ cuts.
 | G2 Orbit and Rendezvous | Orbit, Rendezvous on one body | Cut at the last burn's END of every orbit-change maneuver inside the section (R2, R4). Each piece between two orbit changes is its own group. An Orbit <-> Rendezvous edge on the same body is NOT a cut by itself: the Profile opens the Rendezvous at the first phasing or approach burn's START (`Grouping.cs:366-371`) and resumes the Orbit after an undock (`Grouping.cs:413-415`); the map cuts only at the end of those maneuvers. A maneuver that leaves (R3) ends the section anyway, so it is never inside one of these groups. |
 | G2b Implicit cut | Inside a G2 group, two adjacent stored conics with no maneuver between them that are not the same orbit (`TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay` false) | A cut at the second conic's start. Needed for burnless shapes (the FRM-2 preset, 4.7) and for an orbit change the analyzer read as `Unknown`. |
 | G3 Transfer | Transfer (and its Flyby sub-phases) | One group per body: cut at every SOI change. Corrections stay inside. The arriving capture maneuver ends the section (R4), as the Profile already does. |
-| G4 Fall | Deorbit, Descent, Reentry, consecutive on one body | ONE group from the first one's start to touchdown, splashdown or the line's end (Q3 asks the owner; this is the default the design builds). |
+| G4 Fall | Deorbit, Descent, Reentry, consecutive on one body | ONE group from the first one's start to touchdown, splashdown or the line's end (a default from the owner's grouping, 1.2). |
 | G4b Falling coast | A section that ends falling with no maneuver to open a fall (Unclassified with `UnclassifiedReason` "falling with no ascent or deorbit recorded", `Grouping.cs:299-300`; or a SuborbitalHop, whose coast is falling by definition, `Grouping.cs:144-145`) followed on the same body by the fall's own Reentry or Descent | Merges with that Reentry / Descent (and any G4 run after it) into one falling group to the ground or the line's end. This follows the owner ruling that descents are read back from the landing (4.8.3 (iii)); once Profile step 2 names such a stretch a Descent itself, G4b is a no-op. |
 | G5 Air passes | Aerobraking, Aerocapture, AtmospherePass | One group each, from its first pass to the section's end (an Aerocapture or Aerobraking ends at the PeriapsisRaise maneuver's last burn's end, `Grouping.cs:346-351`, or at the Reentry). As written, an Aerobraking group draws every pass and coast ahead of the ghost up to that end (Q2). |
 | G6 Surface and air | SurfaceStay (its Drive sub-phases inside), Flight | One group each. |
@@ -466,7 +469,7 @@ plane-change burn `[3000, 3040)` (PlaneChange, InOrbit to InOrbit), stored conic
 | Moment | Today | After |
 |--------|-------|-------|
 | 1000, before the burn | The ellipse (span 3000 s over one period); nothing ahead | The ellipse and the plane-change burn leg ahead on it |
-| 3020, on the burn | The burn leg whole; the old line hides (its bounds no longer hold the head); the new orbit not drawn | The burn from the ghost to its end; the new orbit not drawn (next group). The old ellipse: 3.5 would draw it (no stock line on a traced stretch), see Q4 |
+| 3020, on the burn | The burn leg whole; the old line hides (its bounds no longer hold the head); the new orbit not drawn | The burn from the ghost to its end; the new orbit not drawn (next group). The old ellipse: 3.5 would draw it (no stock line on a traced stretch), a default from the owner's grouping (1.2) |
 | 3500, after | The new ellipse if its segment spans a period, else its arc | The new ellipse |
 
 Fixture form: cs-career-mun4 (Appendix A.1), Mun orbit from T+8:46:46, orbit changes at T+9:59:29
@@ -794,9 +797,6 @@ window.
 |---|----------|---------|----------------|
 | Q1 | A ghost circles a moon flown by hand, with no time warp, and Parsek could not work out the shape of that orbit. What should the map show ahead of it? | (a) Its own recorded path for every lap it still flies (the laps draw over each other). (b) One lap ahead. (c) Nothing until it leaves the orbit. | (b). It shows where the ghost is going without piling up the same circle; (a) is what the rules give with no change. |
 | Q2 | A ghost slows down by dipping into the air again and again (aerobraking). Should the map show every future dip ahead of it, or only up to the next dip? | (a) Every dip up to the final orbit or the landing (the rules as written). (b) Only up to the next dip. | (b). Every future dip draws nested ovals over each other; the next one is where the ghost is going now. |
-| Q3 | A ghost burns to come down, falls, and then hits the air. One line to the ground, or a separate line for the part in the air? | (a) One line from the burn to the ground. (b) Two: the fall, then the air. | (a). The ghost is going to the ground; two lines hide where it lands until late. |
-| Q4 | While a ghost burns to change its orbit (raise it, tilt it), should its old orbit stay on screen until the burn ends? | (a) Yes, the full old orbit plus the burn. (b) No, only the burn ahead (stock hides the old line there today). | (a). The ghost is still on that orbit until the burn ends, and the ruling keeps a full orbit for an orbit it stays in. |
-| Q5 | If a mission hides a vessel in its Profile, should the map still draw that vessel's ghost line by section? | (a) Yes, the map ignores what a mission hides. (b) No, it goes back to the old look. | (a). Hiding is a Profile-window choice; the ghost still flies. |
 
 ### 8.2 Where the ruling and today's code or pinned contracts disagree
 
@@ -812,14 +812,14 @@ window.
 | A8 | `design-map-ts-render-architecture.md` Appendix A (lines 1035-1054) and `todo-and-known-bugs.md:274` | The pinned 2026-12-01 player rule ("a later orbit or transfer appears only once the ghost is on it"). |
 | A9 | `ForwardRenderWindow.cs:90-97` | The `ForwardWindow` comment ("past + current + future ... persist") is stale even for today. |
 | A10 | `design-map-ts-render-architecture.md:734` vs `MapRenderTrace.cs:1115-1149` | The doc says three `line-blink` exemptions; the code has four. |
-| A11 | `design-map-ts-render-architecture.md` "NEXT, not built" | Still reads "with the maneuver that ends it drawn ahead on it" for every stay; step 8 replaces it with R3 / R4 / R6 as `design-mission-profile.md` 4.10 now states them. |
+| A11 | `design-map-ts-render-architecture.md` "NEXT, not built" | Read "with the maneuver that ends it drawn ahead on it" for every stay; corrected with this design to R3 / R4 / R6 as `design-mission-profile.md` 4.10 states them. |
 | A12 | `ProfileElementKinds.cs:12-13` | Ascent and Circularization are separate phases; the ruling makes launch to the circularization burn's end one group (G1). |
 | A13 | `MissionPhaseAnalyzer.Grouping.cs:253-254`, `:262-268`, `:352-353` | The Profile's Transfer after an injection starts at the injection's last burn's END, with an Injection phase before it; the map takes the first burn's START as the departure (G1b). |
 | A14 | `MissionPhaseAnalyzer.Grouping.cs:366-371` | The Profile opens a Rendezvous at the first phasing or approach burn's START, an edge inside a stay; the map ignores that edge and cuts at the orbit change's end (G2). |
 | A15 | `MissionPhaseAnalyzer.Grouping.cs:299-300` | A falling coast with no maneuver reads Unclassified; the map merges it with its own Reentry or Descent (G4b) until Profile step 2 names it. |
 | A16 | `MissionPhaseAnalyzer.Burns.cs:26`; `MissionPhaseAnalyzer.cs:199` | `Maneuver` is private and `PhasePlan.Maneuvers` is already a counter; the export is `PhasePlan.ManeuverSpans`. |
 | A17 | `MissionLoopUnitBuilder.cs:1282`, `:1292`, `:1591` | Missions references Display, so the map cannot read the lookup's Missions types directly (2.2). |
-| A18 | `MissionProfileBuilder.BuildProfile` (`MissionProfileRequest.Mission`, include set) | The Profile is per mission and include set; the map is per recording over all committed trees (2.1, Q5). |
+| A18 | `MissionProfileBuilder.BuildProfile` (`MissionProfileRequest.Mission`, include set) | The Profile is per mission and include set; the map is per recording over all committed trees (2.1, 1.2). |
 | A19 | 4.8.1 (the measured tier drops the body's initial rotation) | Fine for the analyzer, wrong for drawing: the map re-bases the node before drawing a measured ellipse (3.5). |
 | A20 | `SyntheticRecordingTests.cs:8761-8768` | The FRM-2 preset has no burns, so the Profile reads one Orbit section; only G2b's implicit cut (or the fallback) keeps FRM-2's pins. |
 | A21 | `harness/scenarios/RF-7M-predicted-tail-map-render.toml:291` | Pins `drawStop=Infinity`; a group end is finite. |
