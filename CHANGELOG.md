@@ -48,6 +48,8 @@ Not released yet.
 - **Dev: Utility Weight and PicoPort on the modded test installs.** Lane PP-11 checks their ghosts.
 - **New Diagnostics toggle Render probe** logs camera, warp, Scatterer and EVE cloud changes for
   bug reports; Ctrl+Shift+Y marks the log at the moment you see a problem. (RENDER-PROBE-WHITE-MASK)
+- **The Recordings table groups a vessel's rows under its Mission Profile sections:** headers
+  like `Ascent` or `Kerbin orbit - Transfer to Minmus`. (RECORDINGS-TABLE-SECTION-HEADERS)
 
 ### Changed
 

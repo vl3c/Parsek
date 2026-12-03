@@ -563,6 +563,27 @@ namespace Parsek
         /// </summary>
         internal static MissionProfileRequest BuildProfileRequest(Mission mission, RecordingTree tree)
         {
+            MissionProfileRequest request = BuildProfileRequestCore(mission, tree);
+            if (tree != null)
+                request.Career = MissionProfileWindowUI.SumCareer(EffectiveState.ComputeELS(), request.EffectiveRecordingIds);
+            return request;
+        }
+
+        /// <summary>
+        /// The request the recording-to-sections lookup builds a tree's plans from
+        /// (<see cref="RecordingSections.BuildForTree"/>, design-mission-profile.md 4.9): the
+        /// Profile's own request for the WHOLE tree (no mission, so no include set clips the
+        /// plan: the Recordings table lists every recording), without the career sums, which
+        /// no section reads. Null when the tree is not committed.
+        /// </summary>
+        internal static MissionProfileRequest BuildSectionRequest(string treeId)
+        {
+            RecordingTree tree = FindTree(treeId);
+            return tree == null ? null : BuildProfileRequestCore(null, tree);
+        }
+
+        private static MissionProfileRequest BuildProfileRequestCore(Mission mission, RecordingTree tree)
+        {
             var request = new MissionProfileRequest
             {
                 Mission = mission,
@@ -590,7 +611,6 @@ namespace Parsek
             string id = tree.Id;
             request.MergePartnerResolver = (bp, viewerId) =>
                 ResolveMergePartner(id, bp, viewerId);
-            request.Career = MissionProfileWindowUI.SumCareer(EffectiveState.ComputeELS(), request.EffectiveRecordingIds);
             return request;
         }
 
