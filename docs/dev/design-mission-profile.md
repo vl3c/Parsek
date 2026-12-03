@@ -1462,16 +1462,18 @@ Where the build reads the design differently, against the real fixtures:
   between (`CloseAscentAtBurn`). Known limit: with no snapshot at the atmosphere exit, the split of
   Spent between the Ascent and that burn is only as fine as the snapshots (the total is right).
 
-Appendix A against the build: the event rows follow Q14 (Liftoff, Atmosphere exit and Atmosphere
-entry are rows; an event's Location is blank unless it differs from its phase's or names a biome),
-stagings are rows (Q3), not folded into the Ascent label as A.2 / A.3 wrote them; Duration uses KSP
-6-hour days as 2.3 says (A.1's 8h 37m transfer reads `1d 2h`, its 18h 22m mission `3d 0h`); EVA
-lengths are floored (`1s`, not `2s`); inclinations print on burn rows too. The estimates the build
-computes (11.1, stored-frame vectors) match the appendix's hand values within 2 % except A.1's first
+Appendix A was hand-written before the build and is now derived from the built rows (re-derived
+at step 2 of 4.8.6). How the built rows read the first hand tables: the event rows follow Q14
+(Liftoff, Atmosphere exit and Atmosphere entry are rows; an event's Location is blank unless it
+differs from its phase's or names a biome); stagings are rows (Q3), not folded into the Ascent
+label; Duration uses KSP 6-hour days as 2.3 says; EVA lengths are floored (`1s`, not `2s`);
+inclinations print on burn rows too; times floor about a second earlier than the hand values. The
+estimates (11.1, stored-frame vectors) match the hand values within 2 % except A.1's first
 Correction (~35 m/s against the hand ~14: the burn has a radial part). A.2's first Correction reads
-`Ap 11,100 km, Pe -201 km` (the encounter belongs to the coast after the second Correction). A.3's
-approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) instead of `-` /
-`about 117 km`, and its final Kerbin orbit is 0.9 s (`0s`). The fixture tests pin the rows as built.
+`Ap 11,100 km, Pe -201 km` (the encounter belongs to the coast after the second Correction), and its
+deorbit firing is a `Deorbit burn` (4.8.4, step 2; the hand table and step 1 read `Descent burn`).
+A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) instead of
+`-` / `about 117 km`, and its final Kerbin orbit is 0.9 s (`0s`).
 
 ### 10.2 As built: the window, buttons, seam and gallery (2026-11-23)
 
@@ -1539,14 +1541,55 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
   follows the maneuver's After. Step 2 replaces the guard with 4.8.3 (ii): whether the leg ends at
   that maneuver is decided by the stay rules, so a mid-course burn of any size inside one leg is a
   `Correction` and no new leg opens there.
-- Not yet (step 2): the names of 4.8.4, so a deorbit in four firings that falls to the ground reads
-  `Descent burns (4)`, not `Deorbit burns (4)`; and 4.8.3 (i) / (ii), so the encounter walk still
-  steps over single burns, and a single large burn inside a parent's SOI between two transfers
-  still names a second Transfer, as before this step. The rewatch lane MRW-6's descent jump row key
-  carries the burn kind and moves from `Unknown` to `Descent`: the spec's key is re-pinned with this
-  step (text only, not flown), and the lane is flown again at step 2 as 4.8.6 plans.
+- Left for step 2 at the time (built since, below): the names of 4.8.4 and 4.8.3 (i) / (ii). The
+  rewatch lane MRW-6's descent jump row key carries the burn kind; step 1 re-pinned it from
+  `Unknown` to `Descent` (text only, not flown).
 - Measured over the committed fixtures: space burns named `Burn` went from 55 to 46. The owner's
   Minmus III flight gives the four starts of 4.8.5.
+
+**As built: step 2 of 4.8.6 (2026-12-03).** Five commits on `profile-step2-local`, each with its
+unit tests:
+
+- Stays and legs (4.8.3 (ii), (i); `MissionPhaseAnalyzer.Stays.cs`, `MissionPhaseStayTests`): a
+  visit entered by an SOI exit into a bound clear orbit is read forward by stretches for where the
+  stay starts; a visit with no stay keeps the leg open and every maneuver in it is a `Correction`
+  (`correction-in-leg`), so the interim `correction-grouped-in-leg` guard is deleted. The departure
+  walk steps back over whole maneuvers only on the correction test, a coast that reaches the
+  encounter body and did not go around, never past the stay's first maneuver. Labels `Escape from
+  <Body>` and `<Body> free return` (4.8.4).
+- Descents (4.8.3 (iii), (iv); `MissionPhaseAnalyzer.Descents.cs`, `MissionPhaseDescentTests`): a
+  fall or escape taken back to a bound clear orbit is an `Orbit change`; a fall that ends on the
+  ground is walked back to the maneuver that put the ship on it, a `Deorbit burn` on every body
+  (`ProfileBurnKind.Descent` is gone), or straight down from a leg on an airless body to the
+  braking `Landing burn`; `Periapsis lowering` opens Aerobraking. MRW-6's deorbit group row key
+  moves from `Descent` to `Deorbit` (re-pinned in three places, text only); the lane is owed a
+  flight on the PC, which a cloud session cannot fly.
+- The Rendezvous read back from the dock (4.5, owner ruling 2026-12-03 22:07Z "Only when it
+  reaches the target"; `MissionPhaseAnalyzer.Rendezvous.cs`, `MissionPhaseRendezvousTests`), and
+  the step 1 review leftovers (the dock lookup reads a maneuver's After; an anchor inside a firing
+  does not break a maneuver; a named maneuver's inner firings add no `orbit unknown` gap). Not
+  built: a Rendezvous that ends arriving beside the target with no dock (the line knows a target
+  only from a Dock branch point).
+- The predicted tail as the line's end (4.9 conclusion 5; `MissionPhasePredictedTailTests`).
+- The child line released on a leg (4.8.3, last paragraph): `MissionProfileBuilder` analyzes the
+  lines in pre-order and hands a controlled child `MissionPhaseAnalyzer.ParentLegAt(parent plan,
+  separation UT)`, the parent's top-level Transfer at that instant or null
+  (`VesselLineInput.ParentLeg`). A child line that starts with a coast, has no SOI change of its
+  own and whose first coast did not go around opens in that leg (`Transfer`, rule `parent-leg`,
+  the leg's target, escape and free-return body copied; `NameLegs` leaves it alone); otherwise as
+  before. An EVA line is grouped on its own and is handed nothing. `MissionPhaseChildLineTests`,
+  `MissionProfileBuilderTests.ChildReleasedOnTheLeg_EndsMidCoast_OpensInTheParentsTransfer`.
+
+Measured over the committed fixtures (the builder run the way the window runs it): 14 vessel lines
+of 150 change their phases, every change a rule of this step: two Transfers through a crossed SOI
+become one leg (jool-laythe-bop, laythe-tylo, tylo-bop, vall-transfer, mun-minmus, kerbin-return,
+and Laythe to Vall in jool-tour); a stay in the parent's SOI ends a leg (jool-return, vall-tylo,
+Vall to Tylo in jool-tour); the Eve orbit before the Gilly transfer lasts to the last maneuver
+before the encounter (eve-gilly, gilly-orbit); refly-a's dropped stage gains its predicted
+`Reentry` (in its three fixtures). Space burns named `Burn` stay 46 of 376 (step 1: 55 -> 46). One fixture pin moved:
+A.2's `Descent burn` row is `Deorbit burn`. Appendix A is re-derived from the built rows. The
+owner's Minmus III flight keeps the four starts of 4.8.5. Left for step 3: the measured tier
+(4.8.1).
 
 ## 11. Tests
 
@@ -1766,82 +1809,113 @@ epoch in all 13 distinct recordings checked).
 
 ## Appendix A. Worked profiles from committed fixtures
 
-Written before the build; section 10.1 lists where the built rows differ (the fixture tests pin
-those). Numbers read from the fixtures' `.prec.txt` mirrors and `persistent.sfs` (section UTs, checkpoint
-elements, part events, branch points). The fixtures predate 8.1, so these tables show the estimate
-fallback (Spent column, burns only, Left empty); the mockup's "new flight" view shows the recorded
-layout with illustrative values. Times are floored like `FormatElapsed`. Delta-v values are
-hand estimates (vis-viva at the burn radius) to show the shape; the build pins the values its own
-stored-frame vector computation returns (11.1), which can differ for burns with a radial part.
+Derived from the built rows (re-derived at step 2 of 4.8.6, 2026-12-03, after the stays and
+legs, the descents, the Rendezvous, the predicted tail and the child-line rule): each table is the
+window's row list for the fixture, built the way the window builds it
+(`MissionProfileFixtureTests.BuildLikeTheWindow`), in order, and `MissionProfileFixtureTests`
+pins these rows (`AppendixA1_*`, `AppendixA2_*`, `AppendixA3_*`). The first written tables were hand estimates made
+before the build; section 10.1 lists how the built rows read them. Conventions: a leading `- ` per
+level below the phase rows marks the tree depth (events and burns inside a phase, a child line
+under its separation); the header row's time is the game's date (the fixture test formats it as
+`UT <seconds>`); a day is a 6-hour Kerbin day (`1d 2h` is 8h 37m); the window draws `deg` as the
+degree sign. The fixtures predate 8.1, so Spent shows the estimate fallback on burns only and Left
+is empty; the estimates are the build's stored-frame vector computation (11.1), `-` where a burn
+has no orbit on one side. Each fixture's Summary block follows its table as one line.
 
 ### A.1 CS Mun Science (`cs-career-mun4`): Mun orbit, two EVAs, return, recovery
 
-| Time | Element | Location | Duration | Spent | Orbit / result |
-|---|---|---|---|---|---|
-| Y1, D06, 03:13 | CS Mun Science (Jebediah) | Kerbin, Launch Pad | 18h 22m | | Recovered |
-| T+0:00:01 | Ascent | Kerbin | 3m 52s | | to 70 km, Ap 80 km |
-| T+0:01:10 | Stage separation (2 pieces) | Kerbin | | | |
-| T+0:02:40 | Stage separation (1 piece) | Kerbin | | | |
-| T+0:03:53 | Circularization | Kerbin | 1m 48s | | 83 x 77 km, 0.1 deg |
-| T+0:05:24 | Circularization burn | Kerbin | 18s | ~362 | 83 x 77 km |
-| T+0:05:42 | Kerbin orbit | Kerbin | 4m 1s | | 83 x 77 km, 0.1 deg |
-| T+0:09:43 | Transfer to Mun | Kerbin -> Mun | 8h 37m | | Mun orbit |
-| T+0:09:43 | Transfer burn | Kerbin | 28s | ~860 | Ap 11,524 km, Pe 82 km |
-| T+2:29:22 | Correction | Kerbin | 3s | ~14 | Mun encounter, Pe 229 km |
-| T+7:03:27 | Entered Mun SOI | Mun | | | Pe 229 km |
-| T+8:46:35 | Capture burn | Mun | 11s | ~220 | 229 x 229 km, 1.0 deg |
-| T+8:46:46 | Mun orbit | Mun | 2h 26m | | 45 x 30 km |
-| T+8:47:48 | EVA: Jebediah Kerman (2s), boarded | Mun | | | |
-| T+9:59:29 | Orbit change | Mun | 8s | ~64 | 229 x 30 km |
-| T+10:38:16 | Orbit change | Mun | 8s | ~67 | 45 x 30 km |
-| T+10:38:26 | EVA: Jebediah Kerman (2s), boarded | Mun | | | |
-| T+11:13:05 | Return to Kerbin | Mun -> Kerbin | 7h 4m | | Pe 27 km |
-| T+11:13:05 | Return burn | Mun | 11s | ~262 | escape, Pe 38 km |
-| T+12:51:59 | Left Mun SOI | Kerbin | | | Ap 10,820 km, Pe 27 km |
-| T+12:51:59 | Stage separation (1 piece) | Kerbin | | | |
-| T+18:17:32 | Reentry | Kerbin | 4m 30s | | direct entry |
-| T+18:20:11 | Parachutes deployed | Kerbin | | | |
-| T+18:22:02 | Touchdown | Kerbin, Shores | | | landed 1,072 m |
-| T+18:22:02 | Recovered | Kerbin, Shores | | | |
+| Time | Element | Location | Duration | Spent | Left | Orbit / result |
+|---|---|---|---|---|---|---|
+| Y1, D06, 03:13 | CS Mun Science (Jebediah) | Kerbin, Launch Pad | 3d 0h |  |  | Recovered |
+| T+0:00:01 | Ascent | Kerbin | 3m 52s |  |  | to 70 km, Ap 80 km |
+| T+0:00:01 | - Liftoff |  |  |  |  |  |
+| T+0:01:10 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:02:40 | - Stage separation (1 piece) |  |  |  |  |  |
+| T+0:03:53 | - Atmosphere exit |  |  |  |  |  |
+| T+0:03:53 | Circularization | Kerbin | 1m 47s |  |  | 83 x 77 km, 0.1 deg |
+| T+0:05:23 | - Circularization burn |  | 18s | ~362 |  | 83 x 77 km, 0.1 deg |
+| T+0:05:41 | Kerbin orbit | Kerbin | 4m 1s |  |  | 83 x 77 km, 0.1 deg |
+| T+0:09:43 | Transfer to Mun | Kerbin -> Mun | 1d 2h |  |  | Mun orbit |
+| T+0:09:43 | - Transfer burn | Kerbin | 28s | ~861 |  | Ap 11,524 km, Pe 82 km |
+| T+2:29:22 | - Correction | Kerbin | 3s | ~35 |  | Mun encounter, Pe 229 km |
+| T+7:03:27 | - Entered Mun SOI | Mun |  |  |  | Pe 229 km |
+| T+8:46:34 | - Capture burn | Mun | 11s | ~220 |  | 229 x 229 km, 1.0 deg |
+| T+8:46:45 | Mun orbit | Mun | 2h 26m |  |  | 45 x 30 km, 1.0 deg |
+| T+8:47:48 | - EVA: Jebediah Kerman (1s), boarded |  |  |  |  |  |
+| T+9:59:28 | - Orbit change |  | 7s | ~64 |  | 229 x 30 km, 1.0 deg |
+| T+10:38:15 | - Orbit change |  | 7s | ~67 |  | 45 x 30 km, 1.0 deg |
+| T+10:38:26 | - EVA: Jebediah Kerman (1s), boarded |  |  |  |  |  |
+| T+11:13:04 | Return to Kerbin | Mun -> Kerbin | 1d 1h |  |  | Pe 27 km |
+| T+11:13:04 | - Return burn | Mun | 11s | ~262 |  | escape, Pe 38 km |
+| T+12:51:59 | - Stage separation (1 piece) | Kerbin |  |  |  |  |
+| T+12:51:59 | - Left Mun SOI | Kerbin |  |  |  | Ap 10,820 km, Pe 27 km |
+| T+18:17:32 | Reentry | Kerbin | 4m 30s |  |  | direct entry |
+| T+18:17:32 | - Atmosphere entry |  |  |  |  |  |
+| T+18:20:11 | - Parachutes deployed |  |  |  |  |  |
+| T+18:22:02 | - Touchdown | Kerbin, Shores |  |  |  | landed 1,072 m |
+| T+18:22:03 | - Recovered |  |  |  |  |  |
+
+Summary block: Bodies: Kerbin, Mun / Landings: Kerbin, Shores / Crew of CS Mun Science: Jebediah Kerman (2 EVAs, 3s on EVA, recovered) / Vessels: CS Mun Science (Recovered) / Debris: 4 pieces.
 
 ### A.2 Kerbal X (`mun-landing-recorded`): Mun landing
 
-| Time | Element | Location | Duration | Spent | Orbit / result |
-|---|---|---|---|---|---|
-| Y1, D01, 00:00 | Kerbal X (Jebediah) | Kerbin, Launch Pad | 6h 27m | | Landed, Mun |
-| T+0:00:04 | Ascent (3 stage separations, 2 pieces each) | Kerbin | 2m 52s | | to 70 km, Ap 80 km |
-| T+0:02:57 | Circularization | Kerbin | 1m 27s | | 84 x 76 km, 0.1 deg |
-| T+0:03:57 | Circularization burn | Kerbin | 27s | ~736 | 84 x 76 km |
-| T+0:04:25 | Kerbin orbit | Kerbin | 26m 12s | | 84 x 76 km |
-| T+0:30:37 | Transfer to Mun | Kerbin -> Mun | 5h 28m | | about 140 km Mun orbit |
-| T+0:30:37 | Transfer burn | Kerbin | 25s | ~856 | Ap 11,480 km, Pe 77 km |
-| T+1:21:02 | Correction | Kerbin | 19s | ~120 | Mun encounter (Kerbin Pe -201 km) |
-| T+1:21:06 | Stage separation (1 piece) | Kerbin | | | |
-| T+2:12:07 | Correction | Kerbin | 1s | ~9 | Mun encounter |
-| T+4:33:10 | Entered Mun SOI | Mun | | | Pe 140 km |
-| T+5:58:54 | Capture burn | Mun | 23s | - | about 140 km (inferred) |
-| T+5:59:18 | Mun orbit | Mun | 3m 1s | | about 140 km (inferred) |
-| T+6:02:19 | Descent | Mun | 22m 48s | | |
-| T+6:02:19 | Descent burn | Mun | 4s | - | falling (coast to the surface) |
-| T+6:24:11 | Landing burn | Mun | 51s | - | |
-| T+6:25:08 | Touchdown | Mun | | | landed 3,854 m |
-| T+6:25:08 | On the surface | Mun | 1m 54s | | |
-| T+6:27:03 | End: Landed | Mun | | | |
+| Time | Element | Location | Duration | Spent | Left | Orbit / result |
+|---|---|---|---|---|---|---|
+| Y1, D01, 00:00 | Kerbal X (Jebediah) | Kerbin, Launch Pad | 1d 0h |  |  | Landed, Mun |
+| T+0:00:04 | Ascent | Kerbin | 2m 52s |  |  | to 70 km, Ap 80 km |
+| T+0:00:04 | - Liftoff |  |  |  |  |  |
+| T+0:00:13 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:29 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:48 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:02:57 | - Atmosphere exit |  |  |  |  |  |
+| T+0:02:57 | Circularization | Kerbin | 1m 26s |  |  | 84 x 76 km, 0.1 deg |
+| T+0:03:56 | - Circularization burn |  | 27s | ~737 |  | 84 x 76 km, 0.1 deg |
+| T+0:04:24 | Kerbin orbit | Kerbin | 26m 12s |  |  | 84 x 76 km, 0.1 deg |
+| T+0:30:36 | Transfer to Mun | Kerbin -> Mun | 5h 28m |  |  | about 140 km Mun orbit |
+| T+0:30:36 | - Transfer burn | Kerbin | 24s | ~855 |  | Ap 11,480 km, Pe 77 km |
+| T+1:21:01 | - Correction | Kerbin | 19s | ~120 |  | Ap 11,100 km, Pe -201 km |
+| T+1:21:06 | - Stage separation (1 piece) | Kerbin |  |  |  |  |
+| T+2:12:06 | - Correction | Kerbin | 2s | ~9 |  | Mun encounter, Pe 140 km |
+| T+4:33:10 | - Entered Mun SOI | Mun |  |  |  | Pe 140 km |
+| T+5:58:53 | - Capture burn | Mun | 23s | - |  | about 140 km |
+| T+5:59:17 | Mun orbit | Mun | 3m 1s |  |  | about 140 km |
+| T+6:02:18 | Descent | Mun | 22m 49s |  |  |  |
+| T+6:02:18 | - Deorbit burn |  | 3s | - |  | falling (coast to the surface) |
+| T+6:24:11 | - Landing burn |  | 51s | - |  |  |
+| T+6:25:08 | - Touchdown |  |  |  |  | landed 3,854 m |
+| T+6:25:08 | On the surface | Mun | 1m 54s |  |  |  |
+| T+6:27:03 | - End: Landed |  |  |  |  |  |
+
+Summary block: Bodies: Kerbin, Mun / Landings: Mun / Crew of Kerbal X: Jebediah Kerman (aboard) / Vessels: Kerbal X (Landed, Mun) / Debris: 7 pieces.
 
 ### A.3 Kerbal X #2 (`bdock-recorded`, second tree): probe separation, rendezvous, docking
 
-| Time | Element | Location | Duration | Spent | Orbit / result |
-|---|---|---|---|---|---|
-| Y1, D01, 00:06 | Kerbal X (Bill, Bob, Valentina) | Kerbin, Launch Pad | 2h 22m | | Orbiting Kerbin |
-| T+0:00:00 | Ascent (3 stage separations) | Kerbin | 2m 56s | | to 70 km, Ap 90 km |
-| T+0:02:57 | Circularization | Kerbin | 2m 4s | | 95 x 84 km |
-| T+0:04:39 | Circularization burn | Kerbin | 22s | ~592 | 95 x 84 km |
-| T+0:05:01 | Kerbin orbit | Kerbin | 1h 57m | | 95 x 84 km |
-| T+0:05:01 | Separated: Kerbal X Probe | Kerbin | | | child line: Kerbin orbit 95 x 84 km for 2h 17m, End: Orbiting Kerbin |
-| T+2:02:33 | Rendezvous with Kerbal X (mission 'Kerbal X') | Kerbin | 20m 4s | | |
-| T+2:02:33 | Phasing burn | Kerbin | 8s | ~18 | 117 x 85 km |
-| T+2:17:16 | Approach burns (3) | Kerbin | 20s | - | |
-| T+2:22:38 | Docked to Kerbal X (mission 'Kerbal X') | Kerbin | 1s | | own ship absorbed into the partner |
-| T+2:22:39 | Undocked: Kerbal X (mission 'Kerbal X') | Kerbin | | | partner departs; own ship resumes |
-| T+2:22:39 | Kerbin orbit | Kerbin | 1s | | about 117 km |
-| T+2:22:40 | End: Orbiting Kerbin | Kerbin | | | |
+The probe separates in Kerbin orbit, not on a leg, so its line opens by its own coast (4.8.3, last
+paragraph); the Rendezvous opens at the phasing burn, the first maneuver of the orbit the dock ends
+whose coast reaches the partner's orbit (4.5).
+
+| Time | Element | Location | Duration | Spent | Left | Orbit / result |
+|---|---|---|---|---|---|---|
+| Y1, D01, 00:06 | Kerbal X (Bill, Bob, Valentina) | Kerbin, Launch Pad | 2h 22m |  |  | Orbiting Kerbin |
+| T+0:00:00 | Ascent | Kerbin | 2m 56s |  |  | to 70 km, Ap 90 km |
+| T+0:00:00 | - Liftoff |  |  |  |  |  |
+| T+0:00:13 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:28 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:00:47 | - Stage separation (2 pieces) |  |  |  |  |  |
+| T+0:02:57 | - Atmosphere exit |  |  |  |  |  |
+| T+0:02:57 | Circularization | Kerbin | 2m 3s |  |  | 95 x 84 km, 0.1 deg |
+| T+0:04:37 | - Circularization burn |  | 22s | ~592 |  | 95 x 84 km, 0.1 deg |
+| T+0:05:00 | Kerbin orbit | Kerbin | 1h 57m |  |  | 95 x 84 km, 0.1 deg |
+| T+0:05:01 | - Separated: Kerbal X Probe |  |  |  |  |  |
+| T+0:05:01 | - - Kerbal X Probe | Kerbin | 2h 17m |  |  | Orbiting Kerbin |
+| T+0:05:02 | - - - Kerbin orbit | Kerbin | 2h 17m |  |  | 95 x 84 km, 0.1 deg |
+| T+2:22:40 | - - - - End: Orbiting Kerbin |  |  |  |  |  |
+| T+2:02:32 | Rendezvous with Kerbal X (mission 'Kerbal X') | Kerbin | 20m 5s |  |  |  |
+| T+2:02:32 | - Phasing burn |  | 9s | ~17 |  | 117 x 85 km, 0.1 deg |
+| T+2:17:15 | - Approach burns (3) |  | 20s | - |  | 117 x 102 km, 0.1 deg |
+| T+2:22:38 | Docked to Kerbal X (mission 'Kerbal X') | Kerbin | 1s |  |  | own ship absorbed into the partner |
+| T+2:22:39 | - Undocked: Kerbal X (mission 'Kerbal X') |  |  |  |  | own ship resumes |
+| T+2:22:39 | Kerbin orbit | Kerbin | 0s |  |  | 117 x 102 km, 0.1 deg |
+| T+2:22:40 | - End: Orbiting Kerbin |  |  |  |  |  |
+
+Summary block: Bodies: Kerbin / Crew of Kerbal X: Bill Kerman (aboard); Bob Kerman (aboard); Valentina Kerman (aboard) / Vessels: Kerbal X (Orbiting Kerbin); Kerbal X Probe (Orbiting Kerbin) / Debris: 6 pieces.
