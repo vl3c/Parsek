@@ -234,7 +234,9 @@ namespace Parsek
                 if (!double.IsNaN(b.SpentRecorded)) spent += b.SpentRecorded;
                 else if (!double.IsNaN(b.SpentEstimate)) { spent += b.SpentEstimate; spentEstimated = true; }
                 else spentKnown = false;
-                if (!b.FloorBurn && !b.After.IsKnown) gap = true;
+                if (!b.FloorBurn && !b.After.IsKnown
+                    && !(b.InnerFiring && b.BurnKind != ProfileBurnKind.Unknown))
+                    gap = true;
                 if (b.After.Tier == ProfileEvidenceTier.Inferred || b.Before.Tier == ProfileEvidenceTier.Inferred)
                     inferred = true;
             }
@@ -589,7 +591,8 @@ namespace Parsek
             {
                 case ProfileEventKind.Burn:
                     if (e.FloorBurn) return "";
-                    if (e.BurnKind == ProfileBurnKind.Descent && e.After.Tier == ProfileEvidenceTier.Structural)
+                    if ((e.BurnKind == ProfileBurnKind.Deorbit || e.BurnKind == ProfileBurnKind.Landing)
+                        && e.After.Tier == ProfileEvidenceTier.Structural && e.After.Periapsis == ProfilePeriapsis.SubSurface)
                         return "falling (coast to the surface)";
                     return ProfileLabels.OrbitResult(e.After, EncounterPeriapsis(line.Plan, e));
                 case ProfileEventKind.SoiEntry:

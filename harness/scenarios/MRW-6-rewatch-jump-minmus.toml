@@ -23,7 +23,7 @@ id = "MRW-6-rewatch-jump-minmus"
 # The rows this lane jumps to (key -> target UT, lead 10 s, 30 s before a touchdown):
 #   event Burn 520762.44 (the circularization burn)      -> 520752.44
 #   event SoiEntry 655726.27 (Entered Minmus SOI)        -> 655716.27
-#   burns Descent 1170689.18 (Descent, Descent burns (4)) -> 1170679.18
+#   burns Deorbit 1170689.18 (Descent, Deorbit burns (4)) -> 1170679.18
 #   event Touchdown 1171374.12                           -> 1171344.12
 # and Liftoff 520155.53, already passed when it is pressed. The watched line's chain seams sit
 # at 520327.7, 520783.6, 664480.5, 1171195.6 and 1171374.1.
@@ -93,7 +93,7 @@ steps = [
   { cmd = "Rewatch",    args = { op = "jumpstop" },                                   label = "xs",  expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "status" },                                                  expect = "OK" },
   # The Minmus orbit's burns, skipping the capture burn, from where the stop left the clock.
-  { cmd = "Rewatch",    args = { op = "jump", row = "burns:aeeec27038ea49be9bbe2cba35a61067:Descent:1170689.18" }, label = "j4", expect = "OK", budget = 240 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "burns:aeeec27038ea49be9bbe2cba35a61067:Deorbit:1170689.18" }, label = "j4", expect = "OK", budget = 240 },
   # The touchdown (30 s before it), skipping the Descent phase row.
   { cmd = "Rewatch",    args = { op = "jump", row = "event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374.12" }, label = "j5", expect = "OK", budget = 240 },
   # Liftoff is behind the clock: no going back.
@@ -130,7 +130,7 @@ required = [
   "\\[Rewatch\\] Jump requested row=event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762\\.44 [^\\n]*source=seam",
   "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Burn:520762\\.44 [^\\n]*errS=-?0\\.[0-9]+ ",
   "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:SoiEntry:655726\\.27 [^\\n]*errS=-?0\\.[0-9]+ ",
-  "\\[Rewatch\\] Jump arrived row=burns:aeeec27038ea49be9bbe2cba35a61067:Descent:1170689\\.18 [^\\n]*errS=-?0\\.[0-9]+ ",
+  "\\[Rewatch\\] Jump arrived row=burns:aeeec27038ea49be9bbe2cba35a61067:Deorbit:1170689\\.18 [^\\n]*errS=-?0\\.[0-9]+ ",
   "\\[Rewatch\\] Jump arrived row=event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374\\.12 [^\\n]*errS=-?0\\.[0-9]+ ",
   # The x: the running jump to the touchdown stops and time warp goes back to 1x.
   "\\[Rewatch\\] Jump cancelled reason=profile-stop row=event:aeeec27038ea49be9bbe2cba35a61067:Touchdown:1171374\\.12 [^\\n]*time warp back to 1x",
