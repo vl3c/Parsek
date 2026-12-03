@@ -947,9 +947,14 @@ ends, so they are one maneuver; then the capture); `Minmus orbit` from T+40:05:2
    moves is checked one by one; the owner's flight gives the four starts above; the count of burns
    with an unknown side, before and after, is printed over all fixtures and kept in the PR.
 2. The rules of 4.8.3 (ii), (i), (iii), (iv) and the names of 4.8.4, each with its 4.8.5 cases;
+<<<<<<< HEAD
    the Rendezvous read back from the dock (4.5); the predicted tail as the line's end (4.9
    conclusion 5); fixtures re-pinned and Appendix A re-derived from them; the rewatch jump lane
    MRW-6 flown again, because its jump targets move.
+=======
+   fixtures re-pinned and Appendix A re-derived from them; the rewatch jump lane MRW-6 flown again,
+   because its jump targets move.
+>>>>>>> origin/main
 3. The measured tier (4.8.1): the solver's move, `MeasuredOrbit`, `BodyFacts.RotationPeriod`, the
    accuracy gate first, then the tier in `FindElements` with the margins, the hover wording.
 
@@ -1049,6 +1054,7 @@ Conclusions, which the rest of the design follows:
    version 4, for flights committed after it ships. Version 4 keeps every by-design exception
    above (pad time, whole sibling and interplanetary transfers, no cut inside a pass). Owner's go
    given 2026-12-03 (decision card, S5 in section 14): built after the 4.8 steps and the table
+<<<<<<< HEAD
    headers, with its own design section and review first. Its principle: a row is cut when the
    flight is committed and may not move when the future after it is flown again (4.2), so
    version 4 cannot read back from the end. It cuts on causal evidence at every maneuver that
@@ -1063,6 +1069,14 @@ Conclusions, which the rest of the design follows:
    PROFILE-PREDICTED-TAIL-BLIND). It moves into 4.8 step 2, because 4.8.3 (iii) reads the
    Descent back from the line's end: a dropped stage whose recording stops mid-fall has its end
    only in the finalizer's prediction.
+=======
+   headers, with its own design section and review first.
+4. The Recordings table groups rows by section without touching a row (below), for old flights
+   too. Owner's go given on the same card: built after the 4.8 steps, before version 4.
+5. The predicted tail should be read by the Profile as what it is: phases from the predicted conic
+   and the terminal state, marked predicted in the hover, never mixed into flown facts (a later
+   step; todo PROFILE-PREDICTED-TAIL-BLIND).
+>>>>>>> origin/main
 
 Grouping rows by section (owner's go 2026-12-03, not built yet). Inside one vessel's block of the
 Recordings table (`DrawChainBlock`: a header, then one row per recording), section headers go
@@ -1555,7 +1569,10 @@ Section edges (owner request and answers of 2026-12-03, section 4.8):
 | S4 | Recordings table rows | Each row stays ONE individual recording (a chain link, the result of the optimizer and finalizer passes); grouping the rows the way the Profile groups its sections is wanted; the optimizer, the finalizer and the Profile "should all work in harmony" (4.9). |
 | S5 | How the Recordings table follows the sections | "Headers, then new cut rules" (decision card, 18:15Z): section headers in the Recordings table first, every row still one recording; then a new split rule version for NEW flights only, old flights never re-cut (4.9 conclusions 3 and 4). |
 | S6 | Descents, and a fall that is undone (18:50Z) | The owner confirmed the readings below (parking-orbit transfer burn, the braking burn of a return into a kept orbit) and added: on an airless body the burn that takes the path from orbital to suborbital starts the Descent; "this should be analyzed by starting from the landing and working back through the recordings"; with an atmosphere "a descent can start from a trajectory which is still an orbit, which passes through the atmosphere, and later atmo braking makes it suborbital", which is why the read starts at the landed state; and a burn to suborbital followed by a burn back to orbit "is not a descent maneuver, no matter how close the vessel gets to the ground, if it does not land, its part of orbital maneuvering" (4.8.3 iii, 4.8.4). The term "injection burn" is not used for the transfer burn out of a parking orbit (his word came from an Apollo documentary's TLI): it is the `Transfer burn`. |
+<<<<<<< HEAD
 | S7 | Where else to read from the end (18:56Z) | "think about which other cases could use the idea of starting from the end and working our way back to better understand the chain and section". Answer given the same day (4.2, last paragraph): most rules already do; added the Rendezvous read back from the dock (4.5, proposed), the predicted tail as the line's end (4.9 conclusion 5, moved into step 2), and the version-4 principle that rows cut causally at every candidate edge while the Profile picks the edges (4.9 conclusion 3). |
+=======
+>>>>>>> origin/main
 
 Defaults stated to the owner on 2026-12-03 and not objected to (4.8.4): `Deorbit burn` on every
 body; every burn of a Descent after the deorbit maneuver is a `Landing burn`; a maneuver's burns

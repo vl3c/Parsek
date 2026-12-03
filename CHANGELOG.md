@@ -26,8 +26,8 @@ Not released yet.
   nothing switches vessel, and Rewind, Warp to and spawn controls are greyed. (MISSION-REWATCH)
 - **A rewatch says what you watch:** "Rewatching: mission, vessel, T+time" in the top box, and
   "Preparing the rewatch..." while your save is copied, without pausing the game.
-- **The pause menu leaves a rewatch:** Space Center or Main Menu counts down, puts your save back,
-  then goes there; Save, Load and Revert stay greyed. Closing the game puts your save back first.
+- **The pause menu leaves a rewatch:** Space Center or Main Menu asks, counts down, restores your
+  save, then goes there; Save, Load, Revert stay greyed. Closing the game restores your save first.
 - **In a rewatch, F opens the mission's Profile;** a row's >>> under "Warp to..." warps there,
   stopping 10 s before it (30 s before a landing or dock). (MISSION-REWATCH-JUMP)
 - **A rewatch's end countdown starts 5 s before the end,** after 3 quiet seconds at 1x: warp drops
@@ -83,6 +83,10 @@ Not released yet.
 
 ### Fixed
 
+- **Map view stays on a watched ghost during its ascent** instead of jumping to empty space.
+  (WATCH-MAP-FOCUS-HIDDEN-ICON)
+- **Pause menu works while watching a far ghost:** exits, Load and Revert end the watch first;
+  only Save is greyed. (FAR-WATCH-PAUSE-MENU-EXITS)
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't
