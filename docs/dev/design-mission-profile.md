@@ -1138,7 +1138,11 @@ lookup of 4.9 is one shared pure function in the Missions module, the table and 
 it, and the map's draw window becomes the current group's span in place of the head-to-next-orbit
 span. The Profile follows one mission's chosen vessels and the map draws every committed recording,
 so the lookup is per recording (as for the table) and a recording no mission plan covers keeps
-today's window. Old flights follow too: groups are computed when drawn, nothing is stored.
+today's window. Old flights follow too: groups are computed when drawn, nothing is stored. Drawing
+an open arc from the ghost forward (the owner's example: a ghost between Kerbin and Minmus on one
+on-rails coast) needs no new line: `GhostOrbitArcPatch` already clips the stock orbit line to the
+segment's start and end by eccentric anomaly, so the clip's start becomes the later of the segment
+start and the ghost's own time; a span of a full period or more keeps the stock ellipse.
 
 ## 5. Vessel lines
 
