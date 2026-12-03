@@ -4,8 +4,8 @@ id = "FW-33-far-watch-origin-follows-drone"
 # FAR WATCH: THE FLOATING ORIGIN STAYS ON THE CAMERA DRONE WHILE IT FOLLOWS A FAR GHOST AT 1X.
 #
 # AUTHORED 2026-12-03 (branch `far-watch-drone-origin-per-tick`, design
-# `docs/dev/design-far-watch.md` 6.3 step 6, todo RENDER-PROBE-WHITE-MASK). NEVER FLOWN:
-# every token below is read from the code, none from a flight.
+# `docs/dev/design-far-watch.md` 6.3 step 6, todo RENDER-PROBE-WHITE-MASK). LIVE-PROVEN on
+# its first flight, `2026-12-03_2159` PASS attempt 1: maxOriginDistM=0.0 over 2132 samples.
 #
 # WHY: the owner's Steam Mission Rewatch (2026-12-03, Scatterer + EVE) showed the atmosphere
 # and the clouds lagging the surface and pulsing about twice a second. The drone is held
@@ -37,8 +37,8 @@ id = "FW-33-far-watch-origin-follows-drone"
 #      threshold alone reads several hundred metres here.
 #   3. The drone stood at the ghost the engine drew (FW-10's 10 km bound).
 #
-# COUNTER-PROOF owed with the first flight: the same lane on a build with the re-centre call
-# removed must read maxOriginDistM in the hundreds (red).
+# COUNTER-PROOF `2026-12-03_2209`: the same lane on a build with the Tick's re-centre call
+# removed read PARSEK-FAIL(expectations), maxOriginDistM=497.4 over 2118 samples, recentres=0.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FW-32's prefix and epoch; one load.
@@ -51,7 +51,7 @@ id = "FW-33-far-watch-origin-follows-drone"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch follows FW-10's coast member (kerbin-splashdown-recorded) at 1x for about 35 s: the floating origin is re-centred on the drone every physics tick, so the drone's render-time distance from the origin stays under 100 m (stock's threshold alone lets it reach 500 m, the cause of Scatterer / EVE lag). Authored 2026-12-03, never flown."
+description = "Far watch follows FW-10's coast member (kerbin-splashdown-recorded) at 1x for about 35 s: the floating origin is re-centred on the drone every physics tick, so the drone's render-time distance from the origin stays under 100 m (stock's threshold alone lets it reach 500 m, the cause of Scatterer / EVE lag). Live-proven 2026-12-03 (run _2159)."
 instanceProfile = "stock-minimal"
 tags = ["FW-33", "far-watch", "loop-playback", "watch-mode", "kerbin"]
 
