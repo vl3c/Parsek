@@ -90,6 +90,7 @@ namespace Parsek
         internal const string RuleCaptureAero = "capture-aerobraking";
         internal const string RuleCapture = "capture";
         internal const string RuleCorrection = "correction";
+        internal const string RuleCorrectionGroupedInLeg = "correction-grouped-in-leg";
         internal const string RuleDeparture = "departure";
         internal const string RulePeriapsisRaise = "periapsis-raise";
         internal const string RuleDeorbit = "deorbit";
@@ -315,13 +316,19 @@ namespace Parsek
                 BurnFacts f = FactsOfManeuver(ctx, m, leaving);
                 BurnRule rule = MatchBurnRule(rules, f);
                 ProfileBurnKind kind = rule.Names(f);
+                string ruleName = rule.Name;
+                if (IsDepartureGroupedInLeg(leaving, m.Burns, ruleName))
+                {
+                    kind = ProfileBurnKind.Correction;
+                    ruleName = RuleCorrectionGroupedInLeg;
+                }
                 for (int k = m.First; k <= m.Last; k++)
                 {
                     Item b = ctx.Items[k];
                     if (b.Type != ItemType.Burn) continue;
                     b.InTransfer = leaving;
                     b.BurnKind = kind;
-                    b.BurnRule = rule.Name;
+                    b.BurnRule = ruleName;
                 }
                 // In-transfer reads the orbit facts only (never a burn's name): leaving
                 // opens it, reaching an orbit closes it, falling keeps it (a return leg).
@@ -330,6 +337,16 @@ namespace Parsek
                 else if (after == ProfileOrbitKind.InOrbit) leaving = false;
             }
         }
+
+        /// <summary>
+        /// A maneuver of two or more burns inside a leg (in transfer) that the table would name
+        /// a departure is read as a correction. Joining firings gives the maneuver known outer
+        /// sides, and without the leg rules of 4.8.3 (ii) the departure row would then open a
+        /// second transfer inside the first; a single burn keeps the table's reading. Interim
+        /// until the stay and leg rules decide where a leg ends (design 10.3).
+        /// </summary>
+        internal static bool IsDepartureGroupedInLeg(bool inTransfer, int burns, string ruleName)
+            => inTransfer && burns >= 2 && string.Equals(ruleName, RuleDeparture, StringComparison.Ordinal);
 
         private static BurnFacts FactsOfManeuver(Ctx ctx, Maneuver m, bool inTransfer)
         {

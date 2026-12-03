@@ -1364,6 +1364,62 @@ namespace Parsek.Tests
             Assert.All(Burns(plan), b => Assert.Equal(ProfileBurnKind.Injection, b.BurnKind));
         }
 
+        // Mun orbit, a departure burn out of the Mun's SOI, an on-rails clear Kerbin orbit, a
+        // mid-course maneuver of `firings` burns (30 s of hand-flown coast between two), and the
+        // coast into Minmus's SOI: the shape of a Mun-to-Minmus leg with a burn in Kerbin's SOI.
+        private static PhasePlan LegWithMidCourse(string id, int firings)
+        {
+            ProfilePiece p = new ProfilePiece(id).StartsOn("Mun")
+                .Cp(0, 1000, "Mun", 250000, 0.01)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1020, "Mun", 50000, 52000).Engine(999, 1019)
+                .Cp(1020, 3000, "Mun", -1000000, 1.5)
+                .Cp(3000, 50000, "Kerbin", 8000000, 0.4);
+            if (firings == 2)
+                p = p.Sec(SegmentEnvironment.ExoPropulsive, 50000, 50010, "Kerbin", 4000000, 4000100).Engine(49999, 50009)
+                    .Sec(SegmentEnvironment.ExoBallistic, 50010, 50040, "Kerbin", 4000100, 4000300)
+                    .Sec(SegmentEnvironment.ExoPropulsive, 50040, 50050, "Kerbin", 4000300, 4000400).Engine(50039, 50049);
+            else
+                p = p.Sec(SegmentEnvironment.ExoPropulsive, 50000, 50050, "Kerbin", 4000000, 4000400).Engine(49999, 50049);
+            Recording r = p
+                .Cp(50050, 90000, "Kerbin", 25000000, 0.6)
+                .Cp(90000, 95000, "Minmus", -300000, 1.5)
+                .Ends(TerminalState.Orbiting, "Minmus", -300000, 1.5, 95000).Build();
+            return Analyze(r);
+        }
+
+        // catches: grouping alone promoting a mid-course maneuver inside a leg to a departure
+        // (its joined outer sides read clear orbit to encounter), which splits the one Transfer
+        // in two. Interim guard until the leg rules of 4.8.3 (ii) decide.
+        [Fact]
+        public void Maneuver_TwoFiringsInsideALeg_StayCorrectionsAndOpenNoSecondTransfer()
+        {
+            PhasePlan plan = LegWithMidCourse("leg2", 2);
+            List<ProfileEvent> mid = Burns(plan).Where(b => b.UT > 40000).ToList();
+            Assert.True(mid.Count == 2, Trace(plan));
+            Assert.All(mid, b => Assert.Equal(ProfileBurnKind.Correction, b.BurnKind));
+            Assert.All(mid, b => Assert.Equal(MissionPhaseAnalyzer.RuleCorrectionGroupedInLeg, b.Rule));
+            ProfilePhase transfer = plan.Phases.Single(p => p.Kind == ProfilePhaseKind.Transfer);
+            Assert.Equal(999, transfer.StartUT, 3);
+            Assert.Equal("Minmus", transfer.TargetBody);
+            Assert.Equal(1, plan.Maneuvers);
+        }
+
+        // catches: the guard reaching a single burn: a one-burn maneuver of the same shape keeps
+        // the table's reading (a departure), which step 2's leg rules own.
+        [Fact]
+        public void Maneuver_OneBurnInsideALeg_KeepsTheTablesReading()
+        {
+            PhasePlan plan = LegWithMidCourse("leg1", 1);
+            ProfileEvent mid = Burns(plan).Single(b => b.UT > 40000);
+            Assert.True(mid.BurnKind == ProfileBurnKind.Transfer, Trace(plan));
+            Assert.Equal(MissionPhaseAnalyzer.RuleDeparture, mid.Rule);
+            Assert.Equal(0, plan.Maneuvers);
+            Assert.False(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(true, 1, MissionPhaseAnalyzer.RuleDeparture));
+            Assert.False(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(false, 2, MissionPhaseAnalyzer.RuleDeparture));
+            Assert.False(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(true, 2, MissionPhaseAnalyzer.RuleCapture));
+            Assert.True(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(true, 2, MissionPhaseAnalyzer.RuleDeparture));
+        }
+
         // catches: the analyzer's maneuver gap drifting from the window's burn group gap
         // (4.8.2: the same number and the same comparison; the Recording module may not read
         // the Missions constant, so the two are pinned equal here).

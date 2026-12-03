@@ -1357,12 +1357,21 @@ approach burns and final orbit read the stored terminal orbit (`117 x 102 km`) i
   window's `BurnRunLength` and the Approach collapse are unchanged.
 - The plan counts the maneuvers of two or more burns and the burns they hold; the `[Profile]`
   summary line ends `... rows=N maneuvers=M maneuverBurns=K ms=...`.
+- Interim guard (`IsDepartureGroupedInLeg`): a maneuver of two or more burns flown while the line
+  is in transfer, which the table would name a departure (`Transfer`, `Return`, `Escape`), is named
+  `Correction` with the rule `correction-grouped-in-leg`. Joining the firings gives such a
+  mid-course maneuver known outer sides (a clear orbit of the parent before, an encounter after),
+  and without the leg rules the departure row would open a second Transfer inside the first
+  (duna-park, minmus-mun). A single burn keeps the table's reading, and the in-transfer flag still
+  follows the maneuver's After. Step 2 replaces the guard with 4.8.3 (ii): whether the leg ends at
+  that maneuver is decided by the stay rules, so a mid-course burn of any size inside one leg is a
+  `Correction` and no new leg opens there.
 - Not yet (step 2): the names of 4.8.4, so a deorbit in four firings that falls to the ground reads
   `Descent burns (4)`, not `Deorbit burns (4)`; and 4.8.3 (i) / (ii), so the encounter walk still
-  steps over single burns, and a large burn inside a parent's SOI between two transfers (duna-park,
-  minmus-mun) now names a second Transfer from that maneuver instead of a `Correction`. The rewatch
-  lane MRW-6's descent jump row key carries the burn kind and moves from `Unknown` to `Descent`; it
-  is flown again at step 2 as 4.8.6 plans.
+  steps over single burns, and a single large burn inside a parent's SOI between two transfers
+  still names a second Transfer, as before this step. The rewatch lane MRW-6's descent jump row key
+  carries the burn kind and moves from `Unknown` to `Descent`; it is flown again at step 2 as 4.8.6
+  plans.
 - Measured over the committed fixtures: space burns named `Burn` went from 55 to 46. The owner's
   Minmus III flight gives the four starts of 4.8.5.
 
