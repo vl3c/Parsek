@@ -444,15 +444,77 @@ namespace Parsek.Tests
         // catches: the caret drawn in another style than the row text. A horizontal group takes
         // the smallest vertical margin among its cells, so a caret with other margins made every
         // caret row about 8 px shorter than a leaf row, and its own font put the triangle above
-        // the text's line (GUI-4 2026-11-23_0127 mun-return capture).
+        // the text's line (GUI-4 2026-11-23_0127 mun-return capture). The Mission Log's caret
+        // kept the cell's word wrap and horizontal padding, and its glyph dropped to a second
+        // line under the label (owner screenshot 2026-12-03).
         [Fact]
         public void Caret_SharesTheBodyCellStyle_SoRowsAreOneHeightAndTheGlyphSitsOnTheTextLine()
         {
-            string window = Src("UI/MissionProfileWindowUI.cs");
-            Assert.Matches(@"caretStyle\s*=\s*new GUIStyle\(bodyCellLabel\)", window);
-            Assert.Matches(@"margin\s*=\s*new RectOffset\(0,\s*0,\s*bodyCellLabel\.margin\.top,\s*bodyCellLabel\.margin\.bottom\)", window);
-            Assert.Matches(@"padding\s*=\s*new RectOffset\(0,\s*0,\s*bodyCellLabel\.padding\.top,\s*bodyCellLabel\.padding\.bottom\)", window);
-            Assert.DoesNotMatch(@"caretStyle\s*=\s*new GUIStyle\(GUI\.skin", window);
+            string helper = Src("UI/TreeCaret.cs");
+            Assert.Matches(@"new GUIStyle\(cell\)", helper);
+            Assert.Matches(@"margin\s*=\s*new RectOffset\(0,\s*0,\s*cell\.margin\.top,\s*cell\.margin\.bottom\)", helper);
+            Assert.Matches(@"padding\s*=\s*new RectOffset\(0,\s*0,\s*cell\.padding\.top,\s*cell\.padding\.bottom\)", helper);
+            Assert.Matches(@"wordWrap\s*=\s*false", helper);
+
+            foreach (string file in new[] { "UI/MissionProfileWindowUI.cs", "UI/StructureListWindowUI.cs" })
+            {
+                string window = Src(file);
+                Assert.Matches(@"caretStyle\s*=\s*TreeCaret\.BuildSlotStyle\(bodyCellLabel\)", window);
+                Assert.DoesNotMatch(@"caretStyle\s*=\s*new GUIStyle", window);
+            }
+        }
+
+        // catches: a caret-less row's slot reserved with GUILayout.Space. A space carries no
+        // margin, so the label after it became the first margined cell of its group and lost its
+        // left margin: "Orbit change" started 5 px left of its sibling "Burns (2)" after a caret
+        // (owner screenshot 2026-12-03). The slot is the caret's own rect, drawn through TreeCaret.
+        [Fact]
+        public void CaretLessRow_ReservesTheCaretsOwnRect_NotASpace()
+        {
+            foreach (string file in new[] { "UI/MissionProfileWindowUI.cs", "UI/StructureListWindowUI.cs" })
+            {
+                string window = Src(file);
+                Assert.Contains("TreeCaret.DrawSlot(", window);
+                Assert.DoesNotMatch(@"GUILayout\.Space\(\s*(2f\s*\*\s*)?CaretSlotWidth\s*\);\s*\n\s*GUILayout\.Label", window);
+            }
+            Assert.Contains("TreeCaret.ReserveSlot(caretStyle, CaretSlotWidth);", Src("UI/StructureListWindowUI.cs"));
+            Assert.Contains("GUILayoutUtility.GetRect(SlotMeasure, style, GUILayout.Width(width))", Src("UI/TreeCaret.cs"));
+        }
+
+        // The inline caret of a row drawn as one string: the glyph and a space when the row has
+        // one, else the same two characters at zero alpha, so names of one level start at one x.
+        [Theory]
+        [InlineData(true, true, "\u25bc ")]
+        [InlineData(true, false, "\u25b6 ")]
+        [InlineData(false, true, "<color=#00000000>\u25b6 </color>")]
+        [InlineData(false, false, "<color=#00000000>\u25b6 </color>")]
+        public void InlineCaret_IsTheGlyphOrItsInvisibleTwin(bool hasCaret, bool expanded, string expected)
+        {
+            Assert.Equal(expected, TreeCaret.InlineCaret(hasCaret, expanded));
+        }
+
+        // catches: a player name spelling a rich-text tag restyling a row that now reads rich
+        // text for its invisible caret slot. Every label that carries the slot escapes its text.
+        [Fact]
+        public void InlineEmptySlotLabels_EscapeTheirPlayerText()
+        {
+            string rows = Src("UI/RecordingsTableUI.TableRows.cs");
+            Assert.Matches(@"TreeCaret\.InlineEmptySlot\s*\+\s*MissionPresentation\.EscapeRichText\(name\)", rows);
+            string vessels = Src("UI/MissionsWindowUI.VesselRows.cs");
+            Assert.Contains("MissionPresentation.EscapeRichText(row.VesselName)", vessels);
+            Assert.Contains("connector + caret + MissionPresentation.EscapeRichText(label)", vessels);
+            string docks = Src("UI/MissionsWindowUI.ForeignDocks.cs");
+            Assert.Equal(2, CountOccurrences(docks, "+ TreeCaret.InlineEmptySlot"));
+            Assert.Equal(2, CountOccurrences(docks, "+ MissionPresentation.EscapeRichText("));
+        }
+
+        private static int CountOccurrences(string text, string needle)
+        {
+            int n = 0;
+            for (int i = text.IndexOf(needle, StringComparison.Ordinal); i >= 0;
+                i = text.IndexOf(needle, i + needle.Length, StringComparison.Ordinal))
+                n++;
+            return n;
         }
     }
 }
