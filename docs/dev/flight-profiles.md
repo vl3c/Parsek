@@ -725,10 +725,10 @@ Lanes per family (rows) per timeline operation (columns).
 | MapCamera | 10 | TP 9, WL 1 |
 | AlarmJump | 9 | FLY 2, AJ 1, ASR 1, FW 1, LS 1, MRW 1, S 1, SAVE 1 |
 | RevertToLaunch | 9 | IR 2, FAR 1, LAB 1, REV 1, RW 1, SR 1, STR 1, VN 1 |
-| DriveVessel | 7 | MINE 2, RSF 1, RVC 1, RVR 1, SR 1, TSS 1 |
 | GoToTrackingStation | 7 | RFF 6, LS 1 |
 | PlantFlag | 7 | FLG 2, SAVE 2, CX 1, EVA 1, WF 1 |
 | TrackingStationRecover | 7 | RW 2, CI 1, EVA 1, L 1, RF 1, STR 1 |
+| DriveVessel | 6 | MINE 2, RSF 1, RVC 1, RVR 1, TSS 1 |
 | LeaveTrackingStation | 6 | RFF 6 |
 | Rewatch | 6 | MRW 6 |
 | EvaSeatBoard | 5 | SEAT 4, CX 1 |
