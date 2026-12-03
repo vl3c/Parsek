@@ -439,7 +439,8 @@ namespace Parsek
             }
 
             // Developer instrumentation (verbose logging, the three tracing toggles, the
-            // RewindPoints disk-usage readout, and the Settings-launched Test Runner).
+            // render probe, the RewindPoints disk-usage readout, and the Settings-launched
+            // Test Runner).
             // Hiding the section takes that launcher with it; the SEPARATE global
             // Ctrl+Shift+T `ParsekTestRunnerGlobal` window and its shortcut are never gated
             // in either mode (design 6.3) - the automated-testing harness needs them and
@@ -467,6 +468,7 @@ namespace Parsek
                 s.ghostRenderTracing = false;
                 s.mapRenderTracing = false;
                 s.ledgerTracing = false;
+                s.renderProbe = false;
                 s.writeReadableSidecarMirrors = defaults.WriteReadableSidecarMirrors;
                 s.SamplingDensityLevel = defaults.SamplingDensityLevel;
                 s.autoLoopIntervalSeconds = defaults.AutoLoopIntervalSeconds;
@@ -483,6 +485,7 @@ namespace Parsek
                 ParsekSettingsPersistence.RecordGhostRenderTracing(s.ghostRenderTracing);
                 ParsekSettingsPersistence.RecordMapRenderTracing(s.mapRenderTracing);
                 ParsekSettingsPersistence.RecordLedgerTracing(s.ledgerTracing);
+                ParsekSettingsPersistence.RecordRenderProbe(s.renderProbe);
                 RecordingStore.ReconcileReadableSidecarMirrorsForKnownRecordings();
                 // Defaults rewrites autoLoopIntervalSeconds, so any in-progress edit of it is
                 // stale: end it through the shared teardown (rect + keyboard focus too), not by
@@ -699,6 +702,18 @@ namespace Parsek
                 s.ledgerTracing = ledgerTracing;
                 ParsekSettingsPersistence.RecordLedgerTracing(s.ledgerTracing);
                 ParsekLog.Info("UI", $"Setting changed: ledgerTracing={s.ledgerTracing}");
+            }
+
+            // Read every frame by the flight render probe (Diagnostics/RenderProbeAddon),
+            // so a change takes effect at once, mid-flight included.
+            bool renderProbe = GUILayout.Toggle(s.renderProbe,
+                new GUIContent(" Render probe",
+                    "Logs camera, warp and Scatterer changes. Ctrl+Shift+Y marks the log."));
+            if (renderProbe != s.renderProbe)
+            {
+                s.renderProbe = renderProbe;
+                ParsekSettingsPersistence.RecordRenderProbe(s.renderProbe);
+                ParsekLog.Info("UI", $"Setting changed: renderProbe={s.renderProbe}");
             }
 
             bool writeReadableSidecarMirrors = GUILayout.Toggle(s.writeReadableSidecarMirrors,
