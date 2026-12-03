@@ -234,7 +234,7 @@ never becomes a line (as in the Missions tab).
 | Ascent | `Ascent` | liftoff | atmosphere exit (atmosphere body); on an airless body the low-band exit, or the burn that reaches orbit when it ends inside the band |
 | Circularization | `Circularization` | the ascent's end with the orbit still falling | end of the burn that reaches orbit |
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
-| Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks or the line ends there, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
+| Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks, the line ends there, or an arrival maneuver put it there and it took a further burn to leave, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
 | Transfer | `Transfer to <Body>` / `Return to <launch body>` / `<Body> free return` / `Escape from <Body>` (4.8.4) | start of the departure maneuver out of an orbit (the LAST one when the orbit was raised over several revolutions, owner ruling 2026-12-03, 4.8.3) or end of an injection | the end of the capture maneuver (burn or aerocapture), a direct entry, on an airless body the braking maneuver of a straight-down arrival or else the low band, or, after an SOI exit into a bound clear orbit, the point where that orbit becomes a stay (4.8.3 ii) |
 | Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit | SOI exit (inside the transfer) |
 | Rendezvous | `Rendezvous with <partner>` | the first burn in the orbit phase that ends with a dock (section 4.5) | the dock |
@@ -454,7 +454,7 @@ surface (EVA)` from a touchdown, `Jetpack flight` for a surface-to-surface hop, 
 | bound clear -> encounter / escaping (the coast after it reaches the target, alone or after corrections, 4.8.3) | `Transfer burn` (out to another body), `Return burn` (back toward the launch body), `Escape burn` (no encounter) |
 | falling -> encounter / escaping, after an ascent | `Injection burn` |
 | inside a transfer (any SOI it crosses), no stay reached | `Correction` |
-| escaping / encounter -> bound, after an SOI entry | `Capture burn` |
+| escaping / encounter -> bound clear, after an SOI entry | `Capture burn` |
 | bound clear -> bound clear, the arrival maneuver that ends a leg after an SOI exit to the parent (4.8.3 ii) | `Capture burn` |
 | escaping -> bound in-air | `Capture burn (aerobraking orbit)` |
 | bound in-air -> bound clear, after an atmosphere pass | `Periapsis raise` (ends an aerocapture / aerobraking phase) |
@@ -573,7 +573,12 @@ with no behaviour change, because the Recording module may not call up into Reai
   part event (a tap under the 1 s thrust debounce never leaves the coast label). The coast's points
   are read as one de-duplicated list over the whole line, across piece and section boundaries, so a
   re-cut row cannot change the pair (row independence, 4.1). By 4.8.2 every coast that needs a
-  measurement is at least 120 s long, so the 60 s are there unless events eat them.
+  measurement is at least 120 s long, so the 60 s are there unless events eat them. On a coast
+  whose usable points span more than 300 s the pair is the last usable point and the earliest one
+  within 300 s before it (the orbit the next maneuver starts from); when the span is over 600 s a
+  second pair is taken the same way from the coast's start (the orbit the previous maneuver left),
+  filling the `FirstElements` / `LastElements` slots a stored coast fills. Otherwise one
+  measurement serves both.
 - The solver's velocity at the first point, with that point, gives the semi-major axis, the
   eccentricity and the inclination.
 
@@ -599,18 +604,22 @@ Refusals. Each falls through to the next tier; nothing is guessed:
   anchor-local `frames` are never read as lat / lon / alt (CLAUDE.md, the Relative contract);
 - the frame-speed guard. The points are body-fixed, so one frame of time-stamp skew shifts the
   inertial position by the frame's own speed at that radius. Refuse when
-  `(2 pi r / rotationPeriod) * 0.1 s / baseline > 0.001 * sqrt(mu / r)`. Near a body this never
+  `(2 pi r / rotationPeriod) * 0.1 s / baseline > 0.001 * sqrt(mu / r)`, with `r` the larger of
+  the pair's two radii. Near a body this never
   bites (low Kerbin orbit, 120 s baseline: 0.17 m/s against 2.3 m/s); far out it does (585,000 km
   from Jool the frame moves at 103 km/s, and the unguarded solve was 4 to 29 % off in `1 / a`
   there and up to 140 % around the Sun);
-- the consistency check. When a third point lies at least 20 s from both ends of the pair, the two
-  half arcs are solved too and must agree with each other within 0.5 % in `1 / a`;
+- the consistency check. When a usable point lies at least 20 s from both ends of the pair (the
+  one nearest the middle is taken), the two half arcs are solved too and must agree with each
+  other within 0.5 % in `1 / a` (a near-parabolic coast can fail this; refusing it is safe);
 - the solver did not converge, a value is not finite, the body's facts or rotation period are
   unknown, the transfer angle is not under 180 degrees, or a point is under the body's surface.
 
 Margins. A measured orbit is good to a fraction of a percent, not to a metre, so every threshold a
 rule tests on it (periapsis against the floor, apoapsis against an SOI or a reach band, the period
-for a revolution, the correction ratio) must hold with the tested radius moved 1 % either way.
+for a revolution, the correction ratio) must hold with the tested radius moved 1 % either way
+(for the period and the correction ratio: with each measured semi-major axis moved 1 % either
+way).
 Otherwise that one fact is unknown and the rule behaves as it does for an unknown orbit.
 
 `RecordingOptimizer.BodyFacts` gains `RotationPeriod` (sidereal seconds; the caller fills it from
@@ -631,16 +640,21 @@ burn between them, passes the refusals above, the measurement agrees with the ch
 radii within the larger of 2 km and 0.5 %, inclination within 0.05 deg. A script run of the same
 solve, baseline and guard over the fixtures on 2026-12-03 gave 59 comparisons (Kerbin 46, Mun 5, Duna 3, Eve 3,
 Minmus 1, Vall 1), the worst 0.15 % in an apsis radius and 0.003 deg in inclination, and no refusal
-of a good measurement by the consistency check. The test prints its own count and worst case; if
-the C# numbers differ from these, the tier is not wired in until the difference is understood.
+of a good measurement by the consistency check. The script took its pair from the one physics
+section beside the checkpoint, 1 s in from its ends, with no event windows, so the C# count will
+differ from 59 for those reasons; the worst case should not. The test prints its own count and
+worst case; if the worst case is not of this order, the tier is not wired in until the difference
+is understood.
 
 #### 4.8.2 Maneuvers (built first)
 
 Burns of one line on one body with at most `EngineRunGroupGapSeconds` (120 s, the gap the 2.6
 group row already uses, same comparison; the analyzer keeps the number in the Recording module,
 which may not read the Missions constant, and a test pins the two equal) of coast between one's
-end and the next one's start are ONE MANEUVER,
-transitively (five firings 100 s apart are one maneuver). An SOI change, a floor span (atmosphere,
+end and the next one's start are ONE MANEUVER. The gap is game time (UT), like every time in a
+recording: a pause does not split a maneuver, and a time warp of even one revolution between two
+burns is far more than the gap. Grouping is transitive (five firings 100 s apart are one
+maneuver). An SOI change, a floor span (atmosphere,
 low band, surface), a dock or an undock between two burns breaks it; a stage separation or any part
 event does not.
 
@@ -651,14 +665,19 @@ event does not.
   both parts carry the maneuver's name. Each burn row's own Result still shows the orbit after that
   burn where one is known.
 - A phase edge sits on the maneuver, never on one firing: a leaving edge (transfer, deorbit,
-  periapsis lowering) at the first burn's start, an arriving edge (circularization, capture, raise)
-  at the last burn's end.
+  periapsis lowering) at the first burn's start, an arriving edge (circularization, injection,
+  capture, raise) at the last burn's end. An ascent firing that runs past the atmosphere exit and
+  a circularization at most 120 s after it are one maneuver: `Circularization burns (2)`, and the
+  ascent tail's delta-v counts in the Circularization phase.
 - The coasts inside a maneuver decide nothing: no stay, no kind, no mark. A burn out and a burn
   back within two minutes is one maneuver that ended in orbit: an `Orbit change`.
 - Approach burns inside a Rendezvous keep their own 10-minute collapse (4.4); a maneuver's time to
   the dock is measured from its last burn's end.
 
-This replaces the `next item is a burn: unknown` early return of `BurnAfterOrbit`.
+In code both `BurnBeforeOrbit` and `BurnAfterOrbit` read across the maneuver. Today the first
+takes the previous burn's After when a burn comes right before, and the second returns unknown
+when a burn comes right after or reads the next coast's start orbit; the owner's unknowns are that
+short coast between two firings, which has no orbit and must no longer be asked.
 
 The burn-run helpers the version-3 split rule also calls (`IsBurnSection`, `ExtendBurnRun`,
 `BurnMergeGapSeconds`, `BurnCorrectionRelSma`) are NOT edited: maneuvers are a layer over the burn
@@ -705,20 +724,28 @@ The rules, in the order they apply. (ii) is decided for a visit before (i) looks
   line's end.
   - The candidate start of the stay is the end of the first maneuver in that stretch that changes
     the semi-major axis by more than `BurnCorrectionRelSma` (elements on both sides; it leaves the
-    orbit bound and clear, or the stretch would have ended at it): the arrival maneuver, named
-    `Capture burn`. With no such maneuver the candidate is the SOI change itself.
+    orbit bound and clear, or the stretch would have ended at it): the arrival maneuver. With no
+    such maneuver the candidate is the start of the stretch.
   - The stay is real when, from the candidate on, one of these holds: the coasts add up to 0.75
     REVOLUTIONS or more; the stretch ends at a dock or at the line's end; or the candidate is an
     arrival maneuver and the stretch ends at another maneuver (the orbit it made took one more
     burn to leave: rule 6, a capture put the ship there).
-  - Real: the leg ends at the candidate. Maneuvers before it are `Correction`s; maneuvers after it
-    belong to the stay (orbit changes, a rendezvous, later the departure by (i)).
+  - Real: the leg ends at the candidate, and an arrival maneuver is named `Capture burn` (only
+    now: a candidate whose stay is not real is a `Correction` like the rest). Maneuvers before it
+    are `Correction`s; maneuvers after it belong to the stay (orbit changes, a rendezvous, later
+    the departure by (i)).
   - Not real (the stretch ends in an encounter, an SOI exit, an atmosphere entry or the ground
     before the ship went around; or it ends at a maneuver and no arrival maneuver came before
     it): there is NO stay in this visit. The leg continues across it, every
     maneuver in it is a `Correction` whatever its size, (i) places no edge in it, and the open
     Transfer is not opened a second time on the new body; its label follows the body where the leg
     finally ends.
+  - Read again. A stretch that ended at a maneuver leaving the path falling or escaping is not the
+    whole visit when a LATER maneuver makes the path bound and clear again before any floor entry
+    or SOI change (Pe lowered into the air half way home, then raised again, then a braking burn
+    and three revolutions). A new stretch starts at the end of that later maneuver and (ii) is
+    read on it the same way; when its candidate is its own start, that maneuver is the arrival
+    maneuver. "No stay in this visit" holds only when no stretch of the visit is real.
   So: back from the Mun with the low point already in the air is `Return to Kerbin`, then
   `Reentry` (a burn on the way that drops the low point into the air is a `Correction`; today: a
   `Kerbin orbit` and a `Deorbit` phase). Back from the Mun, a braking burn at the low point, then
@@ -733,8 +760,10 @@ The rules, in the order they apply. (ii) is decided for a visit before (i) looks
   maneuver only when all of these hold: the maneuver passes the correction test
   (`BurnCorrectionRelSma`, elements on both sides, unchanged: one side unknown is not a
   correction); the coast before it REACHES the encounter body; that coast did NOT go around; and
-  the maneuver is not the first one of the stay. The departure maneuver is the one the walk
-  stopped at. With no maneuver in the stay at all (a capture ellipse that already meets a moon)
+  the maneuver is not the first one of the stay. The walk only marks coasts as on the way; the
+  maneuver it stopped at opens the Transfer when it then reads as a departure by table 4.4 (its
+  Before bound and clear). If that maneuver's Before is unknown it reads `Burn`, and the Transfer
+  falls back to `soi-exit` as today; the walk's position alone never places an edge. With no maneuver in the stay at all (a capture ellipse that already meets a moon)
   the Transfer starts at the SOI change, as today. The walk steps over maneuvers, not single
   burns, and never past the start of the stay, so an arrival maneuver is never read as a
   departure. So: kick orbits went around, and the walk stops at the last burn (the ruling above); a
@@ -776,7 +805,9 @@ A child line that starts in space (released from its parent mid-leg) opens insid
 rules above when its own recording shows where it went: a visit with no stay that ends in the SOI
 change is the leg. When it does not (the child's recording ends in mid-coast), it opens in the
 PARENT line's phase at the separation instant if that phase is a leg and the child's first coast
-has not gone around; otherwise as today.
+has not gone around; otherwise as today. The analyzer reads one line at a time, so the builder
+analyzes a parent line before its children and hands the child that one fact (the leg's kind and
+target at the separation instant).
 
 #### 4.8.4 Names and smaller rules
 
@@ -785,6 +816,13 @@ has not gone around; otherwise as today.
   that stays on a falling path is a `Correction`.
 - `Capture burn` also names the arrival maneuver of (ii): the braking burn that ends a return leg
   in the orbit the ship then keeps.
+- Three names are decided by 4.8.3 and go ABOVE the priorities of table 4.4, which would otherwise
+  read them from the orbits alone: the `Correction` of a visit with no stay (by the orbits it
+  looks like a departure, a deorbit or an orbit change, because its Before is bound and clear);
+  the `Capture burn` of (ii) (it must beat `Phasing burn` and `Approach burn` when a dock
+  follows); and the `Landing burn` that opens a straight-down Descent. The naming pass's
+  in-transfer flag cannot stand for "no stay reached": any burn that ends bound and clear resets
+  it. The fact comes from (ii).
 - `Periapsis lowering`: bound clear to bound in-air, with an aerobraking group after it (4.3 c). It
   opens the Aerobraking phase at its first burn's start; today it sits in the orbit section. When
   the ship comes down on that pass it is the `Deorbit burn`.
@@ -1517,7 +1555,7 @@ measurement scripts before accepting them. What changed:
 | The 10 s chord measurement misses its own gate on 36 of 644 fixture comparisons, worst on eccentric transfer orbits near periapsis (4,761 km at apoapsis); the owner's flight does not need the tier | 4.8.1 rewritten: two-position solve over 60 to 300 s, frame-speed guard, consistency check, 1 % margins, gate re-derived (59 comparisons, worst 0.15 %); built last; maneuvers first (4.8.6) |
 | REACHES tested the apoapsis only, always true for a target inside the orbit | 4.8.3: the optimizer's two-sided band test |
 | (i) and (ii) contradicted each other (a large burn in a crossed SOI opened a second Transfer) | 4.8.3: (ii) is decided per visit before (i); a visit with no stay has no departure edge and only `Correction`s |
-| An arrival into the parent's SOI put a day of return coast into the orbit phase; "run" undefined | 4.8.3 (ii): forward stretch, arrival maneuver (`Capture burn`), the stay real only on a revolution, a dock, the line's end or a further burn |
+| An arrival into the parent's SOI put a day of return coast into the orbit phase; "run" undefined | 4.8.3 (ii): forward stretch, arrival maneuver (`Capture burn`), the stay real only on a revolution, a dock, the line's end or, after an arrival maneuver, a later maneuver that leaves the orbit; read again per stretch (re-check finding A) |
 | (iv) made every atmosphere pass a deorbit and read a higher stratum | 4.8.3 (iv): only a floor run that ends on the ground |
 | Case rows and the end-to-end check did not follow from the rules (a 30 s coast is inside a maneuver; the owner's trim is 15.5 s after the burn) | 4.8.5 rows and the end-to-end text corrected |
 | A straight-down arrival filed its braking burn under the Transfer | 4.8.3 (iii): the braking maneuver opens the Descent on an airless body (section 14 readings) |
@@ -1527,6 +1565,15 @@ measurement scripts before accepting them. What changed:
 | The walk could make a capture the departure | 4.8.3 (i): never past the start of the stay, never over the stay's first maneuver |
 | A shared facts layer built by editing members version 3 calls would re-cut old rows | 4.8.2 and 4.9 conclusion 2: wrap or copy, never edit |
 | 4.9 wording: "common refinement", "never a random slice", a miscount, "DEFECTS (the rest)", table block is not a Profile line | 4.9 corrected; headers are looked up per recording id |
+
+A re-check of the reworked text by the same reviewer (commit 31799035) walked every 4.8.5 row
+through the rules as written and found them produced, declared step 1 (maneuvers) ready to build,
+and named one defect in (ii) (a visit was decided from its first stretch only; fixed by "Read
+again") and seven wording points about code facts (both orbit helpers read across a maneuver; an
+injection edge sits at the last burn's end; the three descriptions of the arrival stay now agree;
+the `Capture burn` name waits for the stay to be real; the capture row says bound clear; the walk
+marks and the naming places the edge; three names sit above the table's priorities). All are in
+the text above.
 
 Sound as first written, per the review: the rotation sign and the dropped initial rotation, the
 kicks with the revolution stop, a capture in two firings, a capture with a later trim, a deorbit in
