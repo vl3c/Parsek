@@ -724,3 +724,23 @@ noisy = true
 kind = "accepted"
 reason = "a stray particle behind the nozzle of a sparse flame moves where its envelope starts: side-b -58 px on the start route (line 37) in one of two runs, 18 px in the other; the real side's own sample halves differ by 41 px of length"
 todo = "PARTPARITY-SPARK-FLAME-ORIGIN"
+
+[[accepted]]
+case = "landingleg1-2--default--motion-deployed--d34c2f16"
+profile = "stock-minimal"
+view = "*"
+measure = "motion:durationRatio"
+noisy = false
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled; the real strut keeps settling after its deploy clip (duration ratio 0.575 modded, 0.80 stock, 2026-12-04 reading runs)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "landingleg1-2--default--motion-deployed--d34c2f16"
+profile = "modded-compat"
+view = "*"
+measure = "motion:durationRatio"
+noisy = false
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled; the real strut keeps settling after its deploy clip (duration ratio 0.575 modded, 0.80 stock, 2026-12-04 reading runs)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
