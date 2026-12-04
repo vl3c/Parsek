@@ -1069,6 +1069,47 @@ namespace Parsek
             return new MapArcClip { Mode = MapArcClipMode.Open, From = from, To = to };
         }
 
+        /// <summary>
+        /// The clip the arc Prefix applies (3.3 as built, step 6): <see cref="ResolveArcClip"/>,
+        /// except that an open clip with nothing ahead of the head (<c>To &lt;= head</c>: a head at
+        /// or past the stop, so the 1 s floor put the arc behind it) keeps today's segment span.
+        /// Hiding the line there would change a stock line's visibility, which 3.7 leaves to the
+        /// branches of today; the segment span is today's shape.
+        /// </summary>
+        internal static MapArcClip ResolveGhostArcClip(double segStartUT, double segEndUT, double headUT,
+            MapLineGroup group, double period, bool hyperbolic, bool boundClearEllipse,
+            double runDataEndUT = double.PositiveInfinity, Func<MapLineGroup, double, double> groupStop = null)
+        {
+            MapArcClip clip = ResolveArcClip(segStartUT, segEndUT, headUT, group, period, hyperbolic,
+                boundClearEllipse, runDataEndUT, groupStop);
+            if (clip.Mode == MapArcClipMode.Open && !(clip.To > headUT))
+                return new MapArcClip { Mode = MapArcClipMode.Segment, From = segStartUT, To = segEndUT };
+            return clip;
+        }
+
+        /// <summary>No forward run stored an answer for the ghost's recording this frame (the
+        /// renderer skipped it, or the Prefix ran before the forward pass).</summary>
+        internal const string ArcNoRunAnswer = "no-run";
+        /// <summary>The stored answer was decided at another head (a looped clock).</summary>
+        internal const string ArcOtherHead = "other-head";
+
+        /// <summary>
+        /// Why the arc Prefix keeps today's clip for a proto line (2.8, the arc Prefix's facts), or
+        /// null when it reads the group of the forward run's stored answer: an overlap instance
+        /// vessel (<c>overlap</c>), a loop-shifted pid or a non-zero epoch shift
+        /// (<c>loop-shifted</c>), no answer stored this frame (<c>no-run</c>), or an answer
+        /// decided at another head than the Prefix's clock (<c>other-head</c>).
+        /// </summary>
+        internal static string ArcFallbackReason(bool overlapInstance, bool loopShifted, double epochShift,
+            bool answered, double answerHeadUT, double headUT)
+        {
+            if (overlapInstance) return MapGroupFallback.Overlap;
+            if (loopShifted || (!double.IsNaN(epochShift) && epochShift != 0)) return MapGroupFallback.LoopShifted;
+            if (!answered) return ArcNoRunAnswer;
+            if (!(answerHeadUT == headUT)) return ArcOtherHead;
+            return null;
+        }
+
         /// <summary>A conic the map draws as a full stay ellipse (2.5's per-piece test, R6):
         /// in an orbit group, elliptic, bound and clear by <see cref="ProfileOrbitShape"/>.</summary>
         internal static bool IsStayConic(MapLineGroup group, double sma, double ecc, double radius,

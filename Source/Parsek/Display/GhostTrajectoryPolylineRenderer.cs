@@ -1305,6 +1305,10 @@ namespace Parsek.Display
                 public double startUT;
                 public double endUT;
                 public string bodyName;
+                // The leg's group clip this frame (design 3.6): a bridge only leaves a drawn end.
+                public bool hasClip;
+                public double clipFromUT;
+                public double clipToUT;
             }
             private readonly List<BridgeLegCandidate> bridgeLegScratch = new List<BridgeLegCandidate>();
 
@@ -1347,11 +1351,13 @@ namespace Parsek.Display
             // This frame's run answer per chain run member (design 3.2): the forward pass stores the
             // ForwardRunWindow that decided the run's window, and the head-gated legs of every member
             // read their clip from it after the walk, so the window and both leg callers share the
-            // one group resolve of the run. Cleared at the top of every LateUpdate.
+            // one group resolve of the run. The arc Prefix reads the same answer, for the same
+            // frame only (TryGetRunArcAnswer, design 3.3 step 6). Cleared at the top of every LateUpdate.
             private struct RunLegClipEntry
             {
                 public ForwardRunWindow Window;
                 public double HeadUT;
+                public int Frame;
             }
             private readonly Dictionary<string, RunLegClipEntry> runLegClips =
                 new Dictionary<string, RunLegClipEntry>(StringComparer.Ordinal);
@@ -3159,7 +3165,8 @@ namespace Parsek.Display
                 MapGroupAnswer mapGroup = ResolveMapGroupForDraw(
                     rec, headUT, drawFrame, loopUnits, committed, boundaryOverlapSecondary);
                 ForwardRunWindow runWindow = DecideForwardRunWindow(
-                    window, mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface);
+                    window, mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface,
+                    StockLineFullAtHead(mapGroup.Group, windowSegs, headUT));
                 if (!runWindow.Draw)
                     return; // no group and the icon is ON a full-loop closed orbit / on no element: no run
 
@@ -3188,7 +3195,7 @@ namespace Parsek.Display
                 if (!boundaryOverlapSecondary)
                     for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                         runLegClips[chainRunMemberScratch[mi].rec.RecordingId] =
-                            new RunLegClipEntry { Window = runWindow, HeadUT = headUT };
+                            new RunLegClipEntry { Window = runWindow, HeadUT = headUT, Frame = drawFrame };
 
                 // SEAM BRIDGE candidates (playtest 7, generalized): every drawn body-fixed-or-future
                 // leg of this chain is bridge-eligible on BOTH sides; DecideSeamBridges below finds the
@@ -3221,6 +3228,9 @@ namespace Parsek.Display
                         if (IsRunLegAnchorCandidate(rec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
                             break;
                         if (!WillLegDraw(hl.PointCount, true)) break;
+                        // The clip ApplyHeadLegClips gives this leg after the walk (none for the
+                        // boundary-overlap secondary, which stores no run answer).
+                        MapLegClip headBridgeClip = DecideRunLegClip(runWindow, true, hl.startUT, hl.endUT, headUT);
                         bridgeLegScratch.Add(new BridgeLegCandidate
                         {
                             recordingId = rec.RecordingId,
@@ -3229,6 +3239,9 @@ namespace Parsek.Display
                             startUT = hl.startUT,
                             endUT = hl.endUT,
                             bodyName = hl.bodyName,
+                            hasClip = !boundaryOverlapSecondary,
+                            clipFromUT = headBridgeClip.From,
+                            clipToUT = headBridgeClip.To,
                         });
                         break;
                     }
@@ -3347,6 +3360,9 @@ namespace Parsek.Display
                                     startUT = leg.startUT,
                                     endUT = leg.endUT,
                                     bodyName = leg.bodyName,
+                                    hasClip = true,
+                                    clipFromUT = fwdClip.From,
+                                    clipToUT = fwdClip.To,
                                 });
                             }
                         }
@@ -3542,6 +3558,72 @@ namespace Parsek.Display
             /// The <c>piece=</c> token of the <c>Render run:</c> line (7.1), LOG ONLY: called after
             /// the run's verbose return, so it decides nothing and costs nothing with verbose off.
             /// </summary>
+            /// <summary>
+            /// The run answer the forward pass stored for <paramref name="recordingId"/> in
+            /// <paramref name="frame"/> (design-map-lines-by-section.md 3.3, step 6): the head's
+            /// group, the head it was decided at and the run's data end. Read only by the arc
+            /// Prefix, which so shares the run's one group resolve. False when no Driver exists,
+            /// the forward pass stored nothing for the recording, or the answer is another frame's
+            /// (the Prefix ran before the forward pass, as from <c>OrbitRendererBase.Start</c>).
+            /// </summary>
+            internal static bool TryGetRunArcAnswer(string recordingId, int frame, out MapLineGroup group,
+                out double headUT, out double runDataEndUT)
+            {
+                group = null;
+                headUT = double.NaN;
+                runDataEndUT = double.PositiveInfinity;
+                Driver d = instance;
+                if (d == null || string.IsNullOrEmpty(recordingId)
+                    || !d.runLegClips.TryGetValue(recordingId, out RunLegClipEntry entry)
+                    || entry.Frame != frame)
+                    return false;
+                group = entry.Window.Group;
+                headUT = entry.HeadUT;
+                runDataEndUT = entry.Window.RunDataEndUT;
+                return true;
+            }
+
+            /// <summary>
+            /// Does the arc Prefix draw the head's stock line as its full ellipse this frame (3.3,
+            /// step 6)? Read with the Prefix's own inputs: the map vessel of the chain run member
+            /// whose span holds the head, the Prefix's fallback facts for its pid
+            /// (<see cref="MapLineGroups.ArcFallbackReason"/>) and the visible bounds, read only
+            /// (check C2); the decision is <see cref="DecideStockLineFullAtHead"/>. Only an orbit
+            /// group can make a stay drawn as an ellipse (<see cref="MapLineGroups.ResolveLegClip"/>),
+            /// so any other answer is false without a read.
+            /// </summary>
+            private bool StockLineFullAtHead(MapLineGroup group, List<OrbitSegment> windowSegs, double headUT)
+            {
+                if (group == null || group.Rule != MapGroupRule.Orbit) return false;
+                uint pid = 0u;
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                {
+                    Recording m = chainRunMemberScratch[mi].rec;
+                    if (m != null && headUT >= m.StartUT && headUT <= m.EndUT)
+                    {
+                        pid = GhostMapPresence.GetGhostVesselPidForRecording(chainRunMemberScratch[mi].index);
+                        break;
+                    }
+                }
+                double boundsStart = double.NaN;
+                double boundsEnd = double.NaN;
+                bool holds = pid != 0u
+                    && MapLineGroups.ArcFallbackReason(
+                        GhostMapPresence.IsOverlapInstanceVesselPid(pid),
+                        GhostMapPresence.ghostOrbitLoopShiftedPids.Contains(pid),
+                        GhostMapPresence.GetGhostOrbitEpochShift(pid), true, headUT, headUT) == null
+                    && GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
+                        pid, headUT, out boundsStart, out boundsEnd)
+                    && headUT >= boundsStart && headUT < boundsEnd;
+                return DecideStockLineFullAtHead(group, windowSegs, headUT, holds, boundsStart, boundsEnd,
+                    stayBodyFacts);
+            }
+
+            // The body facts the stay test reads, one delegate for the Driver's life (no
+            // per-frame allocation).
+            private readonly Func<string, RecordingOptimizer.BodyFacts> stayBodyFacts =
+                RecordingOptimizer.ResolveBodyFacts;
+
             private string MapGroupPieceForLog(MapGroupAnswer answer, List<OrbitSegment> windowSegs, double headUT)
             {
                 MapGroupLookup lookup = frameMapGroupLookup;
@@ -3614,6 +3696,22 @@ namespace Parsek.Display
                     {
                         bool atLegStart = side == 0;
                         double seamUT = atLegStart ? cand.startUT : cand.endUT;
+
+                        // 0. The leg's end on this side must be drawn: a group clip (3.6, step 6)
+                        // can leave it undrawn, and a bridge from it would float.
+                        if (!IsBridgeLegSideDrawn(leg.recordedUTs, leg.PointCount, cand.hasClip,
+                                cand.clipFromUT, cand.clipToUT, atLegStart))
+                        {
+                            ParsekLog.VerboseRateLimited(DriverTag,
+                                "bridge-clipped." + cand.recordingId + "." + cand.legIndex,
+                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "Seam bridge skipped (leg end not drawn): rec={0} leg={1} side={2} " +
+                                    "clipFrom={3:F1} clipTo={4:F1}",
+                                    cand.recordingId, cand.legIndex, atLegStart ? "start" : "end",
+                                    cand.clipFromUT, cand.clipToUT),
+                                5.0);
+                            continue;
+                        }
 
                         // 1. Adjacent ABOVE-SURFACE conic across the chain members (closest seam wins).
                         OrbitSegment seg = default(OrbitSegment);

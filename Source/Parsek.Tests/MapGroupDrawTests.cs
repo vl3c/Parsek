@@ -940,7 +940,7 @@ namespace Parsek.Tests
     }
 
     /// <summary>The stock orbit line's clip in the arc Prefix (3.3).</summary>
-    public class GhostOrbitArcClipTests
+    public partial class GhostOrbitArcClipTests
     {
         private static MapLineGroup Group(ProfilePhaseKind kind, double start, double end)
             => MapLineFixtures.Groups(MapLineFixtures.Line(MapLineFixtures.Sec(kind, start, end)))[0];
@@ -1047,6 +1047,167 @@ namespace Parsek.Tests
             MapLineGroup stay = Group(ProfilePhaseKind.Orbit, 0, 50000);
             Assert.Equal(MapArcClipMode.Open, MapLineGroups.ResolveArcClip(100, 40000, 200, stay, 2000, true, true).Mode);
             Assert.Equal(MapArcClipMode.Open, MapLineGroups.ResolveArcClip(100, 40000, 200, stay, double.NaN, true, false).Mode);
+        }
+    }
+
+    /// <summary>The arc Prefix's wiring decisions (3.3 as built, step 6), and the forward
+    /// pass's stay test and bridge guard that follow it.</summary>
+    public partial class GhostOrbitArcClipTests
+    {
+        private static readonly Func<string, RecordingOptimizer.BodyFacts> Facts = RecordingOptimizer.StockBodyFacts;
+
+        // catches (3.3, 3.7): a head at or past the stop (the 1 s floor puts the arc behind the
+        // head) drawn as that 1 s arc, or hidden, instead of today's segment span; the open
+        // clip ahead of it unchanged.
+        [Fact]
+        public void ResolveGhostArcClip_NothingAhead_KeepsTheSegment()
+        {
+            MapLineGroup t = Group(ProfilePhaseKind.Transfer, 0, 5000);
+            MapArcClip raw = MapLineGroups.ResolveArcClip(100, 400, 250, t, 9000, false, false, runDataEndUT: 250);
+            Assert.Equal(MapArcClipMode.Open, raw.Mode);
+            Assert.True(raw.To <= 250);
+            MapArcClip c = MapLineGroups.ResolveGhostArcClip(100, 400, 250, t, 9000, false, false, runDataEndUT: 250);
+            Assert.Equal(MapArcClipMode.Segment, c.Mode);
+            Assert.Equal(100, c.From);
+            Assert.Equal(400, c.To);
+            MapArcClip ahead = MapLineGroups.ResolveGhostArcClip(100, 400, 250, t, 9000, false, false, runDataEndUT: 260);
+            Assert.Equal(MapArcClipMode.Open, ahead.Mode);
+            Assert.Equal(250, ahead.From);
+            Assert.Equal(260, ahead.To);
+        }
+
+        // catches: the wiring wrapper deciding anything but ResolveArcClip where something lies
+        // ahead (a stay, today's full period, the segment, the open clip).
+        [Fact]
+        public void ResolveGhostArcClip_IsResolveArcClipWithSomethingAhead()
+        {
+            MapLineGroup[] groups = { null, Group(ProfilePhaseKind.Orbit, 0, 5000), Group(ProfilePhaseKind.Transfer, 0, 300) };
+            int compared = 0;
+            foreach (MapLineGroup g in groups)
+            foreach (double head in new[] { 50.0, 100, 250, 299.5, 399.9, 400, 450 })
+            foreach (bool clear in new[] { false, true })
+            foreach (double period in new[] { 200.0, 2000, double.NaN })
+            {
+                MapArcClip a = MapLineGroups.ResolveArcClip(100, 400, head, g, period, false, clear);
+                MapArcClip b = MapLineGroups.ResolveGhostArcClip(100, 400, head, g, period, false, clear);
+                if (a.Mode == MapArcClipMode.Open && !(a.To > head)) continue;
+                Assert.Equal(a.Mode, b.Mode);
+                Assert.Equal(a.From, b.From);
+                Assert.Equal(a.To, b.To);
+                compared++;
+            }
+            Assert.True(compared > 100, "compared=" + compared);
+        }
+
+        // catches (2.8): the arc Prefix reading a group for an overlap instance, a loop-shifted
+        // pid, an epoch-shifted pid, with no answer this frame or an answer at another head;
+        // and the order of the reasons.
+        [Fact]
+        public void ArcFallbackReason_FallsBackOnEveryArcFact()
+        {
+            Assert.Null(MapLineGroups.ArcFallbackReason(false, false, 0, true, 500, 500));
+            Assert.Null(MapLineGroups.ArcFallbackReason(false, false, double.NaN, true, 500, 500));
+            Assert.Equal(MapGroupFallback.Overlap, MapLineGroups.ArcFallbackReason(true, true, 3, false, 1, 2));
+            Assert.Equal(MapGroupFallback.LoopShifted, MapLineGroups.ArcFallbackReason(false, true, 0, true, 500, 500));
+            Assert.Equal(MapGroupFallback.LoopShifted, MapLineGroups.ArcFallbackReason(false, false, -12.5, false, 1, 2));
+            Assert.Equal(MapLineGroups.ArcNoRunAnswer, MapLineGroups.ArcFallbackReason(false, false, 0, false, 500, 500));
+            Assert.Equal(MapLineGroups.ArcOtherHead, MapLineGroups.ArcFallbackReason(false, false, 0, true, 499.9, 500));
+            Assert.Equal(MapLineGroups.ArcOtherHead, MapLineGroups.ArcFallbackReason(false, false, 0, true, double.NaN, 500));
+        }
+
+        // catches (R6, 4.7, FRM-2's frm2-on-parking): a stay stored over less than a period, the
+        // stock line holding the head, not drawn as its full ellipse; and the cases that must
+        // keep today's clip: no stock line at the head, a falling or leaving conic, no group, a
+        // head off every conic.
+        [Fact]
+        public void DecideStockLineFullAtHead_ShortStayWithAStockLine_IsFull()
+        {
+            MapLineGroup stay = Group(ProfilePhaseKind.Orbit, 0, 5000);
+            var parking = new List<OrbitSegment> { MapLineFixtures.Conic(281.16, 581.16, 700000) };
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(stay, parking, 400, true, 281.16, 581.16, Facts));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(stay, parking, 400, false, 281.16, 581.16, Facts));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(null, parking, 400, true, 281.16, 581.16, Facts));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(stay, parking, 600, true, 281.16, 581.16, Facts));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(stay, parking, 400, true, 281.16, 581.16, null));
+            var falling = new List<OrbitSegment> { MapLineFixtures.Conic(281.16, 581.16, 450000, ecc: 0.5) };
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(stay, falling, 400, true, 281.16, 581.16, Facts));
+            // The conic read is the one holding the head, not the window's first.
+            var fallThenPark = new List<OrbitSegment>
+            {
+                MapLineFixtures.Conic(81.16, 281.16, 450000, ecc: 0.5), MapLineFixtures.Conic(281.16, 581.16, 700000),
+            };
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(stay, fallThenPark, 400, true, 281.16, 581.16, Facts));
+            var parkThenFall = new List<OrbitSegment>
+            {
+                MapLineFixtures.Conic(81.16, 281.16, 700000), MapLineFixtures.Conic(281.16, 581.16, 450000, ecc: 0.5),
+            };
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(stay, parkThenFall, 400, true, 281.16, 581.16, Facts));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(
+                Group(ProfilePhaseKind.Transfer, 0, 5000), parking, 400, true, 281.16, 581.16, Facts));
+            // The transfer-sized stay of FRM-2's frm2-on-transfer (8,000 km, e 0.9): bound and clear.
+            var transfer = new List<OrbitSegment> { MapLineFixtures.Conic(881.16, 1781.16, 8000000, ecc: 0.9) };
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(
+                Group(ProfilePhaseKind.Orbit, 881.16, 1781.16), transfer, 1200, true, 881.16, 1781.16, Facts));
+        }
+
+        // catches (3.2 stay rows with step 6): a stay whose stored span is under a period, drawn
+        // full by stock, still drawing a same-orbit coast ahead over the ellipse, or its orbit
+        // change ahead from the coast's start; and the window moving with the flag.
+        [Fact]
+        public void StockLineFull_StandsForTheStayLikeAFullLoop()
+        {
+            MapLineGroup stay = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 10000, first: MapLineFixtures.InOrbit(),
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.PlaneChange, 3000, 3040) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 10000, 20000)))[0];
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(0, 1500, 700000) };
+            Func<string, double> mu = b => 3.5316e12;
+            GhostTrajectoryPolylineRenderer.BodySurfaceProvider surface =
+                (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+                {
+                    info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = 600000 };
+                    return true;
+                };
+            ForwardRenderWindow.ForwardWindow w = ForwardRenderWindow.ComputeForwardWindow(segs, 1000, mu, 10000, 0);
+            Assert.NotEqual(ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit, w.Reason);
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow open =
+                GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, stay, segs, 1000, 10000, surface);
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow full =
+                GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, stay, segs, 1000, 10000, surface, true);
+            Assert.False(open.StayEllipse);
+            Assert.True(full.StayEllipse);
+            Assert.Equal(open.From, full.From);
+            Assert.Equal(open.Stop, full.Stop);
+            Assert.True(GhostTrajectoryPolylineRenderer.DecideRunLegClip(open, false, 1600, 2000, 1000).Draw);
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideRunLegClip(full, false, 1600, 2000, 1000).Draw);
+            MapLegClip change = GhostTrajectoryPolylineRenderer.DecideRunLegClip(full, false, 2900, 3040, 1000);
+            Assert.True(change.Draw);
+            Assert.Equal(3000, change.From);
+            // No group: the flag changes nothing (C8).
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, null, segs, 1000, 10000, surface, true).StayEllipse);
+        }
+
+        // catches (3.6, step 6 carry-over): a seam bridge leaving a leg end the group's clip does
+        // not draw: the closing burn drawn from its first burn start (sample 0 undrawn) bridged
+        // back to the stay conic, a leg cut at the stop bridged forward from its undrawn end.
+        [Fact]
+        public void IsBridgeLegSideDrawn_OnlyADrawnEndBridges()
+        {
+            double[] uts = { 2900, 2950, 3000, 3020, 3040 };
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, false, 3000, 3020, true));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, double.NaN, double.NaN, true));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, double.NaN, double.NaN, false));
+            // The closing burn, drawn from 3000: its start is not drawn, its end is.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, 3000, double.NaN, true));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, 3000, double.NaN, false));
+            // A clip from before the first sample keeps it.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, 2900, double.NaN, true));
+            // Cut at the stop 3020: the end is not drawn.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, double.NaN, 3020, false));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, double.NaN, 3040, false));
+            // The head leg's bracket pair (head 2960): neither end.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, 2960, 2960, true));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeLegSideDrawn(uts, 5, true, 2960, 2960, false));
         }
     }
 

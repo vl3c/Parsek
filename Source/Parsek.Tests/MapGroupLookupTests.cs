@@ -690,6 +690,11 @@ namespace Parsek.Tests
         private const string LoopFacts = "ResolveRunLoopFacts";
         private const string Decision = "DecideForwardRunWindow";
         private const string VerboseRead = "IsVerboseEnabled";
+        private const string StockStay = "StockLineFullAtHead";
+        private const string StockStayDecision = "DecideStockLineFullAtHead";
+        private const string ArcAnswer = "TryGetRunArcAnswer";
+        private const string BridgeSide = "IsBridgeLegSideDrawn";
+        private const string ArcPatchFile = "Patches/GhostOrbitLinePatch.cs";
 
         // The draw decisions of steps 5 to 7: only their own file names them.
         private static readonly string[] LaterDrawDecisions =
@@ -740,7 +745,7 @@ namespace Parsek.Tests
             "double winStart = runWindow.From;",
             "double winStop = runWindow.Stop;",
             "winStop = ClampChainDataEndForDescentTransfer(",
-            "new RunLegClipEntry { Window = runWindow, HeadUT = headUT };",
+            "new RunLegClipEntry { Window = runWindow, HeadUT = headUT, Frame = drawFrame };",
             "MapLegClip fwdClip = DecideRunLegClip(runWindow, false, leg.startUT, leg.endUT, headUT);",
             "pendingDraws.Add(",
             "pendingForwardArcs.Add(",
@@ -760,9 +765,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>Every production .cs file, comment-stripped, keyed by its path under Source/Parsek.</summary>
-        private static Dictionary<string, string> ProductionSources()
+        private static Dictionary<string, string> ProductionSources() => ProductionSources(SourceRoot());
+
+        /// <summary>Every .cs file under <paramref name="dir"/> (bin/ and obj/ left out), read as
+        /// the gate reads a checkout (LF text, comment-stripped), keyed by its relative path.</summary>
+        private static Dictionary<string, string> ProductionSources(string dir)
         {
-            string dir = SourceRoot();
             var files = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string path in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
             {
@@ -832,9 +840,11 @@ namespace Parsek.Tests
 
             // 2. The answer reaches the draw only as DecideForwardRunWindow's group argument;
             // its other reads are the log tail's.
-            if (Words(maskedClass, "mapGroup") != 4)
-                bad.Add("mapGroup: expected the declaration, the window decision and two log reads, got "
+            if (Words(maskedClass, "mapGroup") != 5)
+                bad.Add("mapGroup: expected the declaration, the window decision (its group and the stock-line stay test) and two log reads, got "
                     + Words(maskedClass, "mapGroup"));
+            if (Count(body, "surface,\n                    " + StockStay + "(mapGroup.Group, windowSegs, headUT));") != 1)
+                bad.Add(StockStay + " must be the window decision's last argument, on the run's group");
             foreach (Match m in Regex.Matches(maskedBody, @"(?<![A-Za-z0-9_])mapGroup(?![A-Za-z0-9_])"))
             {
                 bool declaration = m.Index >= 15
@@ -845,12 +855,13 @@ namespace Parsek.Tests
                 if (!declaration && !decision && !logTail)
                     bad.Add("mapGroup read outside the window decision and the log tail at forward-body offset " + m.Index);
             }
-            if (Words(maskedClass, "runWindow") != 6
+            if (Words(maskedClass, "runWindow") != 7
                 || Count(maskedClass, "runWindow.Draw") != 1 || Count(maskedClass, "runWindow.From") != 1
                 || Count(maskedClass, "runWindow.Stop") != 1
                 || Count(maskedClass, RunLegClip + "(runWindow, false,") != 1
+                || Count(maskedClass, RunLegClip + "(runWindow, true, hl.startUT, hl.endUT, headUT)") != 1
                 || Count(maskedClass, "Window = runWindow,") != 1)
-                bad.Add("runWindow: expected the declaration, one read each of Draw, From and Stop, the forward legs' clip and the stored run answer");
+                bad.Add("runWindow: expected the declaration, one read each of Draw, From and Stop, the forward legs' clip, the head leg's bridge clip and the stored run answer");
 
             // 3. The window is assigned once, from the decision; only the C4 clamp narrows it.
             int winStartWrites = Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])winStart\s*=(?!=)").Count;
@@ -895,10 +906,13 @@ namespace Parsek.Tests
             string drawHelper = MethodBody(maskedClass, DrawHelper) ?? "";
             string pieceHelper = MethodBody(maskedClass, PieceHelper) ?? "";
             string runLegClip = MethodBody(maskedClass, RunLegClip) ?? "";
+            string arcAnswer = MethodBody(maskedClass, ArcAnswer) ?? "";
             if (MemberReads(runLegClip, "Group") != 1)
                 bad.Add(RunLegClip + " must read the run answer's group once");
+            if (MemberReads(arcAnswer, "Group") != 1)
+                bad.Add(ArcAnswer + " must read the stored answer's group once");
             if (MemberReads(maskedClass, "Group") - MemberReads(drawHelper, "Group") - MemberReads(pieceHelper, "Group")
-                    - MemberReads(runLegClip, "Group") != 2
+                    - MemberReads(runLegClip, "Group") - MemberReads(arcAnswer, "Group") != 3
                 || Count(rendererClass, "FormatRenderRunTokens(") != 1
                 || !rendererClass.Contains("FormatRenderRunTokens(s.Group, s.Piece)")
                 || MemberReads(maskedClass, "Piece") != 1)
@@ -908,6 +922,9 @@ namespace Parsek.Tests
 
             CheckHelperWritesNoDrawState(maskedClass, DrawHelper, bad);
             CheckHelperWritesNoDrawState(maskedClass, PieceHelper, bad);
+            CheckHelperWritesNoDrawState(maskedClass, StockStay, bad);
+            CheckHelperWritesNoDrawState(maskedClass, ArcAnswer, bad);
+            CheckArcWiring(maskedClass, files, bad);
             string factsBody = MethodBody(maskedClass, LoopFacts) ?? "";
             if (Count(drawHelper, "GhostTrajectoryPolylineRenderer." + LoopFacts + "(") != 1)
                 bad.Add(DrawHelper + " must read the run's loop facts through " + LoopFacts + " once");
@@ -965,10 +982,10 @@ namespace Parsek.Tests
                 if (Count(callerBody, "MapLineGroups." + c.Key) != 1)
                     bad.Add(c.Value.Value + " must call MapLineGroups." + c.Key + " once");
             }
-            if (Count(maskedClass, RunLegClip + "(") != 3)
-                bad.Add(RunLegClip + ": expected one definition and two calls (the forward legs, the head legs)");
-            if (Count(maskedClass, LegDrawWindow + "(") != 3)
-                bad.Add(LegDrawWindow + ": expected one definition and two calls (the draw, the clip log)");
+            if (Count(maskedClass, RunLegClip + "(") != 4)
+                bad.Add(RunLegClip + ": expected one definition and three calls (the forward legs, the head legs, the head leg's bridge)");
+            if (Count(maskedClass, LegDrawWindow + "(") != 4)
+                bad.Add(LegDrawWindow + ": expected one definition and three calls (the draw, the clip log, the bridge side)");
 
             string head = MethodBody(maskedClass, HeadLegClips);
             if (head == null) { bad.Add(HeadLegClips + " not found"); return; }
@@ -978,9 +995,10 @@ namespace Parsek.Tests
                 bad.Add(HeadLegClips + " must clip the head leg from the stored run answer at the same head");
             foreach (string n in new[] { DrawHelper, LoopFacts, Decision, "frameMapGroupLookup", "MapLineGroups." })
                 if (head.Contains(n)) bad.Add(HeadLegClips + " reads the group outside the stored run answer: " + n);
-            if (Words(maskedClass, "runLegClips") != 4 || Count(maskedClass, "runLegClips.Clear();") != 1
-                || Count(maskedClass, "runLegClips[") != 1)
-                bad.Add("runLegClips: expected the field, one clear, one write (the forward pass) and one read");
+            if (Words(maskedClass, "runLegClips") != 5 || Count(maskedClass, "runLegClips.Clear();") != 1
+                || Count(maskedClass, "runLegClips[") != 1
+                || Count(MethodBody(maskedClass, ArcAnswer) ?? "", "d.runLegClips.TryGetValue(recordingId, out RunLegClipEntry entry)") != 1)
+                bad.Add("runLegClips: expected the field, one clear, one write (the forward pass) and two reads (the head legs, the arc answer)");
             int store = body.IndexOf("runLegClips[", StringComparison.Ordinal);
             string beforeStore = store >= 0 ? body.Substring(0, store).TrimEnd() : "";
             if (store < 0 || !Regex.IsMatch(beforeStore,
@@ -992,9 +1010,13 @@ namespace Parsek.Tests
             if (Count(masked, HeadLegClips + "();") != 1 || !(walkEnd >= 0 && walkEnd < apply && apply < stamp))
                 bad.Add(HeadLegClips + " must run once, after the walk and before the draw handoff");
 
-            if (Count(body, "if (!fwdClip.Draw)") != 1 || Count(body, "clipFromUT = fwdClip.From,") != 1
-                || Count(body, "clipToUT = fwdClip.To,") != 1)
-                bad.Add("forward legs must skip and clip by their run clip (fwdClip)");
+            if (Count(body, "if (!fwdClip.Draw)") != 1 || Count(body, "clipFromUT = fwdClip.From,") != 2
+                || Count(body, "clipToUT = fwdClip.To,") != 2)
+                bad.Add("forward legs must skip and clip by their run clip (fwdClip), and carry it to their bridge");
+            // The head-gated legs are clipped unless they are a deorbit tail (drawn whole, with
+            // the loop head the stitcher re-anchors).
+            if (Count(rendererClass, "clipHead = !deorbitTailLeg,") != 1 || Words(maskedClass, "clipHead") != 3)
+                bad.Add("the head-gated pass must clip every head leg but a deorbit tail (clipHead = !deorbitTailLeg)");
             if (Count(rendererClass, "clipFromUT: clipFrom, clipToUT: clipTo") != 2)
                 bad.Add("the precull draw must pass the clip to both leg draw hosts");
             if (!files.TryGetValue(TracedPathFile, out string traced)
@@ -1002,6 +1024,49 @@ namespace Parsek.Tests
                 bad.Add("TracedPathTreatment.TryDrawOwnedLeg must pass the clip to TryDrawLeg");
             if (Count(maskedClass, "clipFromUT, clipToUT, out int drawStart, out int drawEnd);") != 1)
                 bad.Add("TryDrawLeg must narrow its drawn range through " + LegDrawWindow);
+        }
+
+        // The arc Prefix (3.3, step 6): it reads the forward run's stored answer, never a resolve
+        // of its own; its decision is one call; the forward pass's stay test reads the same
+        // decision; the bridges leave only a drawn leg end.
+        private static void CheckArcWiring(string maskedClass, IReadOnlyDictionary<string, string> files, List<string> bad)
+        {
+            if (!files.TryGetValue(ArcPatchFile, out string patch)) { bad.Add("arc patch not found"); return; }
+            string maskedPatch = SourceScanText.StripCommentsAndMaskLiterals(patch);
+            int cls = maskedPatch.IndexOf("internal static class GhostOrbitArcPatch", StringComparison.Ordinal);
+            if (cls < 0) { bad.Add("GhostOrbitArcPatch not found"); return; }
+            string arc = SourceScanText.BraceMatchedBlock(maskedPatch, maskedPatch.IndexOf('{', cls));
+            if (Count(arc, "Driver." + ArcAnswer + "(") != 1 || Count(arc, "Time.frameCount, out MapLineGroup group") != 1)
+                bad.Add("the arc Prefix must read this frame's stored run answer once (" + ArcAnswer + ")");
+            if (Count(arc, "MapLineGroups.ArcFallbackReason(") != 1 || Count(arc, "MapLineGroups.ResolveGhostArcClip(") != 1)
+                bad.Add("the arc Prefix must decide its clip once, under its fallback facts");
+            if (Count(arc, "if (reason != null)") != 1 || Count(arc, "group = null;") != 1)
+                bad.Add("the arc Prefix must drop the group on a fallback");
+            foreach (string n in new[] { "MapGroupLookup", "Resolve(", "ResolveRunLoopFacts", "RecordLineIntent", "TryGetVisibleOrbitBoundsForGhostVessel" })
+                if (Count(arc, n) != (n == "TryGetVisibleOrbitBoundsForGhostVessel" ? 1 : 0))
+                    bad.Add("the arc Prefix names " + n + " outside the one bounds read");
+            foreach (KeyValuePair<string, string> kv in files)
+            {
+                if (kv.Key == "Display/MapLineGroups.cs") continue;
+                int clips = Count(kv.Value, "MapLineGroups.ResolveGhostArcClip(");
+                int allowed = kv.Key == ArcPatchFile || kv.Key == ForwardArcsFile ? 1 : 0;
+                if (clips != allowed) bad.Add("arc clip decision named in " + kv.Key);
+                if (kv.Key != RendererMain && kv.Key != ArcPatchFile && kv.Value.Contains(ArcAnswer + "("))
+                    bad.Add("stored run answer read outside the arc Prefix: " + kv.Key);
+            }
+            if (Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])" + StockStay + @"\s*\(").Count != 2)
+                bad.Add(StockStay + ": expected one definition and one call");
+            if (Count(maskedClass, StockStayDecision + "(") != 2
+                || Count(MethodBody(maskedClass, StockStay) ?? "", "return " + StockStayDecision + "(") != 1)
+                bad.Add(StockStayDecision + ": expected one definition and one call, from " + StockStay);
+            if (Count(maskedClass, ArcAnswer + "(") != 1) bad.Add(ArcAnswer + ": expected the definition only");
+            if (Count(MethodBody(maskedClass, ArcAnswer) ?? "", "|| entry.Frame != frame)") != 1)
+                bad.Add(ArcAnswer + " must answer only for the frame the forward pass stored");
+            if (Count(maskedClass, "hasClip = !boundaryOverlapSecondary,") != 1 || Count(maskedClass, "hasClip = true,") != 2)
+                bad.Add("every bridge candidate must carry its leg's clip (the head leg's unless the boundary-overlap secondary; a forward leg's, like its pending draw)");
+            string bridges = MethodBody(maskedClass, "DecideSeamBridges") ?? "";
+            if (Count(maskedClass, BridgeSide + "(") != 2 || Count(bridges, "if (!" + BridgeSide + "(leg.recordedUTs, leg.PointCount, cand.hasClip,") != 1)
+                bad.Add("the seam bridges must skip a leg side the clip leaves undrawn (" + BridgeSide + ")");
         }
 
         // Every Verbose call of the lookup sits behind a verbose read, and the per-frame answer
@@ -1520,38 +1585,95 @@ namespace Parsek.Tests
             // 24. The run clip reading another group than the run answer's.
             AssertReds(real, ForwardArcsFile, arcs.Replace("=> MapLineGroups.ResolveLegClip(run.Group,", "=> MapLineGroups.ResolveLegClip(null,"),
                 RunLegClip + " must read the run answer's group once");
+
+            // 25. Step 6: the arc Prefix keeping the stored group on a fallback.
+            string patch = real[ArcPatchFile];
+            const string DropGroup = "            {\n                group = null;\n";
+            Assert.Contains(DropGroup, patch);
+            AssertReds(real, ArcPatchFile, patch.Replace(DropGroup, "            {\n"), "must drop the group on a fallback");
+
+            // 26. The arc Prefix resolving its own loop facts (a second resolve).
+            AssertReds(real, ArcPatchFile, patch.Replace("bool boundClear = false;",
+                "Parsek.Display.GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(null, null, null);\n            bool boundClear = false;"),
+                "the arc Prefix names ResolveRunLoopFacts");
+
+            // 27. The arc clip decided in another file (a second arc decision).
+            var arcElsewhere = new Dictionary<string, string>(real);
+            arcElsewhere["UI/ArcSpy.cs"] = "class Z { void M() { MapLineGroups.ResolveGhostArcClip(0, 1, 0, null, 0, false, false); } }";
+            Assert.Contains(Check(arcElsewhere), v => v.Contains("arc clip decision named in UI/ArcSpy.cs"));
+
+            // 28. The window decision not told that stock draws the stay full.
+            AssertReds(real, RendererMain, r.Replace("surface,\n                    StockLineFullAtHead(mapGroup.Group, windowSegs, headUT));",
+                "surface,\n                    false);"), "must be the window decision's last argument");
+
+            // 29. The stored answer read for any frame.
+            AssertReds(real, RendererMain, r.Replace("\n                    || entry.Frame != frame)", ")"),
+                "must answer only for the frame the forward pass stored");
+
+            // 30. A bridge from a leg end the clip leaves undrawn (carry-over: the guard gone,
+            // or the head leg's clip not carried).
+            AssertReds(real, RendererMain, r.Replace("if (!IsBridgeLegSideDrawn(", "if (false && !IsBridgeLegSideDrawn("),
+                "must skip a leg side the clip leaves undrawn");
+            AssertReds(real, RendererMain, r.Replace("hasClip = !boundaryOverlapSecondary,", "hasClip = false,"),
+                "every bridge candidate must carry its leg's clip");
+
+            // 31. The deorbit-tail exemption (carry-over 1): a deorbit tail leg clipped like any head leg.
+            AssertReds(real, RendererMain, r.Replace("clipHead = !deorbitTailLeg,", "clipHead = true,"),
+                "clipHead = !deorbitTailLeg");
         }
 
-        // catches: a gate that reads a Windows (core.autocrlf) checkout differently: every
-        // multi-line anchor and line scan sees the same text, so the CRLF copy of the sources,
-        // clean and mutated, gets the LF copy's verdicts; and the reader hands back LF text.
+        // catches: a gate that reads a Windows (core.autocrlf) checkout differently, on any host:
+        // a real CRLF copy of every production file, read through the same reader the gate
+        // uses (ProductionSources), must come back as LF text whose multi-line anchors are
+        // found, and get the LF copy's verdicts, clean and mutated. A reader that hands back
+        // the raw file (File.ReadAllText) reds here on Linux too.
         [Fact]
         public void Checker_ReadsACrlfCheckoutLikeAnLfOne()
         {
             Dictionary<string, string> real = ProductionSources();
             Assert.DoesNotContain(real, kv => kv.Value.IndexOf('\r') >= 0);
-            Dictionary<string, string> Crlf(Dictionary<string, string> lf)
-                => lf.ToDictionary(kv => kv.Key, kv => kv.Value.Replace("\n", "\r\n"), StringComparer.Ordinal);
 
-            Assert.Equal(Check(real), Check(Crlf(real)));
-            Assert.Empty(Check(Crlf(real)));
-
-            const string StaleLog = "if (ParsekLog.IsVerboseEnabled)\n                        ParsekLog.Verbose(Tag, \"Map group kept";
-            var mutated = new Dictionary<string, string>(real)
-            {
-                [LookupFile] = real[LookupFile].Replace(StaleLog, "if (true)\n                        ParsekLog.Verbose(Tag, \"Map group kept"),
-            };
-            List<string> lfVerdict = Check(mutated);
-            Assert.Contains(lfVerdict, v => v.Contains("unguarded"));
-            Assert.Equal(lfVerdict, Check(Crlf(mutated)));
-
-            string path = Path.Combine(Path.GetTempPath(), "parsek-crlf-" + Guid.NewGuid().ToString("N") + ".cs");
+            string root = SourceRoot();
+            string temp = Path.Combine(Path.GetTempPath(), "parsek-crlf-" + Guid.NewGuid().ToString("N"));
             try
             {
-                File.WriteAllText(path, "class A\r\n{\r\n    int x;\r\n}\r\n");
-                Assert.Equal("class A\n{\n    int x;\n}\n", SourceScanText.ReadSourceText(path));
+                foreach (string path in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+                {
+                    string rel = path.Substring(root.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
+                    if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal))
+                        continue;
+                    string dest = Path.Combine(temp, rel.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    string lf = File.ReadAllText(path).Replace("\r\n", "\n");
+                    File.WriteAllText(dest, lf.Replace("\n", "\r\n"));
+                }
+                Assert.Contains("\r\n", File.ReadAllText(Path.Combine(temp, LookupFile.Replace('/', Path.DirectorySeparatorChar))));
+
+                Dictionary<string, string> crlf = ProductionSources(temp);
+                Assert.Equal(real.Keys.OrderBy(k => k, StringComparer.Ordinal), crlf.Keys.OrderBy(k => k, StringComparer.Ordinal));
+                Assert.DoesNotContain(crlf, kv => kv.Value.IndexOf('\r') >= 0);
+
+                const string StaleLog = "if (ParsekLog.IsVerboseEnabled)\n                        ParsekLog.Verbose(Tag, \"Map group kept";
+                Assert.Contains(StaleLog, crlf[LookupFile]);
+                Assert.Equal(Check(real), Check(crlf));
+                Assert.Empty(Check(crlf));
+
+                var mutated = new Dictionary<string, string>(crlf)
+                {
+                    [LookupFile] = crlf[LookupFile].Replace(StaleLog, "if (true)\n                        ParsekLog.Verbose(Tag, \"Map group kept"),
+                };
+                List<string> verdict = Check(mutated);
+                Assert.Contains(verdict, v => v.Contains("unguarded"));
+                var lfMutated = new Dictionary<string, string>(real)
+                {
+                    [LookupFile] = real[LookupFile].Replace(StaleLog, "if (true)\n                        ParsekLog.Verbose(Tag, \"Map group kept"),
+                };
+                Assert.Equal(Check(lfMutated), verdict);
             }
-            finally { File.Delete(path); }
+            finally
+            {
+                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+            }
         }
 
         private static void AssertReds(Dictionary<string, string> real, string file, string mutated, string expect)

@@ -1463,12 +1463,32 @@ namespace Parsek.Patches
             if (orbit.eccentricity >= 1.0 && !hyperbolic)
                 return true; // exactly-parabolic, let stock handle
 
+            // Map lines by section (design-map-lines-by-section.md 3.3, step 6): the head's group,
+            // read from the forward run's stored answer, shapes the line. A stay in an orbit group
+            // shows stock's full ellipse; an open conic is drawn from the head to the group's
+            // stop; with no group (a fallback, or no answer this frame) it is today's clip.
+            MapArcClip clip = ResolveGroupArcClip(pid, currentUT, startUT, endUT, orbit, hyperbolic,
+                out string clipRecId);
+            if (clip.Mode == MapArcClipMode.FullEllipse)
+            {
+                if (!(!hyperbolic && !double.IsNaN(orbit.period) && endUT - startUT >= orbit.period))
+                    ParsekLog.VerboseRateLimited(Tag, "fullstay-" + pid,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Arc full stay: pid={0} rec={1} span={2:F1} period={3:F1} scene={4}",
+                            pid, clipRecId ?? "-", endUT - startUT, orbit.period, HighLogic.LoadedScene));
+                return true; // stock draws the complete ellipse
+            }
+
             // Full orbit or more — let stock draw the complete ellipse. The span is
             // shift-invariant, so the stored live-frame bounds give the correct test. Gated to the
             // elliptical case only: a hyperbolic period is +Infinity (and any degenerate NaN must
             // not early-return here), so an open orbit always falls through to the clip below.
             if (!hyperbolic && !double.IsNaN(orbit.period) && endUT - startUT >= orbit.period)
                 return true;
+            bool clipFromHead = clip.Mode == MapArcClipMode.Open && clip.From > startUT;
+            bool clipToGroup = clip.Mode == MapArcClipMode.Open && clip.To < endUT;
+            double clipStartUT = clip.Mode == MapArcClipMode.Open ? clip.From : startUT;
+            double clipEndUT = clip.Mode == MapArcClipMode.Open ? clip.To : endUT;
 
             // The OrbitDriver is normally seeded with the RAW recorded epoch (GhostOrbitIconDrivePatch
             // drives it at effUT = liveUT - shift), but the stored arc bounds are in the LIVE frame.
@@ -1483,8 +1503,8 @@ namespace Parsek.Patches
             // gate + fresh-seed test the icon-drive patch used so the two stay consistent this frame.
             double arcShift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
             bool arcDirectorDrive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, Time.frameCount);
-            double startUTRaw = arcDirectorDrive ? startUT : GhostMapPresence.MapLiveUTToEffUT(startUT, arcShift);
-            double endUTRaw = arcDirectorDrive ? endUT : GhostMapPresence.MapLiveUTToEffUT(endUT, arcShift);
+            double startUTRaw = arcDirectorDrive ? clipStartUT : GhostMapPresence.MapLiveUTToEffUT(clipStartUT, arcShift);
+            double endUTRaw = arcDirectorDrive ? clipEndUT : GhostMapPresence.MapLiveUTToEffUT(clipEndUT, arcShift);
 
             // Sample the open arc via the shared OrbitArcSampler (the single copy of this
             // eccentric-anomaly clip math, shared with the forward-arc renderer). Behaviour is
@@ -1527,18 +1547,59 @@ namespace Parsek.Patches
                 string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "Arc clip pid={0} hyperbolic={1} fromE={2:F3} toE={3:F3} arc={4:F1}deg " +
                     "startAlt={5:F0} endAlt={6:F0} bodyR={7:F0} ecc={8:F4} sma={9:F0} " +
-                    "drawEnd={10} pts={11} scene={12}",
+                    "drawEnd={10} pts={11} scene={12} clipFrom={13} clipTo={14}",
                     pid, hyperbolic, fromE, toE,
                     (toE - fromE) * (180.0 / Math.PI),
                     startR - bodyRadius, endR - bodyRadius, bodyRadius,
                     orbit.eccentricity, orbit.semiMajorAxis,
                     line.drawEnd, count,
-                    HighLogic.LoadedScene));
+                    HighLogic.LoadedScene,
+                    clipFromHead ? "head" : "segment",
+                    clipToGroup ? "group" : "segment"));
 
             if (drawnArcTapArmed)
-                drawnArcClips[pid] = new DrawnArcClip { Frame = Time.frameCount, StartUT = startUT, EndUT = endUT };
+                drawnArcClips[pid] = new DrawnArcClip { Frame = Time.frameCount, StartUT = clipStartUT, EndUT = clipEndUT };
 
             return false; // skip original UpdateSpline
+        }
+
+        /// <summary>
+        /// The clip of this frame's proto line (design-map-lines-by-section.md 3.3, step 6): the
+        /// group of the forward run's stored answer for the ghost's recording
+        /// (<see cref="Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.TryGetRunArcAnswer"/>, the run's one
+        /// resolve), under the arc Prefix's fallback facts (<see cref="MapLineGroups.ArcFallbackReason"/>:
+        /// an overlap instance, a loop-shifted pid or epoch shift, no answer this frame, an answer
+        /// at another head), then <see cref="MapLineGroups.ResolveGhostArcClip"/>. A fallback reads
+        /// no group, so the clip is today's segment span (or today's full period).
+        /// </summary>
+        private static MapArcClip ResolveGroupArcClip(uint pid, double currentUT, double startUT, double endUT,
+            Orbit orbit, bool hyperbolic, out string recordingId)
+        {
+            recordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);
+            bool answered = Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.TryGetRunArcAnswer(
+                recordingId, Time.frameCount, out MapLineGroup group, out double answerHeadUT, out double runDataEndUT);
+            string reason = MapLineGroups.ArcFallbackReason(
+                GhostMapPresence.IsOverlapInstanceVesselPid(pid),
+                GhostMapPresence.ghostOrbitLoopShiftedPids.Contains(pid),
+                GhostMapPresence.GetGhostOrbitEpochShift(pid),
+                answered, answerHeadUT, currentUT);
+            if (reason != null)
+            {
+                group = null;
+                ParsekLog.VerboseRateLimited(Tag, "arcfallback-" + pid + "." + reason,
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "Arc group fallback: pid={0} rec={1} reason={2} scene={3}",
+                        pid, recordingId ?? "-", reason, HighLogic.LoadedScene));
+            }
+            bool boundClear = false;
+            if (group != null && orbit.referenceBody != null)
+            {
+                RecordingOptimizer.BodyFacts f = RecordingOptimizer.ResolveBodyFacts(orbit.referenceBody.bodyName);
+                boundClear = f.Known && MapLineGroups.IsStayConic(group, orbit.semiMajorAxis, orbit.eccentricity,
+                    f.Radius, f.AtmosphereDepth, f.SoiRadius);
+            }
+            return MapLineGroups.ResolveGhostArcClip(startUT, endUT, currentUT, group, orbit.period, hyperbolic,
+                boundClear, runDataEndUT);
         }
     }
 }

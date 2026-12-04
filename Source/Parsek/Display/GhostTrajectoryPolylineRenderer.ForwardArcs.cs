@@ -117,16 +117,18 @@ namespace Parsek.Display
         /// clamp is the caller's, applied after.
         ///
         /// The leg clip's inputs (3.2) ride on the answer: the group, the run data end, and
-        /// <c>StayEllipse</c>, true when the head sits on a stored conic that spans a full period
-        /// (today's <c>IconOnClosedOrbit</c>), the one stay a full ellipse stands for until steps
-        /// 6 and 7 (stock's line over a period or more, or the forward pass's current arc of a
-        /// ghost with no map vessel, sampled over the same span). A run that does not draw
-        /// carries no group, so its legs draw as today.
+        /// <c>StayEllipse</c>, true when a full ellipse stands for the head's stay this frame:
+        /// the head sits on a stored conic that spans a full period (today's
+        /// <c>IconOnClosedOrbit</c>: stock's line over a period or more, or the forward pass's
+        /// current arc of a ghost with no map vessel, sampled over the same span), or
+        /// <paramref name="stockLineFullAtHead"/> (step 6: the arc Prefix draws the stock line
+        /// that holds the head as its full ellipse, <see cref="DecideStockLineFullAtHead"/>).
+        /// A run that does not draw carries no group, so its legs draw as today.
         /// </summary>
         internal static ForwardRunWindow DecideForwardRunWindow(
             ForwardRenderWindow.ForwardWindow window, MapLineGroup group,
             IReadOnlyList<OrbitSegment> windowSegs, double headUT, double runDataEndUT,
-            BodySurfaceProvider surface)
+            BodySurfaceProvider surface, bool stockLineFullAtHead = false)
         {
             if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart
                 || !MapLineGroups.KeepsForwardRun(group, window.HasForwardRange))
@@ -148,8 +150,42 @@ namespace Parsek.Display
                 Draw = true, From = w.From, Stop = w.Stop, FromProfile = w.FromProfile,
                 Group = group, RunDataEndUT = runDataEndUT,
                 StayEllipse = group != null
-                    && window.Reason == ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit,
+                    && (window.Reason == ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit
+                        || stockLineFullAtHead),
             };
+        }
+
+        /// <summary>
+        /// PURE: does the arc Prefix draw the stock line that holds the head as its full ellipse
+        /// this frame (design-map-lines-by-section.md 3.3, step 6)? The same decision the Prefix
+        /// takes, <see cref="MapLineGroups.ResolveGhostArcClip"/> with the head's group, read on
+        /// the head's stored conic in <paramref name="windowSegs"/> (the conic the proto line is
+        /// built from): true when it answers <see cref="MapArcClipMode.FullEllipse"/>. False with
+        /// no group, when no stock line holds the head (<paramref name="stockLineHoldsHead"/>:
+        /// a map vessel whose visible bounds hold the head, with none of the Prefix's fallback
+        /// facts), when no conic holds the head, or with no body facts for its body.
+        /// </summary>
+        internal static bool DecideStockLineFullAtHead(MapLineGroup group, IReadOnlyList<OrbitSegment> windowSegs,
+            double headUT, bool stockLineHoldsHead, double boundsStartUT, double boundsEndUT,
+            Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+        {
+            if (group == null || !stockLineHoldsHead || windowSegs == null || bodyFacts == null) return false;
+            for (int i = 0; i < windowSegs.Count; i++)
+            {
+                OrbitSegment s = windowSegs[i];
+                if (!(headUT >= s.startUT && headUT < s.endUT)) continue;
+                RecordingOptimizer.BodyFacts f = bodyFacts(s.bodyName);
+                if (!f.Known) return false;
+                bool hyperbolic = s.eccentricity > 1.0;
+                double period = !hyperbolic && s.semiMajorAxis > 0 && f.GravParameter > 0
+                    ? 2.0 * Math.PI * Math.Sqrt(s.semiMajorAxis * s.semiMajorAxis * s.semiMajorAxis / f.GravParameter)
+                    : double.NaN;
+                bool boundClear = MapLineGroups.IsStayConic(group, s.semiMajorAxis, s.eccentricity, f.Radius,
+                    f.AtmosphereDepth, f.SoiRadius);
+                return MapLineGroups.ResolveGhostArcClip(boundsStartUT, boundsEndUT, headUT, group, period,
+                    hyperbolic, boundClear).Mode == MapArcClipMode.FullEllipse;
+            }
+            return false;
         }
 
         /// <summary>
