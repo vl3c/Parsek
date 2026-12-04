@@ -23,6 +23,8 @@ Not released yet.
   ghost, in map view and Tracking Station.
 - **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
   tree lines are gone.
+- **Identical Timeline rows at the same time show once with a count,** such as a tourism
+  contract's per-tourist objectives: "... +1950 funds (x2)". (TIMELINE-REPEATED-ROWS)
 
 ## 1.0.4
 
