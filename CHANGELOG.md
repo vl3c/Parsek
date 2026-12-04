@@ -25,6 +25,8 @@ Not released yet.
   tree lines are gone.
 - **Identical Timeline rows at the same time show once with a count,** such as a tourism
   contract's per-tourist objectives: "... +1950 funds (x2)". (TIMELINE-REPEATED-ROWS)
+- **Debris appears without an on-screen message,** both when it spawns at the end of its
+  recording and when it comes near your vessel. (DEBRIS-APPEAR-NO-TOAST)
 
 ## 1.0.4
 
