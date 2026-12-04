@@ -49,6 +49,19 @@ namespace Parsek
         /// </summary>
         internal static void RunOptimizationPass()
         {
+            RunOptimizationPass(null);
+        }
+
+        /// <summary>
+        /// <see cref="RunOptimizationPass()"/> for an in-flight commit after which the player
+        /// keeps flying the active vessel: <paramref name="liveContinuationRecordingId"/> names
+        /// its recording, whose chain keeps its tail (<see cref="CollectLiveContinuationTrimHoldIds"/>).
+        /// The restore resumes that recording in place at the commit UT, so a trimmed quiet tail
+        /// would read as an unrecorded gap and open a new segment for a vessel recorded the
+        /// whole time. Null holds nothing.
+        /// </summary>
+        internal static void RunOptimizationPass(string liveContinuationRecordingId)
+        {
             var recordings = RecordingStore.CommittedRecordings;
             if (recordings == null || recordings.Count == 0)
             {
@@ -78,7 +91,8 @@ namespace Parsek
                     $"Optimization pass: committed list restructured (merges={mergeCount} splits={splitCount}) - " +
                     $"StateVersion now {RecordingStore.StateVersion}");
             }
-            TrimBoringTailsForOptimization(recordings, routeSourceIds);
+            TrimBoringTailsForOptimization(recordings, routeSourceIds,
+                CollectLiveContinuationTrimHoldIds(recordings, liveContinuationRecordingId));
 
             // Loop sync pass: link debris recordings to their parent recording
             // so debris ghosts replay in sync with the parent's loop cycle.
@@ -650,7 +664,8 @@ namespace Parsek
         /// no recording is held.
         /// </summary>
         internal static void TrimBoringTailsForOptimization(
-            IReadOnlyList<Recording> recordings, HashSet<string> routeSourceIds = null)
+            IReadOnlyList<Recording> recordings, HashSet<string> routeSourceIds = null,
+            HashSet<string> liveContinuationIds = null)
         {
             // Boring tail trim pass: remove trailing idle tails from leaf recordings
             // so the real vessel spawns promptly instead of waiting through minutes of
@@ -690,6 +705,12 @@ namespace Parsek
                     trimmed = false;
                     skipCategory = heldBy;
                 }
+                else if (liveContinuationIds != null && recordings[i] != null
+                    && liveContinuationIds.Contains(recordings[i].RecordingId ?? ""))
+                {
+                    trimmed = false;
+                    skipCategory = "live-continuation";
+                }
                 else
                 {
                     trimmed = RecordingOptimizer.TrimBoringTailInternal(
@@ -724,6 +745,52 @@ namespace Parsek
                     $"Optimization pass: TrimBoringTail skipped {totalSkipped} recording(s) — " +
                     counts);
             }
+        }
+
+        /// <summary>
+        /// Pure: the ids whose tail the trim keeps because the player keeps flying the vessel
+        /// after an in-flight commit: the recording named by <paramref name="liveContinuationRecordingId"/>
+        /// and every recording of its chain branch (a split earlier in the same pass may have
+        /// moved its end to a new chain tip). Null when the id is empty or not in the list.
+        /// One Verbose line names the held set.
+        /// </summary>
+        internal static HashSet<string> CollectLiveContinuationTrimHoldIds(
+            IReadOnlyList<Recording> recordings, string liveContinuationRecordingId)
+        {
+            if (recordings == null || string.IsNullOrEmpty(liveContinuationRecordingId))
+                return null;
+            Recording live = null;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                if (recordings[i] != null && string.Equals(
+                        recordings[i].RecordingId, liveContinuationRecordingId, StringComparison.Ordinal))
+                {
+                    live = recordings[i];
+                    break;
+                }
+            }
+            if (live == null)
+            {
+                ParsekLog.Verbose("RecordingStore",
+                    $"Optimization pass: live continuation '{liveContinuationRecordingId}' not in the committed list - no trim hold");
+                return null;
+            }
+            var held = new HashSet<string>(StringComparer.Ordinal) { liveContinuationRecordingId };
+            if (!string.IsNullOrEmpty(live.ChainId))
+            {
+                for (int i = 0; i < recordings.Count; i++)
+                {
+                    Recording other = recordings[i];
+                    if (other != null && !string.IsNullOrEmpty(other.RecordingId)
+                        && string.Equals(other.ChainId, live.ChainId, StringComparison.Ordinal)
+                        && other.ChainBranch == live.ChainBranch)
+                        held.Add(other.RecordingId);
+                }
+            }
+            ParsekLog.Verbose("RecordingStore",
+                $"Optimization pass: trim hold for the live continuation '{liveContinuationRecordingId}' " +
+                $"chain='{live.ChainId ?? "<none>"}' held={held.Count}");
+            return held;
         }
 
         /// <summary>

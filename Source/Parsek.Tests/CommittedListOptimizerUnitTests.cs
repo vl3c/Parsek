@@ -342,6 +342,43 @@ namespace Parsek.Tests
             }
         }
 
+        // A commit after which the player keeps flying holds the live recording's chain branch:
+        // the restore resumes it in place, and a trimmed tail would read as an unrecorded gap.
+        [Fact]
+        public void TrimHolds_LiveContinuationChainBranchOnly()
+        {
+            var head = ShortLeaf("head");
+            head.ChainId = "chain_a"; head.ChainIndex = 0; head.ChainBranch = 0;
+            var tip = ShortLeaf("tip");
+            tip.ChainId = "chain_a"; tip.ChainIndex = 1; tip.ChainBranch = 0;
+            var otherBranch = ShortLeaf("branch1");
+            otherBranch.ChainId = "chain_a"; otherBranch.ChainIndex = 1; otherBranch.ChainBranch = 1;
+            var plain = ShortLeaf("plain");
+            var recordings = new List<Recording> { head, tip, otherBranch, plain };
+
+            HashSet<string> held = CommittedListOptimizer.CollectLiveContinuationTrimHoldIds(recordings, "head");
+            Assert.Equal(new[] { "head", "tip" }, held.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+
+            CommittedListOptimizer.TrimBoringTailsForOptimization(recordings, null, held);
+            var summary = Assert.Single(logLines, l => l.Contains("Optimization pass: TrimBoringTail skipped"));
+            Assert.EndsWith("skipped 4 recording(s) — live-continuation=2, too-short=2", summary);
+            Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
+                && l.Contains("trim hold for the live continuation 'head' chain='chain_a' held=2"));
+        }
+
+        [Fact]
+        public void LiveContinuationTrimHold_NoChainHoldsOnlyItself_MissingOrEmptyHoldsNothing()
+        {
+            var recordings = new List<Recording> { ShortLeaf("solo"), ShortLeaf("other") };
+
+            Assert.Equal(new[] { "solo" },
+                CommittedListOptimizer.CollectLiveContinuationTrimHoldIds(recordings, "solo").ToArray());
+            Assert.Null(CommittedListOptimizer.CollectLiveContinuationTrimHoldIds(recordings, null));
+            Assert.Null(CommittedListOptimizer.CollectLiveContinuationTrimHoldIds(recordings, ""));
+            Assert.Null(CommittedListOptimizer.CollectLiveContinuationTrimHoldIds(recordings, "gone"));
+            Assert.Contains(logLines, l => l.Contains("live continuation 'gone' not in the committed list"));
+        }
+
         [Fact]
         public void TrimSkipSummary_NothingToSummarizeLogsNothing()
         {
