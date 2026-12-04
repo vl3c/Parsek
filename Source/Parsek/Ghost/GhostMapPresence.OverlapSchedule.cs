@@ -46,6 +46,47 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The standalone half (a) of <see cref="IsOverlapRecording"/>, answered every frame without
+        /// allocating, for the map group fallback (docs/dev/design-map-lines-by-section.md 2.7, 2.8).
+        /// The map renderer asks it only when no chain-run member has a loop unit, where half (b) is
+        /// false. For a recording outside the global auto-launch queue it IS the predicate (whose
+        /// path allocates nothing there). For an auto-queue loop the predicate builds the queue as
+        /// two lists per call only to read its size and the recording's slot, so this twin counts
+        /// the queue instead; the launch cadence is the base interval times the queue size either
+        /// way. <c>MapGroupOverlapFactTests</c> holds the twin equal to the predicate.
+        /// </summary>
+        internal static bool IsStandaloneOverlapRecording(
+            Recording rec, int recIdx, IReadOnlyList<Recording> committed)
+        {
+            if (rec == null || !rec.LoopPlayback) return false;
+            if (recIdx < 0 || committed == null || !GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(rec))
+                return IsOverlapRecording(rec, recIdx, committed, null);
+            return IsAutoQueueOverlap(rec, recIdx, committed);
+        }
+
+        // The auto-queue branch of IsOverlapRecording (a) with the queue counted
+        // (GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule: cadence = gap * queue size, found
+        // when the recording at recIdx is itself in the queue).
+        private static bool IsAutoQueueOverlap(Recording rec, int recIdx, IReadOnlyList<Recording> committed)
+        {
+            if (!GhostPlaybackEngine.ShouldLoopPlayback(rec)) return false;
+            double duration = GhostPlaybackEngine.EffectiveLoopDuration(rec);
+            if (duration <= LoopTiming.MinLoopDurationSeconds) return false;
+            double globalInterval = ParsekSettings.Current?.autoLoopIntervalSeconds
+                                    ?? LoopTiming.DefaultLoopIntervalSeconds;
+            double interval = GhostPlaybackLogic.ResolveLoopInterval(
+                rec, globalInterval, LoopTiming.DefaultLoopIntervalSeconds, LoopTiming.MinCycleDuration);
+            if (recIdx < committed.Count && GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[recIdx]))
+            {
+                int queued = 0;
+                for (int i = 0; i < committed.Count; i++)
+                    if (GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[i])) queued++;
+                interval *= queued;
+            }
+            return GhostPlaybackLogic.IsOverlapLoop(interval, duration);
+        }
+
+        /// <summary>
         /// Source (b) predicate: is <paramref name="recIdx"/> a member of a looped Mission unit that
         /// SELF-OVERLAPS (span &gt; 0 &amp;&amp; OverlapCadenceSeconds &lt; span via
         /// <see cref="GhostPlaybackLogic.UnitMemberOverlaps"/>) AND this member's trimmed render window

@@ -122,8 +122,8 @@ namespace Parsek
         // The map group lookup over this controller's own recording-to-sections cache
         // (docs/dev/design-map-lines-by-section.md 2.2, 2.7): the Recordings table's tree
         // builder (the whole committed tree as the mission, ERS-effective ids, live body
-        // facts), read by the polyline Driver through IRecordingSectionSource for its log-only
-        // group lines (step 3). Instance state, built on the first question.
+        // facts), read by the polyline Driver through IRecordingSectionSource to decide each
+        // run's forward window (3.1). Instance state, built on the first question.
         private RecordingSectionCache mapSectionCache;
         private MapGroupLookup mapGroupLookup;
 

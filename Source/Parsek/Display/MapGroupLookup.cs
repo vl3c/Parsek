@@ -47,8 +47,11 @@ namespace Parsek
     /// owner calls <see cref="Invalidate"/> (its section cache dropped its trees). A question
     /// on a ready tree is dictionary reads plus one binary search, and allocates nothing.
     ///
-    /// Step 3 of the design wires it LOG ONLY: the answer is printed (<c>Map group:</c>,
-    /// <c>Map group fallback:</c>, the <c>Render run:</c> tokens) and never decides a draw.
+    /// From step 4 of the design the answer decides the forward pass's window (3.1) and is
+    /// printed (<c>Map group:</c>, <c>Map group fallback:</c>, the <c>Render run:</c> tokens).
+    /// After an <see cref="Invalidate"/> a recording keeps its last line's groups while its
+    /// tree is rebuilt (2.7: one tree per frame), so a cache-key move never draws today's window
+    /// between two group windows.
     /// </summary>
     internal sealed class MapGroupLookup
     {
@@ -61,6 +64,9 @@ namespace Parsek
         internal const double FallbackLogIntervalSeconds = 5.0;
         /// <summary>A line whose group build threw: the none answer's own build-failed reason.</summary>
         internal const string BuildFailedReason = MapGroupFallback.NonePrefix + RecordingSectionReason.BuildFailed;
+        /// <summary>A candidate with no tree id: answered here, never asked of the source (whose
+        /// answer would be a fresh none slice per call).</summary>
+        internal const string NoTreeReason = MapGroupFallback.NonePrefix + RecordingSectionReason.NoTree;
 
         private sealed class LineEntry
         {
@@ -80,6 +86,12 @@ namespace Parsek
             public string Src;
             public string FallbackReason;
             public string FallbackKey;
+            /// <summary>The line a ready tree last answered with (null: none), whatever the log level.</summary>
+            public LineEntry Last;
+            /// <summary>The line that answered before the last <see cref="Invalidate"/>, served
+            /// while the tree is not rebuilt yet; null once a ready tree answers.</summary>
+            public LineEntry Stale;
+            public bool StaleLogged;
         }
 
         private struct MapGroupLogLine
@@ -138,8 +150,14 @@ namespace Parsek
             lines.Clear();
             lastBuildFrame = int.MinValue;
             bodyFactsByName.Clear();
-            foreach (RecordingLogState st in recordingStates.Values) st.Entry = null;
-            if (trees > 0)
+            foreach (RecordingLogState st in recordingStates.Values)
+            {
+                if (st.Last != null) st.Stale = st.Last;
+                st.Last = null;
+                st.StaleLogged = false;
+                st.Entry = null;
+            }
+            if (trees > 0 && ParsekLog.IsVerboseEnabled)
                 ParsekLog.Verbose(Tag, "Map groups invalidated: trees=" + trees.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -162,6 +180,11 @@ namespace Parsek
             for (int i = 0; i < n; i++)
             {
                 MapGroupCandidate c = candidates[i];
+                if (string.IsNullOrEmpty(c.TreeId))
+                {
+                    if (firstReason == null) firstReason = NoTreeReason;
+                    continue;
+                }
                 if (!EnsureTree(c.TreeId, frame))
                 {
                     ready = false;
@@ -175,6 +198,29 @@ namespace Parsek
                     break;
                 }
                 if (firstReason == null) firstReason = sliceReason ?? MapGroupFallback.Empty;
+            }
+            RecordingLogState st = StateOf(logRecordingId);
+            if (ready)
+            {
+                if (st != null)
+                {
+                    st.Stale = null;
+                    st.Last = entry;
+                }
+            }
+            else if (st != null && st.Stale != null)
+            {
+                // The tree is rebuilt on a later frame (2.7); until then the run keeps the line
+                // it was drawn from, so the window does not fall back to today's for those
+                // frames and come back.
+                entry = st.Stale;
+                ready = true;
+                if (!st.StaleLogged)
+                {
+                    st.StaleLogged = true;
+                    if (ParsekLog.IsVerboseEnabled)
+                        ParsekLog.Verbose(Tag, "Map group kept while its tree is rebuilt: rec=" + logRecordingId);
+                }
             }
             facts.TreeReady = ready;
             facts.LineReason = entry != null ? entry.Reason : (firstReason ?? MapGroupFallback.Empty);
@@ -194,8 +240,20 @@ namespace Parsek
                 answer.GroupCount = entry?.Groups?.Length ?? 0;
                 answer.Src = FallbackSrc(reason ?? MapGroupFallback.Empty);
             }
-            LogAnswer(logRecordingId, entry, answer);
+            LogAnswer(st, logRecordingId, entry, answer);
             return answer;
+        }
+
+        // The recording's change-logged state, made on its first question; null with no id.
+        private RecordingLogState StateOf(string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId)) return null;
+            if (!recordingStates.TryGetValue(recordingId, out RecordingLogState st))
+            {
+                st = new RecordingLogState();
+                recordingStates[recordingId] = st;
+            }
+            return st;
         }
 
         /// <summary>
@@ -276,9 +334,10 @@ namespace Parsek
             }
             treeScratch.Clear();
             watch.Stop();
-            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Map groups built: tree={0} lines={1} recordings={2} groups={3} fallbackLines={4} ms={5:F2}",
-                treeId, lineCount, recordings, groups, fallbackLines, watch.Elapsed.TotalMilliseconds));
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Map groups built: tree={0} lines={1} recordings={2} groups={3} fallbackLines={4} ms={5:F2}",
+                    treeId, lineCount, recordings, groups, fallbackLines, watch.Elapsed.TotalMilliseconds));
         }
 
         // The none answer's fallback reason (none:<reason>), cached per reason.
@@ -307,14 +366,12 @@ namespace Parsek
             return src;
         }
 
-        private void LogAnswer(string recordingId, LineEntry entry, MapGroupAnswer answer)
+        // Formats nothing unless verbose is on (the forward pass asks on every frame).
+        private void LogAnswer(RecordingLogState st, string recordingId, LineEntry entry, MapGroupAnswer answer)
         {
-            if (string.IsNullOrEmpty(recordingId)) return;
-            if (!recordingStates.TryGetValue(recordingId, out RecordingLogState st))
-            {
-                st = new RecordingLogState { OnChangeIdentity = ParsekLog.ComposeKey(Tag, "map-group." + recordingId) };
-                recordingStates[recordingId] = st;
-            }
+            if (st == null || !ParsekLog.IsVerboseEnabled) return;
+            if (st.OnChangeIdentity == null)
+                st.OnChangeIdentity = ParsekLog.ComposeKey(Tag, "map-group." + recordingId);
             int index = answer.FromProfile ? answer.GroupIndex : -1;
             int skipped = 0;
             if (st.Entry != null && ReferenceEquals(st.Entry, entry) && st.Index >= 0 && index >= 0)
@@ -384,55 +441,6 @@ namespace Parsek
                 g != null ? g.EndUT : double.NaN,
                 piece ?? PieceNone,
                 answer.Src ?? "fallback:" + MapGroupFallback.NotReady);
-        }
-    }
-
-    /// <summary>
-    /// The per-recording overlap fact the map group fallback reads (2.8), kept between frames:
-    /// the overlap predicate builds the launch queue for an auto-queue loop (a list per call),
-    /// and the forward pass asks every frame. An answer is reused while the frame's loop-unit
-    /// set and committed list are the same objects of the same size, for at most
-    /// <see cref="RefreshFrames"/> frames, so a loop toggled in between is read within about a
-    /// second. The fact is read by the log only (step 3).
-    /// </summary>
-    internal sealed class MapGroupFactMemo
-    {
-        internal const int RefreshFrames = 60;
-        internal const int MaxEntries = 4096;
-
-        private struct Entry
-        {
-            public bool Value;
-            public int Frame;
-            public object LoopUnits;
-            public object Committed;
-            public int CommittedCount;
-        }
-
-        private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
-
-        internal bool TryGet(string recordingId, int frame, object loopUnits, object committed, int committedCount,
-            out bool value)
-        {
-            value = false;
-            if (recordingId == null || !entries.TryGetValue(recordingId, out Entry e)) return false;
-            if (!ReferenceEquals(e.LoopUnits, loopUnits) || !ReferenceEquals(e.Committed, committed)
-                || e.CommittedCount != committedCount || frame - e.Frame >= RefreshFrames || frame < e.Frame)
-                return false;
-            value = e.Value;
-            return true;
-        }
-
-        internal void Store(string recordingId, int frame, object loopUnits, object committed, int committedCount,
-            bool value)
-        {
-            if (recordingId == null) return;
-            if (entries.Count >= MaxEntries && !entries.ContainsKey(recordingId)) entries.Clear();
-            entries[recordingId] = new Entry
-            {
-                Value = value, Frame = frame, LoopUnits = loopUnits, Committed = committed,
-                CommittedCount = committedCount,
-            };
         }
     }
 }

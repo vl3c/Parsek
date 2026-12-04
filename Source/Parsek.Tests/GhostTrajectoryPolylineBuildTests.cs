@@ -2912,6 +2912,107 @@ namespace Parsek.Tests
                 1700.0, 1720.0, parkingHead, parkingStop, parkingHead));
         }
 
+        // A Duna parking orbit left by a transfer burn (900 to 1000), the transfer conic (1000 to
+        // 3000) and the Ike conic after the SOI change at 3000, with the Profile groups of that
+        // line (docs/dev/design-map-lines-by-section.md 3.1, R3): the Profile's Transfer phase
+        // opens at the burn's start, and the SOI change closes its group.
+        private static List<OrbitSegment> DunaTransferSegments()
+        {
+            OrbitSegment ike = CleanDunaSegment(3000.0, 4000.0);
+            ike.bodyName = "Ike";
+            return new List<OrbitSegment>
+            {
+                CleanDunaSegment(100.0, 900.0),
+                RaisedDunaSegment(1000.0, 3000.0, 200000.0),
+                ike,
+            };
+        }
+
+        private static MapLineGroup DunaTransferGroupAt(double ut)
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 100, 900, body: "Duna",
+                    first: MapLineFixtures.InOrbit("Duna")),
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 900, 4000, body: "Duna",
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Transfer, 900, 1000, body: "Duna") },
+                    soi: new[] { new RecordingSoiChange(3000, "Duna", "Ike") })));
+            int i = MapLineGroups.Find(g, ut);
+            Assert.True(i >= 0, MapLineFixtures.Shape(g));
+            return g[i];
+        }
+
+        private static GhostTrajectoryPolylineRenderer.ForwardRunWindow DunaTransferWindow(
+            MapLineGroup group, double headUT, out ForwardRenderWindow.ForwardWindow window)
+        {
+            List<OrbitSegment> segs = DunaTransferSegments();
+            Func<string, double> mu = body => double.NaN;
+            window = ForwardRenderWindow.ComputeForwardWindow(segs, headUT, mu, 4000.0, 100.0);
+            return GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(
+                window, group, segs, headUT, 4000.0, DunaSurface());
+        }
+
+        // catches (3.1, R3): a ghost on its transfer burn seeing no transfer arc ahead, because
+        // today's line stops where that arc starts; the transfer group runs to the SOI change.
+        [Fact]
+        public void RunDrawWindow_GroupedTransfer_DrawsTheTransferArcFromTheBurnStart()
+        {
+            double head = 950.0;
+            MapLineGroup group = DunaTransferGroupAt(head);
+            Assert.Equal(900.0, group.StartUT);
+            Assert.Equal(3000.0, group.EndUT);
+            List<OrbitSegment> segs = DunaTransferSegments();
+
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = DunaTransferWindow(null, head, out _);
+            Assert.True(today.Draw);
+            Assert.Equal(1000.0, today.Stop);
+            Assert.Empty(GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, today.From, today.Stop, head, DunaSurface()));
+
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow grouped = DunaTransferWindow(group, head, out _);
+            Assert.True(grouped.Draw);
+            Assert.True(grouped.FromProfile);
+            Assert.Equal(head, grouped.From);
+            Assert.Equal(3000.0, grouped.Stop);
+            Assert.Equal(new List<int> { 1 }, GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, grouped.From, grouped.Stop, head, DunaSurface()));
+        }
+
+        // catches (3.1, G3): the transfer group drawing past its SOI change into the next body.
+        [Fact]
+        public void RunDrawWindow_GroupedTransfer_DrawsNothingInTheNextBody()
+        {
+            double head = 2000.0;
+            MapLineGroup group = DunaTransferGroupAt(head);
+            List<OrbitSegment> segs = DunaTransferSegments();
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow grouped = DunaTransferWindow(group, head, out _);
+            Assert.True(grouped.Draw);
+            Assert.Equal(3000.0, grouped.Stop);
+            Assert.DoesNotContain(2, GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, grouped.From, grouped.Stop, head, DunaSurface()));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                3000.0, 3100.0, grouped.From, grouped.Stop, head));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                3000.0, 4000.0, head, grouped.Stop));
+        }
+
+        // catches (3.6): the seam bridges still reading today's stop, so the burn leg's bridge
+        // into the transfer arc the group draws is never armed.
+        [Fact]
+        public void IsBridgeConicOutsideDrawWindow_GroupEnd_ArmsTheBurnToArcBridge()
+        {
+            double head = 950.0;
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = DunaTransferWindow(null, head, out _);
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow grouped =
+                DunaTransferWindow(DunaTransferGroupAt(head), head, out _);
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                1000.0, 3000.0, head, today.Stop));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                1000.0, 3000.0, head, grouped.Stop));
+            // The passed parking conic stays outside either way.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                100.0, 900.0, head, grouped.Stop));
+        }
+
         // The on-demand bridge sample span (playtest-8 star fix): duration/3 for short conics, but
         // clamped by period/3 for multi-revolution segments - the ~660-rev parking-ellipse loiter
         // previously sampled 61 points tens of thousands of seconds apart (arbitrary orbit phases),

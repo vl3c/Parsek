@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Parsek.Display;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -337,6 +338,96 @@ namespace Parsek.Tests
             // The FRM-2 marks: head at 400 draws to 581.2, head at 1200 to 1781.2.
             Assert.Equal(581.16, MapLineGroups.ResolveMapDrawWindow(g[MapLineGroups.Find(g, 400)], 400, 0, 0).Stop, 2);
             Assert.Equal(1781.16, MapLineGroups.ResolveMapDrawWindow(g[MapLineGroups.Find(g, 1200)], 1200, 0, 0).Stop, 2);
+        }
+
+        // ------------------------------------------------------------------ step 4 draw window
+
+        private static double KerbinMu(string body) => body == "Kerbin" ? 3.5316e12 : double.NaN;
+
+        private static GhostTrajectoryPolylineRenderer.BodySurfaceProvider KerbinSurface()
+            => (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+            {
+                info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = 600000 };
+                return body == "Kerbin";
+            };
+
+        /// <summary>The forward pass's window for a chain run the way the renderer builds it
+        /// (members' coalesced conics concatenated and re-coalesced, data start and end over the
+        /// members), today's (no group) and with the head's group.</summary>
+        private static void RunWindows(IList<Recording> members, MapLineGroup group, double head,
+            out GhostTrajectoryPolylineRenderer.ForwardRunWindow today,
+            out GhostTrajectoryPolylineRenderer.ForwardRunWindow grouped, out List<OrbitSegment> segs)
+        {
+            var concat = new List<OrbitSegment>();
+            double start = double.PositiveInfinity, end = double.NegativeInfinity;
+            foreach (Recording m in members)
+            {
+                List<OrbitSegment> c = TrajectoryMath.CoalesceSameOrbitFragments(m.OrbitSegments);
+                if (c != null) concat.AddRange(c);
+                start = Math.Min(start, m.StartUT);
+                end = Math.Max(end, m.EndUT);
+            }
+            segs = members.Count <= 1 ? concat : TrajectoryMath.CoalesceSameOrbitFragments(concat);
+            ForwardRenderWindow.ForwardWindow w = ForwardRenderWindow.ComputeForwardWindow(segs, head, KerbinMu, end, start);
+            today = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, null, segs, head, end, KerbinSurface());
+            grouped = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, group, segs, head, end, KerbinSurface());
+        }
+
+        // catches (3.1, 7.3, the FRM-2 reading): a group moving FRM-2's draw window. Its groups
+        // end at the conic edges today's stops read (581.2 and 1781.2), so the window, and the
+        // arcs it selects, are today's at both marks.
+        [Fact]
+        public void Step4_Frm2Preset_GroupedWindowIsTodays()
+        {
+            const double saveUT = 21.16;
+            Recording rec = SyntheticRecordingTests.MaterializeSpawnSafetyRecording(
+                SyntheticRecordingTests.PassedSegmentsMapRecording(saveUT), SyntheticRecordingTests.PassedSegmentsMapRecordingId);
+            OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            var tree = new RecordingTree { Id = "t-frm2", RootRecordingId = rec.RecordingId, TreeName = "FRM-2" };
+            rec.TreeId = tree.Id;
+            tree.Recordings[rec.RecordingId] = rec;
+            MapLineGroup[] g = GroupsOf(LineOf(RecordingSections.BuildForTree(
+                new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts }), rec.RecordingId));
+            foreach (double head in new[] { 400.0, 1211.1 })
+            {
+                RunWindows(new[] { rec }, g[MapLineGroups.Find(g, head)], head,
+                    out var today, out var grouped, out List<OrbitSegment> segs);
+                output.WriteLine("FRM-2 head=" + F(head) + " today draw=" + today.Draw + " stop=" + F(today.Stop)
+                    + " grouped draw=" + grouped.Draw + " stop=" + F(grouped.Stop));
+                Assert.True(today.Draw);
+                Assert.True(grouped.Draw);
+                Assert.Equal(head == 400.0 ? 581.16 : 1781.16, today.Stop, 2);
+                Assert.Equal(today.Stop, grouped.Stop, 6);
+                Assert.Equal(today.From, grouped.From);
+                Assert.Equal(
+                    GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(segs, today.From, today.Stop, head, KerbinSurface()),
+                    GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(segs, grouped.From, grouped.Stop, head, KerbinSurface()));
+            }
+        }
+
+        // catches (3.1, 7.3, the RF-7M reading): the refly-a pod chain's grouped stop anywhere
+        // but the impact (2348.55); today's reads Infinity (no orbit ahead), so the pin moves
+        // from drawStop=Infinity to drawStop=2348.5 with nothing past the data to draw.
+        [Fact]
+        public void Step4_ReflyAPodChain_GroupedStopIsTheImpact()
+        {
+            FixtureTree f = LoadTree("refly-a-recorded-replay-scope", "47cea2fe7d9e4e9eb6a729a7e280cc41");
+            MapLineGroup[] g = GroupsOf(LineOf(f.Map, "32ca55469ac1400da66fcebb3c791d65"));
+            List<Recording> members = new[] { "32ca55469ac1400da66fcebb3c791d65", "8da7c2c2a6d84505b4bc121fdb9f528f" }
+                .Select(id => f.Tree.Recordings[id]).OrderBy(r => r.StartUT).ToList();
+            foreach (double head in new[] { 1500.0, 2250.0 })
+            {
+                RunWindows(members, g[MapLineGroups.Find(g, head)], head,
+                    out var today, out var grouped, out _);
+                output.WriteLine("refly-a head=" + F(head) + " today draw=" + today.Draw + " stop=" + F(today.Stop)
+                    + " grouped draw=" + grouped.Draw + " stop=" + F(grouped.Stop));
+                Assert.True(today.Draw);
+                Assert.Equal(double.PositiveInfinity, today.Stop);
+                Assert.True(grouped.Draw);
+                Assert.True(grouped.FromProfile);
+                Assert.Equal(2348.55, grouped.Stop, 2);
+                Assert.Equal(head, grouped.From);
+            }
         }
 
         // ------------------------------------------------------------------ synthetic shapes

@@ -863,6 +863,17 @@ namespace Parsek
         // ------------------------------------------------------------------ 3.1 window
 
         /// <summary>
+        /// Does the forward pass go on past <c>ComputeForwardWindow</c> (3.1)? With a group it
+        /// always does: an icon on a full-loop closed orbit (the stay's ellipse is stock's, and
+        /// the orbit change ahead on it draws, R4), a run with no orbit segment and a head no
+        /// element brackets (a line flown in physics, whose group ahead across the chain members
+        /// still draws) are not early returns. With no group it goes on exactly when today's
+        /// window has a forward range. The before-data skip is the caller's, in both paths.
+        /// </summary>
+        internal static bool KeepsForwardRun(MapLineGroup group, bool fallbackHasForwardRange)
+            => group != null || fallbackHasForwardRange;
+
+        /// <summary>
         /// The forward pass's window (3.1): with no group, today's <paramref name="fallbackFrom"/>
         /// and <paramref name="fallbackStop"/>; with one, from the head to
         /// <see cref="DrawStopUT"/>. The window never runs backwards: with the head at or past

@@ -11,10 +11,10 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The map's group lookup, wired LOG ONLY (docs/dev/design-map-lines-by-section.md 2.7,
-    /// 2.8, 7.1, step 3): the head's group per run, the build cadence, and the three log
-    /// shapes (<c>Map group:</c>, <c>Map groups built:</c>, <c>Map group fallback:</c>) plus
-    /// the <c>Render run:</c> tokens.
+    /// The map's group lookup (docs/dev/design-map-lines-by-section.md 2.7, 2.8, 7.1; steps 3
+    /// and 4): the head's group per run, the build cadence, the groups kept while a tree is
+    /// rebuilt, and the three log shapes (<c>Map group:</c>, <c>Map groups built:</c>,
+    /// <c>Map group fallback:</c>) plus the <c>Render run:</c> tokens.
     /// </summary>
     [Collection("Sequential")]
     public class MapGroupLookupTests : IDisposable
@@ -39,9 +39,11 @@ namespace Parsek.Tests
             internal readonly Dictionary<string, List<RecordingSectionSlice>> Trees =
                 new Dictionary<string, List<RecordingSectionSlice>>(StringComparer.Ordinal);
             internal int Collects;
+            internal int Questions;
 
             public RecordingSectionSlice ForRecording(string treeId, string recordingId)
             {
+                Questions++;
                 if (treeId != null && Trees.TryGetValue(treeId, out List<RecordingSectionSlice> slices))
                     foreach (RecordingSectionSlice s in slices)
                         if (s.RecordingId == recordingId) return s;
@@ -226,10 +228,84 @@ namespace Parsek.Tests
             MapGroupAnswer before = lookup.Resolve("r2", One("t1", "r2"), new MapGroupFrameFacts(), -10, 3);
             Assert.Equal(MapGroupFallback.BeforeLine, before.Reason);
 
-            // No tree id: the source's own none answer (no build).
+            // No tree id: the none answer, never asked of the source (no build, no slice).
+            int questions = src.Questions;
             MapGroupAnswer noTree = lookup.Resolve("x", One(null, "x"), new MapGroupFrameFacts(), 100, 4);
             Assert.False(noTree.FromProfile);
+            Assert.Equal(MapGroupLookup.NoTreeReason, noTree.Reason);
+            Assert.Equal("none:tree-not-committed", noTree.Reason);
+            Assert.Equal("fallback:none:tree-not-committed", noTree.Src);
+            Assert.Equal(MapGroupLookup.NoTreeReason,
+                lookup.Resolve("x", One("", "x"), new MapGroupFrameFacts(), 100, 5).Reason);
+            Assert.Equal(questions, src.Questions);
             Assert.Equal(1, src.Collects);
+        }
+
+        // catches (2.7, step 4): a cache-key move drawing today's window on the frames a tree
+        // waits to be rebuilt (one tree per frame), so the window flips to today's and back for
+        // up to one frame per tree ahead of it; the kept groups served once the tree is rebuilt,
+        // or kept when the rebuilt tree has no line for the recording.
+        [Fact]
+        public void Invalidate_KeepsTheLastGroupsUntilTheTreeIsRebuilt()
+        {
+            var src = new FakeSource();
+            src.Trees["tA"] = new List<RecordingSectionSlice> { Slice("a", ThreeGroupLine()) };
+            src.Trees["tB"] = new List<RecordingSectionSlice> { Slice("b", ThreeGroupLine()) };
+            MapGroupLookup lookup = Lookup(src);
+            Assert.True(lookup.Resolve("a", One("tA", "a"), new MapGroupFrameFacts(), 2000, 1).FromProfile);
+            MapGroupAnswer before = lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 2);
+            Assert.True(before.FromProfile);
+
+            lookup.Invalidate();
+            Assert.True(lookup.Resolve("a", One("tA", "a"), new MapGroupFrameFacts(), 2000, 3).FromProfile);
+            // tA took this frame's build: b keeps the groups it was drawn from.
+            MapGroupAnswer kept = lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 3);
+            Assert.True(kept.FromProfile);
+            Assert.Same(before.Group, kept.Group);
+            Assert.Equal(MapGroupLookup.ProfileSrc, kept.Src);
+            // The kept answer still reads the per-frame fallback: a loop toggled now falls back.
+            MapGroupAnswer looped = lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts { LoopUnit = true }, 2000, 3);
+            Assert.Equal(MapGroupFallback.LoopUnit, looped.Reason);
+            Assert.Single(Lines("Map group kept while its tree is rebuilt: rec=b"));
+            Assert.Equal(3, src.Collects);
+
+            // Next frame tB is rebuilt and answers with its own groups.
+            MapGroupAnswer rebuilt = lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 4);
+            Assert.True(rebuilt.FromProfile);
+            Assert.NotSame(before.Group, rebuilt.Group);
+            Assert.Equal(4, src.Collects);
+
+            // A rebuilt tree with no line for b drops the kept groups at once.
+            lookup.Invalidate();
+            src.Trees["tB"] = new List<RecordingSectionSlice>();
+            lookup.Resolve("a", One("tA", "a"), new MapGroupFrameFacts(), 2000, 5);
+            Assert.True(lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 5).FromProfile);
+            MapGroupAnswer gone = lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 6);
+            Assert.False(gone.FromProfile);
+            Assert.Equal("none:not-on-a-line", gone.Reason);
+            lookup.Invalidate();
+            lookup.Resolve("a", One("tA", "a"), new MapGroupFrameFacts(), 2000, 7);
+            Assert.Equal(MapGroupFallback.NotReady,
+                lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 7).Reason);
+        }
+
+        // catches (step 4): the kept groups (a draw input) depending on the log level, or a
+        // lookup that formats a line on a frame that prints nothing.
+        [Fact]
+        public void Resolve_VerboseOff_KeepsTheSameAnswersAndPrintsNothing()
+        {
+            ParsekLog.VerboseOverrideForTesting = false;
+            var src = new FakeSource();
+            src.Trees["tA"] = new List<RecordingSectionSlice> { Slice("a", ThreeGroupLine()) };
+            src.Trees["tB"] = new List<RecordingSectionSlice> { Slice("b", ThreeGroupLine()) };
+            MapGroupLookup lookup = Lookup(src);
+            lookup.Resolve("a", One("tA", "a"), new MapGroupFrameFacts(), 2000, 1);
+            MapGroupAnswer before = lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 2);
+            lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts { Overlap = true }, 2000, 2);
+            lookup.Invalidate();
+            lookup.Resolve("a", One("tA", "a"), new MapGroupFrameFacts(), 2000, 3);
+            Assert.Same(before.Group, lookup.Resolve("b", One("tB", "b"), new MapGroupFrameFacts(), 2000, 3).Group);
+            Assert.Empty(logLines);
         }
 
         // catches (2.6): the head's member not asked first, or a later member on a line not
@@ -453,29 +529,6 @@ namespace Parsek.Tests
                 GhostTrajectoryPolylineRenderer.FormatRenderRunLine(s));
         }
 
-        // catches: the overlap fact (a list per looped auto-queue member per call) asked every
-        // frame, or a memo that keeps an answer across a changed loop set, committed list or
-        // frame window.
-        [Fact]
-        public void FactMemo_ReusesAnAnswerForItsWindowOnly()
-        {
-            var memo = new MapGroupFactMemo();
-            object units = new object(), committed = new object();
-            Assert.False(memo.TryGet("r1", 100, units, committed, 3, out _));
-            memo.Store("r1", 100, units, committed, 3, true);
-            Assert.True(memo.TryGet("r1", 100, units, committed, 3, out bool v) && v);
-            Assert.True(memo.TryGet("r1", 100 + MapGroupFactMemo.RefreshFrames - 1, units, committed, 3, out v) && v);
-            Assert.False(memo.TryGet("r1", 100 + MapGroupFactMemo.RefreshFrames, units, committed, 3, out _));
-            Assert.False(memo.TryGet("r1", 99, units, committed, 3, out _));
-            Assert.False(memo.TryGet("r1", 101, new object(), committed, 3, out _));
-            Assert.False(memo.TryGet("r1", 101, units, new object(), 3, out _));
-            Assert.False(memo.TryGet("r1", 101, units, committed, 4, out _));
-            Assert.False(memo.TryGet("r2", 101, units, committed, 3, out _));
-            memo.Store("r1", 200, null, null, 0, false);
-            Assert.True(memo.TryGet("r1", 210, null, null, 0, out v));
-            Assert.False(v);
-        }
-
         // catches: the piece test reading the live body facts (a Unity name string per read)
         // on every frame, or a cache that survives Invalidate.
         [Fact]
@@ -500,30 +553,164 @@ namespace Parsek.Tests
     }
 
     /// <summary>
-    /// Step 3 is LOG ONLY (design-map-lines-by-section.md 7.4): a source gate that no draw
-    /// reads the group. The lookup is asked after every draw of a run is enqueued, its answer
-    /// reaches only the <c>Render run:</c> line, and no production code calls the draw
-    /// decisions of 3.1 to 3.4. The checker runs on the real sources and, mutated, must red.
+    /// The overlap fact the forward pass reads every frame (design-map-lines-by-section.md 2.7,
+    /// 2.8): <see cref="GhostMapPresence.IsStandaloneOverlapRecording"/> must answer exactly
+    /// what <see cref="GhostMapPresence.IsOverlapRecording"/> answers with no loop unit, the
+    /// auto-queue twin included.
     /// </summary>
-    public class MapGroupLogOnlyGateTests
+    [Collection("Sequential")]
+    public class MapGroupOverlapFactTests : IDisposable
+    {
+        public MapGroupOverlapFactTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        public void Dispose()
+        {
+            ParsekSettings.CurrentOverrideForTesting = null;
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static Recording Loop(string id, double start, double end, LoopTimeUnit unit, double interval,
+            bool loop = true, bool enabled = true)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id, VesselName = id, PlaybackEnabled = enabled, LoopPlayback = loop,
+                LoopTimeUnit = unit, LoopIntervalSeconds = interval,
+            };
+            rec.Points.Add(new TrajectoryPoint { ut = start, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = end, bodyName = "Kerbin" });
+            return rec;
+        }
+
+        private static void AssertTwin(List<Recording> committed, ref int overlaps, ref int clear)
+        {
+            for (int i = -1; i <= committed.Count; i++)
+            {
+                for (int r = 0; r < committed.Count; r++)
+                {
+                    bool expected = GhostMapPresence.IsOverlapRecording(
+                        committed[r], i, committed, GhostPlaybackLogic.LoopUnitSet.Empty);
+                    bool actual = GhostMapPresence.IsStandaloneOverlapRecording(committed[r], i, committed);
+                    Assert.True(expected == actual, string.Format(CultureInfo.InvariantCulture,
+                        "rec={0} idx={1} queue={2}: predicate {3}, twin {4}", committed[r].RecordingId, i,
+                        committed.Count(GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue), expected, actual));
+                    if (expected) overlaps++; else clear++;
+                }
+            }
+        }
+
+        // catches (C7, step 4): the per-frame overlap fact differing from the predicate the map
+        // presence sweep reads (a recording drawn with its group while the sweep draws it as
+        // overlap copies, or the reverse): the auto-queue cadence (gap times queue size), a
+        // recording out of the queue, an index naming another recording or out of range.
+        [Fact]
+        public void Twin_AnswersLikeThePredicate()
+        {
+            int overlaps = 0, clear = 0;
+            foreach (double gap in new[] { double.NaN, 30.0, 45.0 })
+            {
+                ParsekSettings.CurrentOverrideForTesting = double.IsNaN(gap)
+                    ? null : new ParsekSettings { autoLoopIntervalSeconds = (float)gap };
+                for (int queued = 1; queued <= 8; queued++)
+                {
+                    var committed = new List<Recording>();
+                    for (int q = 0; q < queued; q++)
+                        committed.Add(Loop("auto" + q, 1000 + q, 1200 + q, LoopTimeUnit.Auto, 0));
+                    committed.Add(Loop("sec-overlap", 0, 300, LoopTimeUnit.Sec, 30));
+                    committed.Add(Loop("sec-clear", 0, 300, LoopTimeUnit.Sec, 500));
+                    committed.Add(Loop("auto-disabled", 0, 300, LoopTimeUnit.Auto, 0, enabled: false));
+                    committed.Add(Loop("auto-unlooped", 0, 300, LoopTimeUnit.Auto, 0, loop: false));
+                    committed.Add(Loop("auto-short", 0, 0.5, LoopTimeUnit.Auto, 0));
+                    AssertTwin(committed, ref overlaps, ref clear);
+                }
+            }
+            Assert.True(overlaps > 0 && clear > 0, "overlaps=" + overlaps + " clear=" + clear);
+            Assert.False(GhostMapPresence.IsStandaloneOverlapRecording(null, 0, new List<Recording>()));
+            Recording lone = Loop("lone", 0, 300, LoopTimeUnit.Auto, 0);
+            Assert.Equal(GhostMapPresence.IsOverlapRecording(lone, 0, null, GhostPlaybackLogic.LoopUnitSet.Empty),
+                GhostMapPresence.IsStandaloneOverlapRecording(lone, 0, null));
+        }
+
+        // catches (C7): a queue that grows past the overlap edge read late. With a 30 s gap a
+        // 200 s loop overlaps while the queue launches it within 200 s (six members) and not
+        // from seven on; the answer follows the list it is given, every call.
+        [Fact]
+        public void AutoQueue_FlipsWithTheQueueSizeOnTheSameCall()
+        {
+            var committed = new List<Recording>();
+            for (int q = 0; q < 6; q++) committed.Add(Loop("auto" + q, 1000, 1200, LoopTimeUnit.Auto, 0));
+            Assert.True(GhostMapPresence.IsStandaloneOverlapRecording(committed[0], 0, committed));
+            committed.Add(Loop("auto6", 1000, 1200, LoopTimeUnit.Auto, 0));
+            Assert.False(GhostMapPresence.IsStandaloneOverlapRecording(committed[0], 0, committed));
+            committed[6].LoopPlayback = false;
+            Assert.True(GhostMapPresence.IsStandaloneOverlapRecording(committed[0], 0, committed));
+            committed[0].LoopPlayback = false;
+            Assert.False(GhostMapPresence.IsStandaloneOverlapRecording(committed[0], 0, committed));
+        }
+    }
+
+    /// <summary>
+    /// Step 4 (design-map-lines-by-section.md 3.1, 3.6, 7.4): the head's group reaches the draw
+    /// ONLY through the named pure functions. In the forward pass the lookup follows the
+    /// before-data return and precedes the window, the window is
+    /// <c>DecideForwardRunWindow</c>'s (which alone reads today's early-return reasons and calls
+    /// <c>KeepsForwardRun</c> / <c>ResolveMapDrawWindow</c>), every later draw reads that window,
+    /// the seam bridges get its stop, and the one verbose read is the log tail's return after
+    /// the last draw. The lookup is read on every frame, its helper writes no draw state, the
+    /// overlap fact is read every frame without allocating, the lookup's own log lines format
+    /// nothing unless verbose is on, and no production file but <c>MapLineGroups.cs</c> names
+    /// the draw decisions of 3.2 to 3.4 (steps 5 to 7). The checker runs on the real sources
+    /// and, mutated, must red.
+    /// </summary>
+    public class MapGroupDrawGateTests
     {
         private const string RendererDir = "Display";
         private const string RendererMain = "Display/GhostTrajectoryPolylineRenderer.cs";
+        private const string ForwardArcsFile = "Display/GhostTrajectoryPolylineRenderer.ForwardArcs.cs";
+        private const string LookupFile = "Display/MapGroupLookup.cs";
         private const string ForwardSig = "private void DecideForwardWindowForRecording(";
+        private const string DrawHelper = "ResolveMapGroupForDraw";
+        private const string PieceHelper = "MapGroupPieceForLog";
+        private const string Decision = "DecideForwardRunWindow";
+        private const string VerboseRead = "IsVerboseEnabled";
 
-        // The draw decisions step 4 will wire; until then only their own file names them.
-        private static readonly string[] DrawDecisions =
+        // The draw decisions of steps 5 to 7: only their own file names them.
+        private static readonly string[] LaterDrawDecisions =
         {
-            "ResolveMapDrawWindow(", "ResolveLegClip(", "ResolveArcClip(", "DrawStopUT(",
-            "GroupDrawStopUT(", "ResolveLegDrawIndexRange(", "ForwardArcSampleIndex(",
-            "UnknownShapeStayDrawStopUT(", "AirPassDrawStopUT(",
+            "ResolveLegClip(", "ResolveArcClip(", "DrawStopUT(", "GroupDrawStopUT(", "ResolveLegDrawIndexRange(",
+            "ForwardArcSampleIndex(", "UnknownShapeStayDrawStopUT(", "AirPassDrawStopUT(",
         };
 
-        // What a draw is made of after the lookup: none of it may follow the call.
-        private static readonly string[] DrawStateAfterLookup =
+        // The step 4 decisions: named once each, inside DecideForwardRunWindow.
+        private static readonly string[] WindowDecisions = { "KeepsForwardRun(", "ResolveMapDrawWindow(" };
+
+        // Today's early-return reasons and window functions: only DecideForwardRunWindow reads them.
+        private static readonly string[] TodaysWindowReads =
         {
-            "pendingDraws", "pendingForwardArcs", "pendingBridge", ".Add(", "winStart =", "winStop =",
-            "winStart=", "winStop=", "DecideSeamBridges(", "frameForwardLegs++", "frameForwardArcs++",
+            "HasForwardRange", "IconOnClosedOrbit", "NoCurrentElement", "ResolveDrawFromUT(", "ResolveDrawStopUT(",
+        };
+
+        // The forward body's markers, in the order they must appear.
+        private static readonly string[] OrderedMarkers =
+        {
+            "ForwardRenderWindow.ComputeForwardWindow(",
+            "if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)",
+            "MapGroupAnswer mapGroup = ResolveMapGroupForDraw(",
+            "ForwardRunWindow runWindow = DecideForwardRunWindow(",
+            "if (!runWindow.Draw)",
+            "double winStart = runWindow.From;",
+            "double winStop = runWindow.Stop;",
+            "winStop = ClampChainDataEndForDescentTransfer(",
+            "pendingDraws.Add(",
+            "pendingForwardArcs.Add(",
+            "int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);",
+            "if (!ParsekLog.IsVerboseEnabled) return;",
+            "string mapGroupPiece = MapGroupPieceForLog(mapGroup, windowSegs, headUT);",
+            "LogRenderRun(RenderRunLogKey(",
         };
 
         private static string SourceRoot()
@@ -548,6 +735,8 @@ namespace Parsek.Tests
                 files[rel] = SourceScanText.StripCSharpComments(File.ReadAllText(path));
             }
             Assert.True(files.ContainsKey(RendererMain), "renderer not found");
+            Assert.True(files.ContainsKey(ForwardArcsFile), "forward arcs partial not found");
+            Assert.True(files.ContainsKey(LookupFile), "lookup not found");
             return files;
         }
 
@@ -560,7 +749,14 @@ namespace Parsek.Tests
             return n;
         }
 
-        /// <summary>The gate. Returns every violation; empty means log only.</summary>
+        private static int Words(string text, string word)
+            => Regex.Matches(text, @"(?<![A-Za-z0-9_])" + Regex.Escape(word) + @"(?![A-Za-z0-9_])").Count;
+
+        private static int MemberReads(string text, string member)
+            => Regex.Matches(text, @"\.\s*" + member + @"(?![A-Za-z0-9_])").Count;
+
+        /// <summary>The gate. Returns every violation; empty means the group reaches the draw
+        /// only through the named functions.</summary>
         internal static List<string> Check(IReadOnlyDictionary<string, string> files)
         {
             var bad = new List<string>();
@@ -568,6 +764,7 @@ namespace Parsek.Tests
             string rendererClass = string.Concat(files
                 .Where(kv => kv.Key.StartsWith(RendererDir + "/GhostTrajectoryPolylineRenderer", StringComparison.Ordinal))
                 .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value));
+            string maskedClass = SourceScanText.StripCommentsAndMaskLiterals(rendererClass);
 
             int sig = renderer.IndexOf(ForwardSig, StringComparison.Ordinal);
             if (sig < 0) { bad.Add("forward pass not found"); return bad; }
@@ -576,59 +773,113 @@ namespace Parsek.Tests
             string maskedBody = SourceScanText.BraceMatchedBlock(masked, open);
             string body = renderer.Substring(open, maskedBody.Length);
 
-            int bridges = body.LastIndexOf("DecideSeamBridges(", StringComparison.Ordinal);
-            int gate = body.IndexOf("if (!ParsekLog.IsVerboseEnabled) return;", StringComparison.Ordinal);
-            int call = body.IndexOf("ResolveMapGroupForRenderLog(", StringComparison.Ordinal);
-            int line = body.IndexOf("LogRenderRun(RenderRunLogKey(", StringComparison.Ordinal);
-            if (bridges < 0 || gate < 0 || call < 0 || line < 0)
-                bad.Add("forward pass lost a marker: bridges=" + bridges + " gate=" + gate + " call=" + call + " line=" + line);
+            // 1. Order: the before-data return, the lookup, the window, then every draw; the
+            // bridges get the window's stop; the verbose return and the piece come after them.
+            int last = -1;
+            string lastMarker = "(start)";
+            foreach (string m in OrderedMarkers)
+            {
+                int at = body.IndexOf(m, StringComparison.Ordinal);
+                if (at < 0) { bad.Add("forward pass lost a marker: " + m); continue; }
+                if (at < last) bad.Add("order: " + m + " before " + lastMarker);
+                last = at;
+                lastMarker = m;
+            }
+            int decideAt = body.IndexOf(OrderedMarkers[3], StringComparison.Ordinal);
+            int noDrawAt = body.IndexOf(OrderedMarkers[4], StringComparison.Ordinal);
+            int gateAt = body.IndexOf("if (!ParsekLog.IsVerboseEnabled) return;", StringComparison.Ordinal);
+
+            // 2. The answer reaches the draw only as DecideForwardRunWindow's group argument;
+            // its other reads are the log tail's.
+            if (Words(maskedClass, "mapGroup") != 4)
+                bad.Add("mapGroup: expected the declaration, the window decision and two log reads, got "
+                    + Words(maskedClass, "mapGroup"));
+            foreach (Match m in Regex.Matches(maskedBody, @"(?<![A-Za-z0-9_])mapGroup(?![A-Za-z0-9_])"))
+            {
+                bool declaration = m.Index >= 15
+                    && maskedBody.Substring(m.Index - 15, 15) == "MapGroupAnswer ";
+                bool decision = decideAt >= 0 && noDrawAt > decideAt && m.Index > decideAt && m.Index < noDrawAt
+                    && maskedBody.Substring(m.Index).StartsWith("mapGroup.Group,", StringComparison.Ordinal);
+                bool logTail = gateAt >= 0 && m.Index > gateAt;
+                if (!declaration && !decision && !logTail)
+                    bad.Add("mapGroup read outside the window decision and the log tail at forward-body offset " + m.Index);
+            }
+            if (Words(maskedClass, "runWindow") != 4
+                || Count(maskedClass, "runWindow.Draw") != 1 || Count(maskedClass, "runWindow.From") != 1
+                || Count(maskedClass, "runWindow.Stop") != 1)
+                bad.Add("runWindow: expected the declaration and one read each of Draw, From and Stop");
+
+            // 3. The window is assigned once, from the decision; only the C4 clamp narrows it.
+            int winStartWrites = Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])winStart\s*=(?!=)").Count;
+            int winStopWrites = Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])winStop\s*=(?!=)").Count;
+            if (winStartWrites != 1 || winStopWrites != 2
+                || Count(maskedClass, "winStop = ClampChainDataEndForDescentTransfer(") != 1)
+                bad.Add("draw window written outside the decision and the C4 clamp: winStart=" + winStartWrites
+                    + " winStop=" + winStopWrites);
+
+            // 4. Today's early returns and window functions: read only by the decision.
+            string decisionBody = MethodBody(maskedClass, Decision);
+            if (decisionBody == null) bad.Add("decision not found: " + Decision);
             else
             {
-                if (!(bridges < gate && gate < call && call < line))
-                    bad.Add("order: the lookup (and its verbose return) must follow every draw and precede only the Render run line");
-                string after = body.Substring(call);
-                foreach (string s in DrawStateAfterLookup)
-                    if (after.Contains(s)) bad.Add("draw state after the lookup: " + s);
-                // ANY verbose read before the last draw can skip a draw on a player's setting,
-                // whatever its spelling (== false, a local, a ternary).
-                for (int i = maskedBody.IndexOf(VerboseRead, StringComparison.Ordinal); i >= 0;
-                     i = maskedBody.IndexOf(VerboseRead, i + VerboseRead.Length, StringComparison.Ordinal))
-                    if (i < bridges) bad.Add("verbose read before the draws at forward-body offset " + i);
+                foreach (string t in TodaysWindowReads)
+                    if (Count(maskedClass, t) - Count(decisionBody, t) != (t == "ResolveDrawStopUT(" ? 1 : 0))
+                        bad.Add("today's window read outside " + Decision + ": " + t);
+                foreach (string d in WindowDecisions)
+                    if (Count(decisionBody, "MapLineGroups." + d) != 1)
+                        bad.Add(Decision + " must call MapLineGroups." + d + " once");
+                foreach (Match m in Regex.Matches(decisionBody, @"MapLineGroups\.([A-Za-z_]\w*)"))
+                    if (!WindowDecisions.Contains(m.Groups[1].Value + "("))
+                        bad.Add(Decision + " calls another group function: " + m.Groups[1].Value);
+                if (Count(decisionBody, "BeforeDataStart") != 1)
+                    bad.Add(Decision + " lost the before-data skip");
             }
-            // The renderer reads verbose in three places: the two frame lookups (null when off)
-            // and the forward return above. A new one may skip a draw: re-check it, then raise this.
-            int verboseReads = Count(SourceScanText.StripCommentsAndMaskLiterals(rendererClass), VerboseRead);
-            if (verboseReads != 3 || Count(rendererClass, "frameMapGroupLookup = ParsekLog.IsVerboseEnabled ?") != 2)
-                bad.Add("verbose read in the renderer: expected three (two frame lookups, one forward return), got "
-                    + verboseReads);
+            if (Count(maskedClass, Decision + "(") != 2)
+                bad.Add(Decision + ": expected one definition and one call");
 
-            // The answer and its piece reach only the Render run line's state, and the state's
-            // group and piece only the token formatter.
-            if (Count(rendererClass, "mapGroupLog") != 2 || Count(rendererClass, "Group = mapGroupLog") != 1)
-                bad.Add("mapGroupLog read outside the Render run line");
-            if (Count(rendererClass, "mapGroupPiece") != 2 || Count(rendererClass, "Piece = mapGroupPiece") != 1)
-                bad.Add("mapGroupPiece read outside the Render run line");
-            string maskedClass = SourceScanText.StripCommentsAndMaskLiterals(rendererClass);
-            string helperBody = MethodBody(maskedClass, HelperName) ?? "";
-            if (Count(rendererClass, "FormatRenderRunTokens(") != 1
+            // 5. The lookup is read on every frame: one verbose read in the renderer, the log
+            // tail's return, after the last draw.
+            if (Count(maskedClass, VerboseRead) != 1)
+                bad.Add("verbose read in the renderer: expected one (the forward log tail), got "
+                    + Count(maskedClass, VerboseRead));
+            if (Count(rendererClass, "frameMapGroupLookup = tsCtl.CurrentMapGroupLookup;") != 1
+                || Count(rendererClass, "frameMapGroupLookup = flCtl.CurrentMapGroupLookup;") != 1
+                || Count(maskedClass, "frameMapGroupLookup") != 5)
+                bad.Add("frameMapGroupLookup: expected the field, two unconditional frame assignments and two helper reads");
+
+            // 6. The answer's group is read by the window decision's argument and the token
+            // formatter, and inside the two helpers; the piece only by the formatter.
+            string drawHelper = MethodBody(maskedClass, DrawHelper) ?? "";
+            string pieceHelper = MethodBody(maskedClass, PieceHelper) ?? "";
+            if (MemberReads(maskedClass, "Group") - MemberReads(drawHelper, "Group") - MemberReads(pieceHelper, "Group") != 2
+                || Count(rendererClass, "FormatRenderRunTokens(") != 1
                 || !rendererClass.Contains("FormatRenderRunTokens(s.Group, s.Piece)")
-                || MemberReads(maskedClass, "Group") - MemberReads(helperBody, "Group") != 1
-                || MemberReads(maskedClass, "Piece") - MemberReads(helperBody, "Piece") != 1)
-                bad.Add("a group read in the renderer outside the lookup helper and the token formatter");
-            if (Count(rendererClass, "frameMapGroupLookup") != 4)
-                bad.Add("frameMapGroupLookup: expected the field, two frame assignments and one read");
-            if (Count(rendererClass, "ResolveMapGroupForRenderLog(") != 2)
-                bad.Add("ResolveMapGroupForRenderLog: expected one definition and one call");
+                || MemberReads(maskedClass, "Piece") != 1)
+                bad.Add("a group read in the renderer outside the window decision, the helpers and the token formatter");
+            if (Count(maskedClass, DrawHelper + "(") != 2) bad.Add(DrawHelper + ": expected one definition and one call");
+            if (Count(maskedClass, PieceHelper + "(") != 2) bad.Add(PieceHelper + ": expected one definition and one call");
 
-            CheckHelperWritesNoDrawState(rendererClass, bad);
+            CheckHelperWritesNoDrawState(maskedClass, DrawHelper, bad);
+            CheckHelperWritesNoDrawState(maskedClass, PieceHelper, bad);
+            if (Count(drawHelper, "GhostMapPresence.IsStandaloneOverlapRecording(") != 1
+                || Count(drawHelper, "IsOverlapRecording(") != 0)
+                bad.Add("overlap fact not asked through GhostMapPresence.IsStandaloneOverlapRecording (the predicate allocates per auto-queue member)");
 
+            // 7. The lookup's own lines format nothing unless verbose is on.
+            CheckLookupLogging(files[LookupFile], bad);
+
+            // 8. Files: steps 5 to 7's decisions are named only by their own file; the window
+            // decisions only by DecideForwardRunWindow; the lookup only by its owners.
             foreach (KeyValuePair<string, string> kv in files)
             {
                 if (kv.Key == "Display/MapLineGroups.cs") continue;
-                foreach (string d in DrawDecisions)
-                    if (kv.Value.Contains("MapLineGroups." + d) || (kv.Key == "Display/MapGroupLookup.cs" && kv.Value.Contains(d)))
+                foreach (string d in LaterDrawDecisions)
+                    if (kv.Value.Contains("MapLineGroups." + d) || (kv.Key == LookupFile && kv.Value.Contains(d)))
                         bad.Add("draw decision named in " + kv.Key + ": " + d);
-                bool lookupOwner = kv.Key == "Display/MapGroupLookup.cs" || kv.Key == RendererMain
+                foreach (string d in WindowDecisions)
+                    if (Count(kv.Value, "MapLineGroups." + d) != (kv.Key == ForwardArcsFile ? 1 : 0))
+                        bad.Add("window decision named in " + kv.Key + ": " + d);
+                bool lookupOwner = kv.Key == LookupFile || kv.Key == RendererMain
                     || kv.Key == "Controllers/ParsekFlight.cs" || kv.Key == "Controllers/ParsekTrackingStation.cs";
                 if (!lookupOwner && (kv.Value.Contains("MapGroupLookup") || kv.Value.Contains("MapGroupAnswer")))
                     bad.Add("map group lookup named outside its owners: " + kv.Key);
@@ -636,19 +887,31 @@ namespace Parsek.Tests
             return bad;
         }
 
-        private static int MemberReads(string text, string member)
-            => Regex.Matches(text, @"\.\s*" + member + @"(?![A-Za-z0-9_])").Count;
+        // Every Verbose call of the lookup sits behind a verbose read, and the per-frame answer
+        // log returns before it composes anything.
+        private static void CheckLookupLogging(string lookup, List<string> bad)
+        {
+            string masked = SourceScanText.StripCommentsAndMaskLiterals(lookup);
+            int plain = Regex.Matches(masked, @"ParsekLog\.Verbose\(").Count;
+            int guarded = Regex.Matches(masked, @"if\s*\([^()]*ParsekLog\.IsVerboseEnabled\)\s*ParsekLog\.Verbose\(").Count;
+            if (plain != guarded)
+                bad.Add("lookup formats a Verbose line with verbose off: " + (plain - guarded) + " unguarded");
+            if (Regex.IsMatch(masked, @"ParsekLog\.(VerboseRateLimited|VerboseOnChange|Info|InfoRateLimited)\("))
+                bad.Add("lookup logs through an eager (non-composed) per-frame call");
+            string log = MethodBody(masked, "LogAnswer");
+            if (log == null) { bad.Add("lookup LogAnswer not found"); return; }
+            int ret = log.IndexOf("ParsekLog.IsVerboseEnabled) return;", StringComparison.Ordinal);
+            if (ret < 0 || log.IndexOf("ParsekLog.", StringComparison.Ordinal) != ret)
+                bad.Add("lookup LogAnswer composes before its verbose return");
+        }
 
-        private const string VerboseRead = "IsVerboseEnabled";
-        private const string HelperName = "ResolveMapGroupForRenderLog";
-
-        // A draw's state: the helper and what it calls may not name it at all.
+        // A draw's state: the helpers and what they call may not name it at all.
         private static readonly Regex DrawStateName = new Regex(
             @"(?<![A-Za-z0-9_])(pendingDraws\w*|pendingForwardArcs|pendingBridge\w*|bridgeLegScratch|"
             + @"drewNonOrbitalLegRecordings|chainRunProcessedThisFrame|forwardArcCache|frameForwardLegs|"
-            + @"frameForwardArcs|winStart|winStop|DecideSeamBridges)(?![A-Za-z0-9_])");
+            + @"frameForwardArcs|winStart|winStop|runWindow|DecideSeamBridges)(?![A-Za-z0-9_])");
 
-        // A collection write: allowed only on the helper's own candidate scratch.
+        // A collection write: allowed only on the draw helper's own candidate scratch.
         private static readonly Regex CollectionWrite = new Regex(
             @"(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*(?:\.\s*(?:Add|AddRange|Clear|Insert|Remove|RemoveAt|RemoveAll|"
             + @"RemoveWhere|Sort|Reverse)\s*\(|\[[^\]\n]*\]\s*=(?!=))");
@@ -662,26 +925,16 @@ namespace Parsek.Tests
         };
 
         /// <summary>
-        /// Scans the lookup helper's body, and every renderer method it calls unqualified
-        /// (transitively), for a draw's state or a collection write other than its own
-        /// candidate scratch; and requires the overlap fact to go through its memo.
+        /// Scans a helper's body, and every renderer method it calls unqualified (transitively),
+        /// for a draw's state or a collection write other than the candidate scratch.
         /// </summary>
-        private static void CheckHelperWritesNoDrawState(string rendererClass, List<string> bad)
+        private static void CheckHelperWritesNoDrawState(string masked, string helperName, List<string> bad)
         {
-            string masked = SourceScanText.StripCommentsAndMaskLiterals(rendererClass);
-            string helper = MethodBody(masked, HelperName);
-            if (helper == null) { bad.Add("helper not found: " + HelperName); return; }
-
-            int tryGet = helper.IndexOf("mapGroupOverlapMemo.TryGet(", StringComparison.Ordinal);
-            int ask = helper.IndexOf("IsOverlapRecording(", StringComparison.Ordinal);
-            int store = helper.IndexOf("mapGroupOverlapMemo.Store(", StringComparison.Ordinal);
-            if (ask >= 0 && !(tryGet >= 0 && tryGet < ask && ask < store
-                    && Count(helper, "IsOverlapRecording(") == 1))
-                bad.Add("overlap fact asked without the memo (a list per looped member per frame)");
-
-            var visited = new HashSet<string>(StringComparer.Ordinal) { HelperName };
+            string helper = MethodBody(masked, helperName);
+            if (helper == null) { bad.Add("helper not found: " + helperName); return; }
+            var visited = new HashSet<string>(StringComparer.Ordinal) { helperName };
             var queue = new Queue<KeyValuePair<string, string>>();
-            queue.Enqueue(new KeyValuePair<string, string>(HelperName, helper));
+            queue.Enqueue(new KeyValuePair<string, string>(helperName, helper));
             while (queue.Count > 0)
             {
                 KeyValuePair<string, string> m = queue.Dequeue();
@@ -702,7 +955,7 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>The body of the renderer method declared with this name, or null.</summary>
+        /// <summary>The body of the method declared with this name, or null.</summary>
         private static string MethodBody(string masked, string name)
         {
             Match decl = Regex.Match(masked,
@@ -723,10 +976,10 @@ namespace Parsek.Tests
             return SourceScanText.BraceMatchedBlock(masked, brace);
         }
 
-        // catches: the group result deciding a draw (read before or by a draw, or a draw
-        // decision called), which step 3 forbids.
+        // catches: the group deciding a draw anywhere but through DecideForwardRunWindow's
+        // window, a draw skipped on the log level, or a later step's decision wired early.
         [Fact]
-        public void ProductionSources_ReadTheGroupForTheLogOnly()
+        public void ProductionSources_TheGroupReachesTheDrawOnlyThroughTheWindowDecision()
         {
             List<string> bad = Check(ProductionSources());
             Assert.True(bad.Count == 0, string.Join("\n", bad));
@@ -738,66 +991,101 @@ namespace Parsek.Tests
         {
             Dictionary<string, string> real = ProductionSources();
             string r = real[RendererMain];
-            const string Call = "MapGroupAnswer mapGroupLog = ResolveMapGroupForRenderLog(";
-            const string Bridges = "int bridgesArmed = DecideSeamBridges(";
-            const string Line = "LogRenderRun(RenderRunLogKey(";
+            string arcs = real[ForwardArcsFile];
+            string lookup = real[LookupFile];
+            const string Decide = "ForwardRunWindow runWindow = DecideForwardRunWindow(";
+            const string Bridges = "int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);";
+            const string WinStop = "double winStop = runWindow.Stop;";
             const string Scratch = "mapGroupCandidateScratch.Clear();";
+            const string Gate = "if (!ParsekLog.IsVerboseEnabled) return;";
+            const string FrameLookup = "frameMapGroupLookup = flCtl.CurrentMapGroupLookup;";
+            const string Keeps = "!MapLineGroups.KeepsForwardRun(group, window.HasForwardRange)";
+            const string StaleLog = "if (ParsekLog.IsVerboseEnabled)\n                        ParsekLog.Verbose(Tag, \"Map group kept";
 
-            Assert.Contains(Call, r);
-            Assert.Contains(Bridges, r);
-            Assert.Contains(Line, r);
-            Assert.Contains(Scratch, r);
+            foreach (string m in new[] { Decide, Bridges, WinStop, Scratch, Gate, FrameLookup })
+                Assert.Contains(m, r);
+            Assert.Contains(Keeps, arcs);
+            Assert.Contains(StaleLog, lookup);
 
-            // 1. The lookup moved before the bridges.
-            string moved = r.Replace(Bridges,
-                "var early = ResolveMapGroupForRenderLog(rec, headUT, drawFrame, loopUnits, committed, windowSegs, false, out _);\n"
-                + "                " + Bridges);
-            AssertReds(real, moved, "order");
+            // 1. A draw enqueued before the window is decided.
+            AssertReds(real, RendererMain, r.Replace(Decide,
+                "pendingDraws.Add(default(PendingLegDraw));\n                " + Decide), "order: pendingDraws.Add(");
 
-            // 2. A draw window written from the answer after the lookup.
-            string written = r.Replace(Line, "winStop = mapGroupLog.Group.EndUT;\n                " + Line);
-            AssertReds(real, written, "winStop =");
+            // 1b. A second window decision that ignores the group.
+            AssertReds(real, RendererMain, r.Replace("MapGroupAnswer mapGroup = ResolveMapGroupForDraw(",
+                "ForwardRunWindow early = DecideForwardRunWindow(window, null, windowSegs, headUT, chainDataEndUT, surface);\n"
+                + "                MapGroupAnswer mapGroup = ResolveMapGroupForDraw("), "expected one definition and one call");
 
-            // 3. The verbose return moved before the draws.
-            string early = r.Replace("if (!ParsekLog.IsVerboseEnabled) return;", "")
-                .Replace(Bridges, "if (!ParsekLog.IsVerboseEnabled) return;\n                " + Bridges);
-            AssertReds(real, early, "order");
+            // 1c. The answer's per-frame log composed before the verbose return.
+            AssertReds(real, LookupFile, lookup.Replace("if (st == null || !ParsekLog.IsVerboseEnabled) return;",
+                "string eager = ParsekLog.ComposeKey(Tag, recordingId);\n            if (st == null || !ParsekLog.IsVerboseEnabled) return;"),
+                "LogAnswer composes before its verbose return");
 
-            // 4. A draw decision called from another file.
+            // 2. A draw stop written from the group past the decision.
+            AssertReds(real, RendererMain, r.Replace(WinStop,
+                WinStop + "\n                if (mapGroup.Group != null) winStop = mapGroup.Group.EndUT;"), "winStop");
+
+            // 3. Today's closed-orbit return read in the forward pass again.
+            AssertReds(real, RendererMain, r.Replace("if (!runWindow.Draw)",
+                "if (window.Reason == ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit) return;\n"
+                + "                if (!runWindow.Draw)"), "IconOnClosedOrbit");
+
+            // 4. The bridges given today's stop instead of the window's.
+            AssertReds(real, RendererMain, r.Replace(Bridges,
+                "int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, window.StopUT);"),
+                "forward pass lost a marker: int bridgesArmed");
+
+            // 5. The lookup skipped with verbose off again.
+            AssertReds(real, RendererMain, r.Replace(FrameLookup,
+                "frameMapGroupLookup = ParsekLog.IsVerboseEnabled ? flCtl.CurrentMapGroupLookup : null;"),
+                "verbose read in the renderer");
+
+            // 6. A verbose return before the draws.
+            AssertReds(real, RendererMain, r.Replace(Bridges, Gate + "\n                " + Bridges), "order");
+
+            // 7. The decision ignores the group (no bypass).
+            AssertReds(real, ForwardArcsFile, arcs.Replace(Keeps, "!window.HasForwardRange"),
+                "must call MapLineGroups.KeepsForwardRun");
+
+            // 8. The decision reads a later step's clip.
+            AssertReds(real, ForwardArcsFile, arcs.Replace("MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow(",
+                "double unused = MapLineGroups.DrawStopUT(group, headUT, runDataEndUT);\n"
+                + "            MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow("), "DrawStopUT(");
+
+            // 9. The helper clears a draw list.
+            AssertReds(real, RendererMain, r.Replace(Scratch, Scratch + "\n                pendingDraws.Clear();"),
+                "helper writes draw state: pendingDraws");
+
+            // 10. A renderer method the helper calls clears the forward arcs.
+            AssertReds(real, RendererMain, r.Replace(Scratch, Scratch + "\n                NoteMapGroupAsked();")
+                .Replace("private int DecideSeamBridges(",
+                    "private void NoteMapGroupAsked() { pendingForwardArcs.Clear(); }\n\n            private int DecideSeamBridges("),
+                "pendingForwardArcs in NoteMapGroupAsked");
+
+            // 11. The overlap fact asked through the allocating predicate.
+            AssertReds(real, RendererMain, r.Replace("GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed)",
+                "GhostMapPresence.IsOverlapRecording(member.rec, member.index, committed, loopUnits)"),
+                "overlap fact not asked through GhostMapPresence.IsStandaloneOverlapRecording");
+
+            // 12. A lookup log line formatted with verbose off.
+            AssertReds(real, LookupFile, lookup.Replace(StaleLog,
+                "if (true)\n                        ParsekLog.Verbose(Tag, \"Map group kept"), "unguarded");
+
+            // 13. A later step's decision called from another file.
             var other = new Dictionary<string, string>(real);
             other["Display/GhostOrbitArcPrefix.cs"] = "class X { void M() { MapLineGroups.ResolveArcClip(0, 1, 0, null, 0, false, false); } }";
             Assert.Contains(Check(other), v => v.Contains("ResolveArcClip"));
 
-            // 5. The lookup named by another module.
+            // 14. The lookup named by another module.
             var outside = new Dictionary<string, string>(real);
             outside["UI/Spy.cs"] = "class Y { MapGroupLookup l; }";
             Assert.Contains(Check(outside), v => v.Contains("UI/Spy.cs"));
-
-            // 6. The helper itself clears a draw list.
-            AssertReds(real, r.Replace(Scratch, Scratch + "\n                pendingDraws.Clear();"),
-                "helper writes draw state: pendingDraws");
-
-            // 7. Another verbose-conditional return before the draws, the real one kept.
-            AssertReds(real, r.Replace(Bridges,
-                "if (ParsekLog.IsVerboseEnabled == false) return;\n                " + Bridges),
-                "verbose read before the draws");
-
-            // 8. A renderer method the helper calls clears the forward arcs.
-            string viaCallee = r.Replace(Scratch, Scratch + "\n                NoteMapGroupAsked();")
-                .Replace("private int DecideSeamBridges(",
-                    "private void NoteMapGroupAsked() { pendingForwardArcs.Clear(); }\n\n            private int DecideSeamBridges(");
-            AssertReds(real, viaCallee, "pendingForwardArcs in NoteMapGroupAsked");
-
-            // 9. The overlap fact asked every frame, past its memo.
-            AssertReds(real, r.Replace(Scratch, Scratch
-                    + "\n                bool eager = GhostMapPresence.IsOverlapRecording(rec, 0, committed, loopUnits);"),
-                "overlap fact asked without the memo");
         }
 
-        private static void AssertReds(Dictionary<string, string> real, string mutated, string expect)
+        private static void AssertReds(Dictionary<string, string> real, string file, string mutated, string expect)
         {
-            Assert.NotEqual(real[RendererMain], mutated);
-            var files = new Dictionary<string, string>(real) { [RendererMain] = mutated };
+            Assert.NotEqual(real[file], mutated);
+            var files = new Dictionary<string, string>(real) { [file] = mutated };
             List<string> bad = Check(files);
             Assert.True(bad.Any(v => v.Contains(expect)), "expected a violation naming '" + expect + "', got: "
                 + string.Join(" | ", bad));

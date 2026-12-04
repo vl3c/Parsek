@@ -89,6 +89,47 @@ namespace Parsek.Display
             return runStopUT;
         }
 
+        /// <summary>What the forward pass draws this frame (design-map-lines-by-section.md 3.1):
+        /// whether it goes on at all, and the window <c>[From, Stop]</c> its legs, arcs and seam
+        /// bridges read.</summary>
+        internal struct ForwardRunWindow
+        {
+            public bool Draw;
+            public double From;
+            public double Stop;
+            public bool FromProfile;
+        }
+
+        /// <summary>
+        /// PURE window decision of the forward pass (design-map-lines-by-section.md 3.1). A head
+        /// before the run's data never draws. With no <paramref name="group"/> it is today's
+        /// window exactly: no draw unless <paramref name="window"/> has a forward range, then from
+        /// <see cref="ForwardRenderWindow.ResolveDrawFromUT"/> to <see cref="ResolveDrawStopUT"/>.
+        /// With a group no other early return fires (<see cref="MapLineGroups.KeepsForwardRun"/>)
+        /// and the window is <see cref="MapLineGroups.ResolveMapDrawWindow"/>'s: from the head to
+        /// the group's drawing stop, clamped to <paramref name="runDataEndUT"/>. The C4 descent
+        /// clamp is the caller's, applied after.
+        /// </summary>
+        internal static ForwardRunWindow DecideForwardRunWindow(
+            ForwardRenderWindow.ForwardWindow window, MapLineGroup group,
+            IReadOnlyList<OrbitSegment> windowSegs, double headUT, double runDataEndUT,
+            BodySurfaceProvider surface)
+        {
+            if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart
+                || !MapLineGroups.KeepsForwardRun(group, window.HasForwardRange))
+                return new ForwardRunWindow { Draw = false, From = double.NaN, Stop = double.NaN };
+            double fallbackFrom = double.NaN;
+            double fallbackStop = double.NaN;
+            if (group == null)
+            {
+                fallbackFrom = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+                fallbackStop = ResolveDrawStopUT(windowSegs, headUT, window.StopUT, surface);
+            }
+            MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow(
+                group, headUT, fallbackFrom, fallbackStop, runDataEndUT);
+            return new ForwardRunWindow { Draw = true, From = w.From, Stop = w.Stop, FromProfile = w.FromProfile };
+        }
+
         /// <summary>
         /// Chain-aware run membership (playtest-4 chain-boundary fix): the recordings whose legs/arcs
         /// participate in ONE render run. A chain (shared <c>Recording.ChainId</c>) splits one logical

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Display;
 using Xunit;
 
 namespace Parsek.Tests
@@ -426,6 +427,196 @@ namespace Parsek.Tests
             MapLegClip ahead = MapLineGroups.ResolveLegClip(g[2], false, false, 15010, 16000, 15000,
                 double.NaN, double.NaN, runDataEndUT: 14000);
             Assert.False(ahead.Draw);
+        }
+    }
+
+    /// <summary>
+    /// The forward pass's wired window decision (3.1, step 4):
+    /// <c>GhostTrajectoryPolylineRenderer.DecideForwardRunWindow</c> over a real
+    /// <c>ComputeForwardWindow</c>. With no group it is today's window for every reason (C8);
+    /// with one only the before-data skip stops the run (A1, A2).
+    /// </summary>
+    public class MapGroupForwardRunWindowTests
+    {
+        private const double KerbinMu = 3.5316e12;
+        private static readonly Func<string, double> Mu = body => body == "Kerbin" ? KerbinMu : 6.5138398e10;
+
+        private static GhostTrajectoryPolylineRenderer.BodySurfaceProvider Surface()
+            => (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+            {
+                info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = body == "Kerbin" ? 600000 : 200000 };
+                return true;
+            };
+
+        private static GhostTrajectoryPolylineRenderer.ForwardRunWindow Decide(MapLineGroup group,
+            List<OrbitSegment> segs, double head, double dataEnd, double dataStart,
+            out ForwardRenderWindow.ForwardWindow window)
+        {
+            window = ForwardRenderWindow.ComputeForwardWindow(segs, head, Mu, dataEnd, dataStart);
+            return GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(window, group, segs, head, dataEnd, Surface());
+        }
+
+        private static MapLineGroup[] Stay()
+            => MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 10000, first: MapLineFixtures.InOrbit(),
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.PlaneChange, 3000, 3040) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 10000, 20000)));
+
+        // A parking conic over more than one period (about 1958 s at 700 km).
+        private static List<OrbitSegment> FullLoop()
+            => new List<OrbitSegment> { MapLineFixtures.Conic(0, 10000, 700000) };
+
+        // catches (C8): a recording with no group drawing anything but today's window: the
+        // early returns of every ComputeForwardWindow reason, ResolveDrawFromUT and
+        // ResolveDrawStopUT, exactly (infinities included).
+        [Fact]
+        public void NoGroup_IsTodaysWindowForEveryReason()
+        {
+            var sets = new List<List<OrbitSegment>>
+            {
+                null,
+                new List<OrbitSegment>(),
+                FullLoop(),
+                new List<OrbitSegment> { MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(500, 900, 800000) },
+                new List<OrbitSegment>
+                {
+                    MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(400, 800, 900000, body: "Mun"),
+                },
+                new List<OrbitSegment>
+                {
+                    MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(400, 600, 700000),
+                    MapLineFixtures.Conic(700, 9000, 750000),
+                },
+            };
+            double[] heads = { double.NaN, 10, 50, 100, 200, 399.9, 450, 650, 1000, 5000, 12000 };
+            double[] ends = { double.NegativeInfinity, 950, 12000 };
+            double[] starts = { double.NaN, 0, 60 };
+            var reasons = new HashSet<ForwardRenderWindow.ForwardStopReason>();
+            int drawn = 0, skipped = 0;
+            foreach (List<OrbitSegment> segs in sets)
+            foreach (double head in heads)
+            foreach (double end in ends)
+            foreach (double start in starts)
+            {
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(null, segs, head, end, start,
+                    out ForwardRenderWindow.ForwardWindow w);
+                reasons.Add(w.Reason);
+                bool today = w.HasForwardRange && w.Reason != ForwardRenderWindow.ForwardStopReason.BeforeDataStart;
+                Assert.Equal(today, d.Draw);
+                Assert.False(d.FromProfile);
+                if (!d.Draw) { skipped++; continue; }
+                drawn++;
+                Assert.Equal(ForwardRenderWindow.ResolveDrawFromUT(w.RunStartUT, head), d.From);
+                Assert.Equal(GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(segs, head, w.StopUT, Surface()), d.Stop);
+            }
+            Assert.True(drawn > 0 && skipped > 0, "drawn=" + drawn + " skipped=" + skipped);
+            foreach (ForwardRenderWindow.ForwardStopReason r in Enum.GetValues(typeof(ForwardRenderWindow.ForwardStopReason)))
+                Assert.True(reasons.Contains(r), "reason never reached: " + r);
+        }
+
+        // catches (A1, R4): with a group, an icon on a full-loop closed orbit ends the pass as
+        // today (nothing ahead) instead of drawing the orbit change ahead on it.
+        [Fact]
+        public void Grouped_IconOnClosedOrbit_DrawsTheOrbitChangeAhead()
+        {
+            MapLineGroup stay = Stay()[0];
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, FullLoop(), 1000, 10000, 0,
+                out ForwardRenderWindow.ForwardWindow w);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit, w.Reason);
+            Assert.False(today.Draw);
+
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(stay, FullLoop(), 1000, 10000, 0, out _);
+            Assert.True(d.Draw);
+            Assert.True(d.FromProfile);
+            Assert.Equal(1000, d.From);
+            Assert.Equal(3040, d.Stop);
+            // The plane change leg ahead draws (whole until step 5); a leg past the stay does not.
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(2990, 3040, d.From, d.Stop, 1000));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(3040, 3100, d.From, d.Stop, 1000));
+        }
+
+        // catches (A2): a grouped run with no orbit segment (a line flown in physics) ending the
+        // pass on NoCurrentElement, so the legs of the next chain member inside the group never
+        // draw; the head's own leg stays with the head-gated pass.
+        [Fact]
+        public void Grouped_NoCurrentElement_DrawsTheLegsAheadAcrossMembers()
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Ascent, 0, 200),
+                MapLineFixtures.Sec(ProfilePhaseKind.Circularization, 200, 300,
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Circularization, 270, 300) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 300, 5000, first: MapLineFixtures.InOrbit())));
+            MapLineGroup launch = g[MapLineGroups.Find(g, 50)];
+            Assert.Equal(300, launch.EndUT);
+            foreach (List<OrbitSegment> none in new[] { null, new List<OrbitSegment>() })
+            {
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, none, 50, 5000, 0,
+                    out ForwardRenderWindow.ForwardWindow w);
+                Assert.Equal(ForwardRenderWindow.ForwardStopReason.NoCurrentElement, w.Reason);
+                Assert.False(today.Draw);
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(launch, none, 50, 5000, 0, out _);
+                Assert.True(d.Draw);
+                Assert.Equal(50, d.From);
+                Assert.Equal(300, d.Stop);
+                // Member 1's leg holds the head (head-gated pass); member 2's legs ahead draw
+                // up to the group end, a leg of the next group does not.
+                Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(0, 120, d.From, d.Stop, 50));
+                Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(120, 260, d.From, d.Stop, 50));
+                Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(260, 300, d.From, d.Stop, 50));
+                Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(300, 340, d.From, d.Stop, 50));
+            }
+        }
+
+        // catches (C9, 3.1): a group drawing a recording that has not started yet; the
+        // before-data skip is an early return in both paths.
+        [Fact]
+        public void Grouped_BeforeDataStart_StillSkips()
+        {
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(Stay()[0], FullLoop(), 10, 10000, 100,
+                out ForwardRenderWindow.ForwardWindow w);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.BeforeDataStart, w.Reason);
+            Assert.False(d.Draw);
+        }
+
+        // catches (3.1): a head past the chain run's data end drawing a group's legs or arcs.
+        [Fact]
+        public void Grouped_HeadPastTheRunDataEnd_DrawsNothingAhead()
+        {
+            MapLineGroup transfer = Stay()[2];
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(14500, 16000, 900000) };
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(transfer, segs, 15000, 14000, 0, out _);
+            Assert.True(d.Draw);
+            Assert.Equal(15000, d.From);
+            Assert.Equal(15000, d.Stop);
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(15010, 15100, d.From, d.Stop, 15000));
+            Assert.Empty(GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, d.From, d.Stop, 15000, Surface()));
+            // A conic starting past the stop takes no seam bridge.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(15000, 16000, 15000, d.Stop));
+        }
+
+        // catches (the career Minmus ascent reading, 2026-12-04): a launch group stopping
+        // anywhere but at the circularization's end. Today the line runs on to the parking
+        // conic's start (520804.6 in the reading, here 322); with the group it stops at the
+        // burn's end (520782.6, here 300), so a coast leg after the burn no longer draws ahead
+        // of a climbing ghost, and the climb and the burn still do.
+        [Fact]
+        public void Grouped_LaunchGroupStopsAtTheCircularizationEnd()
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Ascent, 0, 200),
+                MapLineFixtures.Sec(ProfilePhaseKind.Circularization, 200, 300,
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Circularization, 270, 300) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 300, 5000, first: MapLineFixtures.InOrbit())));
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(322, 5000, 700000) };
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, segs, 100, 5000, 0, out _);
+            Assert.True(today.Draw);
+            Assert.Equal(322, today.Stop);
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(g[MapLineGroups.Find(g, 100)], segs, 100, 5000, 0, out _);
+            Assert.Equal(300, d.Stop);
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(200, 300, d.From, d.Stop, 100));
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(300, 322, today.From, today.Stop, 100));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(300, 322, d.From, d.Stop, 100));
         }
     }
 

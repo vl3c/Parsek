@@ -1,7 +1,8 @@
 # Map and Tracking Station lines by Mission Profile section
 
 Status: DESIGN (2026-12-03, revised after a clean review the same day); steps 1 and 2 BUILT
-2026-12-04, step 3 BUILT (log only) 2026-12-04, its three lanes owed a flight (7.4). Todo
+2026-12-04, step 3 BUILT (log only) 2026-12-04 and its three lanes flown green the same day, step 4
+BUILT 2026-12-04 (the group decides the forward window), its three lanes owed a flight (7.4). Todo
 MAP-LINES-BY-PROFILE-SECTION. Owner ruling of 2026-12-03 (`design-mission-profile.md` 4.10).
 Replaces, once built, the draw-window clause of `design-map-ts-render-architecture.md` Appendix A
 ("a later orbit or transfer appears only once the ghost is on it") and its "NEXT, not built"
@@ -349,8 +350,9 @@ so FRM-2, FW-23 and RF-7M forbid `Map groups: build failed` outright: a build th
 them, by design, and a healthy tree never prints it.
 
 Cost model. Verbose logging is ON by default in player builds (`ParsekSettings.verboseLogging`),
-so the lookup runs for every player on every map frame; the renderer skips it only with verbose off
-(the lookup is null and the forward pass returns before asking). After each move of the section
+so the lookup runs for every player on every map frame; at step 3 the renderer skipped it with
+verbose off (the lookup was null and the forward pass returned before asking), and from step 4 it
+runs with verbose off too (below). After each move of the section
 cache key, every tree a forward run touches gets one Profile / section build (`Recording sections
 built:`) and one group build (`Map groups built: ... ms=`), at most one tree per frame. Before this
 step those builds ran only for an expanded Recordings-table block. On a ready tree a question is
@@ -365,12 +367,10 @@ per-frame fallback, and on a frame whose lines are rate-limited away it allocate
 - a body's facts are read once per lookup (`MapGroupLookup` caches them by name until
   `Invalidate`), so the piece test does not name a Unity object each frame;
 - the overlap fact is asked only without a loop unit (the fallback reads the loop unit first) and
-  only of a looped member, and is kept per recording by `MapGroupFactMemo` while the loop-unit set
-  and committed list are the same objects of the same size, for at most 60 frames. The predicate
-  builds a list per call for an auto-queue loop, so such a member allocates once per refresh, not
-  per frame.
+  only of a looped member (step 3 memoized it for up to 60 frames; step 4 replaced the memo with
+  the exact per-frame fact below).
 
-The answer is logged and read by nothing else (7.4 step 3). The owed flights read the `ms=` of
+At step 3 the answer was logged and read by nothing else (7.4 step 3); from step 4 it decides the forward window (3.1). The owed flights read the `ms=` of
 `Map groups built:` (with the `Recording sections built:` line beside it); step 4 does not start
 before that number is read on a large tree (a career save with several long missions), because
 step 4 makes the build a draw dependency rather than a log one.
@@ -384,6 +384,44 @@ sections=7 recordings=6 ... ms=5.34` and one `Map groups built: ... lines=1 reco
 fallbackLines=0 ms=4.96`, both on the first map frame that drew the tree; the second map window
 built nothing, and no fallback, invalidation or failure line printed. About 10 ms once per tree per
 move of the section cache key, one tree per frame: the gate on step 4 is met.
+
+As built (step 4): the group is now a draw input, so the lookup runs on every map frame whether
+verbose logging is on or off (the controllers hand the renderer their lookup unconditionally), and
+the bullets above change as follows.
+
+- Logging formats nothing on a frame that prints nothing. Every Verbose the lookup writes is behind
+  `ParsekLog.IsVerboseEnabled` (`Invalidate`, the tree build's `Map groups built:`, the kept-stale
+  line), `LogAnswer` returns on its first statement when verbose is off and composes its on-change
+  identity lazily, and the renderer reads `IsVerboseEnabled` once, after the seam bridges, before
+  the `Render run:` piece test and line (`MapGroupDrawGateTests.CheckLookupLogging`).
+- The overlap fact is exact, not memoized. `MapGroupFactMemo` and its 60-frame window are gone (a
+  queue change could hold a stale `overlap` for up to 60 frames, about 1 s, and the stale answer
+  would now move a draw). `GhostMapPresence.IsStandaloneOverlapRecording(rec, index, committed)`
+  (`GhostMapPresence.OverlapSchedule.cs`, beside the predicate, so no new type joins the type knot)
+  answers per frame: outside the auto-loop queue it is `GhostMapPresence.IsOverlapRecording`
+  itself (which allocates nothing there); inside it, it counts the queue instead of building it
+  (`ResolveLoopInterval(...) * queueCount`, then `IsOverlapLoop`), O(committed) for an auto-queue
+  loop member only, allocation-free. `MapGroupOverlapFactTests` checks it against the predicate
+  over gaps NaN / 30 / 45 s, queues of 1 to 8 and every index.
+- The not-ready frame keeps the last groups. `Invalidate` moves each recording's last answered
+  entry to a stale slot; while the recording's tree is not ready (one tree built per frame), the
+  answer is the stale entry, still passed through `FrameFallbackReason` with this frame's facts, so
+  a loop unit or overlap that appeared meanwhile still falls back. A cache-key move therefore
+  draws no frame of today's window between two grouped frames. One Verbose per recording says so
+  (`Map group kept while its tree is rebuilt:`). The one case with no stale entry is the first map
+  frame of a scene (nothing answered yet): a recording in the k-th tree touched draws today's
+  window for up to k-1 frames, then its group, once. On the owner's 18-tree career save that is at
+  most 17 frames (about 0.3 s at 60 fps) on map entry, a single switch, never a toggle. It is not a
+  `line-blink`: the forward pass draws Parsek's own VectorLines, which the detector does not
+  measure, and no stock line changes visibility because of it (3.7).
+- Cost per frame per recording on a ready tree: per candidate member until one answers, one
+  hash-set read (`readyTrees`), `ForRecording` (two dictionary reads) and one dictionary read of
+  the line's groups; then `FrameFallbackReason` (a binary search in `Find`) and one dictionary read
+  of the recording's log state. The facts add `TryGetUnitForMember` per member and the overlap fact
+  (O(1), or the O(committed) count for an auto-queue loop member). `Sync` with the cache key runs
+  once per frame per controller. Nothing allocates, except the one log state per recording created
+  the first time it is asked and the once-per-reason strings. With verbose on, the composed log
+  calls add their rate-limit checks.
 
 ### 2.8 Fallbacks are decided per frame at lookup, never at build
 
@@ -454,6 +492,32 @@ MapDrawWindow ResolveMapDrawWindow(MapLineGroup? group, double headUT,
   `[head, group end]`). Without a group all three fire as today.
 - The C4 descent clamp (the re-aim descent-trigger member cap) still applies after, as a `min`; it
   never binds for a grouped run, because a chain with a loop unit falls back (2.8).
+
+As built (step 4): the forward pass (`DecideForwardWindowForRecording`) runs, in order, the chain
+members and `ComputeForwardWindow`, the `BeforeDataStart` return (both paths, before the lookup),
+the lookup (`ResolveMapGroupForDraw`, the chain run's facts and candidates of 2.8), then
+`DecideForwardRunWindow(window, group, windowSegs, head, runDataEnd, surface)`
+(`GhostTrajectoryPolylineRenderer.ForwardArcs.cs`), the one place the window is decided:
+
+- `BeforeDataStart`, or no group and `!window.HasForwardRange` (`MapLineGroups.KeepsForwardRun`):
+  no run. With a group, `IconOnClosedOrbit`, `NoCurrentElement` and the no-bracket case go on.
+- Otherwise `MapLineGroups.ResolveMapDrawWindow(group, head, fallbackFrom, fallbackStop,
+  runDataEnd)`, whose fallback pair is today's `ResolveDrawFromUT` / `ResolveDrawStopUT` and is
+  computed only when there is no group; so no group is today's window exactly (C8), the infinities
+  included.
+
+`winStart` and `winStop` are written from that answer only (`winStop` once more by the C4 clamp),
+and every run leg, run arc and bridge reads them. The run data end passed in is the chain run's
+`chainDataEndUT`, the per-member C4-clamped maximum. A head past the run data end that still has a
+group gets `Stop == From`, so nothing ahead draws. The source gate `MapGroupDrawGateTests`
+(replacing step 3's `MapGroupLogOnlyGateTests`) holds this shape: the group reaches the draw only
+as `DecideForwardRunWindow`'s argument, that decision calls only `KeepsForwardRun` and
+`ResolveMapDrawWindow`, today's window reads appear nowhere else in the pass, and the `Render run:`
+log tail (the piece test included) comes after the bridges behind the one verbose read; mutated
+sources red it (7.4). Legs are still drawn whole (the partial draw is step 5), so a group's stop
+decides which legs and arcs are in the window, not how much of one is drawn. Where step 4 and step
+5 meet, the reading taken is the one that draws no less than today for a grouped recording: a leg
+of the same orbit ahead inside a stay draws whole, as today, until step 5 clips it.
 
 ### 3.2 Legs: draw from the head on
 
@@ -589,6 +653,13 @@ hold the head).
 drawStop)` (`SeamBridges.cs:433-438`) receives the group's end as `drawStop`. So the bridge from the
 transfer burn leg to the transfer conic is armed (both are in the group), and a bridge into the
 next group's conic is not. A full-loop closed orbit is still skipped by `DecideSeamBridges`.
+
+As built (step 4): `DecideSeamBridges(scene, surface, drawFrame, head, winStop)` is called with the
+window's stop, so a grouped run passes the group's drawing stop (`DrawStopUT`, 2.8) and a fallback
+run today's stop; nothing else in the bridge code changed. Cells:
+`IsBridgeConicOutsideDrawWindow_GroupEnd_ArmsTheBurnToArcBridge` (a transfer burn's bridge into
+the transfer conic is armed with the group's stop and not with today's) and
+`RunDrawWindow_GroupedTransfer_DrawsNothingInTheNextBody`.
 
 ### 3.7 Group edges: the hand-over
 
@@ -973,7 +1044,7 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
 | 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. BUILT 2026-12-04 (2.3 "As built"; cells `ProfileOrbitShapeTests`, `MissionProfileSectionsMapTests.Exports_*`) except the cache instances (moved to step 3) and the preset (not built: 7.3 fixes no host UT or Mun phase for the transfer conic and hyperbola, no conic elements and no ascent path; its sequence is read by the analyzer in a cell instead, step 2). |
 | 2 | Pure functions, not wired: `MapLineGroups.Build` / `Find`, the per-frame fallback predicate, `ResolveMapDrawWindow`, `ResolveLegDrawIndexRange`, `ResolveArcClip`, the arc sample index | 7.2's new cells. BUILT 2026-12-04 (2.4 and 2.8 "As built"; `MapLineGroupsTests`, `MapGroupDrawTests.cs`, the fixture cells in `MissionProfileSectionsMapTests`, every fixture line tiling). The `ResolveLegDrawIndexRange` cells are in `MapLegDrawRangeTests`; the `RunDrawWindow_*`, bridge, stay-ellipse, source-gate and `LogContractTests` cells need the wiring (steps 3 to 7). |
 | 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). BUILT 2026-12-04 (2.2, 2.7, 2.8 and 7.1 "As built"; xUnit `MapGroupLookupTests`, the source gate `MapGroupLogOnlyGateTests`: in the forward pass the lookup and its verbose-only return follow every draw and the bridge decide, the answer reaches only the `Render run:` tokens, and no production file but `MapLineGroups.cs` names a draw decision; the lookup helper and every renderer method it calls name no draw state, any verbose read before the last draw reds, and the overlap fact goes through its memo; nine mutated sources red it). The three lanes carry shape-only clauses (any answer matches), forbid `Map groups: build failed`, and flew green on stock-minimal 2026-12-04 (`_1051`, `_1053`, `_1055`, all attempt 1): FRM-2 reads `groupSrc=profile` with groups ending 581.2, 881.2 and 1781.2, the RF-7M chain head reads `group=Fall groupEnd=2348.5 groupSrc=profile` (so 7.3's `drawStop=2348.[56]` re-pin applies), `ms=` 4.1 to 4.2 on these small trees and 4.96 (sections 5.34) on the six-recording Minmus tree of the owner's career save, read the same day (2.7), which meets the gate on step 4. Step 2's leftovers fixed with cells (`MapGroupLeftoverTests`): `ResolveLegClip` draws no orbit change ahead of a stay whose stop is at or before the change's first burn (it gave `From > To`); 3.3's 1 s arc behind a head at or past the stop is documented; `RecordingSections.LineConics` skips a null piece when it looks for the next piece, and a piece with no later non-null piece keeps its predicted tail. |
-| 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. |
+| 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. BUILT 2026-12-04 (2.7, 3.1 and 3.6 "As built"; branch `mapline-step4-local`). xUnit: `MapGroupForwardRunWindowTests` (C8 over every `ComputeForwardWindow` reason, R4 on a full-loop orbit, A2 across members with no conic, the before-data skip, a head past the data end, the career ascent reading), the transfer cells in `GhostTrajectoryPolylineBuildTests` (R3, G3, the bridge), `MissionProfileSectionsMapTests.Step4_*` (the FRM-2 and refly-a fixture windows: FRM-2's grouped window is today's at both marks, the pod chain's stop moves from Infinity to 2348.55), `MapGroupOverlapFactTests`, `MapGroupLookupTests` (the stale carry, the verbose-off answers), and the source gate `MapGroupDrawGateTests` with its mutation cell. Lanes: RF-7M re-pinned to 7.3's `drawStop=2348.[56] ... groupSrc=profile`; FRM-2's map group clause pinned to the step 3 readings (`group=Orbit`, `groupStart=281.2` / `881.2`, `groupEnd=581.2` / `1781.2`, `piece=stay`, `groupSrc=profile`); FW-23 not re-pinned (7.3). All three owe a flight on the step 4 build. |
 | 5 | The partial leg draw, both callers (3.2) | S1.6-render-parity, RF-7T, RF-8, VN-13 green; the marker ride cells. |
 | 6 | The arc patch clip and the full stay (3.3) | V1-map-dwell-mun-orbit and the C5 lanes with no `line-blink`; `GhostOrbitArcClipTests`; FRM-3's `frm3-on-short-stay` turns green. |
 | 7 | The forward current arc clip and the stay ellipse with no stock line (3.4, 3.5) | FW-23 (plus its new token); FRM-3 first full flight, then armed. |

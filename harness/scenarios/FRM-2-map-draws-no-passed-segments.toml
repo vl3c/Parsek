@@ -50,8 +50,13 @@ id = "FRM-2-map-draws-no-passed-segments"
 #   8 tier - operator until measured. 9 flight_efficiency.py owed after the first flight.
 #
 # STATUS: AUTHORED 2026-12-01, LIVE-PROVEN 2026-12-01 (`2026-12-01_1722`). The three map
-# group clauses (step 3 of design-map-lines-by-section.md) are added 2026-12-04 and owe a
-# flight on the step 3 build.
+# group clauses (step 3 of design-map-lines-by-section.md) were added 2026-12-04 and flew
+# green on the step 3 build (`2026-12-04_1051`), reading `groupSrc=profile piece=stay` on
+# both arcs (groups `Orbit [281.2,581.2]` and `[881.2,1781.2]`). Step 4 (the group decides
+# the draw window) pins those readings on the two marks; its groups end where today's stops
+# do, so `drawStop=` and the run census do not move (xUnit
+# `MissionProfileSectionsMapTests.Step4_Frm2Preset_GroupedWindowIsTodays`). The step 4
+# clauses owe a flight on the step 4 build.
 # =====================================================================================
 tier = "operator"
 description = "Regression lane for todos MAP-PASSED-SEGMENTS-DRAWN and MAP-FUTURE-ORBITS-DRAWN: on gloops-airshow plus the passed-segments-map preset (one non-looped recording: a KSC ascent, two partial parking arcs, a transfer arc and one arc after it), booted into the Tracking Station, the polyline renderer draws no other arc with the ghost on a parking arc or on the transfer arc: nothing it passed, no later orbit."
@@ -93,11 +98,13 @@ count = { min = 1, max = 1 }
 required = [
   "Render run: rec=frm-passed-orbits pid=[0-9]+ curIdx=0 runStart=-Infinity stopUT=Infinity reason=EndOfData runLegs\\+=0 runArcs\\+=0 drawFrom=(?:[34][0-9][0-9])\\.[0-9] [^\\n]*headUT=(?:[34][0-9][0-9])\\.[0-9] [^\\n]*drawStop=581\\.2[\\s\\S]*MISSIONMARK label=frm2-on-parking ut=",
   "MISSIONMARK label=frm2-on-parking ut=[\\s\\S]*Render run: rec=frm-passed-orbits pid=[0-9]+ curIdx=2 runStart=-Infinity stopUT=Infinity reason=EndOfData runLegs\\+=0 runArcs\\+=0 drawFrom=(?:1[12][0-9][0-9])\\.[0-9] [^\\n]*headUT=(?:1[12][0-9][0-9])\\.[0-9] [^\\n]*drawStop=1781\\.2[\\s\\S]*MISSIONMARK label=frm2-on-transfer ut=",
-  # Map lines by section, step 3 (LOG ONLY, design-map-lines-by-section.md 7.1 / 7.3): the
-  # map group lookup's tokens on the run line, its one tree build and its per-recording line.
-  # Shape only: a profile answer and every fallback both match, so the first flight on the
-  # step 3 build cannot red on the answer; it reads the answer for the groupSrc= pin 7.3 owes.
-  "Render run: rec=frm-passed-orbits [^\\n]*drawStop=[0-9.]+ group=\\S+ groupStart=\\S+ groupEnd=\\S+ piece=(?:stay|open|none) groupSrc=(?:profile|fallback:\\S+)",
+  # Map lines by section (design-map-lines-by-section.md 7.1 / 7.3): the map group lookup's
+  # tokens on the run line, its one tree build and its per-recording line. Step 3 pinned the
+  # shape only; step 4 (the group draws the window) pins the step 3 flight's readings on each
+  # mark: the head's own Orbit group, a profile answer, the head on a drawn conic, and a draw
+  # stop equal to the group end (today's stop, so the two clauses above stay as they are).
+  "Render run: rec=frm-passed-orbits pid=[0-9]+ curIdx=0 [^\\n]*drawStop=581\\.2 group=Orbit groupStart=281\\.2 groupEnd=581\\.2 piece=stay groupSrc=profile[\\s\\S]*MISSIONMARK label=frm2-on-parking ut=",
+  "MISSIONMARK label=frm2-on-parking ut=[\\s\\S]*Render run: rec=frm-passed-orbits pid=[0-9]+ curIdx=2 [^\\n]*drawStop=1781\\.2 group=Orbit groupStart=881\\.2 groupEnd=1781\\.2 piece=stay groupSrc=profile[\\s\\S]*MISSIONMARK label=frm2-on-transfer ut=",
   "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
   "Map group: rec=frm-passed-orbits idx=-?[0-9]+/[0-9]+ kind=\\S+ ",
 ]
