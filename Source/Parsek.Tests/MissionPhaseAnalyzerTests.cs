@@ -49,6 +49,28 @@ namespace Parsek.Tests
             return this;
         }
 
+        /// <summary>A section over the given recorded points (body-fixed lat / lon / alt). A
+        /// Relative section carries them as its body-fixed shadow, with anchor-local offsets
+        /// <paramref name="anchorLocal"/> (or none) as its frames.</summary>
+        internal ProfilePiece Points(SegmentEnvironment env, List<TrajectoryPoint> points,
+            ReferenceFrame frame = ReferenceFrame.Absolute, TrackSectionSource source = TrackSectionSource.Active,
+            List<TrajectoryPoint> anchorLocal = null)
+        {
+            double t0 = points[0].ut, t1 = points[points.Count - 1].ut;
+            double lo = points.Min(p => p.altitude), hi = points.Max(p => p.altitude);
+            bool relative = frame == ReferenceFrame.Relative;
+            b.AddTrackSection(new TrackSection
+            {
+                environment = env, referenceFrame = frame, source = source,
+                startUT = t0, endUT = t1,
+                frames = relative ? (anchorLocal ?? new List<TrajectoryPoint>()) : points,
+                bodyFixedFrames = relative ? points : null,
+                checkpoints = new List<OrbitSegment>(),
+                minAltitude = (float)lo, maxAltitude = (float)hi, sampleRateHz = 1f,
+            });
+            return this;
+        }
+
         private static double DefaultAlt(SegmentEnvironment env)
         {
             switch (env)

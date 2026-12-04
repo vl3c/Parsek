@@ -295,6 +295,9 @@ namespace Parsek
         internal static string ApPe(ProfileOrbit o)
             => "Ap " + Distance(o.ApoapsisAltitude) + ", Pe " + Distance(o.PeriapsisAltitude);
 
+        /// <summary>What a hover adds to an orbit of the measured tier (design 4.8.1).</summary>
+        internal const string MeasuredWording = "measured from the flight path";
+
         /// <summary>"about 140 km" for an orbit inferred from a held altitude.</summary>
         internal static string About(double altitude) => "about " + Distance(altitude);
 
@@ -305,11 +308,11 @@ namespace Parsek
         {
             if (!o.IsKnown) return Missing;
             if (o.Tier == ProfileEvidenceTier.Inferred) return About(o.HeldAltitude);
-            if (o.EncounterIsExit && o.HasElements)
+            if (o.EncounterIsExit && o.HasShape)
                 return "escape, Pe " + Distance(o.PeriapsisAltitude);
             if (!string.IsNullOrEmpty(o.Encounter) && o.DirectEncounter && !o.EncounterIsExit)
                 return o.Encounter + " encounter" + (double.IsNaN(encounterPe) ? "" : ", Pe " + Distance(encounterPe));
-            if (!o.HasElements)
+            if (!o.HasShape)
             {
                 if (o.Kind == ProfileOrbitKind.Falling) return "falling";
                 if (o.Kind == ProfileOrbitKind.Leaving) return "leaving";

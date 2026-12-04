@@ -96,8 +96,9 @@ namespace Parsek
         {
             if (!o.IsKnown) return "";
             if (o.Tier == ProfileEvidenceTier.Inferred) return ProfileLabels.About(o.HeldAltitude);
-            if (!o.HasElements) return "";
-            return o.Kind == ProfileOrbitKind.InOrbit ? ProfileLabels.OrbitShape(o) : ProfileLabels.ApPe(o);
+            if (!o.HasShape) return "";
+            string shape = o.Kind == ProfileOrbitKind.InOrbit ? ProfileLabels.OrbitShape(o) : ProfileLabels.ApPe(o);
+            return o.IsMeasuredOnly ? shape + " (" + ProfileLabels.MeasuredWording + ")" : shape;
         }
 
         private static string EventHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
@@ -120,7 +121,10 @@ namespace Parsek
                     return label + ".";
                 default:
                     string result = EventResult(line, e);
-                    return string.IsNullOrEmpty(result) ? label + "." : label + ": " + result + ".";
+                    if (string.IsNullOrEmpty(result)) return label + ".";
+                    bool measured = e.After.IsMeasuredOnly
+                        && (e.Kind == ProfileEventKind.SoiEntry || e.Kind == ProfileEventKind.SoiExit);
+                    return label + ": " + result + (measured ? " (" + ProfileLabels.MeasuredWording + ")" : "") + ".";
             }
         }
 
@@ -175,22 +179,23 @@ namespace Parsek
                 sb.Append(" Orbit after the burn is unknown: the vessel stayed in physics range and no orbit sample was recorded.");
                 return;
             }
-            if (!o.HasElements)
+            if (!o.HasShape)
             {
                 sb.Append(" Orbit after: ").Append(o.Kind == ProfileOrbitKind.Falling ? "falling" : "leaving");
                 if (!string.IsNullOrEmpty(o.Encounter)) sb.Append("; ").Append(o.Encounter).Append(" encounter");
                 sb.Append('.');
                 return;
             }
+            string orbitAfter = o.IsMeasuredOnly ? " Orbit after (" + ProfileLabels.MeasuredWording + "): " : " Orbit after: ";
             if (o.Energy == ProfileOrbitEnergy.Escaping && double.IsInfinity(o.ApoapsisAltitude))
             {
-                sb.Append(" Orbit after: escape, Pe ").Append(ProfileLabels.Distance(o.PeriapsisAltitude));
+                sb.Append(orbitAfter).Append("escape, Pe ").Append(ProfileLabels.Distance(o.PeriapsisAltitude));
                 if (!string.IsNullOrEmpty(o.Encounter) && !o.EncounterIsExit)
                     sb.Append("; ").Append(o.Encounter).Append(" encounter");
                 sb.Append('.');
                 return;
             }
-            sb.Append(" Orbit after: ").Append(ProfileLabels.ApPe(o));
+            sb.Append(orbitAfter).Append(ProfileLabels.ApPe(o));
             string inc = ProfileLabels.Inclination(o.InclinationDeg);
             if (!string.IsNullOrEmpty(inc)) sb.Append(", ").Append(inc);
             if (!string.IsNullOrEmpty(o.Encounter) && !o.EncounterIsExit)
