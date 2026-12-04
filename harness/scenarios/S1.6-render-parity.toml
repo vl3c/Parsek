@@ -226,9 +226,10 @@ kind = "seam"
 #    save carries verboseLogging = True, but more importantly nothing this
 #    scenario gates on needs it: MapRenderTrace.EmitAnomaly routes to
 #    ParsekLog.Info unconditionally (EmitRaw important:true), BATCH_COMPLETE is
-#    Info, and the two [TestRunner] measurement lines are Info. Only the
-#    probe-level `faithful-parity summary` is VerboseRateLimited, and that line
-#    is not a required contract here (see the header).
+#    Info, and the [TestRunner] measurement lines are Info. Only the
+#    probe-level `faithful-parity summary` is VerboseRateLimited; it is required
+#    since 2026-12-04, and the probe-lens test forces verbose on while it waits
+#    for it (header, THE PROBE LENS).
 #
 # RunTests is the single BATCH owner and there is exactly ONE of them.
 steps = [
