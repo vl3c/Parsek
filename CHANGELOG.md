@@ -6,8 +6,6 @@ All notable changes to Parsek are documented here.
 
 ## 1.0.4
 
-Not released yet.
-
 ### Mission Rewatch
 
 - **Rewatch a mission from the Space Center.** Its Missions-window button asks first, then replays
@@ -175,7 +173,7 @@ Not released yet.
 - **Science on a vessel Parsek spawned survives an aborted send.** It used to vanish instead of
   going back to its part. (SCIENCE-DATA-MOVES)
 - **A ship a later mission docked to, boarded or supplies can't be re-flown,** so it is no longer
-  taken away mid re-fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
+  taken away mid Re-Fly; the other half still can be. (REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER)
 - **That ship's Re-Fly slot is now closed for good in the save,** and a Re-Fly running on it when
   a route seals it can only be discarded. (REFLY-INTERACTION-SEAL-PERSIST)
 - **Launching a ship again after a rewind no longer leaves an empty view** when a later mission
