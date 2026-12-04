@@ -618,7 +618,9 @@ with no behaviour change, because the Recording module may not call up into Reai
   within 300 s before it (the orbit the next maneuver starts from); when the span is over 600 s a
   second pair is taken the same way from the coast's start (the orbit the previous maneuver left),
   filling the `FirstElements` / `LastElements` slots a stored coast fills. Otherwise one
-  measurement serves both.
+  measurement serves both. With two pairs, one under 60 s is dropped and the other is still
+  tried (supervisor decision 2026-12-04); when only one slot is measured it serves both, as one
+  checkpoint does on a stored coast.
 - The solver's velocity at the first point, with that point, gives the semi-major axis, the
   eccentricity and the inclination.
 
@@ -657,9 +659,10 @@ Refusals. Each falls through to the next tier; nothing is guessed:
 
 Margins. A measured orbit is good to a fraction of a percent, not to a metre, so every threshold a
 rule tests on it (periapsis against the floor, apoapsis against an SOI or a reach band, the period
-for a revolution, the correction ratio) must hold with the tested radius moved 1 % either way
-(for the period and the correction ratio: with each measured semi-major axis moved 1 % either
-way).
+for a revolution, the correction ratio) must hold with the tested radius moved either way by the
+larger of 1 % and 2 km (supervisor decision 2026-12-04: the accuracy gate's own floor, which a low
+orbit's 1 % is under) (for the period and the correction ratio: with each measured semi-major axis
+moved 1 % either way; a stored one stays put).
 Otherwise that one fact is unknown and the rule behaves as it does for an unknown orbit.
 
 `RecordingOptimizer.BodyFacts` gains `RotationPeriod` (sidereal seconds; the caller fills it from
@@ -1694,7 +1697,8 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   `half-arc-no-convergence`, `half-arcs-disagree`. Output per slot (`First` / `Last`): semi-major
   axis, eccentricity, inclination, periapsis and apoapsis radius (+infinity when open), closed.
   The margins are pure helpers there too: `CompareRadius` (Above / Below / Unknown with the
-  radius moved 1 % either way), `TryPeriodBounds`, `TryRelativeChangeBounds`.
+  radius moved either way by `RadiusMargin`, the larger of 1 % and 2 km), `TryPeriodBounds`,
+  `TryRelativeChangeBounds` (an overload moves only the measured side).
 - The caller's half, not built: gathering the coast's points as one de-duplicated list over the
   line (Absolute `frames`, or a Relative section's `bodyFixedFrames`, never its anchor-local
   `frames`; outside the atmosphere and the low band; one body), the coast bounds and the event

@@ -46,6 +46,9 @@ namespace Parsek
         /// <summary>Every threshold a rule tests on a measured value must hold with the value
         /// moved this fraction either way.</summary>
         internal const double MarginFraction = 0.01;
+        /// <summary>A measured radius is moved at least this far either way (metres): a low orbit's
+        /// 1 % is less than the accuracy gate's 2 km floor.</summary>
+        internal const double MarginFloorMeters = 2000.0;
 
         // Refusal reasons (stable strings: the caller logs them, tests pin them).
         internal const string RefuseBodyUnknown = "body-unknown";
@@ -132,8 +135,8 @@ namespace Parsek
         }
 
         /// <summary>A three-way reading of a measured value against a threshold with the
-        /// margin applied: Unknown when moving the value <see cref="MarginFraction"/> either way
-        /// changes the answer.</summary>
+        /// margin applied: Unknown when moving the value by the margin either way changes the
+        /// answer.</summary>
         internal enum MarginReading { Unknown = 0, Above, Below }
 
         // ------------------------------------------------------------------ the coast
@@ -174,10 +177,16 @@ namespace Parsek
             }
 
             result.TwoPairs = twoPairs;
-            result.HasLast = TryMeasurePair(usable, lastFrom, lastTo, body, out result.Last, out result.LastRefusal);
+            if (lastFrom >= 0)
+                result.HasLast = TryMeasurePair(usable, lastFrom, lastTo, body, out result.Last, out result.LastRefusal);
+            else
+                result.LastRefusal = RefuseSpanTooShort;
             if (twoPairs)
             {
-                result.HasFirst = TryMeasurePair(usable, firstFrom, firstTo, body, out result.First, out result.FirstRefusal);
+                if (firstFrom >= 0)
+                    result.HasFirst = TryMeasurePair(usable, firstFrom, firstTo, body, out result.First, out result.FirstRefusal);
+                else
+                    result.FirstRefusal = RefuseSpanTooShort;
             }
             else
             {
@@ -196,8 +205,11 @@ namespace Parsek
         internal static List<Sample> SelectUsable(
             IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs)
         {
-            var byUT = new SortedDictionary<double, Sample>();
             if (points == null) return new List<Sample>();
+            // Sorted input (the analyzer's line walk) takes one linear pass; anything else is
+            // sorted first. Equal UTs keep the later entry either way.
+            var kept = new List<Sample>(points.Count);
+            bool sorted = true;
             for (int i = 0; i < points.Count; i++)
             {
                 Sample s = points[i];
@@ -206,8 +218,21 @@ namespace Parsek
                 if (s.UT < coastStartUT + EdgeClearanceSeconds || s.UT > coastEndUT - EdgeClearanceSeconds)
                     continue;
                 if (NearEvent(s.UT, eventUTs)) continue;
-                byUT[s.UT] = s;
+                if (kept.Count > 0)
+                {
+                    double prev = kept[kept.Count - 1].UT;
+                    if (s.UT == prev)
+                    {
+                        kept[kept.Count - 1] = s;
+                        continue;
+                    }
+                    if (s.UT < prev) sorted = false;
+                }
+                kept.Add(s);
             }
+            if (sorted) return kept;
+            var byUT = new SortedDictionary<double, Sample>();
+            for (int i = 0; i < kept.Count; i++) byUT[kept[i].UT] = kept[i];
             return new List<Sample>(byUT.Values);
         }
 
@@ -216,7 +241,8 @@ namespace Parsek
         /// earliest one within <see cref="MaxBaselineSeconds"/> before it. When the usable span
         /// is over <see cref="SecondPairSpanSeconds"/>, a first pair the same way from the start:
         /// the first point and the latest one within <see cref="MaxBaselineSeconds"/> after it.
-        /// False (span-too-short) when the last pair is under <see cref="MinBaselineSeconds"/>.
+        /// A pair under <see cref="MinBaselineSeconds"/> is dropped (its indexes are -1): with two
+        /// pairs the other is still tried. False (span-too-short) when no pair is left.
         /// </summary>
         internal static bool TrySelectPairs(
             IList<Sample> usable, out int lastFrom, out int lastTo,
@@ -239,10 +265,7 @@ namespace Parsek
                 lastFrom = i;
             }
             if (usable[lastTo].UT - usable[lastFrom].UT < MinBaselineSeconds)
-            {
-                refusal = RefuseSpanTooShort;
-                return false;
-            }
+                lastFrom = lastTo = -1;
             if (usable[n - 1].UT - usable[0].UT > SecondPairSpanSeconds)
             {
                 twoPairs = true;
@@ -253,6 +276,13 @@ namespace Parsek
                     if (usable[i].UT - usable[0].UT > MaxBaselineSeconds) break;
                     firstTo = i;
                 }
+                if (usable[firstTo].UT - usable[firstFrom].UT < MinBaselineSeconds)
+                    firstFrom = firstTo = -1;
+            }
+            if (lastFrom < 0 && firstFrom < 0)
+            {
+                refusal = RefuseSpanTooShort;
+                return false;
             }
             return true;
         }
@@ -378,9 +408,10 @@ namespace Parsek
         // ------------------------------------------------------------------ margins
 
         /// <summary>
-        /// A measured radius against a threshold radius with the 1 % margin of 4.8.1: Above when
-        /// the radius moved 1 % down is still above, Below when moved 1 % up is still below,
-        /// else Unknown (the rule then behaves as for an unknown orbit). +infinity reads Above.
+        /// A measured radius against a threshold radius with the margin of 4.8.1: Above when
+        /// the radius moved down by <see cref="RadiusMargin"/> is still above, Below when moved up
+        /// by it is still below, else Unknown (the rule then behaves as for an unknown orbit).
+        /// +infinity reads Above.
         /// </summary>
         internal static MarginReading CompareRadius(double measuredRadius, double thresholdRadius)
         {
@@ -388,10 +419,16 @@ namespace Parsek
             if (double.IsPositiveInfinity(measuredRadius))
                 return double.IsPositiveInfinity(thresholdRadius) ? MarginReading.Unknown : MarginReading.Above;
             if (double.IsPositiveInfinity(thresholdRadius)) return MarginReading.Below;
-            if (measuredRadius * (1.0 - MarginFraction) > thresholdRadius) return MarginReading.Above;
-            if (measuredRadius * (1.0 + MarginFraction) < thresholdRadius) return MarginReading.Below;
+            double margin = RadiusMargin(measuredRadius);
+            if (measuredRadius - margin > thresholdRadius) return MarginReading.Above;
+            if (measuredRadius + margin < thresholdRadius) return MarginReading.Below;
             return MarginReading.Unknown;
         }
+
+        /// <summary>How far a measured radius is moved either way: the larger of
+        /// <see cref="MarginFraction"/> of it and <see cref="MarginFloorMeters"/>.</summary>
+        internal static double RadiusMargin(double measuredRadius)
+            => Math.Max(MarginFraction * Math.Abs(measuredRadius), MarginFloorMeters);
 
         /// <summary>The orbital period over the semi-major axis moved 1 % either way
         /// (<paramref name="low"/> from 0.99 a, <paramref name="high"/> from 1.01 a). False for an
@@ -412,24 +449,37 @@ namespace Parsek
         /// value is unusable or the two have different signs.
         /// </summary>
         internal static bool TryRelativeChangeBounds(double a0, double a1, out double low, out double high)
+            => TryRelativeChangeBounds(a0, true, a1, true, out low, out high);
+
+        /// <summary>
+        /// The correction ratio |a1 - a0| / |a0| with only the measured values moved 1 % either
+        /// way (<paramref name="move0"/> / <paramref name="move1"/>; a stored value stays put):
+        /// the smallest and largest over the corners. False when either value is unusable or the
+        /// two have different signs.
+        /// </summary>
+        internal static bool TryRelativeChangeBounds(
+            double a0, bool move0, double a1, bool move1, out double low, out double high)
         {
             low = high = double.NaN;
             if (!IsFinite(a0) || !IsFinite(a1) || a0 == 0.0 || a1 == 0.0 || Math.Sign(a0) != Math.Sign(a1))
                 return false;
             low = double.PositiveInfinity;
             high = double.NegativeInfinity;
-            double[] f = { 1.0 - MarginFraction, 1.0 + MarginFraction };
-            for (int i = 0; i < 2; i++)
-                for (int j = 0; j < 2; j++)
+            double[] moved = { 1.0 - MarginFraction, 1.0 + MarginFraction };
+            double[] fixedAt = { 1.0 };
+            double[] f0 = move0 ? moved : fixedAt, f1 = move1 ? moved : fixedAt;
+            for (int i = 0; i < f0.Length; i++)
+                for (int j = 0; j < f1.Length; j++)
                 {
-                    double x0 = a0 * f[i], x1 = a1 * f[j];
+                    double x0 = a0 * f0[i], x1 = a1 * f1[j];
                     double r = Math.Abs(x1 - x0) / Math.Abs(x0);
                     low = Math.Min(low, r);
                     high = Math.Max(high, r);
                 }
             // Moving the two values toward each other can cross: the ratio then reaches zero.
-            double lo0 = a0 * (1.0 - MarginFraction), hi0 = a0 * (1.0 + MarginFraction);
-            double lo1 = a1 * (1.0 - MarginFraction), hi1 = a1 * (1.0 + MarginFraction);
+            double m0 = move0 ? MarginFraction : 0.0, m1 = move1 ? MarginFraction : 0.0;
+            double lo0 = a0 * (1.0 - m0), hi0 = a0 * (1.0 + m0);
+            double lo1 = a1 * (1.0 - m1), hi1 = a1 * (1.0 + m1);
             if (Math.Max(Math.Min(lo0, hi0), Math.Min(lo1, hi1)) <= Math.Min(Math.Max(lo0, hi0), Math.Max(lo1, hi1)))
                 low = 0.0;
             return true;
