@@ -1137,20 +1137,25 @@ namespace Parsek
         }
 
         /// <summary>The semi-major axis tolerance of <see cref="IsSameConicShape"/>, relative to
-        /// the stay conic's (with <see cref="SameConicSmaFloorMeters"/> as its floor): the map
-        /// display's own same-orbit rule (<c>TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay</c>).</summary>
+        /// the stay conic's (with <see cref="SameConicSmaFloorMeters"/> as its floor): the sma
+        /// tolerance of the map display's same-orbit rule
+        /// (<c>TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay</c>).</summary>
         internal const double SameConicSmaRelative = 1e-6;
         internal const double SameConicSmaFloorMeters = 10.0;
-        /// <summary>The eccentricity tolerance of <see cref="IsSameConicShape"/>, the map
-        /// display's own.</summary>
+        /// <summary>The eccentricity tolerance of <see cref="IsSameConicShape"/>, the ecc
+        /// tolerance of the map display's same-orbit rule.</summary>
         internal const double SameConicEcc = 1e-5;
 
         /// <summary>
         /// PURE: is the live orbit the arc Prefix is about to hand to stock the conic the stay
-        /// test read (3.3, step 6)? Compared by shape, semi-major axis and eccentricity, within
-        /// the map display's same-orbit tolerances, so a fragment of the same coast passes and
-        /// another conic (the creation seed, or the previous conic before the map lifecycle
-        /// replaces it) does not. Any NaN is false.
+        /// test read (3.3, step 6)? Compared by SHAPE ONLY, semi-major axis and eccentricity,
+        /// within the sma and ecc tolerances of the map display's same-orbit rule, so a fragment
+        /// of the same coast passes and another conic (the creation seed, or the previous conic
+        /// before the map lifecycle replaces it) does not. Any NaN is false. Unlike that rule it
+        /// does not compare the body, inclination, ascending node or argument of periapsis, on
+        /// purpose: a false refusal would cost the ruled full ellipse of the stay, while a false
+        /// pass (a pure plane change keeps the shape) costs at most one lifecycle tick of the old
+        /// orbit's full ellipse, which is what stock drew before this check.
         /// </summary>
         internal static bool IsSameConicShape(double staySma, double stayEcc, double liveSma, double liveEcc)
             => Math.Abs(staySma - liveSma) <= Math.Max(SameConicSmaFloorMeters, Math.Abs(staySma) * SameConicSmaRelative)

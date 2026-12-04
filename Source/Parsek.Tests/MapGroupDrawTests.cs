@@ -1332,11 +1332,13 @@ namespace Parsek.Tests
                 281.16, 581.16, 78508.2, false, 8200000, 0.88).StayNotLive);
         }
 
-        // catches: the same-conic test drifting from the map display's own same-orbit rule
-        // (TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay), so a coast the map draws as
-        // one conic is refused its stay, or another conic passes.
+        // catches: the shape tolerances drifting from the sma and ecc tolerances of the map
+        // display's same-orbit rule (TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay), so
+        // a coast the map draws as one conic is refused its stay, or another shape passes. The
+        // test is shape only by design: the rule's body and angle checks are not taken (a plane
+        // change alone passes; MapLineGroups.IsSameConicShape says why).
         [Fact]
-        public void IsSameConicShape_IsTheMapDisplaysSameOrbitRule()
+        public void IsSameConicShape_UsesTheDisplayRulesSmaAndEccTolerances()
         {
             var cases = new[]
             {
@@ -1356,6 +1358,10 @@ namespace Parsek.Tests
             Assert.False(MapLineGroups.IsSameConicShape(double.NaN, 0.001, 700000, 0.001));
             Assert.False(MapLineGroups.IsSameConicShape(700000, double.NaN, 700000, 0.001));
             Assert.False(MapLineGroups.IsSameConicShape(700000, 0.001, double.NaN, 0.001));
+            // Shape only: a plane change the display rule calls another orbit is the same shape.
+            Assert.False(TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(
+                MapLineFixtures.Conic(0, 100, 700000), MapLineFixtures.Conic(100, 200, 700000, inc: 5)));
+            Assert.True(MapLineGroups.IsSameConicShape(700000, 0.001, 700000, 0.001));
         }
 
         // catches (the fix-up re-review): `Arc group fallback:` printing every frame for a reason
