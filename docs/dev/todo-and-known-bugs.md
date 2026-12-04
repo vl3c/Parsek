@@ -20,7 +20,9 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## RF-8-WATCH-STEP-OUT-OF-NEAR-RANGE: lane RF-8-ghost-during-refly is driver-INVALID on main since the near watch range changed [FILED 2026-12-04 from the map lines step 5 flights (`2026-12-04_1605`, `_1607_a2`); OPEN; harness lane, small]
+## ~~RF-8-WATCH-STEP-OUT-OF-NEAR-RANGE~~: lane RF-8-ghost-during-refly is driver-INVALID on main since the near watch range changed [FILED 2026-12-04 from the map lines step 5 flights (`2026-12-04_1605`, `_1607_a2`); FIXED 2026-12-04, re-aimed spec flown green `2026-12-04_1635` (draft PR #3025); harness lane, small]
+
+Flight 2026-12-04_1635 at c4939c3ea, PASS attempt 1 (75 s): `timejump complete reachedUT=760.06`, `Watch loop-phase decision: rec=#10 ... zone=Beyond ... farWatch=F phaseDist=149.5km`, `enterwatchmode complete: index=10`, no far-watch line; the map and Re-Fly clauses ran.
 
 The lane's `EnterWatchMode` step (spec line 154) is REJECTED `no-watchable-ghost`: the only live ghost, the sibling's (candidate 10), sits about 239 km from the re-flown vessel (`Watch loop-phase decision: ... phaseDist=238.8km` in the last green run, `2026-11-24_0653`), and commit 31f9dc5e3 (2026-11-30, the near watch reaches 200 km, the far watch takes over at 190 km) narrowed the range the step checks. The drive stops there, so the lane's map view and Re-Fly ghost clauses are never reached. It is an operator-tier lane, which is why no nightly showed it. Not a product defect: the step predates the far watch.
 
