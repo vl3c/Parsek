@@ -1140,7 +1140,38 @@ namespace Parsek
                 MilestoneStore.Milestones,
                 GameStateStore.IsEventVisibleToCurrentTimeline,
                 GetCurrentGameMode(),
-                EffectiveState.ComputeRetiredLedgerActions());
+                EffectiveState.ComputeRetiredLedgerActions(),
+                BuildLaunchRowMissionNameResolver(RecordingStore.CommittedTrees));
+        }
+
+        /// <summary>
+        /// The Launch row's mission name source: a recording's tree's mission display name
+        /// (<see cref="MissionStore.DisplayNameForTree(RecordingTree)"/>, design
+        /// design-vessel-and-mission-names.md 7.10), read through the committed trees; a
+        /// recording whose tree is not committed falls back to its tree id's original
+        /// mission. Null for a recording with no tree. A mission rename bumps
+        /// <see cref="DisplayNames"/>, which drops this window's cache, so the row follows it.
+        /// </summary>
+        internal static Func<Recording, string> BuildLaunchRowMissionNameResolver(
+            IReadOnlyList<RecordingTree> trees)
+        {
+            Dictionary<string, RecordingTree> byId = null;
+            return rec =>
+            {
+                if (rec == null || string.IsNullOrEmpty(rec.TreeId))
+                    return null;
+                if (byId == null)
+                {
+                    byId = new Dictionary<string, RecordingTree>(StringComparer.Ordinal);
+                    if (trees != null)
+                        for (int i = 0; i < trees.Count; i++)
+                            if (trees[i] != null && !string.IsNullOrEmpty(trees[i].Id))
+                                byId[trees[i].Id] = trees[i];
+                }
+                return byId.TryGetValue(rec.TreeId, out RecordingTree tree)
+                    ? MissionStore.DisplayNameForTree(tree)
+                    : MissionStore.DisplayNameForTree(rec.TreeId, null, null);
+            };
         }
 
         private static Game.Modes? GetCurrentGameMode()

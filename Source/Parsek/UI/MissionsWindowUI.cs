@@ -622,6 +622,43 @@ namespace Parsek
         internal void CommitMissionRenameForTesting()
             => CommitMissionRenameById(renamingMissionId);
 
+        // ----- the ship-row rename editor, for UiAction op=edit field=vesselname -----
+        //
+        // Same three-write contract (row key, draft, focus sentinel). The key is the row's
+        // collapse key, "missionId:headRecordingId", because one tree can be shown by two
+        // missions and the editor belongs to one row of one mission.
+
+        /// <summary>Arms the ship-row rename editor on the row keyed
+        /// <paramref name="key"/> ("missionId:headRecordingId") with a draft. False when no
+        /// mission carries the id, its tree has no such ship row, or the row is one the
+        /// double-click refuses (EVA kerbal, partner vessel, debris).</summary>
+        /// <param name="rowsOverride">Headless tests only: the mission tree's ship rows, in
+        /// place of the draw pass's per-frame row cache (which reads the Unity frame count).</param>
+        internal bool TryBeginVesselRenameForTesting(string key, string draft,
+            IReadOnlyList<MissionVesselRow> rowsOverride = null)
+        {
+            if (!TryParseVesselRowKey(key, out string missionId, out string headId)) return false;
+            Mission mission = FindMissionById(missionId);
+            if (mission == null) return false;
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
+            if (tree == null) return false;
+            MissionVesselRow row = FindVesselRowByHead(rowsOverride ?? GetVesselRows(tree), headId);
+            if (row == null) return false;
+            return TryBeginVesselRowRename(mission, row, draft ?? string.Empty, "seam");
+        }
+
+        internal string RenamingVesselKeyForTesting => renamingVesselKey;
+
+        /// <summary>The ship-row editor's draw-produced focus sentinel (see
+        /// <see cref="RenamingMissionFocusedForTesting"/>).</summary>
+        internal bool RenamingVesselFocusedForTesting => renamingVesselFocused;
+
+        internal string RenamingVesselTextForTesting => renamingVesselText;
+
+        /// <summary>Runs the ship-row rename's own commit body, the way Enter and the
+        /// click-away path do.</summary>
+        internal void CommitVesselRenameForTesting() => CommitVesselRowRename();
+
         /// <summary>
         /// The body of ONE interval's include checkbox (the expanded vessel detail rows and the
         /// foreign partner-journey subtrees): moves the interval's key into or out of
@@ -660,6 +697,16 @@ namespace Parsek
         private string lastClickedMissionId;
         private float lastMissionClickTime;
         private const float DoubleClickThreshold = 0.3f;
+
+        // Inline ship-row rename (double-click one of the mission's own ship rows; owner
+        // ruling 2026-12-04). renamingVesselKey is the row's collapse key
+        // ("missionId:headRecordingId") currently being edited.
+        private string renamingVesselKey;
+        private string renamingVesselText = "";
+        private bool renamingVesselFocused;
+        private Rect activeVesselRenameRect;
+        private string lastClickedVesselKey;
+        private float lastVesselClickTime;
 
         private static readonly Color DimColor = ParsekUI.DimTextColor;
 
@@ -1174,6 +1221,12 @@ namespace Parsek
                 && !activeMissionRenameRect.Contains(Event.current.mousePosition))
             {
                 CommitMissionRenameById(renamingMissionId);
+            }
+            if (Event.current.type == EventType.MouseDown && renamingVesselKey != null
+                && activeVesselRenameRect.width > 0
+                && !activeVesselRenameRect.Contains(Event.current.mousePosition))
+            {
+                CommitVesselRowRename();
             }
 
             // Click outside an active loop-period field -> commit (mirrors RecordingsTableUI's

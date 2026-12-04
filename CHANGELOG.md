@@ -19,6 +19,14 @@ Not released yet.
   the start of its burn, in map view and Tracking Station. (MAP-LINES-BY-PROFILE-SECTION)
 - **A ghost's climb, burn or descent line is drawn from the ghost on,** not from where the
   flight started, in map view and Tracking Station.
+- **The Timeline's Launch row names the mission too:** "Launch: Mission (Ship)" when the two
+  names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
+- **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
+- **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
+
+### Fixed
+
+- **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 
 ## 1.0.4
 

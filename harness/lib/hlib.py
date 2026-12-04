@@ -3654,13 +3654,14 @@ UIACTION_AWAIT_KEY = "await"
 UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 
 # `op=edit field=` per window, mirroring TestCommandUiEdit's field table: WHICH in-place
-# text editor to put into edit mode. All three live on the one Missions window, whose
+# text editor to put into edit mode. All four live on the one Missions window, whose
 # chrome RecordingsTableUI owns - the first two are drawn by its Recordings tab and group
-# tree, the third by its Missions tab, so a lane selects the tab before it photographs
-# one.
+# tree, the last two by its Missions tab (the mission title, and since 2026-12-04 the
+# ship-row rename, keyed `<missionId>:<headRecordingId>`), so a lane selects the tab
+# before it photographs one.
 #
-# THE OTHER SIX EDITORS ARE ABSENT ON PURPOSE. The GUI has nine, across three idioms.
-# These three share the one idiom a seam can arm completely (a row key, a draft, and a
+# THE OTHER SIX EDITORS ARE ABSENT ON PURPOSE. The GUI has ten, across three idioms.
+# These four share the one idiom a seam can arm completely (a row key, a draft, and a
 # focus sentinel the next draw pass consumes with a single GUI.FocusControl). The two
 # Logistics editors need their route's detail panel expanded first and are mutually
 # exclusive with each other; the four period / auto-loop / warp editors enter edit mode
@@ -3677,7 +3678,7 @@ ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
 
 UIACTION_EDIT_FIELD_KEY = "field"
 UIACTION_EDIT_FIELDS: Dict[str, Tuple[str, ...]] = {
-    "missions": ("recordingname", "groupname", "missiontitle"),
+    "missions": ("recordingname", "groupname", "missiontitle", "vesselname"),
 }
 
 # The draft text. SPELLED `draft` and not `text`, because `text=` is already op=find's and

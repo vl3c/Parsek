@@ -1,0 +1,122 @@
+schema = 1
+id = "VN-15-missions-ship-row-rename"
+# =====================================================================================
+# VN-15: A SHIP RENAMED FROM ITS MISSIONS-TAB ROW, THE MISSION NAME ON THE TIMELINE LAUNCH ROW.
+# Owner ruling 2026-12-04 ("How should mission names show next to vessel names?", option
+# "Launch row + rename in Missions"; todo MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME, design
+# docs/dev/design-vessel-and-mission-names.md 7.2 / 7.10). AUTHORED 2026-12-04, NOT FLOWN.
+#
+# In gameplay terms: at the Space Center the player opens the Missions tab and double-clicks
+# the launch ship's row under the mission 'Kerbal X #3', types "VN15 Ship" and presses Enter.
+# The SHIP is renamed (a vessel name decision, the same one the Recordings-tab rename
+# records); the mission keeps its name; and the Timeline's Launch row for that flight reads
+# "Launch: Kerbal X #3 (VN15 Ship) ...", the mission ahead of the renamed ship.
+#
+# HOST: `interbody-route-recorded`, GUI-25's / QL-10's host. Mission 'Kerbal X #3' is
+# `8f8c436d348f40e1b58ad0867325d317` (tree 400394def77b...), whose launch ship row is
+# headed by the tree's root recording `f496fdcf08034e61970572ec3be4fa94` ('Kerbal X', a
+# launch guid 424fd14c..., so the rename records a decision) with the probe
+# `fdb510bf72a049448d812cb2cb54eed9` under it. The `field=vesselname` key is the row's
+# collapse key `<missionId>:<headRecordingId>`. The key is pinned against the fixture by
+# the xUnit cell MissionNameLaunchRowAndShipRenameTests.LaneVn15Key_TheFixturesLaunchShipRowIsRenamable.
+#
+# THE ROUTE (one scene, the Space Center, no flight):
+#   ACT 0  LoadGame persistent at the Space Center, verbose; the Missions window open on
+#          its Missions tab (missions are expanded by default, so the ship rows draw).
+#   ACT 1  arm the ship-row editor with the draft (the text field must DRAW: drew=true).
+#   ACT 2  commit it (Enter's body): the decision, the Missions-tab line, no mission rename.
+#   ACT 3  `ListHandles kind=timeline` builds the Timeline through the window's own builder;
+#          its Verbose `+Start` line prints the Launch row text.
+#
+# THE GATE (pinned below): the armed-and-drawn edit; the decision line naming the ship's
+# old and new names with source=ParsekRename; the Missions-tab `Ship row rename:` line on
+# mission 'Kerbal X #3' with accepted=true; the Launch row text `Launch: Kerbal X #3 (VN15
+# Ship)` after the commit. Forbidden: any mission or group rename line, and the Launch row
+# still naming the ship 'Kerbal X' after the commit.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: QL-10 flies this host at the KSC but its F5 / F9 would move this lane's names;
+#     GUI-25 is an operator census whose edits stay drafts. A new spec. 2 no idle waits.
+#   3 / 4 / 5 not applicable (no flight). 6 retry once.
+#   7 tight windows: count min 1 (the fixture's recordings; this lane records nothing).
+#   8 tier nightly (no flight; one KSC load, about a minute). 9 flight_efficiency.py
+#     after the first green flight.
+# =====================================================================================
+tier = "nightly"
+description = "VN-15: at the Space Center, rename the launch ship of mission 'Kerbal X #3' from its Missions-tab row (UiAction op=edit field=vesselname, committed). The ship takes the name through a ParsekRename vessel name decision, the mission keeps its name, and the Timeline's Launch row reads 'Launch: Kerbal X #3 (VN15 Ship)'."
+instanceProfile = "stock-minimal"
+tags = ["VN-15", "vessel-names", "missions-window", "timeline", "pending-flight",
+        "reading-run"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/interbody-route-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: the Space Center, the Missions window on its Missions tab.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  { cmd = "UiAction",   args = { op = "complexity", mode = "advanced" },     expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" },             expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "missions" },         expect = "OK" },
+  { cmd = "UiAction",   args = { op = "rect", window = "missions", x = "0", y = "8", w = "1355", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  # ACT 1: the ship-row editor drawn on the launch ship's row.
+  { cmd = "UiAction",   args = { op = "edit", window = "missions", field = "vesselname", key = "8f8c436d348f40e1b58ad0867325d317:f496fdcf08034e61970572ec3be4fa94", draft = "VN15 Ship" }, expect = "OK" },
+  # ACT 2: the commit (the Enter key's body).
+  { cmd = "UiAction",   args = { op = "edit", window = "missions", field = "vesselname", key = "8f8c436d348f40e1b58ad0867325d317:f496fdcf08034e61970572ec3be4fa94", draft = "VN15 Ship", commit = "true" }, expect = "OK" },
+  # ACT 3: the Timeline built from the live stores.
+  { cmd = "ListHandles", args = { kind = "timeline" }, label = "timeline",   expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's recordings (this lane records nothing and deletes nothing).
+count = { min = 1 }
+
+[expectations.logContracts]
+required = [
+  # GROUP 1 - THE EDITOR DREW ON THE SHIP ROW (the premise).
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction edit window=missions field=vesselname key=8f8c436d348f40e1b58ad0867325d317:f496fdcf08034e61970572ec3be4fa94 draft=VN15 Ship committed=false armed=true drew=true frames=[0-9]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction edit window=missions field=vesselname key=8f8c436d348f40e1b58ad0867325d317:f496fdcf08034e61970572ec3be4fa94 draft=VN15 Ship committed=true armed=false",
+
+  # =================================================================================
+  # THE GATE.
+  # The ship is renamed through a vessel name decision (the Recordings-tab rename's own).
+  "\\[VesselNames\\] Vessel name decision recorded: identity=\\S+ 'Kerbal X' -> 'VN15 Ship' source=ParsekRename seq=[0-9]+ legs=[1-9][0-9]* debrisUncovered=[0-9]+ ",
+  "\\[UI\\] Recording 'Kerbal X' renamed to 'VN15 Ship' identity=\\S+ legs=[1-9][0-9]*",
+  # The Missions-tab commit, on mission 'Kerbal X #3', the mission's name untouched.
+  "\\[Mission\\] Ship row rename: mission='Kerbal X #3' head=f496fdcf08034e61970572ec3be4fa94 'Kerbal X' -> 'VN15 Ship' accepted=true \\(mission name unchanged\\)",
+  # The Timeline Launch row after the commit: the mission ahead of the renamed ship.
+  "Ship row rename: mission='Kerbal X #3' [\\s\\S]*\\[Timeline\\]   \\+Start #[0-9]+ 'VN15 Ship' UT=[0-9.]+ isEva=False [^\\r\\n]* mission='Kerbal X #3' text=\"Launch: Kerbal X #3 \\(VN15 Ship\\)[^\"]*\"",
+  # END GATE
+  # =================================================================================
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The mission keeps its name: no mission or group rename runs.
+  "\\[Mission\\] Renamed mission '",
+  "RenameMissionGroup: tree=",
+  # The Launch row after the commit still naming the old ship.
+  "Ship row rename: mission='Kerbal X #3' [\\s\\S]*text=\"Launch: Kerbal X #3 \\(Kerbal X\\)",
+]
+
+[runtime]
+# One LoadGame (max(300,600)+60 = 660), about 8 single-phase UI ops, one ListHandles and
+# FlushAndQuit at 120 each. Expected wall about a minute.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
