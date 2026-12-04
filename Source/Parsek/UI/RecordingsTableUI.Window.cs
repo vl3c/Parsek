@@ -158,6 +158,8 @@ namespace Parsek
             rowNameLabel = NewRowTextStyle(bold: false, richText: true);
             rowBlockHeaderLabel = NewRowTextStyle(bold: false, richText: false);
             rowFolderHeaderLabel = NewRowTextStyle(bold: true, richText: false);
+            // The rename arrow sits in a 15 px box: no cell inset, or the glyph is clipped.
+            rowRenameArrowLabel = new GUIStyle(rowFolderHeaderLabel) { padding = new RectOffset(0, 0, 0, 0) };
             rowSectionHeaderLabel = NewRowTextStyle(bold: true, richText: true);
             rowButtonFlush = InCellMargins(bodyCellButtonFlush, bodyCellLabel);
             rowButtonCompact = InCellMargins(bodyCellButtonCompact, bodyCellLabel);
@@ -446,8 +448,10 @@ namespace Parsek
             if (pendingScrollRowIndex >= 0)
             {
                 GUIStyle rowStyle = parentUI.GetTableRowStyle();
+                // A row is as tall as its tallest cell: the skin-size buttons, not the text.
+                var probe = new GUIContent("Xy");
                 recordingsScrollPos.y = pendingScrollRowIndex * BodyRowPitch(
-                    bodyCellLabel.CalcHeight(new GUIContent("Xy"), 100f),
+                    Math.Max(bodyCellLabel.CalcHeight(probe, 100f), rowButtonFlush.CalcHeight(probe, 100f)),
                     rowStyle.margin.top, rowStyle.margin.bottom);
                 ParsekLog.Verbose("UI",
                     $"Cross-link: applied deferred scroll to rendered row {pendingScrollRowIndex}");

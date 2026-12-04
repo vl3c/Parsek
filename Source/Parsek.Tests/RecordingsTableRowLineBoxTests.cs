@@ -49,8 +49,8 @@ namespace Parsek.Tests
             Assert.Equal(rectBefore + overflowBottom, rectAfter + result);
         }
 
-        // catches: the cross-link scroll stepping a fixed 22 px per row after the rows got
-        // shorter, landing ever further past its target down a long table.
+        // catches: the cross-link scroll stepping a fixed 22 px per row while the row height
+        // follows the skin and its margins, drifting off its target down a long table.
         [Theory]
         [InlineData(15f, 4, 4, 19f)]
         [InlineData(15f, 2, 6, 21f)]
@@ -90,6 +90,8 @@ namespace Parsek.Tests
             Assert.Contains("rowFolderHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)", groupTree);
             string stash = File.ReadAllText(Path.Combine(UiDir(), RecordingsTableUISourceFiles.UnfinishedFlights));
             Assert.Contains("rowFolderHeaderLabel,", stash);
+            // The rename arrow in its 15 px box draws with no cell inset.
+            Assert.Contains("GUILayout.Label(arrow, rowRenameArrowLabel, GUILayout.Width(15))", groupTree);
         }
 
         // catches: a body row control left with the skin's own vertical margins, which add a gap

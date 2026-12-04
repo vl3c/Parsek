@@ -714,6 +714,8 @@ namespace Parsek
         private GUIStyle rowBlockHeaderLabel;
         // Folder header (missions, Debris, Crew, the player's folders, STASH): bold, plain text.
         private GUIStyle rowFolderHeaderLabel;
+        // The folder rename arrow: the folder style with no padding (a 15 px box).
+        private GUIStyle rowRenameArrowLabel;
         // Section header ("Suborbital flight"): bold, rich text for the invisible caret slot.
         private GUIStyle rowSectionHeaderLabel;
         private GUIStyle rowToggle;

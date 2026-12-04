@@ -125,7 +125,7 @@ namespace Parsek
                 bool cancelGrp = Event.current.type == EventType.KeyDown &&
                     Event.current.keyCode == KeyCode.Escape;
 
-                GUILayout.Label(arrow, rowFolderHeaderLabel, GUILayout.Width(15));
+                GUILayout.Label(arrow, rowRenameArrowLabel, GUILayout.Width(15));
                 GUI.SetNextControlName("GrpRename");
                 renamingGroupText = GUILayout.TextField(renamingGroupText, rowTextField,
                     GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
