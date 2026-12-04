@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 392
+bound = 375
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -275,23 +275,6 @@ keys = [
     "Parsek.MapRenderTrace::RecordRenderIntent(uint32,bool,string,float64)",
     "Parsek.MapRenderTrace::TryGetFreshRenderIntent(string,int32,Parsek.MapRenderTrace/RenderIntentRecord&)",
     "Parsek.MarkerValidator::ResetTestOverrides()",
-    "Parsek.MeasuredOrbit::AngleDeg(Vector3d,Vector3d)",
-    "Parsek.MeasuredOrbit::CheckBody(Parsek.MeasuredOrbit/BodyConstants)",
-    "Parsek.MeasuredOrbit::CompareRadius(float64,float64)",
-    "Parsek.MeasuredOrbit::ElementsFromState(Vector3d,Vector3d,float64,Parsek.MeasuredOrbit/Elements&)",
-    "Parsek.MeasuredOrbit::FrameSpeedGuardRefuses(float64,float64,Parsek.MeasuredOrbit/BodyConstants)",
-    "Parsek.MeasuredOrbit::IsFinite(float64)",
-    "Parsek.MeasuredOrbit::NearEvent(float64,System.Collections.Generic.IList`1<float64>)",
-    "Parsek.MeasuredOrbit::PickMidpoint(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,int32,int32)",
-    "Parsek.MeasuredOrbit::SelectUsable(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,float64,float64,System.Collections.Generic.IList`1<float64>)",
-    "Parsek.MeasuredOrbit::SweptAngleDeg(Vector3d[])",
-    "Parsek.MeasuredOrbit::ToInertial(Parsek.MeasuredOrbit/Sample,Parsek.MeasuredOrbit/BodyConstants)",
-    "Parsek.MeasuredOrbit::TryMeasureCoast(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,float64,float64,System.Collections.Generic.IList`1<float64>,Parsek.MeasuredOrbit/BodyConstants,Parsek.MeasuredOrbit/CoastMeasurement&)",
-    "Parsek.MeasuredOrbit::TryMeasurePair(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,int32,int32,Parsek.MeasuredOrbit/BodyConstants,Parsek.MeasuredOrbit/Elements&,string&)",
-    "Parsek.MeasuredOrbit::TryPeriodBounds(float64,float64,float64&,float64&)",
-    "Parsek.MeasuredOrbit::TryRelativeChangeBounds(float64,float64,float64&,float64&)",
-    "Parsek.MeasuredOrbit::TrySelectPairs(System.Collections.Generic.IList`1<Parsek.MeasuredOrbit/Sample>,int32&,int32&,bool&,int32&,int32&,string&)",
-    "Parsek.MeasuredOrbit::TrySolveArc(Vector3d,Vector3d,float64,float64,Parsek.MeasuredOrbit/Elements&,string&)",
     "Parsek.MergeDialog::AdoptExistingSourceVesselsForRetainedParentChainTips(Parsek.RecordingTree,System.Collections.Generic.Dictionary`2<string,bool>,string)",
     "Parsek.MergeDialog::ResetTestOverrides()",
     "Parsek.MergeDialog::TryCommitReFlySupersede()",

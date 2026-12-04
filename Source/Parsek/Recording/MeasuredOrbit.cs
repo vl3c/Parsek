@@ -206,6 +206,7 @@ namespace Parsek
             IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs)
         {
             if (points == null) return new List<Sample>();
+            double[] events = SortedEvents(eventUTs);
             // Sorted input (the analyzer's line walk) takes one linear pass; anything else is
             // sorted first. Equal UTs keep the later entry either way.
             var kept = new List<Sample>(points.Count);
@@ -217,7 +218,7 @@ namespace Parsek
                     continue;
                 if (s.UT < coastStartUT + EdgeClearanceSeconds || s.UT > coastEndUT - EdgeClearanceSeconds)
                     continue;
-                if (NearEvent(s.UT, eventUTs)) continue;
+                if (NearEvent(s.UT, events)) continue;
                 if (kept.Count > 0)
                 {
                     double prev = kept[kept.Count - 1].UT;
@@ -444,14 +445,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The relative change |a1 - a0| / |a0| (the correction ratio) over each semi-major axis
-        /// moved 1 % either way: the smallest and largest of the four corners. False when either
-        /// value is unusable or the two have different signs.
-        /// </summary>
-        internal static bool TryRelativeChangeBounds(double a0, double a1, out double low, out double high)
-            => TryRelativeChangeBounds(a0, true, a1, true, out low, out high);
-
-        /// <summary>
         /// The correction ratio |a1 - a0| / |a0| with only the measured values moved 1 % either
         /// way (<paramref name="move0"/> / <paramref name="move1"/>; a stored value stays put):
         /// the smallest and largest over the corners. False when either value is unusable or the
@@ -497,11 +490,24 @@ namespace Parsek
             return null;
         }
 
-        private static bool NearEvent(double ut, IList<double> eventUTs)
+        private static double[] SortedEvents(IList<double> eventUTs)
         {
-            if (eventUTs == null) return false;
-            for (int i = 0; i < eventUTs.Count; i++)
-                if (Math.Abs(ut - eventUTs[i]) < EdgeClearanceSeconds) return true;
+            if (eventUTs == null || eventUTs.Count == 0) return null;
+            var events = new double[eventUTs.Count];
+            eventUTs.CopyTo(events, 0);
+            Array.Sort(events);
+            return events;
+        }
+
+        // A binary search per point, so a coast with many RCS taps stays near linear.
+        private static bool NearEvent(double ut, double[] events)
+        {
+            if (events == null) return false;
+            int i = Array.BinarySearch(events, ut);
+            if (i >= 0) return true;
+            i = ~i;
+            if (i < events.Length && events[i] - ut < EdgeClearanceSeconds) return true;
+            if (i > 0 && ut - events[i - 1] < EdgeClearanceSeconds) return true;
             return false;
         }
 

@@ -222,6 +222,10 @@ namespace Parsek
                 profile.DvEstimated += p.DvEstimated;
                 profile.DvRecorded += p.DvRecorded;
                 profile.Inferred += p.Inferred;
+                profile.MeasureAttempts += p.MeasureAttempts;
+                profile.Measured += p.Measured;
+                foreach (KeyValuePair<string, int> r in p.MeasureRefusals)
+                    profile.MeasureRefusals[r.Key] = (profile.MeasureRefusals.TryGetValue(r.Key, out int n) ? n : 0) + r.Value;
                 profile.OrbitUnknown += p.OrbitUnknown;
                 profile.Unclassified += p.Unclassified;
                 profile.Reflown += p.Reflown;
@@ -247,11 +251,21 @@ namespace Parsek
                 "Profile build: mission={0} tree={1} lines={2} phases={3} events={4} burns={5} " +
                 "dvEstimated={6}/{7} dvRecorded={8} inferred={9} orbitUnknown={10} unclassified={11} " +
                 "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} " +
-                "maneuvers={18} maneuverBurns={19} ms={20:F2}",
+                "maneuvers={18} maneuverBurns={19} measured={20}/{21} measureRefused={22} ms={23:F2}",
                 p.MissionId ?? "<none>", p.TreeId ?? "<none>", p.LineCount, p.Phases, p.Events, p.Burns,
                 p.DvEstimated, p.Burns, p.DvRecorded, p.Inferred, p.OrbitUnknown, p.Unclassified,
                 p.Reflown, p.ClippedByInclude, p.Gaps, tally.Partners, tally.Collapsed, p.Rows.Count,
-                p.Maneuvers, p.ManeuverBurns, watch.Elapsed.TotalMilliseconds));
+                p.Maneuvers, p.ManeuverBurns, p.Measured, p.MeasureAttempts, FormatRefusals(p.MeasureRefusals),
+                watch.Elapsed.TotalMilliseconds));
+        }
+
+        // "frame-speed:2,span-too-short:5" in reason order, "none" when nothing was refused.
+        internal static string FormatRefusals(SortedDictionary<string, int> refusals)
+        {
+            if (refusals == null || refusals.Count == 0) return "none";
+            var parts = new List<string>();
+            foreach (KeyValuePair<string, int> r in refusals) parts.Add(r.Key + ":" + r.Value.ToString(Ic));
+            return string.Join(",", parts.ToArray());
         }
 
         // One line per build, only when another tree claims a vessel of this one.

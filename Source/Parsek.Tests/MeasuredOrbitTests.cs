@@ -639,13 +639,13 @@ namespace Parsek.Tests
         [Fact]
         public void RelativeChangeBounds_CoverEveryCorner()
         {
-            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, 1100.0, out double lo, out double hi));
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, true, 1100.0, true, out double lo, out double hi));
             Assert.Equal(1111.0 / 990.0 - 1.0, hi, 9);
             Assert.Equal(1089.0 / 1010.0 - 1.0, lo, 9);
             // Within 2 % of each other the moved values can meet: the ratio can be zero.
-            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, 1015.0, out double lo2, out _));
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, true, 1015.0, true, out double lo2, out _));
             Assert.Equal(0.0, lo2);
-            Assert.False(MeasuredOrbit.TryRelativeChangeBounds(1000.0, -1000.0, out _, out _));
+            Assert.False(MeasuredOrbit.TryRelativeChangeBounds(1000.0, true, -1000.0, true, out _, out _));
         }
 
         [Fact]

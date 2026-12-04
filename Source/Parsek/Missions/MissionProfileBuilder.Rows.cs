@@ -548,7 +548,7 @@ namespace Parsek
                 return double.IsNaN(p.MaxAltitude) ? "" : "reached " + ProfileLabels.Distance(p.MaxAltitude);
             var parts = new List<string>();
             if (!double.IsNaN(p.ExitAltitude)) parts.Add("to " + ProfileLabels.Distance(p.ExitAltitude));
-            if (p.LastOrbit.HasElements && !double.IsInfinity(p.LastOrbit.ApoapsisAltitude))
+            if (p.LastOrbit.HasShape && !double.IsInfinity(p.LastOrbit.ApoapsisAltitude))
                 parts.Add("Ap " + ProfileLabels.Distance(p.LastOrbit.ApoapsisAltitude));
             return string.Join(", ", parts.ToArray());
         }
@@ -562,7 +562,7 @@ namespace Parsek
                 return next.FirstOrbit.Tier == ProfileEvidenceTier.Inferred
                     ? ProfileLabels.About(next.FirstOrbit.HeldAltitude) + " " + orbit : orbit;
             }
-            if (p.LastOrbit.HasElements) return "Pe " + ProfileLabels.Distance(p.LastOrbit.PeriapsisAltitude);
+            if (p.LastOrbit.HasShape) return "Pe " + ProfileLabels.Distance(p.LastOrbit.PeriapsisAltitude);
             return "";
         }
 
@@ -596,9 +596,9 @@ namespace Parsek
                         return "falling (coast to the surface)";
                     return ProfileLabels.OrbitResult(e.After, EncounterPeriapsis(line.Plan, e));
                 case ProfileEventKind.SoiEntry:
-                    return e.After.HasElements ? "Pe " + ProfileLabels.Distance(e.After.PeriapsisAltitude) : "";
+                    return e.After.HasShape ? "Pe " + ProfileLabels.Distance(e.After.PeriapsisAltitude) : "";
                 case ProfileEventKind.SoiExit:
-                    return e.After.HasElements ? ProfileLabels.ApPe(e.After) : "";
+                    return e.After.HasShape ? ProfileLabels.ApPe(e.After) : "";
                 case ProfileEventKind.Touchdown:
                     return double.IsNaN(e.SurfaceAltitude) ? "landed" : "landed " + ProfileLabels.Distance(e.SurfaceAltitude);
                 case ProfileEventKind.Splashdown:
@@ -612,7 +612,7 @@ namespace Parsek
             }
         }
 
-        // The periapsis around the encountered body, from the first stored orbit after the SOI
+        // The periapsis around the encountered body, from the first stored or measured orbit after the SOI
         // entry the burn leads to.
         private static double EncounterPeriapsis(PhasePlan plan, ProfileEvent burn)
         {
@@ -620,7 +620,7 @@ namespace Parsek
             foreach (ProfilePhase p in plan.Phases)
                 foreach (ProfileEvent e in p.Events)
                     if (e.UT > burn.UT && (e.Kind == ProfileEventKind.SoiEntry || e.Kind == ProfileEventKind.SoiExit)
-                        && e.After.HasElements
+                        && e.After.HasShape
                         && string.Equals(e.After.Body, burn.After.Encounter, StringComparison.Ordinal))
                         return e.After.PeriapsisAltitude;
             return double.NaN;

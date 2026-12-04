@@ -85,8 +85,19 @@ namespace Parsek
         public double ApoapsisAltitude;
         public double PeriapsisAltitude;
         public double InclinationDeg;
+        // Measured tier: the orbit worked out from the coast's recorded positions (4.8.1). It
+        // has no node, argument of periapsis or anomaly, so it never stands in for Elements.
+        public bool HasMeasured;
+        public MeasuredOrbit.Elements Measured;
 
         public bool IsKnown => Tier != ProfileEvidenceTier.None;
+
+        /// <summary>Stored or measured: the orbit has an apoapsis, a periapsis and an
+        /// inclination to print.</summary>
+        public bool HasShape => HasElements || HasMeasured;
+
+        /// <summary>Measured and not stored: the hover says so.</summary>
+        public bool IsMeasuredOnly => HasMeasured && !HasElements;
 
         /// <summary>Stock's three kinds: encounter beats any periapsis reading.</summary>
         public ProfileOrbitKind Kind
@@ -95,6 +106,9 @@ namespace Parsek
             {
                 if (Tier == ProfileEvidenceTier.None) return ProfileOrbitKind.Unknown;
                 if (!string.IsNullOrEmpty(Encounter)) return ProfileOrbitKind.Leaving;
+                // A measured periapsis inside its margin outranks nothing: the kind is unknown.
+                if (Tier == ProfileEvidenceTier.Measured && Periapsis == ProfilePeriapsis.Unknown)
+                    return ProfileOrbitKind.Unknown;
                 if (Periapsis == ProfilePeriapsis.InAir || Periapsis == ProfilePeriapsis.SubSurface)
                     return ProfileOrbitKind.Falling;
                 if (Energy == ProfileOrbitEnergy.Escaping) return ProfileOrbitKind.Leaving;
@@ -223,6 +237,12 @@ namespace Parsek
         public int DvEstimated;
         public int DvRecorded;
         public int Inferred;
+        // The measured orbit tier (4.8.1): coasts handed to the solver (no stored elements),
+        // coasts it measured, and the refusals of the rest by reason.
+        public int MeasureAttempts;
+        public int Measured;
+        public readonly SortedDictionary<string, int> MeasureRefusals =
+            new SortedDictionary<string, int>(StringComparer.Ordinal);
         public int OrbitUnknown;
         public int Unclassified;
         public int ClippedByInclude;
@@ -313,6 +333,8 @@ namespace Parsek
             public readonly List<Visit> Visits = new List<Visit>();
             public readonly List<PassGroup> PassGroups = new List<PassGroup>();
             public readonly List<DeltaVSnapshot> Snapshots = new List<DeltaVSnapshot>();
+            // The line's engine and RCS event UTs, sorted; built on the first measurement.
+            public List<double> ThrustEventUTs;
             public readonly Dictionary<string, RecordingOptimizer.BodyFacts> FactsCache =
                 new Dictionary<string, RecordingOptimizer.BodyFacts>(StringComparer.Ordinal);
 

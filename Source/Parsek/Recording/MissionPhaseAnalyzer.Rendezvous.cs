@@ -67,7 +67,7 @@ namespace Parsek
                 Maneuver m = run[opener];
                 double ut = ctx.Items[m.First].BurnStart;
                 ProfileOrbit coast = m.Before;
-                if (coast.Kind != ProfileOrbitKind.InOrbit || (!coast.HasElements && double.IsNaN(coast.HeldAltitude)))
+                if (coast.Kind != ProfileOrbitKind.InOrbit || (!coast.HasShape && double.IsNaN(coast.HeldAltitude)))
                 {
                     outcome = "fallback-unknown-coast";
                     break;
@@ -79,6 +79,18 @@ namespace Parsek
                 }
                 double margin = ReachMargin(ctx, coast, partner);
                 margins.Add(margin);
+                if (coast.IsMeasuredOnly)
+                {
+                    MeasuredOrbit.MarginReading reach = MeasuredReach(coast.Measured, partner, ctx.Facts(partner.bodyName));
+                    if (reach == MeasuredOrbit.MarginReading.Unknown)
+                    {
+                        outcome = "fallback-unknown-coast";
+                        break;
+                    }
+                    if (reach == MeasuredOrbit.MarginReading.Below) break;
+                    opener--;
+                    continue;
+                }
                 if (margin < 0) break;
                 opener--;
             }
@@ -93,6 +105,27 @@ namespace Parsek
             for (int i = 0; i < opener; i++) run[i].OutsideRendezvous = true;
         }
 
+        /// <summary>The reach test on a measured coast with the radius margin
+        /// (<paramref name="pf"/> the partner's body facts): Above when it reaches the partner's
+        /// widened band (Ap above its widened Pe and Pe below its widened Ap), Below when either
+        /// test fails outright, Unknown when either is inside the margin.</summary>
+        internal static MeasuredOrbit.MarginReading MeasuredReach(MeasuredOrbit.Elements coast, OrbitSegment partner,
+            RecordingOptimizer.BodyFacts pf)
+        {
+            ProfileOrbit p = FromSegment(partner, pf, ProfileEvidenceTier.Stored);
+            double radius = pf.Known ? pf.Radius : 0;
+            double widen = RendezvousReachFraction * Math.Abs(partner.semiMajorAxis);
+            MeasuredOrbit.MarginReading ap = MeasuredOrbit.CompareRadius(
+                coast.ApoapsisRadius, p.PeriapsisAltitude - widen + radius);
+            MeasuredOrbit.MarginReading pe = MeasuredOrbit.CompareRadius(
+                coast.PeriapsisRadius, p.ApoapsisAltitude + widen + radius);
+            if (ap == MeasuredOrbit.MarginReading.Below || pe == MeasuredOrbit.MarginReading.Above)
+                return MeasuredOrbit.MarginReading.Below;
+            if (ap == MeasuredOrbit.MarginReading.Above && pe == MeasuredOrbit.MarginReading.Below)
+                return MeasuredOrbit.MarginReading.Above;
+            return MeasuredOrbit.MarginReading.Unknown;
+        }
+
         // How far the coast's orbit reaches into the partner's widened band, in metres: the
         // smaller of (our Ap radius - the partner's widened Pe radius) and (the partner's
         // widened Ap radius - our Pe radius). Negative: the coast does not reach the partner.
@@ -100,8 +133,8 @@ namespace Parsek
         {
             ProfileOrbit p = FromSegment(partner, ctx.Facts(partner.bodyName), ProfileEvidenceTier.Stored);
             double widen = RendezvousReachFraction * Math.Abs(partner.semiMajorAxis);
-            double ourAp = coast.HasElements ? coast.ApoapsisAltitude : coast.HeldAltitude;
-            double ourPe = coast.HasElements ? coast.PeriapsisAltitude : coast.HeldAltitude;
+            double ourAp = coast.HasShape ? coast.ApoapsisAltitude : coast.HeldAltitude;
+            double ourPe = coast.HasShape ? coast.PeriapsisAltitude : coast.HeldAltitude;
             return Math.Min(ourAp - (p.PeriapsisAltitude - widen), (p.ApoapsisAltitude + widen) - ourPe);
         }
 
