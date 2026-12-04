@@ -4327,7 +4327,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # boot, never a guard count.
         "H42-claw-couple":           ("ClawCouple", 2, "FLIGHT"),
         "H43-terrain-clearance":     ("TerrainClearance", 6, "FLIGHT"),
-        "H44-ghost-map-trackstation": ("GhostMap", 25, "TRACKSTATION"),
+        "H44-ghost-map-trackstation": ("GhostMap", 26, "TRACKSTATION"),
         "H45-stock-ui-overlay":      ("StockUiOverlay", 13, "SPACECENTER"),
         "H46-settings":              ("Settings", 5, "FLIGHT"),
         "H71-resource-topbar-ksc":   ("ResourceTopBar", 2, "SPACECENTER"),
@@ -26351,8 +26351,22 @@ MEASURED_LOOP_SHIFT_LINE = (
     " pid=2279670454 loopShift=1100.0 matchedDev=0m mismatchedDev=1049421m"
     " tol=1927m")
 MEASURED_BATCH_LINE = (
-    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=25 passed=14 failed=0"
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=15 failed=0"
     " skipped=11 category=GhostMap scene=FLIGHT")
+# The probe-lens cell's two lines (todo S16-PARITY-SAMPLES-NOTHING), TRANSCRIBED
+# VERBATIM from its first flight (run 2026-12-04_2006_S1.6-render-parity, PASS
+# attempt 1; the batch line above is that run's too): its [TestRunner] line and
+# the probe's own summary it waited for.
+MEASURED_PROBE_LENS_LINE = (
+    "[Parsek][INFO][TestRunner] ProbeLens_SamplesLiveFaithfulGhostAcrossFrames:"
+    " pid=474525652 frames=201 ghosts=1 summaries=1 sampled=1 overTolerance=0")
+MEASURED_PROBE_SUMMARY_LINE = (
+    "[Parsek][VERBOSE][MapRenderTrace] faithful-parity summary sampled=1"
+    " overTolerance=0 | suppressed=200")
+# What every flight before 2026-12-04 read: the vacuous summary.
+VACUOUS_PROBE_SUMMARY_LINE = (
+    "[Parsek][VERBOSE][MapRenderTrace] faithful-parity summary sampled=0"
+    " overTolerance=0 skip.no-recording-or-segments=1")
 # The runner's own accounting for 9 of the 11 skips (the other 2 are documented
 # self-skips from the loop-icon warp cluster; see the spec header).
 MEASURED_SCENE_SKIP_LINE = (
@@ -26411,9 +26425,11 @@ class RenderParityScenarioTests(unittest.TestCase):
                  "category=GhostMap scene=FLIGHT", "an all-skip batch"),
                 ("BATCH_COMPLETE v1 total=25 passed=13 failed=0 skipped=12 "
                  "category=GhostMap scene=FLIGHT", "a test that flipped to Skip"),
-                ("BATCH_COMPLETE v1 total=26 passed=15 failed=0 skipped=11 "
+                ("BATCH_COMPLETE v1 total=27 passed=16 failed=0 skipped=11 "
                  "category=GhostMap scene=FLIGHT", "a newly added GhostMap test"),
                 ("BATCH_COMPLETE v1 total=25 passed=14 failed=0 skipped=11 "
+                 "category=GhostMap scene=FLIGHT", "the probe-lens cell dropped"),
+                ("BATCH_COMPLETE v1 total=26 passed=15 failed=0 skipped=11 "
                  "category=GhostMap scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
@@ -26431,13 +26447,39 @@ class RenderParityScenarioTests(unittest.TestCase):
         # hand-rendered from the C# format strings. Every required pattern must
         # match this log and no forbidden pattern may.
         log = "\n".join((MEASURED_PARITY_SAMPLER_LINE, MEASURED_LOOP_SHIFT_LINE,
-                         MEASURED_SCENE_SKIP_LINE, MEASURED_BATCH_LINE)) + "\n"
+                         MEASURED_SCENE_SKIP_LINE, VACUOUS_PROBE_SUMMARY_LINE,
+                         MEASURED_PROBE_SUMMARY_LINE, MEASURED_PROBE_LENS_LINE,
+                         MEASURED_BATCH_LINE)) + "\n"
         for pat in self.required:
             self.assertIsNotNone(re.search(pat, log),
                                  "required pattern never matches the flown line: %s" % pat)
         for pat in self.forbidden:
             self.assertIsNone(re.search(pat, log),
                               "forbidden pattern matches a CLEAN log: %s" % pat)
+
+    def test_the_probe_lens_must_have_sampled(self):
+        # todo S16-PARITY-SAMPLES-NOTHING: every flight before 2026-12-04 read a
+        # sampled=0 summary and passed. A log whose only summaries are vacuous, or
+        # whose probe-lens line reads sampled=0 or a second ghost, must not satisfy
+        # the contract.
+        summary = next(p for p in self.required if "faithful-parity summary" in p)
+        lens = next(p for p in self.required if "ProbeLens_SamplesLiveFaithfulGhost" in p)
+        self.assertIsNotNone(re.search(summary, MEASURED_PROBE_SUMMARY_LINE))
+        self.assertIsNone(re.search(summary, VACUOUS_PROBE_SUMMARY_LINE))
+        self.assertIsNone(re.search(summary, MEASURED_PROBE_SUMMARY_LINE.replace(
+            "overTolerance=0", "overTolerance=1")))
+        self.assertIsNotNone(re.search(lens, MEASURED_PROBE_LENS_LINE))
+        for bad in (MEASURED_PROBE_LENS_LINE.replace("sampled=1", "sampled=0"),
+                    MEASURED_PROBE_LENS_LINE.replace("ghosts=1", "ghosts=2"),
+                    MEASURED_PROBE_LENS_LINE.replace("overTolerance=0", "overTolerance=1")):
+            self.assertIsNone(re.search(lens, bad), bad)
+
+    def test_the_probe_lens_line_tracks_the_csharp_literal(self):
+        src = open(os.path.join(REPO_ROOT, "Source", "Parsek", "InGameTests",
+                                "ProbeLensSamplesLiveGhostTest.cs"), encoding="utf-8").read()
+        self.assertIn('"ProbeLens_SamplesLiveFaithfulGhostAcrossFrames: pid={0} frames={1} ghosts={2} "',
+                      src)
+        self.assertIn('"summaries={3} sampled={4} overTolerance={5}"', src)
 
     def test_the_negative_control_arm_is_what_makes_the_second_line_load_bearing(self):
         # SynthesizedParity_LoopShiftedGhost_PhaseMatched_ZeroDrift emits only if
