@@ -4,6 +4,15 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.5
+
+Not released yet.
+
+### Mission Rewatch
+
+- **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
+  centred its planet. (REWATCH-MAP-TAB-RECENTER)
+
 ## 1.0.4
 
 ### Mission Rewatch
