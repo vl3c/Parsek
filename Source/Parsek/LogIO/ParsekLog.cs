@@ -773,6 +773,9 @@ namespace Parsek
             return emit;
         }
 
+        /// <summary>The clock the rate limiters read, for a caller keeping its own log floor.</summary>
+        internal static double LogClockSeconds() => GetLogClockSeconds();
+
         private static double GetLogClockSeconds()
         {
             if (ClockOverrideForTesting != null)

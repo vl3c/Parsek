@@ -1069,6 +1069,231 @@ namespace Parsek
             return new MapArcClip { Mode = MapArcClipMode.Open, From = from, To = to };
         }
 
+        /// <summary>
+        /// The clip the arc Prefix applies (3.3 as built, step 6): <see cref="ResolveArcClip"/>,
+        /// except that an open clip with nothing ahead of the head (<c>To &lt;= head</c>: a head at
+        /// or past the stop, so the 1 s floor put the arc behind it) keeps today's segment span.
+        /// Hiding the line there would change a stock line's visibility, which 3.7 leaves to the
+        /// branches of today; the segment span is today's shape.
+        /// </summary>
+        internal static MapArcClip ResolveGhostArcClip(double segStartUT, double segEndUT, double headUT,
+            MapLineGroup group, double period, bool hyperbolic, bool boundClearEllipse,
+            double runDataEndUT = double.PositiveInfinity, Func<MapLineGroup, double, double> groupStop = null)
+        {
+            MapArcClip clip = ResolveArcClip(segStartUT, segEndUT, headUT, group, period, hyperbolic,
+                boundClearEllipse, runDataEndUT, groupStop);
+            if (clip.Mode == MapArcClipMode.Open && !(clip.To > headUT))
+                return new MapArcClip { Mode = MapArcClipMode.Segment, From = segStartUT, To = segEndUT };
+            return clip;
+        }
+
+        /// <summary>No forward run stored an answer for the ghost's recording this frame (the
+        /// renderer skipped it, or the Prefix ran before the forward pass).</summary>
+        internal const string ArcNoRunAnswer = "no-run";
+        /// <summary>The stored answer was decided at another head (a looped clock).</summary>
+        internal const string ArcOtherHead = "other-head";
+
+        /// <summary>
+        /// Why the arc Prefix keeps today's clip for a proto line (2.8, the arc Prefix's facts), or
+        /// null when it reads the group of the forward run's stored answer: an overlap instance
+        /// vessel (<c>overlap</c>), a loop-shifted pid or a non-zero epoch shift
+        /// (<c>loop-shifted</c>), no answer stored this frame (<c>no-run</c>), or an answer
+        /// decided at another head than the Prefix's clock (<c>other-head</c>).
+        /// </summary>
+        internal static string ArcFallbackReason(bool overlapInstance, bool loopShifted, double epochShift,
+            bool answered, double answerHeadUT, double headUT)
+        {
+            if (overlapInstance) return MapGroupFallback.Overlap;
+            if (loopShifted || (!double.IsNaN(epochShift) && epochShift != 0)) return MapGroupFallback.LoopShifted;
+            if (!answered) return ArcNoRunAnswer;
+            if (!(answerHeadUT == headUT)) return ArcOtherHead;
+            return null;
+        }
+
+        /// <summary>The facts of one ghost map vessel the arc decisions read (2.8): an overlap
+        /// instance vessel, a loop-shifted pid and its epoch shift. One live read feeds both the
+        /// arc Prefix and the forward pass's stay test.</summary>
+        internal struct ArcPidFacts
+        {
+            internal bool OverlapInstance;
+            internal bool LoopShifted;
+            internal double EpochShift;
+        }
+
+        /// <summary>The forward run's stored answer as the arc Prefix reads it (3.3, step 6): the
+        /// head's group, the head and data end of the run, the map vessel whose stock line the
+        /// forward pass counted as drawn whole (0: none) and the shape of the conic its stay test
+        /// read (semi-major axis and eccentricity, NaN with no stay). Not answered: no answer
+        /// this frame.</summary>
+        internal struct RunArcAnswer
+        {
+            internal bool Answered;
+            internal MapLineGroup Group;
+            internal double HeadUT;
+            internal double RunDataEndUT;
+            internal uint StockLinePid;
+            internal double StaySma;
+            internal double StayEcc;
+        }
+
+        /// <summary>The semi-major axis tolerance of <see cref="IsSameConicShape"/>, relative to
+        /// the stay conic's (with <see cref="SameConicSmaFloorMeters"/> as its floor): the sma
+        /// tolerance of the map display's same-orbit rule
+        /// (<c>TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay</c>).</summary>
+        internal const double SameConicSmaRelative = 1e-6;
+        internal const double SameConicSmaFloorMeters = 10.0;
+        /// <summary>The eccentricity tolerance of <see cref="IsSameConicShape"/>, the ecc
+        /// tolerance of the map display's same-orbit rule.</summary>
+        internal const double SameConicEcc = 1e-5;
+
+        /// <summary>
+        /// PURE: is the live orbit the arc Prefix is about to hand to stock the conic the stay
+        /// test read (3.3, step 6)? Compared by SHAPE ONLY, semi-major axis and eccentricity,
+        /// within the sma and ecc tolerances of the map display's same-orbit rule, so a fragment
+        /// of the same coast passes and another conic (the creation seed, or the previous conic
+        /// before the map lifecycle replaces it) does not. Any NaN is false. Unlike that rule it
+        /// does not compare the body, inclination, ascending node or argument of periapsis, on
+        /// purpose: a false refusal would cost the ruled full ellipse of the stay, while a false
+        /// pass (a pure plane change keeps the shape) costs at most one lifecycle tick of the old
+        /// orbit's full ellipse, which is what stock drew before this check.
+        /// </summary>
+        internal static bool IsSameConicShape(double staySma, double stayEcc, double liveSma, double liveEcc)
+            => Math.Abs(staySma - liveSma) <= Math.Max(SameConicSmaFloorMeters, Math.Abs(staySma) * SameConicSmaRelative)
+               && Math.Abs(stayEcc - liveEcc) <= SameConicEcc;
+
+        /// <summary>How the arc Prefix draws a proto line: stock's full ellipse for a stay the
+        /// forward pass counted as drawn whole, stock's full ellipse for a line stored over a
+        /// period or more (today's rule), or the sampled window.</summary>
+        internal enum MapArcDraw
+        {
+            StockStay,
+            StockFullPeriod,
+            Sample,
+        }
+
+        /// <summary>The arc Prefix's whole decision for one proto line (3.3, step 6). For
+        /// <see cref="MapArcDraw.Sample"/>, <c>FromUT</c> / <c>ToUT</c> are the live-frame window
+        /// that is sampled and that the dump tap records, and <c>FromHead</c> / <c>ToGroup</c>
+        /// say whether that window starts after the stored segment's start and ends before its
+        /// end. For a stock draw they are the stored segment.</summary>
+        internal struct ArcDrawPlan
+        {
+            internal MapArcDraw Draw;
+            internal string FallbackReason;
+            internal double FromUT;
+            internal double ToUT;
+            internal bool FromHead;
+            internal bool ToGroup;
+            internal bool LogFullStay;
+            internal bool StayNotLive;
+        }
+
+        /// <summary>The floor of the `Arc group fallback:` line (7.1), in log-clock seconds.</summary>
+        internal const double ArcFallbackPrintWindowSeconds = 5.0;
+
+        /// <summary>One map vessel's `Arc group fallback:` print state (7.1): the last reason and
+        /// scene seen, and the reasons printed in the current window. Log only.</summary>
+        internal sealed class ArcFallbackPrintState
+        {
+            internal string LastReason;
+            internal int LastScene = -1;
+            internal double WindowStart = double.NegativeInfinity;
+            internal readonly List<string> PrintedInWindow = new List<string>(4);
+        }
+
+        /// <summary>
+        /// PURE: does the `Arc group fallback:` line print for <paramref name="reason"/> now (7.1)?
+        /// Only on a change of reason or scene for the vessel (a return to no fallback is
+        /// remembered silently), and under a floor: a window of
+        /// <see cref="ArcFallbackPrintWindowSeconds"/>, opened by a print, inside which a reason
+        /// already printed is not printed again, so a reason that flips every frame prints at
+        /// most once per reason per window. A scene change opens a new window.
+        /// </summary>
+        internal static bool DecideArcFallbackPrint(ArcFallbackPrintState st, string reason, int scene, double now)
+        {
+            if (st == null) return false;
+            bool sceneChanged = st.LastScene != scene;
+            if (!sceneChanged && string.Equals(st.LastReason, reason, StringComparison.Ordinal)) return false;
+            st.LastReason = reason;
+            st.LastScene = scene;
+            if (sceneChanged)
+            {
+                st.WindowStart = double.NegativeInfinity;
+                st.PrintedInWindow.Clear();
+            }
+            if (reason == null) return false;
+            if (!(now - st.WindowStart < ArcFallbackPrintWindowSeconds))
+            {
+                st.WindowStart = now;
+                st.PrintedInWindow.Clear();
+            }
+            if (st.PrintedInWindow.Contains(reason)) return false;
+            st.PrintedInWindow.Add(reason);
+            return true;
+        }
+
+        /// <summary><see cref="ArcFallbackReason(bool,bool,double,bool,double,double)"/> over one
+        /// vessel's facts.</summary>
+        internal static string ArcFallbackReason(ArcPidFacts facts, bool answered, double answerHeadUT, double headUT)
+            => ArcFallbackReason(facts.OverlapInstance, facts.LoopShifted, facts.EpochShift, answered, answerHeadUT, headUT);
+
+        /// <summary>
+        /// PURE: what the arc Prefix draws for map vessel <paramref name="pid"/>'s proto line,
+        /// stored over [<paramref name="segStartUT"/>, <paramref name="segEndUT"/>] (the visible
+        /// bounds), at <paramref name="headUT"/> (design-map-lines-by-section.md 3.3, step 6).
+        /// Under a fallback fact (<see cref="ArcFallbackReason(ArcPidFacts,bool,double,double)"/>)
+        /// the answer is ignored and the line is today's. Otherwise the stay is drawn whole
+        /// exactly when the forward pass counted this vessel's stock line as drawn whole
+        /// (<see cref="RunArcAnswer.StockLinePid"/>) and the live orbit
+        /// (<paramref name="liveSma"/>, <paramref name="liveEcc"/>, the one stock would draw) is
+        /// the conic that stay test read (<see cref="IsSameConicShape"/>). A live orbit that is
+        /// another conic (the map vessel still carries its creation seed or the previous conic
+        /// until the map lifecycle replaces it, on its own cadence) is never drawn whole for the
+        /// stay: that frame's line is clipped as without a stay (<c>StayNotLive</c>). Any other
+        /// line is clipped by <see cref="ResolveGhostArcClip"/> with the answer's group and run
+        /// data end and no stay of its own; a line stored over a period or more stays stock's
+        /// full ellipse (today's rule).
+        /// </summary>
+        internal static ArcDrawPlan DecideGhostArcDraw(uint pid, ArcPidFacts facts, RunArcAnswer answer, double headUT,
+            double segStartUT, double segEndUT, double period, bool hyperbolic, double liveSma, double liveEcc)
+        {
+            string reason = ArcFallbackReason(facts, answer.Answered, answer.HeadUT, headUT);
+            bool fullPeriod = !hyperbolic && !double.IsNaN(period) && segEndUT - segStartUT >= period;
+            var plan = new ArcDrawPlan { FallbackReason = reason, FromUT = segStartUT, ToUT = segEndUT };
+            if (reason == null && pid != 0u && answer.StockLinePid == pid)
+            {
+                if (IsSameConicShape(answer.StaySma, answer.StayEcc, liveSma, liveEcc))
+                {
+                    plan.Draw = MapArcDraw.StockStay;
+                    plan.LogFullStay = !fullPeriod;
+                    return plan;
+                }
+                plan.StayNotLive = true;
+            }
+            if (fullPeriod)
+            {
+                plan.Draw = MapArcDraw.StockFullPeriod;
+                return plan;
+            }
+            MapArcClip clip = ResolveGhostArcClip(segStartUT, segEndUT, headUT,
+                reason == null ? answer.Group : null, period, hyperbolic, false,
+                reason == null ? answer.RunDataEndUT : double.PositiveInfinity);
+            if (clip.Mode == MapArcClipMode.FullEllipse)
+            {
+                plan.Draw = MapArcDraw.StockFullPeriod;
+                return plan;
+            }
+            plan.Draw = MapArcDraw.Sample;
+            if (clip.Mode == MapArcClipMode.Open)
+            {
+                plan.FromUT = clip.From;
+                plan.ToUT = clip.To;
+            }
+            plan.FromHead = plan.FromUT > segStartUT;
+            plan.ToGroup = plan.ToUT < segEndUT;
+            return plan;
+        }
+
         /// <summary>A conic the map draws as a full stay ellipse (2.5's per-piece test, R6):
         /// in an orbit group, elliptic, bound and clear by <see cref="ProfileOrbitShape"/>.</summary>
         internal static bool IsStayConic(MapLineGroup group, double sma, double ecc, double radius,
