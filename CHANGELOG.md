@@ -4,6 +4,17 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.0.5
+
+Not released yet.
+
+### Changed
+
+- **A ghost's map line ahead ends where its flight section ends,** so a transfer arc shows from
+  the start of its burn, in map view and Tracking Station. (MAP-LINES-BY-PROFILE-SECTION)
+- **A ghost's climb, burn or descent line is drawn from the ghost on,** not from where the
+  flight started, in map view and Tracking Station.
+
 ## 1.0.4
 
 ### Mission Rewatch
