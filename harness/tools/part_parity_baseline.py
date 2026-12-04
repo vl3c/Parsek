@@ -104,7 +104,7 @@ def spread_table(a: Dict[str, Optional[Dict]], b: Dict[str, Optional[Dict]],
     """Per measure, the run-to-run movement |x - y| over every case both sweeps measured
     (setup faults left out): count, nonzero, p50 / p90 / p99 / max, then the ``top``
     largest moves with the tolerance each would need (the absolute part over the larger
-    value's relative allowance)."""
+    value's relative allowance). The FX and motion measures follow, each in fail lines."""
     rows: Dict[str, List[Tuple[float, str, str, float, float]]] = {m: [] for m in pp.BASELINE_MEASURES}
     for cid in sorted(set(a) & set(b)):
         sa, sb = a.get(cid), b.get(cid)
@@ -134,6 +134,19 @@ def spread_table(a: Dict[str, Optional[Dict]], b: Dict[str, Optional[Dict]],
                 x, y = [-sev if sev and pp.fx_severity(k, v, 0.0)[0].endswith("-") else sev
                         for v, sev in (fa[at][k], fb[at][k])]
                 fx_rows.append((abs(x - y), cid, "%s %s" % (at, k), x, y))
+    motion_rows: List[Tuple[float, str, str, float, float]] = []
+    for cid in sorted(set(a) & set(b)):
+        if cid in pp.ALL_CONTROL_IDS or not all(
+                isinstance(s, dict) and not pp.is_setup_fault((s.get("setup") or {}).get("status"))
+                for s in (a[cid], b[cid])):
+            continue
+        ma, mb = pp.motion_case_measures(a[cid]), pp.motion_case_measures(b[cid])
+        for k in sorted(set(ma) & set(mb)):
+            if any(e.noisy and e.covers(cid, profile, pp.VIEW_ANY, pp.GROUP_MOTION_PREFIX + k) for e in skip):
+                continue
+            # One signed axis, in fail lines: the two sides (late / early, slow / fast) of one measure.
+            x, y = [-sev if side in ("early", "fast") else sev for side, sev in (ma[k], mb[k])]
+            motion_rows.append((abs(x - y), cid, "motion %s" % k, x, y))
     out = []
     for m in pp.BASELINE_MEASURES:
         r = sorted(rows[m], key=lambda t: (-t[0], t[1], t[2]))
@@ -158,6 +171,12 @@ def spread_table(a: Dict[str, Optional[Dict]], b: Dict[str, Optional[Dict]],
     if fx_rows:
         r = sorted(fx_rows, key=lambda t: (-t[0], t[1], t[2]))
         out.append("fx (fail lines): n=%d over0.5=%d over1=%d max=%.2f" % (
+            len(r), sum(1 for t in r if t[0] > 0.5), sum(1 for t in r if t[0] > 1.0), r[0][0]))
+        out.extend("    d=%-10.2f %s %s %.2f -> %.2f" % (d, cid, what, x, y)
+                   for d, cid, what, x, y in r[:top] if d > 0)
+    if motion_rows:
+        r = sorted(motion_rows, key=lambda t: (-t[0], t[1], t[2]))
+        out.append("motion (fail lines): n=%d over0.5=%d over1=%d max=%.2f" % (
             len(r), sum(1 for t in r if t[0] > 0.5), sum(1 for t in r if t[0] > 1.0), r[0][0]))
         out.extend("    d=%-10.2f %s %s %.2f -> %.2f" % (d, cid, what, x, y)
                    for d, cid, what, x, y in r[:top] if d > 0)

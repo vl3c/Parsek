@@ -1065,6 +1065,23 @@ class MotionGateTests(unittest.TestCase):
         groups = [(fr.group, fr.numeric, fr.motion[0] if fr.motion else None) for fr in pp.fail_reasons(cv)]
         self.assertEqual([("motion:lagS", True, "lagS")], groups)
 
+    def test_spread_reads_the_motion_measures_in_fail_lines(self):
+        # Two runs of one motion case, the ghost later in the second: spread names the lag's
+        # move in fail lines (the picture measures have no pairs on a motion sweep).
+        a = {self.CID: self._case()}
+        b = {self.CID: self._case(ghost=self._late(1.6))}
+        out = ppb.spread_table(a, b)
+        head = [line for line in out if line.startswith("motion (fail lines): ")]
+        self.assertEqual(1, len(head), out)
+        lag = [line for line in out if line.strip().startswith("d=") and "motion lagS" in line]
+        self.assertEqual(1, len(lag), out)
+        moved = float(lag[0].split()[0][len("d="):])
+        self.assertGreater(moved, 1.0)
+        # The same run twice moves nothing.
+        same = ppb.spread_table(a, a)
+        self.assertIn("motion (fail lines): ", "\n".join(same))
+        self.assertFalse([line for line in same if "motion lagS" in line], same)
+
     def test_a_new_fail_on_a_baselined_passing_case_reds_as_drift(self):
         base = _section([{self.CID: self._case()}])
         g = _gate({self.CID: self._case(ghost=self._late(1.6))}, base)
