@@ -23,6 +23,9 @@ id = "MRW-3-rewatch-mission-only"
 #   2. A player's watch exit (Stop Watching / W*): refused, the watch stays.
 #   3. Map focus on another body (PlanetariumCamera.SetTarget on the Mun): refused, the
 #      map camera keeps its target; stock's Tab cycling is off for the visit.
+#   3b. (2026-12-04, todo REWATCH-MAP-TAB-RECENTER) A focus on Kerbin, the watched body, is
+#      allowed; Tab (`check=maptab`, the key's own body) then puts the camera back on the
+#      watched vessel: its map icon, or the drone at the ghost while the icon is hidden.
 #   4. The stock map menu's Focus entry on the asteroid (an unowned object: its press saves
 #      persistent and loads the Tracking Station): greyed with the rewatch's tooltip, and
 #      its press refused (`Map menu Focus refused`); the scene stays FLIGHT.
@@ -62,8 +65,8 @@ mission = "b1_pad_hop"
 
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: LoadGame 240 + mission 900 + ExitToSpaceCenter 120 + SaveGame 120 +
-# Rewatch start 300 + WarpToUT 120 + map view 2 x 60 + the probes 9 x 60 + Rewatch stop 300 +
-# SaveGame 120 = about 2880; runtime 3300.
+# Rewatch start 300 + WarpToUT 120 + map view 2 x 60 + the probes 11 x 60 + Rewatch stop 300 +
+# SaveGame 120 = about 3000; runtime 3300.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -79,6 +82,10 @@ steps = [
   { cmd = "Rewatch",           args = { op = "probe", check = "cycle" },                   expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "probe", check = "exitwatch" },               expect = "OK", budget = 60 },
   { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
+  # The watched body is allowed (a double-click on Kerbin), then Tab puts the camera back on
+  # the watched vessel (owner request 2026-12-04, REWATCH-MAP-TAB-RECENTER).
+  { cmd = "Rewatch",           args = { op = "probe", check = "mapfocus", target = "Kerbin" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "maptab" },                  expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "probe", check = "mapfocus", target = "Mun" }, expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "probe", check = "mapmenu", target = "${st.otherVesselPid}" }, expect = "OK", budget = 60 },
   { cmd = "ExitMapView",                                                                   expect = "OK", budget = 60 },
@@ -130,6 +137,10 @@ required = [
   # 3. Another body: refused, the map camera did not move.
   "\\[Rewatch\\] Map focus refused target=Mun kind=OtherBody ",
   "\\[TestCommands\\] rewatch probe check=MapFocus [^\\n]*moved=false",
+  # 3b. Kerbin (the watched body) is allowed; Tab then puts the camera back on the watched vessel.
+  "\\[TestCommands\\] rewatch probe check=MapFocus focusBefore=[^\\n]* focusAfter=Kerbin moved=true",
+  "\\[Rewatch\\] Map Tab: camera back on the watched vessel rec=#[0-9]+ target=(WatchedGhost|Drone) \\([^\\n]*\\) from=Kerbin[^\\n]* via=seam",
+  "\\[TestCommands\\] rewatch probe check=MapTab target=(WatchedGhost|Drone) focusBefore=Kerbin focusAfter=(?!Kerbin\\b)[^\\s]+",
   # 4. The asteroid's map menu Focus: greyed with the rewatch's tooltip, its press refused.
   "\\[Rewatch\\] Map menu Focus refused target=[^\\n]+: Not available while rewatching",
   "\\[TestCommands\\] rewatch probe check=MapMenu enabled=false tooltipRewatch=true activeBefore=([0-9]+) activeAfter=\\1 scene=FLIGHT",

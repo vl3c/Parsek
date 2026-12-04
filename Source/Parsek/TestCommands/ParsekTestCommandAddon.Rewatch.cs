@@ -399,6 +399,17 @@ namespace Parsek.TestCommands
                     payload.Add(new KeyValuePair<string, string>("moved", cam.target == tgt ? "true" : "false"));
                     break;
                 }
+                case RewatchProbeCheck.MapTab:
+                {
+                    PlanetariumCamera cam = PlanetariumCamera.fetch;
+                    string before = cam != null ? RewatchMapFocusGate.Describe(cam.target) : "(no-camera)";
+                    RewatchTabRecenterTarget moved = flight.RecenterRewatchMapCameraLikeTheTabKey();
+                    payload.Add(new KeyValuePair<string, string>("target", moved.ToString()));
+                    payload.Add(new KeyValuePair<string, string>("focusBefore", before.Replace(' ', '_')));
+                    payload.Add(new KeyValuePair<string, string>("focusAfter",
+                        (cam != null ? RewatchMapFocusGate.Describe(cam.target) : "(no-camera)").Replace(' ', '_')));
+                    break;
+                }
                 case RewatchProbeCheck.MapMenu:
                 {
                     Vessel v = FindRewatchProbeVessel(args.Target);

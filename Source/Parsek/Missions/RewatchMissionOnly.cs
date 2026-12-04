@@ -28,6 +28,17 @@ namespace Parsek
         Refuse,
     }
 
+    /// <summary>Where the rewatch's Tab key puts the map camera.</summary>
+    internal enum RewatchTabRecenterTarget
+    {
+        /// <summary>Tab does nothing (outside the visit's map, a locked camera, nothing to focus).</summary>
+        None,
+        /// <summary>The watched ghost's map vessel: its icon is where the ghost is.</summary>
+        WatchedGhost,
+        /// <summary>The camera drone: it stands at the watched ghost while the ghost's icon is hidden.</summary>
+        Drone,
+    }
+
     /// <summary>
     /// The pure mission-only rule of a Mission Rewatch flight (docs/dev/design-mission-rewatch.md
     /// 2 and 8 row 2; owner rulings 2026-12-01 10:23Z, 15:34Z, 15:53Z and 18:14Z): only the
@@ -93,6 +104,24 @@ namespace Parsek
                 default:
                     return RewatchMapFocusStep.Refuse;
             }
+        }
+
+        /// <summary>
+        /// Tab in the visit's map view (owner request 2026-12-04, design 12 item 6): stock's Tab
+        /// cycling is off, so Tab puts the map camera back on the watched vessel after a
+        /// double-click or Focus View centred the camera on its body. The target is the watched
+        /// ghost's map vessel while its icon shows (the same "ready" the watch's map focus restore
+        /// reads), else the drone, which stands at the ghost. Stock's camera keys are honoured:
+        /// nothing while the camera controls are locked. Shift-Tab does the same.
+        /// </summary>
+        internal static RewatchTabRecenterTarget DecideTabRecenter(bool inVisitFlight, bool mapViewEnabled,
+            bool tabPressed, bool cameraControlsUnlocked, bool watching, bool ghostIconReady, bool droneHasMapObject)
+        {
+            if (!inVisitFlight || !mapViewEnabled || !tabPressed || !cameraControlsUnlocked || !watching)
+                return RewatchTabRecenterTarget.None;
+            if (ghostIconReady)
+                return RewatchTabRecenterTarget.WatchedGhost;
+            return droneHasMapObject ? RewatchTabRecenterTarget.Drone : RewatchTabRecenterTarget.None;
         }
 
         /// <summary>What the rewatched mission's own Watch button does when pressed (design 8 row 2).</summary>
