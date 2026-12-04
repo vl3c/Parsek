@@ -26353,14 +26353,16 @@ MEASURED_LOOP_SHIFT_LINE = (
 MEASURED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=15 failed=0"
     " skipped=11 category=GhostMap scene=FLIGHT")
-# The probe-lens cell's two lines (todo S16-PARITY-SAMPLES-NOTHING, 2026-12-04):
-# its [TestRunner] line and the probe's own summary it waited for.
+# The probe-lens cell's two lines (todo S16-PARITY-SAMPLES-NOTHING), TRANSCRIBED
+# VERBATIM from its first flight (run 2026-12-04_2006_S1.6-render-parity, PASS
+# attempt 1; the batch line above is that run's too): its [TestRunner] line and
+# the probe's own summary it waited for.
 MEASURED_PROBE_LENS_LINE = (
     "[Parsek][INFO][TestRunner] ProbeLens_SamplesLiveFaithfulGhostAcrossFrames:"
-    " pid=1234567890 frames=300 ghosts=1 summaries=2 sampled=1 overTolerance=0")
+    " pid=474525652 frames=201 ghosts=1 summaries=1 sampled=1 overTolerance=0")
 MEASURED_PROBE_SUMMARY_LINE = (
     "[Parsek][VERBOSE][MapRenderTrace] faithful-parity summary sampled=1"
-    " overTolerance=0 | suppressed=290")
+    " overTolerance=0 | suppressed=200")
 # What every flight before 2026-12-04 read: the vacuous summary.
 VACUOUS_PROBE_SUMMARY_LINE = (
     "[Parsek][VERBOSE][MapRenderTrace] faithful-parity summary sampled=0"
