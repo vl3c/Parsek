@@ -13,14 +13,17 @@ namespace Parsek
     //
     // PURE: Vector3d (double) math only, no Unity scene state, no shared mutable state - fully
     // unit-testable against textbook solutions (Curtis Example 5.2). OUR code (not a port).
-    // Single-revolution only (re-aim does not need multi-rev).
+    // Single-revolution only: re-aim does not need multi-rev, and the measured orbit refuses a
+    // swept angle of 180 degrees or more before it calls the solver.
     //
     // FAIL-CLOSED on non-convergence: the y<0 z-bump is the Curtis recipe for a PROGRADE transfer
     // < 180 deg (A>0); for a transfer > 180 deg (A<0) Newton can diverge, so the solver verifies the
     // time residual at the final z and returns false if it is not ~0 (never returns a plausible-looking
-    // but wrong conic). The caller (ReaimTransferSynthesizer) additionally validates the conic's
-    // eccentricity and steps to the next window on any failure - so an off-phase departure simply
-    // yields no transfer rather than a garbage one (plan review C-1 / M3).
+    // but wrong conic). Each caller handles a false its own way: ReaimTransferSynthesizer also
+    // validates the conic's eccentricity and steps to the next window on any failure, so an
+    // off-phase departure yields no transfer rather than a garbage one (plan review C-1 / M3);
+    // MeasuredOrbit refuses the pair (`no-convergence`) and, when a point lies far enough from
+    // both ends, checks the solve against two half-arc solves.
     internal static class UvLambert
     {
         internal const int MaxNewtonIterations = 60;

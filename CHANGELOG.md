@@ -111,6 +111,8 @@ Not released yet.
   and the hover says which part is predicted. (PROFILE-PREDICTED-TAIL-BLIND)
 - **Mission Profile: a probe released on the way to the Mun reads "Transfer to Mun",** even when
   its recording stops before it gets there.
+- **Mission Profile reads an orbit from the flight path** when no orbit was saved, so a capture
+  or circularization flown without time warp gets its name and section.
 - **Tree rows line up with or without a triangle:** in the Profile, Log, Recordings, Missions and
   group picker; the Log's triangle sits on its row again, not under it.
 - **Ghosts show reentry flames with Firefly installed.** Firefly turns stock's flames off and can't

@@ -424,7 +424,7 @@ nothing is order-dependent inside a stratum:
   |---|---|---|---|
   | direct-entry | any | one pass, no exit: touchdown, splashdown, destruction | Reentry (or Impact) from the first entry |
   | skip-entry | any | every hop out under 2 minutes, then the ground | Reentry from the first entry, each hop a `Skip` event |
-  | aerocapture | escaping | exits bound (stored or structural: the next pass recurs with no burn), then a raise burn or the line's end in space | `Aerocapture` from the first entry to the end of the raise burn, then `<Body> orbit` |
+  | aerocapture | escaping | exits bound (stored, measured with its margin, or structural: the next pass recurs with no burn), then a raise burn or the line's end in space | `Aerocapture` from the first entry to the end of the raise burn, then `<Body> orbit` |
   | aerobraking | bound, Pe in-air (a capture burn or an earlier pass put it there) | exits bound, passes recur, then a raise burn | `Aerobraking` (one `Pass n` event each) to the end of the raise burn, then `<Body> orbit` |
   | brake-then-land | escaping or bound in-air | passes with long hops out, the last one has no exit | `Aerocapture` / `Aerobraking` for the passes before the last, Reentry from the last entry |
   | braking-flyby | escaping | exits still escaping | `Atmospheric flyby` (sub-phase of the transfer) |
@@ -529,7 +529,8 @@ side after the undock is named, never expanded, when it belongs to another missi
 
 ### 4.6 Numbers
 
-- Orbit: Ap and Pe above the body's surface (equatorial radius), inclination, from stored elements;
+- Orbit: Ap and Pe above the body's surface (equatorial radius), inclination, from stored elements
+  or a measured orbit (4.8.1, printed the same, the hover adds `measured from the flight path`);
   an inferred orbit prints `about 140 km` and no elements.
 - Burn duration: engine time (4.3). The hover names the engines that fired (part titles via the same
   resolver delegate the Log uses).
@@ -618,7 +619,9 @@ with no behaviour change, because the Recording module may not call up into Reai
   within 300 s before it (the orbit the next maneuver starts from); when the span is over 600 s a
   second pair is taken the same way from the coast's start (the orbit the previous maneuver left),
   filling the `FirstElements` / `LastElements` slots a stored coast fills. Otherwise one
-  measurement serves both.
+  measurement serves both. With two pairs, one under 60 s is dropped and the other is still
+  tried (supervisor decision 2026-12-04); when only one slot is measured it serves both, as one
+  checkpoint does on a stored coast.
 - The solver's velocity at the first point, with that point, gives the semi-major axis, the
   eccentricity and the inclination.
 
@@ -657,9 +660,10 @@ Refusals. Each falls through to the next tier; nothing is guessed:
 
 Margins. A measured orbit is good to a fraction of a percent, not to a metre, so every threshold a
 rule tests on it (periapsis against the floor, apoapsis against an SOI or a reach band, the period
-for a revolution, the correction ratio) must hold with the tested radius moved 1 % either way
-(for the period and the correction ratio: with each measured semi-major axis moved 1 % either
-way).
+for a revolution, the correction ratio) must hold with the tested radius moved either way by the
+larger of 1 % and 2 km (supervisor decision 2026-12-04: the accuracy gate's own floor, which a low
+orbit's 1 % is under) (for the period and the correction ratio: with each measured semi-major axis
+moved 1 % either way; a stored one stays put).
 Otherwise that one fact is unknown and the rule behaves as it does for an unknown orbit.
 
 `RecordingOptimizer.BodyFacts` gains `RotationPeriod` (sidereal seconds; the caller fills it from
@@ -1451,7 +1455,8 @@ section 10): every flight flown after it ships carries real figures.
 - `[UI]` Info: button click (tree, mission, name), window opened (tree, mission, lines, rows, title),
   rebuilt on change (rows before -> after), closed, closed for a deleted tree.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
-  inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters).
+  inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
+  4.8.6 the maneuver and measured-orbit counts (10.3, 10.4).
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
   first and last UT, phase kinds in order with the rule that named each, gaps by reason.
 - `[Profile]` InfoRateLimited when a line has an `In space` phase, keyed by line id and reason.
@@ -1617,7 +1622,8 @@ A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 
   A burn event's evidence tier is the weaker of the maneuver's two sides. The burn-run helpers, the
   window's `BurnRunLength` and the Approach collapse are unchanged.
 - The plan counts the maneuvers of two or more burns and the burns they hold; the `[Profile]`
-  summary line ends `... rows=N maneuvers=M maneuverBurns=K ms=...`.
+  summary line gains `... rows=N maneuvers=M maneuverBurns=K ...` (step 3 adds the measured
+  counts after them, 10.4).
 - Interim guard (`IsDepartureGroupedInLeg`): a maneuver of two or more burns flown while the line
   is in transfer, which the table would name a departure (`Transfer`, `Return`, `Escape`), is named
   `Correction` with the rule `correction-grouped-in-leg`. Joining the firings gives such a
@@ -1695,11 +1701,9 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   `half-arc-no-convergence`, `half-arcs-disagree`. Output per slot (`First` / `Last`): semi-major
   axis, eccentricity, inclination, periapsis and apoapsis radius (+infinity when open), closed.
   The margins are pure helpers there too: `CompareRadius` (Above / Below / Unknown with the
-  radius moved 1 % either way), `TryPeriodBounds`, `TryRelativeChangeBounds`.
-- The caller's half, not built: gathering the coast's points as one de-duplicated list over the
-  line (Absolute `frames`, or a Relative section's `bodyFixedFrames`, never its anchor-local
-  `frames`; outside the atmosphere and the low band; one body), the coast bounds and the event
-  UTs; the SOI test of the energy axis (closed and Ap inside the SOI, with `CompareRadius`).
+  radius moved either way by `RadiusMargin`, the larger of 1 % and 2 km), `TryPeriodBounds`,
+  `TryRelativeChangeBounds` (moves only the measured side; a stored value stays put).
+- The caller's half is the wiring step below.
 - Accuracy gate (xUnit `MeasuredOrbitTests`, green): over the committed fixtures 77 comparisons
   (Kerbin 53, Mun 10, Eve 5, Duna 3, Jool 2, Minmus 2, Vall 2), none outside the gate, worst
   0.152 % in an apsis radius (minmus-mun-recorded, Minmus) and 0.0035 deg in inclination
@@ -1712,14 +1716,85 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   72 km; 49 km at 300 s); a one-frame skew on the last point only is inside the gate (worst
   0.19 %) or refused by the half-arc check (the two transfers near periapsis, the escape at 60 s).
   A flipped rotation sign reds both the fixture gate and the exact-position cells.
-- Not built, stopped on: `BodyFacts.RotationPeriod`. The struct is
-  `RecordingOptimizer.BodyFacts` in `RecordingOptimizer.BurnCuts.cs` (with the headless stock
-  table `StockBodyFacts` and the live reader), which this step was not cleared to edit; the
-  tests carry the stock rotation periods themselves. The wiring step adds the field (or passes
-  the period beside the facts), fills it in the live reader and the stock table, calls
-  `TryMeasureCoast` from `FindElements` when the stored tier found nothing, adds the `Measured`
-  evidence tier, applies the margins in every rule that tests a measured value, and adds the
-  hover wording `measured from the flight path`.
+- `RecordingOptimizer.BodyFacts.RotationPeriod` (2026-12-04): sidereal seconds, filled by the
+  stock table and by the live reader (`CelestialBody.rotationPeriod`, NaN for a body that does not
+  rotate, which the core refuses as `rotation-period-unknown`). It is the one edit in a
+  `RecordingOptimizer*.cs` file: `BodyFactsRotationPeriodGateTests` reds when the comment-stripped
+  optimizer text names the field anywhere but its declaration, the stock table's helper and the
+  live reader, and pins the stock table to the periods the accuracy gate uses.
+- Review decisions applied before the wiring (2026-12-04): `RadiusMargin` is the larger of 1 %
+  and 2 km (`MarginFloorMeters`), so the margin is never narrower than the accuracy gate under a
+  200 km radius; `TrySelectPairs` drops only the pair that is under 60 s, so a usable span over
+  600 s whose last pair is short still measures its first pair (`span-too-short` only when both
+  are dropped); `SelectUsable` keeps the analyzer's sorted points in one linear pass and finds the
+  events near a point by binary search.
+
+### 10.4 As built: the measured tier wired in, build step 3 of 4.8.6 (2026-12-04)
+
+- Where: `MissionPhaseAnalyzer.ResolveOrbits` calls `MeasureCoast` for a coast whose stored tier
+  (`FindElements`) found nothing, at most once per coast, before the held altitude, which now runs
+  only when the measurement is refused. The points are the coast's flown physics points on its
+  body: an Absolute section's `frames`, a Relative section's `bodyFixedFrames` (never its
+  anchor-local `frames`), each section clipped to the span the line's de-duplication kept; never
+  an on-rails, `Predicted`-source or predicted-tail span. The event UTs are the line's engine and
+  RCS part events (ignite, shutdown, throttle, RCS start, stop, throttle), sorted once per line
+  and cut to the coast's window by binary search. One measured slot serves both ends when only one
+  pair was measured (a coast is thrust-free).
+- Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
+  weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
+  or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints
+  Ap / Pe / inclination) and `IsMeasuredOnly`. `CoastOrbit` reads stored, then measured
+  (`FromMeasured`), then held, then structural.
+- The margins are applied where a measured value meets a threshold, so a reading inside one acts
+  as an unknown orbit does:
+  - `FromMeasured`: energy (open, or Ap above the SOI radius: escaping; Ap below it: bound; else
+    unknown) and periapsis (below the surface: sub-surface; above the atmosphere top or the
+    airless floor: clear; above the surface and below the top: in the air; else unknown), each
+    through `CompareRadius`. `ProfileOrbit.Kind` is `Unknown` for a measured orbit whose
+    periapsis is unknown, so table 4.4, the descents, the passes and the grouping, which read the
+    kind, energy and periapsis, inherit the margin with no change of their own.
+  - `Revolutions` / `WentAround` (4.8.3 (ii), (iii), (iv) and the child line's mid-coast test):
+    `MeasuredRevolutions` counts the flown time only (to `PredictedFromUT`) over the longest
+    period the margin allows (the semi-major axis moved 1 % up), and zero when bound or clear is
+    inside the margin.
+  - `Reaches` (the departure walk): `ReachesMeasured`, each band comparison through
+    `CompareRadius`; parent: open, or Ap above 0.9 of the SOI radius.
+  - The correction test (`IsCorrection` -> `SmaWithinCorrection`) and the stay candidate test
+    (`ChangesSemiMajorAxis` -> `SmaChangeBeyondCorrection`): the ratio over every corner of the
+    measured values moved 1 % (a stored value stays put); a correction must hold at the highest
+    corner, a change at the lowest.
+  - The Rendezvous walk: `MeasuredReach` is three-valued; inside the margin the walk stops with
+    `fallback-unknown-coast`.
+  - The pass table's exit test (`ExitsBound`) takes a measured orbit as it takes a stored one;
+    its energy carries the margin.
+  - Not given a measured path: the plane-change test (4.8.1 defines no inclination margin, so a
+    plane change still needs stored elements on both sides) and the delta-v estimate (it needs
+    the stored conics' velocity vectors).
+- Rows: a measured orbit prints like a stored one (`120 x 100 km, 3.0 deg`); its hover says
+  `(measured from the flight path)` (`ProfileLabels.MeasuredWording`) on the Orbit after line and
+  on SOI entry / exit hovers.
+- Counters: the plan counts the coasts handed to the solver (`MeasureAttempts`), the ones measured
+  (`Measured`) and the refusals by reason (`MeasureRefusals`); the `[Profile]` summary line ends
+  `... maneuvers=M maneuverBurns=K measured=N/A measureRefused=<reason:n,...|none> ms=...`. No
+  per-coast line.
+- Tests: `MissionPhaseMeasuredTests` (each margin site just inside and just outside its margin,
+  through the pure helpers and through whole lines: the departure walk, the arrival stay, the
+  Rendezvous walk, a deorbit and an aerocapture on measured coasts; a stored coast is never
+  measured; a Relative section is read through its body-fixed shadow; predicted points never feed a
+  measurement and predicted time never counts as a revolution; every refusal the analyzer can meet
+  reaches its counter; the hover and the summary). `span-too-long` cannot reach the analyzer (the
+  pair rules never pick a pair over 300 s), nor can `not-finite` (a converged solve between two
+  points that are not collinear has a non-zero angular momentum).
+- Measured over the committed fixtures (150 drawn lines): 76 coasts handed to the solver, 30
+  measured, 46 refused (`span-too-short` 41, `no-usable-points` 5). Five lines change phases,
+  each by a rule above: the two `depot-route-recorded` lines (Kerbal X) read Ascent,
+  Circularization and Orbit instead of one suborbital hop (the burn near 1292 s was `Burn`, now a
+  circularization), and `kerbin-return-recorded`, `laythe-orbit-recorded` and
+  `tylo-orbit-recorded` end their Transfer at the capture and gain the Orbit section (the burn
+  was `Burn`, now the capture). Space burns named `Burn`: 46 to 41 of 376; Unclassified lines: 4
+  to 4; rows changed: 82 of 2376 in 28 of 118 trees (the A.2 pins follow). The
+  `MissionProfileFixtureTests` class runs 9.7 s with the tier and 9.7 s without it (three runs
+  each), so the cost is inside the run-to-run noise.
 
 ## 11. Tests
 
@@ -2001,16 +2076,16 @@ Summary block: Bodies: Kerbin, Mun / Landings: Kerbin, Shores / Crew of CS Mun S
 | T+0:02:57 | Circularization | Kerbin | 1m 26s |  |  | 84 x 76 km, 0.1 deg |
 | T+0:03:56 | - Circularization burn |  | 27s | ~737 |  | 84 x 76 km, 0.1 deg |
 | T+0:04:24 | Kerbin orbit | Kerbin | 26m 12s |  |  | 84 x 76 km, 0.1 deg |
-| T+0:30:36 | Transfer to Mun | Kerbin -> Mun | 5h 28m |  |  | about 140 km Mun orbit |
+| T+0:30:36 | Transfer to Mun | Kerbin -> Mun | 5h 28m |  |  | Mun orbit |
 | T+0:30:36 | - Transfer burn | Kerbin | 24s | ~855 |  | Ap 11,480 km, Pe 77 km |
 | T+1:21:01 | - Correction | Kerbin | 19s | ~120 |  | Ap 11,100 km, Pe -201 km |
 | T+1:21:06 | - Stage separation (1 piece) | Kerbin |  |  |  |  |
 | T+2:12:06 | - Correction | Kerbin | 2s | ~9 |  | Mun encounter, Pe 140 km |
 | T+4:33:10 | - Entered Mun SOI | Mun |  |  |  | Pe 140 km |
-| T+5:58:53 | - Capture burn | Mun | 23s | - |  | about 140 km |
-| T+5:59:17 | Mun orbit | Mun | 3m 1s |  |  | about 140 km |
+| T+5:58:53 | - Capture burn | Mun | 23s | - |  | 140 x 140 km, 0.8 deg |
+| T+5:59:17 | Mun orbit | Mun | 3m 1s |  |  | 140 x 140 km, 0.8 deg |
 | T+6:02:18 | Descent | Mun | 22m 49s |  |  |  |
-| T+6:02:18 | - Deorbit burn |  | 3s | - |  | falling (coast to the surface) |
+| T+6:02:18 | - Deorbit burn |  | 3s | - |  | Ap 140 km, Pe -20 km |
 | T+6:24:11 | - Landing burn |  | 51s | - |  |  |
 | T+6:25:08 | - Touchdown |  |  |  |  | landed 3,854 m |
 | T+6:25:08 | On the surface | Mun | 1m 54s |  |  |  |

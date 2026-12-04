@@ -457,6 +457,67 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Usable_SortedInput_TakesTheLinearPath_LaterDuplicateWins()
+        {
+            var pts = new List<MeasuredOrbit.Sample>();
+            for (int t = 0; t <= 100; t++)
+            {
+                pts.Add(new MeasuredOrbit.Sample(1000 + t, 0, t, 80000));
+                if (t == 50) pts.Add(new MeasuredOrbit.Sample(1050, 1, 99, 80001));
+            }
+            var usable = MeasuredOrbit.SelectUsable(pts, 1000, 1100, null);
+            Assert.Equal(97, usable.Count);
+            Assert.Equal(80001, usable.Single(s => s.UT == 1050).AltM);
+            for (int i = 1; i < usable.Count; i++) Assert.True(usable[i].UT > usable[i - 1].UT);
+        }
+
+        [Fact]
+        public void Pairs_OverSixHundredSeconds_LastPairTooShort_TheFirstPairIsStillTried()
+        {
+            // Usable from 0 to 300 s, then two points 30 s apart after a gap: the span is over
+            // 600 s, the last pair (650 / 680) is under 60 s and dropped, the first pair stays.
+            var usable = new List<MeasuredOrbit.Sample>();
+            for (int t = 0; t <= 300; t += 5) usable.Add(new MeasuredOrbit.Sample(t, 0, 0, 0));
+            usable.Add(new MeasuredOrbit.Sample(650, 0, 0, 0));
+            usable.Add(new MeasuredOrbit.Sample(680, 0, 0, 0));
+            Assert.True(MeasuredOrbit.TrySelectPairs(usable, out int lf, out int lt,
+                out bool two, out int ff, out int ft, out string reason));
+            Assert.Null(reason);
+            Assert.True(two);
+            Assert.Equal(-1, lf);
+            Assert.Equal(-1, lt);
+            Assert.Equal(0, usable[ff].UT);
+            Assert.Equal(300, usable[ft].UT);
+        }
+
+        [Fact]
+        public void Pairs_OverSixHundredSeconds_BothPairsTooShort_AreRefused()
+        {
+            var usable = new List<MeasuredOrbit.Sample>
+            {
+                new MeasuredOrbit.Sample(0, 0, 0, 0), new MeasuredOrbit.Sample(30, 0, 0, 0),
+                new MeasuredOrbit.Sample(650, 0, 0, 0), new MeasuredOrbit.Sample(680, 0, 0, 0),
+            };
+            Assert.False(MeasuredOrbit.TrySelectPairs(usable, out _, out _, out _, out _, out _, out string reason));
+            Assert.Equal(MeasuredOrbit.RefuseSpanTooShort, reason);
+        }
+
+        [Fact]
+        public void Coast_LastPairTooShort_FirstSlotMeasured_LastSlotRefused()
+        {
+            Family fam = Families().First(f => f.Name == "kerbin-80x1500");
+            var all = SampleConic(fam, 900, 3.0);
+            // Keep the first 320 s and the last 40 s: span over 600 s, last pair under 60 s.
+            var samples = all.Where(p => p.UT <= Epoch + 320 || p.UT >= Epoch + 860).ToList();
+            Assert.True(MeasuredOrbit.TryMeasureCoast(samples, Epoch, Epoch + 900, null, Stock("Kerbin"), out var coast));
+            Assert.True(coast.TwoPairs);
+            Assert.True(coast.HasFirst);
+            Assert.False(coast.HasLast);
+            Assert.Equal(MeasuredOrbit.RefuseSpanTooShort, coast.LastRefusal);
+            Assert.True(Compare(coast.First, fam.Seg).Within);
+        }
+
+        [Fact]
         public void Pairs_OneCoastUpTo600s_LastPointAndEarliestWithin300()
         {
             var usable = new List<MeasuredOrbit.Sample>();
@@ -541,13 +602,27 @@ namespace Parsek.Tests
         [Fact]
         public void CompareRadius_HoldsOnlyWithTheOnePercentMargin()
         {
-            Assert.Equal(MeasuredOrbit.MarginReading.Above, MeasuredOrbit.CompareRadius(102.0, 100.0));
-            Assert.Equal(MeasuredOrbit.MarginReading.Unknown, MeasuredOrbit.CompareRadius(100.9, 100.0));
-            Assert.Equal(MeasuredOrbit.MarginReading.Unknown, MeasuredOrbit.CompareRadius(99.1, 100.0));
-            Assert.Equal(MeasuredOrbit.MarginReading.Below, MeasuredOrbit.CompareRadius(98.0, 100.0));
+            // Above 200 km the 1 % margin is the larger: 2,000 km against 1,000 km.
+            Assert.Equal(MeasuredOrbit.MarginReading.Above, MeasuredOrbit.CompareRadius(1.0201e6 * 1000, 1e9));
+            Assert.Equal(MeasuredOrbit.MarginReading.Unknown, MeasuredOrbit.CompareRadius(1.0099e6 * 1000, 1e9));
+            Assert.Equal(MeasuredOrbit.MarginReading.Unknown, MeasuredOrbit.CompareRadius(0.9901e6 * 1000, 1e9));
+            Assert.Equal(MeasuredOrbit.MarginReading.Below, MeasuredOrbit.CompareRadius(0.9899e6 * 1000, 1e9));
             Assert.Equal(MeasuredOrbit.MarginReading.Above, MeasuredOrbit.CompareRadius(double.PositiveInfinity, 1e9));
             Assert.Equal(MeasuredOrbit.MarginReading.Below, MeasuredOrbit.CompareRadius(1e9, double.PositiveInfinity));
             Assert.Equal(MeasuredOrbit.MarginReading.Unknown, MeasuredOrbit.CompareRadius(double.NaN, 100.0));
+        }
+
+        [Fact]
+        public void CompareRadius_BelowTwoHundredKm_TheTwoKmFloorHolds()
+        {
+            // A 670 km radius (low Kerbin orbit): 1 % is 6.7 km. A 100 km radius: 1 % is 1 km,
+            // the 2 km floor wins.
+            Assert.Equal(6700.0, MeasuredOrbit.RadiusMargin(670000.0), 6);
+            Assert.Equal(2000.0, MeasuredOrbit.RadiusMargin(100000.0), 6);
+            Assert.Equal(MeasuredOrbit.MarginReading.Above, MeasuredOrbit.CompareRadius(102001.0, 100000.0));
+            Assert.Equal(MeasuredOrbit.MarginReading.Unknown, MeasuredOrbit.CompareRadius(101999.0, 100000.0));
+            Assert.Equal(MeasuredOrbit.MarginReading.Unknown, MeasuredOrbit.CompareRadius(98001.0, 100000.0));
+            Assert.Equal(MeasuredOrbit.MarginReading.Below, MeasuredOrbit.CompareRadius(97999.0, 100000.0));
         }
 
         [Fact]
@@ -564,13 +639,33 @@ namespace Parsek.Tests
         [Fact]
         public void RelativeChangeBounds_CoverEveryCorner()
         {
-            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, 1100.0, out double lo, out double hi));
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, true, 1100.0, true, out double lo, out double hi));
             Assert.Equal(1111.0 / 990.0 - 1.0, hi, 9);
             Assert.Equal(1089.0 / 1010.0 - 1.0, lo, 9);
             // Within 2 % of each other the moved values can meet: the ratio can be zero.
-            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, 1015.0, out double lo2, out _));
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, true, 1015.0, true, out double lo2, out _));
             Assert.Equal(0.0, lo2);
-            Assert.False(MeasuredOrbit.TryRelativeChangeBounds(1000.0, -1000.0, out _, out _));
+            Assert.False(MeasuredOrbit.TryRelativeChangeBounds(1000.0, true, -1000.0, true, out _, out _));
+        }
+
+        [Fact]
+        public void RelativeChangeBounds_OnlyTheMeasuredSideMoves()
+        {
+            // a0 stored (fixed), a1 measured: 1100 moved to 1089 / 1111.
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, false, 1100.0, true, out double lo, out double hi));
+            Assert.Equal(0.089, lo, 9);
+            Assert.Equal(0.111, hi, 9);
+            // a0 measured, a1 stored: 1000 moved to 990 / 1010.
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, true, 1100.0, false, out double lo2, out double hi2));
+            Assert.Equal(1100.0 / 1010.0 - 1.0, lo2, 9);
+            Assert.Equal(1100.0 / 990.0 - 1.0, hi2, 9);
+            // Neither moves: the exact ratio.
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, false, 1100.0, false, out double lo3, out double hi3));
+            Assert.Equal(0.1, lo3, 9);
+            Assert.Equal(0.1, hi3, 9);
+            // One side moving 1 % can reach the other: zero.
+            Assert.True(MeasuredOrbit.TryRelativeChangeBounds(1000.0, false, 1008.0, true, out double lo4, out _));
+            Assert.Equal(0.0, lo4);
         }
 
         // ------------------------------------------------------------------ the fixture gate

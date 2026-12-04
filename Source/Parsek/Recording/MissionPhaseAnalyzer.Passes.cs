@@ -218,7 +218,9 @@ namespace Parsek
             if (!g.Exits) return;
             Item after = items[last + 1];
             ProfileOrbit o = after.Type == ItemType.Coast ? after.StartOrbit : after.Before;
-            g.ExitsBound = o.Tier == ProfileEvidenceTier.Stored && o.Energy == ProfileOrbitEnergy.Bound
+            // Stored, or measured with its margin (FromMeasured leaves the energy unknown inside it).
+            g.ExitsBound = (o.Tier == ProfileEvidenceTier.Stored || o.Tier == ProfileEvidenceTier.Measured)
+                && o.Energy == ProfileOrbitEnergy.Bound
                 && string.IsNullOrEmpty(o.Encounter);
             g.ExitsEscaping = o.Kind == ProfileOrbitKind.Leaving;
             g.LineEndsInSpace = true;
