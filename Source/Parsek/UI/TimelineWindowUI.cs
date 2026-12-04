@@ -404,6 +404,12 @@ namespace Parsek
         private bool openScrollPending;
         private readonly List<float> openScrollRowTops = new List<float>();
 
+        // The rows DrawEntryList draws this pass (entry index + "(xN)" count), reused per
+        // frame; the last folded-repeat total is logged only when it changes.
+        private readonly List<int> drawRowIndices = new List<int>();
+        private readonly List<int> drawRowCounts = new List<int>();
+        private int lastLoggedRepeatsHidden = -1;
+
         internal bool OpenScrollPendingForTesting => openScrollPending;
 
         // Styles
@@ -1817,7 +1823,7 @@ namespace Parsek
             {
                 TimelineScrollTarget target = pendingScrollTarget;
                 int scrollTargetRow = FindScrollTargetRow(
-                    cachedTimeline, e => IsEntryVisible(e, currentUT), target);
+                    cachedTimeline, e => IsEntryVisible(e, currentUT), target, currentUT);
                 if (scrollTargetRow >= 0)
                 {
                     timelineScrollPos.y = scrollTargetRow * ApproxRowHeight;
@@ -1851,15 +1857,23 @@ namespace Parsek
             bool countdownRowDrawn = false;
             rowHover.BeginList(Event.current.type == EventType.Repaint);
 
-            for (int i = 0; i < cachedTimeline.Count; i++)
+            // Identical visible rows at the same time draw as one row with an "(xN)" count.
+            int repeatsHidden = CollapseRepeatedRows(cachedTimeline, e => IsEntryVisible(e, currentUT),
+                currentUT, drawRowIndices, drawRowCounts);
+            if (repeatsHidden != lastLoggedRepeatsHidden)
             {
-                var entry = cachedTimeline[i];
-                bool entryVisible = IsEntryVisible(entry, currentUT);
-                bool showCountdownTime = TryConsumeCountdownTimeLabel(
-                    entry.UT, currentUT, entryVisible, ref countdownRowDrawn);
+                lastLoggedRepeatsHidden = repeatsHidden;
+                ParsekLog.Verbose("Timeline",
+                    "Repeated rows: " + repeatsHidden.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " identical same-time row(s) folded into an (xN) count");
+            }
 
-                // Visibility check
-                if (!entryVisible) continue;
+            for (int r = 0; r < drawRowIndices.Count; r++)
+            {
+                int i = drawRowIndices[r];
+                var entry = cachedTimeline[i];
+                bool showCountdownTime = TryConsumeCountdownTimeLabel(
+                    entry.UT, currentUT, true, ref countdownRowDrawn);
 
                 // Draw divider before the first future entry
                 if (!dividerDrawn && entry.UT > currentUT)
@@ -1869,7 +1883,7 @@ namespace Parsek
                 }
 
                 bool isFuture = entry.UT > currentUT;
-                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime);
+                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r]);
                 if (measureOpenScroll && !dividerDrawn)
                     openScrollRowTops.Add(GUILayoutUtility.GetLastRect().y);
             }
@@ -2017,16 +2031,110 @@ namespace Parsek
         internal static int FindScrollTargetRow(IReadOnlyList<TimelineEntry> entries,
             Func<TimelineEntry, bool> isVisible, TimelineScrollTarget target)
         {
+            return FindScrollTargetRow(entries, isVisible, target, double.NaN);
+        }
+
+        /// <summary>
+        /// Pure: as above, counting drawn rows, so a repeat folded into its row's "(xN)"
+        /// count (<see cref="CollapseRepeatedRows"/>) is not a row of its own; a target that
+        /// matches only a folded repeat scrolls to the row that carries it.
+        /// </summary>
+        internal static int FindScrollTargetRow(IReadOnlyList<TimelineEntry> entries,
+            Func<TimelineEntry, bool> isVisible, TimelineScrollTarget target, double currentUT)
+        {
             if (entries == null || isVisible == null || target.IsEmpty) return -1;
-            int visibleRow = 0;
+            int visibleRow = -1;
+            TimelineEntry anchor = null;
             for (int i = 0; i < entries.Count; i++)
             {
                 TimelineEntry e = entries[i];
                 if (!isVisible(e)) continue;
+                if (anchor == null || !IsRepeatedRow(anchor, e, currentUT))
+                {
+                    anchor = e;
+                    visibleRow++;
+                }
                 if (target.Matches(e)) return visibleRow;
-                visibleRow++;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// Two rows read as one event shown twice when they are less than this far apart in
+        /// UT: one capture writes its sibling rows at the same frame, so the bound only keeps
+        /// float noise from splitting them, never folds rows a player would see as separate.
+        /// </summary>
+        internal const double RepeatedRowUtToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: true when <paramref name="candidate"/> draws exactly like
+        /// <paramref name="anchor"/> at the same time, so the Timeline shows it as the
+        /// anchor's "(xN)" count instead of a second identical line (owner request
+        /// 2026-12-04: a tourism contract's per-tourist objectives read four times). Same
+        /// source, type, text, color and strike / player-action style, UTs within
+        /// <see cref="RepeatedRowUtToleranceSeconds"/> and on the same side of now
+        /// (<paramref name="currentUT"/>; NaN skips that check). Recording rows also need
+        /// the same recording, because their buttons act on it.
+        /// </summary>
+        internal static bool IsRepeatedRow(TimelineEntry anchor, TimelineEntry candidate, double currentUT)
+        {
+            if (anchor == null || candidate == null || ReferenceEquals(anchor, candidate)) return false;
+            if (anchor.Source != candidate.Source || anchor.Type != candidate.Type) return false;
+            if (string.IsNullOrEmpty(anchor.DisplayText)
+                || !string.Equals(anchor.DisplayText, candidate.DisplayText, StringComparison.Ordinal))
+                return false;
+            if (anchor.IsEffective != candidate.IsEffective
+                || anchor.IsPlayerAction != candidate.IsPlayerAction
+                || anchor.DisplayColor != candidate.DisplayColor)
+                return false;
+            if (!(Math.Abs(candidate.UT - anchor.UT) < RepeatedRowUtToleranceSeconds)) return false;
+            if (!double.IsNaN(currentUT) && (anchor.UT > currentUT) != (candidate.UT > currentUT))
+                return false;
+            if (anchor.Source == TimelineSource.Recording
+                && !string.Equals(anchor.RecordingId, candidate.RecordingId, StringComparison.Ordinal))
+                return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the rows the Timeline draws, in order. Each visible entry either starts a
+        /// row or, when it repeats the row's first entry (<see cref="IsRepeatedRow"/>) and
+        /// only hidden entries lie between them, adds one to that row's count.
+        /// <paramref name="rowIndices"/> receives each row's entry index and
+        /// <paramref name="rowCounts"/> its count (1 = no repeats); both are cleared first.
+        /// Returns how many entries were folded into a count.
+        /// </summary>
+        internal static int CollapseRepeatedRows(IReadOnlyList<TimelineEntry> entries,
+            Func<TimelineEntry, bool> isVisible, double currentUT,
+            List<int> rowIndices, List<int> rowCounts)
+        {
+            rowIndices.Clear();
+            rowCounts.Clear();
+            if (entries == null || isVisible == null) return 0;
+            int folded = 0;
+            TimelineEntry anchor = null;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                TimelineEntry e = entries[i];
+                if (!isVisible(e)) continue;
+                if (anchor != null && IsRepeatedRow(anchor, e, currentUT))
+                {
+                    rowCounts[rowCounts.Count - 1]++;
+                    folded++;
+                    continue;
+                }
+                anchor = e;
+                rowIndices.Add(i);
+                rowCounts.Add(1);
+            }
+            return folded;
+        }
+
+        /// <summary>Pure: a row's text with its repeat count, "text (x2)"; count 1 leaves it as is.</summary>
+        internal static string FormatRepeatedRowText(string text, int count)
+        {
+            if (count <= 1) return text;
+            return (text ?? "") + " (x" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
         }
 
         private void DrawNowDivider(double currentUT)
@@ -2073,7 +2181,8 @@ namespace Parsek
         }
 
         private void DrawEntryRow(
-            TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime)
+            TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime,
+            int repeatCount)
         {
             GUILayout.BeginHorizontal();
 
@@ -2110,7 +2219,7 @@ namespace Parsek
             GUILayout.Space(14f);
 
             // Description text.
-            string description = entry.DisplayText;
+            string description = FormatRepeatedRowText(entry.DisplayText, repeatCount);
             // Row hover: only the row hovered on the last Repaint gets a tooltip (its text is
             // memoized per entry), so no hover string is built per row per frame. Either way
             // this is ONE Label, so the Layout and Repaint control counts stay identical.
