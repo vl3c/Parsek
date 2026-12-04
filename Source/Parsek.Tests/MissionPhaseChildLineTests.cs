@@ -115,6 +115,29 @@ namespace Parsek.Tests
             Assert.Null(MissionPhaseAnalyzer.ParentLegAt(null, 3000));
         }
 
+        // catches: a child that burned into a parking orbit after its release kept in the
+        // parent's leg for its whole line (its own recording shows where it went).
+        [Fact]
+        public void ReleasedOnTheLeg_ThenBurnsIntoAnOrbit_ReadsItsOwnLine()
+        {
+            Recording rec = Released("park").Sec(SegmentEnvironment.ExoPropulsive, 4000, 4060).Engine(4000, 4060)
+                .Cp(4060, 8860, "Kerbin", 1300000, 0.01).Ends(TerminalState.Orbiting, "Kerbin", 1300000, 0.01, 8860).Build();
+            PhasePlan plan = Analyze(MunLeg(), rec);
+            Assert.DoesNotContain(plan.Phases, p => p.Rule == MissionPhaseAnalyzer.RuleParentLeg);
+            Assert.Equal(Kinds(Analyze(null, rec)), Kinds(plan));
+        }
+
+        // catches: the same, when the recording stops before the new orbit has gone around.
+        [Fact]
+        public void ReleasedOnTheLeg_ThenBurns_EndsSoonAfter_ReadsItsOwnLine()
+        {
+            Recording rec = Released("burn").Sec(SegmentEnvironment.ExoPropulsive, 4000, 4060).Engine(4000, 4060)
+                .Cp(4060, 4600, "Kerbin", 1300000, 0.01).Ends(TerminalState.Orbiting, "Kerbin", 1300000, 0.01, 4600).Build();
+            PhasePlan plan = Analyze(MunLeg(), rec);
+            Assert.DoesNotContain(plan.Phases, p => p.Rule == MissionPhaseAnalyzer.RuleParentLeg);
+            Assert.Equal(Kinds(Analyze(null, rec)), Kinds(plan));
+        }
+
         // catches: a child whose first coast went around (it stayed in that orbit) put in the
         // parent's leg.
         [Fact]

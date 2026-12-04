@@ -249,18 +249,22 @@ namespace Parsek
             if (!SameBodyStrict(prev.Body, it.Body)) OnSoiChange(st, k);
         }
 
-        // A child line released in space whose own recording does not show where it went (no
-        // SOI change of its own) opens in the parent line's leg at the separation, unless its
-        // first coast went around (it stayed in that orbit). A line that reaches the SOI change
-        // reads its own leg by the rules above.
+        // A child line released in space whose own recording does not show where it went opens
+        // in the parent line's leg at the separation (4.8.3, last paragraph). "Does not show"
+        // is the recording ending in mid-coast: nothing but coasting on the body it was released
+        // over, and no coast that went around. A line with a maneuver, an atmosphere or ground
+        // stretch, or an SOI change of its own shows where it went and reads by its own rules.
         private static bool OpensInParentLeg(Ctx ctx, Item first)
         {
             ProfilePhase leg = ctx.Line.ParentLeg;
             if (leg == null || leg.Kind != ProfilePhaseKind.Transfer) return false;
-            if (WentAround(ctx, first)) return false;
             foreach (Item i in ctx.Items)
+            {
+                if (i.Type != ItemType.Coast) return false;
+                if (WentAround(ctx, i)) return false;
                 if (!string.IsNullOrEmpty(i.Body) && !string.IsNullOrEmpty(first.Body) && !SameBodyStrict(i.Body, first.Body))
                     return false;
+            }
             return true;
         }
 

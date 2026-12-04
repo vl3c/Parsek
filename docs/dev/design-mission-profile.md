@@ -1660,10 +1660,11 @@ A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 
   (the half the Profile window and the Recordings table section lookup share, so both read the
   same plan) analyzes the lines in pre-order and hands a controlled child `MissionPhaseAnalyzer.ParentLegAt(parent plan,
   separation UT)`, the parent's top-level Transfer at that instant or null
-  (`VesselLineInput.ParentLeg`). A child line that starts with a coast, has no SOI change of its
-  own and whose first coast did not go around opens in that leg (`Transfer`, rule `parent-leg`,
-  the leg's target, escape and free-return body copied; `NameLegs` leaves it alone); otherwise as
-  before. An EVA line is grouped on its own and is handed nothing. `MissionPhaseChildLineTests`,
+  (`VesselLineInput.ParentLeg`). A child line that ends in mid-coast (nothing but coasting on the
+  body it was released over, no coast that went around) opens in that leg (`Transfer`, rule
+  `parent-leg`, the leg's target, escape and free-return body copied; `NameLegs` leaves it alone);
+  a line with a maneuver, an atmosphere or ground stretch or an SOI change of its own shows where
+  it went and reads as before. An EVA line is grouped on its own and is handed nothing. `MissionPhaseChildLineTests`,
   `MissionProfileBuilderTests.ChildReleasedOnTheLeg_EndsMidCoast_OpensInTheParentsTransfer`.
 
 Measured over the committed fixtures (the builder run the way the window runs it): 14 vessel lines
