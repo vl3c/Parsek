@@ -119,6 +119,25 @@ namespace Parsek.Display
         internal static bool WillLegDraw(int pointCount, bool bodyResolved)
             => bodyResolved && pointCount >= 2;
 
+        /// <summary>
+        /// PURE drawn sample range of one leg of <paramref name="pointCount"/> samples for the
+        /// clip <c>[clipFromUT, clipToUT]</c> (design-map-lines-by-section.md 3.2; NaN is the leg's
+        /// own end). The whole leg <c>[0, m-1]</c> when both bounds are NaN or the leg carries no
+        /// per-sample UTs of its own length; else <see cref="MapLineGroups.ResolveLegDrawIndexRange"/>:
+        /// from the last sample at or before From to the first at or after To, never fewer than
+        /// two samples, so a clip never turns a drawing leg into a non-drawing one
+        /// (<see cref="WillLegDraw"/> and the ownership publish stay exact).
+        /// </summary>
+        internal static void ResolveLegDrawWindow(double[] recordedUTs, int pointCount,
+            double clipFromUT, double clipToUT, out int drawStart, out int drawEnd)
+        {
+            drawStart = 0;
+            drawEnd = pointCount > 0 ? pointCount - 1 : 0;
+            if (pointCount < 2 || recordedUTs == null || recordedUTs.Length != pointCount) return;
+            if (double.IsNaN(clipFromUT) && double.IsNaN(clipToUT)) return;
+            MapLineGroups.ResolveLegDrawIndexRange(recordedUTs, clipFromUT, clipToUT, out drawStart, out drawEnd);
+        }
+
         // ------------------------------------------------------------------
         // Per-leg draw mechanics (Phase 8b.0 extraction)
         //
@@ -156,7 +175,8 @@ namespace Parsek.Display
         internal static bool TryDrawLeg(
             ref LegPolyline leg, Recording rec, CelestialBody body,
             int targetLayer, int drawFrame, string recordingId, int legIndex,
-            bool requireConicAnchor = false)
+            bool requireConicAnchor = false,
+            double clipFromUT = double.NaN, double clipToUT = double.NaN)
         {
             int m = leg.PointCount;
             if (m < 2) return false;
@@ -303,8 +323,12 @@ namespace Parsek.Display
             }
 
             CopyLegIntoVectorLine(leg.vectorLine, leg.scratchScaledSpace, 0);
-            leg.vectorLine.drawStart = 0;
-            leg.vectorLine.drawEnd = m - 1;
+            // Partial leg draw (design-map-lines-by-section.md 3.2): every sample above is filled
+            // (the marker ride lerps scratchScaledSpace and the parity capture reads points3 whole);
+            // only the drawn range narrows to the group's clip.
+            ResolveLegDrawWindow(leg.recordedUTs, m, clipFromUT, clipToUT, out int drawStart, out int drawEnd);
+            leg.vectorLine.drawStart = drawStart;
+            leg.vectorLine.drawEnd = drawEnd;
             // Reactivate if a prior frame's sweep hid this leg, then
             // draw and stamp the frame. The single write-back below
             // persists BOTH the lazily-inflated line AND the frame

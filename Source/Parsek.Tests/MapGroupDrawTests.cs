@@ -562,9 +562,84 @@ namespace Parsek.Tests
             Assert.True(d.FromProfile);
             Assert.Equal(1000, d.From);
             Assert.Equal(3040, d.Stop);
-            // The plane change leg ahead draws (whole until step 5); a leg past the stay does not.
+            // The plane change leg ahead draws (from its burn start, 3.2); a leg past the stay does not.
             Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(2990, 3040, d.From, d.Stop, 1000));
             Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(3040, 3100, d.From, d.Stop, 1000));
+        }
+
+        // catches (3.2, C3): the run's leg clips read anything but the answer that decided the
+        // window: the head's leg not drawn from the head to the window's stop, a leg ahead
+        // that straddles the stop not cut at it, a leg past the stop drawn.
+        [Fact]
+        public void RunLegClip_StopsAtTheWindowStop()
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Ascent, 0, 200),
+                MapLineFixtures.Sec(ProfilePhaseKind.Circularization, 200, 300,
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Circularization, 270, 300) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 300, 5000, first: MapLineFixtures.InOrbit())));
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(322, 5000, 700000) };
+            MapLineGroup group = g[MapLineGroups.Find(g, 100)];
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(group, segs, 100, 5000, 0, out _);
+            Assert.True(d.Draw);
+            Assert.Same(group, d.Group);
+            Assert.False(d.StayEllipse);
+            Assert.Equal(300, d.Stop);
+
+            MapLegClip head = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, true, 50, 400, 100);
+            Assert.True(head.Draw);
+            Assert.Equal(100, head.From);
+            Assert.Equal(d.Stop, head.To);
+            MapLegClip across = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 250, 400, 100);
+            Assert.True(across.Draw);
+            Assert.True(double.IsNaN(across.From));
+            Assert.Equal(d.Stop, across.To);
+            MapLegClip inside = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 150, 250, 100);
+            Assert.True(inside.Draw && double.IsNaN(inside.From) && double.IsNaN(inside.To));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 300, 400, 100).Draw);
+
+            // No group: every leg the window lets through draws whole (C8, today's draw).
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, segs, 100, 5000, 0, out _);
+            Assert.Null(today.Group);
+            Assert.False(today.StayEllipse);
+            foreach (bool onLeg in new[] { true, false })
+            {
+                MapLegClip whole = GhostTrajectoryPolylineRenderer.DecideRunLegClip(today, onLeg, 50, 400, 100);
+                Assert.True(whole.Draw && double.IsNaN(whole.From) && double.IsNaN(whole.To));
+            }
+        }
+
+        // catches (3.2 stay rows, R4): with the head on a full-loop closed orbit inside a stay,
+        // the run not standing for the stay as an ellipse: the head's leg drawn beyond its
+        // bracket pair, a same-orbit coast ahead drawn over the ellipse, the orbit change that
+        // ends the stay not drawn from its first burn's start. A stay the head is on as an open
+        // arc (no full loop) keeps the open rows.
+        [Fact]
+        public void RunLegClip_StayDrawnAsEllipse_DrawsTheBracketAndTheOrbitChange()
+        {
+            MapLineGroup stay = Stay()[0];
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(stay, FullLoop(), 1000, 10000, 0,
+                out ForwardRenderWindow.ForwardWindow w);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit, w.Reason);
+            Assert.True(d.StayEllipse);
+
+            MapLegClip head = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, true, 900, 1100, 1000);
+            Assert.True(head.Draw);
+            Assert.Equal(1000, head.From);
+            Assert.Equal(1000, head.To);
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 1200, 2000, 1000).Draw);
+            MapLegClip change = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 2990, 3040, 1000);
+            Assert.True(change.Draw);
+            Assert.Equal(3000, change.From);
+
+            var openSegs = new List<OrbitSegment> { MapLineFixtures.Conic(0, 1500, 700000) };
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow open = Decide(stay, openSegs, 1000, 10000, 0,
+                out ForwardRenderWindow.ForwardWindow ow);
+            Assert.NotEqual(ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit, ow.Reason);
+            Assert.False(open.StayEllipse);
+            MapLegClip openHead = GhostTrajectoryPolylineRenderer.DecideRunLegClip(open, true, 900, 1100, 1000);
+            Assert.Equal(1000, openHead.From);
+            Assert.Equal(open.Stop, openHead.To);
         }
 
         // catches (A2): a grouped run with no orbit segment (a line flown in physics) ending the
@@ -701,6 +776,93 @@ namespace Parsek.Tests
             Assert.Equal((0, 0), (s, e));
             MapLineGroups.ResolveLegDrawIndexRange(null, 1, 2, out s, out e);
             Assert.Equal((0, 0), (s, e));
+        }
+
+        // catches (3.2, C4): a head on its leg's first sample with the stop at the head (a head
+        // at the group's end) not drawing the head's leg, which would drop the marker ride and
+        // the ownership publish; it draws at least the two samples around the head.
+        [Fact]
+        public void ResolveLegClip_HeadLeg_AlwaysDraws()
+        {
+            MapLineGroup open = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 0, 35),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 35, 100)))[0];
+            MapLegClip c = MapLineGroups.ResolveLegClip(open, false, true, 35, 50, 35, double.NaN, double.NaN);
+            Assert.True(c.Draw);
+            Assert.Equal(35, c.From);
+            Assert.Equal(35, c.To);
+            double[] uts = { 35, 40, 45, 50 };
+            GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(uts, uts.Length, c.From, c.To, out int s, out int e);
+            Assert.Equal((0, 1), (s, e));
+        }
+
+        // catches (C8, C4): the leg draw window narrowing a leg with no clip, no per-sample UTs
+        // or UTs of another length, or reading the clip any other way than the index range.
+        [Fact]
+        public void ResolveLegDrawWindow_WholeLegWithoutAClip()
+        {
+            (int, int) W(double[] uts, int m, double from, double to)
+            {
+                GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(uts, m, from, to, out int s, out int e);
+                return (s, e);
+            }
+            Assert.Equal((0, 5), W(Uts, 6, double.NaN, double.NaN));
+            Assert.Equal((0, 5), W(null, 6, 25, 35));
+            Assert.Equal((0, 5), W(new double[] { 0, 10, 20 }, 6, 25, 35));
+            Assert.Equal((0, 0), W(null, 1, 25, 35));
+            foreach (double from in new[] { double.NaN, -5, 0, 15, 20, 50 })
+                foreach (double to in new[] { double.NaN, -5, 20, 25, 50, 99 })
+                {
+                    if (double.IsNaN(from) && double.IsNaN(to)) continue;
+                    Assert.Equal(Range(from, to), W(Uts, 6, from, to));
+                }
+        }
+
+        // catches (3.2, C3): the marker riding off the drawn line: for the head's leg drawn from
+        // the head (to any stop) or as its bracket pair, the point the ride lerps to
+        // (scratchScaledSpace[idx..idx+1] at frac) lies inside the drawn sample range, a head
+        // exactly on a sample included.
+        [Fact]
+        public void MarkerRide_StaysOnTheDrawnRange()
+        {
+            int m = Uts.Length;
+            for (double head = 0; head <= 50; head += 2.5)
+            {
+                GhostTrajectoryPolylineRenderer.ResolveMarkerBracket(Uts, m, head, out int idx, out float frac);
+                double at = idx + frac;
+                foreach (double stop in new[] { head, head + 1, 35, 50, 1e9 })
+                {
+                    GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(Uts, m, head, Math.Max(stop, head), out int s, out int e);
+                    Assert.True(at >= s && at <= e,
+                        "head " + head + " stop " + stop + ": ride at " + at + " outside [" + s + ", " + e + "]");
+                }
+                GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(Uts, m, head, head, out int bs, out int be);
+                Assert.True(at >= bs && at <= be, "bracket pair at head " + head);
+                Assert.True(be - bs >= 1);
+            }
+            // A head on a sample rides that sample, which the head clip starts at.
+            GhostTrajectoryPolylineRenderer.ResolveMarkerBracket(Uts, m, 20, out int i20, out float f20);
+            Assert.Equal(2.0, i20 + f20, 6);
+            GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(Uts, m, 20, 50, out int s20, out _);
+            Assert.Equal(2, s20);
+        }
+
+        // catches (7.1): the Leg clipped: line losing a token or printing culture-dependent.
+        [Fact]
+        public void FormatLegClipLine_IsInvariant()
+        {
+            var prior = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                string line = GhostTrajectoryPolylineRenderer.FormatLegClipLine(new GhostTrajectoryPolylineRenderer.LegClipLogState
+                {
+                    RecordingId = "r1", LegIndex = 2, Forward = false, From = 12.34, To = double.NaN,
+                    DrawStart = 1, DrawEnd = 5, PointCount = 6,
+                });
+                Assert.Equal("Leg clipped: rec=r1 leg=2 kind=head from=12.3 to=NaN drawStart=1 drawEnd=5 m=6", line);
+            }
+            finally { System.Threading.Thread.CurrentThread.CurrentCulture = prior; }
         }
 
         private static MapLineGroup StayClosedByPlaneChange()
@@ -975,6 +1137,26 @@ namespace Parsek.Tests
                 return true;
             };
 
+        // catches (2.6): the lookup asked in another order than the head's member first, then
+        // the rest in run order (the renderer and this class read the one ordering), or a
+        // stale candidate list carried over.
+        [Fact]
+        public void CollectMapGroupCandidates_HeadMemberFirst()
+        {
+            var members = new List<(int index, Recording rec)>
+            {
+                (0, Rec("a", 0, 100)), (1, null), (2, Rec("b", 100, 200)), (3, Rec("c", 200, 300)),
+            };
+            var candidates = new List<MapGroupCandidate> { new MapGroupCandidate("old", "old") };
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, 150, candidates);
+            Assert.Equal(new[] { "b", "a", "c" }, candidates.Select(c => c.RecordingId).ToArray());
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, 100, candidates);
+            Assert.Equal(new[] { "a", "b", "c" }, candidates.Select(c => c.RecordingId).ToArray());
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, 999, candidates);
+            Assert.Equal(new[] { "a", "b", "c" }, candidates.Select(c => c.RecordingId).ToArray());
+            Assert.All(candidates, c => Assert.Equal("t1", c.TreeId));
+        }
+
         private static Recording Rec(string id, double start, double end, bool loop = false,
             LoopTimeUnit unit = LoopTimeUnit.Sec, double interval = 30000, string chain = null, int branch = 0)
         {
@@ -1032,15 +1214,7 @@ namespace Parsek.Tests
             GhostTrajectoryPolylineRenderer.CollectChainRunMembers(committed, rec, index, members, units);
             r.Facts = GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(members, units, committed);
             var candidates = new List<MapGroupCandidate>();
-            foreach ((int index, Recording rec) m in members)
-                if (r.Head >= m.rec.StartUT && r.Head <= m.rec.EndUT)
-                {
-                    candidates.Add(new MapGroupCandidate(m.rec.TreeId, m.rec.RecordingId));
-                    break;
-                }
-            foreach ((int index, Recording rec) m in members)
-                if (!candidates.Any(c => c.RecordingId == m.rec.RecordingId))
-                    candidates.Add(new MapGroupCandidate(m.rec.TreeId, m.rec.RecordingId));
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, r.Head, candidates);
             r.Answer = lookup.Resolve(rec.RecordingId, candidates, r.Facts, r.Head, 1);
             r.Tokens = MapGroupLookup.FormatRenderRunTokens(r.Answer, MapGroupLookup.PieceNone);
             var segs = new List<OrbitSegment> { MapLineFixtures.Conic(0, 10000, 700000) };

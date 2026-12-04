@@ -534,6 +534,27 @@ namespace Parsek.Display
         /// (caller keeps the body-fixed head) when the head is not inside a leg drawn THIS frame, so a stale
         /// scratch is never read. Call only after the Driver's LateUpdate (e.g. from OnGUI marker draw).
         /// </summary>
+        /// <summary>
+        /// PURE marker-ride bracket: the sample pair <c>[idx, idx+1]</c> the marker lerps between
+        /// for <paramref name="headUT"/> (the first <c>i</c> with <c>head &lt;= recordedUTs[i+1]</c>,
+        /// else the last pair) and the clamped fraction along it. The ride reads every filled
+        /// sample, and the partial leg draw (design-map-lines-by-section.md 3.2) keeps the point
+        /// <c>idx + frac</c> inside the drawn range, so the marker sits on the drawn line.
+        /// Requires <c>m &gt;= 2</c> and <c>recordedUTs.Length == m</c> (the caller's guard).
+        /// </summary>
+        internal static void ResolveMarkerBracket(double[] recordedUTs, int m, double headUT,
+            out int idx, out float frac)
+        {
+            idx = m - 2;
+            for (int i = 0; i < m - 1; i++)
+            {
+                if (headUT <= recordedUTs[i + 1]) { idx = i; break; }
+            }
+            double u0 = recordedUTs[idx], u1 = recordedUTs[idx + 1];
+            frac = u1 > u0 ? (float)((headUT - u0) / (u1 - u0)) : 0f;
+            if (frac < 0f) frac = 0f; else if (frac > 1f) frac = 1f;
+        }
+
         internal static bool TryAnchorMarkerToPolyline(
             string recordingId, double headUT, out Vector3 worldPos)
         {
@@ -603,14 +624,7 @@ namespace Parsek.Display
                 }
 
                 // Bracket headUT between two recorded sample UTs and lerp the drawn (anchored) points.
-                int idx = m - 2;
-                for (int i = 0; i < m - 1; i++)
-                {
-                    if (headUT <= leg.recordedUTs[i + 1]) { idx = i; break; }
-                }
-                double u0 = leg.recordedUTs[idx], u1 = leg.recordedUTs[idx + 1];
-                float frac = u1 > u0 ? (float)((headUT - u0) / (u1 - u0)) : 0f;
-                if (frac < 0f) frac = 0f; else if (frac > 1f) frac = 1f;
+                ResolveMarkerBracket(leg.recordedUTs, m, headUT, out int idx, out float frac);
                 Vector3 scaled = Vector3.Lerp(
                     leg.scratchScaledSpace[idx], leg.scratchScaledSpace[idx + 1], frac);
                 worldPos = (Vector3)ScaledSpace.ScaledToLocalSpace(scaled);
