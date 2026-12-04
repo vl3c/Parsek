@@ -52,10 +52,12 @@ tier = "operator"
 # its per-frame arrays agrees with the C# sidecars (else INVALID(parity-instrument)); the
 # sweep reached done and every planned case has a complete sidecar or a recorded setup
 # fault (else INVALID(parity-incomplete)); the host survived (else
-# INVALID(parity-host-damaged)). (2) The motion verdicts are REPORT-ONLY
-# (`[expectations.partParity] gating = false`): every H.3 threshold is a starting guess the
-# reading flights re-pin, and arming follows the P5 rule (two matching reading runs, a
-# `pp14` baseline section). (3) The log pins as a second guard: the run-step summary line
+# INVALID(parity-host-damaged)). (2) The motion verdicts are ARMED
+# (`[expectations.partParity] gating = true`, owner go 2026-12-04, design H.3 and Appendix
+# F): a timing measure past its band of `harness/partparity/baseline-stock-minimal.json` label
+# `pp14`, or a fail no entry of `harness/partparity/accepted.toml` covers, is
+# PARSEK-FAIL(part-parity); a case's pictures are never gated, only its timing (H.3).
+# (3) The log pins as a second guard: the run-step summary line
 # with `crashed=0` and `controls=ok`, the seam applier's OK line, the step's `motion cases:`
 # line (proof the step planned a motion run), and no `[Parsek][ERROR]`.
 #
@@ -76,7 +78,7 @@ tier = "operator"
 # nothing left to sweep answers `done=true` at once. (3) The time box is the measurement
 # itself. (4)/(5) no mission burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run exists to keep. (7) Recording count pinned
-# at 0. (8) tier operator by purpose (a report-only reading lane; 456 s wall is far under the
+# at 0. (8) tier operator by purpose (a parity lane, not a nightly one; 456 s wall is far under the
 # longhaul p50 line). (9) The wall is the sweep itself (362 s of 456 s) plus the boot, the
 # load and the warp: no 1x idle and no coast; `flight_efficiency.py` over the archived run is
 # owed on the flight PC.
@@ -88,7 +90,7 @@ tier = "operator"
 # controls ok, 90 cases (19 pass / 31 warn / 40 fail / 0 error), 96 of 96 sidecars complete,
 # 0 recompute mismatches, 0 setup faults, 456 s wall; the motion fails are report-only
 # findings (todo GHOST-DEPLOY-MOTION-TIMING-2026-11-26).
-description = "LIVE-PROVEN 2026-11-27 (part ghost parity P7 M6, `2026-11-27_2359`): every transforming stock part pressed for real in LKO and photographed LIVE through its motion beside its Parsek event-route ghost posed at each real frame's UT and progress, over two PartParitySweep motion=all steps, judged by the partParity verifier row (controls, press, recompute and completeness gates; motion verdicts report-only)."
+description = "LIVE-PROVEN 2026-11-27 (part ghost parity P7 M6, `2026-11-27_2359`): every transforming stock part pressed for real in LKO and photographed LIVE through its motion beside its Parsek event-route ghost posed at each real frame's UT and progress, over two PartParitySweep motion=all steps, judged by the partParity verifier row (controls, press, recompute and completeness gates; motion verdicts armed against the committed baseline since 2026-12-04)."
 instanceProfile = "stock-minimal"
 tags = ["part-parity", "ghost-visual", "flown", "PP-14"]
 
@@ -120,7 +122,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# No D7 claim: the motion verdicts are report-only, so no part-event family is gated here.
+# No D7 claim, as PP-3 / PP-4: the lane gates ghost timing, not a recorded part-event family.
 D14 = ["kerbin", "sandbox", "scene-flight"]
 
 [expectations]
@@ -131,8 +133,9 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# Report-only motion verdicts (design H.3); the instrument gates regardless.
-gating = false
+# Armed 2026-12-04 after two matching reading runs, `2026-12-04_0927` / `_0935` (design H.3, Appendix
+# F); the instrument gates regardless.
+gating = true
 
 [expectations.logContracts]
 required = [
