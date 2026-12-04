@@ -20,6 +20,37 @@ namespace Parsek
         public ProfilePhaseKind Kind;
         public string Body;
         public string TargetBody;
+        /// <summary>The line's maneuvers whose first burn starts in this section (the last
+        /// section also takes one starting at its end), in UT order: <see cref="PhasePlan.ManeuverSpans"/>.</summary>
+        public IReadOnlyList<ProfileManeuverSpan> Maneuvers = Array.Empty<ProfileManeuverSpan>();
+        /// <summary>The SOI changes inside the section (its own and its sub-phases'), in UT order.</summary>
+        public IReadOnlyList<RecordingSoiChange> SoiChanges = Array.Empty<RecordingSoiChange>();
+        /// <summary>The orbit the section starts on and the one it ends on (<see cref="ProfilePhase.FirstOrbit"/>,
+        /// <see cref="ProfilePhase.LastOrbit"/>); a folded Prelaunch keeps the next phase's.</summary>
+        public ProfileOrbit FirstOrbit;
+        public ProfileOrbit LastOrbit;
+        /// <summary>Why an Unclassified section is one (<see cref="ProfilePhase.UnclassifiedReason"/>); null otherwise.</summary>
+        public string UnclassifiedReason;
+        /// <summary>The conics of the line's pieces (<see cref="Recording.OrbitSegments"/>, the
+        /// surface the map draws, predicted ones included) whose start lies in this section, in
+        /// UT order, one per start UT. Read by the map's implicit cut (G2b), which compares
+        /// adjacent conics of one orbit section.</summary>
+        public IReadOnlyList<OrbitSegment> Conics = Array.Empty<OrbitSegment>();
+    }
+
+    /// <summary>One change of body on a line: the instant the next body's SOI begins.</summary>
+    internal struct RecordingSoiChange
+    {
+        public double UT;
+        public string FromBody;
+        public string ToBody;
+
+        public RecordingSoiChange(double ut, string fromBody, string toBody)
+        {
+            UT = ut;
+            FromBody = fromBody;
+            ToBody = toBody;
+        }
     }
 
     /// <summary>Why a recording has no sections (<see cref="RecordingSectionSlice.NoneReason"/>).
@@ -48,6 +79,17 @@ namespace Parsek
     {
         public string LineId;
         public IReadOnlyList<RecordingSection> Sections;
+        /// <summary>The plan's span (<see cref="PhasePlan.StartUT"/>, <see cref="PhasePlan.EndUT"/>):
+        /// the first piece's start to the line's end, its predicted tail included. The first
+        /// section can start later than <see cref="LineStartUT"/> (a piece that starts before
+        /// its first track section).</summary>
+        public double LineStartUT = double.NaN;
+        public double LineEndUT = double.NaN;
+        /// <summary>An EVA kerbal's line (<see cref="PhasePlan.IsEva"/>), grouped by its own rules.</summary>
+        public bool IsEva;
+        /// <summary>Null when the plan's phases tile the line; else what broke it
+        /// (<see cref="PhasePlan.TilingProblem"/>).</summary>
+        public string TilingProblem;
     }
 
     /// <summary>

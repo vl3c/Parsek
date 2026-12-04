@@ -281,7 +281,7 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ committed fixtures
 
-        private static MissionProfileRequest FixtureRequest(List<RecordingTree> trees, RecordingTree tree,
+        internal static MissionProfileRequest FixtureRequest(List<RecordingTree> trees, RecordingTree tree,
             ICollection<string> effective, IReadOnlyList<RecordingSupersedeRelation> rels)
         {
             MissionStructure structure = MissionStructureBuilder.Build(tree);

@@ -72,7 +72,7 @@ namespace Parsek
             }
             if (!st.HasCurrent)
                 Begin(st, ctx.Items[0].Start, ProfilePhaseKind.Unclassified, ctx.Items[0].Body, null,
-                    "no rule claimed the line");
+                    ReasonNoRuleClaimedLine);
             ApplyDockMarks(st);
             BuildPhasesFromMarks(ctx, st.Marks);
             BuildSubPhases(ctx, st);
@@ -332,10 +332,10 @@ namespace Parsek
                     Begin(st, ut, ProfilePhaseKind.Transfer, coast.Body, rule);
                     break;
                 case ProfileOrbitKind.Falling:
-                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, "falling with no ascent or deorbit recorded");
+                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, ReasonFallingNoAscent);
                     break;
                 default:
-                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, "orbit unknown");
+                    Begin(st, ut, ProfilePhaseKind.Unclassified, coast.Body, rule, ReasonOrbitUnknown);
                     break;
             }
         }

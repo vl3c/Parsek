@@ -1,6 +1,7 @@
 # Map and Tracking Station lines by Mission Profile section
 
-Status: DESIGN, not built (2026-12-03, revised after a clean review the same day). Todo
+Status: DESIGN (2026-12-03, revised after a clean review the same day); step 1 BUILT 2026-12-04
+(7.4). Todo
 MAP-LINES-BY-PROFILE-SECTION. Owner ruling of 2026-12-03 (`design-mission-profile.md` 4.10).
 Replaces, once built, the draw-window clause of `design-map-ts-render-architecture.md` Appendix A
 ("a later orbit or transfer appears only once the ghost is on it") and its "NEXT, not built"
@@ -152,6 +153,31 @@ is factored out of `MissionPhaseAnalyzer.FromSegment` (`MissionPhaseAnalyzer.Fac
 bound = closed and apoapsis inside the SOI; clear = periapsis above `radius + atmosphereDepth`),
 so the analyzer, the group builder and the arc Prefix call a segment "bound and clear" by one
 formula.
+
+As built (step 1, 2026-12-04):
+
+- `PhasePlan.ManeuverSpans` holds `ProfileManeuverSpan` (`MissionPhaseAnalyzer.cs`), filled by
+  `ExportManeuvers` at the end of `Analyze` from the analyzer's maneuvers: every maneuver, single
+  burns included, in UT order, before the include set clips; `BurnKind` is the name its burns
+  carry. A floor burn (a landing burn in the low band) is no maneuver and is in no span.
+- `ProfileEvent.FromBody` / `ToBody` are set on the SOI events; a section's `SoiChanges` are its
+  own and its sub-phases' (`RecordingSoiChange`).
+- `RecordingSections.SectionsOfPlan` fills the section fields; a section's `Maneuvers` are those
+  whose first burn starts in it (the line's last section closed at its end).
+  `RecordingSections.LineOfPlan` fills the line fields from the plan.
+- One field the table does not name: `RecordingSection.Conics`, the line pieces' `OrbitSegments`
+  (predicted included, one per start UT, the later piece winning) that start in the section. G2b
+  compares them; the section fields above carry no conic.
+- The Unclassified reasons are constants (`MissionPhaseAnalyzer.ReasonFallingNoAscent`,
+  `ReasonOrbitUnknown`, `ReasonNoRuleClaimedLine`, `ReasonNoRuleClaimedIt`).
+- `LineStartUT` is the plan's start (the first piece's), which can be up to about 0.5 s before
+  the first section (19 fixture lines, PROFILE-STEP2-REVIEW-LEFTOVERS); the groups tile the
+  sections.
+- `ProfileOrbitShape.Classify` (`Recording/ProfileOrbitShape.cs`) is for a known body;
+  `FromSegment` keeps its own no-facts branch. A measured orbit is not read through it: its
+  thresholds carry the margin (`FromMeasured`), and the map reads a measured orbit only through
+  `ProfileOrbit.Kind`, which is margin-aware (8.2 A19).
+- Not built in step 1: the controllers' cache instances (2.2), with the wiring in step 3.
 
 ### 2.4 Groups from sections
 
@@ -779,7 +805,7 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
 | Step | What | Proof |
 |------|------|-------|
 | 0 | Prerequisites, not built: Profile step 2 (4.8.3's rules and 4.8.4's names, which place the edges this design takes) and Profile step 3 (the measured tier, 4.8.1, which gives a points-only stay its elements), both under todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT; and the shared lookup (4.9, the table-headers change) | Their own cells and lanes. This design builds on whatever they give: before step 3 a points-only stay draws its traced line (3.2). |
-| 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. |
+| 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. BUILT 2026-12-04 (2.3 "As built"; cells `ProfileOrbitShapeTests`, `MissionProfileSectionsMapTests.Exports_*`) except the cache instances (moved to step 3) and the preset (not built: 7.3 fixes no host UT or Mun phase for the transfer conic and hyperbola, no conic elements and no ascent path; its sequence is read by the analyzer in a cell instead, step 2). |
 | 2 | Pure functions, not wired: `MapLineGroups.Build` / `Find`, the per-frame fallback predicate, `ResolveMapDrawWindow`, `ResolveLegDrawIndexRange`, `ResolveArcClip`, the arc sample index | 7.2's new cells. |
 | 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). |
 | 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. |
@@ -819,10 +845,10 @@ window.
 | A13 | `MissionPhaseAnalyzer.Grouping.cs:253-254`, `:262-268`, `:352-353` | The Profile's Transfer after an injection starts at the injection's last burn's END, with an Injection phase before it; the map takes the first burn's START as the departure (G1b). |
 | A14 | `MissionPhaseAnalyzer.Grouping.cs:366-371` | The Profile opens a Rendezvous at the first phasing or approach burn's START, an edge inside a stay; the map ignores that edge and cuts at the orbit change's end (G2). |
 | A15 | `MissionPhaseAnalyzer.Grouping.cs:299-300` | A falling coast with no maneuver reads Unclassified; the map merges it with its own Reentry or Descent (G4b) until Profile step 2 names it. |
-| A16 | `MissionPhaseAnalyzer.Burns.cs:26`; `MissionPhaseAnalyzer.cs:199` | `Maneuver` is private and `PhasePlan.Maneuvers` is already a counter; the export is `PhasePlan.ManeuverSpans`. |
+| A16 | `MissionPhaseAnalyzer.Burns.cs:26`; `MissionPhaseAnalyzer.cs:199` | `Maneuver` is private and `PhasePlan.Maneuvers` is already a counter; the export is `PhasePlan.ManeuverSpans`. Built in step 1 (2.3 "As built"). |
 | A17 | `MissionLoopUnitBuilder.cs:1282`, `:1292`, `:1591` | Missions references Display, so the map cannot read the lookup's Missions types directly (2.2). |
 | A18 | `MissionProfileBuilder.BuildProfile` (`MissionProfileRequest.Mission`, include set) | The Profile is per mission and include set; the map is per recording over all committed trees (2.1, 1.2). |
-| A19 | 4.8.1 (the measured tier drops the body's initial rotation) | Fine for the analyzer, wrong for drawing: the map re-bases the node before drawing a measured ellipse (3.5). |
+| A19 | 4.8.1 (the measured tier drops the body's initial rotation) | Fine for the analyzer, wrong for drawing: the map re-bases the node before drawing a measured ellipse (3.5). Premise changed (Profile step 3 as built): `MeasuredOrbit.Elements` keeps semi-major axis, eccentricity, inclination and the apsis radii only, no node, argument of periapsis or anomaly, so there is no node to re-base and no measured ellipse can be drawn from the plan. The group builder reads a measured orbit only through `ProfileOrbit.Kind` (margin-aware: a periapsis inside its margin is an unknown kind, so no stay); a measured stay is a stay for the window (3.1) and draws like a stay with no elements until 3.5's measured branch has a full element set (step 7 needs the Profile to keep one). |
 | A20 | `SyntheticRecordingTests.cs:8761-8768` | The FRM-2 preset has no burns, so the Profile reads one Orbit section; only G2b's implicit cut (or the fallback) keeps FRM-2's pins. |
 | A21 | `harness/scenarios/RF-7M-predicted-tail-map-render.toml:291` | Pins `drawStop=Infinity`; a group end is finite. |
 | A22 | `GhostOrbitLinePatch.cs:217` | The visible-bounds helper is shared with the icon drive; the head clip must not go there (C2). |
