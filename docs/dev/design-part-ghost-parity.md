@@ -6702,8 +6702,8 @@ section per label written by `harness/tools/part_parity_baseline.py`, "Armed" be
   1.75 times its limit, as an FX entry's.
 - The one ruled difference the reading runs show is `landingleg1-2`'s duration ratio (0.58 to
   0.80; the real foot keeps turning to its droop after the clip, owner ruling 2026-11-22:
-  suspension droop is not modelled). Its accepted entries (both profiles, `motion:durationRatio`,
-  kind `ruled`, not `noisy`) went in with the motion baseline sections
+  suspension droop is not modelled). Its accepted entry (modded-compat, where it fails;
+  `motion:durationRatio`, kind `ruled`, not `noisy`) went in with the motion baseline sections
   (`test_every_accepted_case_is_baselined_on_its_profile` refuses an entry for a case no section
   holds). Replayed over the archived runs, a baseline from PP-15
   `2026-11-30_2000` reds every case the 2026-11-30 fixes moved when judged against `_1516`
@@ -6719,8 +6719,8 @@ section per label written by `harness/tools/part_parity_baseline.py`, "Armed" be
   nothing on stock comes within half a line but the strut. `pp14` (90 cases) and `pp15` (99) are
   pinned from both runs; the only motion bands are the strut on both installs and the MiniDrill
   on modded. `part_parity_baseline.py check` reads `gate=ok` on all four runs (PP-15: the
-  strut's accepted fail; PP-14: the stock strut entry `stale-accepted`, kept because the ruling
-  covers the part on both installs and the stock reading sits on the warn line) and leave-one-out in both
+  strut's accepted fail). No stock entry: the stock strut reads 0.80 (warn), its band sits at half
+  a fail line, so a stock fail would read past its drift limit and red as drift whatever the list said and leave-one-out in both
   directions per lane. The writer had refused both sweeps first: its completeness check read the
   atlas names from the still and FX keys only, so every motion case was `motion-atlas-missing`
   (fixed: `claimed_atlases` adds `motionAtlas` and the P9 block atlas).
