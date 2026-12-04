@@ -153,6 +153,11 @@ required = [
   "Forward-arc sample: rec=8da7c2c2a6d84505b4bc121fdb9f528f key=\\S+ selected=1 sampled=1 routedToStock=0 bodyMissing=0",
   # The passed coast (todo MAP-PASSED-SEGMENTS-DRAWN): on the descent the run draws from the head.
   "(?s)follow on the predicted tail rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f segment=[0-9]+ segUT=2186\\.6.*?Render run: rec=\\S+ [^\\n]*runArcs\\+=0 drawFrom=2(?:18[7-9]|19[0-9]|2[0-9][0-9]|3[0-4][0-9])\\.[0-9] .*?MISSIONMARK label=fw23-map-done ",
+  # Map lines by section, step 3 (LOG ONLY, design-map-lines-by-section.md 7.1): the map group
+  # lookup's tokens on the run line and its tree build, shape only (a profile answer and every
+  # fallback match), added 2026-12-04; they owe a flight on the step 3 build.
+  "MISSIONMARK label=fw23-map [\\s\\S]*?Render run: rec=\\S+ [^\\n]*drawStop=\\S+ group=\\S+ groupStart=\\S+ groupEnd=\\S+ piece=(?:stay|open|none) groupSrc=(?:profile|fallback:\\S+)",
+  "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
 ]
 forbidden = [
   # The passed coast arc still drawn with the head on the descent (todo MAP-PASSED-SEGMENTS-DRAWN).

@@ -1253,6 +1253,13 @@ namespace Parsek.Display
             // pass, one chain at a time), so shared scratch is safe.
             private readonly List<(int index, Recording rec)> chainRunMemberScratch =
                 new List<(int index, Recording rec)>();
+            // The map group lookup of this frame's scene controller (design-map-lines-by-section.md
+            // 2.2), read only when verbose logging is on: step 3 wires it LOG ONLY, so with nothing
+            // to log the lookup (and its analyzer run per tree) is skipped. Null otherwise.
+            private MapGroupLookup frameMapGroupLookup;
+            // The chain run's members in the order the lookup asks them (the member holding the
+            // head first, 2.6); refilled per run, consumed synchronously.
+            private readonly List<MapGroupCandidate> mapGroupCandidateScratch = new List<MapGroupCandidate>();
             private readonly List<List<OrbitSegment>> chainRunMemberSegsScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<long> chainRunMemberReaimScratch = new List<long>();
@@ -1460,6 +1467,7 @@ namespace Parsek.Display
                         return;
                     }
                     loopUnits = tsCtl.CurrentCachedLoopUnits;
+                    frameMapGroupLookup = ParsekLog.IsVerboseEnabled ? tsCtl.CurrentMapGroupLookup : null;
                 }
                 else // FLIGHT
                 {
@@ -1473,6 +1481,7 @@ namespace Parsek.Display
                         return;
                     }
                     loopUnits = flCtl.CurrentCachedLoopUnits;
+                    frameMapGroupLookup = ParsekLog.IsVerboseEnabled ? flCtl.CurrentMapGroupLookup : null;
                 }
 
                 // FIX #27: per-body surface provider for the cover exclusion.
@@ -3273,17 +3282,103 @@ namespace Parsek.Display
                 // direction - the maintainer's overshoot rule).
                 int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);
 
+                // MAP LINES BY SECTION, step 3 (design-map-lines-by-section.md 7.4): the head's
+                // group is looked up and LOGGED ONLY. It is resolved after every draw of this run
+                // is enqueued and read by nothing but the log line below, so no window, leg, arc
+                // or bridge decision can see it (source-gated by MapGroupLogOnlyGateTests).
+                if (!ParsekLog.IsVerboseEnabled) return;
+                MapGroupAnswer mapGroupLog = ResolveMapGroupForRenderLog(
+                    rec, headUT, drawFrame, loopUnits, committed, windowSegs, boundaryOverlapSecondary,
+                    out string mapGroupPiece);
+
                 ParsekLog.VerboseRateLimited(DriverTag, "fwd-window." + rec.RecordingId,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
                         "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
-                        "bridges+={12} bridgeLegs={13} drawStop={14:F1}",
+                        "bridges+={12} bridgeLegs={13} drawStop={14:F1}{15}",
                         rec.RecordingId, ghostPid, window.CurrentIndex, window.RunStartUT, window.StopUT,
                         window.Reason, frameForwardLegs, frameForwardArcs, winStart,
                         chainRunMemberScratch.Count,
                         windowSegs != null ? windowSegs.Count : 0, headUT,
-                        bridgesArmed, bridgeLegScratch.Count, winStop),
+                        bridgesArmed, bridgeLegScratch.Count, winStop,
+                        MapGroupLookup.FormatRenderRunTokens(mapGroupLog, mapGroupPiece)),
                     2.0);
+            }
+
+            // The fallback answers of a run the lookup is not asked about.
+            private const string MapGroupSrcNotReady = "fallback:" + MapGroupFallback.NotReady;
+            private const string MapGroupSrcLoopUnit = "fallback:" + MapGroupFallback.LoopUnit;
+
+            /// <summary>
+            /// The head's map group for the <c>Render run:</c> line and the <c>Map group:</c> /
+            /// <c>Map group fallback:</c> lines (design-map-lines-by-section.md 7.1), LOG ONLY
+            /// (step 3): the result is printed and never decides a draw. The chain run's members
+            /// are asked in order, the member holding the head first (2.6); the per-frame
+            /// fallback (2.8) reads a loop unit on any member and an overlap recording. The
+            /// boundary-overlap secondary run is a re-aim loop unit's second head, so it answers
+            /// <c>fallback:loop-unit</c> without asking (asking would flip the primary's
+            /// change-logged state every frame). Allocates nothing on a ready tree.
+            /// </summary>
+            private MapGroupAnswer ResolveMapGroupForRenderLog(
+                Recording rec, double headUT, int drawFrame, GhostPlaybackLogic.LoopUnitSet loopUnits,
+                IReadOnlyList<Recording> committed, List<OrbitSegment> windowSegs,
+                bool boundaryOverlapSecondary, out string piece)
+            {
+                piece = MapGroupLookup.PieceNone;
+                MapGroupLookup lookup = frameMapGroupLookup;
+                if (lookup == null || boundaryOverlapSecondary)
+                {
+                    return new MapGroupAnswer
+                    {
+                        GroupIndex = -1,
+                        Kind = MapGroupLookup.NoneKind,
+                        Src = boundaryOverlapSecondary ? MapGroupSrcLoopUnit : MapGroupSrcNotReady,
+                        Reason = boundaryOverlapSecondary ? MapGroupFallback.LoopUnit : MapGroupFallback.NotReady,
+                    };
+                }
+
+                var facts = new MapGroupFrameFacts();
+                mapGroupCandidateScratch.Clear();
+                int headMember = -1;
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                {
+                    var member = chainRunMemberScratch[mi];
+                    if (member.rec == null) continue;
+                    if (loopUnits != null && loopUnits.TryGetUnitForMember(member.index, out _))
+                        facts.LoopUnit = true;
+                    if (GhostMapPresence.IsOverlapRecording(member.rec, member.index, committed, loopUnits))
+                        facts.Overlap = true;
+                    if (headMember < 0 && headUT >= member.rec.StartUT && headUT <= member.rec.EndUT)
+                        headMember = mi;
+                }
+                if (headMember >= 0)
+                    mapGroupCandidateScratch.Add(new MapGroupCandidate(
+                        chainRunMemberScratch[headMember].rec.TreeId, chainRunMemberScratch[headMember].rec.RecordingId));
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                {
+                    var member = chainRunMemberScratch[mi];
+                    if (mi == headMember || member.rec == null) continue;
+                    mapGroupCandidateScratch.Add(new MapGroupCandidate(member.rec.TreeId, member.rec.RecordingId));
+                }
+                MapGroupAnswer answer = lookup.Resolve(
+                    rec.RecordingId, mapGroupCandidateScratch, facts, headUT, drawFrame);
+
+                bool headOnConic = false;
+                OrbitSegment headConic = default(OrbitSegment);
+                if (answer.Group != null && windowSegs != null)
+                {
+                    for (int i = 0; i < windowSegs.Count; i++)
+                    {
+                        if (headUT >= windowSegs[i].startUT && headUT < windowSegs[i].endUT)
+                        {
+                            headOnConic = true;
+                            headConic = windowSegs[i];
+                            break;
+                        }
+                    }
+                }
+                piece = lookup.PieceOf(answer.Group, headOnConic, headConic);
+                return answer;
             }
 
             /// <summary>

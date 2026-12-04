@@ -977,7 +977,11 @@ namespace Parsek
             {
                 if (headOnLeg) return new MapLegClip { Draw = true, From = bracketBeforeUT, To = bracketAfterUT };
                 ProfileManeuverSpan closing = group.ClosingManeuver;
-                if (closing == null || legEndUT <= closing.FirstBurnStartUT || legStartUT >= stop)
+                // A stop at or before the closing burn's start (Q1's one lap ahead ending before
+                // the orbit change begins) leaves nothing of the burn ahead: drawing it would
+                // give From > To.
+                if (closing == null || legEndUT <= closing.FirstBurnStartUT || legStartUT >= stop
+                    || closing.FirstBurnStartUT >= stop)
                     return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
                 return new MapLegClip
                 {
@@ -1021,6 +1025,10 @@ namespace Parsek
         /// window's stop, with the same <paramref name="runDataEndUT"/> and
         /// <paramref name="groupStop"/>), never shorter than <see cref="MinOpenArcSeconds"/>
         /// (so <c>from &lt; to</c> holds and the sampler never reads it as a periapsis wrap).
+        /// A head at or past the stop (past the chain run's data end, or past an owner answer's
+        /// stop) gets <c>to</c> = the head and so a 1 s arc BEHIND the head, never an empty
+        /// one: the floor keeps the sampler safe, not the drawing right. The wiring step
+        /// (3.3, step 6) must read <c>To &lt;= head</c> as "nothing ahead" and not draw it.
         /// </summary>
         internal static MapArcClip ResolveArcClip(double segStartUT, double segEndUT, double headUT,
             MapLineGroup group, double period, bool hyperbolic, bool boundClearEllipse,

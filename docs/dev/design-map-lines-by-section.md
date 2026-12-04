@@ -1,7 +1,7 @@
 # Map and Tracking Station lines by Mission Profile section
 
 Status: DESIGN (2026-12-03, revised after a clean review the same day); steps 1 and 2 BUILT
-2026-12-04 (7.4). Todo
+2026-12-04, step 3 BUILT (log only) 2026-12-04, its three lanes owed a flight (7.4). Todo
 MAP-LINES-BY-PROFILE-SECTION. Owner ruling of 2026-12-03 (`design-mission-profile.md` 4.10).
 Replaces, once built, the draw-window clause of `design-map-ts-render-architecture.md` Appendix A
 ("a later orbit or transfer appears only once the ghost is on it") and its "NEXT, not built"
@@ -137,6 +137,21 @@ reds. Both are in the features layer (`scripts/arch/modules.toml:168`).
   there is no new mutable static and no `scripts/arch/lifetimes.toml` entry. The one new cached drawing (the stay ellipse, 3.5) goes
   into the renderer's existing `forwardArcCache` (`GhostTrajectoryPolylineRenderer.cs:162`), a
   static of a type `lifetimes.toml:772` already tags.
+
+As built (step 3, 2026-12-04): each controller (`ParsekFlight`, `ParsekTrackingStation`) holds two
+instance fields, a `RecordingSectionCache` over `RecordingsTableUI.BuildSectionMap` (the Recordings
+table's own tree builder, now `internal static`) and a `MapGroupLookup`
+(`Source/Parsek/Display/MapGroupLookup.cs`) over it, both created on the first read of the
+controller's `CurrentMapGroupLookup`, which also syncs the cache with
+`RecordingsTableUI.CurrentSectionCacheKey()` and drops the groups when it moves. The controller
+exposes the lookup (a Display type), not the cache: the lookup reads the cache only through
+`IRecordingSectionSource`, which gained `CollectTree(treeId, into)` (every answer of one tree, the
+tree built on its first question as `ForRecording` builds it). The groups are kept per line object
+inside the lookup. No new static, no new backward layer pair (the controller already sits above
+Display; a separate host type in Controllers added one, so the logic lives on the controllers). The
+text-scan knot grows by the two Display types (453 to 455, `scripts/arch/test_archview.py`, because
+`MapLineGroups` names `MissionPhaseAnalyzer` and `RecordingOptimizer`); the IL residue holds at 124.
+The arc Prefix is not wired yet (step 6).
 
 ### 2.3 What the map needs added to the lookup (all additive)
 
@@ -324,6 +339,16 @@ Groups are built when a tree's section map is built (the first question after `S
 lazily, at most one tree per frame; until a tree is ready its recordings use today's window
 (logged once per tree). Nothing per frame allocates.
 
+As built (step 3): `MapGroupLookup.Resolve(logRecordingId, candidates, facts, headUT, frame)` builds
+a tree on the first question for it (`CollectTree`, then `MapLineGroups.Build` per line not yet
+held) and refuses a second tree in the same frame (`not-ready`, built on a later frame). A group
+build that throws gives its line the none answer's `none:build-failed` (one Warn, `Map groups:
+build failed`) and never reaches the draw pass. On a ready tree a question is one hash-set read,
+one or two dictionary reads per candidate, `Find`'s binary search and the per-frame fallback; the
+log calls are the struct-state `VerboseOnChangeComposed` / `VerboseRateLimitedComposed`, so a steady
+frame allocates nothing (every string is built once per line, group or reason). The renderer asks
+only while verbose logging is on: the answer is logged and read by nothing else (7.4 step 3).
+
 ### 2.8 Fallbacks are decided per frame at lookup, never at build
 
 Loop playback, mission loop units, overlap copies and supply route units can be switched on or off
@@ -354,6 +379,14 @@ answer that stops earlier holds on the last group too, and the stop is never bef
 head past the data end gets an empty window (`Stop == From`). A leg wholly behind the
 head is not drawn. A test swaps the owner answers through the optional `groupStop` argument.
 Logging is step 3's.
+
+As built (step 3): the renderer fills the facts for the chain run (`LoopUnit` when
+`loopUnits.TryGetUnitForMember` names any member, `Overlap` when `GhostMapPresence.IsOverlapRecording`
+holds for any member) and asks the members in order, the one whose `[StartUT, EndUT]` holds the head
+first (2.6); the first candidate whose slice is on a line with groups answers. The boundary-overlap
+secondary run (a re-aim loop unit's second head) answers `fallback:loop-unit` without asking, so it
+cannot flip the primary run's change-logged state every frame. A none slice answers
+`none:<NoneReason>` (debris, `not-on-a-line`). The `loop-shifted` facts are the arc Prefix's (step 6).
 
 ## 3. The draw rule in today's mechanisms
 
@@ -456,6 +489,10 @@ ArcClip ResolveArcClip(segStart, segEnd, headUT, MapLineGroup? group, period, hy
   `NeedsPeriapsisWraparound` = `fromV > toV`, `GhostOrbitLinePatch.cs:1358-1359`) and draws nearly
   the whole ellipse. Step 2 keeps the head inside the segment and the group end after the head
   (half-open groups), so `from < to` holds, and step 5's guard keeps a 1 s floor against rounding.
+  As built, a head at or past the stop (past the chain run's data end, or past an owner answer's
+  stop, `DrawStopUT`) gets `to` = the head, so the floor makes a 1 s arc BEHIND the head, never an
+  empty one: it keeps the sampler safe, not the drawing right. The wiring (step 6) reads
+  `To <= head` as "nothing ahead" and draws no arc (`MapGroupLeftoverTests`).
   A zero-length sample is still `Sampled` (all points equal), so it is no flash risk.
 - The bounds helper `TryGetVisibleOrbitBoundsForGhostVessel` is NOT changed: it is shared with the
   icon drive (`GhostOrbitLinePatch.cs:217`) and with `GhostOrbitArcCheck`; clipping there would move
@@ -736,6 +773,18 @@ All on the existing map tags, InvariantCulture where a test reads them.
 - `Stay ellipse drawn: rec= group= piece= tier=<stored|measured>` (VerboseRateLimited).
 - `Leg clipped: rec= leg= drawStart= drawEnd= m=` and `Forward arc clipped: rec= key= from=`
   (VerboseRateLimited, per-recording keys).
+- As built (step 3, all on tag `GhostMap`, the run line's own): the four
+  lines above, exactly, InvariantCulture (`MapGroupLookup.FormatMapGroupLine`,
+  `FormatFallbackLine`, `FormatRenderRunTokens`). A fallback prints `Map group:` too, with
+  `idx=-1/<n> kind=none phase=none body=- span=[NaN,NaN] openedBy=none closedBy=none
+  src=fallback:<reason>`, and the run line `group=none groupStart=NaN groupEnd=NaN piece=none`.
+  `skipped=` counts the groups between the last logged one and this one on the same line. `piece=`
+  is `stay` on a conic `IsStayConic` passes (or on no conic in an orbit group with stay elements),
+  `open` for any other head with a group, `none` with no group. `Map group fallback:` repeats every
+  5 s per recording and reason. Two lines beyond 7.1: `Map groups invalidated: trees=` when the
+  cache key moves, and the build-failed Warn (2.7). No `LogContractTests` entry: those in-game cells
+  check the log pipeline's structure, not single lines, and an added in-game cell would move the
+  pinned batch tallies. The lanes pin the shapes (7.3).
 - Tracer (`mapRenderTracing`): a Tier-B `map-group` EmitOnChange key per pid (group index, kind,
   span, src). Optional Tier-C `group-leak`: a drawn line whose span reaches past the head's group
   end; it needs a `LogContractTests` entry before any lane may forbid it.
@@ -887,7 +936,7 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
 | 0 | Prerequisites, not built: Profile step 2 (4.8.3's rules and 4.8.4's names, which place the edges this design takes) and Profile step 3 (the measured tier, 4.8.1, which gives a points-only stay its elements), both under todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT; and the shared lookup (4.9, the table-headers change) | Their own cells and lanes. This design builds on whatever they give: before step 3 a points-only stay draws its traced line (3.2). |
 | 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. BUILT 2026-12-04 (2.3 "As built"; cells `ProfileOrbitShapeTests`, `MissionProfileSectionsMapTests.Exports_*`) except the cache instances (moved to step 3) and the preset (not built: 7.3 fixes no host UT or Mun phase for the transfer conic and hyperbola, no conic elements and no ascent path; its sequence is read by the analyzer in a cell instead, step 2). |
 | 2 | Pure functions, not wired: `MapLineGroups.Build` / `Find`, the per-frame fallback predicate, `ResolveMapDrawWindow`, `ResolveLegDrawIndexRange`, `ResolveArcClip`, the arc sample index | 7.2's new cells. BUILT 2026-12-04 (2.4 and 2.8 "As built"; `MapLineGroupsTests`, `MapGroupDrawTests.cs`, the fixture cells in `MissionProfileSectionsMapTests`, every fixture line tiling). The `ResolveLegDrawIndexRange` cells are in `MapLegDrawRangeTests`; the `RunDrawWindow_*`, bridge, stay-ellipse, source-gate and `LogContractTests` cells need the wiring (steps 3 to 7). |
-| 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). |
+| 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). BUILT 2026-12-04 (2.2, 2.7, 2.8 and 7.1 "As built"; xUnit `MapGroupLookupTests`, the source gate `MapGroupLogOnlyGateTests`: in the forward pass the lookup and its verbose-only return follow every draw and the bridge decide, the answer reaches only the `Render run:` tokens, and no production file but `MapLineGroups.cs` names a draw decision; a mutated source reds it). The three lanes carry shape-only clauses (any answer matches) and owe a flight on stock-minimal. Step 2's leftovers fixed with cells (`MapGroupLeftoverTests`): `ResolveLegClip` draws no orbit change ahead of a stay whose stop is at or before the change's first burn (it gave `From > To`); 3.3's 1 s arc behind a head at or past the stop is documented; `RecordingSections.LineConics` skips a null piece when it looks for the next piece, and a piece with no later non-null piece keeps its predicted tail. |
 | 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. |
 | 5 | The partial leg draw, both callers (3.2) | S1.6-render-parity, RF-7T, RF-8, VN-13 green; the marker ride cells. |
 | 6 | The arc patch clip and the full stay (3.3) | V1-map-dwell-mun-orbit and the C5 lanes with no `line-blink`; `GhostOrbitArcClipTests`; FRM-3's `frm3-on-short-stay` turns green. |

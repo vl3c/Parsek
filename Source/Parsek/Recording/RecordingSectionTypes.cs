@@ -149,5 +149,11 @@ namespace Parsek
     internal interface IRecordingSectionSource
     {
         RecordingSectionSlice ForRecording(string treeId, string recordingId);
+
+        /// <summary>Appends every answer of one committed tree to <paramref name="into"/>,
+        /// building the tree on its first question exactly as <see cref="ForRecording"/> does
+        /// (the map builds a tree's groups once, from all its lines). Appends nothing for an
+        /// empty tree id.</summary>
+        void CollectTree(string treeId, List<RecordingSectionSlice> into);
     }
 }
