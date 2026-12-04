@@ -104,12 +104,29 @@ namespace Parsek
         private readonly Dictionary<string, string> noneReasons = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> fallbackSrcs = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly List<RecordingSectionSlice> treeScratch = new List<RecordingSectionSlice>();
+        // A body's facts read once per lookup: the live reader names Unity objects (a string per
+        // read), and the piece test asks every frame.
+        private readonly Dictionary<string, RecordingOptimizer.BodyFacts> bodyFactsByName =
+            new Dictionary<string, RecordingOptimizer.BodyFacts>(StringComparer.Ordinal);
+        private readonly Func<string, RecordingOptimizer.BodyFacts> cachedBodyFacts;
         private int lastBuildFrame = int.MinValue;
 
         internal MapGroupLookup(IRecordingSectionSource source, Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
         {
             this.source = source;
             this.bodyFacts = bodyFacts;
+            cachedBodyFacts = bodyFacts == null ? null : new Func<string, RecordingOptimizer.BodyFacts>(BodyFactsOf);
+        }
+
+        private RecordingOptimizer.BodyFacts BodyFactsOf(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return bodyFacts(name);
+            if (!bodyFactsByName.TryGetValue(name, out RecordingOptimizer.BodyFacts f))
+            {
+                f = bodyFacts(name);
+                bodyFactsByName[name] = f;
+            }
+            return f;
         }
 
         /// <summary>Drops every built group; the owner calls it when its section cache dropped
@@ -120,6 +137,7 @@ namespace Parsek
             readyTrees.Clear();
             lines.Clear();
             lastBuildFrame = int.MinValue;
+            bodyFactsByName.Clear();
             foreach (RecordingLogState st in recordingStates.Values) st.Entry = null;
             if (trees > 0)
                 ParsekLog.Verbose(Tag, "Map groups invalidated: trees=" + trees.ToString(CultureInfo.InvariantCulture));
@@ -191,8 +209,8 @@ namespace Parsek
             if (group == null) return PieceNone;
             if (group.Rule != MapGroupRule.Orbit) return PieceOpen;
             if (!headOnConic) return group.HasStayElements ? PieceStay : PieceOpen;
-            if (bodyFacts == null) return PieceOpen;
-            RecordingOptimizer.BodyFacts f = bodyFacts(headConic.bodyName);
+            if (cachedBodyFacts == null) return PieceOpen;
+            RecordingOptimizer.BodyFacts f = cachedBodyFacts(headConic.bodyName);
             if (!f.Known) return PieceOpen;
             return MapLineGroups.IsStayConic(group, headConic.semiMajorAxis, headConic.eccentricity, f.Radius,
                 f.AtmosphereDepth, f.SoiRadius) ? PieceStay : PieceOpen;
@@ -225,7 +243,7 @@ namespace Parsek
                 string why;
                 try
                 {
-                    built = MapLineGroups.Build(slice.Line, bodyFacts, out why);
+                    built = MapLineGroups.Build(slice.Line, cachedBodyFacts, out why);
                 }
                 catch (Exception ex)
                 {
@@ -233,6 +251,8 @@ namespace Parsek
                     // back, it never throws into the draws.
                     built = Array.Empty<MapLineGroup>();
                     why = BuildFailedReason;
+                    // Once per tree build, so once per section cache key: a Warn on the harness
+                    // WRN surface (a lane reds on a real failure, by design).
                     ParsekLog.Warn(Tag, "Map groups: build failed tree=" + treeId + " line="
                         + (slice.Line.LineId ?? "-") + " " + ex.GetType().Name + ": " + ex.Message);
                 }
@@ -364,6 +384,55 @@ namespace Parsek
                 g != null ? g.EndUT : double.NaN,
                 piece ?? PieceNone,
                 answer.Src ?? "fallback:" + MapGroupFallback.NotReady);
+        }
+    }
+
+    /// <summary>
+    /// The per-recording overlap fact the map group fallback reads (2.8), kept between frames:
+    /// the overlap predicate builds the launch queue for an auto-queue loop (a list per call),
+    /// and the forward pass asks every frame. An answer is reused while the frame's loop-unit
+    /// set and committed list are the same objects of the same size, for at most
+    /// <see cref="RefreshFrames"/> frames, so a loop toggled in between is read within about a
+    /// second. The fact is read by the log only (step 3).
+    /// </summary>
+    internal sealed class MapGroupFactMemo
+    {
+        internal const int RefreshFrames = 60;
+        internal const int MaxEntries = 4096;
+
+        private struct Entry
+        {
+            public bool Value;
+            public int Frame;
+            public object LoopUnits;
+            public object Committed;
+            public int CommittedCount;
+        }
+
+        private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
+
+        internal bool TryGet(string recordingId, int frame, object loopUnits, object committed, int committedCount,
+            out bool value)
+        {
+            value = false;
+            if (recordingId == null || !entries.TryGetValue(recordingId, out Entry e)) return false;
+            if (!ReferenceEquals(e.LoopUnits, loopUnits) || !ReferenceEquals(e.Committed, committed)
+                || e.CommittedCount != committedCount || frame - e.Frame >= RefreshFrames || frame < e.Frame)
+                return false;
+            value = e.Value;
+            return true;
+        }
+
+        internal void Store(string recordingId, int frame, object loopUnits, object committed, int committedCount,
+            bool value)
+        {
+            if (recordingId == null) return;
+            if (entries.Count >= MaxEntries && !entries.ContainsKey(recordingId)) entries.Clear();
+            entries[recordingId] = new Entry
+            {
+                Value = value, Frame = frame, LoopUnits = loopUnits, Committed = committed,
+                CommittedCount = committedCount,
+            };
         }
     }
 }

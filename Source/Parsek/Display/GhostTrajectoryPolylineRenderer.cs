@@ -44,6 +44,56 @@ namespace Parsek.Display
     {
         private const string Tag = "GhostMap";
 
+        /// <summary>The values of one <c>Render run:</c> line, passed by value so a frame the
+        /// rate limit suppresses builds no string.</summary>
+        internal struct RenderRunLogState
+        {
+            public string RecordingId;
+            public uint GhostPid;
+            public int CurrentIndex;
+            public double RunStartUT;
+            public double StopUT;
+            public ForwardRenderWindow.ForwardStopReason Reason;
+            public int RunLegs;
+            public int RunArcs;
+            public double DrawFrom;
+            public int Members;
+            public int Segs;
+            public double HeadUT;
+            public int Bridges;
+            public int BridgeLegs;
+            public double DrawStop;
+            /// <summary>The map group answer, read by the line only (map lines by section, step 3).</summary>
+            public MapGroupAnswer Group;
+            public string Piece;
+        }
+
+        /// <summary>How often one recording's <c>Render run:</c> line prints, in seconds.</summary>
+        internal const double RenderRunLogIntervalSeconds = 2.0;
+
+        private static readonly Func<RenderRunLogState, string> RenderRunFormatter = FormatRenderRunLine;
+
+        /// <summary>The <c>Render run:</c> line (the map group tokens at its end, 7.1). Pure.</summary>
+        internal static string FormatRenderRunLine(RenderRunLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
+                "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
+                "bridges+={12} bridgeLegs={13} drawStop={14:F1}{15}",
+                s.RecordingId, s.GhostPid, s.CurrentIndex, s.RunStartUT, s.StopUT,
+                s.Reason, s.RunLegs, s.RunArcs, s.DrawFrom,
+                s.Members, s.Segs, s.HeadUT,
+                s.Bridges, s.BridgeLegs, s.DrawStop,
+                MapGroupLookup.FormatRenderRunTokens(s.Group, s.Piece));
+
+        /// <summary>Logs a <c>Render run:</c> line under <paramref name="compositeKey"/>
+        /// (<see cref="ParsekLog.ComposeKey"/> of the tag and <c>fwd-window.&lt;id&gt;</c>), rate
+        /// limited per recording; <paramref name="format"/> (null: the line's own) runs only on
+        /// a frame that prints.</summary>
+        internal static void LogRenderRun(string compositeKey, RenderRunLogState state,
+            Func<RenderRunLogState, string> format = null)
+            => ParsekLog.VerboseRateLimitedComposed(Tag, compositeKey, state, format ?? RenderRunFormatter,
+                RenderRunLogIntervalSeconds);
+
         /// <summary>
         /// Soft per-leg point cap. Legs longer than this are downsampled at
         /// cache-build time keeping the first + last sample and uniform-
@@ -1260,6 +1310,11 @@ namespace Parsek.Display
             // The chain run's members in the order the lookup asks them (the member holding the
             // head first, 2.6); refilled per run, consumed synchronously.
             private readonly List<MapGroupCandidate> mapGroupCandidateScratch = new List<MapGroupCandidate>();
+            // The overlap fact per chain-run member, kept between frames (the predicate allocates).
+            private readonly MapGroupFactMemo mapGroupOverlapMemo = new MapGroupFactMemo();
+            // The Render run: line's composed rate-limit key per recording id, built once.
+            private readonly Dictionary<string, string> renderRunLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
             private readonly List<List<OrbitSegment>> chainRunMemberSegsScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<long> chainRunMemberReaimScratch = new List<long>();
@@ -3291,18 +3346,28 @@ namespace Parsek.Display
                     rec, headUT, drawFrame, loopUnits, committed, windowSegs, boundaryOverlapSecondary,
                     out string mapGroupPiece);
 
-                ParsekLog.VerboseRateLimited(DriverTag, "fwd-window." + rec.RecordingId,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
-                        "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
-                        "bridges+={12} bridgeLegs={13} drawStop={14:F1}{15}",
-                        rec.RecordingId, ghostPid, window.CurrentIndex, window.RunStartUT, window.StopUT,
-                        window.Reason, frameForwardLegs, frameForwardArcs, winStart,
-                        chainRunMemberScratch.Count,
-                        windowSegs != null ? windowSegs.Count : 0, headUT,
-                        bridgesArmed, bridgeLegScratch.Count, winStop,
-                        MapGroupLookup.FormatRenderRunTokens(mapGroupLog, mapGroupPiece)),
-                    2.0);
+                // The line is built only on a frame it prints (a struct state and a lambda that
+                // captures nothing), so a rate-limited frame allocates nothing.
+                LogRenderRun(RenderRunLogKey(rec.RecordingId), new RenderRunLogState
+                {
+                    RecordingId = rec.RecordingId, GhostPid = ghostPid, CurrentIndex = window.CurrentIndex,
+                    RunStartUT = window.RunStartUT, StopUT = window.StopUT, Reason = window.Reason,
+                    RunLegs = frameForwardLegs, RunArcs = frameForwardArcs, DrawFrom = winStart,
+                    Members = chainRunMemberScratch.Count, Segs = windowSegs != null ? windowSegs.Count : 0,
+                    HeadUT = headUT, Bridges = bridgesArmed, BridgeLegs = bridgeLegScratch.Count,
+                    DrawStop = winStop, Group = mapGroupLog, Piece = mapGroupPiece,
+                });
+            }
+
+            private string RenderRunLogKey(string recordingId)
+            {
+                if (!renderRunLogKeys.TryGetValue(recordingId, out string key))
+                {
+                    if (renderRunLogKeys.Count >= MapGroupFactMemo.MaxEntries) renderRunLogKeys.Clear();
+                    key = ParsekLog.ComposeKey(DriverTag, "fwd-window." + recordingId);
+                    renderRunLogKeys[recordingId] = key;
+                }
+                return key;
             }
 
             // The fallback answers of a run the lookup is not asked about.
@@ -3317,7 +3382,9 @@ namespace Parsek.Display
             /// fallback (2.8) reads a loop unit on any member and an overlap recording. The
             /// boundary-overlap secondary run is a re-aim loop unit's second head, so it answers
             /// <c>fallback:loop-unit</c> without asking (asking would flip the primary's
-            /// change-logged state every frame). Allocates nothing on a ready tree.
+            /// change-logged state every frame). Verbose is on by default, so this runs for players: on a
+            /// ready tree it allocates nothing, except an overlap memo refresh of a looped auto-queue
+            /// member (once per <see cref="MapGroupFactMemo.RefreshFrames"/> frames).
             /// </summary>
             private MapGroupAnswer ResolveMapGroupForRenderLog(
                 Recording rec, double headUT, int drawFrame, GhostPlaybackLogic.LoopUnitSet loopUnits,
@@ -3346,10 +3413,28 @@ namespace Parsek.Display
                     if (member.rec == null) continue;
                     if (loopUnits != null && loopUnits.TryGetUnitForMember(member.index, out _))
                         facts.LoopUnit = true;
-                    if (GhostMapPresence.IsOverlapRecording(member.rec, member.index, committed, loopUnits))
-                        facts.Overlap = true;
                     if (headMember < 0 && headUT >= member.rec.StartUT && headUT <= member.rec.EndUT)
                         headMember = mi;
+                }
+                // The fallback reads a loop unit before an overlap (2.8), so the overlap fact is
+                // asked only without one, only of a looped member (the predicate's own first
+                // tests), and kept between frames (MapGroupFactMemo).
+                if (!facts.LoopUnit)
+                {
+                    int committedCount = committed != null ? committed.Count : 0;
+                    for (int mi = 0; mi < chainRunMemberScratch.Count && !facts.Overlap; mi++)
+                    {
+                        var member = chainRunMemberScratch[mi];
+                        if (member.rec == null || !member.rec.LoopPlayback) continue;
+                        if (!mapGroupOverlapMemo.TryGet(member.rec.RecordingId, drawFrame, loopUnits, committed,
+                                committedCount, out bool overlap))
+                        {
+                            overlap = GhostMapPresence.IsOverlapRecording(member.rec, member.index, committed, loopUnits);
+                            mapGroupOverlapMemo.Store(member.rec.RecordingId, drawFrame, loopUnits, committed,
+                                committedCount, overlap);
+                        }
+                        if (overlap) facts.Overlap = true;
+                    }
                 }
                 if (headMember >= 0)
                     mapGroupCandidateScratch.Add(new MapGroupCandidate(

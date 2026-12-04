@@ -334,6 +334,9 @@ required = [
 # TS host creates its own proto entries. Filed as RF7M-DEFECT-B-NEEDS-AN-ENGAGED-GHOST in
 # `docs/dev/done/todo-and-known-bugs-v11.md`.
 forbidden = [
+  # Map lines by section, step 3: a map group build that throws (a Warn, once per section
+  # cache key; design 2.7). A healthy tree never prints it, so it reds only a real failure.
+  "Map groups: build failed",
   "\\[Parsek\\]\\[ERROR\\]",
   "excluded 3 below-surface orbit segments from cover rec=8da7c2c2a6d84505b4bc121fdb9f528f",
   "icon-jump",

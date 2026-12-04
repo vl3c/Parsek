@@ -102,6 +102,9 @@ required = [
   "Map group: rec=frm-passed-orbits idx=-?[0-9]+/[0-9]+ kind=\\S+ ",
 ]
 forbidden = [
+  # Map lines by section, step 3: a map group build that throws (a Warn, once per section
+  # cache key; design 2.7). A healthy tree never prints it, so it reds only a real failure.
+  "Map groups: build failed",
   "\\[Parsek\\]\\[ERROR\\]",
   # The bugs: a run on a parking or transfer arc that still draws a passed or a later arc.
   "Render run: rec=frm-passed-orbits [^\\n]*curIdx=[0-2] [^\\n]*runArcs\\+=[1-9]",

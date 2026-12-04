@@ -342,12 +342,38 @@ lazily, at most one tree per frame; until a tree is ready its recordings use tod
 As built (step 3): `MapGroupLookup.Resolve(logRecordingId, candidates, facts, headUT, frame)` builds
 a tree on the first question for it (`CollectTree`, then `MapLineGroups.Build` per line not yet
 held) and refuses a second tree in the same frame (`not-ready`, built on a later frame). A group
-build that throws gives its line the none answer's `none:build-failed` (one Warn, `Map groups:
-build failed`) and never reaches the draw pass. On a ready tree a question is one hash-set read,
-one or two dictionary reads per candidate, `Find`'s binary search and the per-frame fallback; the
-log calls are the struct-state `VerboseOnChangeComposed` / `VerboseRateLimitedComposed`, so a steady
-frame allocates nothing (every string is built once per line, group or reason). The renderer asks
-only while verbose logging is on: the answer is logged and read by nothing else (7.4 step 3).
+build that throws gives its line the none answer's `none:build-failed` and never reaches the draw
+pass. It logs one Warn, `Map groups: build failed tree= line=`, once per tree build, so once per
+section cache-key change, and that Warn lands on the harness WRN surface. A Warn alone reds no lane,
+so FRM-2, FW-23 and RF-7M forbid `Map groups: build failed` outright: a build that really fails reds
+them, by design, and a healthy tree never prints it.
+
+Cost model. Verbose logging is ON by default in player builds (`ParsekSettings.verboseLogging`),
+so the lookup runs for every player on every map frame; the renderer skips it only with verbose off
+(the lookup is null and the forward pass returns before asking). After each move of the section
+cache key, every tree a forward run touches gets one Profile / section build (`Recording sections
+built:`) and one group build (`Map groups built: ... ms=`), at most one tree per frame. Before this
+step those builds ran only for an expanded Recordings-table block. On a ready tree a question is
+one hash-set read, one or two dictionary reads per candidate, `Find`'s binary search and the
+per-frame fallback, and on a frame whose lines are rate-limited away it allocates nothing:
+
+- the `Render run:` line is a struct state (`RenderRunLogState`) behind
+  `VerboseRateLimitedComposed`, formatted only on the frame it prints (one per recording per 2 s),
+  byte-identical to the eager line the lanes pin;
+- `Map group:` / `Map group fallback:` are the struct-state `VerboseOnChangeComposed` /
+  `VerboseRateLimitedComposed` (every string built once per line, group or reason);
+- a body's facts are read once per lookup (`MapGroupLookup` caches them by name until
+  `Invalidate`), so the piece test does not name a Unity object each frame;
+- the overlap fact is asked only without a loop unit (the fallback reads the loop unit first) and
+  only of a looped member, and is kept per recording by `MapGroupFactMemo` while the loop-unit set
+  and committed list are the same objects of the same size, for at most 60 frames. The predicate
+  builds a list per call for an auto-queue loop, so such a member allocates once per refresh, not
+  per frame.
+
+The answer is logged and read by nothing else (7.4 step 3). The owed flights read the `ms=` of
+`Map groups built:` (with the `Recording sections built:` line beside it); step 4 does not start
+before that number is read on a large tree (a career save with several long missions), because
+step 4 makes the build a draw dependency rather than a log one.
 
 ### 2.8 Fallbacks are decided per frame at lookup, never at build
 
@@ -936,7 +962,7 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
 | 0 | Prerequisites, not built: Profile step 2 (4.8.3's rules and 4.8.4's names, which place the edges this design takes) and Profile step 3 (the measured tier, 4.8.1, which gives a points-only stay its elements), both under todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT; and the shared lookup (4.9, the table-headers change) | Their own cells and lanes. This design builds on whatever they give: before step 3 a points-only stay draws its traced line (3.2). |
 | 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. BUILT 2026-12-04 (2.3 "As built"; cells `ProfileOrbitShapeTests`, `MissionProfileSectionsMapTests.Exports_*`) except the cache instances (moved to step 3) and the preset (not built: 7.3 fixes no host UT or Mun phase for the transfer conic and hyperbola, no conic elements and no ascent path; its sequence is read by the analyzer in a cell instead, step 2). |
 | 2 | Pure functions, not wired: `MapLineGroups.Build` / `Find`, the per-frame fallback predicate, `ResolveMapDrawWindow`, `ResolveLegDrawIndexRange`, `ResolveArcClip`, the arc sample index | 7.2's new cells. BUILT 2026-12-04 (2.4 and 2.8 "As built"; `MapLineGroupsTests`, `MapGroupDrawTests.cs`, the fixture cells in `MissionProfileSectionsMapTests`, every fixture line tiling). The `ResolveLegDrawIndexRange` cells are in `MapLegDrawRangeTests`; the `RunDrawWindow_*`, bridge, stay-ellipse, source-gate and `LogContractTests` cells need the wiring (steps 3 to 7). |
-| 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). BUILT 2026-12-04 (2.2, 2.7, 2.8 and 7.1 "As built"; xUnit `MapGroupLookupTests`, the source gate `MapGroupLogOnlyGateTests`: in the forward pass the lookup and its verbose-only return follow every draw and the bridge decide, the answer reaches only the `Render run:` tokens, and no production file but `MapLineGroups.cs` names a draw decision; a mutated source reds it). The three lanes carry shape-only clauses (any answer matches) and owe a flight on stock-minimal. Step 2's leftovers fixed with cells (`MapGroupLeftoverTests`): `ResolveLegClip` draws no orbit change ahead of a stay whose stop is at or before the change's first burn (it gave `From > To`); 3.3's 1 s arc behind a head at or past the stop is documented; `RecordingSections.LineConics` skips a null piece when it looks for the next piece, and a piece with no later non-null piece keeps its predicted tail. |
+| 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). BUILT 2026-12-04 (2.2, 2.7, 2.8 and 7.1 "As built"; xUnit `MapGroupLookupTests`, the source gate `MapGroupLogOnlyGateTests`: in the forward pass the lookup and its verbose-only return follow every draw and the bridge decide, the answer reaches only the `Render run:` tokens, and no production file but `MapLineGroups.cs` names a draw decision; the lookup helper and every renderer method it calls name no draw state, any verbose read before the last draw reds, and the overlap fact goes through its memo; nine mutated sources red it). The three lanes carry shape-only clauses (any answer matches), forbid `Map groups: build failed`, and owe a flight on stock-minimal that also reads `Map groups built: ... ms=`; step 4 does not start before that number is read on a large tree (2.7). Step 2's leftovers fixed with cells (`MapGroupLeftoverTests`): `ResolveLegClip` draws no orbit change ahead of a stay whose stop is at or before the change's first burn (it gave `From > To`); 3.3's 1 s arc behind a head at or past the stop is documented; `RecordingSections.LineConics` skips a null piece when it looks for the next piece, and a piece with no later non-null piece keeps its predicted tail. |
 | 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. |
 | 5 | The partial leg draw, both callers (3.2) | S1.6-render-parity, RF-7T, RF-8, VN-13 green; the marker ride cells. |
 | 6 | The arc patch clip and the full stay (3.3) | V1-map-dwell-mun-orbit and the C5 lanes with no `line-blink`; `GhostOrbitArcClipTests`; FRM-3's `frm3-on-short-stay` turns green. |
