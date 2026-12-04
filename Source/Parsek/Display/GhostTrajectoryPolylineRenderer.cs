@@ -44,6 +44,81 @@ namespace Parsek.Display
     {
         private const string Tag = "GhostMap";
 
+        /// <summary>The values of one <c>Render run:</c> line, passed by value so a frame the
+        /// rate limit suppresses builds no string.</summary>
+        internal struct RenderRunLogState
+        {
+            public string RecordingId;
+            public uint GhostPid;
+            public int CurrentIndex;
+            public double RunStartUT;
+            public double StopUT;
+            public ForwardRenderWindow.ForwardStopReason Reason;
+            public int RunLegs;
+            public int RunArcs;
+            public double DrawFrom;
+            public int Members;
+            public int Segs;
+            public double HeadUT;
+            public int Bridges;
+            public int BridgeLegs;
+            public double DrawStop;
+            /// <summary>The map group answer, read by the line only (map lines by section, step 3).</summary>
+            public MapGroupAnswer Group;
+            public string Piece;
+        }
+
+        /// <summary>How often one recording's <c>Render run:</c> line prints, in seconds.</summary>
+        internal const double RenderRunLogIntervalSeconds = 2.0;
+
+        private static readonly Func<RenderRunLogState, string> RenderRunFormatter = FormatRenderRunLine;
+
+        /// <summary>The <c>Render run:</c> line (the map group tokens at its end, 7.1). Pure.</summary>
+        internal static string FormatRenderRunLine(RenderRunLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
+                "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
+                "bridges+={12} bridgeLegs={13} drawStop={14:F1}{15}",
+                s.RecordingId, s.GhostPid, s.CurrentIndex, s.RunStartUT, s.StopUT,
+                s.Reason, s.RunLegs, s.RunArcs, s.DrawFrom,
+                s.Members, s.Segs, s.HeadUT,
+                s.Bridges, s.BridgeLegs, s.DrawStop,
+                MapGroupLookup.FormatRenderRunTokens(s.Group, s.Piece));
+
+        /// <summary>The values of one <c>Leg clipped:</c> line (design-map-lines-by-section.md 3.2,
+        /// 7.1), passed by value so a frame the rate limit suppresses builds no string.</summary>
+        internal struct LegClipLogState
+        {
+            public string RecordingId;
+            public int LegIndex;
+            public bool Forward;
+            public double From;
+            public double To;
+            public int DrawStart;
+            public int DrawEnd;
+            public int PointCount;
+        }
+
+        private static readonly Func<LegClipLogState, string> LegClipFormatter = FormatLegClipLine;
+
+        /// <summary>The <c>Leg clipped:</c> line: a drawn leg whose drawn sample range is
+        /// narrower than the leg (<c>kind=head</c> the head's leg, <c>kind=run</c> a leg ahead).
+        /// Pure.</summary>
+        internal static string FormatLegClipLine(LegClipLogState s)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Leg clipped: rec={0} leg={1} kind={2} from={3:F1} to={4:F1} drawStart={5} drawEnd={6} m={7}",
+                s.RecordingId, s.LegIndex, s.Forward ? "run" : "head", s.From, s.To,
+                s.DrawStart, s.DrawEnd, s.PointCount);
+
+        /// <summary>Logs a <c>Render run:</c> line under <paramref name="compositeKey"/>
+        /// (<see cref="ParsekLog.ComposeKey"/> of the tag and <c>fwd-window.&lt;id&gt;</c>), rate
+        /// limited per recording; <paramref name="format"/> (null: the line's own) runs only on
+        /// a frame that prints.</summary>
+        internal static void LogRenderRun(string compositeKey, RenderRunLogState state,
+            Func<RenderRunLogState, string> format = null)
+            => ParsekLog.VerboseRateLimitedComposed(Tag, compositeKey, state, format ?? RenderRunFormatter,
+                RenderRunLogIntervalSeconds);
+
         /// <summary>
         /// Soft per-leg point cap. Legs longer than this are downsampled at
         /// cache-build time keeping the first + last sample and uniform-
@@ -1154,6 +1229,15 @@ namespace Parsek.Display
                 // the DRAW site (a RenderSegment carries no points), so the Tier-C
                 // rigid-seam-tangent-discontinuity raise is wired here.
                 public bool evalTangentSeam;
+                // Partial leg draw (design-map-lines-by-section.md 3.2): the UT range of the leg to
+                // draw (NaN = the leg's own end). A forward leg carries its clip from the enqueue; a
+                // head-gated leg asks for one (clipHead, at clipHeadUT) and ApplyHeadLegClips fills it
+                // after the walk from the run answer the forward pass stored. No clip = the whole leg.
+                public bool hasClip;
+                public double clipFromUT;
+                public double clipToUT;
+                public bool clipHead;
+                public double clipHeadUT;
             }
             private readonly List<PendingLegDraw> pendingDraws = new List<PendingLegDraw>();
             private int pendingDrawsFrame = -1;
@@ -1253,6 +1337,33 @@ namespace Parsek.Display
             // pass, one chain at a time), so shared scratch is safe.
             private readonly List<(int index, Recording rec)> chainRunMemberScratch =
                 new List<(int index, Recording rec)>();
+            // The map group lookup of this frame's scene controller (design-map-lines-by-section.md
+            // 2.2): the head's group decides the forward window (3.1), so it is read every frame,
+            // whatever the log level. Null only before a controller is awake.
+            private MapGroupLookup frameMapGroupLookup;
+            // The chain run's members in the order the lookup asks them (the member holding the
+            // head first, 2.6); refilled per run, consumed synchronously.
+            private readonly List<MapGroupCandidate> mapGroupCandidateScratch = new List<MapGroupCandidate>();
+            // This frame's run answer per chain run member (design 3.2): the forward pass stores the
+            // ForwardRunWindow that decided the run's window, and the head-gated legs of every member
+            // read their clip from it after the walk, so the window and both leg callers share the
+            // one group resolve of the run. Cleared at the top of every LateUpdate.
+            private struct RunLegClipEntry
+            {
+                public ForwardRunWindow Window;
+                public double HeadUT;
+            }
+            private readonly Dictionary<string, RunLegClipEntry> runLegClips =
+                new Dictionary<string, RunLegClipEntry>(StringComparer.Ordinal);
+            // The Leg clipped: line's composed rate-limit key per recording id (the Render run:
+            // pattern above), so a steady clip allocates nothing.
+            private readonly Dictionary<string, string> legClipLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            // The Render run: line's composed rate-limit key per recording id, built once; cleared
+            // whole when it reaches the cap, so a long session's ids cannot grow it without bound.
+            private readonly Dictionary<string, string> renderRunLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            private const int RenderRunLogKeyCap = 4096;
             private readonly List<List<OrbitSegment>> chainRunMemberSegsScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<long> chainRunMemberReaimScratch = new List<long>();
@@ -1406,6 +1517,7 @@ namespace Parsek.Display
                 pendingBridgeFrame = -1;
                 // Chain-run dedupe set is per-frame: each chain's run is decided once per LateUpdate.
                 chainRunProcessedThisFrame.Clear();
+                runLegClips.Clear();
 
                 // Scene gate: v1 ships TRACKSTATION + FLIGHT only (§1.1).
                 var scene = HighLogic.LoadedScene;
@@ -1460,6 +1572,7 @@ namespace Parsek.Display
                         return;
                     }
                     loopUnits = tsCtl.CurrentCachedLoopUnits;
+                    frameMapGroupLookup = tsCtl.CurrentMapGroupLookup;
                 }
                 else // FLIGHT
                 {
@@ -1473,6 +1586,7 @@ namespace Parsek.Display
                         return;
                     }
                     loopUnits = flCtl.CurrentCachedLoopUnits;
+                    frameMapGroupLookup = flCtl.CurrentMapGroupLookup;
                 }
 
                 // FIX #27: per-body surface provider for the cover exclusion.
@@ -1779,6 +1893,10 @@ namespace Parsek.Display
                             rec = rec,
                             ownedByTreatment = ownedByTreatment,
                             ghostPid = ghostPid,
+                            // The head's leg is clipped from the run's answer after the walk (3.2);
+                            // a deorbit-tail leg gates on its own re-anchored head, so it draws whole.
+                            clipHead = !deorbitTailLeg,
+                            clipHeadUT = headUT,
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
                             // the draw for the stitched descent member's seam-entry leg (owned draw,
                             // tracing on). Pure gate; false for every other population.
@@ -2063,6 +2181,7 @@ namespace Parsek.Display
                 // The actual point recompute + Draw3D + the deactivation sweep run in OnMapCameraPreCull
                 // AFTER the map camera commits its pan. frameDeactivated below reports the PRIOR onPreCull
                 // pass's sweep count (the sweep no longer runs in LateUpdate); it is a diagnostic only.
+                ApplyHeadLegClips();
                 pendingTargetLayer = targetLayer;
                 pendingDrawsFrame = drawFrame;
                 int frameDeactivated = lastSweepDeactivatedCount;
@@ -2191,12 +2310,17 @@ namespace Parsek.Display
                     // rather than drawn body-fixed, where it would sweep with the planet. FUTURE run
                     // legs and the head-gated current leg draw regardless (anchored when possible,
                     // body-fixed otherwise), connected by the seam bridges.
+                    double clipFrom = p.hasClip ? p.clipFromUT : double.NaN;
+                    double clipTo = p.hasClip ? p.clipToUT : double.NaN;
                     bool legDrawn = p.ownedByTreatment
                         ? Parsek.MapRender.TracedPathTreatment.TryDrawOwnedLeg(
-                            ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid)
+                            ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid,
+                            clipFromUT: clipFrom, clipToUT: clipTo)
                         : TryDrawLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex,
-                            requireConicAnchor: p.requireConicAnchor);
+                            requireConicAnchor: p.requireConicAnchor,
+                            clipFromUT: clipFrom, clipToUT: clipTo);
+                    if (legDrawn && p.hasClip) LogLegClipped(p, leg);
                     // Persist the lazily-inflated line + the lastDrawnFrame stamp back into the cached
                     // array (set.legs is the same array reference the dict holds).
                     set.legs[p.legIndex] = leg;
@@ -3009,32 +3133,38 @@ namespace Parsek.Display
                     ForwardRenderWindow.ComputeForwardWindow(
                         windowSegs, headUT, ResolveBodyMu, chainDataEndUT,
                         double.IsInfinity(chainDataStartUT) ? double.NaN : chainDataStartUT);
-                if (!window.HasForwardRange)
+                // Head before the recording (chain) starts: no ghost exists yet, so none of its
+                // path draws (todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY). An early return in both
+                // paths, before the group lookup (design-map-lines-by-section.md 3.1).
+                if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)
                 {
-                    // Head before the recording (chain) starts: no ghost exists yet, so none of its
-                    // path draws (todo MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY).
-                    if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)
-                        ParsekLog.VerboseRateLimited(DriverTag, "fwd-notstarted." + rec.RecordingId,
-                            string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Forward pass skipped (recording not started): rec={0} pid={1} headUT={2:F1} " +
-                                "dataStart={3:F1} members={4}",
-                                rec.RecordingId, ghostPid, headUT, chainDataStartUT,
-                                chainRunMemberScratch.Count),
-                            5.0);
-                    return; // icon ON a full-loop closed orbit / no element -> line clears (no run)
+                    ParsekLog.VerboseRateLimited(DriverTag, "fwd-notstarted." + rec.RecordingId,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "Forward pass skipped (recording not started): rec={0} pid={1} headUT={2:F1} " +
+                            "dataStart={3:F1} members={4}",
+                            rec.RecordingId, ghostPid, headUT, chainDataStartUT,
+                            chainRunMemberScratch.Count),
+                        5.0);
+                    return;
                 }
 
-                // The run is DRAWN from the icon forward (owner ruling 2026-12-01): only the element the
-                // ghost is on and the elements after it, never the ones it has already passed, so a
-                // ghost that left its parking orbits for an escape no longer drags those orbits along.
-                // RunStartUT still bounds the run (logged), but no leg or arc ending at or before the
-                // head draws. The element the icon sits on is excluded below (drawn by stock / the
-                // head-gated pass), keeping the additive pass from double-drawing it.
-                double winStart = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
-                // ...and it stops at the next orbit (owner ruling 2026-12-01, option B): the ghost shows
-                // the element it is on plus the climb, burn or descent right after it, never a future
-                // orbit or transfer arc, which appears only once the ghost is on it.
-                double winStop = ResolveDrawStopUT(windowSegs, headUT, window.StopUT, surface);
+                // MAP LINES BY SECTION, step 4 (design-map-lines-by-section.md 3.1, 3.6): the head's
+                // group decides the window. With one the run goes on past an icon on a full-loop
+                // closed orbit or a run with no element at the head, and is drawn from the head to
+                // the group's drawing stop; with none (a fallback, 2.8) it is today's window
+                // exactly: ResolveDrawFromUT (the run is DRAWN from the icon forward, owner ruling
+                // 2026-12-01) to ResolveDrawStopUT (it stops at the next orbit, option B). The group
+                // reaches the draw only through DecideForwardRunWindow and the window it returns
+                // (source-gated by MapGroupDrawGateTests).
+                MapGroupAnswer mapGroup = ResolveMapGroupForDraw(
+                    rec, headUT, drawFrame, loopUnits, committed, boundaryOverlapSecondary);
+                ForwardRunWindow runWindow = DecideForwardRunWindow(
+                    window, mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface);
+                if (!runWindow.Draw)
+                    return; // no group and the icon is ON a full-loop closed orbit / on no element: no run
+
+                double winStart = runWindow.From;
+                double winStop = runWindow.Stop;
 
                 // C4 (re-aim descent "two lines next to each other during the loiter"): when the loiter head
                 // sits in a gap, ComputeForwardWindow takes the OPEN-element branch and returns StopUT=Infinity
@@ -3050,6 +3180,15 @@ namespace Parsek.Display
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                     winStop = ClampChainDataEndForDescentTransfer(
                         winStop, chainRunMemberScratch[mi].index, loopUnits);
+
+                // The run's answer for its head-gated legs (design 3.2): every member's head leg is
+                // clipped after the walk from this one value, never from a second resolve. The
+                // boundary-overlap secondary is a second head of the same recording and keeps
+                // today's whole head leg, so it stores nothing.
+                if (!boundaryOverlapSecondary)
+                    for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                        runLegClips[chainRunMemberScratch[mi].rec.RecordingId] =
+                            new RunLegClipEntry { Window = runWindow, HeadUT = headUT };
 
                 // SEAM BRIDGE candidates (playtest 7, generalized): every drawn body-fixed-or-future
                 // leg of this chain is bridge-eligible on BOTH sides; DecideSeamBridges below finds the
@@ -3153,6 +3292,12 @@ namespace Parsek.Display
                             var leg = memberSet.legs[li];
                             if (!ShouldDrawForwardLeg(leg.startUT, leg.endUT, winStart, winStop, headUT))
                                 continue;
+                            // The part of the leg the head's group draws (design 3.2): none for a
+                            // same-orbit coast inside a stay drawn as an ellipse, up to the stop for
+                            // a leg that straddles it, the whole leg with no group.
+                            MapLegClip fwdClip = DecideRunLegClip(runWindow, false, leg.startUT, leg.endUT, headUT);
+                            if (!fwdClip.Draw)
+                                continue;
                             if (IsLegSupersededByReaimedConic(
                                     memberReaimEffective, member.rec.OrbitSegments, memberReaimBody,
                                     leg.bodyName, leg.startUT, leg.endUT))
@@ -3177,6 +3322,9 @@ namespace Parsek.Display
                                 ghostPid = ghostPid,
                                 forward = true,
                                 requireConicAnchor = false,
+                                hasClip = true,
+                                clipFromUT = fwdClip.From,
+                                clipToUT = fwdClip.To,
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this
@@ -3273,17 +3421,146 @@ namespace Parsek.Display
                 // direction - the maintainer's overshoot rule).
                 int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);
 
-                ParsekLog.VerboseRateLimited(DriverTag, "fwd-window." + rec.RecordingId,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Render run: rec={0} pid={1} curIdx={2} runStart={3:F1} stopUT={4:F1} reason={5} " +
-                        "runLegs+={6} runArcs+={7} drawFrom={8:F1} members={9} segs={10} headUT={11:F1} " +
-                        "bridges+={12} bridgeLegs={13} drawStop={14:F1}",
-                        rec.RecordingId, ghostPid, window.CurrentIndex, window.RunStartUT, window.StopUT,
-                        window.Reason, frameForwardLegs, frameForwardArcs, winStart,
-                        chainRunMemberScratch.Count,
-                        windowSegs != null ? windowSegs.Count : 0, headUT,
-                        bridgesArmed, bridgeLegScratch.Count, winStop),
-                    2.0);
+                // The Render run: line and its group tokens (7.1). Nothing past this return draws or
+                // decides a draw: the piece token is a log-only reading of the head's conic.
+                if (!ParsekLog.IsVerboseEnabled) return;
+                string mapGroupPiece = MapGroupPieceForLog(mapGroup, windowSegs, headUT);
+
+                // The line is built only on a frame it prints (a struct state and a lambda that
+                // captures nothing), so a rate-limited frame allocates nothing.
+                LogRenderRun(RenderRunLogKey(rec.RecordingId), new RenderRunLogState
+                {
+                    RecordingId = rec.RecordingId, GhostPid = ghostPid, CurrentIndex = window.CurrentIndex,
+                    RunStartUT = window.RunStartUT, StopUT = window.StopUT, Reason = window.Reason,
+                    RunLegs = frameForwardLegs, RunArcs = frameForwardArcs, DrawFrom = winStart,
+                    Members = chainRunMemberScratch.Count, Segs = windowSegs != null ? windowSegs.Count : 0,
+                    HeadUT = headUT, Bridges = bridgesArmed, BridgeLegs = bridgeLegScratch.Count,
+                    DrawStop = winStop, Group = mapGroup, Piece = mapGroupPiece,
+                });
+            }
+
+            /// <summary>
+            /// The head-gated legs' clips (design-map-lines-by-section.md 3.2), after the walk: the
+            /// head's leg of a run draws from the head to the group's stop (or as its bracket pair
+            /// when an ellipse stands for the stay), read from the run answer the forward pass stored
+            /// for the leg's recording this frame (<see cref="runLegClips"/>), at the same head. A
+            /// leg with no stored answer (the run's gap-hold or before-data return, the boundary-
+            /// overlap secondary, a deorbit-tail leg) draws whole, as today. Only the drawn range
+            /// changes: the leg stays enqueued and published (C4).
+            /// </summary>
+            private void ApplyHeadLegClips()
+            {
+                for (int i = 0; i < pendingDraws.Count; i++)
+                {
+                    PendingLegDraw p = pendingDraws[i];
+                    if (p.forward || !p.clipHead || p.recordingId == null) continue;
+                    if (!runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)) continue;
+                    if (entry.HeadUT != p.clipHeadUT) continue;
+                    if (!polylineCache.TryGetValue(p.recordingId, out var set) || set.legs == null
+                        || p.legIndex < 0 || p.legIndex >= set.legs.Length)
+                        continue;
+                    LegPolyline leg = set.legs[p.legIndex];
+                    MapLegClip clip = DecideRunLegClip(entry.Window, true, leg.startUT, leg.endUT, p.clipHeadUT);
+                    p.hasClip = true;
+                    p.clipFromUT = clip.From;
+                    p.clipToUT = clip.To;
+                    pendingDraws[i] = p;
+                }
+            }
+
+            /// <summary>The <c>Leg clipped:</c> line (design 7.1), on a drawn leg whose range is
+            /// narrower than the whole leg. Built only on a frame it prints.</summary>
+            private void LogLegClipped(PendingLegDraw p, LegPolyline leg)
+            {
+                int m = leg.PointCount;
+                ResolveLegDrawWindow(leg.recordedUTs, m, p.clipFromUT, p.clipToUT, out int s, out int e);
+                if (s == 0 && e == m - 1) return;
+                if (!legClipLogKeys.TryGetValue(p.recordingId, out string key))
+                {
+                    if (legClipLogKeys.Count >= RenderRunLogKeyCap) legClipLogKeys.Clear();
+                    key = ParsekLog.ComposeKey(DriverTag, "leg-clip." + p.recordingId);
+                    legClipLogKeys[p.recordingId] = key;
+                }
+                ParsekLog.VerboseRateLimitedComposed(DriverTag, key, new LegClipLogState
+                {
+                    RecordingId = p.recordingId, LegIndex = p.legIndex, Forward = p.forward,
+                    From = p.clipFromUT, To = p.clipToUT, DrawStart = s, DrawEnd = e, PointCount = m,
+                }, LegClipFormatter, RenderRunLogIntervalSeconds);
+            }
+
+            private string RenderRunLogKey(string recordingId)
+            {
+                if (!renderRunLogKeys.TryGetValue(recordingId, out string key))
+                {
+                    if (renderRunLogKeys.Count >= RenderRunLogKeyCap) renderRunLogKeys.Clear();
+                    key = ParsekLog.ComposeKey(DriverTag, "fwd-window." + recordingId);
+                    renderRunLogKeys[recordingId] = key;
+                }
+                return key;
+            }
+
+            // The fallback answers of a run the lookup is not asked about.
+            private const string MapGroupSrcNotReady = "fallback:" + MapGroupFallback.NotReady;
+            private const string MapGroupSrcLoopUnit = "fallback:" + MapGroupFallback.LoopUnit;
+
+            /// <summary>
+            /// The head's map group for this run (design-map-lines-by-section.md 2.6, 2.8, 3.1):
+            /// it decides the forward window (step 4) and fills the <c>Map group:</c> /
+            /// <c>Map group fallback:</c> lines and the <c>Render run:</c> tokens (7.1). The chain
+            /// run's members are asked in order, the member holding the head first (2.6); the
+            /// per-frame fallback (2.8) reads <see cref="GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts"/>
+            /// every frame, so a loop toggled after the groups were built falls back the same
+            /// frame (C7). The boundary-overlap secondary run is a re-aim loop unit's second head,
+            /// so it answers <c>fallback:loop-unit</c> without asking (asking would flip the
+            /// primary's change-logged state every frame). It runs for every forward run of every
+            /// frame and allocates nothing on a ready tree.
+            /// </summary>
+            private MapGroupAnswer ResolveMapGroupForDraw(
+                Recording rec, double headUT, int drawFrame, GhostPlaybackLogic.LoopUnitSet loopUnits,
+                IReadOnlyList<Recording> committed, bool boundaryOverlapSecondary)
+            {
+                MapGroupLookup lookup = frameMapGroupLookup;
+                if (lookup == null || boundaryOverlapSecondary)
+                {
+                    return new MapGroupAnswer
+                    {
+                        GroupIndex = -1,
+                        Kind = MapGroupLookup.NoneKind,
+                        Src = boundaryOverlapSecondary ? MapGroupSrcLoopUnit : MapGroupSrcNotReady,
+                        Reason = boundaryOverlapSecondary ? MapGroupFallback.LoopUnit : MapGroupFallback.NotReady,
+                    };
+                }
+
+                MapGroupFrameFacts facts = GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(
+                    chainRunMemberScratch, loopUnits, committed);
+                GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(
+                    chainRunMemberScratch, headUT, mapGroupCandidateScratch);
+                return lookup.Resolve(rec.RecordingId, mapGroupCandidateScratch, facts, headUT, drawFrame);
+            }
+
+            /// <summary>
+            /// The <c>piece=</c> token of the <c>Render run:</c> line (7.1), LOG ONLY: called after
+            /// the run's verbose return, so it decides nothing and costs nothing with verbose off.
+            /// </summary>
+            private string MapGroupPieceForLog(MapGroupAnswer answer, List<OrbitSegment> windowSegs, double headUT)
+            {
+                MapGroupLookup lookup = frameMapGroupLookup;
+                if (lookup == null || answer.Group == null) return MapGroupLookup.PieceNone;
+                bool headOnConic = false;
+                OrbitSegment headConic = default(OrbitSegment);
+                if (windowSegs != null)
+                {
+                    for (int i = 0; i < windowSegs.Count; i++)
+                    {
+                        if (headUT >= windowSegs[i].startUT && headUT < windowSegs[i].endUT)
+                        {
+                            headOnConic = true;
+                            headConic = windowSegs[i];
+                            break;
+                        }
+                    }
+                }
+                return lookup.PieceOf(answer.Group, headOnConic, headConic);
             }
 
             /// <summary>

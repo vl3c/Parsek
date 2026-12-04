@@ -146,6 +146,53 @@ tier = "daily"
 # rather than structurally inert: the probe does walk this fixture's corpus ghost,
 # so an overTolerance>0 summary genuinely could fire and would red.
 #
+# RE-READ 2026-12-04 (todo S16-PARITY-SAMPLES-NOTHING): THE PROBE LENS HAS NEVER
+# SAMPLED ON THIS LANE, AND THE FORBID ABOVE IS INERT HERE. Every flight on record
+# reads the same summary: `2026-07-26_0950` / `_1207` (this header), `2026-11-24_1722`
+# and `2026-12-04_1603`, all `sampled=0 overTolerance=0 skip.no-recording-or-segments=1`.
+# `MapRenderProbe.TrySampleAndEmitFaithfulOrbitParity` counts `overTolerance` only
+# after a sample (`faithfulParitySampledCount++` precedes `faithfulParityOverCount++`),
+# so at sampled=0 the forbidden `overTolerance=[1-9]` cannot match; the paragraph
+# above calling it a live contract was wrong. What this lane DOES compare is the
+# batch's own parity: the two required [TestRunner] lines are written only after
+# `ComputeFaithfulOrbitParity` (the same core the probe calls) diffed a live ghost's
+# OrbitDriver.orbit against its recorded segment, and the second only when the
+# phase-mismatched control read over tolerance. That half is real on every green
+# flight. The half it does not reach is the per-frame production pass
+# (`MapRenderProbe.LateUpdate`): the seed gate against the Director's fresh seed, the
+# per-pid rate limit and the summary accounting.
+#
+# WHY IT HAS NOT SAMPLED ON THIS HOST. The probe samples only ghost map vessels
+# (`GhostMapPresence.ghostMapVesselPids`) whose committed recording has an
+# OrbitSegment covering the recorded clock. The batch's ghosts are built and torn
+# down inside one synchronous test call, so LateUpdate never sees one. The summary is
+# VerboseRateLimited on a 5 s wall window and is written only for a pass that touched
+# the lens, so the lane's whole reading is the few passes that win that window in a
+# run of about two minutes: the 2026-07-26 flight wrote exactly one summary, over the
+# one map ghost it met (`dock-r2-merged`, frame 7887 `ghosts=1`), and it skipped
+# `no-recording-or-segments`. One corpus recording whose orbit segment a later dwell
+# could put in front of the probe is `Orbit-1` (`SyntheticRecordingTests.Orbit1`,
+# segment [baseUT+680, baseUT+3180] = UT 701.16 to 3201.16 on this save, Kerbin, sma
+# 700 km, one conic), so a sampled summary needs the clock moved about 600 s into the
+# corpus after the batch plus a dwell of more than 5 s wall. No lane on the
+# all-synthetic corpus has ever advanced the clock (none of the 18 specs with
+# `injectedRecordings = "all-synthetic"` carries a WarpToUT or TimeJump step, grep
+# 2026-12-04), and doing it here would cross the end of every non-looped corpus tree
+# in that span (real-vessel spawns at KSC beside the pad vessel) under this lane's
+# ERROR forbid and empty anomaly allowance, on a daily lane, unflown. So
+# `sampled=[1-9]` is NOT pinned here: it would red every flight today. The probe lens
+# on replayed geometry is proven on V1-map-dwell-mun-orbit (`faithful-parity summary
+# sampled=[1-9][0-9]*` required; its 2026-07-30 flights read `sampled=1
+# overTolerance=0` on 12 of 12 summaries). This lane owes that half:
+# see the S1.6 row of docs/dev/autotest-status.md and the todo, which stays open.
+#
+# MAP LINES CHECK C12 (design-map-lines-by-section.md). Neither half of this lane
+# reads the polyline leg arrays (`points3` / the drawn index range): the faithful
+# parity compares OrbitDriver.orbit with the recorded segment. The GhostMap polyline
+# leg cells (GhostTrajectoryPolyline_*, TracedPathTreatment_TryDrawOwnedLeg_*) are
+# Scene = TRACKSTATION and are among this lane's 9 scene-eligibility skips; they run
+# in H44-ghost-map-trackstation.
+#
 # WHAT IT DOES NOT PROVE (read this before trusting a green run)
 # -------------------------------------------------------------
 # - NOTHING about Recording.Points / TrackSection.frames / bodyFixedFrames. The
@@ -319,9 +366,10 @@ required = [
 # throttle suppresses still shows up in the summary's overTolerance and reds
 # here, while the anomaly sweep would see nothing. The first flight showed the
 # probe DOES reach this summary on this fixture (one corpus ghost walked, sampled=0
-# for want of a covering segment - header note), so this is a live contract rather
-# than the structurally inert one it was written as; a false negative still costs
-# nothing, and a hit is unambiguous.
+# for want of a covering segment - header note). CORRECTED 2026-12-04: on this host it
+# is inert, because overTolerance counts only sampled ghosts and every flight reads
+# sampled=0 (header, RE-READ 2026-12-04). It is kept: it costs nothing, it binds the
+# day this host starts sampling, and a hit is unambiguous.
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "faithful-parity summary sampled=\\d+ overTolerance=[1-9][0-9]*",

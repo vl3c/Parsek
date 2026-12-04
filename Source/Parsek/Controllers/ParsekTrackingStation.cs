@@ -119,6 +119,34 @@ namespace Parsek
         /// </summary>
         internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => cachedLoopUnits;
 
+        // The map group lookup over this controller's own recording-to-sections cache
+        // (docs/dev/design-map-lines-by-section.md 2.2, 2.7): the Recordings table's tree
+        // builder (the whole committed tree as the mission, ERS-effective ids, live body
+        // facts), read by the polyline Driver through IRecordingSectionSource to decide each
+        // run's forward window (3.1). Instance state, built on the first question.
+        private RecordingSectionCache mapSectionCache;
+        private MapGroupLookup mapGroupLookup;
+
+        /// <summary>
+        /// The map group lookup, synced to the current section cache key (the committed list,
+        /// the supersede rows, the display names): when the key moved the cache drops its
+        /// trees and the lookup its groups. A steady frame reads three integers.
+        /// </summary>
+        internal MapGroupLookup CurrentMapGroupLookup
+        {
+            get
+            {
+                if (mapSectionCache == null)
+                {
+                    mapSectionCache = new RecordingSectionCache(RecordingsTableUI.BuildSectionMap);
+                    mapGroupLookup = new MapGroupLookup(mapSectionCache, RecordingOptimizer.ResolveBodyFacts);
+                }
+                if (mapSectionCache.Sync(RecordingsTableUI.CurrentSectionCacheKey()))
+                    mapGroupLookup.Invalidate();
+                return mapGroupLookup;
+            }
+        }
+
         // Phase 7a decision-only shadow (design §6.7): the TS scene adapter the ShadowRenderDriver runs
         // the new pipeline against. The shadow is always enabled (ShadowRenderDriver.Enabled is always
         // true now that 8e S4 dropped the director-drive gate; the Director pipeline is unconditional).

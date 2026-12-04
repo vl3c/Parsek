@@ -231,8 +231,11 @@ namespace Parsek
         // continuation can both hold the conic of their shared instant: the later piece wins,
         // as the analyzer's section de-duplication does). A predicted conic of a piece that is
         // not the last, running past the next piece's start, is a prediction the next piece
-        // replaced with what was flown: it is not the line's, and would cut a stay (G2b).
-        private static List<OrbitSegment> LineConics(IReadOnlyList<Recording> pieces)
+        // replaced with what was flown: it is not the line's, and would cut a stay (G2b). The
+        // next piece is the next NON-null one: a null entry is no piece, so it neither ends a
+        // prediction nor makes the piece before it the last; a piece with no later non-null
+        // piece is the last and keeps its predicted tail.
+        internal static List<OrbitSegment> LineConics(IReadOnlyList<Recording> pieces)
         {
             var byStart = new SortedDictionary<double, OrbitSegment>();
             if (pieces == null) return new List<OrbitSegment>();
@@ -240,7 +243,13 @@ namespace Parsek
             {
                 Recording r = pieces[p];
                 if (r?.OrbitSegments == null) continue;
-                double nextStart = p + 1 < pieces.Count && pieces[p + 1] != null ? pieces[p + 1].StartUT : double.NaN;
+                double nextStart = double.NaN;
+                for (int q = p + 1; q < pieces.Count; q++)
+                    if (pieces[q] != null)
+                    {
+                        nextStart = pieces[q].StartUT;
+                        break;
+                    }
                 foreach (OrbitSegment seg in r.OrbitSegments)
                 {
                     if (double.IsNaN(seg.startUT)) continue;
@@ -460,12 +469,26 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(treeId))
                 return RecordingSectionSlice.None(recordingId, RecordingSectionReason.NoTree);
+            return MapOf(treeId).ForRecording(recordingId);
+        }
+
+        /// <summary>Every answer of one tree (built on its first question, as
+        /// <see cref="ForRecording"/> builds it), appended to <paramref name="into"/>.</summary>
+        public void CollectTree(string treeId, List<RecordingSectionSlice> into)
+        {
+            if (string.IsNullOrEmpty(treeId) || into == null) return;
+            foreach (RecordingSectionSlice slice in MapOf(treeId).ByRecording.Values)
+                into.Add(slice);
+        }
+
+        private RecordingSectionMap MapOf(string treeId)
+        {
             if (!trees.TryGetValue(treeId, out RecordingSectionMap map))
             {
                 map = BuildTree(treeId);
                 trees[treeId] = map;
             }
-            return map.ForRecording(recordingId);
+            return map;
         }
 
         private RecordingSectionMap BuildTree(string treeId)

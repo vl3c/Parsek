@@ -30,7 +30,8 @@ id = "RF-8-ghost-during-refly"
 #                         to be positioned somewhere - a re-fly frozen at t=0 would show a
 #                         ghost coincident with the live vessel and prove nothing about
 #                         either half. CI-2 measured `TimeJump` accepted under a live
-#                         session; 500 is ~117 s past rp0's UT 382.73.
+#                         session. The target is 760, about 67 s past rp1's UT 693.29 (see
+#                         RE-AIMED 2026-12-04 below for why it is no longer 800).
 #   EnterWatchMode        the camera follows the SIBLING's ghost. `index` and `tree` are
 #                         both optional and both deliberately omitted: the verb picks a
 #                         watchable ghost itself and REJECTs `no-watchable-ghost` with a
@@ -98,6 +99,42 @@ id = "RF-8-ghost-during-refly"
 # change. It is also the program-wide-claim rule in miniature for a second time in this
 # family: "a ghost resolves during a re-fly" needed a data point about the SIBLING's own
 # coverage window, and the first run took one about whatever happened to be spawned.
+#
+# =====================================================================================
+# RE-AIMED 2026-12-04, FROM UT 800 TO UT 760 (todo RF-8-WATCH-STEP-OUT-OF-NEAR-RANGE).
+#
+# Since commit 31f9dc5e3 (2026-11-30) the near watch reaches 200 km, not 300 km
+# (`WatchModeController.WatchEnterCutoffMeters`), and the lane's `EnterWatchMode` was
+# REJECTED on every attempt: `enterwatchmode rejected reason=no-watchable-ghost
+# committed=22 ... [10 ghost=T body=T range=F]` (`2026-12-04_1605`, `_1607_a2`). The
+# sibling's ghost was 238.8 km from the re-flown Probe (`Watch loop-phase decision: rec=#10
+# ... phaseDist=238.8km`, last green run `2026-11-24_0653`), not the "hundreds of metres"
+# the paragraph above assumed. The reason is the verb, not the orbits: `TimeJump` is the
+# RELATIVE-STATE jump (`TimeJumpManager`: "Nothing moves. Orbital epochs are adjusted"),
+# so the live Probe keeps the position it had when the jump started (UT ~693.7), while the
+# sibling's ghost plays its recording at the target UT. Both share one 90 km Kerbin orbit
+# (the fixture's `5157d655` and `500c0ba9` segments: sma 689890 / 689788 m, ecc 0.008,
+# same plane, about 12 m apart at UT 698), so the gap is the arc the ghost covers in
+# (target - jump start) seconds at about 2.26 km/s. Kepler from those elements:
+# target 800 -> 238.4 km (the measured 238.8), 760 -> 149 km, 750 -> 127 km, 740 -> 104 km.
+#
+# A PLAYER GETS NO WATCH AT 239 km DURING A RE-FLY. Past the near range only the far watch
+# reaches a ghost, and the far watch refuses a Re-Fly by rule (design-far-watch.md item 15,
+# "Re-Fly in progress. Refused (ruled)"): `FarWatchTransitions.EvaluateEntryRefusal`
+# returns `refly-active` and `FarWatchShipSafety.Evaluate` returns `FarWatchRefusal.ReFly`
+# whenever `ParsekScenario.ActiveReFlySessionMarker` is set, so the W buttons grey with
+# "Not available during a Re-Fly". So the far-watch seam step is not what a player would
+# get; a jump that leaves the sibling inside the near range is. 760 puts it at about 149
+# km: 51 km inside the 200 km entry range and 41 km inside the 190 km far takeover, above
+# the 120 km ghost visual range as at 800 (the same Beyond-zone entry the green runs
+# flew), and still a sibling 67 s down the orbit, not one coincident with the Probe. The
+# distance can only SHRINK if the jump starts later than measured, and it would take a
+# jump start past UT 716 to bring it under 100 km.
+#
+# The required `Watch loop-phase decision` clause below pins the distance the watch
+# entry read (100.0 to 199.9 km): a jump that drifts back out of the near range reds as
+# the refusal it would be, and a jump that collapses the gap reds too.
+#
 # FORMERLY: NEVER FLOWN. `tier = "operator"`. NOTHING ARMED - `ghostLifecycle` is declared
 # with no `gating` key precisely so the first run MEASURES a lifecycle rather than being
 # judged against one. GS-4's own header records that a lifecycle block is armed only after
@@ -142,11 +179,13 @@ steps = [
   # live under the re-fly marker.
   { cmd = "ListHandles",    args = { kind = "chains" },                           expect = "OK" },
   { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },               expect = "OK" },
-  # 800 is ~107 s past rp1's UT 693.29 - RF-2's own margin on rp0 - and far short of the
-  # tree's Dock branch point at 8949.27, so this lane does not drag CI-2's chain-tip spawn
-  # into its own measurement. Two vessels 107 s past a separation are hundreds of metres
-  # apart, not hundreds of kilometres.
-  { cmd = "TimeJump",       args = { ut = "800" },                                expect = "OK", budget = 120 },
+  # 760 is ~67 s past rp1's UT 693.29 and far short of the tree's Dock branch point at
+  # 8949.27, so this lane does not drag CI-2's chain-tip spawn into its own measurement.
+  # The jump is relative-state: the Probe stays where it was, the sibling's ghost is 67 s
+  # further along the shared orbit, about 149 km ahead (RE-AIMED 2026-12-04 in the
+  # header). 800 put it at 239 km, past the 200 km near watch, with the far watch refused
+  # during a Re-Fly.
+  { cmd = "TimeJump",       args = { ut = "760" },                                expect = "OK", budget = 120 },
   # Pacing before each visual step: `IsLineBlink` raises if two seam events land within
   # eight visual frames, which would make the Tier-C reading noise rather than truth.
   { cmd = "RecordingState",                                                       expect = "OK" },
@@ -200,7 +239,7 @@ required = [
   "listhandles kind=rewindpoints count=3 truncated=false",
   "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=.* rp=rp_[0-9a-f]{32}",
   "Invocation complete",
-  "timejump complete reachedUT=80[0-9]",
+  "timejump complete reachedUT=76[0-9]",
   "Created ghost vessel ",
   # RE-PINNED FROM READING RUN 2's OWN LOG (2026-09-09). The token was
   # `enterwatchmode complete .*watching=true`, derived from the verb's PAYLOAD key set
@@ -209,6 +248,12 @@ required = [
   # `index=` and `recId=` keeps everything the line can actually say, and the step's own
   # `expect = "OK"` already carries the payload half.
   "enterwatchmode complete: index=[0-9]+ recId=\\S+",
+  # ADDED 2026-12-04 (RE-AIMED block in the header). The near watch's own entry line
+  # (`WatchModeController`, tag CameraFollow) with the distance its gate read, pinned to
+  # 100.0-199.9 km: inside the 200 km entry range, and far enough that the sibling is not
+  # sitting on the Probe. `farWatch=F` keeps it the near watch, the only watch a Re-Fly
+  # allows. Predicted about 149 km; never flown at 760.
+  "Watch loop-phase decision: rec=#[0-9]+ .*farWatch=F phaseDist=1[0-9][0-9]\\.[0-9]km",
   # RE-PINNED FOR RF-7M's REASON, which this lane inherited without inheriting the
   # correction. `Polyline frame: ... drawn=N` counts REDRAWS, and a static scene reads
   # `drawn=0 ... staticSkip=13` because every leg is cached - RF-7M's run 1 measured the

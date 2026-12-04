@@ -40,7 +40,9 @@ namespace Parsek
 
         // One committed tree's answers: the Profile window's own request with the whole tree as
         // the mission, null when the tree is not committed (the cache answers tree-not-committed).
-        private static RecordingSectionMap BuildSectionMap(string treeId)
+        // Also the tree builder of the flight map's and the Tracking Station's own caches
+        // (docs/dev/design-map-lines-by-section.md 2.1).
+        internal static RecordingSectionMap BuildSectionMap(string treeId)
         {
             MissionProfileRequest req = StructureListWindowUI.BuildSectionRequest(treeId);
             return req == null ? null : RecordingSections.BuildForTree(req);

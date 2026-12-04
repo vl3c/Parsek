@@ -89,6 +89,182 @@ namespace Parsek.Display
             return runStopUT;
         }
 
+        /// <summary>What the forward pass draws this frame (design-map-lines-by-section.md 3.1,
+        /// 3.2): whether it goes on at all, the window <c>[From, Stop]</c> its legs, arcs and seam
+        /// bridges read, and the inputs of every leg clip of the run (<see cref="DecideRunLegClip"/>):
+        /// the head's group (null on a fallback), whether an ellipse stands for the head's stay
+        /// this frame, and the run's data end. One value per run per frame, so the head's leg
+        /// and the legs ahead read the answer that decided the window.</summary>
+        internal struct ForwardRunWindow
+        {
+            public bool Draw;
+            public double From;
+            public double Stop;
+            public bool FromProfile;
+            public MapLineGroup Group;
+            public bool StayEllipse;
+            public double RunDataEndUT;
+        }
+
+        /// <summary>
+        /// PURE window decision of the forward pass (design-map-lines-by-section.md 3.1). A head
+        /// before the run's data never draws. With no <paramref name="group"/> it is today's
+        /// window exactly: no draw unless <paramref name="window"/> has a forward range, then from
+        /// <see cref="ForwardRenderWindow.ResolveDrawFromUT"/> to <see cref="ResolveDrawStopUT"/>.
+        /// With a group no other early return fires (<see cref="MapLineGroups.KeepsForwardRun"/>)
+        /// and the window is <see cref="MapLineGroups.ResolveMapDrawWindow"/>'s: from the head to
+        /// the group's drawing stop, clamped to <paramref name="runDataEndUT"/>. The C4 descent
+        /// clamp is the caller's, applied after.
+        ///
+        /// The leg clip's inputs (3.2) ride on the answer: the group, the run data end, and
+        /// <c>StayEllipse</c>, true when the head sits on a stored conic that spans a full period
+        /// (today's <c>IconOnClosedOrbit</c>), the one stay a full ellipse stands for until steps
+        /// 6 and 7 (stock's line over a period or more, or the forward pass's current arc of a
+        /// ghost with no map vessel, sampled over the same span). A run that does not draw
+        /// carries no group, so its legs draw as today.
+        /// </summary>
+        internal static ForwardRunWindow DecideForwardRunWindow(
+            ForwardRenderWindow.ForwardWindow window, MapLineGroup group,
+            IReadOnlyList<OrbitSegment> windowSegs, double headUT, double runDataEndUT,
+            BodySurfaceProvider surface)
+        {
+            if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart
+                || !MapLineGroups.KeepsForwardRun(group, window.HasForwardRange))
+                return new ForwardRunWindow
+                {
+                    Draw = false, From = double.NaN, Stop = double.NaN, RunDataEndUT = runDataEndUT,
+                };
+            double fallbackFrom = double.NaN;
+            double fallbackStop = double.NaN;
+            if (group == null)
+            {
+                fallbackFrom = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+                fallbackStop = ResolveDrawStopUT(windowSegs, headUT, window.StopUT, surface);
+            }
+            MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow(
+                group, headUT, fallbackFrom, fallbackStop, runDataEndUT);
+            return new ForwardRunWindow
+            {
+                Draw = true, From = w.From, Stop = w.Stop, FromProfile = w.FromProfile,
+                Group = group, RunDataEndUT = runDataEndUT,
+                StayEllipse = group != null
+                    && window.Reason == ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit,
+            };
+        }
+
+        /// <summary>
+        /// PURE leg clip of a run (design-map-lines-by-section.md 3.2): the part of one traced
+        /// leg to draw, from the run's <see cref="ForwardRunWindow"/> (the answer that decided its
+        /// window this frame) through <see cref="MapLineGroups.ResolveLegClip"/>, with the stop
+        /// read from the same group and data end as the window's. The head's leg
+        /// (<paramref name="headOnLeg"/>) always draws, from the head (or as its bracket pair
+        /// when an ellipse stands for the stay); a leg ahead may not draw (behind the head, past
+        /// the stop, or a same-orbit coast inside a stay drawn as an ellipse). With no group it
+        /// is the whole leg, today's draw. NaN bounds are the leg's own ends.
+        /// </summary>
+        internal static MapLegClip DecideRunLegClip(ForwardRunWindow run, bool headOnLeg,
+            double legStartUT, double legEndUT, double headUT)
+            => MapLineGroups.ResolveLegClip(run.Group, run.StayEllipse, headOnLeg, legStartUT, legEndUT,
+                headUT, headUT, headUT, run.RunDataEndUT);
+
+        /// <summary>
+        /// The order the forward pass asks a chain run's members for the head's group (design
+        /// 2.6): the first member whose span holds <paramref name="headUT"/>, then every other
+        /// member in run order. Clear-and-fill into <paramref name="candidates"/>; pure and
+        /// allocation-free (the renderer passes its per-frame scratch).
+        /// </summary>
+        internal static void CollectMapGroupCandidates(
+            IReadOnlyList<(int index, Recording rec)> members, double headUT, List<MapGroupCandidate> candidates)
+        {
+            if (candidates == null) return;
+            candidates.Clear();
+            int n = members?.Count ?? 0;
+            int headMember = -1;
+            for (int mi = 0; mi < n; mi++)
+            {
+                Recording rec = members[mi].rec;
+                if (rec != null && headUT >= rec.StartUT && headUT <= rec.EndUT)
+                {
+                    headMember = mi;
+                    break;
+                }
+            }
+            if (headMember >= 0)
+                candidates.Add(new MapGroupCandidate(members[headMember].rec.TreeId, members[headMember].rec.RecordingId));
+            for (int mi = 0; mi < n; mi++)
+            {
+                Recording rec = members[mi].rec;
+                if (mi == headMember || rec == null) continue;
+                candidates.Add(new MapGroupCandidate(rec.TreeId, rec.RecordingId));
+            }
+        }
+
+        /// <summary>
+        /// The loop facts of a chain run this frame (design-map-lines-by-section.md 2.8): a loop
+        /// unit naming any member (<c>LoopUnit</c>: a mission loop unit, a re-aim unit, a supply
+        /// route's backing unit; the live set, so a unit before its first instance is not one),
+        /// any member on a loop clock of its own or its loop-synced parent's (<c>Loop</c>,
+        /// <see cref="IsOnOwnOrSyncedLoopClock"/>), and, for a looped run without a unit, an
+        /// overlap recording (<c>Overlap</c>). Every overlap recording loops (both halves of the
+        /// predicate test <c>ShouldLoopPlayback</c>), so the overlap fact is asked only of a
+        /// looped member, through <see cref="GhostMapPresence.IsStandaloneOverlapRecording"/> (the
+        /// predicate itself, or its allocation-free twin for an auto-queue loop). Read every frame
+        /// for every forward run, so a loop toggled after the groups were built falls back the
+        /// same frame (C7). Pure and allocation-free.
+        /// </summary>
+        internal static MapGroupFrameFacts ResolveRunLoopFacts(
+            IReadOnlyList<(int index, Recording rec)> members,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, IReadOnlyList<Recording> committed)
+        {
+            var facts = new MapGroupFrameFacts();
+            int n = members?.Count ?? 0;
+            for (int mi = 0; mi < n; mi++)
+            {
+                (int index, Recording rec) member = members[mi];
+                if (member.rec == null) continue;
+                if (loopUnits != null && loopUnits.TryGetUnitForMember(member.index, out _))
+                    facts.LoopUnit = true;
+                if (!facts.Loop && IsOnOwnOrSyncedLoopClock(member.rec, member.index, committed, loopUnits))
+                    facts.Loop = true;
+            }
+            if (facts.LoopUnit || !facts.Loop) return facts;
+            for (int mi = 0; mi < n && !facts.Overlap; mi++)
+            {
+                (int index, Recording rec) member = members[mi];
+                if (member.rec == null || !member.rec.LoopPlayback) continue;
+                if (GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed))
+                    facts.Overlap = true;
+            }
+            return facts;
+        }
+
+        /// <summary>
+        /// Does this member replay on a loop clock that is not a loop unit's (2.8)? Its own
+        /// loop (<see cref="GhostPlaybackEngine.ShouldLoopPlayback"/>: the Recordings-tab loop
+        /// with any interval unit, auto included, overlapping or not, in every cycle including
+        /// the first: cycle 0 is a loop cycle to the engine and to the standalone loop clock,
+        /// which hides the ghost before its schedule start), or a loop-synced child whose parent
+        /// loops or is a live unit member (the parent half of
+        /// <see cref="GhostPlaybackLogic.ResolveLoopingLike"/>, the engine's
+        /// <c>TryUpdateLoopSyncedDebris</c> dispatch). A loop that is switched off, or set on a
+        /// trajectory too short to loop, plays at its recorded time and answers false.
+        /// Allocation-free.
+        /// </summary>
+        internal static bool IsOnOwnOrSyncedLoopClock(
+            Recording rec, int index, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (rec == null) return false;
+            if (GhostPlaybackEngine.ShouldLoopPlayback(rec)) return true;
+            int parentIdx = rec.LoopSyncParentIdx;
+            if (committed == null || parentIdx < 0 || parentIdx >= committed.Count || parentIdx == index)
+                return false;
+            Recording parent = committed[parentIdx];
+            if (parent == null) return false;
+            return GhostPlaybackEngine.ShouldLoopPlayback(parent)
+                || (loopUnits != null && loopUnits.IsMember(parentIdx));
+        }
+
         /// <summary>
         /// Chain-aware run membership (playtest-4 chain-boundary fix): the recordings whose legs/arcs
         /// participate in ONE render run. A chain (shared <c>Recording.ChainId</c>) splits one logical

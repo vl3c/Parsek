@@ -13,6 +13,13 @@ Not released yet.
 - **In a rewatch's map view, Tab puts the camera back on the watched vessel** after a double-click
   centred its planet. (REWATCH-MAP-TAB-RECENTER)
 
+### Changed
+
+- **A ghost's map line ahead ends where its flight section ends,** so a transfer arc shows from
+  the start of its burn, in map view and Tracking Station. (MAP-LINES-BY-PROFILE-SECTION)
+- **A ghost's climb, burn or descent line is drawn from the ghost on,** not from where the
+  flight started, in map view and Tracking Station.
+
 ## 1.0.4
 
 ### Mission Rewatch

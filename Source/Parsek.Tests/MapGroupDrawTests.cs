@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Display;
 using Xunit;
 
 namespace Parsek.Tests
@@ -83,6 +84,25 @@ namespace Parsek.Tests
             Assert.Equal(MapGroupFallback.Eva, MapLineGroups.FrameFallbackReason(eva, g, 500, out _));
             Assert.Equal(MapGroupFallback.Empty,
                 MapLineGroups.FrameFallbackReason(Ready(), Array.Empty<MapLineGroup>(), 500, out _));
+        }
+
+        // catches (C7): a run on a loop clock that is not a unit's (a Recordings-tab loop, a
+        // loop-synced child) drawing a group; and the order: a unit and an overlap name their
+        // own reason first, a loop names its reason before a loop shift.
+        [Fact]
+        public void LoopFact_FallsBack_AfterUnitAndOverlap()
+        {
+            MapLineGroup[] g = Built();
+            MapGroupFrameFacts f = Ready();
+            f.Loop = true;
+            Assert.Equal(MapGroupFallback.Loop, MapLineGroups.FrameFallbackReason(f, g, 500, out int idx));
+            Assert.Equal(-1, idx);
+            f.LoopShifted = true;
+            Assert.Equal(MapGroupFallback.Loop, MapLineGroups.FrameFallbackReason(f, g, 500, out _));
+            f.Overlap = true;
+            Assert.Equal(MapGroupFallback.Overlap, MapLineGroups.FrameFallbackReason(f, g, 500, out _));
+            f.LoopUnit = true;
+            Assert.Equal(MapGroupFallback.LoopUnit, MapLineGroups.FrameFallbackReason(f, g, 500, out _));
         }
     }
 
@@ -429,6 +449,284 @@ namespace Parsek.Tests
         }
     }
 
+    /// <summary>
+    /// The forward pass's wired window decision (3.1, step 4):
+    /// <c>GhostTrajectoryPolylineRenderer.DecideForwardRunWindow</c> over a real
+    /// <c>ComputeForwardWindow</c>. With no group it is today's window for every reason (C8);
+    /// with one only the before-data skip stops the run (A1, A2).
+    /// </summary>
+    public class MapGroupForwardRunWindowTests
+    {
+        private const double KerbinMu = 3.5316e12;
+        private static readonly Func<string, double> Mu = body => body == "Kerbin" ? KerbinMu : 6.5138398e10;
+
+        private static GhostTrajectoryPolylineRenderer.BodySurfaceProvider Surface()
+            => (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+            {
+                info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = body == "Kerbin" ? 600000 : 200000 };
+                return true;
+            };
+
+        private static GhostTrajectoryPolylineRenderer.ForwardRunWindow Decide(MapLineGroup group,
+            List<OrbitSegment> segs, double head, double dataEnd, double dataStart,
+            out ForwardRenderWindow.ForwardWindow window)
+        {
+            window = ForwardRenderWindow.ComputeForwardWindow(segs, head, Mu, dataEnd, dataStart);
+            return GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(window, group, segs, head, dataEnd, Surface());
+        }
+
+        private static MapLineGroup[] Stay()
+            => MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 10000, first: MapLineFixtures.InOrbit(),
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.PlaneChange, 3000, 3040) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 10000, 20000)));
+
+        // A parking conic over more than one period (about 1958 s at 700 km).
+        private static List<OrbitSegment> FullLoop()
+            => new List<OrbitSegment> { MapLineFixtures.Conic(0, 10000, 700000) };
+
+        // catches (C8): a recording with no group drawing anything but today's window: the
+        // early returns of every ComputeForwardWindow reason, ResolveDrawFromUT and
+        // ResolveDrawStopUT, exactly (infinities included). The source gate does not hold C8
+        // (MapGroupDrawGateTests passes a no-group stop of window.StopUT or a from of the bare
+        // head); this sweep does, with the cells named on the gate.
+        [Fact]
+        public void NoGroup_IsTodaysWindowForEveryReason()
+        {
+            var sets = new List<List<OrbitSegment>>
+            {
+                null,
+                new List<OrbitSegment>(),
+                FullLoop(),
+                new List<OrbitSegment> { MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(500, 900, 800000) },
+                new List<OrbitSegment>
+                {
+                    MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(400, 800, 900000, body: "Mun"),
+                },
+                new List<OrbitSegment>
+                {
+                    MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(400, 600, 700000),
+                    MapLineFixtures.Conic(700, 9000, 750000),
+                },
+                // A gap (legs flown in physics) before the first conic of a new SOI: a head at 450
+                // locates the Mun conic, whose run starts at its own start (the SOI change behind
+                // it), AFTER the head. The only shape where today's From (max(runStart, head)) is
+                // not the head, past the before-data return.
+                new List<OrbitSegment>
+                {
+                    MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(500, 800, 250000, body: "Mun"),
+                },
+            };
+            double[] heads = { double.NaN, 10, 50, 100, 200, 399.9, 450, 650, 1000, 5000, 12000 };
+            double[] ends = { double.NegativeInfinity, 950, 12000 };
+            double[] starts = { double.NaN, 0, 60 };
+            var reasons = new HashSet<ForwardRenderWindow.ForwardStopReason>();
+            int drawn = 0, skipped = 0, fromRunStart = 0;
+            foreach (List<OrbitSegment> segs in sets)
+            foreach (double head in heads)
+            foreach (double end in ends)
+            foreach (double start in starts)
+            {
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(null, segs, head, end, start,
+                    out ForwardRenderWindow.ForwardWindow w);
+                reasons.Add(w.Reason);
+                bool today = w.HasForwardRange && w.Reason != ForwardRenderWindow.ForwardStopReason.BeforeDataStart;
+                Assert.Equal(today, d.Draw);
+                Assert.False(d.FromProfile);
+                if (!d.Draw) { skipped++; continue; }
+                drawn++;
+                Assert.Equal(ForwardRenderWindow.ResolveDrawFromUT(w.RunStartUT, head), d.From);
+                Assert.Equal(GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(segs, head, w.StopUT, Surface()), d.Stop);
+                if (w.RunStartUT > head) fromRunStart++;
+            }
+            Assert.True(drawn > 0 && skipped > 0, "drawn=" + drawn + " skipped=" + skipped);
+            // A no-group From of the bare head would pass every other draw here.
+            Assert.True(fromRunStart > 0, "no drawn case where the run starts after the head");
+            foreach (ForwardRenderWindow.ForwardStopReason r in Enum.GetValues(typeof(ForwardRenderWindow.ForwardStopReason)))
+                Assert.True(reasons.Contains(r), "reason never reached: " + r);
+        }
+
+        // catches (A1, R4): with a group, an icon on a full-loop closed orbit ends the pass as
+        // today (nothing ahead) instead of drawing the orbit change ahead on it.
+        [Fact]
+        public void Grouped_IconOnClosedOrbit_DrawsTheOrbitChangeAhead()
+        {
+            MapLineGroup stay = Stay()[0];
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, FullLoop(), 1000, 10000, 0,
+                out ForwardRenderWindow.ForwardWindow w);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit, w.Reason);
+            Assert.False(today.Draw);
+
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(stay, FullLoop(), 1000, 10000, 0, out _);
+            Assert.True(d.Draw);
+            Assert.True(d.FromProfile);
+            Assert.Equal(1000, d.From);
+            Assert.Equal(3040, d.Stop);
+            // The plane change leg ahead draws (from its burn start, 3.2); a leg past the stay does not.
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(2990, 3040, d.From, d.Stop, 1000));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(3040, 3100, d.From, d.Stop, 1000));
+        }
+
+        // catches (3.2, C3): the run's leg clips read anything but the answer that decided the
+        // window: the head's leg not drawn from the head to the window's stop, a leg ahead
+        // that straddles the stop not cut at it, a leg past the stop drawn.
+        [Fact]
+        public void RunLegClip_StopsAtTheWindowStop()
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Ascent, 0, 200),
+                MapLineFixtures.Sec(ProfilePhaseKind.Circularization, 200, 300,
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Circularization, 270, 300) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 300, 5000, first: MapLineFixtures.InOrbit())));
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(322, 5000, 700000) };
+            MapLineGroup group = g[MapLineGroups.Find(g, 100)];
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(group, segs, 100, 5000, 0, out _);
+            Assert.True(d.Draw);
+            Assert.Same(group, d.Group);
+            Assert.False(d.StayEllipse);
+            Assert.Equal(300, d.Stop);
+
+            MapLegClip head = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, true, 50, 400, 100);
+            Assert.True(head.Draw);
+            Assert.Equal(100, head.From);
+            Assert.Equal(d.Stop, head.To);
+            MapLegClip across = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 250, 400, 100);
+            Assert.True(across.Draw);
+            Assert.True(double.IsNaN(across.From));
+            Assert.Equal(d.Stop, across.To);
+            MapLegClip inside = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 150, 250, 100);
+            Assert.True(inside.Draw && double.IsNaN(inside.From) && double.IsNaN(inside.To));
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 300, 400, 100).Draw);
+
+            // No group: every leg the window lets through draws whole (C8, today's draw).
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, segs, 100, 5000, 0, out _);
+            Assert.Null(today.Group);
+            Assert.False(today.StayEllipse);
+            foreach (bool onLeg in new[] { true, false })
+            {
+                MapLegClip whole = GhostTrajectoryPolylineRenderer.DecideRunLegClip(today, onLeg, 50, 400, 100);
+                Assert.True(whole.Draw && double.IsNaN(whole.From) && double.IsNaN(whole.To));
+            }
+        }
+
+        // catches (3.2 stay rows, R4): with the head on a full-loop closed orbit inside a stay,
+        // the run not standing for the stay as an ellipse: the head's leg drawn beyond its
+        // bracket pair, a same-orbit coast ahead drawn over the ellipse, the orbit change that
+        // ends the stay not drawn from its first burn's start. A stay the head is on as an open
+        // arc (no full loop) keeps the open rows.
+        [Fact]
+        public void RunLegClip_StayDrawnAsEllipse_DrawsTheBracketAndTheOrbitChange()
+        {
+            MapLineGroup stay = Stay()[0];
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(stay, FullLoop(), 1000, 10000, 0,
+                out ForwardRenderWindow.ForwardWindow w);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit, w.Reason);
+            Assert.True(d.StayEllipse);
+
+            MapLegClip head = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, true, 900, 1100, 1000);
+            Assert.True(head.Draw);
+            Assert.Equal(1000, head.From);
+            Assert.Equal(1000, head.To);
+            Assert.False(GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 1200, 2000, 1000).Draw);
+            MapLegClip change = GhostTrajectoryPolylineRenderer.DecideRunLegClip(d, false, 2990, 3040, 1000);
+            Assert.True(change.Draw);
+            Assert.Equal(3000, change.From);
+
+            var openSegs = new List<OrbitSegment> { MapLineFixtures.Conic(0, 1500, 700000) };
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow open = Decide(stay, openSegs, 1000, 10000, 0,
+                out ForwardRenderWindow.ForwardWindow ow);
+            Assert.NotEqual(ForwardRenderWindow.ForwardStopReason.IconOnClosedOrbit, ow.Reason);
+            Assert.False(open.StayEllipse);
+            MapLegClip openHead = GhostTrajectoryPolylineRenderer.DecideRunLegClip(open, true, 900, 1100, 1000);
+            Assert.Equal(1000, openHead.From);
+            Assert.Equal(open.Stop, openHead.To);
+        }
+
+        // catches (A2): a grouped run with no orbit segment (a line flown in physics) ending the
+        // pass on NoCurrentElement, so the legs of the next chain member inside the group never
+        // draw; the head's own leg stays with the head-gated pass.
+        [Fact]
+        public void Grouped_NoCurrentElement_DrawsTheLegsAheadAcrossMembers()
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Ascent, 0, 200),
+                MapLineFixtures.Sec(ProfilePhaseKind.Circularization, 200, 300,
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Circularization, 270, 300) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 300, 5000, first: MapLineFixtures.InOrbit())));
+            MapLineGroup launch = g[MapLineGroups.Find(g, 50)];
+            Assert.Equal(300, launch.EndUT);
+            foreach (List<OrbitSegment> none in new[] { null, new List<OrbitSegment>() })
+            {
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, none, 50, 5000, 0,
+                    out ForwardRenderWindow.ForwardWindow w);
+                Assert.Equal(ForwardRenderWindow.ForwardStopReason.NoCurrentElement, w.Reason);
+                Assert.False(today.Draw);
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(launch, none, 50, 5000, 0, out _);
+                Assert.True(d.Draw);
+                Assert.Equal(50, d.From);
+                Assert.Equal(300, d.Stop);
+                // Member 1's leg holds the head (head-gated pass); member 2's legs ahead draw
+                // up to the group end, a leg of the next group does not.
+                Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(0, 120, d.From, d.Stop, 50));
+                Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(120, 260, d.From, d.Stop, 50));
+                Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(260, 300, d.From, d.Stop, 50));
+                Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(300, 340, d.From, d.Stop, 50));
+            }
+        }
+
+        // catches (C9, 3.1): a group drawing a recording that has not started yet; the
+        // before-data skip is an early return in both paths.
+        [Fact]
+        public void Grouped_BeforeDataStart_StillSkips()
+        {
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(Stay()[0], FullLoop(), 10, 10000, 100,
+                out ForwardRenderWindow.ForwardWindow w);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.BeforeDataStart, w.Reason);
+            Assert.False(d.Draw);
+        }
+
+        // catches (3.1): a head past the chain run's data end drawing a group's legs or arcs.
+        [Fact]
+        public void Grouped_HeadPastTheRunDataEnd_DrawsNothingAhead()
+        {
+            MapLineGroup transfer = Stay()[2];
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(14500, 16000, 900000) };
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(transfer, segs, 15000, 14000, 0, out _);
+            Assert.True(d.Draw);
+            Assert.Equal(15000, d.From);
+            Assert.Equal(15000, d.Stop);
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(15010, 15100, d.From, d.Stop, 15000));
+            Assert.Empty(GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, d.From, d.Stop, 15000, Surface()));
+            // A conic starting past the stop takes no seam bridge.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(15000, 16000, 15000, d.Stop));
+        }
+
+        // catches (the career Minmus ascent reading, 2026-12-04): a launch group stopping
+        // anywhere but at the circularization's end. Today the line runs on to the parking
+        // conic's start (520804.6 in the reading, here 322); with the group it stops at the
+        // burn's end (520782.6, here 300), so a coast leg after the burn no longer draws ahead
+        // of a climbing ghost, and the climb and the burn still do.
+        [Fact]
+        public void Grouped_LaunchGroupStopsAtTheCircularizationEnd()
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Ascent, 0, 200),
+                MapLineFixtures.Sec(ProfilePhaseKind.Circularization, 200, 300,
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Circularization, 270, 300) }),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 300, 5000, first: MapLineFixtures.InOrbit())));
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(322, 5000, 700000) };
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = Decide(null, segs, 100, 5000, 0, out _);
+            Assert.True(today.Draw);
+            Assert.Equal(322, today.Stop);
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow d = Decide(g[MapLineGroups.Find(g, 100)], segs, 100, 5000, 0, out _);
+            Assert.Equal(300, d.Stop);
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(200, 300, d.From, d.Stop, 100));
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(300, 322, today.From, today.Stop, 100));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(300, 322, d.From, d.Stop, 100));
+        }
+    }
+
     /// <summary>The partial leg draw (3.2): the clip rows and the sample window.</summary>
     public class MapLegDrawRangeTests
     {
@@ -478,6 +776,93 @@ namespace Parsek.Tests
             Assert.Equal((0, 0), (s, e));
             MapLineGroups.ResolveLegDrawIndexRange(null, 1, 2, out s, out e);
             Assert.Equal((0, 0), (s, e));
+        }
+
+        // catches (3.2, C4): a head on its leg's first sample with the stop at the head (a head
+        // at the group's end) not drawing the head's leg, which would drop the marker ride and
+        // the ownership publish; it draws at least the two samples around the head.
+        [Fact]
+        public void ResolveLegClip_HeadLeg_AlwaysDraws()
+        {
+            MapLineGroup open = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 0, 35),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 35, 100)))[0];
+            MapLegClip c = MapLineGroups.ResolveLegClip(open, false, true, 35, 50, 35, double.NaN, double.NaN);
+            Assert.True(c.Draw);
+            Assert.Equal(35, c.From);
+            Assert.Equal(35, c.To);
+            double[] uts = { 35, 40, 45, 50 };
+            GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(uts, uts.Length, c.From, c.To, out int s, out int e);
+            Assert.Equal((0, 1), (s, e));
+        }
+
+        // catches (C8, C4): the leg draw window narrowing a leg with no clip, no per-sample UTs
+        // or UTs of another length, or reading the clip any other way than the index range.
+        [Fact]
+        public void ResolveLegDrawWindow_WholeLegWithoutAClip()
+        {
+            (int, int) W(double[] uts, int m, double from, double to)
+            {
+                GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(uts, m, from, to, out int s, out int e);
+                return (s, e);
+            }
+            Assert.Equal((0, 5), W(Uts, 6, double.NaN, double.NaN));
+            Assert.Equal((0, 5), W(null, 6, 25, 35));
+            Assert.Equal((0, 5), W(new double[] { 0, 10, 20 }, 6, 25, 35));
+            Assert.Equal((0, 0), W(null, 1, 25, 35));
+            foreach (double from in new[] { double.NaN, -5, 0, 15, 20, 50 })
+                foreach (double to in new[] { double.NaN, -5, 20, 25, 50, 99 })
+                {
+                    if (double.IsNaN(from) && double.IsNaN(to)) continue;
+                    Assert.Equal(Range(from, to), W(Uts, 6, from, to));
+                }
+        }
+
+        // catches (3.2, C3): the marker riding off the drawn line: for the head's leg drawn from
+        // the head (to any stop) or as its bracket pair, the point the ride lerps to
+        // (scratchScaledSpace[idx..idx+1] at frac) lies inside the drawn sample range, a head
+        // exactly on a sample included.
+        [Fact]
+        public void MarkerRide_StaysOnTheDrawnRange()
+        {
+            int m = Uts.Length;
+            for (double head = 0; head <= 50; head += 2.5)
+            {
+                GhostTrajectoryPolylineRenderer.ResolveMarkerBracket(Uts, m, head, out int idx, out float frac);
+                double at = idx + frac;
+                foreach (double stop in new[] { head, head + 1, 35, 50, 1e9 })
+                {
+                    GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(Uts, m, head, Math.Max(stop, head), out int s, out int e);
+                    Assert.True(at >= s && at <= e,
+                        "head " + head + " stop " + stop + ": ride at " + at + " outside [" + s + ", " + e + "]");
+                }
+                GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(Uts, m, head, head, out int bs, out int be);
+                Assert.True(at >= bs && at <= be, "bracket pair at head " + head);
+                Assert.True(be - bs >= 1);
+            }
+            // A head on a sample rides that sample, which the head clip starts at.
+            GhostTrajectoryPolylineRenderer.ResolveMarkerBracket(Uts, m, 20, out int i20, out float f20);
+            Assert.Equal(2.0, i20 + f20, 6);
+            GhostTrajectoryPolylineRenderer.ResolveLegDrawWindow(Uts, m, 20, 50, out int s20, out _);
+            Assert.Equal(2, s20);
+        }
+
+        // catches (7.1): the Leg clipped: line losing a token or printing culture-dependent.
+        [Fact]
+        public void FormatLegClipLine_IsInvariant()
+        {
+            var prior = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                string line = GhostTrajectoryPolylineRenderer.FormatLegClipLine(new GhostTrajectoryPolylineRenderer.LegClipLogState
+                {
+                    RecordingId = "r1", LegIndex = 2, Forward = false, From = 12.34, To = double.NaN,
+                    DrawStart = 1, DrawEnd = 5, PointCount = 6,
+                });
+                Assert.Equal("Leg clipped: rec=r1 leg=2 kind=head from=12.3 to=NaN drawStart=1 drawEnd=5 m=6", line);
+            }
+            finally { System.Threading.Thread.CurrentThread.CurrentCulture = prior; }
         }
 
         private static MapLineGroup StayClosedByPlaneChange()
@@ -699,6 +1084,286 @@ namespace Parsek.Tests
             Assert.Equal(8, MapLineGroups.ForwardArcSampleIndex(uts, 10, 9e9));
             Assert.Equal(0, MapLineGroups.ForwardArcSampleIndex(uts, 1, 9e9));
             Assert.Equal(0, MapLineGroups.ForwardArcSampleIndex(uts, uts.Count, double.NaN));
+        }
+    }
+
+    /// <summary>
+    /// Every looped playback keeps today's window (design-map-lines-by-section.md 1.2, 1.4, 2.8,
+    /// 5, C7): the run's loop facts (<c>ResolveRunLoopFacts</c> over the real chain run), the
+    /// lookup's answer and its logged <c>groupSrc=</c> token, and the forward window, from the
+    /// head UT the map samples (<c>ResolveTrackingStationSampleUT</c>, the standalone loop clock
+    /// included). The mirrors: a loop switched off gets its group.
+    /// </summary>
+    [Collection("Sequential")]
+    public class MapGroupLoopRunTests : IDisposable
+    {
+        private static readonly Func<string, double> Mu = body => 3.5316e12;
+
+        public MapGroupLoopRunTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        public void Dispose()
+        {
+            ParsekSettings.CurrentOverrideForTesting = null;
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private sealed class SliceSource : IRecordingSectionSource
+        {
+            internal readonly Dictionary<string, List<RecordingSectionSlice>> Trees =
+                new Dictionary<string, List<RecordingSectionSlice>>(StringComparer.Ordinal);
+
+            public RecordingSectionSlice ForRecording(string treeId, string recordingId)
+            {
+                if (treeId != null && Trees.TryGetValue(treeId, out List<RecordingSectionSlice> slices))
+                    foreach (RecordingSectionSlice s in slices)
+                        if (s.RecordingId == recordingId) return s;
+                return RecordingSectionSlice.None(recordingId, RecordingSectionReason.NotOnALine);
+            }
+
+            public void CollectTree(string treeId, List<RecordingSectionSlice> into)
+            {
+                if (Trees.TryGetValue(treeId, out List<RecordingSectionSlice> slices)) into.AddRange(slices);
+            }
+        }
+
+        private static GhostTrajectoryPolylineRenderer.BodySurfaceProvider Surface()
+            => (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+            {
+                info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = 600000 };
+                return true;
+            };
+
+        // catches (2.6): the lookup asked in another order than the head's member first, then
+        // the rest in run order (the renderer and this class read the one ordering), or a
+        // stale candidate list carried over.
+        [Fact]
+        public void CollectMapGroupCandidates_HeadMemberFirst()
+        {
+            var members = new List<(int index, Recording rec)>
+            {
+                (0, Rec("a", 0, 100)), (1, null), (2, Rec("b", 100, 200)), (3, Rec("c", 200, 300)),
+            };
+            var candidates = new List<MapGroupCandidate> { new MapGroupCandidate("old", "old") };
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, 150, candidates);
+            Assert.Equal(new[] { "b", "a", "c" }, candidates.Select(c => c.RecordingId).ToArray());
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, 100, candidates);
+            Assert.Equal(new[] { "a", "b", "c" }, candidates.Select(c => c.RecordingId).ToArray());
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, 999, candidates);
+            Assert.Equal(new[] { "a", "b", "c" }, candidates.Select(c => c.RecordingId).ToArray());
+            Assert.All(candidates, c => Assert.Equal("t1", c.TreeId));
+        }
+
+        private static Recording Rec(string id, double start, double end, bool loop = false,
+            LoopTimeUnit unit = LoopTimeUnit.Sec, double interval = 30000, string chain = null, int branch = 0)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id, VesselName = id, TreeId = "t1", PlaybackEnabled = true,
+                LoopPlayback = loop, LoopTimeUnit = unit, LoopIntervalSeconds = interval,
+                ChainId = chain, ChainBranch = branch,
+            };
+            rec.Points.Add(new TrajectoryPoint { ut = start, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = end, bodyName = "Kerbin" });
+            return rec;
+        }
+
+        // One stay over 0..10000 with an orbit change ahead (a group with a stop past today's).
+        private static MapGroupLookup Lookup(params Recording[] onTheLine)
+        {
+            RecordingSectionLine line = MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 10000, first: MapLineFixtures.InOrbit(),
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.PlaneChange, 3000, 3040) }));
+            var src = new SliceSource();
+            var slices = new List<RecordingSectionSlice>();
+            foreach (Recording r in onTheLine)
+                slices.Add(new RecordingSectionSlice
+                {
+                    RecordingId = r.RecordingId, Line = line, Sections = line.Sections,
+                    StartUT = line.LineStartUT, EndUT = line.LineEndUT,
+                });
+            src.Trees["t1"] = slices;
+            return new MapGroupLookup(src, RecordingOptimizer.StockBodyFacts);
+        }
+
+        private struct RunReading
+        {
+            public double Head;
+            public bool Hidden;
+            public MapGroupFrameFacts Facts;
+            public MapGroupAnswer Answer;
+            public string Tokens;
+            public GhostTrajectoryPolylineRenderer.ForwardRunWindow Window;
+            public GhostTrajectoryPolylineRenderer.ForwardRunWindow Todays;
+        }
+
+        // The renderer's reads for the run of committed[index] at live UT: the map's head, the
+        // chain run, its loop facts, the lookup (head member first), and the forward window
+        // with the answer's group and with none (today's).
+        private static RunReading Read(List<Recording> committed, int index, double liveUT, MapGroupLookup lookup)
+        {
+            Recording rec = committed[index];
+            GhostPlaybackLogic.LoopUnitSet units = GhostPlaybackLogic.LoopUnitSet.Empty.WithStandaloneLoopSource(committed);
+            var r = new RunReading();
+            r.Head = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                index, rec.StartUT, rec.EndUT, liveUT, units, out r.Hidden);
+            var members = new List<(int index, Recording rec)>();
+            GhostTrajectoryPolylineRenderer.CollectChainRunMembers(committed, rec, index, members, units);
+            r.Facts = GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(members, units, committed);
+            var candidates = new List<MapGroupCandidate>();
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(members, r.Head, candidates);
+            r.Answer = lookup.Resolve(rec.RecordingId, candidates, r.Facts, r.Head, 1);
+            r.Tokens = MapGroupLookup.FormatRenderRunTokens(r.Answer, MapGroupLookup.PieceNone);
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(0, 10000, 700000) };
+            ForwardRenderWindow.ForwardWindow w = ForwardRenderWindow.ComputeForwardWindow(segs, r.Head, Mu, 10000, 0);
+            r.Window = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, r.Answer.Group, segs, r.Head, 10000, Surface());
+            r.Todays = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, null, segs, r.Head, 10000, Surface());
+            return r;
+        }
+
+        private static void AssertTodaysWindow(RunReading r, string reason)
+        {
+            Assert.False(r.Answer.FromProfile, "drew from its Profile group: " + r.Answer.Src);
+            Assert.Null(r.Answer.Group);
+            Assert.Equal(reason, r.Answer.Reason);
+            Assert.EndsWith(" groupSrc=fallback:" + reason, r.Tokens);
+            Assert.Equal(r.Todays.Draw, r.Window.Draw);
+            Assert.Equal(r.Todays.From, r.Window.From);
+            Assert.Equal(r.Todays.Stop, r.Window.Stop);
+            Assert.False(r.Window.FromProfile);
+        }
+
+        private static void AssertGroup(RunReading r)
+        {
+            Assert.True(r.Answer.FromProfile, "fell back: " + r.Answer.Src);
+            Assert.NotNull(r.Answer.Group);
+            Assert.EndsWith(" groupSrc=profile", r.Tokens);
+            Assert.True(r.Window.FromProfile);
+        }
+
+        // catches (C7, 1.2): a Recordings-tab loop (period longer than the duration: neither an
+        // overlap nor a loop unit) drawing its Profile group on the replayed cycle, and on its
+        // first pass, where the loop clock reads the recorded UT; the grouped window there
+        // differs from today's, so a group read would move it.
+        [Fact]
+        public void StandaloneLoop_KeepsTodaysWindowInEveryCycle()
+        {
+            var committed = new List<Recording> { Rec("loop", 0, 10000, loop: true) };
+            MapGroupLookup lookup = Lookup(committed[0]);
+
+            RunReading replay = Read(committed, 0, 31000, lookup);
+            Assert.False(replay.Hidden);
+            Assert.InRange(replay.Head, 0, 10000);
+            Assert.NotEqual(31000, replay.Head);
+            AssertTodaysWindow(replay, MapGroupFallback.Loop);
+            Assert.True(replay.Facts.Loop);
+            Assert.False(replay.Facts.Overlap);
+            Assert.False(replay.Facts.LoopUnit);
+
+            RunReading first = Read(committed, 0, 2000, lookup);
+            Assert.False(first.Hidden);
+            Assert.Equal(2000, first.Head);
+            AssertTodaysWindow(first, MapGroupFallback.Loop);
+            // The group would draw another window at this head: the fallback is what keeps it.
+            RunReading grouped = Read(new List<Recording> { Rec("loop", 0, 10000) }, 0, 2000, lookup);
+            AssertGroup(grouped);
+            Assert.NotEqual(first.Window.Stop, grouped.Window.Stop);
+        }
+
+        // catches (C7): an auto-interval loop the queue launches less often than it lasts (not
+        // an overlap, so the overlap fact is false) drawing its group on its loop clock.
+        [Fact]
+        public void AutoIntervalLoop_NotOverlapping_KeepsTodaysWindow()
+        {
+            ParsekSettings.CurrentOverrideForTesting = new ParsekSettings { autoLoopIntervalSeconds = 20000f };
+            var committed = new List<Recording> { Rec("auto", 0, 10000, loop: true, unit: LoopTimeUnit.Auto, interval: 0) };
+            Assert.True(GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[0]));
+            Assert.False(GhostMapPresence.IsStandaloneOverlapRecording(committed[0], 0, committed));
+            Assert.True(GhostPlaybackLogic.TryResolveStandaloneLoopSchedule(
+                committed[0], 0, committed, GhostPlaybackLogic.ResolveGlobalAutoLoopIntervalSeconds(),
+                out double playbackStart, out double scheduleStart, out double duration, out double interval));
+            Assert.True(interval > duration, "interval=" + interval + " duration=" + duration);
+            MapGroupLookup lookup = Lookup(committed[0]);
+
+            RunReading r = Read(committed, 0, scheduleStart + interval + 2000, lookup);
+            Assert.False(r.Hidden);
+            Assert.Equal(playbackStart + 2000, r.Head, 6);
+            AssertTodaysWindow(r, MapGroupFallback.Loop);
+            Assert.True(r.Facts.Loop);
+            Assert.False(r.Facts.Overlap);
+        }
+
+        // catches (C7, 2.6): a chain whose one member loops (the run is drawn on one clock, as a
+        // loop unit on any member makes the whole run fall back) drawing a group for the member
+        // that does not loop; the mirror, the same chain with the loop switched off, gets it.
+        [Fact]
+        public void ChainWithOneLoopingMember_KeepsTodaysWindow_AndGetsItsGroupWithTheLoopOff()
+        {
+            var committed = new List<Recording>
+            {
+                Rec("head", 0, 1000, loop: true, chain: "c1"),
+                Rec("tail", 1000, 10000, chain: "c1"),
+            };
+            committed[0].ChainIndex = 0;
+            committed[1].ChainIndex = 1;
+            MapGroupLookup lookup = Lookup(committed[0], committed[1]);
+
+            RunReading r = Read(committed, 1, 2000, lookup);
+            Assert.Equal(2000, r.Head);
+            AssertTodaysWindow(r, MapGroupFallback.Loop);
+            Assert.True(r.Facts.Loop);
+
+            committed[0].LoopPlayback = false;
+            RunReading off = Read(committed, 1, 2000, lookup);
+            Assert.False(off.Facts.Loop);
+            AssertGroup(off);
+        }
+
+        // catches (the mirror): a recording whose loop is switched off (played at its recorded
+        // time) kept on today's window, or one whose loop is too short to loop read as a loop.
+        [Fact]
+        public void LoopSwitchedOff_GetsItsGroup_TheSameFrame()
+        {
+            var committed = new List<Recording> { Rec("loop", 0, 10000, loop: true) };
+            MapGroupLookup lookup = Lookup(committed[0]);
+            AssertTodaysWindow(Read(committed, 0, 2000, lookup), MapGroupFallback.Loop);
+
+            committed[0].LoopPlayback = false;
+            RunReading off = Read(committed, 0, 2000, lookup);
+            Assert.Equal(2000, off.Head);
+            Assert.False(off.Facts.Loop);
+            AssertGroup(off);
+
+            Recording tooShort = Rec("short", 0, 0.5, loop: true);
+            Assert.False(GhostPlaybackEngine.ShouldLoopPlayback(tooShort));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(
+                tooShort, 0, new List<Recording> { tooShort }, null));
+        }
+
+        // catches (2.8): a loop-synced child (booster debris on its parent's loop clock) read as
+        // played at its recorded time; and a child whose parent does not loop read as looped.
+        [Fact]
+        public void LoopSyncedChild_FollowsItsParentsLoop()
+        {
+            Recording parent = Rec("parent", 0, 10000, loop: true);
+            Recording child = Rec("child", 100, 900);
+            child.IsDebris = true;
+            child.LoopSyncParentIdx = 0;
+            var committed = new List<Recording> { parent, child };
+            Assert.True(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, null));
+            var members = new List<(int index, Recording rec)> { (1, child) };
+            Assert.True(GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(members, null, committed).Loop);
+
+            parent.LoopPlayback = false;
+            Assert.False(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, null));
+            var unitParent = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit>(), new Dictionary<int, int> { { 0, 0 } });
+            Assert.True(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, unitParent));
+            child.LoopSyncParentIdx = 1;
+            Assert.False(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, unitParent));
         }
     }
 }

@@ -124,6 +124,10 @@ namespace Parsek
         internal const string NonePrefix = "none:";
         internal const string LoopUnit = "loop-unit";
         internal const string Overlap = "overlap";
+        /// <summary>A chain-run member replays on a loop clock of its own (the Recordings-tab
+        /// loop, any interval unit, overlapping or not, every cycle including the first) or on
+        /// its loop-synced parent's clock (2.8).</summary>
+        internal const string Loop = "loop";
         internal const string LoopShifted = "loop-shifted";
         internal const string OutsideLine = "outside-line";
         /// <summary>Build was called with no body facts (a caller error, never a line's shape).</summary>
@@ -146,6 +150,9 @@ namespace Parsek
         public bool LoopUnit;
         /// <summary>An overlap recording, or (arc Prefix) an overlap instance vessel.</summary>
         public bool Overlap;
+        /// <summary>A member replays on a loop clock that is not a loop unit's: its own loop
+        /// (<c>GhostPlaybackEngine.ShouldLoopPlayback</c>) or a loop-synced parent's.</summary>
+        public bool Loop;
         /// <summary>(arc Prefix) the pid is loop-shifted.</summary>
         public bool LoopShifted;
         /// <summary>(arc Prefix) the orbit epoch shift of the pid; 0 or NaN when none.</summary>
@@ -841,7 +848,8 @@ namespace Parsek
         /// <summary>
         /// The per-frame fallback (2.8): null when the head's group is used (its index in
         /// <paramref name="groupIndex"/>), else the reason the recording draws today's window.
-        /// Loops, overlap copies and route units are read here every frame, never at build, so
+        /// Loops (loop units, Recordings-tab loops, loop-synced children), overlap copies and
+        /// route units are read here every frame, never at build, so
         /// toggling one after the groups were built takes effect the same frame.
         /// </summary>
         internal static string FrameFallbackReason(MapGroupFrameFacts facts, IReadOnlyList<MapLineGroup> groups,
@@ -852,6 +860,7 @@ namespace Parsek
             if (facts.LineReason != null) return facts.LineReason;
             if (facts.LoopUnit) return MapGroupFallback.LoopUnit;
             if (facts.Overlap) return MapGroupFallback.Overlap;
+            if (facts.Loop) return MapGroupFallback.Loop;
             if (facts.LoopShifted || (!double.IsNaN(facts.EpochShift) && facts.EpochShift != 0))
                 return MapGroupFallback.LoopShifted;
             if (groups == null || groups.Count == 0) return MapGroupFallback.Empty;
@@ -861,6 +870,17 @@ namespace Parsek
         }
 
         // ------------------------------------------------------------------ 3.1 window
+
+        /// <summary>
+        /// Does the forward pass go on past <c>ComputeForwardWindow</c> (3.1)? With a group it
+        /// always does: an icon on a full-loop closed orbit (the stay's ellipse is stock's, and
+        /// the orbit change ahead on it draws, R4), a run with no orbit segment and a head no
+        /// element brackets (a line flown in physics, whose group ahead across the chain members
+        /// still draws) are not early returns. With no group it goes on exactly when today's
+        /// window has a forward range. The before-data skip is the caller's, in both paths.
+        /// </summary>
+        internal static bool KeepsForwardRun(MapLineGroup group, bool fallbackHasForwardRange)
+            => group != null || fallbackHasForwardRange;
 
         /// <summary>
         /// The forward pass's window (3.1): with no group, today's <paramref name="fallbackFrom"/>
@@ -964,7 +984,9 @@ namespace Parsek
         /// coast inside it is not drawn again. A leg wholly behind the head is not drawn. Every
         /// bound ahead stops at <see cref="DrawStopUT"/> (the window's stop, with the same
         /// <paramref name="runDataEndUT"/> and <paramref name="groupStop"/>). NaN bounds mean
-        /// the leg's own ends.
+        /// the leg's own ends. The leg the head is on always draws (<c>Draw</c> true): its
+        /// bracket samples carry the marker ride and the ownership publish (3.2, C3, C4), so a
+        /// head at the leg's start with the stop at the head still draws the bracket pair.
         /// </summary>
         internal static MapLegClip ResolveLegClip(MapLineGroup group, bool stayDrawnAsEllipse, bool headOnLeg,
             double legStartUT, double legEndUT, double headUT, double bracketBeforeUT, double bracketAfterUT,
@@ -973,11 +995,17 @@ namespace Parsek
             if (group == null) return new MapLegClip { Draw = true, From = double.NaN, To = double.NaN };
             if (!headOnLeg && legEndUT <= headUT) return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
             double stop = DrawStopUT(group, headUT, runDataEndUT, groupStop);
+            if (headOnLeg && !(stayDrawnAsEllipse && group.Rule == MapGroupRule.Orbit))
+                return new MapLegClip { Draw = true, From = headUT, To = stop };
             if (stayDrawnAsEllipse && group.Rule == MapGroupRule.Orbit)
             {
                 if (headOnLeg) return new MapLegClip { Draw = true, From = bracketBeforeUT, To = bracketAfterUT };
                 ProfileManeuverSpan closing = group.ClosingManeuver;
-                if (closing == null || legEndUT <= closing.FirstBurnStartUT || legStartUT >= stop)
+                // A stop at or before the closing burn's start (Q1's one lap ahead ending before
+                // the orbit change begins) leaves nothing of the burn ahead: drawing it would
+                // give From > To.
+                if (closing == null || legEndUT <= closing.FirstBurnStartUT || legStartUT >= stop
+                    || closing.FirstBurnStartUT >= stop)
                     return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
                 return new MapLegClip
                 {
@@ -986,7 +1014,6 @@ namespace Parsek
                 };
             }
             if (legStartUT >= stop) return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
-            if (headOnLeg) return new MapLegClip { Draw = true, From = headUT, To = stop };
             return new MapLegClip { Draw = true, From = double.NaN, To = legEndUT > stop ? stop : double.NaN };
         }
 
@@ -1021,6 +1048,10 @@ namespace Parsek
         /// window's stop, with the same <paramref name="runDataEndUT"/> and
         /// <paramref name="groupStop"/>), never shorter than <see cref="MinOpenArcSeconds"/>
         /// (so <c>from &lt; to</c> holds and the sampler never reads it as a periapsis wrap).
+        /// A head at or past the stop (past the chain run's data end, or past an owner answer's
+        /// stop) gets <c>to</c> = the head and so a 1 s arc BEHIND the head, never an empty
+        /// one: the floor keeps the sampler safe, not the drawing right. The wiring step
+        /// (3.3, step 6) must read <c>To &lt;= head</c> as "nothing ahead" and not draw it.
         /// </summary>
         internal static MapArcClip ResolveArcClip(double segStartUT, double segEndUT, double headUT,
             MapLineGroup group, double period, bool hyperbolic, bool boundClearEllipse,
