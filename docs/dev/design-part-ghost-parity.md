@@ -6723,7 +6723,9 @@ section per label written by `harness/tools/part_parity_baseline.py`, "Armed" be
   a fail line, so a stock fail would read past its drift limit and red as drift whatever the list said and leave-one-out in both
   directions per lane. The writer had refused both sweeps first: its completeness check read the
   atlas names from the still and FX keys only, so every motion case was `motion-atlas-missing`
-  (fixed: `claimed_atlases` adds `motionAtlas` and the P9 block atlas).
+  (fixed: `claimed_atlases` adds `motionAtlas` and the P9 block atlas). Armed confirmation
+  flights on the branch, same DLL: PP-14 `2026-12-04_1021` PASS (89 pass / 1 warn, 447 s) and
+  PP-15 `_1029` PASS (97 / 1 / 1, the accepted strut fail, 523 s), both `gate=ok`, reds 0.
 
 ### H.4 Lanes and wall time
 
