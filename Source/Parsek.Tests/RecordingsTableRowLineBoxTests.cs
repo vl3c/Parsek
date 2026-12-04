@@ -34,19 +34,19 @@ namespace Parsek.Tests
             Assert.Equal(3f * MissionProfileWindowUI.IndentPerDepth, RecordingsTableUI.RowIndent(3));
         }
 
-        // catches: a row toggle whose lost padding shrinks its checkbox image (the drawn
-        // background is the rect plus its overflow).
+        // catches: a row checkbox stuck to the top of its row (or a row grown past one button
+        // high) instead of centred by its margins.
         [Theory]
-        [InlineData(-4, 3, 0, -1)]
-        [InlineData(-4, 3, 3, -4)]
-        [InlineData(0, 6, 0, 6)]
-        [InlineData(2, 0, 2, 0)]
-        public void OverflowBottom_KeepsTheDrawnHeight(int overflowBottom, int oldPad, int newPad, int expected)
+        [InlineData(18f, 21f, 2, 1)]
+        [InlineData(15f, 21f, 3, 3)]
+        [InlineData(21f, 21f, 0, 0)]
+        [InlineData(24f, 21f, 0, 0)]
+        public void CenteringMargins_CentreTheControlInTheLine(float control, float line, int top, int bottom)
         {
-            int result = RecordingsTableUI.OverflowBottomKeepingDrawnHeight(overflowBottom, oldPad, newPad);
-            Assert.Equal(expected, result);
-            int rectBefore = 20 + oldPad, rectAfter = 20 + newPad;
-            Assert.Equal(rectBefore + overflowBottom, rectAfter + result);
+            Assert.Equal(top, RecordingsTableUI.CenteringMarginTop(control, line));
+            Assert.Equal(bottom, RecordingsTableUI.CenteringMarginBottom(control, line));
+            if (control <= line)
+                Assert.Equal(line, control + top + bottom);
         }
 
         // catches: the cross-link scroll stepping a fixed 22 px per row while the row height
@@ -95,13 +95,16 @@ namespace Parsek.Tests
         }
 
         // catches: a body row control left with the skin's own vertical margins, which add a gap
-        // to the whole row: the toggle reads the line box, buttons and text fields keep the
-        // skin's size (owner, 2026-12-04) with the cell's vertical margins.
+        // to the whole row: the toggle is centred by its margins, buttons and text fields keep
+        // the skin's size (owner, 2026-12-04) with the cell's zero vertical margins.
         [Fact]
         public void RowControls_UseTheLineBoxStyles()
         {
             string code = Code();
-            Assert.Matches(@"rowToggle\s*=\s*InBodyLineBox\(GUI\.skin\.toggle,\s*bodyCellLabel\)", code);
+            Assert.Matches(@"rowToggle\s*=\s*new GUIStyle\(GUI\.skin\.toggle\)", code);
+            Assert.Contains("CenteringMarginTop(skinToggleHeight, rowLineHeight)", code);
+            // The body cell has no vertical margins, so a row is one button high.
+            Assert.Contains("margin = new RectOffset(tableCell.margin.left, tableCell.margin.right, 0, 0)", code);
             Assert.Matches(@"rowButtonFlush\s*=\s*InCellMargins\(bodyCellButtonFlush,\s*bodyCellLabel\)", code);
             Assert.Matches(@"rowButtonCompact\s*=\s*InCellMargins\(bodyCellButtonCompact,\s*bodyCellLabel\)", code);
             Assert.Matches(@"rowTextFieldFlush\s*=\s*InCellMargins\(bodyCellTextFieldFlush,\s*bodyCellLabel\)", code);

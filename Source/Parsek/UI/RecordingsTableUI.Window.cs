@@ -12,19 +12,22 @@ namespace Parsek
     internal partial class RecordingsTableUI
     {
         /// <summary>A body label style on the house table cell (header-matched horizontal
-        /// text inset), with this table's zero vertical padding. Must run inside a draw.</summary>
+        /// text inset), as tall as a default-size button (the cell's own vertical padding) and
+        /// with no vertical margins, so a row is one button high and the only gap between rows
+        /// is the row style's (owner, 2026-12-04: "keep default button size, but tighten the
+        /// spacing"). Must run inside a draw.</summary>
         private GUIStyle NewTableCellLabelStyle()
         {
             GUIStyle tableCell = parentUI.GetTableCellStyle();
             return new GUIStyle(tableCell)
             {
-                padding = new RectOffset(tableCell.padding.left, tableCell.padding.right, 0, 0)
+                margin = new RectOffset(tableCell.margin.left, tableCell.margin.right, 0, 0)
             };
         }
 
         /// <summary>A copy of <paramref name="source"/> drawn in <paramref name="cell"/>'s line
         /// box: the cell's vertical padding and margins, the source's horizontal ones. Every
-        /// cell of a row built this way is one text line high, so the row is too.</summary>
+        /// cell of a row built this way is one row line high, so the row is too.</summary>
         internal static GUIStyle InBodyLineBox(GUIStyle source, GUIStyle cell)
         {
             return new GUIStyle(source)
@@ -49,21 +52,24 @@ namespace Parsek
             };
         }
 
-        /// <summary>
-        /// The bottom overflow that keeps a background's drawn height when the control's
-        /// vertical padding goes from <paramref name="oldVerticalPadding"/> to
-        /// <paramref name="newVerticalPadding"/>: the rect shrinks by the difference, so the
-        /// overflow grows by it. Pure.
-        /// </summary>
-        internal static int OverflowBottomKeepingDrawnHeight(int overflowBottom,
-            int oldVerticalPadding, int newVerticalPadding)
+        /// <summary>The top margin that centres a control of <paramref name="controlHeight"/>
+        /// in a row line of <paramref name="lineHeight"/> (the odd pixel goes on top); the
+        /// bottom margin is the rest. Pure.</summary>
+        internal static int CenteringMarginTop(float controlHeight, float lineHeight)
         {
-            return overflowBottom + (oldVerticalPadding - newVerticalPadding);
+            int extra = Math.Max(0, (int)Math.Round(lineHeight - controlHeight));
+            return extra - extra / 2;
         }
 
-        /// <summary>A row's tree text style: the body cell (zero vertical padding, the
-        /// column header's horizontal text inset), never wrapped, clipped at its cell, as the
-        /// Mission Profile window's Element text. Must run inside a draw.</summary>
+        internal static int CenteringMarginBottom(float controlHeight, float lineHeight)
+        {
+            int extra = Math.Max(0, (int)Math.Round(lineHeight - controlHeight));
+            return extra / 2;
+        }
+
+        /// <summary>A row's tree text style: the body cell (one button high, the column
+        /// header's horizontal text inset), never wrapped, clipped at its cell, as the Mission
+        /// Profile window's Element text. Must run inside a draw.</summary>
         private GUIStyle NewRowTextStyle(bool bold, bool richText)
         {
             GUIStyle style = NewTableCellLabelStyle();
@@ -150,30 +156,34 @@ namespace Parsek
             indexRowStyle = InBodyLineBox(GUI.skin.label, bodyCellLabel);
             indexRowStyle.alignment = TextAnchor.MiddleCenter;
 
-            // The rows' tree text in the body cell's line box like the Mission Profile window's
-            // rows (owner, 2026-12-04). Buttons and text fields keep the skin's size but take
-            // the cell's vertical margins, so no control adds a gap to its row. Names neither
+            // The rows' tree text in the body cell's line box, styled like the Mission Profile
+            // window's rows (owner, 2026-12-04). The line is one default-size button high, and
+            // buttons and text fields keep the skin's size with the cell's zero vertical
+            // margins, so no control adds a gap to its row. Names neither
             // wrap nor push the columns: a long one is clipped in its cell (and still reads in
             // full in the rename field).
             rowNameLabel = NewRowTextStyle(bold: false, richText: true);
             rowBlockHeaderLabel = NewRowTextStyle(bold: false, richText: false);
             rowFolderHeaderLabel = NewRowTextStyle(bold: true, richText: false);
             // The rename arrow sits in a 15 px box: no cell inset, or the glyph is clipped.
-            rowRenameArrowLabel = new GUIStyle(rowFolderHeaderLabel) { padding = new RectOffset(0, 0, 0, 0) };
+            rowRenameArrowLabel = new GUIStyle(rowFolderHeaderLabel)
+            {
+                padding = new RectOffset(0, 0, rowFolderHeaderLabel.padding.top, rowFolderHeaderLabel.padding.bottom)
+            };
             rowSectionHeaderLabel = NewRowTextStyle(bold: true, richText: true);
             rowButtonFlush = InCellMargins(bodyCellButtonFlush, bodyCellLabel);
             rowButtonCompact = InCellMargins(bodyCellButtonCompact, bodyCellLabel);
             rowTextFieldFlush = InCellMargins(bodyCellTextFieldFlush, bodyCellLabel);
             rowTextField = InCellMargins(GUI.skin.textField, bodyCellLabel);
-            rowToggle = InBodyLineBox(GUI.skin.toggle, bodyCellLabel);
-            // The checkbox image is drawn over the control's rect plus its overflow, so the
-            // rect's lost padding goes to the overflow and the box keeps its skin size.
-            rowToggle.overflow = new RectOffset(
-                GUI.skin.toggle.overflow.left, GUI.skin.toggle.overflow.right,
-                GUI.skin.toggle.overflow.top,
-                OverflowBottomKeepingDrawnHeight(GUI.skin.toggle.overflow.bottom,
-                    GUI.skin.toggle.padding.top + GUI.skin.toggle.padding.bottom,
-                    rowToggle.padding.top + rowToggle.padding.bottom));
+            // The checkbox keeps its skin size, centred in the row line by its margins.
+            float rowLineHeight = bodyCellLabel.CalcHeight(new GUIContent("Xy"), 100f);
+            float skinToggleHeight = GUI.skin.toggle.CalcHeight(GUIContent.none, 20f);
+            rowToggle = new GUIStyle(GUI.skin.toggle)
+            {
+                margin = new RectOffset(GUI.skin.toggle.margin.left, GUI.skin.toggle.margin.right,
+                    CenteringMarginTop(skinToggleHeight, rowLineHeight),
+                    CenteringMarginBottom(skinToggleHeight, rowLineHeight)),
+            };
 
             // Container style for boxed header cells wrapping a toggle. Clones the
             // shared column-header style but zeroes only LEFT/RIGHT margin so the
@@ -227,7 +237,7 @@ namespace Parsek
             ParsekLog.Verbose("UI", string.Format(CultureInfo.InvariantCulture,
                 "Rec table row line box: cell={0:0.#} name={1:0.#} index={2:0.#} button={3:0.#} (skin {4:0.#}) "
                 + "toggle={5:0.#} (skin {6:0.#}) textField={7:0.#} (skin {8:0.#}) label(skin)={9:0.#} "
-                + "cell.margin=T{10}/B{11} toggle.overflow=B{12} (skin B{13}) button.margin=T{14}/B{15} (skin T{16}/B{17}) "
+                + "cell.margin=T{10}/B{11} toggle.margin=T{12}/B{13} button.margin=T{14}/B{15} (skin T{16}/B{17}) "
                 + "row.margin=T{18}/B{19}",
                 bodyCellLabel.CalcHeight(probe, 100f), rowNameLabel.CalcHeight(probe, 100f),
                 indexRowStyle.CalcHeight(probe, 100f),
@@ -236,7 +246,7 @@ namespace Parsek
                 rowTextFieldFlush.CalcHeight(probe, 100f), GUI.skin.textField.CalcHeight(probe, 100f),
                 GUI.skin.label.CalcHeight(probe, 100f),
                 bodyCellLabel.margin.top, bodyCellLabel.margin.bottom,
-                rowToggle.overflow.bottom, GUI.skin.toggle.overflow.bottom,
+                rowToggle.margin.top, rowToggle.margin.bottom,
                 rowButtonFlush.margin.top, rowButtonFlush.margin.bottom,
                 GUI.skin.button.margin.top, GUI.skin.button.margin.bottom,
                 parentUI.GetTableRowStyle().margin.top, parentUI.GetTableRowStyle().margin.bottom));

@@ -1179,8 +1179,8 @@ keeps its place. Without that step a header sat at its rows' own level and nothi
 one, so the folder's later children (another vessel's row, the `Debris (N)` group, `STASH (N)`) and
 a section-less row closing a group read as part of the last header. The Recordings tab draws no
 tree connectors (owner request 2026-12-04): a level is its indent alone, 14 px per level as in the
-Profile window, and every row's text shares the Profile's body line box (folder names bold, leaf
-names regular, section headers bold); buttons keep the skin's size with the cell's vertical margins. A header is
+Profile window, folder names bold, leaf names regular, section headers bold; every row is one
+default-size button high, with no vertical margins on its cells. A header is
 drawn only before a drawn row of its group, so a group whose rows are all hidden shows no header.
 One pure helper (`PlanSectionLayout`) makes that decision for the mission folder and both block
 kinds. A block's grouping is cached by block key and its drawn member order, dropped with the lookup's key,
