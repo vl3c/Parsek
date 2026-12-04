@@ -692,7 +692,10 @@ namespace Parsek.Tests
         private const string VerboseRead = "IsVerboseEnabled";
         private const string StockStay = "StockLineFullAtHead";
         private const string StockStayDecision = "DecideStockLineFullAtHead";
-        private const string ArcAnswer = "TryGetRunArcAnswer";
+        private const string ArcAnswer = "GetRunArcAnswer";
+        private const string ArcAnswerRead = "ReadRunArcAnswer";
+        private const string ArcPlan = "DecideGhostArcDraw";
+        private const string ArcFacts = "ReadArcPidFacts";
         private const string BridgeSide = "IsBridgeLegSideDrawn";
         private const string ArcPatchFile = "Patches/GhostOrbitLinePatch.cs";
 
@@ -745,7 +748,7 @@ namespace Parsek.Tests
             "double winStart = runWindow.From;",
             "double winStop = runWindow.Stop;",
             "winStop = ClampChainDataEndForDescentTransfer(",
-            "new RunLegClipEntry { Window = runWindow, HeadUT = headUT, Frame = drawFrame };",
+            "new RunLegClipEntry { Window = runWindow, HeadUT = headUT, Frame = drawFrame, StockLinePid = stockLinePid };",
             "MapLegClip fwdClip = DecideRunLegClip(runWindow, false, leg.startUT, leg.endUT, headUT);",
             "pendingDraws.Add(",
             "pendingForwardArcs.Add(",
@@ -843,8 +846,12 @@ namespace Parsek.Tests
             if (Words(maskedClass, "mapGroup") != 5)
                 bad.Add("mapGroup: expected the declaration, the window decision (its group and the stock-line stay test) and two log reads, got "
                     + Words(maskedClass, "mapGroup"));
-            if (Count(body, "surface,\n                    " + StockStay + "(mapGroup.Group, windowSegs, headUT));") != 1)
+            if (Count(body, "surface,\n                    " + StockStay + "(mapGroup.Group, headUT, out uint stockLinePid));") != 1)
                 bad.Add(StockStay + " must be the window decision's last argument, on the run's group");
+            // The one stay decision (3.3, step 6 fix-up): the stay test's pid is stored with the
+            // run answer, and nothing else in the forward pass names it.
+            if (Words(maskedBody, "stockLinePid") != 2 || Count(body, "StockLinePid = stockLinePid }") != 1)
+                bad.Add("stockLinePid: expected the stay test's out and the stored run answer only");
             foreach (Match m in Regex.Matches(maskedBody, @"(?<![A-Za-z0-9_])mapGroup(?![A-Za-z0-9_])"))
             {
                 bool declaration = m.Index >= 15
@@ -906,11 +913,11 @@ namespace Parsek.Tests
             string drawHelper = MethodBody(maskedClass, DrawHelper) ?? "";
             string pieceHelper = MethodBody(maskedClass, PieceHelper) ?? "";
             string runLegClip = MethodBody(maskedClass, RunLegClip) ?? "";
-            string arcAnswer = MethodBody(maskedClass, ArcAnswer) ?? "";
+            string arcAnswer = MethodBody(maskedClass, ArcAnswerRead) ?? "";
             if (MemberReads(runLegClip, "Group") != 1)
                 bad.Add(RunLegClip + " must read the run answer's group once");
             if (MemberReads(arcAnswer, "Group") != 1)
-                bad.Add(ArcAnswer + " must read the stored answer's group once");
+                bad.Add(ArcAnswerRead + " must read the stored answer's group once");
             if (MemberReads(maskedClass, "Group") - MemberReads(drawHelper, "Group") - MemberReads(pieceHelper, "Group")
                     - MemberReads(runLegClip, "Group") - MemberReads(arcAnswer, "Group") != 3
                 || Count(rendererClass, "FormatRenderRunTokens(") != 1
@@ -924,6 +931,7 @@ namespace Parsek.Tests
             CheckHelperWritesNoDrawState(maskedClass, PieceHelper, bad);
             CheckHelperWritesNoDrawState(maskedClass, StockStay, bad);
             CheckHelperWritesNoDrawState(maskedClass, ArcAnswer, bad);
+            CheckHelperWritesNoDrawState(maskedClass, ArcAnswerRead, bad);
             CheckArcWiring(maskedClass, files, bad);
             string factsBody = MethodBody(maskedClass, LoopFacts) ?? "";
             if (Count(drawHelper, "GhostTrajectoryPolylineRenderer." + LoopFacts + "(") != 1)
@@ -997,7 +1005,7 @@ namespace Parsek.Tests
                 if (head.Contains(n)) bad.Add(HeadLegClips + " reads the group outside the stored run answer: " + n);
             if (Words(maskedClass, "runLegClips") != 5 || Count(maskedClass, "runLegClips.Clear();") != 1
                 || Count(maskedClass, "runLegClips[") != 1
-                || Count(MethodBody(maskedClass, ArcAnswer) ?? "", "d.runLegClips.TryGetValue(recordingId, out RunLegClipEntry entry)") != 1)
+                || Count(MethodBody(maskedClass, ArcAnswer) ?? "", "d.runLegClips.TryGetValue(recordingId, out entry)") != 1)
                 bad.Add("runLegClips: expected the field, one clear, one write (the forward pass) and two reads (the head legs, the arc answer)");
             int store = body.IndexOf("runLegClips[", StringComparison.Ordinal);
             string beforeStore = store >= 0 ? body.Substring(0, store).TrimEnd() : "";
@@ -1036,37 +1044,95 @@ namespace Parsek.Tests
             int cls = maskedPatch.IndexOf("internal static class GhostOrbitArcPatch", StringComparison.Ordinal);
             if (cls < 0) { bad.Add("GhostOrbitArcPatch not found"); return; }
             string arc = SourceScanText.BraceMatchedBlock(maskedPatch, maskedPatch.IndexOf('{', cls));
-            if (Count(arc, "Driver." + ArcAnswer + "(") != 1 || Count(arc, "Time.frameCount, out MapLineGroup group") != 1)
+            if (Count(arc, "Driver." + ArcAnswer + "(recordingId, Time.frameCount)") != 1 || Count(arc, ArcAnswer + "(") != 1)
                 bad.Add("the arc Prefix must read this frame's stored run answer once (" + ArcAnswer + ")");
-            if (Count(arc, "MapLineGroups.ArcFallbackReason(") != 1 || Count(arc, "MapLineGroups.ResolveGhostArcClip(") != 1)
-                bad.Add("the arc Prefix must decide its clip once, under its fallback facts");
-            if (Count(arc, "if (reason != null)") != 1 || Count(arc, "group = null;") != 1)
-                bad.Add("the arc Prefix must drop the group on a fallback");
+            if (Count(arc, "MapLineGroups." + ArcPlan + "(") != 1
+                || Count(arc, ArcFacts + "(pid), answer, currentUT,\n                startUT, endUT, orbit.period, hyperbolic);") != 1)
+                bad.Add("the arc Prefix must decide its line once (" + ArcPlan + "), on the stored answer, the vessel's fallback facts and the bounds");
+            foreach (string n in new[] { "ArcFallbackReason(", "ResolveGhostArcClip(", "ResolveArcClip(", "IsStayConic(", "StockLinePid" })
+                if (Count(arc, n) != 0) bad.Add("the arc Prefix decides outside " + ArcPlan + ": " + n);
             foreach (string n in new[] { "MapGroupLookup", "Resolve(", "ResolveRunLoopFacts", "RecordLineIntent", "TryGetVisibleOrbitBoundsForGhostVessel" })
                 if (Count(arc, n) != (n == "TryGetVisibleOrbitBoundsForGhostVessel" ? 1 : 0))
                     bad.Add("the arc Prefix names " + n + " outside the one bounds read");
+            CheckArcPrefixReadsThePlan(arc, patch, bad);
             foreach (KeyValuePair<string, string> kv in files)
             {
                 if (kv.Key == "Display/MapLineGroups.cs") continue;
-                int clips = Count(kv.Value, "MapLineGroups.ResolveGhostArcClip(");
-                int allowed = kv.Key == ArcPatchFile || kv.Key == ForwardArcsFile ? 1 : 0;
-                if (clips != allowed) bad.Add("arc clip decision named in " + kv.Key);
+                if (Count(kv.Value, "MapLineGroups.ResolveGhostArcClip(") != (kv.Key == ForwardArcsFile ? 1 : 0))
+                    bad.Add("arc clip decision named in " + kv.Key);
+                if (Count(kv.Value, "MapLineGroups." + ArcPlan + "(") != (kv.Key == ArcPatchFile ? 1 : 0))
+                    bad.Add("arc draw decision named in " + kv.Key);
                 if (kv.Key != RendererMain && kv.Key != ArcPatchFile && kv.Value.Contains(ArcAnswer + "("))
                     bad.Add("stored run answer read outside the arc Prefix: " + kv.Key);
             }
+            if (Count(MethodBody(maskedClass, StockStay) ?? "", ArcFacts + "(pid)") != 1
+                || Count(maskedClass, ArcFacts + "(") != 2)
+                bad.Add(ArcFacts + ": expected one definition and one call in the renderer, from " + StockStay);
+            if (Count(MethodBody(maskedClass, StockStay) ?? "",
+                    "headUT >= m.StartUT && (headUT < m.EndUT || (mi == lastMember && headUT <= m.EndUT))") != 1)
+                bad.Add(StockStay + " must pick the head's member half-open, the last member's end inclusive");
             if (Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])" + StockStay + @"\s*\(").Count != 2)
                 bad.Add(StockStay + ": expected one definition and one call");
             if (Count(maskedClass, StockStayDecision + "(") != 2
-                || Count(MethodBody(maskedClass, StockStay) ?? "", "return " + StockStayDecision + "(") != 1)
+                || Count(MethodBody(maskedClass, StockStay) ?? "", "bool full = " + StockStayDecision + "(") != 1
+                || Count(MethodBody(maskedClass, StockStay) ?? "", "if (full) stockLinePid = pid;") != 1)
                 bad.Add(StockStayDecision + ": expected one definition and one call, from " + StockStay);
             if (Count(maskedClass, ArcAnswer + "(") != 1) bad.Add(ArcAnswer + ": expected the definition only");
-            if (Count(MethodBody(maskedClass, ArcAnswer) ?? "", "|| entry.Frame != frame)") != 1)
-                bad.Add(ArcAnswer + " must answer only for the frame the forward pass stored");
+            if (Count(maskedClass, ArcAnswerRead + "(") != 2
+                || Count(MethodBody(maskedClass, ArcAnswer) ?? "", "return " + ArcAnswerRead + "(found, entry, frame);") != 1)
+                bad.Add(ArcAnswerRead + ": expected one definition and one call, from " + ArcAnswer);
+            if (Count(MethodBody(maskedClass, ArcAnswerRead) ?? "", "if (!found || entry.Frame != frame)") != 1)
+                bad.Add(ArcAnswerRead + " must answer only for the frame the forward pass stored");
             if (Count(maskedClass, "hasClip = !boundaryOverlapSecondary,") != 1 || Count(maskedClass, "hasClip = true,") != 2)
                 bad.Add("every bridge candidate must carry its leg's clip (the head leg's unless the boundary-overlap secondary; a forward leg's, like its pending draw)");
             string bridges = MethodBody(maskedClass, "DecideSeamBridges") ?? "";
             if (Count(maskedClass, BridgeSide + "(") != 2 || Count(bridges, "if (!" + BridgeSide + "(leg.recordedUTs, leg.PointCount, cand.hasClip,") != 1)
                 bad.Add("the seam bridges must skip a leg side the clip leaves undrawn (" + BridgeSide + ")");
+        }
+
+        // The arc Prefix after its plan (3.3, step 6 fix-up): what it samples, logs and taps is the
+        // plan's window, never the bounds again; and its log lines build nothing on a frame that
+        // prints nothing (composed keys built once per pid, formatters run only on a print).
+        private static void CheckArcPrefixReadsThePlan(string arc, string patch, List<string> bad)
+        {
+            int pre = arc.IndexOf("static bool Prefix(OrbitRendererBase __instance)", StringComparison.Ordinal);
+            if (pre < 0) { bad.Add("arc Prefix not found"); return; }
+            string prefix = SourceScanText.BraceMatchedBlock(arc, arc.IndexOf('{', pre));
+            int planAt = prefix.IndexOf("MapLineGroups." + ArcPlan + "(", StringComparison.Ordinal);
+            if (planAt < 0) { bad.Add("arc Prefix lost its plan"); return; }
+            string afterPlan = prefix.Substring(prefix.IndexOf(';', planAt) + 1);
+            if (Words(afterPlan, "startUT") != 0 || Words(afterPlan, "endUT") != 0)
+                bad.Add("the arc Prefix reads the bounds after its plan (startUT / endUT)");
+            if (Count(afterPlan, "if (plan.Draw != MapLineGroups.MapArcDraw.Sample)") != 1)
+                bad.Add("the arc Prefix must leave every stock draw to stock, on the plan");
+            if (Count(afterPlan, "arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);") != 1
+                || Count(afterPlan, "arcDirectorDrive ? plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(plan.ToUT, arcShift);") != 1
+                || Count(afterPlan, "OrbitArcSampler.SampleSegmentArc(orbit, startUTRaw, endUTRaw, orbitPoints);") != 1)
+                bad.Add("the arc Prefix must sample the plan's window");
+            if (Count(afterPlan, "StartUT = plan.FromUT, EndUT = plan.ToUT };") != 1 || Count(arc, "drawnArcClips[") != 1)
+                bad.Add("the dump tap must record the plan's sampled window");
+            if (Count(afterPlan, "FromHead = plan.FromHead, ToGroup = plan.ToGroup,") != 1
+                || Count(afterPlan, "FromUT = plan.FromUT, ToUT = plan.ToUT,") != 1)
+                bad.Add("the Arc clip line must print the plan's sampled window");
+            if (Regex.IsMatch(prefix, @"string\.Format\(|\$\s*""|\+\s*pid\b|pid\.ToString\(")
+                || Regex.IsMatch(arc, @"ParsekLog\.(VerboseRateLimited|VerboseOnChange|InfoRateLimited|Info)\("))
+                bad.Add("the arc Prefix formats a line on a frame that may print nothing");
+            if (Count(prefix, "if (ParsekLog.IsVerboseEnabled)\n                ParsekLog.VerboseRateLimitedComposed(") != 1
+                || Count(prefix, "ParsekLog.") != 2)
+                bad.Add("the Arc clip line must be composed behind a verbose read");
+            foreach (string m in new[] { "LogArcFullStay", "LogNoBounds", "NoteArcFallback" })
+            {
+                string mb = MethodBody(arc, m);
+                if (mb == null || !Regex.IsMatch(mb, @"^\{\s*if \(!ParsekLog\.IsVerboseEnabled\) return;"))
+                    bad.Add(m + " must return before it builds anything with verbose off");
+            }
+            string note = MethodBody(arc, "NoteArcFallback") ?? "";
+            if (Count(note, "string.Equals(st.LastFallbackReason, reason, StringComparison.Ordinal) && st.LastFallbackScene == scene") != 1
+                || Count(note, "ParsekLog.Verbose(") != 1 || Count(note, "RateLimited") != 0)
+                bad.Add("Arc group fallback must print on a change of reason per pid, not on a timer");
+            if (Count(patch, "\"fullstay-\" + id") != 1 || Count(patch, "\"nobounds-\" + id") != 1
+                || Count(patch, "\"arcfallback-") != 0 || Count(arc, "ArcLog(pid)") != 4)
+                bad.Add("the arc lines' rate keys must be composed once per pid (ArcLog)");
         }
 
         // Every Verbose call of the lookup sits behind a verbose read, and the per-frame answer
@@ -1586,29 +1652,79 @@ namespace Parsek.Tests
             AssertReds(real, ForwardArcsFile, arcs.Replace("=> MapLineGroups.ResolveLegClip(run.Group,", "=> MapLineGroups.ResolveLegClip(null,"),
                 RunLegClip + " must read the run answer's group once");
 
-            // 25. Step 6: the arc Prefix keeping the stored group on a fallback.
+            // 25. Step 6: the arc Prefix deciding a clip (a stay) of its own beside the plan.
             string patch = real[ArcPatchFile];
-            const string DropGroup = "            {\n                group = null;\n";
-            Assert.Contains(DropGroup, patch);
-            AssertReds(real, ArcPatchFile, patch.Replace(DropGroup, "            {\n"), "must drop the group on a fallback");
+            const string Note = "NoteArcFallback(pid, recordingId, plan.FallbackReason);";
+            Assert.Contains(Note, patch);
+            AssertReds(real, ArcPatchFile, patch.Replace(Note, Note
+                + "\n            MapArcClip own = MapLineGroups.ResolveGhostArcClip(startUT, endUT, currentUT, answer.Group, orbit.period, hyperbolic, true);"),
+                "the arc Prefix decides outside " + ArcPlan);
 
             // 26. The arc Prefix resolving its own loop facts (a second resolve).
-            AssertReds(real, ArcPatchFile, patch.Replace("bool boundClear = false;",
-                "Parsek.Display.GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(null, null, null);\n            bool boundClear = false;"),
+            AssertReds(real, ArcPatchFile, patch.Replace(Note,
+                "Parsek.Display.GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(null, null, null);\n            " + Note),
                 "the arc Prefix names ResolveRunLoopFacts");
 
-            // 27. The arc clip decided in another file (a second arc decision).
+            // 27. The arc clip or the arc plan decided in another file (a second arc decision).
             var arcElsewhere = new Dictionary<string, string>(real);
-            arcElsewhere["UI/ArcSpy.cs"] = "class Z { void M() { MapLineGroups.ResolveGhostArcClip(0, 1, 0, null, 0, false, false); } }";
+            arcElsewhere["UI/ArcSpy.cs"] = "class Z { void M() { MapLineGroups.ResolveGhostArcClip(0, 1, 0, null, 0, false, false); "
+                + "MapLineGroups.DecideGhostArcDraw(0, default(MapLineGroups.ArcPidFacts), default(MapLineGroups.RunArcAnswer), 0, 0, 1, 0, false); } }";
             Assert.Contains(Check(arcElsewhere), v => v.Contains("arc clip decision named in UI/ArcSpy.cs"));
+            Assert.Contains(Check(arcElsewhere), v => v.Contains("arc draw decision named in UI/ArcSpy.cs"));
 
             // 28. The window decision not told that stock draws the stay full.
-            AssertReds(real, RendererMain, r.Replace("surface,\n                    StockLineFullAtHead(mapGroup.Group, windowSegs, headUT));",
+            AssertReds(real, RendererMain, r.Replace("surface,\n                    StockLineFullAtHead(mapGroup.Group, headUT, out uint stockLinePid));",
                 "surface,\n                    false);"), "must be the window decision's last argument");
 
             // 29. The stored answer read for any frame.
-            AssertReds(real, RendererMain, r.Replace("\n                    || entry.Frame != frame)", ")"),
+            AssertReds(real, RendererMain, r.Replace("if (!found || entry.Frame != frame)", "if (!found)"),
                 "must answer only for the frame the forward pass stored");
+
+            // 29b. (reviewer mA, Prefix side) the bounds sampled instead of the plan's window.
+            AssertReds(real, ArcPatchFile, patch.Replace(
+                "arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);",
+                "arcDirectorDrive ? startUT : GhostMapPresence.MapLiveUTToEffUT(startUT, arcShift);"),
+                "reads the bounds after its plan");
+
+            // 29c. (reviewer mE) the dump tap recording the stored segment, not the drawn window.
+            AssertReds(real, ArcPatchFile, patch.Replace("StartUT = plan.FromUT, EndUT = plan.ToUT };",
+                "StartUT = startUT, EndUT = endUT };"), "the dump tap must record the plan's sampled window");
+
+            // 29d. The Arc clip line's window tokens taken from anything but the sampled window.
+            AssertReds(real, ArcPatchFile, patch.Replace("FromHead = plan.FromHead, ToGroup = plan.ToGroup,",
+                "FromHead = true, ToGroup = plan.ToGroup,"), "the Arc clip line must print the plan's sampled window");
+
+            // 29e. A stock draw of the plan other than its stay or full period sampled anyway.
+            AssertReds(real, ArcPatchFile, patch.Replace("if (plan.Draw != MapLineGroups.MapArcDraw.Sample)",
+                "if (plan.Draw == MapLineGroups.MapArcDraw.StockFullPeriod)"), "must leave every stock draw to stock");
+
+            // 29f. (fix-up item 3) the stay decision not stored, so the Prefix cannot follow it.
+            AssertReds(real, RendererMain, r.Replace("StockLinePid = stockLinePid }", "StockLinePid = 0u }"),
+                "stockLinePid");
+
+            // 29g. (reviewer mF, wiring side) the stay test reading other facts than the Prefix's.
+            AssertReds(real, RendererMain, r.Replace("MapLineGroups.ArcPidFacts facts = ReadArcPidFacts(pid);",
+                "MapLineGroups.ArcPidFacts facts = default(MapLineGroups.ArcPidFacts);"),
+                ArcFacts + ": expected one definition and one call");
+
+            // 29h. (fix-up item 3) the chain member boundary inclusive on both ends again.
+            AssertReds(real, RendererMain, r.Replace("(headUT < m.EndUT || (mi == lastMember && headUT <= m.EndUT))",
+                "headUT <= m.EndUT"), "half-open");
+
+            // 29i. (fix-up item 5) an arc line built on a frame that prints nothing.
+            AssertReds(real, ArcPatchFile, patch.Replace(Note,
+                "ParsekLog.VerboseRateLimited(Tag, \"arcfallback-\" + pid, \"x\");\n            " + Note),
+                "formats a line on a frame that may print nothing");
+            const string FullStayGate = "if (!ParsekLog.IsVerboseEnabled) return;\n            ParsekLog.VerboseRateLimitedComposed(Tag, ArcLog(pid).FullStayKey";
+            Assert.Contains(FullStayGate, patch);
+            AssertReds(real, ArcPatchFile, patch.Replace(FullStayGate,
+                "string eager = \"fullstay-\" + pid;\n            " + FullStayGate),
+                "LogArcFullStay must return before it builds anything");
+
+            // 29j. (fix-up item 4) Arc group fallback printed on a timer again.
+            const string OnChange = "if (string.Equals(st.LastFallbackReason, reason, StringComparison.Ordinal) && st.LastFallbackScene == scene)\n                return;";
+            Assert.Contains(OnChange, patch);
+            AssertReds(real, ArcPatchFile, patch.Replace(OnChange, ""), "on a change of reason per pid");
 
             // 30. A bridge from a leg end the clip leaves undrawn (carry-over: the guard gone,
             // or the head leg's clip not carried).

@@ -1442,10 +1442,7 @@ namespace Parsek.Patches
             if (!GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
                 pid, currentUT, out double startUT, out double endUT))
             {
-                ParsekLog.VerboseRateLimited(Tag, "nobounds-" + pid,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Ghost pid={0} has NO orbit bounds — stock full ellipse (scene={1})",
-                        pid, HighLogic.LoadedScene));
+                LogNoBounds(pid);
                 return true;
             }
 
@@ -1463,32 +1460,26 @@ namespace Parsek.Patches
             if (orbit.eccentricity >= 1.0 && !hyperbolic)
                 return true; // exactly-parabolic, let stock handle
 
-            // Map lines by section (design-map-lines-by-section.md 3.3, step 6): the head's group,
-            // read from the forward run's stored answer, shapes the line. A stay in an orbit group
-            // shows stock's full ellipse; an open conic is drawn from the head to the group's
-            // stop; with no group (a fallback, or no answer this frame) it is today's clip.
-            MapArcClip clip = ResolveGroupArcClip(pid, currentUT, startUT, endUT, orbit, hyperbolic,
-                out string clipRecId);
-            if (clip.Mode == MapArcClipMode.FullEllipse)
+            // Map lines by section (design-map-lines-by-section.md 3.3, step 6): the forward run's
+            // stored answer shapes the line, as one pure decision (MapLineGroups.DecideGhostArcDraw).
+            // A stay the forward pass counted as drawn whole is stock's full ellipse; a line stored
+            // over a period or more is stock's full ellipse (today's rule); any other line samples
+            // the plan's window, from the head to the group's stop for a grouped conic, today's
+            // segment span on a fallback or with no answer this frame. Everything below reads the
+            // plan, never the bounds again, so the sampled window, the log and the tap agree.
+            string recordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);
+            MapLineGroups.RunArcAnswer answer =
+                Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.GetRunArcAnswer(recordingId, Time.frameCount);
+            MapLineGroups.ArcDrawPlan plan = MapLineGroups.DecideGhostArcDraw(pid,
+                Parsek.Display.GhostTrajectoryPolylineRenderer.ReadArcPidFacts(pid), answer, currentUT,
+                startUT, endUT, orbit.period, hyperbolic);
+            NoteArcFallback(pid, recordingId, plan.FallbackReason);
+            if (plan.Draw != MapLineGroups.MapArcDraw.Sample)
             {
-                if (!(!hyperbolic && !double.IsNaN(orbit.period) && endUT - startUT >= orbit.period))
-                    ParsekLog.VerboseRateLimited(Tag, "fullstay-" + pid,
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                            "Arc full stay: pid={0} rec={1} span={2:F1} period={3:F1} scene={4}",
-                            pid, clipRecId ?? "-", endUT - startUT, orbit.period, HighLogic.LoadedScene));
+                if (plan.LogFullStay)
+                    LogArcFullStay(pid, recordingId, plan.ToUT - plan.FromUT, orbit.period);
                 return true; // stock draws the complete ellipse
             }
-
-            // Full orbit or more — let stock draw the complete ellipse. The span is
-            // shift-invariant, so the stored live-frame bounds give the correct test. Gated to the
-            // elliptical case only: a hyperbolic period is +Infinity (and any degenerate NaN must
-            // not early-return here), so an open orbit always falls through to the clip below.
-            if (!hyperbolic && !double.IsNaN(orbit.period) && endUT - startUT >= orbit.period)
-                return true;
-            bool clipFromHead = clip.Mode == MapArcClipMode.Open && clip.From > startUT;
-            bool clipToGroup = clip.Mode == MapArcClipMode.Open && clip.To < endUT;
-            double clipStartUT = clip.Mode == MapArcClipMode.Open ? clip.From : startUT;
-            double clipEndUT = clip.Mode == MapArcClipMode.Open ? clip.To : endUT;
 
             // The OrbitDriver is normally seeded with the RAW recorded epoch (GhostOrbitIconDrivePatch
             // drives it at effUT = liveUT - shift), but the stored arc bounds are in the LIVE frame.
@@ -1503,16 +1494,16 @@ namespace Parsek.Patches
             // gate + fresh-seed test the icon-drive patch used so the two stay consistent this frame.
             double arcShift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
             bool arcDirectorDrive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, Time.frameCount);
-            double startUTRaw = arcDirectorDrive ? clipStartUT : GhostMapPresence.MapLiveUTToEffUT(clipStartUT, arcShift);
-            double endUTRaw = arcDirectorDrive ? clipEndUT : GhostMapPresence.MapLiveUTToEffUT(clipEndUT, arcShift);
+            double startUTRaw = arcDirectorDrive ? plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(plan.FromUT, arcShift);
+            double endUTRaw = arcDirectorDrive ? plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(plan.ToUT, arcShift);
 
             // Sample the open arc via the shared OrbitArcSampler (the single copy of this
             // eccentric-anomaly clip math, shared with the forward-arc renderer). Behaviour is
             // byte-identical to the inlined block this replaced: same EccentricAnomalyAtUT bounds,
             // same NaN-fall-through-to-stock, same elliptical-only periapsis wraparound, same
-            // 180-sample open sweep into the stock OrbitPoints buffer. The caller still owns the
-            // full-period early-return above (a full revolution draws the stock complete ellipse),
-            // the scaled-space conversion, the draw-range, and the diagnostic log below.
+            // 180-sample open sweep into the stock OrbitPoints buffer. A full revolution is the
+            // plan's stock draw above; the caller owns the scaled-space conversion, the draw-range,
+            // and the diagnostic log below.
             var orbitPoints = __instance.OrbitPoints;
             OrbitArcSampler.ArcSampleResult arc =
                 OrbitArcSampler.SampleSegmentArc(orbit, startUTRaw, endUTRaw, orbitPoints);
@@ -1541,65 +1532,132 @@ namespace Parsek.Patches
             double startR = ArcAnomalyMath.EndpointRadius(orbit.semiMajorAxis, orbit.eccentricity, fromE, hyperbolic);
             double endR = ArcAnomalyMath.EndpointRadius(orbit.semiMajorAxis, orbit.eccentricity, toE, hyperbolic);
 
-            // The anomaly the line is bounded by is the (hyperbolic) eccentric anomaly H for an
-            // open arc and the eccentric anomaly E for an ellipse; log them under the same fields.
-            ParsekLog.VerboseRateLimited(Tag, pid.ToString(),
-                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Arc clip pid={0} hyperbolic={1} fromE={2:F3} toE={3:F3} arc={4:F1}deg " +
-                    "startAlt={5:F0} endAlt={6:F0} bodyR={7:F0} ecc={8:F4} sma={9:F0} " +
-                    "drawEnd={10} pts={11} scene={12} clipFrom={13} clipTo={14}",
-                    pid, hyperbolic, fromE, toE,
-                    (toE - fromE) * (180.0 / Math.PI),
-                    startR - bodyRadius, endR - bodyRadius, bodyRadius,
-                    orbit.eccentricity, orbit.semiMajorAxis,
-                    line.drawEnd, count,
-                    HighLogic.LoadedScene,
-                    clipFromHead ? "head" : "segment",
-                    clipToGroup ? "group" : "segment"));
+            // Built only on a frame it prints (ArcClipFormatter).
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimitedComposed(Tag, ArcLog(pid).ClipKey, new ArcClipLogState
+                {
+                    Pid = pid, Hyperbolic = hyperbolic, FromE = fromE, ToE = toE,
+                    StartAlt = startR - bodyRadius, EndAlt = endR - bodyRadius, BodyRadius = bodyRadius,
+                    Ecc = orbit.eccentricity, Sma = orbit.semiMajorAxis, DrawEnd = line.drawEnd, Count = count,
+                    Scene = HighLogic.LoadedScene, FromHead = plan.FromHead, ToGroup = plan.ToGroup,
+                    FromUT = plan.FromUT, ToUT = plan.ToUT,
+                }, ArcClipFormatter);
 
             if (drawnArcTapArmed)
-                drawnArcClips[pid] = new DrawnArcClip { Frame = Time.frameCount, StartUT = clipStartUT, EndUT = clipEndUT };
+                drawnArcClips[pid] = new DrawnArcClip { Frame = Time.frameCount, StartUT = plan.FromUT, EndUT = plan.ToUT };
 
             return false; // skip original UpdateSpline
         }
 
-        /// <summary>
-        /// The clip of this frame's proto line (design-map-lines-by-section.md 3.3, step 6): the
-        /// group of the forward run's stored answer for the ghost's recording
-        /// (<see cref="Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.TryGetRunArcAnswer"/>, the run's one
-        /// resolve), under the arc Prefix's fallback facts (<see cref="MapLineGroups.ArcFallbackReason"/>:
-        /// an overlap instance, a loop-shifted pid or epoch shift, no answer this frame, an answer
-        /// at another head), then <see cref="MapLineGroups.ResolveGhostArcClip"/>. A fallback reads
-        /// no group, so the clip is today's segment span (or today's full period).
-        /// </summary>
-        private static MapArcClip ResolveGroupArcClip(uint pid, double currentUT, double startUT, double endUT,
-            Orbit orbit, bool hyperbolic, out string recordingId)
+        // The arc lines' log state per map vessel pid (design-map-lines-by-section.md 7.1): the
+        // composed rate-limit keys, built once per pid, and the last fallback reason printed, so
+        // `Arc group fallback:` prints on a change of reason (or scene), not on a timer. Read and
+        // written only with verbose logging on; log-only, cleared at ArcLogStateCap.
+        private sealed class ArcLogState
         {
-            recordingId = GhostMapPresence.FindRecordingIdByVesselPid(pid);
-            bool answered = Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.TryGetRunArcAnswer(
-                recordingId, Time.frameCount, out MapLineGroup group, out double answerHeadUT, out double runDataEndUT);
-            string reason = MapLineGroups.ArcFallbackReason(
-                GhostMapPresence.IsOverlapInstanceVesselPid(pid),
-                GhostMapPresence.ghostOrbitLoopShiftedPids.Contains(pid),
-                GhostMapPresence.GetGhostOrbitEpochShift(pid),
-                answered, answerHeadUT, currentUT);
-            if (reason != null)
+            internal string ClipKey;
+            internal string FullStayKey;
+            internal string NoBoundsKey;
+            internal string LastFallbackReason;
+            internal GameScenes LastFallbackScene;
+        }
+
+        private const int ArcLogStateCap = 512;
+        private static readonly Dictionary<uint, ArcLogState> arcLogStates = new Dictionary<uint, ArcLogState>();
+
+        private static ArcLogState ArcLog(uint pid)
+        {
+            if (arcLogStates.TryGetValue(pid, out ArcLogState st)) return st;
+            if (arcLogStates.Count >= ArcLogStateCap) arcLogStates.Clear();
+            string id = pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            st = new ArcLogState
             {
-                group = null;
-                ParsekLog.VerboseRateLimited(Tag, "arcfallback-" + pid + "." + reason,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Arc group fallback: pid={0} rec={1} reason={2} scene={3}",
-                        pid, recordingId ?? "-", reason, HighLogic.LoadedScene));
-            }
-            bool boundClear = false;
-            if (group != null && orbit.referenceBody != null)
+                ClipKey = ParsekLog.ComposeKey(Tag, id),
+                FullStayKey = ParsekLog.ComposeKey(Tag, "fullstay-" + id),
+                NoBoundsKey = ParsekLog.ComposeKey(Tag, "nobounds-" + id),
+            };
+            arcLogStates[pid] = st;
+            return st;
+        }
+
+        private struct ArcClipLogState
+        {
+            internal uint Pid;
+            internal bool Hyperbolic;
+            internal double FromE, ToE, StartAlt, EndAlt, BodyRadius, Ecc, Sma, FromUT, ToUT;
+            internal int DrawEnd, Count;
+            internal GameScenes Scene;
+            internal bool FromHead, ToGroup;
+        }
+
+        // The anomaly the line is bounded by is the (hyperbolic) eccentric anomaly H for an open
+        // arc and the eccentric anomaly E for an ellipse; logged under the same fields. The
+        // clipFrom / clipTo tokens and their UTs are the window actually sampled.
+        private static readonly Func<ArcClipLogState, string> ArcClipFormatter = s => string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "Arc clip pid={0} hyperbolic={1} fromE={2:F3} toE={3:F3} arc={4:F1}deg " +
+            "startAlt={5:F0} endAlt={6:F0} bodyR={7:F0} ecc={8:F4} sma={9:F0} " +
+            "drawEnd={10} pts={11} scene={12} clipFrom={13} clipTo={14} clipFromUT={15:F1} clipToUT={16:F1}",
+            s.Pid, s.Hyperbolic, s.FromE, s.ToE, (s.ToE - s.FromE) * (180.0 / Math.PI),
+            s.StartAlt, s.EndAlt, s.BodyRadius, s.Ecc, s.Sma, s.DrawEnd, s.Count, s.Scene,
+            s.FromHead ? "head" : "segment", s.ToGroup ? "group" : "segment", s.FromUT, s.ToUT);
+
+        private struct FullStayLogState
+        {
+            internal uint Pid;
+            internal string RecordingId;
+            internal double Span, Period;
+            internal GameScenes Scene;
+        }
+
+        private static readonly Func<FullStayLogState, string> FullStayFormatter = s => string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "Arc full stay: pid={0} rec={1} span={2:F1} period={3:F1} scene={4}",
+            s.Pid, s.RecordingId ?? "-", s.Span, s.Period, s.Scene);
+
+        private struct NoBoundsLogState
+        {
+            internal uint Pid;
+            internal GameScenes Scene;
+        }
+
+        private static readonly Func<NoBoundsLogState, string> NoBoundsFormatter = s => string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "Ghost pid={0} has NO orbit bounds \u2014 stock full ellipse (scene={1})", s.Pid, s.Scene);
+
+        /// <summary>`Arc full stay:` (7.1): a stay drawn whole though its stored span is under one
+        /// period. Rate-limited per pid; builds nothing on a frame it does not print.</summary>
+        private static void LogArcFullStay(uint pid, string recordingId, double span, double period)
+        {
+            if (!ParsekLog.IsVerboseEnabled) return;
+            ParsekLog.VerboseRateLimitedComposed(Tag, ArcLog(pid).FullStayKey, new FullStayLogState
             {
-                RecordingOptimizer.BodyFacts f = RecordingOptimizer.ResolveBodyFacts(orbit.referenceBody.bodyName);
-                boundClear = f.Known && MapLineGroups.IsStayConic(group, orbit.semiMajorAxis, orbit.eccentricity,
-                    f.Radius, f.AtmosphereDepth, f.SoiRadius);
-            }
-            return MapLineGroups.ResolveGhostArcClip(startUT, endUT, currentUT, group, orbit.period, hyperbolic,
-                boundClear, runDataEndUT);
+                Pid = pid, RecordingId = recordingId, Span = span, Period = period, Scene = HighLogic.LoadedScene,
+            }, FullStayFormatter);
+        }
+
+        private static void LogNoBounds(uint pid)
+        {
+            if (!ParsekLog.IsVerboseEnabled) return;
+            ParsekLog.VerboseRateLimitedComposed(Tag, ArcLog(pid).NoBoundsKey,
+                new NoBoundsLogState { Pid = pid, Scene = HighLogic.LoadedScene }, NoBoundsFormatter);
+        }
+
+        /// <summary>`Arc group fallback:` (7.1): printed when a pid's fallback reason changes (or
+        /// the scene does), never on a timer; a return to no fallback is remembered silently.</summary>
+        private static void NoteArcFallback(uint pid, string recordingId, string reason)
+        {
+            if (!ParsekLog.IsVerboseEnabled) return;
+            ArcLogState st = ArcLog(pid);
+            GameScenes scene = HighLogic.LoadedScene;
+            if (string.Equals(st.LastFallbackReason, reason, StringComparison.Ordinal) && st.LastFallbackScene == scene)
+                return;
+            st.LastFallbackReason = reason;
+            st.LastFallbackScene = scene;
+            if (reason == null) return;
+            ParsekLog.Verbose(Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Arc group fallback: pid={0} rec={1} reason={2} scene={3}",
+                pid, recordingId ?? "-", reason, scene));
         }
     }
 }

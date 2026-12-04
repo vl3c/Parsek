@@ -352,7 +352,20 @@ required  = ["Recording started",
              "ConsumePostLoad: restoring bundle with route-retire cutoffUT=",
              "Restored: recs=.* pendingScience=",
              "probe frame summary frame=\\d+ ghosts=[1-9][0-9]* sampled=[1-9][0-9]*",
-             "faithful-parity summary sampled=[1-9][0-9]* overTolerance=[0-9]+"]
+             "faithful-parity summary sampled=[1-9][0-9]* overTolerance=[0-9]+",
+             "Arc clip pid=[0-9]+ hyperbolic=(?:True|False) [^\\n]*scene=FLIGHT clipFrom=head clipTo=(?:group|segment) clipFromUT=[0-9]+\\.[0-9] clipToUT=[0-9]+\\.[0-9]"]
+# MAP LINES BY SECTION STEP 6 (design-map-lines-by-section.md 3.3 / 7.3, PRE-REGISTERED
+# 2026-12-04, no flight on the step 6 build yet): the last required clause pins the grouped
+# open clip of the arc patch. In the SOI dwell the replaying B11 ghost's map vessel sits on its
+# Kerbin -> Mun transfer conic and then on the Mun hyperbola, neither a stay, both stored over
+# less than a period, with the head inside them: the stock line is sampled from the head
+# (`clipFrom=head`: the sampled start is after the stored segment's start, computed from the
+# sampled window, `clipFromUT=` / `clipToUT=`). A fallback (overlap, loop shift, no stored run
+# answer, another head) prints `clipFrom=segment`, so the clause also proves the forward run's
+# answer reached the arc. It is the one committed lane whose head rides a grouped non-stay stock
+# conic (RF-7M engages no ghost, RF-7T's pod is already spawned, FW-23's pod has no map vessel,
+# FRM-2's arcs are all stays). If the first flight reads a fallback here, that is reported with
+# its `Arc group fallback:` reason, never edited away.
 # The forbidden-ERROR contract and NOTHING else. It is load-bearing here twice
 # over: it is what caught R1-EMPTY-PROVISIONAL (and why this spec discards),
 # and it is the only hard line a real render/rewind defect on these first

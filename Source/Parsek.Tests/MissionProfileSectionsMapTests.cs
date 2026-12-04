@@ -439,8 +439,18 @@ namespace Parsek.Tests
                 Assert.True(conic.endUT - conic.startUT < period);
                 Assert.Equal(MapArcClipMode.FullEllipse, clip.Mode);
                 Assert.Equal(head < 600 ? "300.0" : "900.0", span);
+                Assert.True(TrajectoryMath.TryGetOrbitWindowForMapDisplay(rec.OrbitSegments, head, out _,
+                    out double boundsStart, out double boundsEnd, out _, out _, out _));
                 Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(group, rec.OrbitSegments, head,
-                    true, conic.startUT, conic.endUT, RecordingOptimizer.StockBodyFacts));
+                    default(MapLineGroups.ArcPidFacts), true, boundsStart, boundsEnd, RecordingOptimizer.StockBodyFacts));
+                // The arc Prefix follows the stored stay: stock's full ellipse, logged as a full stay.
+                MapLineGroups.ArcDrawPlan plan = MapLineGroups.DecideGhostArcDraw(42u, default(MapLineGroups.ArcPidFacts),
+                    new MapLineGroups.RunArcAnswer
+                    {
+                        Answered = true, Group = group, HeadUT = head, RunDataEndUT = rec.EndUT, StockLinePid = 42u,
+                    }, head, boundsStart, boundsEnd, period, false);
+                Assert.Equal(MapLineGroups.MapArcDraw.StockStay, plan.Draw);
+                Assert.True(plan.LogFullStay);
             }
         }
 
