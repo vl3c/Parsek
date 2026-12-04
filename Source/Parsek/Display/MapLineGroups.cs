@@ -984,7 +984,9 @@ namespace Parsek
         /// coast inside it is not drawn again. A leg wholly behind the head is not drawn. Every
         /// bound ahead stops at <see cref="DrawStopUT"/> (the window's stop, with the same
         /// <paramref name="runDataEndUT"/> and <paramref name="groupStop"/>). NaN bounds mean
-        /// the leg's own ends.
+        /// the leg's own ends. The leg the head is on always draws (<c>Draw</c> true): its
+        /// bracket samples carry the marker ride and the ownership publish (3.2, C3, C4), so a
+        /// head at the leg's start with the stop at the head still draws the bracket pair.
         /// </summary>
         internal static MapLegClip ResolveLegClip(MapLineGroup group, bool stayDrawnAsEllipse, bool headOnLeg,
             double legStartUT, double legEndUT, double headUT, double bracketBeforeUT, double bracketAfterUT,
@@ -993,6 +995,8 @@ namespace Parsek
             if (group == null) return new MapLegClip { Draw = true, From = double.NaN, To = double.NaN };
             if (!headOnLeg && legEndUT <= headUT) return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
             double stop = DrawStopUT(group, headUT, runDataEndUT, groupStop);
+            if (headOnLeg && !(stayDrawnAsEllipse && group.Rule == MapGroupRule.Orbit))
+                return new MapLegClip { Draw = true, From = headUT, To = stop };
             if (stayDrawnAsEllipse && group.Rule == MapGroupRule.Orbit)
             {
                 if (headOnLeg) return new MapLegClip { Draw = true, From = bracketBeforeUT, To = bracketAfterUT };
@@ -1010,7 +1014,6 @@ namespace Parsek
                 };
             }
             if (legStartUT >= stop) return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
-            if (headOnLeg) return new MapLegClip { Draw = true, From = headUT, To = stop };
             return new MapLegClip { Draw = true, From = double.NaN, To = legEndUT > stop ? stop : double.NaN };
         }
 

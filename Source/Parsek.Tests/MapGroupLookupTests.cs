@@ -679,6 +679,11 @@ namespace Parsek.Tests
         private const string RendererMain = "Display/GhostTrajectoryPolylineRenderer.cs";
         private const string ForwardArcsFile = "Display/GhostTrajectoryPolylineRenderer.ForwardArcs.cs";
         private const string LookupFile = "Display/MapGroupLookup.cs";
+        private const string LegDrawFile = "Display/GhostTrajectoryPolylineRenderer.LegDraw.cs";
+        private const string TracedPathFile = "MapRender/TracedPathTreatment.cs";
+        private const string RunLegClip = "DecideRunLegClip";
+        private const string HeadLegClips = "ApplyHeadLegClips";
+        private const string LegDrawWindow = "ResolveLegDrawWindow";
         private const string ForwardSig = "private void DecideForwardWindowForRecording(";
         private const string DrawHelper = "ResolveMapGroupForDraw";
         private const string PieceHelper = "MapGroupPieceForLog";
@@ -692,6 +697,28 @@ namespace Parsek.Tests
             "ResolveLegClip(", "ResolveArcClip(", "DrawStopUT(", "GroupDrawStopUT(", "ResolveLegDrawIndexRange(",
             "ForwardArcSampleIndex(", "UnknownShapeStayDrawStopUT(", "AirPassDrawStopUT(",
         };
+
+        // The step 5 decisions (3.2) and the one method of their own file's partner that may
+        // name each: the leg clip only in the run's clip, the drawn index range only in the
+        // leg draw's window.
+        private static readonly Dictionary<string, KeyValuePair<string, string>> LegClipCallers =
+            new Dictionary<string, KeyValuePair<string, string>>(StringComparer.Ordinal)
+            {
+                ["ResolveLegClip("] = new KeyValuePair<string, string>(ForwardArcsFile, RunLegClip),
+                ["ResolveLegDrawIndexRange("] = new KeyValuePair<string, string>(LegDrawFile, LegDrawWindow),
+            };
+
+        // The files that declare the lookup's owners (LookupOwners): no mutable static, so the
+        // answer cannot leave the lookup through one (the IL walk allows only their instance
+        // fields).
+        private static readonly string[] LookupOwnerFiles =
+        {
+            LookupFile, "Display/MapLineGroups.cs", "Missions/RecordingSections.cs", "Recording/RecordingSectionTypes.cs",
+        };
+
+        private static readonly Regex MutableStatic = new Regex(
+            @"(?<![A-Za-z0-9_])static\s+(?!readonly\b|class\b|extern\b|void\b|partial\b|async\b)"
+            + @"(?:volatile\s+)?[A-Za-z_][\w<>\[\],.?\s]*?\s+([A-Za-z_]\w*)\s*(?:=(?!>)|;)");
 
         // The step 4 decisions: named once each, inside DecideForwardRunWindow.
         private static readonly string[] WindowDecisions = { "KeepsForwardRun(", "ResolveMapDrawWindow(" };
@@ -713,6 +740,8 @@ namespace Parsek.Tests
             "double winStart = runWindow.From;",
             "double winStop = runWindow.Stop;",
             "winStop = ClampChainDataEndForDescentTransfer(",
+            "new RunLegClipEntry { Window = runWindow, HeadUT = headUT };",
+            "MapLegClip fwdClip = DecideRunLegClip(runWindow, false, leg.startUT, leg.endUT, headUT);",
             "pendingDraws.Add(",
             "pendingForwardArcs.Add(",
             "int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);",
@@ -740,7 +769,7 @@ namespace Parsek.Tests
                 string rel = path.Substring(dir.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
                 if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal))
                     continue;
-                files[rel] = SourceScanText.StripCSharpComments(File.ReadAllText(path));
+                files[rel] = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             }
             Assert.True(files.ContainsKey(RendererMain), "renderer not found");
             Assert.True(files.ContainsKey(ForwardArcsFile), "forward arcs partial not found");
@@ -765,9 +794,13 @@ namespace Parsek.Tests
 
         /// <summary>The gate. Returns every violation; empty means the group reaches the draw
         /// only through the named functions.</summary>
-        internal static List<string> Check(IReadOnlyDictionary<string, string> files)
+        internal static List<string> Check(IReadOnlyDictionary<string, string> input)
         {
             var bad = new List<string>();
+            // The anchors below are LF text; a CRLF checkout reads the same.
+            var files = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> kv in input)
+                files[kv.Key] = SourceScanText.NormalizeLineEndings(kv.Value);
             string renderer = files[RendererMain];
             string rendererClass = string.Concat(files
                 .Where(kv => kv.Key.StartsWith(RendererDir + "/GhostTrajectoryPolylineRenderer", StringComparison.Ordinal))
@@ -812,10 +845,12 @@ namespace Parsek.Tests
                 if (!declaration && !decision && !logTail)
                     bad.Add("mapGroup read outside the window decision and the log tail at forward-body offset " + m.Index);
             }
-            if (Words(maskedClass, "runWindow") != 4
+            if (Words(maskedClass, "runWindow") != 6
                 || Count(maskedClass, "runWindow.Draw") != 1 || Count(maskedClass, "runWindow.From") != 1
-                || Count(maskedClass, "runWindow.Stop") != 1)
-                bad.Add("runWindow: expected the declaration and one read each of Draw, From and Stop");
+                || Count(maskedClass, "runWindow.Stop") != 1
+                || Count(maskedClass, RunLegClip + "(runWindow, false,") != 1
+                || Count(maskedClass, "Window = runWindow,") != 1)
+                bad.Add("runWindow: expected the declaration, one read each of Draw, From and Stop, the forward legs' clip and the stored run answer");
 
             // 3. The window is assigned once, from the decision; only the C4 clamp narrows it.
             int winStartWrites = Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])winStart\s*=(?!=)").Count;
@@ -859,7 +894,11 @@ namespace Parsek.Tests
             // formatter, and inside the two helpers; the piece only by the formatter.
             string drawHelper = MethodBody(maskedClass, DrawHelper) ?? "";
             string pieceHelper = MethodBody(maskedClass, PieceHelper) ?? "";
-            if (MemberReads(maskedClass, "Group") - MemberReads(drawHelper, "Group") - MemberReads(pieceHelper, "Group") != 2
+            string runLegClip = MethodBody(maskedClass, RunLegClip) ?? "";
+            if (MemberReads(runLegClip, "Group") != 1)
+                bad.Add(RunLegClip + " must read the run answer's group once");
+            if (MemberReads(maskedClass, "Group") - MemberReads(drawHelper, "Group") - MemberReads(pieceHelper, "Group")
+                    - MemberReads(runLegClip, "Group") != 2
                 || Count(rendererClass, "FormatRenderRunTokens(") != 1
                 || !rendererClass.Contains("FormatRenderRunTokens(s.Group, s.Piece)")
                 || MemberReads(maskedClass, "Piece") != 1)
@@ -879,14 +918,30 @@ namespace Parsek.Tests
             // 7. The lookup's own lines format nothing unless verbose is on.
             CheckLookupLogging(files[LookupFile], bad);
 
+            // 7b. One resolve per run per frame (3.2): the lookup is asked once, by the draw
+            // helper, with the loop facts read once; the window and both leg callers read the
+            // one answer it returns.
+            if (Regex.Matches(maskedClass, @"(?<![A-Za-z0-9_])Resolve\s*\(").Count != 1
+                || Regex.Matches(drawHelper, @"\blookup\.Resolve\s*\(").Count != 1)
+                bad.Add("the lookup must be asked once, by " + DrawHelper);
+            if (Count(maskedClass, LoopFacts + "(") != 2)
+                bad.Add(LoopFacts + ": expected one definition and one call");
+            CheckLegClips(masked, maskedClass, rendererClass, body, files, bad);
+
             // 8. Files: steps 5 to 7's decisions are named only by their own file; the window
             // decisions only by DecideForwardRunWindow; the lookup only by its owners.
             foreach (KeyValuePair<string, string> kv in files)
             {
+                if (LookupOwnerFiles.Contains(kv.Key))
+                    foreach (Match st in MutableStatic.Matches(SourceScanText.StripCommentsAndMaskLiterals(kv.Value)))
+                        bad.Add("mutable static in a lookup owner file " + kv.Key + ": " + st.Groups[1].Value);
                 if (kv.Key == "Display/MapLineGroups.cs") continue;
                 foreach (string d in LaterDrawDecisions)
-                    if (kv.Value.Contains("MapLineGroups." + d) || (kv.Key == LookupFile && kv.Value.Contains(d)))
+                {
+                    int allowed = LegClipCallers.TryGetValue(d, out KeyValuePair<string, string> caller) && caller.Key == kv.Key ? 1 : 0;
+                    if (Count(kv.Value, "MapLineGroups." + d) != allowed || (kv.Key == LookupFile && kv.Value.Contains(d)))
                         bad.Add("draw decision named in " + kv.Key + ": " + d);
+                }
                 foreach (string d in WindowDecisions)
                     if (Count(kv.Value, "MapLineGroups." + d) != (kv.Key == ForwardArcsFile ? 1 : 0))
                         bad.Add("window decision named in " + kv.Key + ": " + d);
@@ -896,6 +951,57 @@ namespace Parsek.Tests
                     bad.Add("map group lookup named outside its owners: " + kv.Key);
             }
             return bad;
+        }
+
+        // The partial leg draw (3.2): the forward legs and the head-gated legs take their clip
+        // from the one run answer, the head-gated ones after the walk from the stored answer
+        // only, and both draw hosts pass it to the leg draw.
+        private static void CheckLegClips(string masked, string maskedClass, string rendererClass, string body,
+            IReadOnlyDictionary<string, string> files, List<string> bad)
+        {
+            foreach (KeyValuePair<string, KeyValuePair<string, string>> c in LegClipCallers)
+            {
+                string callerBody = MethodBody(maskedClass, c.Value.Value) ?? "";
+                if (Count(callerBody, "MapLineGroups." + c.Key) != 1)
+                    bad.Add(c.Value.Value + " must call MapLineGroups." + c.Key + " once");
+            }
+            if (Count(maskedClass, RunLegClip + "(") != 3)
+                bad.Add(RunLegClip + ": expected one definition and two calls (the forward legs, the head legs)");
+            if (Count(maskedClass, LegDrawWindow + "(") != 3)
+                bad.Add(LegDrawWindow + ": expected one definition and two calls (the draw, the clip log)");
+
+            string head = MethodBody(maskedClass, HeadLegClips);
+            if (head == null) { bad.Add(HeadLegClips + " not found"); return; }
+            if (Count(head, "runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)") != 1
+                || Count(head, RunLegClip + "(entry.Window, true,") != 1
+                || Count(head, "entry.HeadUT != p.clipHeadUT") != 1)
+                bad.Add(HeadLegClips + " must clip the head leg from the stored run answer at the same head");
+            foreach (string n in new[] { DrawHelper, LoopFacts, Decision, "frameMapGroupLookup", "MapLineGroups." })
+                if (head.Contains(n)) bad.Add(HeadLegClips + " reads the group outside the stored run answer: " + n);
+            if (Words(maskedClass, "runLegClips") != 4 || Count(maskedClass, "runLegClips.Clear();") != 1
+                || Count(maskedClass, "runLegClips[") != 1)
+                bad.Add("runLegClips: expected the field, one clear, one write (the forward pass) and one read");
+            int store = body.IndexOf("runLegClips[", StringComparison.Ordinal);
+            string beforeStore = store >= 0 ? body.Substring(0, store).TrimEnd() : "";
+            if (store < 0 || !Regex.IsMatch(beforeStore,
+                    @"if \(!boundaryOverlapSecondary\)\s*for \(int mi = 0; mi < chainRunMemberScratch\.Count; mi\+\+\)$"))
+                bad.Add("runLegClips: the forward pass stores the run answer for every member, never for the boundary-overlap secondary");
+            int walkEnd = masked.LastIndexOf("boundaryOverlapSecondary: true);", StringComparison.Ordinal);
+            int apply = masked.IndexOf(HeadLegClips + "();", StringComparison.Ordinal);
+            int stamp = masked.IndexOf("pendingDrawsFrame = drawFrame;", StringComparison.Ordinal);
+            if (Count(masked, HeadLegClips + "();") != 1 || !(walkEnd >= 0 && walkEnd < apply && apply < stamp))
+                bad.Add(HeadLegClips + " must run once, after the walk and before the draw handoff");
+
+            if (Count(body, "if (!fwdClip.Draw)") != 1 || Count(body, "clipFromUT = fwdClip.From,") != 1
+                || Count(body, "clipToUT = fwdClip.To,") != 1)
+                bad.Add("forward legs must skip and clip by their run clip (fwdClip)");
+            if (Count(rendererClass, "clipFromUT: clipFrom, clipToUT: clipTo") != 2)
+                bad.Add("the precull draw must pass the clip to both leg draw hosts");
+            if (!files.TryGetValue(TracedPathFile, out string traced)
+                || Count(traced, "clipFromUT: clipFromUT, clipToUT: clipToUT") != 1)
+                bad.Add("TracedPathTreatment.TryDrawOwnedLeg must pass the clip to TryDrawLeg");
+            if (Count(maskedClass, "clipFromUT, clipToUT, out int drawStart, out int drawEnd);") != 1)
+                bad.Add("TryDrawLeg must narrow its drawn range through " + LegDrawWindow);
         }
 
         // Every Verbose call of the lookup sits behind a verbose read, and the per-frame answer
@@ -958,7 +1064,8 @@ namespace Parsek.Tests
                 foreach (Match d in DrawStateName.Matches(m.Value))
                     bad.Add("helper writes draw state: " + d.Groups[1].Value + " in " + m.Key);
                 foreach (Match w in CollectionWrite.Matches(m.Value))
-                    if (w.Groups[1].Value != "mapGroupCandidateScratch")
+                    if (w.Groups[1].Value != "mapGroupCandidateScratch"
+                        && !(w.Groups[1].Value == "candidates" && m.Key == "CollectMapGroupCandidates"))
                         bad.Add("helper writes draw state: " + w.Groups[1].Value + " in " + m.Key);
                 foreach (string w in CSharpWriteScan.NonLocalWrites(MethodParameters(masked, m.Key), m.Value, IsValueTypeName))
                     bad.Add("helper writes outside its locals: " + w + " in " + m.Key);
@@ -1100,17 +1207,39 @@ namespace Parsek.Tests
         // its build. Nothing else: no renderer field, no static of another type, no field of a
         // recording, a unit set or any other object a later draw could read.
         internal static bool IsAllowedHelperFieldWrite(IlFieldWriteWalk.FieldWrite w)
+            => IsAllowedHelperFieldWrite(w, LookupOwners);
+
+        // The lookup's own state is its INSTANCE fields (and those of the objects its build
+        // constructs): a static on an owner type is shared state a later draw could read, so it
+        // is refused like any other.
+        internal static bool IsAllowedHelperFieldWrite(IlFieldWriteWalk.FieldWrite w, Type[] owners)
         {
             Type t = w.Field.DeclaringType;
             if (t == null) return false;
             if (t.IsValueType && !w.Field.IsStatic) return true;
             if (OwnedBy(t, new[] { typeof(ParsekLog) })) return true;
             if (CompilerGenerated(t)) return true;
-            if (!OwnedBy(w.Method.DeclaringType, LookupOwners)) return false;
+            if (!OwnedBy(w.Method.DeclaringType, owners)) return false;
+            if (w.Field.IsStatic) return false;
             // The lookup's build reads a struct member of a Profile object through its address
             // (ldflda for a property getter, ProfileManeuverSpan.After.IsKnown).
             if (w.Op == "ldflda" && w.Field.FieldType.IsValueType) return true;
-            return OwnedBy(t, LookupOwners);
+            return OwnedBy(t, owners);
+        }
+
+        // catches: a mutable static declared on the lookup or an object its build makes (the
+        // IL walk refuses a write to one; this reds even before anything writes it).
+        [Fact]
+        public void LookupOwners_DeclareNoMutableStatic()
+        {
+            var found = new List<string>();
+            foreach (Type owner in LookupOwners)
+                foreach (Type t in new[] { owner }.Concat(owner.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)))
+                    foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                        if (!f.IsLiteral && !f.IsInitOnly && !CompilerGenerated(t)
+                            && !f.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
+                            found.Add(t.FullName + "::" + f.Name);
+            Assert.True(found.Count == 0, "mutable statics on the lookup's owners: " + string.Join(", ", found));
         }
 
         internal static IEnumerable<MethodBase> HelperRoots()
@@ -1187,6 +1316,12 @@ namespace Parsek.Tests
             Assert.Contains(writes, w => w.Field.Name == nameof(WalkProbe.LastGroupEnd) && w.Op == "stsfld");
             Assert.Contains(writes, w => w.Field.Name == nameof(WalkProbe.Box.Value) && w.Op == "stfld");
             Assert.DoesNotContain(writes, w => IsAllowedHelperFieldWrite(w));
+
+            // With the probe as the owner, its instance field is the owner's own state and its
+            // static is not (the reviewer's leak: a static on an owner written by the lookup).
+            var probeOwners = new[] { typeof(WalkProbe) };
+            Assert.Contains(writes, w => w.Field.Name == nameof(WalkProbe.Box.Value) && IsAllowedHelperFieldWrite(w, probeOwners));
+            Assert.DoesNotContain(writes, w => w.Field.Name == nameof(WalkProbe.LastGroupEnd) && IsAllowedHelperFieldWrite(w, probeOwners));
         }
 
         private static class WalkProbe
@@ -1209,7 +1344,7 @@ namespace Parsek.Tests
             const string Decide = "ForwardRunWindow runWindow = DecideForwardRunWindow(";
             const string Bridges = "int bridgesArmed = DecideSeamBridges(scene, surface, drawFrame, headUT, winStop);";
             const string WinStop = "double winStop = runWindow.Stop;";
-            const string Scratch = "mapGroupCandidateScratch.Clear();";
+            const string Scratch = "chainRunMemberScratch, headUT, mapGroupCandidateScratch);";
             const string Gate = "if (!ParsekLog.IsVerboseEnabled) return;";
             const string FrameLookup = "frameMapGroupLookup = flCtl.CurrentMapGroupLookup;";
             const string Keeps = "!MapLineGroups.KeepsForwardRun(group, window.HasForwardRange)";
@@ -1322,6 +1457,101 @@ namespace Parsek.Tests
             var outside = new Dictionary<string, string>(real);
             outside["UI/Spy.cs"] = "class Y { MapGroupLookup l; }";
             Assert.Contains(Check(outside), v => v.Contains("UI/Spy.cs"));
+
+            // 15. The answer leaving the lookup through a static on an owner type, written in
+            // Resolve and read by the seam bridges (a stop no draw decision shows).
+            string lines = real["Display/MapLineGroups.cs"];
+            const string LinesOpen = "internal static class MapLineGroups\n    {";
+            const string ResolveOpen = "MapGroupFrameFacts facts, double headUT, int frame)\n        {";
+            const string BridgesOpen = "double drawStopUT)\n            {";
+            Assert.Contains(LinesOpen, lines);
+            Assert.Contains(ResolveOpen, lookup);
+            Assert.Contains(BridgesOpen, r);
+            var leak = new Dictionary<string, string>(real)
+            {
+                ["Display/MapLineGroups.cs"] = lines.Replace(LinesOpen, LinesOpen + "\n        internal static double ReviewLeakStop = double.NaN;"),
+                [LookupFile] = lookup.Replace(ResolveOpen, ResolveOpen + "\n            MapLineGroups.ReviewLeakStop = headUT;"),
+                [RendererMain] = r.Replace(BridgesOpen, BridgesOpen + "\n                drawStopUT = Math.Min(drawStopUT, MapLineGroups.ReviewLeakStop);"),
+            };
+            Assert.Contains(Check(leak), v => v.Contains("mutable static in a lookup owner file Display/MapLineGroups.cs: ReviewLeakStop"));
+
+            // 16. A forward leg drawn whole past the run's clip.
+            AssertReds(real, RendererMain, r.Replace("if (!fwdClip.Draw)", "if (fwdClip.From > fwdClip.To)"), "fwdClip");
+            AssertReds(real, RendererMain, r.Replace("clipToUT = fwdClip.To,", "clipToUT = double.NaN,"), "fwdClip");
+
+            // 17. The head leg clipped from a second window decision instead of the stored answer.
+            const string HeadClip = "DecideRunLegClip(entry.Window, true,";
+            Assert.Contains(HeadClip, r);
+            AssertReds(real, RendererMain, r.Replace(HeadClip,
+                "DecideRunLegClip(DecideForwardRunWindow(default(ForwardRenderWindow.ForwardWindow), null, null, p.clipHeadUT, double.PositiveInfinity, null), true,"),
+                "must clip the head leg from the stored run answer");
+
+            // 18. A second resolve (the loop facts asked again for the head legs).
+            AssertReds(real, RendererMain, r.Replace("ApplyHeadLegClips();",
+                "GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(chainRunMemberScratch, null, null);\n                ApplyHeadLegClips();"),
+                LoopFacts + ": expected one definition and one call");
+
+            // 19. The boundary-overlap secondary overwriting the primary's stored answer.
+            AssertReds(real, RendererMain, r.Replace("if (!boundaryOverlapSecondary)\n                    for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)\n                        runLegClips[",
+                "for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)\n                        runLegClips["), "never for the boundary-overlap secondary");
+
+            // 20. The head clips applied before the walk ends.
+            AssertReds(real, RendererMain, r.Replace("                ApplyHeadLegClips();\n", "")
+                .Replace("chainRunProcessedThisFrame.Clear();\n                runLegClips.Clear();",
+                    "chainRunProcessedThisFrame.Clear();\n                runLegClips.Clear();\n                ApplyHeadLegClips();"),
+                "must run once, after the walk");
+
+            // 21. An owned leg drawn whole (the clip not passed through the treatment).
+            AssertReds(real, TracedPathFile, real[TracedPathFile].Replace("clipFromUT: clipFromUT, clipToUT: clipToUT", ""),
+                "TracedPathTreatment.TryDrawOwnedLeg must pass the clip");
+
+            // 22. A Driver-direct leg drawn whole (one host drops the clip).
+            int firstPass = r.IndexOf("clipFromUT: clipFrom, clipToUT: clipTo", StringComparison.Ordinal);
+            Assert.True(firstPass >= 0);
+            AssertReds(real, RendererMain, r.Remove(firstPass, "clipFromUT: clipFrom, clipToUT: clipTo".Length)
+                .Insert(firstPass, "clipFromUT: double.NaN, clipToUT: double.NaN"), "must pass the clip to both leg draw hosts");
+
+            // 23. The leg draw calling the index range directly (a second clip path).
+            string legDraw = real[LegDrawFile];
+            AssertReds(real, LegDrawFile, legDraw.Replace("leg.vectorLine.drawEnd = drawEnd;",
+                "leg.vectorLine.drawEnd = drawEnd;\n            MapLineGroups.ResolveLegDrawIndexRange(leg.recordedUTs, clipFromUT, clipToUT, out drawStart, out drawEnd);"),
+                "draw decision named in " + LegDrawFile);
+
+            // 24. The run clip reading another group than the run answer's.
+            AssertReds(real, ForwardArcsFile, arcs.Replace("=> MapLineGroups.ResolveLegClip(run.Group,", "=> MapLineGroups.ResolveLegClip(null,"),
+                RunLegClip + " must read the run answer's group once");
+        }
+
+        // catches: a gate that reads a Windows (core.autocrlf) checkout differently: every
+        // multi-line anchor and line scan sees the same text, so the CRLF copy of the sources,
+        // clean and mutated, gets the LF copy's verdicts; and the reader hands back LF text.
+        [Fact]
+        public void Checker_ReadsACrlfCheckoutLikeAnLfOne()
+        {
+            Dictionary<string, string> real = ProductionSources();
+            Assert.DoesNotContain(real, kv => kv.Value.IndexOf('\r') >= 0);
+            Dictionary<string, string> Crlf(Dictionary<string, string> lf)
+                => lf.ToDictionary(kv => kv.Key, kv => kv.Value.Replace("\n", "\r\n"), StringComparer.Ordinal);
+
+            Assert.Equal(Check(real), Check(Crlf(real)));
+            Assert.Empty(Check(Crlf(real)));
+
+            const string StaleLog = "if (ParsekLog.IsVerboseEnabled)\n                        ParsekLog.Verbose(Tag, \"Map group kept";
+            var mutated = new Dictionary<string, string>(real)
+            {
+                [LookupFile] = real[LookupFile].Replace(StaleLog, "if (true)\n                        ParsekLog.Verbose(Tag, \"Map group kept"),
+            };
+            List<string> lfVerdict = Check(mutated);
+            Assert.Contains(lfVerdict, v => v.Contains("unguarded"));
+            Assert.Equal(lfVerdict, Check(Crlf(mutated)));
+
+            string path = Path.Combine(Path.GetTempPath(), "parsek-crlf-" + Guid.NewGuid().ToString("N") + ".cs");
+            try
+            {
+                File.WriteAllText(path, "class A\r\n{\r\n    int x;\r\n}\r\n");
+                Assert.Equal("class A\n{\n    int x;\n}\n", SourceScanText.ReadSourceText(path));
+            }
+            finally { File.Delete(path); }
         }
 
         private static void AssertReds(Dictionary<string, string> real, string file, string mutated, string expect)
