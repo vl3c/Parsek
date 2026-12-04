@@ -128,6 +128,8 @@ namespace Parsek
                 Body = intoChild ? to.Body : from.Body,
                 Rule = "body-change",
                 After = to.StartOrbit,
+                FromBody = from.Body,
+                ToBody = to.Body,
             };
         }
 
@@ -325,7 +327,7 @@ namespace Parsek
                 phases.Insert(0, new ProfilePhase
                 {
                     Kind = ProfilePhaseKind.Unclassified, StartUT = first, EndUT = phases[0].StartUT,
-                    Body = ctx.Secs[0].Body, UnclassifiedReason = "no rule claimed it",
+                    Body = ctx.Secs[0].Body, UnclassifiedReason = ReasonNoRuleClaimedIt,
                 });
             if (!PhasesTile(ctx.Plan, out string problem)) ctx.Plan.TilingProblem = problem;
         }
@@ -361,6 +363,26 @@ namespace Parsek
                 }
             }
             return true;
+        }
+
+        // The plan's read-only copy of the maneuvers (design-map-lines-by-section.md 2.3): every
+        // maneuver, single burns included, with the name its burns carry.
+        private static void ExportManeuvers(Ctx ctx)
+        {
+            foreach (Maneuver m in ctx.Maneuvers)
+            {
+                Item first = ctx.Items[m.First], last = ctx.Items[m.Last];
+                ctx.Plan.ManeuverSpans.Add(new ProfileManeuverSpan
+                {
+                    FirstBurnStartUT = first.BurnStart,
+                    LastBurnEndUT = last.BurnEnd,
+                    Burns = m.Burns,
+                    BurnKind = first.BurnKind,
+                    Before = m.Before,
+                    After = m.After,
+                    Body = first.Body,
+                });
+            }
         }
 
         private static void CountPlan(Ctx ctx)
