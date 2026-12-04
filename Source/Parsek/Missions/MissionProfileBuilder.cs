@@ -123,8 +123,17 @@ namespace Parsek
             List<MissionVesselRow> rows = req.VesselRows ?? BuildVesselRows(req, structure);
             lines.AddRange(MissionProfileLineBuilder.Build(req, structure, rows, out tally));
             launchBody = LaunchBody(lines);
+            // Pre-order: a parent line is analyzed before its children, so a child released in
+            // space can be handed the parent's leg at the separation (4.8.3, last paragraph).
+            var analyzed = new Dictionary<string, MissionProfileLine>(StringComparer.Ordinal);
             foreach (MissionProfileLine line in MissionProfileLineBuilder.All(lines))
-                if (line.IsDrawn) line.Plan = MissionPhaseAnalyzer.Analyze(ToInput(req, line, launchBody));
+            {
+                if (!line.IsDrawn) continue;
+                VesselLineInput input = ToInput(req, line, launchBody);
+                input.ParentLeg = ParentLegOf(line, analyzed);
+                line.Plan = MissionPhaseAnalyzer.Analyze(input);
+                if (!string.IsNullOrEmpty(line.LineId)) analyzed[line.LineId] = line;
+            }
             return lines;
         }
 
@@ -157,6 +166,20 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(b)) return b;
             }
             return null;
+        }
+
+        private static ProfilePhase ParentLegOf(MissionProfileLine line, Dictionary<string, MissionProfileLine> analyzed)
+        {
+            if (string.IsNullOrEmpty(line.ParentLineId) || line.IsPerson) return null;
+            if (!analyzed.TryGetValue(line.ParentLineId, out MissionProfileLine parent) || parent.Plan == null) return null;
+            double sep = !double.IsNaN(line.StartUT) ? line.StartUT
+                : line.Pieces.Count > 0 && line.Pieces[0] != null ? line.Pieces[0].StartUT : double.NaN;
+            ProfilePhase leg = MissionPhaseAnalyzer.ParentLegAt(parent.Plan, sep);
+            if (leg != null)
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Child line {0}: parent {1} is in its leg to {2} at separation ut={3:F1}",
+                    line.LineId, parent.LineId, leg.TargetBody ?? leg.FreeReturnBody ?? "(none)", sep));
+            return leg;
         }
 
         private static VesselLineInput ToInput(MissionProfileRequest req, MissionProfileLine line, string launchBody)
@@ -199,6 +222,10 @@ namespace Parsek
                 profile.DvEstimated += p.DvEstimated;
                 profile.DvRecorded += p.DvRecorded;
                 profile.Inferred += p.Inferred;
+                profile.MeasureAttempts += p.MeasureAttempts;
+                profile.Measured += p.Measured;
+                foreach (KeyValuePair<string, int> r in p.MeasureRefusals)
+                    profile.MeasureRefusals[r.Key] = (profile.MeasureRefusals.TryGetValue(r.Key, out int n) ? n : 0) + r.Value;
                 profile.OrbitUnknown += p.OrbitUnknown;
                 profile.Unclassified += p.Unclassified;
                 profile.Reflown += p.Reflown;
@@ -224,11 +251,21 @@ namespace Parsek
                 "Profile build: mission={0} tree={1} lines={2} phases={3} events={4} burns={5} " +
                 "dvEstimated={6}/{7} dvRecorded={8} inferred={9} orbitUnknown={10} unclassified={11} " +
                 "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} " +
-                "maneuvers={18} maneuverBurns={19} ms={20:F2}",
+                "maneuvers={18} maneuverBurns={19} measured={20}/{21} measureRefused={22} ms={23:F2}",
                 p.MissionId ?? "<none>", p.TreeId ?? "<none>", p.LineCount, p.Phases, p.Events, p.Burns,
                 p.DvEstimated, p.Burns, p.DvRecorded, p.Inferred, p.OrbitUnknown, p.Unclassified,
                 p.Reflown, p.ClippedByInclude, p.Gaps, tally.Partners, tally.Collapsed, p.Rows.Count,
-                p.Maneuvers, p.ManeuverBurns, watch.Elapsed.TotalMilliseconds));
+                p.Maneuvers, p.ManeuverBurns, p.Measured, p.MeasureAttempts, FormatRefusals(p.MeasureRefusals),
+                watch.Elapsed.TotalMilliseconds));
+        }
+
+        // "frame-speed:2,span-too-short:5" in reason order, "none" when nothing was refused.
+        internal static string FormatRefusals(SortedDictionary<string, int> refusals)
+        {
+            if (refusals == null || refusals.Count == 0) return "none";
+            var parts = new List<string>();
+            foreach (KeyValuePair<string, int> r in refusals) parts.Add(r.Key + ":" + r.Value.ToString(Ic));
+            return string.Join(",", parts.ToArray());
         }
 
         // One line per build, only when another tree claims a vessel of this one.
@@ -248,9 +285,11 @@ namespace Parsek
             {
                 if (l.Plan == null) continue;
                 ParsekLog.Verbose(Tag, string.Format(Ic,
-                    "Profile line: id={0} name='{1}' pieces={2} ut=[{3:F1},{4:F1}] phases={5} gaps={6} tiling={7}",
+                    "Profile line: id={0} name='{1}' pieces={2} ut=[{3:F1},{4:F1}] phases={5} gaps={6} tiling={7} rendezvous={8} predictedFrom={9}",
                     l.LineId, l.Name, l.Pieces.Count, l.Plan.StartUT, l.Plan.EndUT,
-                    PhaseTrace(l.Plan.Phases), GapTrace(l.Plan.Gaps), l.Plan.TilingProblem ?? "ok"));
+                    PhaseTrace(l.Plan.Phases), GapTrace(l.Plan.Gaps), l.Plan.TilingProblem ?? "ok",
+                    l.Plan.RendezvousReads.Count == 0 ? "none" : string.Join(",", l.Plan.RendezvousReads.ToArray()),
+                    double.IsNaN(l.Plan.PredictedFromUT) ? "none" : l.Plan.PredictedFromUT.ToString("F1", Ic)));
                 foreach (ProfilePhase ph in l.Plan.Phases)
                 {
                     if (ph.Kind != ProfilePhaseKind.Unclassified) continue;

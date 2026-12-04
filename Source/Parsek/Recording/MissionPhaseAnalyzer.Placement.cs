@@ -178,6 +178,7 @@ namespace Parsek
                         Tier = it.Maneuver != null ? WeakerTier(it.Maneuver.Before.Tier, it.Maneuver.After.Tier)
                             : WeakerTier(it.Before.Tier, it.After.Tier),
                     };
+                    e.InnerFiring = it.Maneuver != null && it.Maneuver.Last != k;
                     e.Engines.AddRange(it.Engines);
                     events.Add(e);
                 }
@@ -246,6 +247,7 @@ namespace Parsek
                     a.BurnSeconds += b.BurnSeconds;
                     a.MergedBurns++;
                     a.After = b.After;
+                    a.InnerFiring = b.InnerFiring;
                     foreach (string eng in b.Engines) if (!a.Engines.Contains(eng)) a.Engines.Add(eng);
                     events.RemoveAt(j);
                     j--;
@@ -390,7 +392,9 @@ namespace Parsek
                 if (e.FloorBurn) continue;
                 if (e.After.Tier == ProfileEvidenceTier.Inferred)
                     plan.Gaps.Add(new ProfileDataGap { UT = e.EndUT, Reason = GapOrbitInferred });
-                if (!e.After.IsKnown)
+                // An inner firing of a named maneuver leaves no gap: the name rests on the
+                // maneuver's outer sides.
+                if (!e.After.IsKnown && !(e.InnerFiring && e.BurnKind != ProfileBurnKind.Unknown))
                 {
                     plan.OrbitUnknown++;
                     plan.Gaps.Add(new ProfileDataGap { UT = e.EndUT, Reason = GapOrbitUnknown });

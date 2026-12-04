@@ -49,6 +49,28 @@ namespace Parsek.Tests
             return this;
         }
 
+        /// <summary>A section over the given recorded points (body-fixed lat / lon / alt). A
+        /// Relative section carries them as its body-fixed shadow, with anchor-local offsets
+        /// <paramref name="anchorLocal"/> (or none) as its frames.</summary>
+        internal ProfilePiece Points(SegmentEnvironment env, List<TrajectoryPoint> points,
+            ReferenceFrame frame = ReferenceFrame.Absolute, TrackSectionSource source = TrackSectionSource.Active,
+            List<TrajectoryPoint> anchorLocal = null)
+        {
+            double t0 = points[0].ut, t1 = points[points.Count - 1].ut;
+            double lo = points.Min(p => p.altitude), hi = points.Max(p => p.altitude);
+            bool relative = frame == ReferenceFrame.Relative;
+            b.AddTrackSection(new TrackSection
+            {
+                environment = env, referenceFrame = frame, source = source,
+                startUT = t0, endUT = t1,
+                frames = relative ? (anchorLocal ?? new List<TrajectoryPoint>()) : points,
+                bodyFixedFrames = relative ? points : null,
+                checkpoints = new List<OrbitSegment>(),
+                minAltitude = (float)lo, maxAltitude = (float)hi, sampleRateHz = 1f,
+            });
+            return this;
+        }
+
         private static double DefaultAlt(SegmentEnvironment env)
         {
             switch (env)
@@ -561,7 +583,7 @@ namespace Parsek.Tests
             Assert.Equal(ProfileBurnKind.PeriapsisRaise, Name(InAir, InOrbit, afterPass: true));
             Assert.Equal(ProfileBurnKind.Circularization, Name(InAir, InOrbit));
             Assert.Equal(ProfileBurnKind.Deorbit, Name(InOrbit, FallingO));
-            Assert.Equal(ProfileBurnKind.Descent, Name(InOrbit, FallingO, atmo: false));
+            Assert.Equal(ProfileBurnKind.Deorbit, Name(InOrbit, FallingO, atmo: false));
             Assert.Equal(ProfileBurnKind.Phasing, Name(InOrbit, InOrbit, toDock: 1200));
             Assert.Equal(ProfileBurnKind.Approach, Name(InOrbit, InOrbit, toDock: 300));
             Assert.Equal(ProfileBurnKind.PlaneChange, Name(InOrbit, InOrbit, plane: true));
@@ -722,7 +744,7 @@ namespace Parsek.Tests
             PhasePlan plan = Analyze(r);
             Assert.Equal("Orbit,Descent,SurfaceStay", Kinds(plan));
             List<ProfileEvent> burns = Burns(plan);
-            Assert.Equal(ProfileBurnKind.Descent, burns[0].BurnKind);
+            Assert.Equal(ProfileBurnKind.Deorbit, burns[0].BurnKind);
             Assert.Equal(ProfileBurnKind.Landing, burns[1].BurnKind);
             Assert.True(burns[1].FloorBurn);
             ProfileEvent touchdown = Events(plan, ProfileEventKind.Touchdown).Single();
@@ -1204,9 +1226,8 @@ namespace Parsek.Tests
 
         // catches: a deorbit flown in four firings on an airless body judged one firing at a
         // time (only the last one sees the fall, so the Descent starts at the low band), instead
-        // of one maneuver whose leaving edge sits at the first firing's start. The name is
-        // today's airless deorbit name (ProfileBurnKind.Descent); 4.8.4's `Deorbit burn` on
-        // every body comes with step 2.
+        // of one maneuver whose leaving edge sits at the first firing's start, named
+        // `Deorbit burn` on an airless body too (4.8.4).
         [Fact]
         public void Maneuver_DeorbitInFourFiringsAirless_DescentFromTheFirstFiring()
         {
@@ -1216,11 +1237,11 @@ namespace Parsek.Tests
             Assert.Equal(MissionPhaseAnalyzer.RuleDeorbit, plan.Phases[1].Rule);
             List<ProfileEvent> space = Burns(plan).Where(b => !b.FloorBurn).ToList();
             Assert.Equal(4, space.Count);
-            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Descent, b.BurnKind));
+            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Deorbit, b.BurnKind));
             Assert.Equal(ProfileBurnKind.Landing, Burns(plan).Single(b => b.FloorBurn).BurnKind);
             Assert.Equal(1, plan.Maneuvers);
             Assert.Equal(4, plan.ManeuverBurns);
-            // The window groups all four (no row between them): Descent burns (4).
+            // The window groups all four (no row between them): Deorbit burns (4).
             ProfilePhase descent = plan.Phases[1];
             Assert.Equal(4, MissionProfileBuilder.BurnRunLength(descent.Events,
                 descent.Events.IndexOf(space[0]), double.PositiveInfinity, double.PositiveInfinity));
@@ -1237,7 +1258,7 @@ namespace Parsek.Tests
             Assert.Equal(1, plan.Maneuvers);
             ProfilePhase descent = plan.Phases[1];
             List<ProfileEvent> space = Burns(plan).Where(b => !b.FloorBurn).ToList();
-            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Descent, b.BurnKind));
+            Assert.All(space, b => Assert.Equal(ProfileBurnKind.Deorbit, b.BurnKind));
             double inf = double.PositiveInfinity;
             int first = descent.Events.IndexOf(space[0]);
             Assert.Equal(2, MissionProfileBuilder.BurnRunLength(descent.Events, first, inf, inf));
@@ -1387,37 +1408,25 @@ namespace Parsek.Tests
             return Analyze(r);
         }
 
-        // catches: grouping alone promoting a mid-course maneuver inside a leg to a departure
-        // (its joined outer sides read clear orbit to encounter), which splits the one Transfer
-        // in two. Interim guard until the leg rules of 4.8.3 (ii) decide.
-        [Fact]
-        public void Maneuver_TwoFiringsInsideALeg_StayCorrectionsAndOpenNoSecondTransfer()
+        // catches (4.8.5 "Mun to Minmus with a large burn in Kerbin's SOI"): a large burn in the
+        // parent's SOI, flown as one firing or as a maneuver of two, read as a departure that
+        // splits the one Transfer in two: the visit to Kerbin has no stay (ii), so every
+        // maneuver in it is a correction and the Transfer runs from the Mun to Minmus.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void Leg_MunToMinmusLargeBurnInKerbinSoi_OneTransferToMinmus(int firings)
         {
-            PhasePlan plan = LegWithMidCourse("leg2", 2);
+            PhasePlan plan = LegWithMidCourse("leg" + firings, firings);
             List<ProfileEvent> mid = Burns(plan).Where(b => b.UT > 40000).ToList();
-            Assert.True(mid.Count == 2, Trace(plan));
+            Assert.True(mid.Count == firings, Trace(plan));
             Assert.All(mid, b => Assert.Equal(ProfileBurnKind.Correction, b.BurnKind));
-            Assert.All(mid, b => Assert.Equal(MissionPhaseAnalyzer.RuleCorrectionGroupedInLeg, b.Rule));
+            Assert.All(mid, b => Assert.Equal(MissionPhaseAnalyzer.RuleCorrectionInLeg, b.Rule));
             ProfilePhase transfer = plan.Phases.Single(p => p.Kind == ProfilePhaseKind.Transfer);
             Assert.Equal(999, transfer.StartUT, 3);
             Assert.Equal("Minmus", transfer.TargetBody);
-            Assert.Equal(1, plan.Maneuvers);
-        }
-
-        // catches: the guard reaching a single burn: a one-burn maneuver of the same shape keeps
-        // the table's reading (a departure), which step 2's leg rules own.
-        [Fact]
-        public void Maneuver_OneBurnInsideALeg_KeepsTheTablesReading()
-        {
-            PhasePlan plan = LegWithMidCourse("leg1", 1);
-            ProfileEvent mid = Burns(plan).Single(b => b.UT > 40000);
-            Assert.True(mid.BurnKind == ProfileBurnKind.Transfer, Trace(plan));
-            Assert.Equal(MissionPhaseAnalyzer.RuleDeparture, mid.Rule);
-            Assert.Equal(0, plan.Maneuvers);
-            Assert.False(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(true, 1, MissionPhaseAnalyzer.RuleDeparture));
-            Assert.False(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(false, 2, MissionPhaseAnalyzer.RuleDeparture));
-            Assert.False(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(true, 2, MissionPhaseAnalyzer.RuleCapture));
-            Assert.True(MissionPhaseAnalyzer.IsDepartureGroupedInLeg(true, 2, MissionPhaseAnalyzer.RuleDeparture));
+            Assert.Equal(ProfileBurnKind.Transfer, Burns(plan)[0].BurnKind);
+            Assert.Equal(firings == 2 ? 1 : 0, plan.Maneuvers);
         }
 
         // catches: the analyzer's maneuver gap drifting from the window's burn group gap

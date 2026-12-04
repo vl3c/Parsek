@@ -111,6 +111,12 @@ namespace Parsek
         public int DvEstimated;
         public int DvRecorded;
         public int Inferred;
+        // The measured orbit tier (design 4.8.1): coasts handed to the solve, coasts measured,
+        // and the refusals of the rest by reason.
+        public int MeasureAttempts;
+        public int Measured;
+        public readonly SortedDictionary<string, int> MeasureRefusals =
+            new SortedDictionary<string, int>(StringComparer.Ordinal);
         public int OrbitUnknown;
         public int Unclassified;
         public int Reflown;
