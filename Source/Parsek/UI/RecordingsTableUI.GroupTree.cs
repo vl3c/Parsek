@@ -49,22 +49,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a child sub-group would render anything. A visible group
-        /// always renders its header row; a hidden group (under an active hide
-        /// filter) renders only its nested Unfinished Flights escape hatch, if
-        /// any. Mirrors the hide-escape early-return in <see cref="DrawGroupTree"/>.
-        /// </summary>
-        private static bool ChildGroupRendersAnything(string childGroupName)
-        {
-            if (GroupHierarchyStore.HideActive && GroupHierarchyStore.IsGroupHidden(childGroupName))
-            {
-                var nested = CollectUnfinishedFlightsForTreeGroup(childGroupName);
-                return nested != null && nested.Count > 0;
-            }
-            return true;
-        }
-
-        /// <summary>
         /// Recursively draws a group and its children. Returns true if the recording list was modified.
         /// </summary>
         private bool DrawGroupTree(string groupName, int depth,
@@ -73,7 +57,6 @@ namespace Parsek
             Dictionary<string, List<int>> chainToRecs,
             Dictionary<string, List<string>> grpChildren,
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
-            string treeConnector = null,
             string parentGroupName = null)
         {
             // Compute this tree's unfinished-flight members up front so the
@@ -108,7 +91,7 @@ namespace Parsek
             List<GroupDisplayBlock> displayBlocks = ResolveFolderDisplayBlocks(
                 groupName, committed, grpToRecs, chainToRecs, out absorbedRootMembers);
 
-            float indent = SelfConnectorIndent(depth);
+            float indent = RowIndent(depth);
 
             // -- Group header --
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
@@ -118,14 +101,14 @@ namespace Parsek
             bool newEnabled = GUILayout.Toggle(allEnabled,
                 new GUIContent("",
                     "Turn ghost playback on or off for every recording in this folder and its subfolders."),
-                GUILayout.Width(ColW_Enable));
+                rowToggle, GUILayout.Width(ColW_Enable));
             if (newEnabled != allEnabled)
             {
                 ApplyGroupPlaybackEnabledToggle(groupName, descendants, committed, newEnabled);
             }
 
-            // Spacer for # column (fixed-width label for alignment with recording rows)
-            GUILayout.Label("", GUILayout.Width(ColW_Index));
+            // Spacer for # column (the # cell's style, for alignment with recording rows)
+            GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
 
             // Lead-gap before Name column (see DrawRecordingRow for rationale).
             GUILayout.Space(NameColumnLeadGap);
@@ -142,9 +125,10 @@ namespace Parsek
                 bool cancelGrp = Event.current.type == EventType.KeyDown &&
                     Event.current.keyCode == KeyCode.Escape;
 
-                GUILayout.Label(arrow, GUILayout.Width(15));
+                GUILayout.Label(arrow, rowRenameArrowLabel, GUILayout.Width(15));
                 GUI.SetNextControlName("GrpRename");
-                renamingGroupText = GUILayout.TextField(renamingGroupText, GUILayout.ExpandWidth(true));
+                renamingGroupText = GUILayout.TextField(renamingGroupText, rowTextField,
+                    GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
                 activeRenameRect = GUILayoutUtility.GetLastRect();
 
                 if (!renamingGroupFocused)
@@ -160,12 +144,13 @@ namespace Parsek
             {
                 // Display label only: "Mission / Debris" drawn under "Mission" reads "Debris".
                 // The rename seed below, the stores and the census seam keep the full name.
+                // Every folder name is bold (owner, 2026-12-04: mission and Debris folders bold).
                 string groupLabel = GroupPickerPresentation.DisplayLabelUnderParent(
                     groupName, parentGroupName);
                 if (GUILayout.Button(
-                    new GUIContent(BuildGroupHeaderLabel(treeConnector, arrow, groupLabel, memberCount),
+                    new GUIContent(BuildGroupHeaderLabel(arrow, groupLabel, memberCount),
                         "Click to expand or collapse; double-click to rename (a name in use, or one with = { }, is refused)."),
-                    GUI.skin.label, GUILayout.ExpandWidth(true)))
+                    rowFolderHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true)))
                 {
                     float t = Time.realtimeSinceStartup;
                     HandleGroupHeaderClick(groupName, committed, ref expanded, memberCount, t);
@@ -284,7 +269,8 @@ namespace Parsek
                     grpRouteBound
                         ? new GUIContent("", "Looped by route")
                         : new GUIContent("",
-                            "Replay every recording in this folder on a repeating schedule."));
+                            "Replay every recording in this folder on a repeating schedule."),
+                    rowToggle);
                 DisabledHoverEcho.CarryLastControl(
                     grpLoopDrawnEnabled, LoopToggleDisabledReason(null));
                 GUI.enabled = prevGrpLoopEnabled;
@@ -485,7 +471,8 @@ namespace Parsek
             GUILayout.FlexibleSpace();
             bool newAllHidden = GUILayout.Toggle(allHidden,
                 new GUIContent("",
-                    "Archive every recording in this folder, so the whole folder drops out while the Archive filter is on."));
+                    "Archive every recording in this folder, so the whole folder drops out while the Archive filter is on."),
+                rowToggle);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (newAllHidden != allHidden)
@@ -570,13 +557,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The folder header button's text: tree connector, arrow, the display label and the
-        /// descendant count.
+        /// The folder header button's text: arrow, the display label and the descendant count.
         /// </summary>
-        internal static string BuildGroupHeaderLabel(string treeConnector, string arrow,
-            string groupLabel, int memberCount)
+        internal static string BuildGroupHeaderLabel(string arrow, string groupLabel, int memberCount)
         {
-            return $"{treeConnector ?? ""}{arrow} {groupLabel} ({memberCount})";
+            return $"{arrow} {groupLabel} ({memberCount})";
         }
 
         /// <summary>
@@ -910,37 +895,12 @@ namespace Parsek
             // -- Draw children --
             // Children render in three sections, in order: display blocks
             // (chain/grouped blocks + single recording rows), child sub-groups,
-            // then the nested Unfinished Flights virtual group. Exactly one
-            // section owns the corner (└─) connector; the last child in that
-            // section that actually renders gets the corner, every earlier
-            // sibling gets the tee (├─). Sections / rows that render nothing
-            // (filtered out under the hide filter, inactive-for-display, or a
-            // hidden child group with no escape hatch) are excluded from the
-            // "last visible" computation so the corner never lands on a row
-            // that draws nothing. `displayBlocks` arrives already built (and, on a mission
-            // folder, with the launched vessel's block flattened into single rows).
-            int lastVisibleBlockIdx = -1;
-            if (displayBlocks != null)
-            {
-                for (int i = 0; i < displayBlocks.Count; i++)
-                    if (DisplayBlockRendersAnything(displayBlocks[i], committed, supersedes))
-                        lastVisibleBlockIdx = i;
-            }
-
+            // then the nested Unfinished Flights virtual group, each one tree
+            // level (RowIndent) right of this folder. `displayBlocks` arrives
+            // already built (and, on a mission folder, with the launched vessel's
+            // block flattened into single rows).
             List<string> children;
             grpChildren.TryGetValue(groupName, out children);
-            int lastRenderableChildGroupIdx = -1;
-            if (children != null)
-            {
-                for (int c = 0; c < children.Count; c++)
-                    if (ChildGroupRendersAnything(children[c]))
-                        lastRenderableChildGroupIdx = c;
-            }
-
-            TreeChildSection cornerSection = ResolveLastChildSection(
-                hasVisibleBlock: lastVisibleBlockIdx >= 0,
-                hasRenderableChildGroup: lastRenderableChildGroupIdx >= 0,
-                hasRenderableVirtual: hasNestedUnfinished);
 
             // STASH is a mirror, not a destination: when this tree owns
             // Unfinished Flight members (rendered below as the nested
@@ -956,7 +916,7 @@ namespace Parsek
                 // under a drawn header moves one level in; every other child keeps its place, so
                 // the folder's later children read as the headers' siblings.
                 SectionLayoutStep[] sectionLayout = PlanFolderSectionLayout(displayBlocks, committed,
-                    supersedes, itemsFollow: cornerSection != TreeChildSection.Block);
+                    supersedes);
                 for (int i = 0; i < displayBlocks.Count; i++)
                 {
                     var block = displayBlocks[i];
@@ -964,19 +924,16 @@ namespace Parsek
                         continue;
 
                     SectionLayoutStep step = sectionLayout != null ? sectionLayout[i] : default(SectionLayoutStep);
-                    string connector = sectionLayout != null
-                        ? TreeConnector(step.RowIsLast)
-                        : TreeConnector(cornerSection == TreeChildSection.Block && i == lastVisibleBlockIdx);
                     if (step.Header != null)
-                        DrawSectionHeaderRow(step.Header, ChildConnectorIndent(depth), step.HeaderIsLast);
+                        DrawSectionHeaderRow(step.Header, RowIndent(depth + 1));
                     if (block.Members.Count > 1)
                     {
                         if (DrawGroupedRecordingBlock(block.Key, block.DisplayName,
-                            block.Members, depth + 1, committed, now, supersedes, connector))
+                            block.Members, depth + 1, committed, now, supersedes))
                             return true;
                     }
                     else if (DrawRecordingRow(block.Members[0], committed, now,
-                        ChildConnectorIndent(step.Nested ? depth + 1 : depth), supersedes, connector))
+                        RowIndent(step.Nested ? depth + 2 : depth + 1), supersedes))
                         return true;
                 }
             }
@@ -986,10 +943,8 @@ namespace Parsek
             {
                 for (int c = 0; c < children.Count; c++)
                 {
-                    string connector = TreeConnector(
-                        cornerSection == TreeChildSection.ChildGroup && c == lastRenderableChildGroupIdx);
                     if (DrawGroupTree(children[c], depth + 1, committed, now,
-                        grpToRecs, chainToRecs, grpChildren, supersedes, connector,
+                        grpToRecs, chainToRecs, grpChildren, supersedes,
                         parentGroupName: groupName))
                         return true;
                 }
@@ -1003,8 +958,7 @@ namespace Parsek
             // `nestedUnfinished` was already computed at the top of
             // DrawGroupTree so the hide-escape path can use it too.
             if (hasNestedUnfinished
-                && DrawVirtualUnfinishedFlightsGroup(committed, now, supersedes, depth + 1, nestedUnfinished,
-                    TreeConnector(cornerSection == TreeChildSection.Virtual)))
+                && DrawVirtualUnfinishedFlightsGroup(committed, now, supersedes, depth + 1, nestedUnfinished))
                 return true;
 
             return false;

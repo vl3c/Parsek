@@ -12,14 +12,79 @@ namespace Parsek
     internal partial class RecordingsTableUI
     {
         /// <summary>A body label style on the house table cell (header-matched horizontal
-        /// text inset), with this table's zero vertical padding. Must run inside a draw.</summary>
+        /// text inset), as tall as a default-size button (the cell's own vertical padding) and
+        /// with no vertical margins, so a row is one button high and the only gap between rows
+        /// is the row style's (owner, 2026-12-04: "keep default button size, but tighten the
+        /// spacing"). Must run inside a draw.</summary>
         private GUIStyle NewTableCellLabelStyle()
         {
             GUIStyle tableCell = parentUI.GetTableCellStyle();
             return new GUIStyle(tableCell)
             {
-                padding = new RectOffset(tableCell.padding.left, tableCell.padding.right, 0, 0)
+                margin = new RectOffset(tableCell.margin.left, tableCell.margin.right, 0, 0)
             };
+        }
+
+        /// <summary>A copy of <paramref name="source"/> drawn in <paramref name="cell"/>'s line
+        /// box: the cell's vertical padding and margins, the source's horizontal ones. Every
+        /// cell of a row built this way is one row line high, so the row is too.</summary>
+        internal static GUIStyle InBodyLineBox(GUIStyle source, GUIStyle cell)
+        {
+            return new GUIStyle(source)
+            {
+                padding = new RectOffset(source.padding.left, source.padding.right,
+                    cell.padding.top, cell.padding.bottom),
+                margin = new RectOffset(source.margin.left, source.margin.right,
+                    cell.margin.top, cell.margin.bottom),
+            };
+        }
+
+        /// <summary>A copy of <paramref name="source"/> that keeps its own size (padding) and
+        /// horizontal margins but takes <paramref name="cell"/>'s vertical margins, so a
+        /// default-height button or text field adds no extra gap to its row (owner, 2026-12-04:
+        /// "keep default button size, but tighten the spacing").</summary>
+        internal static GUIStyle InCellMargins(GUIStyle source, GUIStyle cell)
+        {
+            return new GUIStyle(source)
+            {
+                margin = new RectOffset(source.margin.left, source.margin.right,
+                    cell.margin.top, cell.margin.bottom),
+            };
+        }
+
+        /// <summary>The top margin that centres a control of <paramref name="controlHeight"/>
+        /// in a row line of <paramref name="lineHeight"/> (the odd pixel goes on top); the
+        /// bottom margin is the rest. Pure.</summary>
+        internal static int CenteringMarginTop(float controlHeight, float lineHeight)
+        {
+            int extra = Math.Max(0, (int)Math.Round(lineHeight - controlHeight));
+            return extra - extra / 2;
+        }
+
+        internal static int CenteringMarginBottom(float controlHeight, float lineHeight)
+        {
+            int extra = Math.Max(0, (int)Math.Round(lineHeight - controlHeight));
+            return extra / 2;
+        }
+
+        /// <summary>A row's tree text style: the body cell (one button high, the column
+        /// header's horizontal text inset), never wrapped, clipped at its cell, as the Mission
+        /// Profile window's Element text. Must run inside a draw.</summary>
+        private GUIStyle NewRowTextStyle(bool bold, bool richText)
+        {
+            GUIStyle style = NewTableCellLabelStyle();
+            style.wordWrap = false;
+            style.clipping = TextClipping.Clip;
+            style.richText = richText;
+            if (bold) style.fontStyle = FontStyle.Bold;
+            return style;
+        }
+
+        /// <summary>The distance from one body row to the next: the row's line box plus the
+        /// gap IMGUI leaves between two stacked rows (the larger of the facing margins). Pure.</summary>
+        internal static float BodyRowPitch(float lineBoxHeight, int rowMarginTop, int rowMarginBottom)
+        {
+            return lineBoxHeight + Math.Max(rowMarginTop, rowMarginBottom);
         }
 
         private void EnsurePhaseStyles()
@@ -88,9 +153,36 @@ namespace Parsek
 
             // Body-row # (index) number: MiddleCenter so 1-3 digit values line up visually
             // under the "#" header character (which is also MiddleCenter in boldHeaderInnerLabel).
-            indexRowStyle = new GUIStyle(GUI.skin.label)
+            indexRowStyle = InBodyLineBox(GUI.skin.label, bodyCellLabel);
+            indexRowStyle.alignment = TextAnchor.MiddleCenter;
+
+            // The rows' tree text in the body cell's line box, styled like the Mission Profile
+            // window's rows (owner, 2026-12-04). The line is one default-size button high, and
+            // buttons and text fields keep the skin's size with the cell's zero vertical
+            // margins, so no control adds a gap to its row. Names neither
+            // wrap nor push the columns: a long one is clipped in its cell (and still reads in
+            // full in the rename field).
+            rowNameLabel = NewRowTextStyle(bold: false, richText: true);
+            rowBlockHeaderLabel = NewRowTextStyle(bold: false, richText: false);
+            rowFolderHeaderLabel = NewRowTextStyle(bold: true, richText: false);
+            // The rename arrow sits in a 15 px box: no cell inset, or the glyph is clipped.
+            rowRenameArrowLabel = new GUIStyle(rowFolderHeaderLabel)
             {
-                alignment = TextAnchor.MiddleCenter
+                padding = new RectOffset(0, 0, rowFolderHeaderLabel.padding.top, rowFolderHeaderLabel.padding.bottom)
+            };
+            rowSectionHeaderLabel = NewRowTextStyle(bold: true, richText: true);
+            rowButtonFlush = InCellMargins(bodyCellButtonFlush, bodyCellLabel);
+            rowButtonCompact = InCellMargins(bodyCellButtonCompact, bodyCellLabel);
+            rowTextFieldFlush = InCellMargins(bodyCellTextFieldFlush, bodyCellLabel);
+            rowTextField = InCellMargins(GUI.skin.textField, bodyCellLabel);
+            // The checkbox keeps its skin size, centred in the row line by its margins.
+            float rowLineHeight = bodyCellLabel.CalcHeight(new GUIContent("Xy"), 100f);
+            float skinToggleHeight = GUI.skin.toggle.CalcHeight(GUIContent.none, 20f);
+            rowToggle = new GUIStyle(GUI.skin.toggle)
+            {
+                margin = new RectOffset(GUI.skin.toggle.margin.left, GUI.skin.toggle.margin.right,
+                    CenteringMarginTop(skinToggleHeight, rowLineHeight),
+                    CenteringMarginBottom(skinToggleHeight, rowLineHeight)),
             };
 
             // Container style for boxed header cells wrapping a toggle. Clones the
@@ -138,6 +230,26 @@ namespace Parsek
                 vScrollDesc + " " +
                 $"vScroll.footprint={ParsekUI.VerticalScrollbarFootprintWidth().ToString("0.##", CultureInfo.InvariantCulture)} " +
                 $"tableHeaderGutter={ParsekUI.VerticalScrollbarGutterWidth().ToString("0.##", CultureInfo.InvariantCulture)}");
+
+            // The row line box against the skin's own control heights: what each body row
+            // cell measures now, and what it measured with the skin's vertical terms.
+            var probe = new GUIContent("Xy");
+            ParsekLog.Verbose("UI", string.Format(CultureInfo.InvariantCulture,
+                "Rec table row line box: cell={0:0.#} name={1:0.#} index={2:0.#} button={3:0.#} (skin {4:0.#}) "
+                + "toggle={5:0.#} (skin {6:0.#}) textField={7:0.#} (skin {8:0.#}) label(skin)={9:0.#} "
+                + "cell.margin=T{10}/B{11} toggle.margin=T{12}/B{13} button.margin=T{14}/B{15} (skin T{16}/B{17}) "
+                + "row.margin=T{18}/B{19}",
+                bodyCellLabel.CalcHeight(probe, 100f), rowNameLabel.CalcHeight(probe, 100f),
+                indexRowStyle.CalcHeight(probe, 100f),
+                rowButtonFlush.CalcHeight(probe, 100f), GUI.skin.button.CalcHeight(probe, 100f),
+                rowToggle.CalcHeight(GUIContent.none, 20f), GUI.skin.toggle.CalcHeight(GUIContent.none, 20f),
+                rowTextFieldFlush.CalcHeight(probe, 100f), GUI.skin.textField.CalcHeight(probe, 100f),
+                GUI.skin.label.CalcHeight(probe, 100f),
+                bodyCellLabel.margin.top, bodyCellLabel.margin.bottom,
+                rowToggle.margin.top, rowToggle.margin.bottom,
+                rowButtonFlush.margin.top, rowButtonFlush.margin.bottom,
+                GUI.skin.button.margin.top, GUI.skin.button.margin.bottom,
+                parentUI.GetTableRowStyle().margin.top, parentUI.GetTableRowStyle().margin.bottom));
 
             // Arm one-shot alignment capture so the next header+row draw dumps actual rects.
             ArmAlignmentDebug();
@@ -345,7 +457,12 @@ namespace Parsek
             // Cross-link scroll: apply deferred scroll from previous frame's row detection
             if (pendingScrollRowIndex >= 0)
             {
-                recordingsScrollPos.y = pendingScrollRowIndex * 22f;
+                GUIStyle rowStyle = parentUI.GetTableRowStyle();
+                // A row is as tall as its tallest cell: the skin-size buttons, not the text.
+                var probe = new GUIContent("Xy");
+                recordingsScrollPos.y = pendingScrollRowIndex * BodyRowPitch(
+                    Math.Max(bodyCellLabel.CalcHeight(probe, 100f), rowButtonFlush.CalcHeight(probe, 100f)),
+                    rowStyle.margin.top, rowStyle.margin.bottom);
                 ParsekLog.Verbose("UI",
                     $"Cross-link: applied deferred scroll to rendered row {pendingScrollRowIndex}");
                 pendingScrollRowIndex = -1;

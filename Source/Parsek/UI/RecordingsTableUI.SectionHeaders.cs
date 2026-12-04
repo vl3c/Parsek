@@ -29,11 +29,6 @@ namespace Parsek
 
         private const int BlockSectionGroupingsCap = 512;
 
-        private GUIStyle sectionHeaderLabel;
-        private GUIStyle sectionHeaderLabelSource;
-        private GUIStyle sectionHeaderToggleSlot;
-        private GUIStyle sectionHeaderToggleSlotSource;
-
         internal static RecordingSectionCacheKey CurrentSectionCacheKey()
             => new RecordingSectionCacheKey(RecordingStore.StateVersion,
                 EffectiveState.CurrentSupersedeStateVersion(), DisplayNames.Version);
@@ -170,12 +165,8 @@ namespace Parsek
             /// <summary>Non-null: draw this header row before the slot, at the container's own
             /// level.</summary>
             public string Header;
-            /// <summary>The header takes the corner connector (else the tee).</summary>
-            public bool HeaderIsLast;
             /// <summary>The slot's row draws one tree level deeper, under its header.</summary>
             public bool Nested;
-            /// <summary>The slot's row takes the corner connector at its own level.</summary>
-            public bool RowIsLast;
         }
 
         /// <summary>The slot of row <paramref name="row"/> of <paramref name="grouping"/>; its
@@ -199,16 +190,13 @@ namespace Parsek
         /// row with no sections and every later sibling read as the header's siblings, never as
         /// part of the last group. A header is drawn before the first VISIBLE slot of its group
         /// (adjacency over visible slots, so a group whose rows are all hidden draws no header).
-        /// Within a group the last visible row takes the corner; at the container's level the
-        /// last visible item (a header or an unheaded slot) takes it unless
-        /// <paramref name="itemsFollow"/> (later siblings drawn after the slots). With no headed
-        /// slot the result is exactly the table's plain connectors. Pure.
+        /// With no headed slot no step carries a header or nests. Pure.
         /// </summary>
-        internal static SectionLayoutStep[] PlanSectionLayout(IReadOnlyList<SectionLayoutSlot> slots, bool itemsFollow)
+        internal static SectionLayoutStep[] PlanSectionLayout(IReadOnlyList<SectionLayoutSlot> slots)
         {
             int n = slots?.Count ?? 0;
             var steps = new SectionLayoutStep[n];
-            int lastLevelItem = -1, previousGroup = -1;
+            int previousGroup = -1;
             for (int i = 0; i < n; i++)
             {
                 SectionLayoutSlot slot = slots[i];
@@ -216,18 +204,7 @@ namespace Parsek
                 if (!slot.Visible) continue;
                 if (slot.Group >= 0 && slot.Group != previousGroup)
                     steps[i].Header = slot.Header ?? "";
-                if (slot.Group < 0 || steps[i].Header != null) lastLevelItem = i;
                 previousGroup = slot.Group;
-            }
-            int nextGroup = int.MinValue;
-            for (int i = n - 1; i >= 0; i--)
-            {
-                SectionLayoutSlot slot = slots[i];
-                if (!slot.Visible) continue;
-                bool levelLast = i == lastLevelItem && !itemsFollow;
-                steps[i].RowIsLast = slot.Group >= 0 ? slot.Group != nextGroup : levelLast;
-                steps[i].HeaderIsLast = steps[i].Header != null && levelLast;
-                nextGroup = slot.Group;
             }
             return steps;
         }
@@ -239,8 +216,7 @@ namespace Parsek
         /// headers), so a folder with no headers allocates nothing here.
         /// </summary>
         private SectionLayoutStep[] PlanFolderSectionLayout(List<GroupDisplayBlock> blocks,
-            IReadOnlyList<Recording> committed, IReadOnlyList<RecordingSupersedeRelation> supersedes,
-            bool itemsFollow)
+            IReadOnlyList<Recording> committed, IReadOnlyList<RecordingSupersedeRelation> supersedes)
         {
             if (blocks == null) return null;
             SectionLayoutSlot[] slots = null;
@@ -286,7 +262,7 @@ namespace Parsek
                     slots[i] = slot;
                 }
             }
-            return slots == null ? null : PlanSectionLayout(slots, itemsFollow);
+            return slots == null ? null : PlanSectionLayout(slots);
         }
 
         /// <summary>The section layout of a chain or grouped block's member rows (nothing is
@@ -298,51 +274,27 @@ namespace Parsek
             var slots = new SectionLayoutSlot[members.Count];
             for (int m = 0; m < members.Count; m++)
                 slots[m] = SectionSlotOf(grouping, m, IsRowVisible(committed[members[m]], supersedes), 0);
-            return PlanSectionLayout(slots, itemsFollow: false);
+            return PlanSectionLayout(slots);
         }
 
         // One header row in the table's row style: blank Enable and # cells, then the header in
-        // the Name column at the container's own level (the indent and connector its rows had
-        // before they moved one level in under it), in the table's bold header weight. No
-        // tooltip, no control: it is text between the rows.
-        private void DrawSectionHeaderRow(string header, float indentPx, bool isLast)
+        // the Name column at the container's own level (the indent its rows had before they
+        // moved one level in under it), in the folder names' bold. No tooltip, no control: it
+        // is text between the rows.
+        private void DrawSectionHeaderRow(string header, float indentPx)
         {
-            EnsureSectionHeaderStyles();
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
-            GUILayout.Label("", sectionHeaderToggleSlot, GUILayout.Width(ColW_Enable));
+            // The Enable cell's footprint without the checkbox: the row toggle's own rect, so
+            // the header's Name text lines up with the rows'.
+            GUILayoutUtility.GetRect(GUIContent.none, rowToggle, GUILayout.Width(ColW_Enable));
             GUILayout.Label("", indexRowStyle, GUILayout.Width(ColW_Index));
             GUILayout.Space(NameColumnLeadGap);
             if (indentPx > 0f) GUILayout.Space(indentPx);
-            GUILayout.Label(TreeConnector(isLast) + TreeCaret.InlineEmptySlot
-                    + MissionPresentation.EscapeRichText(header),
-                sectionHeaderLabel, GUILayout.ExpandWidth(true));
+            GUILayout.Label(TreeCaret.InlineEmptySlot + MissionPresentation.EscapeRichText(header),
+                rowSectionHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
             GUILayout.EndHorizontal();
             // The cross-link scroll steps one row pitch per drawn row; a header is one more.
             renderedRowCounter++;
-        }
-
-        private void EnsureSectionHeaderStyles()
-        {
-            GUIStyle label = GUI.skin.label;
-            if (sectionHeaderLabel == null || !ReferenceEquals(sectionHeaderLabelSource, label))
-            {
-                sectionHeaderLabel = TreeCaret.RichTextCopy(label);
-                sectionHeaderLabel.fontStyle = FontStyle.Bold;
-                sectionHeaderLabel.wordWrap = false;
-                sectionHeaderLabelSource = label;
-            }
-            GUIStyle toggle = GUI.skin.toggle;
-            if (sectionHeaderToggleSlot == null || !ReferenceEquals(sectionHeaderToggleSlotSource, toggle))
-            {
-                // The Enable cell's footprint without the checkbox: a label with the toggle's
-                // margins, so the header's Name text lines up with the rows'.
-                sectionHeaderToggleSlot = new GUIStyle(label)
-                {
-                    margin = new RectOffset(toggle.margin.left, toggle.margin.right,
-                        toggle.margin.top, toggle.margin.bottom),
-                };
-                sectionHeaderToggleSlotSource = toggle;
-            }
         }
     }
 }

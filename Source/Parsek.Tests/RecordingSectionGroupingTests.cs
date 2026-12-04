@@ -52,7 +52,7 @@ namespace Parsek.Tests
             var slots = new List<RecordingsTableUI.SectionLayoutSlot>();
             for (int i = 0; i < g.GroupOfRow.Length; i++)
                 slots.Add(RecordingsTableUI.SectionSlotOf(g, i, !hidden.Contains(i), 0));
-            return RecordingsTableUI.PlanSectionLayout(slots, false).Select(s => s.Header).ToList();
+            return RecordingsTableUI.PlanSectionLayout(slots).Select(s => s.Header).ToList();
         }
 
         // catches: two recordings of one line flown at once (one wholly inside the other) cut
@@ -366,17 +366,17 @@ namespace Parsek.Tests
                 Visible = visible, Group = group, Header = group >= 0 ? (header ?? "G" + group) : null,
             };
 
-        // A compact picture of a plan, one entry per slot: "[H]" a header before it ("\" corner,
-        // "+" tee), then the row's own connector at its level ("  " nested one level in).
+        // A compact picture of a plan, one entry per slot: "#H" a header before it, then the
+        // row ("  " nested one level in, under its header).
         private static string Picture(RecordingsTableUI.SectionLayoutStep[] steps,
             IReadOnlyList<RecordingsTableUI.SectionLayoutSlot> slots)
         {
             var parts = new List<string>();
             for (int i = 0; i < steps.Length; i++)
             {
-                if (steps[i].Header != null) parts.Add((steps[i].HeaderIsLast ? "\\" : "+") + steps[i].Header);
+                if (steps[i].Header != null) parts.Add("#" + steps[i].Header);
                 if (!slots[i].Visible) continue;
-                parts.Add((steps[i].Nested ? "  " : "") + (steps[i].RowIsLast ? "\\" : "+") + "r" + i);
+                parts.Add((steps[i].Nested ? "  " : "") + "r" + i);
             }
             return string.Join(" ", parts);
         }
@@ -393,12 +393,8 @@ namespace Parsek.Tests
                 Slot(true), // another vessel's row (a probe with Fly / Seal)
                 Slot(true), // the Debris (N) block
             };
-            // STASH or a child group follows the blocks.
-            Assert.Equal("+Ascent   +r0   \\r1 +Circularization   +r2   \\r3 +r4 +r5",
-                Picture(RecordingsTableUI.PlanSectionLayout(slots, itemsFollow: true), slots));
-            // Nothing follows: the last block takes the corner, the headers stay tees.
-            Assert.Equal("+Ascent   +r0   \\r1 +Circularization   +r2   \\r3 +r4 \\r5",
-                Picture(RecordingsTableUI.PlanSectionLayout(slots, itemsFollow: false), slots));
+            Assert.Equal("#Ascent   r0   r1 #Circularization   r2   r3 r4 r5",
+                Picture(RecordingsTableUI.PlanSectionLayout(slots), slots));
         }
 
         // catches: a row with no sections (it closes its group) drawn under the previous header.
@@ -406,50 +402,37 @@ namespace Parsek.Tests
         public void Layout_HeadedGroupFollowedByASectionlessRow_TheRowIsNotNested()
         {
             var slots = new[] { Slot(true, 0, "A"), Slot(true, 0, "A"), Slot(true) };
-            RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(slots, false);
-            Assert.Equal("+A   +r0   \\r1 \\r2", Picture(steps, slots));
+            RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(slots);
+            Assert.Equal("#A   r0   r1 r2", Picture(steps, slots));
             Assert.False(steps[2].Nested);
             Assert.True(steps[0].Nested && steps[1].Nested);
         }
 
-        // catches: the last header of a container drawn with a tee over nothing, or with a
-        // corner while later siblings follow.
+        // catches: hidden rows leaving a header over zero drawn rows, or a hidden row between
+        // two drawn rows of one group repeating its header.
         [Fact]
-        public void Layout_LastGroupInAContainer_HeaderTakesTheCornerOnlyWhenNothingFollows()
-        {
-            var slots = new[] { Slot(true), Slot(true, 0, "A"), Slot(true, 0, "A") };
-            Assert.Equal("+r0 \\A   +r1   \\r2",
-                Picture(RecordingsTableUI.PlanSectionLayout(slots, false), slots));
-            Assert.Equal("+r0 +A   +r1   \\r2",
-                Picture(RecordingsTableUI.PlanSectionLayout(slots, true), slots));
-        }
-
-        // catches: hidden rows leaving a header over zero drawn rows, a corner on a row that
-        // draws nothing, or a header whose rows are all hidden still owning the corner.
-        [Fact]
-        public void Layout_HiddenRows_NoHeaderOverNothingAndCornersOnDrawnRows()
+        public void Layout_HiddenRows_NoHeaderOverNothing()
         {
             var slots = new[]
             {
                 Slot(true, 0, "A"), Slot(false, 0, "A"), Slot(false, 1, "B"), Slot(false, 1, "B"), Slot(true),
             };
-            Assert.Equal("+A   \\r0 \\r4", Picture(RecordingsTableUI.PlanSectionLayout(slots, false), slots));
+            Assert.Equal("#A   r0 r4", Picture(RecordingsTableUI.PlanSectionLayout(slots), slots));
 
             var tailHidden = new[] { Slot(true, 0, "A"), Slot(true, 0, "A"), Slot(false, 0, "A") };
-            Assert.Equal("\\A   +r0   \\r1", Picture(RecordingsTableUI.PlanSectionLayout(tailHidden, false), tailHidden));
+            Assert.Equal("#A   r0   r1", Picture(RecordingsTableUI.PlanSectionLayout(tailHidden), tailHidden));
 
             var groupHidden = new[] { Slot(true), Slot(false, 0, "A"), Slot(false, 0, "A") };
-            RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(groupHidden, false);
-            Assert.Equal("\\r0", Picture(steps, groupHidden));
+            RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(groupHidden);
+            Assert.Equal("r0", Picture(steps, groupHidden));
             Assert.All(steps, s => Assert.Null(s.Header));
 
-            // A hidden row between two drawn rows of one group repeats no header.
             var middle = new[] { Slot(true, 0, "A"), Slot(false, 0, "A"), Slot(true, 0, "A") };
-            Assert.Equal("\\A   +r0   \\r2", Picture(RecordingsTableUI.PlanSectionLayout(middle, false), middle));
+            Assert.Equal("#A   r0   r2", Picture(RecordingsTableUI.PlanSectionLayout(middle), middle));
         }
 
         // catches: a block whose headers are not shown (no sections, a scattering sort) moving
-        // any row or connector: the plan must be the table's plain connectors.
+        // any row: the plan must be the rows exactly as without headers.
         [Fact]
         public void Layout_HeadersNotShown_RowsExactlyAsWithoutHeaders()
         {
@@ -460,17 +443,13 @@ namespace Parsek.Tests
             });
             Assert.False(scattered.HeadersShown);
             bool[] visible = { true, true, false };
-            foreach (bool follow in new[] { false, true })
+            var slots = new List<RecordingsTableUI.SectionLayoutSlot>();
+            for (int i = 0; i < 3; i++) slots.Add(RecordingsTableUI.SectionSlotOf(scattered, i, visible[i], 0));
+            RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(slots);
+            for (int i = 0; i < 3; i++)
             {
-                var slots = new List<RecordingsTableUI.SectionLayoutSlot>();
-                for (int i = 0; i < 3; i++) slots.Add(RecordingsTableUI.SectionSlotOf(scattered, i, visible[i], 0));
-                RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(slots, follow);
-                for (int i = 0; i < 3; i++)
-                {
-                    Assert.Null(steps[i].Header);
-                    Assert.False(steps[i].Nested);
-                    Assert.Equal(i == 1 && !follow, steps[i].RowIsLast);
-                }
+                Assert.Null(steps[i].Header);
+                Assert.False(steps[i].Nested);
             }
             SectionRowGrouping none = RecordingSectionGrouping.Group(new[] { Row("x", 0, 100, null) });
             Assert.Equal(-1, RecordingsTableUI.SectionSlotOf(none, 0, true, 5).Group);
