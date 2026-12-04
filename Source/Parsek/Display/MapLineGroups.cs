@@ -124,6 +124,10 @@ namespace Parsek
         internal const string NonePrefix = "none:";
         internal const string LoopUnit = "loop-unit";
         internal const string Overlap = "overlap";
+        /// <summary>A chain-run member replays on a loop clock of its own (the Recordings-tab
+        /// loop, any interval unit, overlapping or not, every cycle including the first) or on
+        /// its loop-synced parent's clock (2.8).</summary>
+        internal const string Loop = "loop";
         internal const string LoopShifted = "loop-shifted";
         internal const string OutsideLine = "outside-line";
         /// <summary>Build was called with no body facts (a caller error, never a line's shape).</summary>
@@ -146,6 +150,9 @@ namespace Parsek
         public bool LoopUnit;
         /// <summary>An overlap recording, or (arc Prefix) an overlap instance vessel.</summary>
         public bool Overlap;
+        /// <summary>A member replays on a loop clock that is not a loop unit's: its own loop
+        /// (<c>GhostPlaybackEngine.ShouldLoopPlayback</c>) or a loop-synced parent's.</summary>
+        public bool Loop;
         /// <summary>(arc Prefix) the pid is loop-shifted.</summary>
         public bool LoopShifted;
         /// <summary>(arc Prefix) the orbit epoch shift of the pid; 0 or NaN when none.</summary>
@@ -841,7 +848,8 @@ namespace Parsek
         /// <summary>
         /// The per-frame fallback (2.8): null when the head's group is used (its index in
         /// <paramref name="groupIndex"/>), else the reason the recording draws today's window.
-        /// Loops, overlap copies and route units are read here every frame, never at build, so
+        /// Loops (loop units, Recordings-tab loops, loop-synced children), overlap copies and
+        /// route units are read here every frame, never at build, so
         /// toggling one after the groups were built takes effect the same frame.
         /// </summary>
         internal static string FrameFallbackReason(MapGroupFrameFacts facts, IReadOnlyList<MapLineGroup> groups,
@@ -852,6 +860,7 @@ namespace Parsek
             if (facts.LineReason != null) return facts.LineReason;
             if (facts.LoopUnit) return MapGroupFallback.LoopUnit;
             if (facts.Overlap) return MapGroupFallback.Overlap;
+            if (facts.Loop) return MapGroupFallback.Loop;
             if (facts.LoopShifted || (!double.IsNaN(facts.EpochShift) && facts.EpochShift != 0))
                 return MapGroupFallback.LoopShifted;
             if (groups == null || groups.Count == 0) return MapGroupFallback.Empty;

@@ -85,6 +85,25 @@ namespace Parsek.Tests
             Assert.Equal(MapGroupFallback.Empty,
                 MapLineGroups.FrameFallbackReason(Ready(), Array.Empty<MapLineGroup>(), 500, out _));
         }
+
+        // catches (C7): a run on a loop clock that is not a unit's (a Recordings-tab loop, a
+        // loop-synced child) drawing a group; and the order: a unit and an overlap name their
+        // own reason first, a loop names its reason before a loop shift.
+        [Fact]
+        public void LoopFact_FallsBack_AfterUnitAndOverlap()
+        {
+            MapLineGroup[] g = Built();
+            MapGroupFrameFacts f = Ready();
+            f.Loop = true;
+            Assert.Equal(MapGroupFallback.Loop, MapLineGroups.FrameFallbackReason(f, g, 500, out int idx));
+            Assert.Equal(-1, idx);
+            f.LoopShifted = true;
+            Assert.Equal(MapGroupFallback.Loop, MapLineGroups.FrameFallbackReason(f, g, 500, out _));
+            f.Overlap = true;
+            Assert.Equal(MapGroupFallback.Overlap, MapLineGroups.FrameFallbackReason(f, g, 500, out _));
+            f.LoopUnit = true;
+            Assert.Equal(MapGroupFallback.LoopUnit, MapLineGroups.FrameFallbackReason(f, g, 500, out _));
+        }
     }
 
     /// <summary>The forward pass's window (3.1) and the two owner-question switches (8.1).</summary>
@@ -468,7 +487,9 @@ namespace Parsek.Tests
 
         // catches (C8): a recording with no group drawing anything but today's window: the
         // early returns of every ComputeForwardWindow reason, ResolveDrawFromUT and
-        // ResolveDrawStopUT, exactly (infinities included).
+        // ResolveDrawStopUT, exactly (infinities included). The source gate does not hold C8
+        // (MapGroupDrawGateTests passes a no-group stop of window.StopUT or a from of the bare
+        // head); this sweep does, with the cells named on the gate.
         [Fact]
         public void NoGroup_IsTodaysWindowForEveryReason()
         {
@@ -487,12 +508,20 @@ namespace Parsek.Tests
                     MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(400, 600, 700000),
                     MapLineFixtures.Conic(700, 9000, 750000),
                 },
+                // A gap (legs flown in physics) before the first conic of a new SOI: a head at 450
+                // locates the Mun conic, whose run starts at its own start (the SOI change behind
+                // it), AFTER the head. The only shape where today's From (max(runStart, head)) is
+                // not the head, past the before-data return.
+                new List<OrbitSegment>
+                {
+                    MapLineFixtures.Conic(100, 400, 700000), MapLineFixtures.Conic(500, 800, 250000, body: "Mun"),
+                },
             };
             double[] heads = { double.NaN, 10, 50, 100, 200, 399.9, 450, 650, 1000, 5000, 12000 };
             double[] ends = { double.NegativeInfinity, 950, 12000 };
             double[] starts = { double.NaN, 0, 60 };
             var reasons = new HashSet<ForwardRenderWindow.ForwardStopReason>();
-            int drawn = 0, skipped = 0;
+            int drawn = 0, skipped = 0, fromRunStart = 0;
             foreach (List<OrbitSegment> segs in sets)
             foreach (double head in heads)
             foreach (double end in ends)
@@ -508,8 +537,11 @@ namespace Parsek.Tests
                 drawn++;
                 Assert.Equal(ForwardRenderWindow.ResolveDrawFromUT(w.RunStartUT, head), d.From);
                 Assert.Equal(GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(segs, head, w.StopUT, Surface()), d.Stop);
+                if (w.RunStartUT > head) fromRunStart++;
             }
             Assert.True(drawn > 0 && skipped > 0, "drawn=" + drawn + " skipped=" + skipped);
+            // A no-group From of the bare head would pass every other draw here.
+            Assert.True(fromRunStart > 0, "no drawn case where the run starts after the head");
             foreach (ForwardRenderWindow.ForwardStopReason r in Enum.GetValues(typeof(ForwardRenderWindow.ForwardStopReason)))
                 Assert.True(reasons.Contains(r), "reason never reached: " + r);
         }
@@ -890,6 +922,274 @@ namespace Parsek.Tests
             Assert.Equal(8, MapLineGroups.ForwardArcSampleIndex(uts, 10, 9e9));
             Assert.Equal(0, MapLineGroups.ForwardArcSampleIndex(uts, 1, 9e9));
             Assert.Equal(0, MapLineGroups.ForwardArcSampleIndex(uts, uts.Count, double.NaN));
+        }
+    }
+
+    /// <summary>
+    /// Every looped playback keeps today's window (design-map-lines-by-section.md 1.2, 1.4, 2.8,
+    /// 5, C7): the run's loop facts (<c>ResolveRunLoopFacts</c> over the real chain run), the
+    /// lookup's answer and its logged <c>groupSrc=</c> token, and the forward window, from the
+    /// head UT the map samples (<c>ResolveTrackingStationSampleUT</c>, the standalone loop clock
+    /// included). The mirrors: a loop switched off gets its group.
+    /// </summary>
+    [Collection("Sequential")]
+    public class MapGroupLoopRunTests : IDisposable
+    {
+        private static readonly Func<string, double> Mu = body => 3.5316e12;
+
+        public MapGroupLoopRunTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        public void Dispose()
+        {
+            ParsekSettings.CurrentOverrideForTesting = null;
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private sealed class SliceSource : IRecordingSectionSource
+        {
+            internal readonly Dictionary<string, List<RecordingSectionSlice>> Trees =
+                new Dictionary<string, List<RecordingSectionSlice>>(StringComparer.Ordinal);
+
+            public RecordingSectionSlice ForRecording(string treeId, string recordingId)
+            {
+                if (treeId != null && Trees.TryGetValue(treeId, out List<RecordingSectionSlice> slices))
+                    foreach (RecordingSectionSlice s in slices)
+                        if (s.RecordingId == recordingId) return s;
+                return RecordingSectionSlice.None(recordingId, RecordingSectionReason.NotOnALine);
+            }
+
+            public void CollectTree(string treeId, List<RecordingSectionSlice> into)
+            {
+                if (Trees.TryGetValue(treeId, out List<RecordingSectionSlice> slices)) into.AddRange(slices);
+            }
+        }
+
+        private static GhostTrajectoryPolylineRenderer.BodySurfaceProvider Surface()
+            => (string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+            {
+                info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = 600000 };
+                return true;
+            };
+
+        private static Recording Rec(string id, double start, double end, bool loop = false,
+            LoopTimeUnit unit = LoopTimeUnit.Sec, double interval = 30000, string chain = null, int branch = 0)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id, VesselName = id, TreeId = "t1", PlaybackEnabled = true,
+                LoopPlayback = loop, LoopTimeUnit = unit, LoopIntervalSeconds = interval,
+                ChainId = chain, ChainBranch = branch,
+            };
+            rec.Points.Add(new TrajectoryPoint { ut = start, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = end, bodyName = "Kerbin" });
+            return rec;
+        }
+
+        // One stay over 0..10000 with an orbit change ahead (a group with a stop past today's).
+        private static MapGroupLookup Lookup(params Recording[] onTheLine)
+        {
+            RecordingSectionLine line = MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 10000, first: MapLineFixtures.InOrbit(),
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.PlaneChange, 3000, 3040) }));
+            var src = new SliceSource();
+            var slices = new List<RecordingSectionSlice>();
+            foreach (Recording r in onTheLine)
+                slices.Add(new RecordingSectionSlice
+                {
+                    RecordingId = r.RecordingId, Line = line, Sections = line.Sections,
+                    StartUT = line.LineStartUT, EndUT = line.LineEndUT,
+                });
+            src.Trees["t1"] = slices;
+            return new MapGroupLookup(src, RecordingOptimizer.StockBodyFacts);
+        }
+
+        private struct RunReading
+        {
+            public double Head;
+            public bool Hidden;
+            public MapGroupFrameFacts Facts;
+            public MapGroupAnswer Answer;
+            public string Tokens;
+            public GhostTrajectoryPolylineRenderer.ForwardRunWindow Window;
+            public GhostTrajectoryPolylineRenderer.ForwardRunWindow Todays;
+        }
+
+        // The renderer's reads for the run of committed[index] at live UT: the map's head, the
+        // chain run, its loop facts, the lookup (head member first), and the forward window
+        // with the answer's group and with none (today's).
+        private static RunReading Read(List<Recording> committed, int index, double liveUT, MapGroupLookup lookup)
+        {
+            Recording rec = committed[index];
+            GhostPlaybackLogic.LoopUnitSet units = GhostPlaybackLogic.LoopUnitSet.Empty.WithStandaloneLoopSource(committed);
+            var r = new RunReading();
+            r.Head = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                index, rec.StartUT, rec.EndUT, liveUT, units, out r.Hidden);
+            var members = new List<(int index, Recording rec)>();
+            GhostTrajectoryPolylineRenderer.CollectChainRunMembers(committed, rec, index, members, units);
+            r.Facts = GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(members, units, committed);
+            var candidates = new List<MapGroupCandidate>();
+            foreach ((int index, Recording rec) m in members)
+                if (r.Head >= m.rec.StartUT && r.Head <= m.rec.EndUT)
+                {
+                    candidates.Add(new MapGroupCandidate(m.rec.TreeId, m.rec.RecordingId));
+                    break;
+                }
+            foreach ((int index, Recording rec) m in members)
+                if (!candidates.Any(c => c.RecordingId == m.rec.RecordingId))
+                    candidates.Add(new MapGroupCandidate(m.rec.TreeId, m.rec.RecordingId));
+            r.Answer = lookup.Resolve(rec.RecordingId, candidates, r.Facts, r.Head, 1);
+            r.Tokens = MapGroupLookup.FormatRenderRunTokens(r.Answer, MapGroupLookup.PieceNone);
+            var segs = new List<OrbitSegment> { MapLineFixtures.Conic(0, 10000, 700000) };
+            ForwardRenderWindow.ForwardWindow w = ForwardRenderWindow.ComputeForwardWindow(segs, r.Head, Mu, 10000, 0);
+            r.Window = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, r.Answer.Group, segs, r.Head, 10000, Surface());
+            r.Todays = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(w, null, segs, r.Head, 10000, Surface());
+            return r;
+        }
+
+        private static void AssertTodaysWindow(RunReading r, string reason)
+        {
+            Assert.False(r.Answer.FromProfile, "drew from its Profile group: " + r.Answer.Src);
+            Assert.Null(r.Answer.Group);
+            Assert.Equal(reason, r.Answer.Reason);
+            Assert.EndsWith(" groupSrc=fallback:" + reason, r.Tokens);
+            Assert.Equal(r.Todays.Draw, r.Window.Draw);
+            Assert.Equal(r.Todays.From, r.Window.From);
+            Assert.Equal(r.Todays.Stop, r.Window.Stop);
+            Assert.False(r.Window.FromProfile);
+        }
+
+        private static void AssertGroup(RunReading r)
+        {
+            Assert.True(r.Answer.FromProfile, "fell back: " + r.Answer.Src);
+            Assert.NotNull(r.Answer.Group);
+            Assert.EndsWith(" groupSrc=profile", r.Tokens);
+            Assert.True(r.Window.FromProfile);
+        }
+
+        // catches (C7, 1.2): a Recordings-tab loop (period longer than the duration: neither an
+        // overlap nor a loop unit) drawing its Profile group on the replayed cycle, and on its
+        // first pass, where the loop clock reads the recorded UT; the grouped window there
+        // differs from today's, so a group read would move it.
+        [Fact]
+        public void StandaloneLoop_KeepsTodaysWindowInEveryCycle()
+        {
+            var committed = new List<Recording> { Rec("loop", 0, 10000, loop: true) };
+            MapGroupLookup lookup = Lookup(committed[0]);
+
+            RunReading replay = Read(committed, 0, 31000, lookup);
+            Assert.False(replay.Hidden);
+            Assert.InRange(replay.Head, 0, 10000);
+            Assert.NotEqual(31000, replay.Head);
+            AssertTodaysWindow(replay, MapGroupFallback.Loop);
+            Assert.True(replay.Facts.Loop);
+            Assert.False(replay.Facts.Overlap);
+            Assert.False(replay.Facts.LoopUnit);
+
+            RunReading first = Read(committed, 0, 2000, lookup);
+            Assert.False(first.Hidden);
+            Assert.Equal(2000, first.Head);
+            AssertTodaysWindow(first, MapGroupFallback.Loop);
+            // The group would draw another window at this head: the fallback is what keeps it.
+            RunReading grouped = Read(new List<Recording> { Rec("loop", 0, 10000) }, 0, 2000, lookup);
+            AssertGroup(grouped);
+            Assert.NotEqual(first.Window.Stop, grouped.Window.Stop);
+        }
+
+        // catches (C7): an auto-interval loop the queue launches less often than it lasts (not
+        // an overlap, so the overlap fact is false) drawing its group on its loop clock.
+        [Fact]
+        public void AutoIntervalLoop_NotOverlapping_KeepsTodaysWindow()
+        {
+            ParsekSettings.CurrentOverrideForTesting = new ParsekSettings { autoLoopIntervalSeconds = 20000f };
+            var committed = new List<Recording> { Rec("auto", 0, 10000, loop: true, unit: LoopTimeUnit.Auto, interval: 0) };
+            Assert.True(GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[0]));
+            Assert.False(GhostMapPresence.IsStandaloneOverlapRecording(committed[0], 0, committed));
+            Assert.True(GhostPlaybackLogic.TryResolveStandaloneLoopSchedule(
+                committed[0], 0, committed, GhostPlaybackLogic.ResolveGlobalAutoLoopIntervalSeconds(),
+                out double playbackStart, out double scheduleStart, out double duration, out double interval));
+            Assert.True(interval > duration, "interval=" + interval + " duration=" + duration);
+            MapGroupLookup lookup = Lookup(committed[0]);
+
+            RunReading r = Read(committed, 0, scheduleStart + interval + 2000, lookup);
+            Assert.False(r.Hidden);
+            Assert.Equal(playbackStart + 2000, r.Head, 6);
+            AssertTodaysWindow(r, MapGroupFallback.Loop);
+            Assert.True(r.Facts.Loop);
+            Assert.False(r.Facts.Overlap);
+        }
+
+        // catches (C7, 2.6): a chain whose one member loops (the run is drawn on one clock, as a
+        // loop unit on any member makes the whole run fall back) drawing a group for the member
+        // that does not loop; the mirror, the same chain with the loop switched off, gets it.
+        [Fact]
+        public void ChainWithOneLoopingMember_KeepsTodaysWindow_AndGetsItsGroupWithTheLoopOff()
+        {
+            var committed = new List<Recording>
+            {
+                Rec("head", 0, 1000, loop: true, chain: "c1"),
+                Rec("tail", 1000, 10000, chain: "c1"),
+            };
+            committed[0].ChainIndex = 0;
+            committed[1].ChainIndex = 1;
+            MapGroupLookup lookup = Lookup(committed[0], committed[1]);
+
+            RunReading r = Read(committed, 1, 2000, lookup);
+            Assert.Equal(2000, r.Head);
+            AssertTodaysWindow(r, MapGroupFallback.Loop);
+            Assert.True(r.Facts.Loop);
+
+            committed[0].LoopPlayback = false;
+            RunReading off = Read(committed, 1, 2000, lookup);
+            Assert.False(off.Facts.Loop);
+            AssertGroup(off);
+        }
+
+        // catches (the mirror): a recording whose loop is switched off (played at its recorded
+        // time) kept on today's window, or one whose loop is too short to loop read as a loop.
+        [Fact]
+        public void LoopSwitchedOff_GetsItsGroup_TheSameFrame()
+        {
+            var committed = new List<Recording> { Rec("loop", 0, 10000, loop: true) };
+            MapGroupLookup lookup = Lookup(committed[0]);
+            AssertTodaysWindow(Read(committed, 0, 2000, lookup), MapGroupFallback.Loop);
+
+            committed[0].LoopPlayback = false;
+            RunReading off = Read(committed, 0, 2000, lookup);
+            Assert.Equal(2000, off.Head);
+            Assert.False(off.Facts.Loop);
+            AssertGroup(off);
+
+            Recording tooShort = Rec("short", 0, 0.5, loop: true);
+            Assert.False(GhostPlaybackEngine.ShouldLoopPlayback(tooShort));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(
+                tooShort, 0, new List<Recording> { tooShort }, null));
+        }
+
+        // catches (2.8): a loop-synced child (booster debris on its parent's loop clock) read as
+        // played at its recorded time; and a child whose parent does not loop read as looped.
+        [Fact]
+        public void LoopSyncedChild_FollowsItsParentsLoop()
+        {
+            Recording parent = Rec("parent", 0, 10000, loop: true);
+            Recording child = Rec("child", 100, 900);
+            child.IsDebris = true;
+            child.LoopSyncParentIdx = 0;
+            var committed = new List<Recording> { parent, child };
+            Assert.True(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, null));
+            var members = new List<(int index, Recording rec)> { (1, child) };
+            Assert.True(GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(members, null, committed).Loop);
+
+            parent.LoopPlayback = false;
+            Assert.False(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, null));
+            var unitParent = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit>(), new Dictionary<int, int> { { 0, 0 } });
+            Assert.True(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, unitParent));
+            child.LoopSyncParentIdx = 1;
+            Assert.False(GhostTrajectoryPolylineRenderer.IsOnOwnOrSyncedLoopClock(child, 1, committed, unitParent));
         }
     }
 }

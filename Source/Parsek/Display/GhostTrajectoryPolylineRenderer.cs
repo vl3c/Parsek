@@ -3381,8 +3381,8 @@ namespace Parsek.Display
             /// it decides the forward window (step 4) and fills the <c>Map group:</c> /
             /// <c>Map group fallback:</c> lines and the <c>Render run:</c> tokens (7.1). The chain
             /// run's members are asked in order, the member holding the head first (2.6); the
-            /// per-frame fallback (2.8) reads a loop unit on any member and an overlap recording,
-            /// both every frame, so a loop toggled after the groups were built falls back the same
+            /// per-frame fallback (2.8) reads <see cref="GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts"/>
+            /// every frame, so a loop toggled after the groups were built falls back the same
             /// frame (C7). The boundary-overlap secondary run is a re-aim loop unit's second head,
             /// so it answers <c>fallback:loop-unit</c> without asking (asking would flip the
             /// primary's change-logged state every frame). It runs for every forward run of every
@@ -3404,30 +3404,18 @@ namespace Parsek.Display
                     };
                 }
 
-                var facts = new MapGroupFrameFacts();
+                MapGroupFrameFacts facts = GhostTrajectoryPolylineRenderer.ResolveRunLoopFacts(
+                    chainRunMemberScratch, loopUnits, committed);
                 mapGroupCandidateScratch.Clear();
                 int headMember = -1;
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
                     var member = chainRunMemberScratch[mi];
                     if (member.rec == null) continue;
-                    if (loopUnits != null && loopUnits.TryGetUnitForMember(member.index, out _))
-                        facts.LoopUnit = true;
-                    if (headMember < 0 && headUT >= member.rec.StartUT && headUT <= member.rec.EndUT)
-                        headMember = mi;
-                }
-                // The fallback reads a loop unit before an overlap (2.8), so the overlap fact is
-                // asked only without one, and only of a looped member (the predicate's own first
-                // test). It is read every frame (IsStandaloneOverlapRecording: the predicate
-                // itself, or its allocation-free twin for an auto-queue loop).
-                if (!facts.LoopUnit)
-                {
-                    for (int mi = 0; mi < chainRunMemberScratch.Count && !facts.Overlap; mi++)
+                    if (headUT >= member.rec.StartUT && headUT <= member.rec.EndUT)
                     {
-                        var member = chainRunMemberScratch[mi];
-                        if (member.rec == null || !member.rec.LoopPlayback) continue;
-                        if (GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed))
-                            facts.Overlap = true;
+                        headMember = mi;
+                        break;
                     }
                 }
                 if (headMember >= 0)

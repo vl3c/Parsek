@@ -131,6 +131,72 @@ namespace Parsek.Display
         }
 
         /// <summary>
+        /// The loop facts of a chain run this frame (design-map-lines-by-section.md 2.8): a loop
+        /// unit naming any member (<c>LoopUnit</c>: a mission loop unit, a re-aim unit, a supply
+        /// route's backing unit; the live set, so a unit before its first instance is not one),
+        /// any member on a loop clock of its own or its loop-synced parent's (<c>Loop</c>,
+        /// <see cref="IsOnOwnOrSyncedLoopClock"/>), and, for a looped run without a unit, an
+        /// overlap recording (<c>Overlap</c>). Every overlap recording loops (both halves of the
+        /// predicate test <c>ShouldLoopPlayback</c>), so the overlap fact is asked only of a
+        /// looped member, through <see cref="GhostMapPresence.IsStandaloneOverlapRecording"/> (the
+        /// predicate itself, or its allocation-free twin for an auto-queue loop). Read every frame
+        /// for every forward run, so a loop toggled after the groups were built falls back the
+        /// same frame (C7). Pure and allocation-free.
+        /// </summary>
+        internal static MapGroupFrameFacts ResolveRunLoopFacts(
+            IReadOnlyList<(int index, Recording rec)> members,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, IReadOnlyList<Recording> committed)
+        {
+            var facts = new MapGroupFrameFacts();
+            int n = members?.Count ?? 0;
+            for (int mi = 0; mi < n; mi++)
+            {
+                (int index, Recording rec) member = members[mi];
+                if (member.rec == null) continue;
+                if (loopUnits != null && loopUnits.TryGetUnitForMember(member.index, out _))
+                    facts.LoopUnit = true;
+                if (!facts.Loop && IsOnOwnOrSyncedLoopClock(member.rec, member.index, committed, loopUnits))
+                    facts.Loop = true;
+            }
+            if (facts.LoopUnit || !facts.Loop) return facts;
+            for (int mi = 0; mi < n && !facts.Overlap; mi++)
+            {
+                (int index, Recording rec) member = members[mi];
+                if (member.rec == null || !member.rec.LoopPlayback) continue;
+                if (GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed))
+                    facts.Overlap = true;
+            }
+            return facts;
+        }
+
+        /// <summary>
+        /// Does this member replay on a loop clock that is not a loop unit's (2.8)? Its own
+        /// loop (<see cref="GhostPlaybackEngine.ShouldLoopPlayback"/>: the Recordings-tab loop
+        /// with any interval unit, auto included, overlapping or not, in every cycle including
+        /// the first: cycle 0 is a loop cycle to the engine and to the standalone loop clock,
+        /// which hides the ghost before its schedule start), or a loop-synced child whose parent
+        /// loops or is a live unit member (the parent half of
+        /// <see cref="GhostPlaybackLogic.ResolveLoopingLike"/>, the engine's
+        /// <c>TryUpdateLoopSyncedDebris</c> dispatch). A loop that is switched off, or set on a
+        /// trajectory too short to loop, plays at its recorded time and answers false.
+        /// Allocation-free.
+        /// </summary>
+        internal static bool IsOnOwnOrSyncedLoopClock(
+            Recording rec, int index, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (rec == null) return false;
+            if (GhostPlaybackEngine.ShouldLoopPlayback(rec)) return true;
+            int parentIdx = rec.LoopSyncParentIdx;
+            if (committed == null || parentIdx < 0 || parentIdx >= committed.Count || parentIdx == index)
+                return false;
+            Recording parent = committed[parentIdx];
+            if (parent == null) return false;
+            return GhostPlaybackEngine.ShouldLoopPlayback(parent)
+                || (loopUnits != null && loopUnits.IsMember(parentIdx));
+        }
+
+        /// <summary>
         /// Chain-aware run membership (playtest-4 chain-boundary fix): the recordings whose legs/arcs
         /// participate in ONE render run. A chain (shared <c>Recording.ChainId</c>) splits one logical
         /// flight across multiple recordings at handoff seams, so a run computed over a single member

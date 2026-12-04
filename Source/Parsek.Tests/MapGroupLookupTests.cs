@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Parsek.Display;
@@ -664,7 +665,13 @@ namespace Parsek.Tests
     /// overlap fact is read every frame without allocating, the lookup's own log lines format
     /// nothing unless verbose is on, and no production file but <c>MapLineGroups.cs</c> names
     /// the draw decisions of 3.2 to 3.4 (steps 5 to 7). The checker runs on the real sources
-    /// and, mutated, must red.
+    /// and, mutated, must red. It pins WHERE the window is decided, not what the no-group pair
+    /// computes: C8 (no group draws today's window) is held by the behaviour cells
+    /// <c>MapGroupForwardRunWindowTests.NoGroup_IsTodaysWindowForEveryReason</c>,
+    /// <c>GhostTrajectoryPolylineBuildTests.RunDrawWindow_GroupedTransfer_DrawsTheTransferArcFromTheBurnStart</c>,
+    /// <c>GhostTrajectoryPolylineBuildTests.IsBridgeConicOutsideDrawWindow_GroupEnd_ArmsTheBurnToArcBridge</c>
+    /// and <c>MissionProfileSectionsMapTests.Step4_Frm2Preset_GroupedWindowIsTodays</c> (each reds
+    /// when the no-group stop is replaced by <c>window.StopUT</c>, which this gate passes).
     /// </summary>
     public class MapGroupDrawGateTests
     {
@@ -675,6 +682,7 @@ namespace Parsek.Tests
         private const string ForwardSig = "private void DecideForwardWindowForRecording(";
         private const string DrawHelper = "ResolveMapGroupForDraw";
         private const string PieceHelper = "MapGroupPieceForLog";
+        private const string LoopFacts = "ResolveRunLoopFacts";
         private const string Decision = "DecideForwardRunWindow";
         private const string VerboseRead = "IsVerboseEnabled";
 
@@ -861,8 +869,11 @@ namespace Parsek.Tests
 
             CheckHelperWritesNoDrawState(maskedClass, DrawHelper, bad);
             CheckHelperWritesNoDrawState(maskedClass, PieceHelper, bad);
-            if (Count(drawHelper, "GhostMapPresence.IsStandaloneOverlapRecording(") != 1
-                || Count(drawHelper, "IsOverlapRecording(") != 0)
+            string factsBody = MethodBody(maskedClass, LoopFacts) ?? "";
+            if (Count(drawHelper, "GhostTrajectoryPolylineRenderer." + LoopFacts + "(") != 1)
+                bad.Add(DrawHelper + " must read the run's loop facts through " + LoopFacts + " once");
+            if (Count(factsBody, "GhostMapPresence.IsStandaloneOverlapRecording(") != 1
+                || Count(factsBody, "IsOverlapRecording(") != 0)
                 bad.Add("overlap fact not asked through GhostMapPresence.IsStandaloneOverlapRecording (the predicate allocates per auto-queue member)");
 
             // 7. The lookup's own lines format nothing unless verbose is on.
@@ -916,7 +927,9 @@ namespace Parsek.Tests
             @"(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*(?:\.\s*(?:Add|AddRange|Clear|Insert|Remove|RemoveAt|RemoveAll|"
             + @"RemoveWhere|Sort|Reverse)\s*\(|\[[^\]\n]*\]\s*=(?!=))");
 
-        private static readonly Regex UnqualifiedCall = new Regex(@"(?<![A-Za-z0-9_\.])([A-Za-z_]\w*)\s*\(");
+        // A call the helpers' walk follows: unqualified, or qualified by the renderer class.
+        private static readonly Regex UnqualifiedCall = new Regex(
+            @"(?:(?<![A-Za-z0-9_\.])|(?<=(?<![A-Za-z0-9_\.])GhostTrajectoryPolylineRenderer\s*\.\s*))([A-Za-z_]\w*)\s*\(");
 
         private static readonly HashSet<string> NotACall = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -925,8 +938,12 @@ namespace Parsek.Tests
         };
 
         /// <summary>
-        /// Scans a helper's body, and every renderer method it calls unqualified (transitively),
-        /// for a draw's state or a collection write other than the candidate scratch.
+        /// Scans a helper's body, and every renderer method it calls unqualified or qualified by
+        /// the renderer class (transitively), for a draw's state, a collection write other than
+        /// the candidate scratch, and any write that does not land in the method's own locals
+        /// (<see cref="CSharpWriteScan"/>: a field of any kind, scalar or not, or a member of a
+        /// shared object). The built IL of the helpers and of every Parsek method they reach is
+        /// read by <c>CompiledHelpers_WriteNoFieldButTheLookupsAndTheLogsOwnState</c>.
         /// </summary>
         private static void CheckHelperWritesNoDrawState(string masked, string helperName, List<string> bad)
         {
@@ -943,6 +960,8 @@ namespace Parsek.Tests
                 foreach (Match w in CollectionWrite.Matches(m.Value))
                     if (w.Groups[1].Value != "mapGroupCandidateScratch")
                         bad.Add("helper writes draw state: " + w.Groups[1].Value + " in " + m.Key);
+                foreach (string w in CSharpWriteScan.NonLocalWrites(MethodParameters(masked, m.Key), m.Value, IsValueTypeName))
+                    bad.Add("helper writes outside its locals: " + w + " in " + m.Key);
                 foreach (Match c in UnqualifiedCall.Matches(m.Value))
                 {
                     string name = c.Groups[1].Value;
@@ -953,6 +972,70 @@ namespace Parsek.Tests
                     if (calleeBody != null) queue.Enqueue(new KeyValuePair<string, string>(name, calleeBody));
                 }
             }
+        }
+
+        /// <summary>The parameter list text of the method declared with this name, or null.</summary>
+        private static string MethodParameters(string masked, string name)
+        {
+            Match decl = Regex.Match(masked,
+                @"(?:private|internal|public|protected)\s[^;{}=()]*?(?<![A-Za-z0-9_])" + Regex.Escape(name) + @"\s*\(");
+            if (!decl.Success) return null;
+            int open = decl.Index + decl.Length - 1, depth = 0, i = open;
+            for (; i < masked.Length; i++)
+            {
+                if (masked[i] == '(') depth++;
+                else if (masked[i] == ')' && --depth == 0) break;
+            }
+            return masked.Substring(open + 1, i - open - 1);
+        }
+
+        private static readonly Assembly[] TypeAssemblies =
+        {
+            typeof(MapGroupLookup).Assembly, typeof(int).Assembly, typeof(UnityEngine.Vector3).Assembly,
+        };
+
+        /// <summary>Whether a declared type's text names a value type; null when it cannot tell.</summary>
+        internal static bool? IsValueTypeName(string type)
+        {
+            if (string.IsNullOrEmpty(type)) return null;
+            if (type.StartsWith("(", StringComparison.Ordinal)) return true;
+            if (type.EndsWith("[]", StringComparison.Ordinal)) return false;
+            if (type.EndsWith("?", StringComparison.Ordinal)) return true;
+            switch (type)
+            {
+                case "int": case "double": case "bool": case "float": case "long": case "short": case "byte":
+                case "sbyte": case "char": case "uint": case "ulong": case "ushort": case "decimal":
+                    return true;
+                case "string": case "object": case "var":
+                    return type == "var" ? (bool?)null : false;
+            }
+            int lt = type.IndexOf('<');
+            string name = lt >= 0 ? type.Substring(0, lt) : type;
+            name = name.Substring(name.LastIndexOf('.') + 1);
+            if (lt >= 0)
+            {
+                int arity = 1, depth = 0;
+                for (int k = lt + 1; k < type.Length; k++)
+                {
+                    char c = type[k];
+                    if (c == '<' || c == '(' || c == '[') depth++;
+                    else if (c == '>' || c == ')' || c == ']') depth--;
+                    else if (c == ',' && depth == 0) arity++;
+                }
+                name += "`" + arity.ToString(CultureInfo.InvariantCulture);
+            }
+            var found = new List<Type>();
+            foreach (Assembly a in TypeAssemblies)
+            {
+                Type[] types;
+                try { types = a.GetTypes(); }
+                catch (ReflectionTypeLoadException e) { types = e.Types.Where(x => x != null).ToArray(); }
+                found.AddRange(types.Where(x => x.Name == name));
+            }
+            if (found.Count == 0) return null;
+            if (found.All(x => x.IsValueType)) return true;
+            if (found.All(x => !x.IsValueType)) return false;
+            return null;
         }
 
         /// <summary>The body of the method declared with this name, or null.</summary>
@@ -983,6 +1066,136 @@ namespace Parsek.Tests
         {
             List<string> bad = Check(ProductionSources());
             Assert.True(bad.Count == 0, string.Join("\n", bad));
+        }
+
+        // The lookup and the objects its tree build makes: their fields are the lookup's build
+        // cache and change-log state, which the renderer reaches only through the two helpers
+        // (the frameMapGroupLookup count in Check), and the groups, drafts, section maps and
+        // slices that build constructs.
+        private static readonly Type[] LookupOwners =
+        {
+            typeof(MapGroupLookup), typeof(MapLineGroups), typeof(MapLineGroup),
+            typeof(RecordingSectionMap), typeof(RecordingSectionSlice),
+        };
+
+        private static bool OwnedBy(Type t, Type[] owners)
+        {
+            for (Type o = t; o != null; o = o.DeclaringType)
+                if (owners.Contains(o)) return true;
+            return false;
+        }
+
+        private static bool CompilerGenerated(Type t)
+        {
+            for (Type o = t; o != null; o = o.DeclaringType)
+                if (o.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false)) return true;
+            return false;
+        }
+
+        // The fields the two helpers and every method they reach may write ("the named log
+        // state"): the log's own rate-limit state; a field of a value type (a local's: the
+        // answer, the facts, a candidate; writing one inside a class field takes that class
+        // field's address, which is reported by itself); a compiler-generated closure or
+        // cached-delegate field; and the lookup's own state, written only by the lookup and
+        // its build. Nothing else: no renderer field, no static of another type, no field of a
+        // recording, a unit set or any other object a later draw could read.
+        internal static bool IsAllowedHelperFieldWrite(IlFieldWriteWalk.FieldWrite w)
+        {
+            Type t = w.Field.DeclaringType;
+            if (t == null) return false;
+            if (t.IsValueType && !w.Field.IsStatic) return true;
+            if (OwnedBy(t, new[] { typeof(ParsekLog) })) return true;
+            if (CompilerGenerated(t)) return true;
+            if (!OwnedBy(w.Method.DeclaringType, LookupOwners)) return false;
+            // The lookup's build reads a struct member of a Profile object through its address
+            // (ldflda for a property getter, ProfileManeuverSpan.After.IsKnown).
+            if (w.Op == "ldflda" && w.Field.FieldType.IsValueType) return true;
+            return OwnedBy(t, LookupOwners);
+        }
+
+        internal static IEnumerable<MethodBase> HelperRoots()
+        {
+            Type driver = typeof(GhostTrajectoryPolylineRenderer).GetNestedType("Driver", BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.NotNull(driver);
+            foreach (string name in new[] { DrawHelper, PieceHelper })
+            {
+                MethodInfo m = driver.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+                Assert.True(m != null, "helper not found in the built renderer: " + name);
+                yield return m;
+            }
+        }
+
+        // catches: the group answer leaving the two helpers through a field of any kind (a
+        // renderer field, a static anywhere, a field of a recording or of any other object)
+        // that a later draw reads: a scalar as well as a collection. Reads the BUILT IL of the
+        // helpers and of every method of Parsek.dll they reach (interface and virtual calls
+        // followed to every body), so no comment, string or rename hides a write.
+        [Fact]
+        public void CompiledHelpers_WriteNoFieldButTheLookupsAndTheLogsOwnState()
+        {
+            List<IlFieldWriteWalk.FieldWrite> writes = IlFieldWriteWalk.Walk(HelperRoots(), out List<MethodBase> walked);
+            Assert.Contains(walked, m => m.Name == "Resolve" && m.DeclaringType == typeof(MapGroupLookup));
+            Assert.Contains(walked, m => m.Name == "ResolveRunLoopFacts");
+            Assert.Contains(walked, m => m.Name == "IsStandaloneOverlapRecording");
+            List<string> bad = writes.Where(w => !IsAllowedHelperFieldWrite(w)).Select(w => w.ToString())
+                .Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+            Assert.True(bad.Count == 0, "walked " + walked.Count + " methods; field writes outside the lookup's and the log's state:\n"
+                + string.Join("\n", bad));
+        }
+
+        // catches: the syntax scan reading a field write as a local one (each shape it must
+        // report) or a local write as a field one (each shape it must pass).
+        [Fact]
+        public void WriteScan_ReportsEveryNonLocalWriteShape_AndPassesLocals()
+        {
+            Func<string, bool?> types = IsValueTypeName;
+            string Bad(string body) => string.Join(" | ", CSharpWriteScan.NonLocalWrites(
+                "MapGroupAnswer answer, List<int> xs, ref MapGroupFrameFacts byRef", "{ " + body + " }", types));
+            foreach (string field in new[]
+            {
+                "lastEnd = 1;", "if (answer.Group != null) lastEnd = answer.Group.EndUT;", "this.lastEnd += 2;",
+                "lastEnd++;", "--lastEnd;", "Foo(out lastEnd);", "Foo(ref lastEnd);", "Renderer.LastEnd = 3;",
+                "else lastEnd = 1;", "for (int i = 0; i < 2; i++) lastEnd = i;", "lastEnd ??= 4;",
+            })
+                Assert.True(Bad(field).Contains("field write"), field + " -> " + Bad(field));
+            foreach (string shared in new[]
+            {
+                "xs[0] = 1;", "answer.Group.EndUT = 1;", "var g = answer.Group; g.EndUT = 2;",
+                "var list = Make(); list.Count = 1;", "(int a, Recording r) t = Get(); t.r.LoopSyncParentIdx = 1;",
+            })
+                Assert.True(Bad(shared).Contains("write into a shared object"), shared + " -> " + Bad(shared));
+            foreach (string local in new[]
+            {
+                "int a = 1; a = 2; a++; a += 3;", "var f = new MapGroupFrameFacts(); f.Loop = true;",
+                "MapGroupFrameFacts f = default(MapGroupFrameFacts); if (true) f.Overlap = true;",
+                "answer.Src = null;", "byRef.Loop = true;", "Foo(out int n); n = 2;", "Foo(out _);",
+                "Foo(out var v); v = 1;", "var x = new MapGroupAnswer { GroupIndex = -1, Src = null };",
+                "foreach (var y in xs) { int z = y; z++; }", "Bar(q => q + 1);", "Bar((p, q) => { int w = p; w = q; return w; });",
+                "(int index, Recording rec) m = Get(); m.index = 1;", "OrbitSegment c = default(OrbitSegment); c = Next();",
+                "bool b = x == 1 ? a : c;", "if (a is MapGroupAnswer ma) ma.Src = null;",
+            })
+                Assert.True(Bad(local).Length == 0, local + " -> " + Bad(local));
+        }
+
+        // catches: a walker that misses a write (the allow-list would then pass anything).
+        [Fact]
+        public void IlWalker_SeesAScalarWriteInACalleeOfACallee()
+        {
+            List<IlFieldWriteWalk.FieldWrite> writes = IlFieldWriteWalk.Walk(
+                new MethodBase[] { typeof(WalkProbe).GetMethod(nameof(WalkProbe.Outer), BindingFlags.NonPublic | BindingFlags.Static) },
+                out _);
+            Assert.Contains(writes, w => w.Field.Name == nameof(WalkProbe.LastGroupEnd) && w.Op == "stsfld");
+            Assert.Contains(writes, w => w.Field.Name == nameof(WalkProbe.Box.Value) && w.Op == "stfld");
+            Assert.DoesNotContain(writes, w => IsAllowedHelperFieldWrite(w));
+        }
+
+        private static class WalkProbe
+        {
+            internal static double LastGroupEnd;
+            internal sealed class Box { internal double Value; }
+            internal static double Outer(Box b) => Middle(b) + 1;
+            private static double Middle(Box b) { Inner(b); return 0; }
+            private static void Inner(Box b) { LastGroupEnd = 2; b.Value = 3; }
         }
 
         // catches: a checker that passes whatever the source says (each mutation must red).
@@ -1063,9 +1276,38 @@ namespace Parsek.Tests
                 "pendingForwardArcs in NoteMapGroupAsked");
 
             // 11. The overlap fact asked through the allocating predicate.
-            AssertReds(real, RendererMain, r.Replace("GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed)",
+            AssertReds(real, ForwardArcsFile, arcs.Replace("GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed)",
                 "GhostMapPresence.IsOverlapRecording(member.rec, member.index, committed, loopUnits)"),
                 "overlap fact not asked through GhostMapPresence.IsStandaloneOverlapRecording");
+
+            // 11b. The answer leaving the helper through a scalar renderer field that a
+            // later draw reads (a side channel no collection write and no draw-state name shows).
+            const string HelperReturn = "return lookup.Resolve(rec.RecordingId, mapGroupCandidateScratch, facts, headUT, drawFrame);";
+            Assert.Contains(HelperReturn, r);
+            AssertReds(real, RendererMain, r.Replace(HelperReturn,
+                    "MapGroupAnswer seen = lookup.Resolve(rec.RecordingId, mapGroupCandidateScratch, facts, headUT, drawFrame);\n"
+                    + "                lastMapGroupEnd = seen.Group != null ? seen.Group.EndUT : double.NaN;\n"
+                    + "                return seen;")
+                .Replace("private int DecideSeamBridges(", "private double lastMapGroupEnd;\n\n            private int DecideSeamBridges("),
+                "field write: lastMapGroupEnd");
+            AssertReds(real, RendererMain, r.Replace(HelperReturn,
+                    "MapGroupAnswer seen = lookup.Resolve(rec.RecordingId, mapGroupCandidateScratch, facts, headUT, drawFrame);\n"
+                    + "                this.lastMapGroupEnd += seen.GroupCount;\n"
+                    + "                return seen;"),
+                "field write: this.lastMapGroupEnd");
+
+            // 11c. The same through a static written by a callee the helper names qualified.
+            const string FactsReturn = "if (facts.LoopUnit || !facts.Loop) return facts;";
+            Assert.Contains(FactsReturn, arcs);
+            AssertReds(real, ForwardArcsFile, arcs.Replace(FactsReturn,
+                "LastRunLooped = facts.Loop;\n            " + FactsReturn), "field write: LastRunLooped");
+
+            // 11d. A write into a shared object (a recording a later draw reads).
+            AssertReds(real, ForwardArcsFile, arcs.Replace(FactsReturn,
+                "members[0].rec.LoopSyncParentIdx = 0;\n            " + FactsReturn), "write into a shared object");
+            AssertReds(real, ForwardArcsFile, arcs.Replace(FactsReturn,
+                "if (n > 0) { var first = members[0]; first.rec.LoopSyncParentIdx = 0; }\n            " + FactsReturn),
+                "write into a shared object: first.rec.LoopSyncParentIdx");
 
             // 12. A lookup log line formatted with verbose off.
             AssertReds(real, LookupFile, lookup.Replace(StaleLog,
