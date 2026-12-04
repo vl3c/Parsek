@@ -88,7 +88,9 @@ namespace Parsek
 
         /// <summary>A bound clear coast's duration over its own period (stored elements, or the
         /// circular period at a held altitude); zero for any other coast, a coast inside a
-        /// maneuver, or one the ground claimed (iv).</summary>
+        /// maneuver, or one the ground claimed (iv). A measured coast counts the fewest
+        /// revolutions its margin allows (the period of the semi-major axis moved 1 % up) over
+        /// its flown time only, and zero when bound or clear is inside the margin.</summary>
         private static double Revolutions(Ctx ctx, Item c)
         {
             if (c.Type != ItemType.Coast || c.InsideManeuver || c.ForcedFalling) return 0;
@@ -101,6 +103,11 @@ namespace Parsek
                 if (o.Energy != ProfileOrbitEnergy.Bound || o.Periapsis != ProfilePeriapsis.Clear) return 0;
                 a = c.FirstElements.semiMajorAxis;
             }
+            else if (c.HasMeasured)
+            {
+                double flownEnd = double.IsNaN(ctx.Plan.PredictedFromUT) ? c.End : Math.Min(c.End, ctx.Plan.PredictedFromUT);
+                return MeasuredRevolutions(c.MeasuredFirst, f, c.Body, flownEnd - c.Start);
+            }
             else if (!double.IsNaN(c.HeldAltitude))
                 a = f.Radius + c.HeldAltitude;
             else
@@ -108,6 +115,19 @@ namespace Parsek
             if (!(a > 0)) return 0;
             double period = 2 * Math.PI * Math.Sqrt(a * a * a / f.GravParameter);
             return period > 0 ? (c.End - c.Start) / period : 0;
+        }
+
+        /// <summary>The revolutions a measured orbit counts over <paramref name="flownSeconds"/>:
+        /// the fewest its margin allows (the period of the semi-major axis moved 1 % up), and zero
+        /// when bound or clear is inside the margin.</summary>
+        internal static double MeasuredRevolutions(MeasuredOrbit.Elements m, RecordingOptimizer.BodyFacts f,
+            string body, double flownSeconds)
+        {
+            ProfileOrbit o = FromMeasured(m, f, body);
+            if (o.Energy != ProfileOrbitEnergy.Bound || o.Periapsis != ProfilePeriapsis.Clear) return 0;
+            if (!MeasuredOrbit.TryPeriodBounds(m.SemiMajorAxis, f.GravParameter, out _, out double longest))
+                return 0;
+            return longest > 0 ? Math.Max(0, flownSeconds) / longest : 0;
         }
 
         private static bool WentAround(Ctx ctx, Item c) => Revolutions(ctx, c) >= WentAroundRevolutions;
@@ -125,6 +145,8 @@ namespace Parsek
             var f = ctx.Facts(c.Body);
             if (!f.Known) return false;
             double ap, pe;
+            if (!c.HasElements && c.HasMeasured)
+                return ReachesMeasured(f, c.Body, c.MeasuredLast, target, ctx.Facts(target));
             if (c.HasElements)
             {
                 double a = c.LastElements.semiMajorAxis, e = c.LastElements.eccentricity;
@@ -144,6 +166,27 @@ namespace Parsek
                 return false;
             double ecc = double.IsNaN(t.OrbitEcc) ? 0 : t.OrbitEcc;
             return ap >= t.OrbitSma * (1 - ecc) - t.SoiRadius && pe <= t.OrbitSma * (1 + ecc) + t.SoiRadius;
+        }
+
+        /// <summary>The band test of Reaches on a measured orbit around <paramref name="body"/>
+        /// (<paramref name="t"/> the target's facts): each radius comparison holds only with the
+        /// radius margin; inside it the coast reads as an unknown orbit does (no reach).</summary>
+        internal static bool ReachesMeasured(RecordingOptimizer.BodyFacts f, string body,
+            MeasuredOrbit.Elements m, string target, RecordingOptimizer.BodyFacts t)
+        {
+            const MeasuredOrbit.MarginReading Above = MeasuredOrbit.MarginReading.Above;
+            const MeasuredOrbit.MarginReading Below = MeasuredOrbit.MarginReading.Below;
+            if (string.Equals(f.ParentName, target, StringComparison.Ordinal))
+            {
+                if (double.IsPositiveInfinity(m.ApoapsisRadius)) return true;
+                return f.SoiRadius > 0 && MeasuredOrbit.CompareRadius(m.ApoapsisRadius, ExitReachSoiFraction * f.SoiRadius) == Above;
+            }
+            if (!t.Known || !string.Equals(t.ParentName, body, StringComparison.Ordinal)
+                || double.IsNaN(t.OrbitSma) || double.IsNaN(t.SoiRadius))
+                return false;
+            double ecc = double.IsNaN(t.OrbitEcc) ? 0 : t.OrbitEcc;
+            return MeasuredOrbit.CompareRadius(m.ApoapsisRadius, t.OrbitSma * (1 - ecc) - t.SoiRadius) == Above
+                   && MeasuredOrbit.CompareRadius(m.PeriapsisRadius, t.OrbitSma * (1 + ecc) + t.SoiRadius) == Below;
         }
 
         // ------------------------------------------------------------------ (iv)
@@ -270,14 +313,29 @@ namespace Parsek
         private static bool LeavesFallingOrEscaping(ProfileOrbit after)
             => after.Kind == ProfileOrbitKind.Falling || after.Energy == ProfileOrbitEnergy.Escaping;
 
-        // Elements on both sides and a semi-major axis change over BurnCorrectionRelSma.
+        // An orbit on both sides and a semi-major axis change over BurnCorrectionRelSma. A
+        // measured side holds it only with each measured semi-major axis moved 1 % either way;
+        // inside the margin it reads as an unknown orbit does (no change).
         private static bool ChangesSemiMajorAxis(Maneuver m)
         {
-            if (!m.Before.HasElements || !m.After.HasElements) return false;
-            double a0 = m.Before.Elements.semiMajorAxis, a1 = m.After.Elements.semiMajorAxis;
+            if (!m.Before.HasShape || !m.After.HasShape) return false;
+            bool m0 = !m.Before.HasElements, m1 = !m.After.HasElements;
+            double a0 = m0 ? m.Before.Measured.SemiMajorAxis : m.Before.Elements.semiMajorAxis;
+            double a1 = m1 ? m.After.Measured.SemiMajorAxis : m.After.Elements.semiMajorAxis;
+            return SmaChangeBeyondCorrection(a0, m0, a1, m1);
+        }
+
+        /// <summary>The semi-major axis test of <c>ChangesSemiMajorAxis</c>; a measured value
+        /// (<paramref name="m0"/> / <paramref name="m1"/>) is moved 1 % either way and the change
+        /// must hold at every corner.</summary>
+        internal static bool SmaChangeBeyondCorrection(double a0, bool m0, double a1, bool m1)
+        {
             if (double.IsNaN(a0) || double.IsNaN(a1)) return false;
             if (Math.Sign(a0) != Math.Sign(a1)) return true;
-            return Math.Abs(a1 - a0) / Math.Max(1.0, Math.Abs(a0)) > RecordingOptimizer.BurnCorrectionRelSma;
+            if (!m0 && !m1)
+                return Math.Abs(a1 - a0) / Math.Max(1.0, Math.Abs(a0)) > RecordingOptimizer.BurnCorrectionRelSma;
+            return MeasuredOrbit.TryRelativeChangeBounds(a0, m0, a1, m1, out double low, out _)
+                   && low > RecordingOptimizer.BurnCorrectionRelSma;
         }
 
         private static double FirstDockIn(Ctx ctx, double fromUT, double toUT)
