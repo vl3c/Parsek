@@ -1711,11 +1711,13 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   72 km; 49 km at 300 s); a one-frame skew on the last point only is inside the gate (worst
   0.19 %) or refused by the half-arc check (the two transfers near periapsis, the escape at 60 s).
   A flipped rotation sign reds both the fixture gate and the exact-position cells.
-- Not built, stopped on: `BodyFacts.RotationPeriod`. The struct is
-  `RecordingOptimizer.BodyFacts` in `RecordingOptimizer.BurnCuts.cs` (with the headless stock
-  table `StockBodyFacts` and the live reader), which this step was not cleared to edit; the
-  tests carry the stock rotation periods themselves. The wiring step adds the field (or passes
-  the period beside the facts), fills it in the live reader and the stock table, calls
+- `RecordingOptimizer.BodyFacts.RotationPeriod` (2026-12-04): sidereal seconds, filled by the
+  stock table and by the live reader (`CelestialBody.rotationPeriod`, NaN for a body that does not
+  rotate, which the core refuses as `rotation-period-unknown`). It is the one edit in a
+  `RecordingOptimizer*.cs` file: `BodyFactsRotationPeriodGateTests` reds when the comment-stripped
+  optimizer text names the field anywhere but its declaration, the stock table's helper and the
+  live reader, and pins the stock table to the periods the accuracy gate uses.
+- Not built yet: the wiring step calls
   `TryMeasureCoast` from `FindElements` when the stored tier found nothing, adds the `Measured`
   evidence tier, applies the margins in every rule that tests a measured value, and adds the
   hover wording `measured from the flight path`.
