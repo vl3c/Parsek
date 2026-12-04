@@ -5,81 +5,6 @@ using System.Globalization;
 
 namespace Parsek
 {
-    /// <summary>
-    /// One Mission Profile section as the recording-to-sections lookup returns it
-    /// (docs/dev/design-mission-profile.md 4.9 and 4.10): a top-level phase of one vessel line's
-    /// plan, with the label the Profile window prints for it. A Prelaunch phase is folded into
-    /// the section after it, as the window folds it into Launch.
-    /// </summary>
-    internal sealed class RecordingSection
-    {
-        public string LineId;
-        /// <summary>Position among its line's sections, from 0: the identity inside the line.</summary>
-        public int Index;
-        public double StartUT;
-        public double EndUT;
-        public string Label;
-        public ProfilePhaseKind Kind;
-        public string Body;
-        public string TargetBody;
-    }
-
-    /// <summary>Why a recording has no sections (<see cref="RecordingSectionSlice.NoneReason"/>).
-    /// Kept apart from the builder so the answer types name nothing of the Profile build.</summary>
-    internal static class RecordingSectionReason
-    {
-        internal const string NoRecordingId = "no-recording-id";
-        internal const string NoTree = "tree-not-committed";
-        internal const string BuildFailed = "build-failed";
-        internal const string NotOnALine = "not-on-a-line";
-        internal const string PartnerLeg = "partner-leg";
-        internal const string CollapsedToEvent = "collapsed-to-event";
-        internal const string MergedLine = "merged-into-another-line";
-        internal const string HiddenLine = "hidden-line";
-        internal const string NoPlan = "no-plan";
-        internal const string LineHasNoSection = "line-has-no-section";
-    }
-
-    /// <summary>
-    /// One drawn Profile line as the lookup returns it: every section of the line, first to
-    /// last, shared by every recording that is a piece of it (a line spans pieces). A
-    /// consumer that draws a whole line (the map) reads <see cref="Sections"/>; one that draws
-    /// a recording reads the slice's own <see cref="RecordingSectionSlice.Sections"/>.
-    /// </summary>
-    internal sealed class RecordingSectionLine
-    {
-        public string LineId;
-        public IReadOnlyList<RecordingSection> Sections;
-    }
-
-    /// <summary>
-    /// One recording's answer, never null: the line that holds it and the sections that cover
-    /// the recording's own UT range (the lookup's covering rule), or a "none"
-    /// answer whose <see cref="NoneReason"/> says why there are no sections (one of the
-    /// <see cref="RecordingSectionReason"/> values), so every consumer can log it. Built once per
-    /// plan and shared, never mutated after the build.
-    /// </summary>
-    internal sealed class RecordingSectionSlice
-    {
-        public string RecordingId;
-        /// <summary>The line that holds the recording; null on a none answer that has no line.</summary>
-        public RecordingSectionLine Line;
-        public double StartUT;
-        public double EndUT;
-        /// <summary>The sections over the recording's own UT range; empty on a none answer.</summary>
-        public IReadOnlyList<RecordingSection> Sections = Array.Empty<RecordingSection>();
-        /// <summary>Null when the recording reads a line with sections; else why not.</summary>
-        public string NoneReason;
-
-        public string LineId => Line?.LineId;
-        public IReadOnlyList<RecordingSection> LineSections => Line?.Sections ?? Array.Empty<RecordingSection>();
-        public bool HasSections => NoneReason == null && Sections != null && Sections.Count > 0;
-
-        internal static RecordingSectionSlice None(string recordingId, string reason, RecordingSectionLine line = null)
-            => new RecordingSectionSlice { RecordingId = recordingId, Line = line, NoneReason = reason,
-                StartUT = double.NaN, EndUT = double.NaN };
-    }
-
     /// <summary>The answers of one tree, by recording id, and what the build counted.</summary>
     internal sealed class RecordingSectionMap
     {
@@ -171,12 +96,19 @@ namespace Parsek
         /// The sections of one plan: its top-level phases in order, each with the Profile
         /// window's label. A Prelaunch phase is folded into the next section (the window shows
         /// it as the Launch event of the line), and a line of nothing but a prelaunch has no
-        /// section. Sub-phases (a Flyby, a Drive) are inside their section. Pure.
+        /// section. Sub-phases (a Flyby, a Drive) are inside their section. Each section also
+        /// carries what the map reads (design-map-lines-by-section.md 2.3): its maneuvers, its
+        /// SOI changes, its first and last orbit, why it is Unclassified, and the conics of
+        /// <paramref name="pieces"/> (the line's recordings; null: none) and the line's
+        /// atmosphere passes (<see cref="LineAirPasses"/>) that start in it. Pure.
         /// </summary>
-        internal static List<RecordingSection> SectionsOfPlan(string lineId, PhasePlan plan, string launchBody)
+        internal static List<RecordingSection> SectionsOfPlan(string lineId, PhasePlan plan, string launchBody,
+            IReadOnlyList<Recording> pieces = null)
         {
             var list = new List<RecordingSection>();
             if (plan == null) return list;
+            List<OrbitSegment> conics = LineConics(pieces);
+            List<RecordingAirPass> passes = LineAirPasses(plan);
             double prelaunchStart = double.NaN;
             foreach (ProfilePhase p in plan.Phases)
             {
@@ -198,9 +130,125 @@ namespace Parsek
                     Kind = p.Kind,
                     Body = p.Body,
                     TargetBody = p.TargetBody,
+                    FirstOrbit = p.FirstOrbit,
+                    LastOrbit = p.LastOrbit,
+                    UnclassifiedReason = p.UnclassifiedReason,
+                    SoiChanges = SoiChangesOf(p),
                 });
             }
+            for (int i = 0; i < list.Count; i++)
+            {
+                RecordingSection s = list[i];
+                bool last = i == list.Count - 1;
+                s.Maneuvers = StartingIn(plan.ManeuverSpans, m => m.FirstBurnStartUT, s.StartUT, s.EndUT, last);
+                s.Conics = StartingIn(conics, c => c.startUT, s.StartUT, s.EndUT, last);
+                s.AirPasses = StartingIn(passes, a => a.EntryUT, s.StartUT, s.EndUT, last);
+            }
             return list;
+        }
+
+        // The line's atmosphere passes: each pass entry paired with the line's first
+        // atmosphere exit after it and before the next entry (an exit can be placed in the
+        // next phase, so the pairing is line-wide), in UT order.
+        internal static List<RecordingAirPass> LineAirPasses(PhasePlan plan)
+        {
+            var entries = new List<double>();
+            var exits = new List<double>();
+            if (plan != null)
+                foreach (ProfilePhase p in plan.Phases)
+                    if (p != null) CollectAirPassEvents(p, entries, exits);
+            entries.Sort();
+            exits.Sort();
+            var list = new List<RecordingAirPass>();
+            int x = 0;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                double next = i + 1 < entries.Count ? entries[i + 1] : double.PositiveInfinity;
+                while (x < exits.Count && exits[x] <= entries[i]) x++;
+                double exit = x < exits.Count && exits[x] <= next ? exits[x] : double.NaN;
+                list.Add(new RecordingAirPass(entries[i], exit));
+            }
+            return list;
+        }
+
+        private static void CollectAirPassEvents(ProfilePhase p, List<double> entries, List<double> exits)
+        {
+            foreach (ProfileEvent e in p.Events)
+            {
+                if (e.Kind == ProfileEventKind.Pass || e.Kind == ProfileEventKind.AtmosphereEntry) entries.Add(e.UT);
+                else if (e.Kind == ProfileEventKind.AtmosphereExit) exits.Add(e.UT);
+            }
+            foreach (ProfilePhase sub in p.SubPhases) CollectAirPassEvents(sub, entries, exits);
+        }
+
+        /// <summary>One line's answer: its sections (<see cref="SectionsOfPlan"/>) and the plan's
+        /// span, EVA flag and tiling problem (design-map-lines-by-section.md 2.3). Pure.</summary>
+        internal static RecordingSectionLine LineOfPlan(string lineId, PhasePlan plan, string launchBody,
+            IReadOnlyList<Recording> pieces)
+            => new RecordingSectionLine
+            {
+                LineId = lineId,
+                Sections = SectionsOfPlan(lineId, plan, launchBody, pieces),
+                LineStartUT = plan?.StartUT ?? double.NaN,
+                LineEndUT = plan?.EndUT ?? double.NaN,
+                IsEva = plan?.IsEva ?? false,
+                TilingProblem = plan?.TilingProblem,
+            };
+
+        // The items whose start lies in [start, end) (or [start, end] for the line's last
+        // section), in list order.
+        private static List<T> StartingIn<T>(IEnumerable<T> items, Func<T, double> startOf, double start, double end,
+            bool closedEnd)
+        {
+            var list = new List<T>();
+            if (items == null) return list;
+            foreach (T it in items)
+            {
+                double t = startOf(it);
+                if (t >= start && (t < end || (closedEnd && t <= end))) list.Add(it);
+            }
+            return list;
+        }
+
+        // The SOI change events of a phase and its sub-phases, in UT order.
+        private static List<RecordingSoiChange> SoiChangesOf(ProfilePhase p)
+        {
+            var list = new List<RecordingSoiChange>();
+            CollectSoiChanges(p, list);
+            list.Sort((a, b) => a.UT.CompareTo(b.UT));
+            return list;
+        }
+
+        private static void CollectSoiChanges(ProfilePhase p, List<RecordingSoiChange> list)
+        {
+            foreach (ProfileEvent e in p.Events)
+                if (e.Kind == ProfileEventKind.SoiEntry || e.Kind == ProfileEventKind.SoiExit)
+                    list.Add(new RecordingSoiChange(e.UT, e.FromBody, e.ToBody));
+            foreach (ProfilePhase sub in p.SubPhases) CollectSoiChanges(sub, list);
+        }
+
+        // The conics of a line's pieces, by start UT, one per start (a piece and its
+        // continuation can both hold the conic of their shared instant: the later piece wins,
+        // as the analyzer's section de-duplication does). A predicted conic of a piece that is
+        // not the last, running past the next piece's start, is a prediction the next piece
+        // replaced with what was flown: it is not the line's, and would cut a stay (G2b).
+        private static List<OrbitSegment> LineConics(IReadOnlyList<Recording> pieces)
+        {
+            var byStart = new SortedDictionary<double, OrbitSegment>();
+            if (pieces == null) return new List<OrbitSegment>();
+            for (int p = 0; p < pieces.Count; p++)
+            {
+                Recording r = pieces[p];
+                if (r?.OrbitSegments == null) continue;
+                double nextStart = p + 1 < pieces.Count && pieces[p + 1] != null ? pieces[p + 1].StartUT : double.NaN;
+                foreach (OrbitSegment seg in r.OrbitSegments)
+                {
+                    if (double.IsNaN(seg.startUT)) continue;
+                    if (seg.isPredicted && seg.endUT > nextStart + EdgeToleranceSeconds) continue;
+                    byStart[seg.startUT] = seg;
+                }
+            }
+            return new List<OrbitSegment>(byStart.Values);
         }
 
         /// <summary>
@@ -295,8 +343,8 @@ namespace Parsek
                             undrawn[piece.RecordingId] = lineReason;
                     continue;
                 }
-                List<RecordingSection> sections = SectionsOfPlan(line.LineId, line.Plan, launchBody);
-                var sectionLine = new RecordingSectionLine { LineId = line.LineId, Sections = sections };
+                RecordingSectionLine sectionLine = LineOfPlan(line.LineId, line.Plan, launchBody, line.Pieces);
+                IReadOnlyList<RecordingSection> sections = sectionLine.Sections;
                 map.Lines++;
                 map.Sections += sections.Count;
                 foreach (Recording piece in line.Pieces)
@@ -370,7 +418,7 @@ namespace Parsek
     /// the way the Profile window does, and builds the tree with the lookup's own builder);
     /// the cache itself reads nothing global.
     /// </summary>
-    internal sealed class RecordingSectionCache
+    internal sealed class RecordingSectionCache : IRecordingSectionSource
     {
         private const string Tag = "Profile";
 
@@ -408,7 +456,7 @@ namespace Parsek
         /// the same frame. The first question for a tree builds it through the tree builder;
         /// every later one is a dictionary read.
         /// </summary>
-        internal RecordingSectionSlice ForRecording(string treeId, string recordingId)
+        public RecordingSectionSlice ForRecording(string treeId, string recordingId)
         {
             if (string.IsNullOrEmpty(treeId))
                 return RecordingSectionSlice.None(recordingId, RecordingSectionReason.NoTree);

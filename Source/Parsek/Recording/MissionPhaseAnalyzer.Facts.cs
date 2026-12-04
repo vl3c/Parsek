@@ -975,7 +975,8 @@ namespace Parsek
             return o;
         }
 
-        /// <summary>The two-axis orbit facts of stored elements around a body.</summary>
+        /// <summary>The two-axis orbit facts of stored elements around a body (the axes through
+        /// <see cref="ProfileOrbitShape.Classify"/>, the formula the map shares).</summary>
         internal static ProfileOrbit FromSegment(OrbitSegment seg, RecordingOptimizer.BodyFacts f, ProfileEvidenceTier tier)
         {
             var o = new ProfileOrbit
@@ -999,11 +1000,9 @@ namespace Parsek
                 o.Energy = closed ? ProfileOrbitEnergy.Bound : ProfileOrbitEnergy.Escaping;
                 return o;
             }
-            double soi = double.IsNaN(f.SoiRadius) || f.SoiRadius <= 0 ? double.PositiveInfinity : f.SoiRadius;
-            o.Energy = closed && ap <= soi ? ProfileOrbitEnergy.Bound : ProfileOrbitEnergy.Escaping;
-            double floor = f.Radius + Math.Max(0, f.AtmosphereDepth);
-            o.Periapsis = pe < f.Radius ? ProfilePeriapsis.SubSurface
-                : pe < floor ? ProfilePeriapsis.InAir : ProfilePeriapsis.Clear;
+            ProfileOrbitShape shape = ProfileOrbitShape.Classify(a, e, f.Radius, f.AtmosphereDepth, f.SoiRadius);
+            o.Energy = shape.Energy;
+            o.Periapsis = shape.Periapsis;
             return o;
         }
     }

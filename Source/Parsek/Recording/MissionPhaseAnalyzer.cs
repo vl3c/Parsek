@@ -154,12 +154,33 @@ namespace Parsek
         // the maneuver, which the maneuver's name does not rest on (4.8.2).
         public bool InnerFiring;
 
+        // SOI changes: the body the line leaves and the one it enters.
+        public string FromBody;
+        public string ToBody;
+
         // Stagings: the recorded fall in Left the dropped fuel caused.
         public double StagingDrop = double.NaN;
 
         // Touchdown / splashdown.
         public double SurfaceAltitude = double.NaN;
         public string Biome;
+    }
+
+    /// <summary>
+    /// One maneuver of a line (design 4.8.2) as the plan exports it for readers outside the
+    /// analyzer (the map's groups, docs/dev/design-map-lines-by-section.md 2.3): its burns'
+    /// span, how many burns it holds, the name every burn of it carries, and the orbits
+    /// before its first burn and after its last. Built once per plan, never mutated after.
+    /// </summary>
+    internal sealed class ProfileManeuverSpan
+    {
+        public double FirstBurnStartUT;
+        public double LastBurnEndUT;
+        public int Burns;
+        public ProfileBurnKind BurnKind;
+        public ProfileOrbit Before;
+        public ProfileOrbit After;
+        public string Body;
     }
 
     /// <summary>A span of one line (section 3.1), with the events and sub-phases inside it.</summary>
@@ -233,6 +254,9 @@ namespace Parsek
         // Maneuvers of two or more burns (4.8.2), and the burns they hold.
         public int Maneuvers;
         public int ManeuverBurns;
+        // Every maneuver of the line, single burns included, in UT order (4.8.2), read
+        // before the include set clips the phases.
+        public readonly List<ProfileManeuverSpan> ManeuverSpans = new List<ProfileManeuverSpan>();
         public int Events;
         public int DvEstimated;
         public int DvRecorded;
@@ -308,8 +332,15 @@ namespace Parsek
             CheckTotality(ctx);
             ComputeDeltaV(ctx);
             CountPlan(ctx);
+            ExportManeuvers(ctx);
             return plan;
         }
+
+        /// <summary>Why an Unclassified phase is one (<see cref="ProfilePhase.UnclassifiedReason"/>).</summary>
+        internal const string ReasonFallingNoAscent = "falling with no ascent or deorbit recorded";
+        internal const string ReasonOrbitUnknown = "orbit unknown";
+        internal const string ReasonNoRuleClaimedLine = "no rule claimed the line";
+        internal const string ReasonNoRuleClaimedIt = "no rule claimed it";
 
         internal const string GapSectionMissing = "section missing";
         internal const string GapOrbitUnknown = "orbit unknown (no orbit sample)";
