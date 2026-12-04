@@ -118,9 +118,9 @@ namespace Parsek.Tests
             return used;
         }
 
-        internal static string OracleHeaderLabel(string treeConnector, string arrow, string groupLabel, int memberCount)
+        internal static string OracleHeaderLabel(string arrow, string groupLabel, int memberCount)
         {
-            return $"{treeConnector ?? ""}{arrow} {groupLabel} ({memberCount})";
+            return $"{arrow} {groupLabel} ({memberCount})";
         }
 
         // The header button's click body; `t` is the Time.realtimeSinceStartup read.
@@ -283,7 +283,7 @@ namespace Parsek.Tests
             void ApplyEnabled(string groupName, HashSet<int> descendants, IReadOnlyList<Recording> committed, bool newEnabled);
             string Arrow(bool expanded);
             bool RenameKeys(RecordingsTableUI ui, string groupName, bool submitGrp, bool cancelGrp);
-            string HeaderLabel(string treeConnector, string arrow, string groupLabel, int memberCount);
+            string HeaderLabel(string arrow, string groupLabel, int memberCount);
             bool HeaderClick(RecordingsTableUI ui, string groupName, IReadOnlyList<Recording> committed,
                 bool expanded, int memberCount, float t);
             int ManageCell(bool hasAbsorbedRootMembers, bool canDisbandGroup);
@@ -308,7 +308,7 @@ namespace Parsek.Tests
             public void ApplyEnabled(string g, HashSet<int> d, IReadOnlyList<Recording> c, bool e) => OracleApplyEnabled(g, d, c, e);
             public string Arrow(bool expanded) => OracleArrow(expanded);
             public bool RenameKeys(RecordingsTableUI ui, string g, bool s, bool x) => OracleRenameKeys(ui, g, s, x);
-            public string HeaderLabel(string tc, string a, string l, int m) => OracleHeaderLabel(tc, a, l, m);
+            public string HeaderLabel(string a, string l, int m) => OracleHeaderLabel(a, l, m);
             public bool HeaderClick(RecordingsTableUI ui, string g, IReadOnlyList<Recording> c, bool e, int m, float t)
                 => OracleHeaderClick(ui, g, c, e, m, t);
             public int ManageCell(bool a, bool d) => OracleManageCell(a, d);
@@ -443,9 +443,9 @@ namespace Parsek.Tests
                     sb.Append(u.Arrow(true)).Append('|').Append(u.Arrow(false));
                     break;
                 case "HeaderLabel":
-                    sb.Append(u.HeaderLabel(null, "\u25b6", "Debris", 3)).Append('\n');
-                    sb.Append(u.HeaderLabel("\u251c ", "\u25bc", "Kerbal X", 12)).Append('\n');
-                    sb.Append(u.HeaderLabel("", "\u25b6", "", 0)).Append('\n');
+                    sb.Append(u.HeaderLabel("\u25b6", "Debris", 3)).Append('\n');
+                    sb.Append(u.HeaderLabel("\u25bc", "Kerbal X", 12)).Append('\n');
+                    sb.Append(u.HeaderLabel("\u25b6", "", 0)).Append('\n');
                     break;
                 case "RenameKeys":
                 {
@@ -713,7 +713,7 @@ namespace Parsek.Tests
             {
                 "HeaderLabel",
                 "\u25b6 Debris (3)\n"
-                + "\u251c \u25bc Kerbal X (12)\n"
+                + "\u25bc Kerbal X (12)\n"
                 + "\u25b6  (0)\n"
             },
             {

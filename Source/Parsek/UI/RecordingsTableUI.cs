@@ -699,9 +699,32 @@ namespace Parsek
         // wrap gaps collapsed to 0 (incorrect), shrinking body fixed-width sum by 4 px
         // per wrap-wrap transition and making Name.ExpandWidth absorb the extra.
         private GUIStyle bodyCellWrapStyle;
-        // Space(5) before Name shifts Name text right inside the ExpandWidth cell so it
-        // sits under the header "Name" text (which is 5 px inset by its colHdr box padding).
-        private const float NameColumnLeadGap = 5f;
+        // Space(1) before Name: with the name cell's own left padding (the column header's,
+        // 4 px) the Name text starts 5 px into the ExpandWidth cell, under the header "Name"
+        // text (5 px inset by its colHdr box padding).
+        private const float NameColumnLeadGap = 1f;
+
+        // The body rows' controls drawn in the body cell's line box (owner, 2026-12-04: rows
+        // spaced like the Mission Profile window's). Each copies the body cell's vertical
+        // padding and margins, so every row is one text line high whatever cells it carries.
+        // Built in EnsurePhaseStyles.
+        // Leaf name: regular, rich text for the invisible caret slot (TreeCaret.InlineEmptySlot).
+        private GUIStyle rowNameLabel;
+        // Vessel block header: regular, plain text.
+        private GUIStyle rowBlockHeaderLabel;
+        // Folder header (missions, Debris, Crew, the player's folders, STASH): bold, plain text.
+        private GUIStyle rowFolderHeaderLabel;
+        // Section header ("Suborbital flight"): bold, rich text for the invisible caret slot.
+        private GUIStyle rowSectionHeaderLabel;
+        private GUIStyle rowToggle;
+        private GUIStyle rowButtonFlush;
+        private GUIStyle rowButtonCompact;
+        private GUIStyle rowTextFieldFlush;
+        private GUIStyle rowTextField;
+        // The Missions tab's Interact column draws the shared Re-Fly cell with the skin's
+        // default button height (owner, 2026-12-02: "use the default button height ... for
+        // consistency"); set only around that call.
+        private bool rowButtonsKeepSkinHeight;
         // Left-only inset for DrawBodyCenteredButton and the Period wrap: the button
         // / Period val visible rect starts this many px into the cell and extends to
         // the cell's right edge, shifting the rectangle right (asymmetric inset) so
