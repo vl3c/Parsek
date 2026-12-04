@@ -465,7 +465,7 @@ namespace Parsek.Tests
                 var slots = new List<RecordingsTableUI.SectionLayoutSlot>();
                 for (int i = 0; i < b.Members.Count; i++)
                     slots.Add(RecordingsTableUI.SectionSlotOf(b.Grouping, i, true, 0));
-                RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(slots, false);
+                RecordingsTableUI.SectionLayoutStep[] steps = RecordingsTableUI.PlanSectionLayout(slots);
                 for (int i = 0; i < b.Members.Count; i++)
                 {
                     if (steps[i].Header != null) output.WriteLine("  [" + steps[i].Header + "]");

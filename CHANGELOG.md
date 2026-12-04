@@ -21,6 +21,8 @@ Not released yet.
   flight started, in map view and Tracking Station.
 - **An orbit a ghost stays in shows its full ellipse,** and its other orbit lines start at the
   ghost, in map view and Tracking Station.
+- **Recordings tab rows are tighter, like the Profile window:** folder names are bold, and the
+  tree lines are gone.
 
 ## 1.0.4
 

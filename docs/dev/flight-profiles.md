@@ -2107,7 +2107,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | S0.9-automerge-pending-limbo-cold-load | operator | fresh-sandbox +inj pending-limb... | seam | Kerbin | - | - | LIVE-PROVEN 2026-08-29 |
 | S1.4-injected-playback | daily | gloops-airshow +inj all-synthetic | seam | - | - | GhostPlayback | 272-tree corpus injection, load, ghost ma... |
 | S1.5-rewind-loop | nightly | gloops-airshow +inj rewind-b9 | seam | - | re-fly, time-jump | - | LIVE-PROVEN 2026-07-29 |
-| S1.6-render-parity | daily | gloops-airshow +inj all-synthetic | seam | - | - | GhostMap | LIVE-PROVEN 2026-07-26 |
+| S1.6-render-parity | daily | gloops-airshow +inj all-synthetic | seam | - | - | GhostMap | LIVE-PROVEN 2026-12-04 |
 | S1.7-maprender-parity | daily | gloops-airshow +inj all-synthetic | seam | - | - | MapRender | LIVE-PROVEN 2026-07-26 |
 | S1.8-soi-crossing-playback | daily | gloops-airshow +inj looped-inte... | seam | - | - | SoiCrossingPlayback | LIVE-PROVEN 2026-08-06 |
 | S1.9-part-showcase-render | operator | gloops-airshow +inj part-showcase | seam | Kerbin | reload, save, warp, time-jump | - | RE-PINNED 2026-11-24, RE-FLOWN GREEN 2026... |

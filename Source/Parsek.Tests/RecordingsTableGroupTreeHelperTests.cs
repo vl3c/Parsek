@@ -43,8 +43,8 @@ namespace Parsek.Tests
                 => RecordingsTableUI.ApplyGroupPlaybackEnabledToggle(g, d, c, e);
             public string Arrow(bool expanded) => RecordingsTableUI.GroupExpandArrow(expanded);
             public bool RenameKeys(RecordingsTableUI ui, string g, bool s, bool x) => ui.HandleGroupRenameKeys(g, s, x);
-            public string HeaderLabel(string tc, string a, string l, int m)
-                => RecordingsTableUI.BuildGroupHeaderLabel(tc, a, l, m);
+            public string HeaderLabel(string a, string l, int m)
+                => RecordingsTableUI.BuildGroupHeaderLabel(a, l, m);
             public bool HeaderClick(RecordingsTableUI ui, string g, IReadOnlyList<Recording> c, bool e, int m, float t)
             {
                 ui.HandleGroupHeaderClick(g, c, ref e, m, t);
