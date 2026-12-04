@@ -2156,6 +2156,11 @@ cd harness && python tools/parallel_runner.py resume --name nightly-1
   (`<ended> <VERDICT> <id> attempts=N wall=Ns slot=S runIds=a,b`; `NO-REPORT`
   when the child left no report) and a final `# totals` line. The children
   still write `results/summary.txt` and every result JSON as usual.
+  The runner rewrites its files by a temp file and a rename; while another
+  process holds the target open (a `tail -f`, an antivirus scan) the rename is
+  retried for 10 s and then the text is copied over the file in place, so a
+  reader never ends the run. Watch the runner's console capture rather than
+  `summary.txt` all the same.
 - **End of run.** Once, after the last child exited and while the lock is
   still held: the run index append with every run id the reports name
   (`tools/run_index.py` `append_runs`), then `run.py --refresh-coverage` and

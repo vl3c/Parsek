@@ -173,15 +173,23 @@ def replace_with_retry(src: str, dst: str, sleep: Callable[[float], None] = time
     """``os.replace`` that waits out a reader. On Windows the replace fails with
     PermissionError while another process holds ``dst`` open without delete
     sharing (a ``tail``, an antivirus scan), and an error here would end the run
-    and kill every lane in flight."""
+    and kill every lane in flight. A reader that never lets go (a ``tail -f``
+    left running) outlasts any budget, so past it the new text is copied over
+    ``dst`` in place, which such a reader allows; only when that fails too does
+    the error propagate."""
     for attempt in range(REPLACE_ATTEMPTS):
         try:
             os.replace(src, dst)
             return
         except PermissionError:
             if attempt == REPLACE_ATTEMPTS - 1:
-                raise
+                break
             sleep(REPLACE_RETRY_SECONDS)
+    shutil.copyfile(src, dst)
+    try:
+        os.remove(src)
+    except OSError:
+        pass
 
 
 def write_json_atomic(path: str, obj: Any) -> None:
