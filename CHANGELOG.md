@@ -135,6 +135,8 @@ Not released yet.
 - **The main window's Close button sits level with the version text** in its bottom row.
 - **Replaced readable .txt recording copies are deleted at once,** not kept 14 days like the real
   recording files; only saves with that debug setting on have them. (DEBUG-MIRRORS-HELD)
+- **Dev: the part motion lanes PP-14 / PP-15 now gate:** a ghost deploy that turns late, slow
+  or fast against its baseline fails them.
 
 ### Fixed
 

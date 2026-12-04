@@ -3685,7 +3685,8 @@ mutation run `2026-11-23_0607` 27 reds, every clean run 0); a rendered missing, 
 injected into each of 5472 cases of their newest runs is never shown as anything but a fail.
 
 **Armed:** PP-1, PP-2, PP-3, PP-4 (`gating = true`, roster `PARTPARITY_ARMED_SPECS`) and, of the
-effects lanes, PP-7 alone ("PP-7 armed" below). **Report-only:** PP-5 and PP-6, and the effects
+effects lanes, PP-7 alone ("PP-7 armed" below), and the P7 motion lanes PP-14 / PP-15 (2026-12-04,
+Appendix H.3). **Report-only:** PP-5 and PP-6 (their `pp5mo` / `pp6mo` motion labels too), and the effects
 lanes PP-8 to PP-10. A canopy follows the airflow, so every picture measure of a chute case moves run to
 run (PP-5: colour blob moves up to 5012 px, IoU 0.26; PP-6: 6768 px, 0.21) and no band holds; the
 canopy cap of D.4 keeps them at warn, which only the viewer can judge. Their baselines are
@@ -6633,8 +6634,9 @@ motion families) > instrument > incomplete. The instrument gate recomputes, for 
 `ceil(2 %)` of the motion cases (at least one; `random.Random(<runId>)`), each frame's measures and
 picture progress from the motion atlas, and for EVERY motion case the H.1 crossings and measures
 from the sidecar's per-frame arrays (a pure function, exact to 1e-9); `scout-render-disagree` on
-any case is a mismatch. The lanes are report-only (`gating = false`); arming follows the P5 rule
-(two matching reading runs, a baseline section per label with regression keys
+any case is a mismatch. The orbit lanes PP-14 / PP-15 are armed since 2026-12-04 (`gating =
+true`; the air labels `pp5mo` / `pp6mo` stay report-only with their lanes); arming followed the
+P5 rule (two matching reading runs, a baseline section per label with regression keys
 `<caseId>/motion/<measure>`, an accepted list for the known differences of H.6).
 
 Built (M4, `harness/lib/partparity.py`). Entry points: `judge_case` hands a motion case (a `motion`
@@ -6674,9 +6676,9 @@ and arithmetic through it is not measured (`motion_snapped`, `motion_stepped`,
 `motion_shape_deviation` and `motion_interpolate` tolerate it like `motion_crossing`; the C#
 writes no NaN into the pose arrays today).
 
-The P5 regression gate is motion-aware (built 2026-12-01, `harness/lib/partparity.py`; the motion
-lanes stay report-only: arming one is the owner's call, with two matching reading runs and a
-baseline section per label written by `harness/tools/part_parity_baseline.py`):
+The P5 regression gate is motion-aware (built 2026-12-01, `harness/lib/partparity.py`; PP-14 /
+PP-15 armed 2026-12-04 on the owner's go, with two matching reading runs each and a baseline
+section per label written by `harness/tools/part_parity_baseline.py`, "Armed" below):
 
 - A motion case is gated by its timing, never by its frames' pictures: `case_measures` is empty
   for it (no picture band, no picture drift), and `unmeasured_reason` asks only for its `timing`
@@ -6698,14 +6700,30 @@ baseline section per label written by `harness/tools/part_parity_baseline.py`):
   `motion:flag:motion-snap`, `motion:unmeasured`, `motion:last-frame` and `motion:*` (every motion
   group, never a picture one), each with view `*`; a `noisy` entry waives the drift rule up to
   1.75 times its limit, as an FX entry's.
-- Before arming: the one ruled difference the reading runs show is `landingleg1-2`'s duration
-  ratio (0.58 to 0.80; the real foot keeps turning to its droop after the clip, owner ruling
-  2026-11-22: suspension droop is not modelled). Its accepted entry goes in with the motion
-  baseline sections (`test_every_accepted_case_is_baselined_on_its_profile` refuses an entry
-  for a case no section holds). Replayed over the archived runs, a baseline from PP-15
+- The one ruled difference the reading runs show is `landingleg1-2`'s duration ratio (0.58 to
+  0.80; the real foot keeps turning to its droop after the clip, owner ruling 2026-11-22:
+  suspension droop is not modelled). Its accepted entries (both profiles, `motion:durationRatio`,
+  kind `ruled`, not `noisy`) went in with the motion baseline sections
+  (`test_every_accepted_case_is_baselined_on_its_profile` refuses an entry for a case no section
+  holds). Replayed over the archived runs, a baseline from PP-15
   `2026-11-30_2000` reds every case the 2026-11-30 fixes moved when judged against `_1516`
   (84 drifts and 11 unaccepted fails, every one a known pre-fix difference) and PP-14 `_2032`
   against `_2040` reads nothing but the leg's state-timeout (unmeasured).
+- Armed 2026-12-04 (owner go; main b4d9b4ab1, automation DLL sha256 prefix 1370f76b on both
+  installs, copy leases). Reading runs, all PASS attempt 1, controls ok, recompute 0 mismatches,
+  0 setup faults: PP-14 `2026-12-04_0927` (90 cases 90 pass, 450 s) and `_0935` (89 pass / 1
+  warn, the stock LT-2 strut's duration ratio 0.80, 442 s); PP-15 `_0942` and `_0951` (99 cases
+  97 pass / 1 warn / 1 fail each: the MiniDrill's duration ratio 0.79 and the strut's 0.575;
+  518 s / 511 s). Run to run the largest timing move is 0.06 fail lines on stock and 0.063 on
+  modded (`part_parity_baseline.py spread`, which reads the motion measures since this change);
+  nothing on stock comes within half a line but the strut. `pp14` (90 cases) and `pp15` (99) are
+  pinned from both runs; the only motion bands are the strut on both installs and the MiniDrill
+  on modded. `part_parity_baseline.py check` reads `gate=ok` on all four runs (PP-15: the
+  strut's accepted fail; PP-14: the stock strut entry `stale-accepted`, kept because the ruling
+  covers the part on both installs and the stock reading sits on the warn line) and leave-one-out in both
+  directions per lane. The writer had refused both sweeps first: its completeness check read the
+  atlas names from the still and FX keys only, so every motion case was `motion-atlas-missing`
+  (fixed: `claimed_atlases` adds `motionAtlas` and the P9 block atlas).
 
 ### H.4 Lanes and wall time
 
@@ -6727,7 +6745,7 @@ Rev 1 estimated about 99 / 110 orbit cases (about 53 / 64 of P6's motion familie
 | PP-5 / PP-6 (third label `pp5mo` / `pp6mo`), air | stock-minimal / modded-compat | 10 chute cases (5 semi, 5 full); 3 | about 70 s (a semi wave about 15 s, a full wave about 35 s: semi done 1.7 to 3.5 s after the press, full 4.9 to 13 s, D.4) | 1 | 3000 (from 2400) |
 
 Each orbit lane: LoadGame, the four settings, `WarpToUT`, `op=reset motion=all`, three (two as flown) `op=run
-motion=all controls=true maxSeconds=480`, quit without saving; tier `operator`, report-only,
+motion=all controls=true maxSeconds=480`, quit without saving; tier `operator`, armed since 2026-12-04,
 `[retry] policy = "none"`, one slot each, on the installs PP-1 to PP-4 use. The orbit lanes are new
 lanes and not a label in PP-3 / PP-4, because those are ARMED and the P5 gate reds a label with no
 baseline section (`no-baseline`, Appendix F). The chutes join PP-5 / PP-6 (report-only) as a third
@@ -6926,6 +6944,8 @@ Two decisions follow the reading flight, each about a fix, not about P7:
   build, the canopy clip over stock's speeds, interpolation between servo samples) and records
   nothing new; the reading flight shows how visible each is at playback speed.
 - Whether the P7 lanes are armed once two reading runs match (P5 rule), or stay report-only.
+  Decided 2026-12-04 (owner go): PP-14 / PP-15 armed (H.3 "Armed"); the air labels stay
+  report-only with PP-5 / PP-6.
 
 ### H.9 Review disposition
 

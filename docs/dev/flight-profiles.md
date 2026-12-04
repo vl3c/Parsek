@@ -936,8 +936,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 242 lan
 | routes | 19 |
 | careerCompare | 12 |
 | ghostLifecycle | 9 |
+| partParity | 7 |
 | renderComposition | 7 |
-| partParity | 5 |
 | recordings.points | 5 |
 | recordings.sampling | 3 |
 | soak | 1 |
