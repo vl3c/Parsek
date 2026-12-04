@@ -543,7 +543,11 @@ group gets `Stop == From`, so nothing ahead draws. The source gate `MapGroupDraw
 as `DecideForwardRunWindow`'s argument, that decision calls only `KeepsForwardRun` and
 `ResolveMapDrawWindow`, today's window reads appear nowhere else in the pass, and the `Render run:`
 log tail (the piece test included) comes after the bridges behind the one verbose read; mutated
-sources red it (7.4). The answer cannot leave the two helpers through a field of any kind: the
+sources red it (7.4). The answer cannot leave the two helpers through a renderer field or a field
+of any type outside the lookup's own (the review of 2026-12-04 showed the limit: a static added to
+an allow-listed lookup type, `MapLineGroups` for one, written in `Resolve` and read by a draw
+method, passes; so do a write into an array element and one through a collection held in a field,
+which the IL walk does not report. A reviewer reads any new field on those types): the
 gate reads every write in the helpers and in each renderer method they call, unqualified or
 qualified by the renderer class (`CSharpWriteScan`: a target that is not one of the method's own
 locals, or a member of a local that is not a value type, reds), and
