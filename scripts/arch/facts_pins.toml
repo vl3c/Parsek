@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 392
+bound = 395
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -231,21 +231,24 @@ keys = [
     "Parsek.LogisticsRejectPresentation::DescribeNearMiss(Parsek.Logistics.RouteAnalysisStatus,bool,int32)",
     "Parsek.LogisticsWindowUI::DetailLine(UnityEngine.GUIContent)",
     "Parsek.MapDrawWindow::get_Src()",
-    "Parsek.MapLineGroup::get_HasStayElements()",
     "Parsek.MapLineGroups::AirPassDrawStopUT(Parsek.MapLineGroup,float64)",
+    "Parsek.MapLineGroups::AirPassDrawStopUT(Parsek.MapLineGroup,float64,Parsek.MapOwnerOption)",
     "Parsek.MapLineGroups::Clamp(int32,int32,int32)",
+    "Parsek.MapLineGroups::DrawStopUT(Parsek.MapLineGroup,float64,float64,System.Func`3<Parsek.MapLineGroup,float64,float64>)",
     "Parsek.MapLineGroups::Find(System.Collections.Generic.IReadOnlyList`1<Parsek.MapLineGroup>,float64)",
     "Parsek.MapLineGroups::FirstAtOrAfter(System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64)",
     "Parsek.MapLineGroups::ForwardArcSampleIndex(System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64)",
     "Parsek.MapLineGroups::FrameFallbackReason(Parsek.MapGroupFrameFacts,System.Collections.Generic.IReadOnlyList`1<Parsek.MapLineGroup>,float64,int32&)",
+    "Parsek.MapLineGroups::GroupDrawStopUT(Parsek.MapLineGroup,float64)",
     "Parsek.MapLineGroups::IsStayConic(Parsek.MapLineGroup,float64,float64,float64,float64,float64)",
     "Parsek.MapLineGroups::LastAtOrBefore(System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64)",
-    "Parsek.MapLineGroups::ResolveArcClip(float64,float64,float64,Parsek.MapLineGroup,float64,bool,bool)",
-    "Parsek.MapLineGroups::ResolveLegClip(Parsek.MapLineGroup,bool,bool,float64,float64,float64,float64,float64)",
+    "Parsek.MapLineGroups::ResolveArcClip(float64,float64,float64,Parsek.MapLineGroup,float64,bool,bool,float64,System.Func`3<Parsek.MapLineGroup,float64,float64>)",
+    "Parsek.MapLineGroups::ResolveLegClip(Parsek.MapLineGroup,bool,bool,float64,float64,float64,float64,float64,float64,System.Func`3<Parsek.MapLineGroup,float64,float64>)",
     "Parsek.MapLineGroups::ResolveLegDrawIndexRange(System.Collections.Generic.IReadOnlyList`1<float64>,float64,float64,int32&,int32&)",
-    "Parsek.MapLineGroups::ResolveMapDrawWindow(Parsek.MapLineGroup,float64,float64,float64,float64)",
+    "Parsek.MapLineGroups::ResolveMapDrawWindow(Parsek.MapLineGroup,float64,float64,float64,float64,System.Func`3<Parsek.MapLineGroup,float64,float64>)",
     "Parsek.MapLineGroups::SliceFallbackReason(Parsek.RecordingSectionSlice)",
     "Parsek.MapLineGroups::UnknownShapeStayDrawStopUT(Parsek.MapLineGroup,float64)",
+    "Parsek.MapLineGroups::UnknownShapeStayDrawStopUT(Parsek.MapLineGroup,float64,Parsek.MapOwnerOption)",
     "Parsek.MapRender.AbsoluteSample::get_Kind()",
     "Parsek.MapRender.AnchorFrameResolver::TryResolveBody(string,System.Func`2<string,bool>)",
     "Parsek.MapRender.FailClosedClassifier::CountBodyChanges(System.Collections.Generic.IReadOnlyList`1<string>)",

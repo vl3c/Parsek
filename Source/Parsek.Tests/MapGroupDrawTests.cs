@@ -148,8 +148,9 @@ namespace Parsek.Tests
             Assert.Equal(300, w.Stop);
         }
 
-        // catches (FRM-1, C9): a head before the line's start given a group (the forward pass's
-        // BeforeDataStart skip must stay).
+        // catches (FRM-1, C9): a head before the line's first group given a group. It reads
+        // before-line, today's window for the wiring step: the line's data can start up to
+        // about half a second before its first section, so this is not the before-data skip.
         [Fact]
         public void BeforeDataStart_StillSkips()
         {
@@ -173,33 +174,258 @@ namespace Parsek.Tests
             Assert.Equal(20000, MapLineGroups.ResolveMapDrawWindow(g[2], 15000, 0, 0).Stop);
         }
 
-        // catches (Q1, option (a) as written): a stay with no shape stopping before its group's
-        // end (every lap it still flies draws).
+        private static MapLineGroup[] HeldMunStay(bool withDeorbit = true)
+            => MapLineFixtures.Groups(withDeorbit
+                ? MapLineFixtures.Line(
+                    MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 8000, body: "Mun", first: MapLineFixtures.Held("Mun"),
+                        maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Deorbit, 7000, 7030, body: "Mun") }),
+                    MapLineFixtures.Sec(ProfilePhaseKind.Descent, 8000, 8600, body: "Mun"))
+                : MapLineFixtures.Line(
+                    MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 8000, body: "Mun", first: MapLineFixtures.Held("Mun"))));
+
+        // One lap of the circle at the fixture's held 80 km over the Mun.
+        private static double MunLapAt80Km()
+        {
+            RecordingOptimizer.BodyFacts f = RecordingOptimizer.StockBodyFacts("Mun");
+            double a = f.Radius + 80000;
+            return 2 * Math.PI * Math.Sqrt(a * a * a / f.GravParameter);
+        }
+
+        private static readonly Func<MapLineGroup, double, double> Q1a
+            = (x, h) => MapLineGroups.UnknownShapeStayDrawStopUT(x, h, MapOwnerOption.A);
+        private static readonly Func<MapLineGroup, double, double> Q2a
+            = (x, h) => MapLineGroups.AirPassDrawStopUT(x, h, MapOwnerOption.A);
+
+        // catches (Q1 (a), 8.1): option (a) stopping a stay with no shape anywhere before its
+        // group's end, or the last group's run-on to the data end.
         [Fact]
-        public void UnknownShapeStay_Q1a_DrawsToTheGroupEnd()
+        public void UnknownShapeStay_Q1a_DrawsEveryLapToTheGroupEnd()
+        {
+            MapLineGroup[] g = HeldMunStay();
+            Assert.False(g[0].HasStayElements);
+            Assert.Equal(double.PositiveInfinity, MapLineGroups.UnknownShapeStayDrawStopUT(g[0], 100, MapOwnerOption.A));
+            AssertAllStopAt(g[0], 100, 7000, double.PositiveInfinity, Q1a);
+            AssertAllStopAt(HeldMunStay(withDeorbit: false)[0], 100, 9000, 9000, Q1a);
+        }
+
+        // catches (Q1 (b), the option taken): a stay with no shape drawing anything but one lap
+        // of the circle at its held altitude ahead of the head, capped at the group's end (and
+        // at the data end on the last group, whose run-on must not carry it past the lap).
+        [Fact]
+        public void UnknownShapeStay_Q1b_DrawsOneLapAhead()
+        {
+            MapLineGroup[] g = HeldMunStay();
+            double lap = g[0].LapSeconds;
+            Assert.Equal(MunLapAt80Km(), lap, 6);
+            Assert.InRange(lap, 3640, 3660);
+            Assert.Equal(100 + lap, MapLineGroups.UnknownShapeStayDrawStopUT(g[0], 100, MapOwnerOption.B));
+            Assert.Equal(100 + lap, MapLineGroups.UnknownShapeStayDrawStopUT(g[0], 100));
+            AssertAllStopAt(g[0], 100, 100 + lap, double.PositiveInfinity, null);
+            AssertAllStopAt(g[0], 5000, 7000, double.PositiveInfinity, null);
+            // A head before the group (the arc clip can ask) counts the lap from the group's start.
+            Assert.Equal(lap, MapLineGroups.UnknownShapeStayDrawStopUT(g[0], -50));
+            MapLineGroup last = HeldMunStay(withDeorbit: false)[0];
+            Assert.True(last.IsLast);
+            AssertAllStopAt(last, 100, 100 + last.LapSeconds, 9e9, null);
+            AssertAllStopAt(last, 7000, 9000, 9000, null);
+            // A stay of known shape has no lap stop, even with a size to read: its ellipse
+            // stands for every lap.
+            ProfileOrbit sized = MapLineFixtures.InOrbit();
+            sized.Elements = MapLineFixtures.Conic(0, 8000, 700000, 0.01);
+            MapLineGroup known = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 8000, first: sized)))[0];
+            Assert.True(known.HasStayElements);
+            Assert.True(double.IsNaN(known.LapSeconds));
+        }
+
+        // catches (Q1 (b) with nothing to read a lap from): such a stay stopping anywhere but
+        // where (a) stops.
+        [Fact]
+        public void UnknownShapeStay_Q1b_NoLap_DrawsAsA()
         {
             MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
-                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 8000, body: "Mun", first: MapLineFixtures.Held("Mun"),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 8000, body: "Mun",
                     maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Deorbit, 7000, 7030, body: "Mun") }),
                 MapLineFixtures.Sec(ProfilePhaseKind.Descent, 8000, 8600, body: "Mun")));
             Assert.False(g[0].HasStayElements);
-            Assert.Equal(7000, g[0].EndUT);
-            Assert.Equal(7000, MapLineGroups.UnknownShapeStayDrawStopUT(g[0], 100));
-            Assert.Equal(7000, MapLineGroups.ResolveMapDrawWindow(g[0], 100, 0, 0).Stop);
-            MapLegClip leg = MapLineGroups.ResolveLegClip(g[0], stayDrawnAsEllipse: false, headOnLeg: true,
-                0, 8600, 100, double.NaN, double.NaN);
-            Assert.Equal(100, leg.From);
-            Assert.Equal(7000, leg.To);
+            Assert.True(double.IsNaN(g[0].LapSeconds));
+            AssertAllStopAt(g[0], 100, 7000, double.PositiveInfinity, null);
         }
 
-        // catches (Q2, option (a) as written): an aerobraking group stopping at the next pass.
+        // catches (Q1 lap source): a lap read only from the group's start orbit, when the
+        // section's last orbit holds the altitude.
         [Fact]
-        public void AirPass_Q2a_DrawsToTheGroupEnd()
+        public void StayLap_FallsBackToTheSectionsOrbits()
         {
             MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
-                MapLineFixtures.Sec(ProfilePhaseKind.Aerobraking, 0, 9000)));
-            Assert.Equal(9000, MapLineGroups.AirPassDrawStopUT(g[0], 10));
-            Assert.Equal(9000, MapLineGroups.ResolveMapDrawWindow(g[0], 10, 0, 0).Stop);
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 8000, body: "Mun", last: MapLineFixtures.Held("Mun"))));
+            Assert.False(g[0].StartOrbit.IsKnown);
+            Assert.Equal(MunLapAt80Km(), g[0].LapSeconds, 6);
+        }
+
+        // catches (Q1 lap source): a period read from the wrong size, from a falling or leaving
+        // orbit, from another body, or from a struct-default altitude of 0.
+        [Fact]
+        public void OrbitPeriod_ReadsElementsMeasuredHeldOrApsides()
+        {
+            Func<string, RecordingOptimizer.BodyFacts> facts = RecordingOptimizer.StockBodyFacts;
+            RecordingOptimizer.BodyFacts k = facts("Kerbin");
+            Func<double, double> period = a => 2 * Math.PI * Math.Sqrt(a * a * a / k.GravParameter);
+
+            ProfileOrbit stored = MapLineFixtures.InOrbit();
+            stored.Elements = MapLineFixtures.Conic(0, 1, 700000, 0.01);
+            Assert.Equal(period(700000), MapLineGroups.OrbitPeriodSeconds(stored, "Kerbin", facts), 6);
+            ProfileOrbit measured = MapLineFixtures.InOrbit(tier: ProfileEvidenceTier.Measured);
+            measured.Measured = new MeasuredOrbit.Elements { SemiMajorAxis = 750000, Closed = true };
+            Assert.Equal(period(750000), MapLineGroups.OrbitPeriodSeconds(measured, "Kerbin", facts), 6);
+            Assert.Equal(period(k.Radius + 80000), MapLineGroups.OrbitPeriodSeconds(MapLineFixtures.Held(), "Kerbin", facts), 6);
+            var apsides = new ProfileOrbit
+            {
+                Tier = ProfileEvidenceTier.Inferred, Body = "Kerbin", Energy = ProfileOrbitEnergy.Bound,
+                Periapsis = ProfilePeriapsis.Clear, HeldAltitude = double.NaN,
+                ApoapsisAltitude = 100000, PeriapsisAltitude = 60000,
+            };
+            Assert.Equal(period(k.Radius + 80000), MapLineGroups.OrbitPeriodSeconds(apsides, "Kerbin", facts), 6);
+
+            ProfileOrbit falling = MapLineFixtures.Falling();
+            falling.Elements = MapLineFixtures.Conic(0, 1, 700000, 0.1);
+            ProfileOrbit leaving = MapLineFixtures.Leaving();
+            leaving.Elements = MapLineFixtures.Conic(0, 1, 700000, 0.1);
+            ProfileOrbit noSize = apsides;
+            noSize.ApoapsisAltitude = 0;
+            noSize.PeriapsisAltitude = 0;
+            ProfileOrbit open = MapLineFixtures.InOrbit();
+            open.Elements = MapLineFixtures.Conic(0, 1, -700000, 1.2);
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(default(ProfileOrbit), "Kerbin", facts)));
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(falling, "Kerbin", facts)));
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(leaving, "Kerbin", facts)));
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(noSize, "Kerbin", facts)));
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(open, "Kerbin", facts)));
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(MapLineFixtures.Held("Mun"), "Kerbin", facts)));
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(MapLineFixtures.Held("Nowhere"), "Nowhere", facts)));
+            Assert.True(double.IsNaN(MapLineGroups.OrbitPeriodSeconds(MapLineFixtures.Held(), "Kerbin", null)));
+        }
+
+        private static MapLineGroup[] Braking(bool last, params RecordingAirPass[] passes)
+            => MapLineFixtures.Groups(last
+                ? MapLineFixtures.Line(MapLineFixtures.Sec(ProfilePhaseKind.Aerobraking, 0, 9000, passes: passes))
+                : MapLineFixtures.Line(
+                    MapLineFixtures.Sec(ProfilePhaseKind.Aerobraking, 0, 9000, passes: passes),
+                    MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 9000, 12000, first: MapLineFixtures.InOrbit())));
+
+        private static readonly RecordingAirPass[] ThreeDips =
+        {
+            MapLineFixtures.Pass(1000, 1200), MapLineFixtures.Pass(3000, 3150), MapLineFixtures.Pass(5000, 5100),
+        };
+
+        // catches (Q2 (a), 8.1): option (a) stopping an air pass anywhere before its group's
+        // end.
+        [Fact]
+        public void AirPass_Q2a_DrawsEveryDipToTheGroupEnd()
+        {
+            MapLineGroup[] g = Braking(false, ThreeDips);
+            Assert.Equal(double.PositiveInfinity, MapLineGroups.AirPassDrawStopUT(g[0], 10, MapOwnerOption.A));
+            AssertAllStopAt(g[0], 10, 9000, double.PositiveInfinity, Q2a);
+            AssertAllStopAt(g[0], 1100, 9000, double.PositiveInfinity, Q2a);
+            AssertAllStopAt(Braking(true, ThreeDips)[0], 10, 9500, 9500, Q2a);
+        }
+
+        // catches (Q2 (b), the option taken): an air pass drawing past the next dip's exit, or
+        // short of it; the next dip is the first pass that starts after the head, so a head in
+        // a dip draws through the one after; past the last dip, or before a dip that lands, it
+        // draws to the group's end (the last group's run-on only then).
+        [Fact]
+        public void AirPass_Q2b_DrawsUpToTheNextDip()
+        {
+            MapLineGroup[] g = Braking(false, ThreeDips);
+            Assert.Equal(3, g[0].AirPasses.Count);
+            Assert.Empty(g[1].AirPasses);
+            Assert.Equal(1200, MapLineGroups.AirPassDrawStopUT(g[0], 10, MapOwnerOption.B));
+            Assert.Equal(1200, MapLineGroups.AirPassDrawStopUT(g[0], 10));
+            AssertAllStopAt(g[0], 10, 1200, double.PositiveInfinity, null);
+            AssertAllStopAt(g[0], 1100, 3150, double.PositiveInfinity, null);
+            AssertAllStopAt(g[0], 1200, 3150, double.PositiveInfinity, null);
+            AssertAllStopAt(g[0], 3000, 5100, double.PositiveInfinity, null);
+            AssertAllStopAt(g[0], 5050, 9000, double.PositiveInfinity, null);
+            MapLineGroup[] lands = Braking(false, MapLineFixtures.Pass(1000, 1200), MapLineFixtures.Pass(3000, double.NaN));
+            AssertAllStopAt(lands[0], 1500, 9000, double.PositiveInfinity, null);
+            MapLineGroup last = Braking(true, ThreeDips)[0];
+            AssertAllStopAt(last, 10, 1200, 9500, null);
+            AssertAllStopAt(last, 5050, 9500, 9500, null);
+        }
+
+        // The window, the head's leg, a leg ahead across the stop, a leg past it and the open
+        // arc, all read with one stop rule and one run data end.
+        private static void AssertAllStopAt(MapLineGroup g, double head, double stop, double runEnd,
+            Func<MapLineGroup, double, double> rule)
+        {
+            Assert.Equal(stop, MapLineGroups.ResolveMapDrawWindow(g, head, 0, 0, runEnd, rule).Stop);
+            MapLegClip onLeg = MapLineGroups.ResolveLegClip(g, false, true, head - 50, stop + 500, head,
+                double.NaN, double.NaN, runEnd, rule);
+            Assert.True(onLeg.Draw);
+            Assert.Equal(head, onLeg.From);
+            Assert.Equal(stop, onLeg.To);
+            MapLegClip across = MapLineGroups.ResolveLegClip(g, false, false, head + 10, stop + 500, head,
+                double.NaN, double.NaN, runEnd, rule);
+            Assert.True(across.Draw);
+            Assert.Equal(stop, across.To);
+            Assert.False(MapLineGroups.ResolveLegClip(g, false, false, stop + 10, stop + 500, head,
+                double.NaN, double.NaN, runEnd, rule).Draw);
+            MapArcClip arc = MapLineGroups.ResolveArcClip(head - 50, stop + 500, head, g, 1e12, false, false, runEnd, rule);
+            Assert.Equal(MapArcClipMode.Open, arc.Mode);
+            Assert.Equal(head, arc.From);
+            Assert.Equal(stop, arc.To);
+        }
+
+        // catches (Q1 switch): a draw decision that reads an unknown-shape stay's stop without
+        // the switch (the window, the leg clip or the arc clip left at the group end, or the
+        // last group run on to the data end over a stop the answer set earlier).
+        [Fact]
+        public void UnknownShapeStay_SwappedAnswer_MovesEveryDrawDecision()
+        {
+            Func<MapLineGroup, double, double> b = (x, h)
+                => x.Rule == MapGroupRule.Orbit && !x.HasStayElements ? 2500 : MapLineGroups.GroupDrawStopUT(x, h);
+            MapLineGroup[] g = HeldMunStay();
+            AssertAllStopAt(g[0], 100, 2500, double.PositiveInfinity, b);
+            AssertAllStopAt(g[0], 100, 2500, 9e9, b);
+            MapLineGroup last = HeldMunStay(withDeorbit: false)[0];
+            AssertAllStopAt(last, 100, 2500, 9000, b);
+        }
+
+        // catches (Q2 switch): the same for an air pass; an answer of "no stop" (+infinity)
+        // runs the last group on to the data end, an answer at the group's end stops there.
+        [Fact]
+        public void AirPass_SwappedAnswer_MovesEveryDrawDecision()
+        {
+            Func<MapLineGroup, double, double> b = (x, h)
+                => x.Rule == MapGroupRule.AirPass ? 4000 : MapLineGroups.GroupDrawStopUT(x, h);
+            MapLineGroup[] g = Braking(false);
+            Assert.Equal(MapGroupRule.AirPass, g[0].Rule);
+            AssertAllStopAt(g[0], 10, 9000, double.PositiveInfinity, null);
+            AssertAllStopAt(g[0], 10, 4000, double.PositiveInfinity, b);
+            MapLineGroup last = Braking(true)[0];
+            Assert.True(last.IsLast);
+            AssertAllStopAt(last, 10, 9500, 9500, null);
+            AssertAllStopAt(last, 10, 4000, 9500, b);
+            AssertAllStopAt(last, 10, 9500, 9500, (x, h) => double.PositiveInfinity);
+            AssertAllStopAt(last, 10, 9000, 9500, (x, h) => x.EndUT);
+        }
+
+        // catches (3.1): a window that runs backwards (from after stop) when the head is past
+        // the chain run's data end; it is empty instead.
+        [Fact]
+        public void HeadPastRunDataEnd_IsAnEmptyWindow()
+        {
+            MapLineGroup[] g = Stay();
+            MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow(g[0], 50, 0, 0, runDataEndUT: 40);
+            Assert.Equal(50, w.From);
+            Assert.Equal(50, w.Stop);
+            w = MapLineGroups.ResolveMapDrawWindow(g[2], 15000, 0, 0, runDataEndUT: 14000);
+            Assert.Equal(15000, w.From);
+            Assert.Equal(15000, w.Stop);
+            MapLegClip ahead = MapLineGroups.ResolveLegClip(g[2], false, false, 15010, 16000, 15000,
+                double.NaN, double.NaN, runDataEndUT: 14000);
+            Assert.False(ahead.Draw);
         }
     }
 
@@ -287,6 +513,22 @@ namespace Parsek.Tests
             MapLineGroup noClose = MapLineFixtures.Groups(MapLineFixtures.Line(
                 MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 0, 100, first: MapLineFixtures.InOrbit())))[0];
             Assert.False(MapLineGroups.ResolveLegClip(noClose, true, false, 0, 50, 5, double.NaN, double.NaN).Draw);
+        }
+
+        // catches (3.2): a leg wholly behind the head (not the head's leg) drawn, in an open
+        // group or a stay; with no group today's whole leg stays.
+        [Fact]
+        public void ResolveLegClip_LegBehindTheHead_IsNotDrawn()
+        {
+            MapLineGroup open = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 0, 35),
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 35, 100)))[0];
+            Assert.False(MapLineGroups.ResolveLegClip(open, false, false, 0, 10, 12, double.NaN, double.NaN).Draw);
+            Assert.False(MapLineGroups.ResolveLegClip(open, false, false, 0, 12, 12, double.NaN, double.NaN).Draw);
+            Assert.True(MapLineGroups.ResolveLegClip(open, false, false, 0, 13, 12, double.NaN, double.NaN).Draw);
+            MapLineGroup stay = StayClosedByPlaneChange();
+            Assert.False(MapLineGroups.ResolveLegClip(stay, true, false, 38, 44, 44.5, double.NaN, double.NaN).Draw);
+            Assert.True(MapLineGroups.ResolveLegClip(null, false, false, 0, 10, 12, double.NaN, double.NaN).Draw);
         }
 
         // catches (3.2 open rows): the head's leg not starting at the head, a leg ahead that

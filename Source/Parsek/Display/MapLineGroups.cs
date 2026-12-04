@@ -89,6 +89,13 @@ namespace Parsek
         public bool HasOpeningConic;
         public OrbitSegment OpeningConic;
         public bool IsLast;
+        /// <summary>The line's atmosphere passes whose entry lies in the group (the last group
+        /// also takes one at its end), in UT order: what the air-pass stop reads (Q2).</summary>
+        public IReadOnlyList<RecordingAirPass> AirPasses = Array.Empty<RecordingAirPass>();
+        /// <summary>A stay with no stay elements (Q1): one lap of the orbit it holds, in
+        /// seconds (<see cref="MapLineGroups.StayLapSeconds"/>); NaN when no period can be read
+        /// or the group is not such a stay.</summary>
+        public double LapSeconds = double.NaN;
 
         /// <summary>A stay (G2) the Profile gives a bound, clear shape for (stored or measured
         /// elements, 2.5); a held altitude has no shape.</summary>
@@ -98,6 +105,13 @@ namespace Parsek
         public override string ToString()
             => string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} [{3:F1},{4:F1}) {5}->{6}",
                 Index, Rule, Body ?? "-", StartUT, EndUT, OpenedBy, ClosedBy);
+    }
+
+    /// <summary>An option of an owner question (design-map-lines-by-section.md 8.1).</summary>
+    internal enum MapOwnerOption
+    {
+        A = 0,
+        B,
     }
 
     /// <summary>Why a recording draws today's window instead of its group (2.8, 7.1 <c>groupSrc=fallback:</c>).</summary>
@@ -112,8 +126,11 @@ namespace Parsek
         internal const string Overlap = "overlap";
         internal const string LoopShifted = "loop-shifted";
         internal const string OutsideLine = "outside-line";
-        /// <summary>The head is before the first group: the forward pass's BeforeDataStart
-        /// path (2.4), not logged as a group fallback.</summary>
+        /// <summary>Build was called with no body facts (a caller error, never a line's shape).</summary>
+        internal const string NoBodyFacts = "no-body-facts";
+        /// <summary>The head is before the first group: today's window (2.4). The line's data
+        /// can start up to about half a second before its first section, so this is not the
+        /// forward pass's before-data skip.</summary>
         internal const string BeforeLine = "before-line";
     }
 
@@ -211,24 +228,21 @@ namespace Parsek
             public OrbitSegment Conic;
         }
 
-        /// <summary>The groups of <paramref name="line"/>; empty when the line takes the fallback.</summary>
-        internal static MapLineGroup[] Build(RecordingSectionLine line) => Build(line, null, out string _);
-
-        internal static MapLineGroup[] Build(RecordingSectionLine line, out string fallbackReason)
-            => Build(line, null, out fallbackReason);
-
         /// <summary>
         /// The groups of one Profile line (2.4), first to last, tiling the line's sections
         /// half-open with no gap and no overlap. Empty, with <paramref name="fallbackReason"/>
         /// set, for an empty line, an EVA line or a plan that does not tile (G9). Deterministic:
-        /// the same line gives the same groups. <paramref name="bodyFacts"/> (null: none) reads
-        /// the orbit a G2b group starts on from its opening conic, the way the analyzer reads a
-        /// stored conic; the caller fills it from the live bodies.
+        /// the same line gives the same groups. <paramref name="bodyFacts"/> is required: it
+        /// reads the orbit a G2b group starts on from its opening conic, the way the analyzer
+        /// reads a stored conic, so without it such a group would have no stay elements; a
+        /// null gives no groups and the reason <see cref="MapGroupFallback.NoBodyFacts"/>. The
+        /// caller fills it from the live bodies.
         /// </summary>
         internal static MapLineGroup[] Build(RecordingSectionLine line,
             Func<string, RecordingOptimizer.BodyFacts> bodyFacts, out string fallbackReason)
         {
             fallbackReason = LineFallbackReason(line);
+            if (fallbackReason == null && bodyFacts == null) fallbackReason = MapGroupFallback.NoBodyFacts;
             if (fallbackReason != null) return Array.Empty<MapLineGroup>();
             IReadOnlyList<RecordingSection> sections = line.Sections;
             var maneuvers = new List<ProfileManeuverSpan>();
@@ -260,9 +274,12 @@ namespace Parsek
                 g.ClosingManeuver = ManeuverEndingAt(maneuvers, g.EndUT);
                 g.ArrivedBy = ManeuverEndingAt(maneuvers, g.StartUT);
                 if (g.ArrivedBy != null && g.ArrivedBy.After.IsKnown) g.StartOrbit = g.ArrivedBy.After;
-                else if (g.HasOpeningConic && bodyFacts != null)
+                else if (g.HasOpeningConic)
                     g.StartOrbit = MissionPhaseAnalyzer.FromSegment(g.OpeningConic,
                         bodyFacts(g.OpeningConic.bodyName), ProfileEvidenceTier.Stored);
+                g.AirPasses = AirPassesStartingIn(sections, g.StartUT, g.EndUT, g.IsLast);
+                if (g.Rule == MapGroupRule.Orbit && !g.HasStayElements)
+                    g.LapSeconds = StayLapSeconds(g, sections, bodyFacts);
                 // A plain section edge is named by the section that opens after it.
                 if (i > 0 && groups[i - 1].ClosedBy.Kind == MapGroupEdgeKind.Section)
                     groups[i - 1].ClosedBy = new MapGroupEdge { Kind = MapGroupEdgeKind.Section, Phase = g.Phase };
@@ -494,7 +511,7 @@ namespace Parsek
                             UT = ut, Edge = new MapGroupEdge { Kind = MapGroupEdgeKind.Maneuver, BurnKind = m.BurnKind },
                         });
                 }
-            cuts.Sort((a, b) => a.UT.CompareTo(b.UT));
+            SortCuts(cuts);
             DedupeCuts(cuts);
             if (d.Rule == MapGroupRule.Orbit) AddImplicitCuts(d, cuts);
 
@@ -530,17 +547,52 @@ namespace Parsek
             return g;
         }
 
-        // Two cuts at one instant are one; the first cause in UT order (a maneuver before an
-        // SOI change at the same instant, by the stable sort's insertion order) is kept.
+        // By UT, then by edge kind (maneuver, SOI, implicit), then by insertion order: an
+        // insertion sort, because List.Sort is not stable and the kept cut must not depend on it.
+        private static void SortCuts(List<Cut> cuts)
+        {
+            for (int i = 1; i < cuts.Count; i++)
+            {
+                Cut c = cuts[i];
+                int j = i - 1;
+                while (j >= 0 && CutBefore(c, cuts[j]))
+                {
+                    cuts[j + 1] = cuts[j];
+                    j--;
+                }
+                cuts[j + 1] = c;
+            }
+        }
+
+        private static bool CutBefore(Cut a, Cut b)
+            => a.UT < b.UT || (a.UT == b.UT && CutRank(a.Edge.Kind) < CutRank(b.Edge.Kind));
+
+        private static int CutRank(MapGroupEdgeKind k)
+            => k == MapGroupEdgeKind.Maneuver ? 0 : k == MapGroupEdgeKind.Soi ? 1 : 2;
+
+        // Two cuts within the edge tolerance are one: the first in order is kept and names the
+        // edge, and it takes the body an SOI change among them switches to and the conic an
+        // implicit cut among them opens with, so the group after it is on the right body.
         private static void DedupeCuts(List<Cut> cuts)
         {
             for (int i = cuts.Count - 1; i > 0; i--)
-                if (cuts[i].UT - cuts[i - 1].UT <= EdgeToleranceSeconds) cuts.RemoveAt(i);
+            {
+                if (cuts[i].UT - cuts[i - 1].UT > EdgeToleranceSeconds) continue;
+                Cut kept = cuts[i - 1], dropped = cuts[i];
+                if (kept.BodyAfter == null) kept.BodyAfter = dropped.BodyAfter;
+                if (!kept.HasConic && dropped.HasConic)
+                {
+                    kept.HasConic = true;
+                    kept.Conic = dropped.Conic;
+                }
+                cuts[i - 1] = kept;
+                cuts.RemoveAt(i);
+            }
         }
 
         // G2b: inside each piece of an orbit run, two adjacent stored conics that are not the
-        // same orbit cut at the second one's start. A maneuver cut between them already split
-        // them into two pieces, so only conics of one piece are compared.
+        // same stay (IsSameStayShape) cut at the second one's start. A maneuver cut between
+        // them already split them into two pieces, so only conics of one piece are compared.
         private static void AddImplicitCuts(Draft d, List<Cut> cuts)
         {
             var conics = new List<OrbitSegment>();
@@ -554,7 +606,7 @@ namespace Parsek
                 double ut = b.startUT;
                 if (!Inside(ut, d.Start, d.End)) continue;
                 if (PieceIndex(cuts, a.startUT) != PieceIndex(cuts, ut)) continue;
-                if (TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(a, b)) continue;
+                if (IsSameStayShape(a, b)) continue;
                 if (NearAnyCut(cuts, ut)) continue;
                 added.Add(new Cut
                 {
@@ -563,7 +615,7 @@ namespace Parsek
             }
             if (added.Count == 0) return;
             cuts.AddRange(added);
-            cuts.Sort((x, y) => x.UT.CompareTo(y.UT));
+            SortCuts(cuts);
             DedupeCuts(cuts);
         }
 
@@ -582,6 +634,69 @@ namespace Parsek
                 if (Math.Abs(c.UT - ut) <= EdgeToleranceSeconds) return true;
             return false;
         }
+
+        /// <summary>
+        /// G2b's shape tolerance, metres (design 2.4, 8.2 A24). On the committed fixtures the
+        /// conic pairs of one stay with no burn between them differ by at most 13.9 m (a
+        /// recorder re-seed: depot-route 17435.5), and the smallest real orbit change cut
+        /// without a burn differs by 197 m (interbody-route, Duna 72353179.4); 50 m sits
+        /// between, and is far below a line width at any map scale.
+        /// </summary>
+        internal const double SameStayShapeMeters = 50.0;
+
+        /// <summary>Two conics are one stay (no G2b cut) when they are about the same body and
+        /// each of the three shape changes of <see cref="StayShapeChangeMeters"/> is under
+        /// <see cref="SameStayShapeMeters"/>. Pure.</summary>
+        internal static bool IsSameStayShape(OrbitSegment a, OrbitSegment b)
+        {
+            if (string.IsNullOrEmpty(a.bodyName) || !string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal))
+                return false;
+            StayShapeChangeMeters(a, b, out double da, out double de, out double dn);
+            return da < SameStayShapeMeters && de < SameStayShapeMeters && dn < SameStayShapeMeters;
+        }
+
+        /// <summary>
+        /// How far two conics of one body differ in shape, in metres: the change of semi-major
+        /// axis, the semi-major axis times the change of the eccentricity vector, and the
+        /// semi-major axis times the change of the unit orbit normal. The argument of
+        /// periapsis of a nearly round orbit, or the node of a nearly equatorial one, moves
+        /// freely without moving the orbit; these three do not. The angular elements are
+        /// KSP-native (degrees, LAN from <c>Planetarium.right</c>); both segments' vectors are
+        /// built by the same formula in the same element frame, so any rotation that frame
+        /// has relative to world space is shared by the two and cancels in each difference's
+        /// length. Pure.
+        /// </summary>
+        internal static void StayShapeChangeMeters(OrbitSegment a, OrbitSegment b,
+            out double semiMajorAxis, out double eccentricity, out double plane)
+        {
+            double scale = Math.Max(Math.Abs(a.semiMajorAxis), Math.Abs(b.semiMajorAxis));
+            semiMajorAxis = Math.Abs(a.semiMajorAxis - b.semiMajorAxis);
+            ShapeVectors(a, out double aex, out double aey, out double aez, out double anx, out double any, out double anz);
+            ShapeVectors(b, out double bex, out double bey, out double bez, out double bnx, out double bny, out double bnz);
+            eccentricity = scale * Length(aex - bex, aey - bey, aez - bez);
+            plane = scale * Length(anx - bnx, any - bny, anz - bnz);
+        }
+
+        // The eccentricity vector (e times the periapsis direction) and the unit orbit normal
+        // in the element frame: rotations by the node, the inclination and the argument of
+        // periapsis.
+        private static void ShapeVectors(OrbitSegment s, out double ex, out double ey, out double ez,
+            out double nx, out double ny, out double nz)
+        {
+            const double Deg = Math.PI / 180.0;
+            double o = s.longitudeOfAscendingNode * Deg, i = s.inclination * Deg, w = s.argumentOfPeriapsis * Deg;
+            double co = Math.Cos(o), so = Math.Sin(o), ci = Math.Cos(i), si = Math.Sin(i);
+            double cw = Math.Cos(w), sw = Math.Sin(w);
+            double e = s.eccentricity;
+            ex = e * (co * cw - so * sw * ci);
+            ey = e * (so * cw + co * sw * ci);
+            ez = e * (sw * si);
+            nx = so * si;
+            ny = -co * si;
+            nz = ci;
+        }
+
+        private static double Length(double x, double y, double z) => Math.Sqrt(x * x + y * y + z * z);
 
         private static bool Inside(double ut, double start, double end)
             => ut > start + EdgeToleranceSeconds && ut < end - EdgeToleranceSeconds;
@@ -616,6 +731,79 @@ namespace Parsek
             }
             return list;
         }
+
+        private static List<RecordingAirPass> AirPassesStartingIn(IReadOnlyList<RecordingSection> sections,
+            double start, double end, bool closedEnd)
+        {
+            var list = new List<RecordingAirPass>();
+            foreach (RecordingSection s in sections)
+            {
+                if (s.AirPasses == null) continue;
+                foreach (RecordingAirPass p in s.AirPasses)
+                {
+                    double t = p.EntryUT;
+                    if (t >= start - EdgeToleranceSeconds && (t < end - EdgeToleranceSeconds || (closedEnd && t <= end)))
+                        list.Add(p);
+                }
+            }
+            list.Sort((a, b) => a.EntryUT.CompareTo(b.EntryUT));
+            return list;
+        }
+
+        /// <summary>
+        /// Q1's lap (8.1): the period of the orbit a stay with no stay elements holds. Read from
+        /// the group's start orbit, else from the first and last orbit of each section the group
+        /// overlaps on its body, the first that gives one. NaN when none does. Pure.
+        /// </summary>
+        internal static double StayLapSeconds(MapLineGroup group, IReadOnlyList<RecordingSection> sections,
+            Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+        {
+            double lap = OrbitPeriodSeconds(group.StartOrbit, group.Body, bodyFacts);
+            if (!double.IsNaN(lap) || sections == null) return lap;
+            foreach (RecordingSection s in sections)
+            {
+                if (s.EndUT <= group.StartUT + EdgeToleranceSeconds || s.StartUT >= group.EndUT - EdgeToleranceSeconds)
+                    continue;
+                lap = OrbitPeriodSeconds(s.FirstOrbit, group.Body, bodyFacts);
+                if (!double.IsNaN(lap)) return lap;
+                lap = OrbitPeriodSeconds(s.LastOrbit, group.Body, bodyFacts);
+                if (!double.IsNaN(lap)) return lap;
+            }
+            return double.NaN;
+        }
+
+        /// <summary>
+        /// The period of a bound orbit on <paramref name="groupBody"/>, in seconds: Kepler's from
+        /// the semi-major axis of its stored elements, else of its measured orbit, else of the
+        /// circle at its held altitude, else of its apoapsis and periapsis altitudes. NaN for an
+        /// unknown, falling or leaving orbit, another body, a body with no facts, or no size.
+        /// </summary>
+        internal static double OrbitPeriodSeconds(ProfileOrbit orbit, string groupBody,
+            Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+        {
+            ProfileOrbitKind kind = orbit.Kind;
+            if (!orbit.IsKnown || kind == ProfileOrbitKind.Falling || kind == ProfileOrbitKind.Leaving) return double.NaN;
+            string body = string.IsNullOrEmpty(orbit.Body) ? groupBody : orbit.Body;
+            if (string.IsNullOrEmpty(body) || !SameBody(body, groupBody) || bodyFacts == null) return double.NaN;
+            RecordingOptimizer.BodyFacts f = bodyFacts(body);
+            if (!f.Known || !(f.GravParameter > 0)) return double.NaN;
+            double a = double.NaN;
+            if (orbit.HasElements && orbit.Elements.eccentricity < 1 && orbit.Elements.semiMajorAxis > 0)
+                a = orbit.Elements.semiMajorAxis;
+            else if (orbit.HasMeasured && orbit.Measured.Closed && orbit.Measured.SemiMajorAxis > 0)
+                a = orbit.Measured.SemiMajorAxis;
+            // A struct default leaves an altitude at 0, not NaN; an orbit is above the surface,
+            // so only a positive altitude is a reading.
+            else if (IsFinite(orbit.HeldAltitude) && orbit.HeldAltitude > 0)
+                a = f.Radius + orbit.HeldAltitude;
+            else if (IsFinite(orbit.ApoapsisAltitude) && IsFinite(orbit.PeriapsisAltitude)
+                     && orbit.ApoapsisAltitude > 0 && orbit.PeriapsisAltitude > 0)
+                a = f.Radius + 0.5 * (orbit.ApoapsisAltitude + orbit.PeriapsisAltitude);
+            if (!(a > 0) || double.IsInfinity(a)) return double.NaN;
+            return 2.0 * Math.PI * Math.Sqrt(a * a * a / f.GravParameter);
+        }
+
+        private static bool IsFinite(double x) => !double.IsNaN(x) && !double.IsInfinity(x);
 
         private static ProfileManeuverSpan ManeuverEndingAt(List<ProfileManeuverSpan> maneuvers, double ut)
         {
@@ -676,65 +864,127 @@ namespace Parsek
 
         /// <summary>
         /// The forward pass's window (3.1): with no group, today's <paramref name="fallbackFrom"/>
-        /// and <paramref name="fallbackStop"/>; with one, from the head to the group's end,
-        /// clamped to the chain run's data end <paramref name="runDataEndUT"/> (2.4), which the
-        /// line's last group extends to (5: the predicted tail is part of the last group).
+        /// and <paramref name="fallbackStop"/>; with one, from the head to
+        /// <see cref="DrawStopUT"/>. The window never runs backwards: with the head at or past
+        /// the stop (a head past the chain run's data end), <c>Stop == From</c> and the caller
+        /// draws nothing ahead. <paramref name="groupStop"/> (null: the owner answers) replaces
+        /// <see cref="GroupDrawStopUT"/> for a test.
         /// </summary>
         internal static MapDrawWindow ResolveMapDrawWindow(MapLineGroup group, double headUT,
-            double fallbackFrom, double fallbackStop, double runDataEndUT = double.PositiveInfinity)
+            double fallbackFrom, double fallbackStop, double runDataEndUT = double.PositiveInfinity,
+            Func<MapLineGroup, double, double> groupStop = null)
         {
             if (group == null)
                 return new MapDrawWindow { From = fallbackFrom, Stop = fallbackStop, FromProfile = false };
-            double stop = group.EndUT;
-            if (group.Rule == MapGroupRule.AirPass) stop = AirPassDrawStopUT(group, headUT);
-            else if (group.Rule == MapGroupRule.Orbit && !group.HasStayElements)
-                stop = UnknownShapeStayDrawStopUT(group, headUT);
-            bool finiteEnd = !double.IsNaN(runDataEndUT) && !double.IsInfinity(runDataEndUT);
-            if (finiteEnd)
-                stop = group.IsLast ? runDataEndUT : Math.Min(stop, runDataEndUT);
-            return new MapDrawWindow { From = headUT, Stop = stop, FromProfile = true };
+            return new MapDrawWindow
+            {
+                From = headUT, Stop = DrawStopUT(group, headUT, runDataEndUT, groupStop), FromProfile = true,
+            };
         }
 
         /// <summary>
-        /// Owner question Q1 (design 8.1), option (a) as written: a stay the Profile has no
-        /// shape for (hand-flown, no stored or measured elements) draws its own recorded path
-        /// for every lap it still flies, to the group's end. The one place the answer lives.
+        /// The one stop every draw decision reads (the window, the leg clip and the arc clip):
+        /// the earlier of the group's own stop (<see cref="GroupDrawStopUT"/>, or
+        /// <paramref name="groupStop"/> in a test; +infinity or NaN: none) and the group's
+        /// drawing end. That end is the group's end clamped to the chain run's data end
+        /// <paramref name="runDataEndUT"/> (2.4), and on the line's last group the data end
+        /// itself (5: the predicted tail is part of the last group), so an owner answer that
+        /// stops earlier holds on the last group too. Never before the head.
         /// </summary>
-        internal static double UnknownShapeStayDrawStopUT(MapLineGroup group, double headUT) => group.EndUT;
+        internal static double DrawStopUT(MapLineGroup group, double headUT, double runDataEndUT,
+            Func<MapLineGroup, double, double> groupStop = null)
+        {
+            double end = group.EndUT;
+            if (IsFinite(runDataEndUT)) end = group.IsLast ? runDataEndUT : Math.Min(end, runDataEndUT);
+            double own = groupStop != null ? groupStop(group, headUT) : GroupDrawStopUT(group, headUT);
+            double stop = own < end ? own : end;
+            return headUT > stop ? headUT : stop;
+        }
+
+        /// <summary>The group's own stop before its drawing end: the owner answers for an air
+        /// pass (Q2) and a stay of unknown shape (Q1); +infinity (none) for every other group.</summary>
+        internal static double GroupDrawStopUT(MapLineGroup group, double headUT)
+        {
+            if (group.Rule == MapGroupRule.AirPass) return AirPassDrawStopUT(group, headUT);
+            if (group.Rule == MapGroupRule.Orbit && !group.HasStayElements)
+                return UnknownShapeStayDrawStopUT(group, headUT);
+            return double.PositiveInfinity;
+        }
 
         /// <summary>
-        /// Owner question Q2 (design 8.1), option (a) as written: an air-pass group
-        /// (aerobraking, aerocapture) draws every pass and coast ahead of the ghost to the
-        /// group's end. The one place the answer lives; option (b) would stop at the next pass,
-        /// which the section lookup does not export yet.
+        /// Owner question Q1 (design 8.1): what a stay the Profile has no shape for (hand-flown,
+        /// no stored or measured elements) draws ahead. Taken as (b), one lap ahead, by the
+        /// supervisor on 2026-12-03; an owner answer of (a) changes the option here and nothing
+        /// else (the window, the leg clip and the arc clip read it through <see cref="DrawStopUT"/>).
         /// </summary>
-        internal static double AirPassDrawStopUT(MapLineGroup group, double headUT) => group.EndUT;
+        internal static double UnknownShapeStayDrawStopUT(MapLineGroup group, double headUT)
+            => UnknownShapeStayDrawStopUT(group, headUT, MapOwnerOption.B);
+
+        /// <summary>
+        /// Q1 by option: (a) no stop of its own (every lap it still flies, to the group's end);
+        /// (b) one lap (<see cref="MapLineGroup.LapSeconds"/>) past the head, or past the group's
+        /// start for a head before it. With no lap to read, (b) draws as (a).
+        /// </summary>
+        internal static double UnknownShapeStayDrawStopUT(MapLineGroup group, double headUT, MapOwnerOption option)
+        {
+            if (option == MapOwnerOption.A) return double.PositiveInfinity;
+            double lap = group.LapSeconds;
+            if (!(lap > 0) || double.IsInfinity(lap)) return double.PositiveInfinity;
+            return (headUT > group.StartUT ? headUT : group.StartUT) + lap;
+        }
+
+        /// <summary>
+        /// Owner question Q2 (design 8.1): how far an air-pass group (aerobraking, aerocapture)
+        /// draws ahead. Taken as (b), up to the next dip, by the supervisor on 2026-12-03; an
+        /// owner answer of (a) changes the option here and nothing else.
+        /// </summary>
+        internal static double AirPassDrawStopUT(MapLineGroup group, double headUT)
+            => AirPassDrawStopUT(group, headUT, MapOwnerOption.B);
+
+        /// <summary>
+        /// Q2 by option: (a) no stop of its own (every pass and coast to the group's end);
+        /// (b) the exit of the next dip, the group's first atmosphere pass that starts after the
+        /// head (a head inside a dip draws through it and the next one). With no next dip, or a
+        /// next dip that never exits (it lands), (b) draws to the group's end.
+        /// </summary>
+        internal static double AirPassDrawStopUT(MapLineGroup group, double headUT, MapOwnerOption option)
+        {
+            if (option == MapOwnerOption.A || group.AirPasses == null) return double.PositiveInfinity;
+            foreach (RecordingAirPass pass in group.AirPasses)
+                if (pass.EntryUT > headUT)
+                    return IsFinite(pass.ExitUT) ? pass.ExitUT : double.PositiveInfinity;
+            return double.PositiveInfinity;
+        }
 
         // ------------------------------------------------------------------ 3.2 legs
 
         /// <summary>
         /// The part of one traced leg to draw (3.2's table). <paramref name="stayDrawnAsEllipse"/>:
         /// an ellipse (stock's or 3.5's) stands for the head's stay this frame, so a same-orbit
-        /// coast inside it is not drawn again. NaN bounds mean the leg's own ends.
+        /// coast inside it is not drawn again. A leg wholly behind the head is not drawn. Every
+        /// bound ahead stops at <see cref="DrawStopUT"/> (the window's stop, with the same
+        /// <paramref name="runDataEndUT"/> and <paramref name="groupStop"/>). NaN bounds mean
+        /// the leg's own ends.
         /// </summary>
         internal static MapLegClip ResolveLegClip(MapLineGroup group, bool stayDrawnAsEllipse, bool headOnLeg,
-            double legStartUT, double legEndUT, double headUT, double bracketBeforeUT, double bracketAfterUT)
+            double legStartUT, double legEndUT, double headUT, double bracketBeforeUT, double bracketAfterUT,
+            double runDataEndUT = double.PositiveInfinity, Func<MapLineGroup, double, double> groupStop = null)
         {
             if (group == null) return new MapLegClip { Draw = true, From = double.NaN, To = double.NaN };
+            if (!headOnLeg && legEndUT <= headUT) return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
+            double stop = DrawStopUT(group, headUT, runDataEndUT, groupStop);
             if (stayDrawnAsEllipse && group.Rule == MapGroupRule.Orbit)
             {
                 if (headOnLeg) return new MapLegClip { Draw = true, From = bracketBeforeUT, To = bracketAfterUT };
                 ProfileManeuverSpan closing = group.ClosingManeuver;
-                if (closing == null || legEndUT <= closing.FirstBurnStartUT || legStartUT >= group.EndUT)
+                if (closing == null || legEndUT <= closing.FirstBurnStartUT || legStartUT >= stop)
                     return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
                 return new MapLegClip
                 {
                     Draw = true, From = closing.FirstBurnStartUT,
-                    To = legEndUT > group.EndUT ? group.EndUT : double.NaN,
+                    To = legEndUT > stop ? stop : double.NaN,
                 };
             }
-            double stop = group.Rule == MapGroupRule.Orbit && !group.HasStayElements
-                ? UnknownShapeStayDrawStopUT(group, headUT) : group.EndUT;
             if (legStartUT >= stop) return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
             if (headOnLeg) return new MapLegClip { Draw = true, From = headUT, To = stop };
             return new MapLegClip { Draw = true, From = double.NaN, To = legEndUT > stop ? stop : double.NaN };
@@ -767,12 +1017,14 @@ namespace Parsek
         /// outside the segment keep today's segment span; a bound, clear ellipse in an orbit
         /// group is stock's full ellipse (R6); a closed orbit stored over a period or more is
         /// full (today's rule); anything else is open, from the later of the segment start and
-        /// the head to the earlier of the segment end and the group end, never shorter than
-        /// <see cref="MinOpenArcSeconds"/> (so <c>from &lt; to</c> holds and the sampler never
-        /// reads it as a periapsis wrap).
+        /// the head to the earlier of the segment end and <see cref="DrawStopUT"/> (the
+        /// window's stop, with the same <paramref name="runDataEndUT"/> and
+        /// <paramref name="groupStop"/>), never shorter than <see cref="MinOpenArcSeconds"/>
+        /// (so <c>from &lt; to</c> holds and the sampler never reads it as a periapsis wrap).
         /// </summary>
         internal static MapArcClip ResolveArcClip(double segStartUT, double segEndUT, double headUT,
-            MapLineGroup group, double period, bool hyperbolic, bool boundClearEllipse)
+            MapLineGroup group, double period, bool hyperbolic, bool boundClearEllipse,
+            double runDataEndUT = double.PositiveInfinity, Func<MapLineGroup, double, double> groupStop = null)
         {
             if (group == null || !(headUT >= segStartUT && headUT < segEndUT))
                 return new MapArcClip { Mode = MapArcClipMode.Segment, From = segStartUT, To = segEndUT };
@@ -781,7 +1033,7 @@ namespace Parsek
             if (!hyperbolic && period > 0 && segEndUT - segStartUT >= period)
                 return new MapArcClip { Mode = MapArcClipMode.FullEllipse, From = segStartUT, To = segEndUT };
             double from = Math.Max(segStartUT, headUT);
-            double to = Math.Min(segEndUT, group.EndUT);
+            double to = Math.Min(segEndUT, DrawStopUT(group, headUT, runDataEndUT, groupStop));
             if (!(to - from >= MinOpenArcSeconds)) from = to - MinOpenArcSeconds;
             return new MapArcClip { Mode = MapArcClipMode.Open, From = from, To = to };
         }

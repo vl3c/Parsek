@@ -36,6 +36,26 @@ namespace Parsek
         /// UT order, one per start UT. Read by the map's implicit cut (G2b), which compares
         /// adjacent conics of one orbit section.</summary>
         public IReadOnlyList<OrbitSegment> Conics = Array.Empty<OrbitSegment>();
+        /// <summary>The line's atmosphere passes (dips) whose entry lies in this section, in UT
+        /// order: from a <see cref="ProfileEventKind.Pass"/> or pass
+        /// <see cref="ProfileEventKind.AtmosphereEntry"/> event to the line's next
+        /// <see cref="ProfileEventKind.AtmosphereExit"/>. Read by the map's air-pass draw stop
+        /// (design-map-lines-by-section.md 8.1 Q2).</summary>
+        public IReadOnlyList<RecordingAirPass> AirPasses = Array.Empty<RecordingAirPass>();
+    }
+
+    /// <summary>One atmosphere pass of a line: entry to exit. <see cref="ExitUT"/> is NaN when
+    /// the line leaves no exit after the entry (the pass lands, or the line ends in the air).</summary>
+    internal struct RecordingAirPass
+    {
+        public double EntryUT;
+        public double ExitUT;
+
+        public RecordingAirPass(double entryUT, double exitUT)
+        {
+            EntryUT = entryUT;
+            ExitUT = exitUT;
+        }
     }
 
     /// <summary>One change of body on a line: the instant the next body's SOI begins.</summary>

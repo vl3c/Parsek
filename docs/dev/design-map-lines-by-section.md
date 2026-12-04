@@ -169,6 +169,11 @@ As built (step 1, 2026-12-04):
 - One field the table does not name: `RecordingSection.Conics`, the line pieces' `OrbitSegments`
   (predicted included, one per start UT, the later piece winning) that start in the section. G2b
   compares them; the section fields above carry no conic.
+- A second such field, added for Q2 (8.1): `RecordingSection.AirPasses` (`RecordingAirPass {
+  EntryUT, ExitUT }`), the line's atmosphere passes whose entry lies in the section. An entry is a
+  `Pass` or pass `AtmosphereEntry` event, paired line-wide (`RecordingSections.LineAirPasses`) with
+  the first `AtmosphereExit` after it and before the next entry, so an exit placed in the next
+  phase still closes its pass; a pass that lands has `ExitUT` NaN.
 - The Unclassified reasons are constants (`MissionPhaseAnalyzer.ReasonFallingNoAscent`,
   `ReasonOrbitUnknown`, `ReasonNoRuleClaimedLine`, `ReasonNoRuleClaimedIt`).
 - `LineStartUT` is the plan's start (the first piece's), which can be up to about 0.5 s before
@@ -200,11 +205,11 @@ cuts.
 | G1 Launch | Prelaunch (already folded), Ascent, Circularization, on one body | ONE group from the line's start to the circularization maneuver's last burn's end, where the Profile already opens the Orbit (`Grouping.cs:350`). The Profile lists Ascent and Circularization as two phases (`ProfileElementKinds.cs:12-13`); the ruling makes them one. SuborbitalHop and Flight: see G4b and G6. |
 | G1b Injection | Ascent, Injection, Transfer | The launch group closes at the injection maneuver's FIRST burn's START and the transfer group opens there (1.2). The Profile places its edges differently: an Injection phase from the ascent exit or the burn's start (`Grouping.cs:253-254`, `:262-268`) and the Transfer from the injection's last burn's END (`Grouping.cs:352-353`). The map moves that edge back to the first burn's start and folds the Injection phase into the two groups around it. |
 | G2 Orbit and Rendezvous | Orbit, Rendezvous on one body | Cut at the last burn's END of every orbit-change maneuver inside the section (R2, R4). Each piece between two orbit changes is its own group. An Orbit <-> Rendezvous edge on the same body is NOT a cut by itself: the Profile opens the Rendezvous at the first phasing or approach burn's START (`Grouping.cs:366-371`) and resumes the Orbit after an undock (`Grouping.cs:413-415`); the map cuts only at the end of those maneuvers. A maneuver that leaves (R3) ends the section anyway, so it is never inside one of these groups. |
-| G2b Implicit cut | Inside a G2 group, two adjacent stored conics with no maneuver between them that are not the same orbit (`TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay` false) | A cut at the second conic's start. Needed for burnless shapes (the FRM-2 preset, 4.7) and for an orbit change the analyzer read as `Unknown`. |
+| G2b Implicit cut | Inside a G2 group, two adjacent stored conics with no maneuver between them that are not the same stay (as built: a change of semi-major axis, or the semi-major axis times the change of the eccentricity vector or of the unit orbit normal, of 50 m or more, `MapLineGroups.IsSameStayShape`; 8.2 A24) | A cut at the second conic's start. Needed for burnless shapes (the FRM-2 preset, 4.7) and for an orbit change the analyzer read as `Unknown`. |
 | G3 Transfer | Transfer (and its Flyby sub-phases) | One group per body: cut at every SOI change. Corrections stay inside. The arriving capture maneuver ends the section (R4), as the Profile already does. |
 | G4 Fall | Deorbit, Descent, Reentry, consecutive on one body | ONE group from the first one's start to touchdown, splashdown or the line's end (a default from the owner's grouping, 1.2). |
 | G4b Falling coast | A section that ends falling with no maneuver to open a fall (Unclassified with `UnclassifiedReason` "falling with no ascent or deorbit recorded", `Grouping.cs:299-300`; or a SuborbitalHop, whose coast is falling by definition, `Grouping.cs:144-145`) followed on the same body by the fall's own Reentry or Descent | Merges with that Reentry / Descent (and any G4 run after it) into one falling group to the ground or the line's end. This follows the owner ruling that descents are read back from the landing (4.8.3 (iii)); once Profile step 2 names such a stretch a Descent itself, G4b is a no-op. |
-| G5 Air passes | Aerobraking, Aerocapture, AtmospherePass | One group each, from its first pass to the section's end (an Aerocapture or Aerobraking ends at the PeriapsisRaise maneuver's last burn's end, `Grouping.cs:346-351`, or at the Reentry). As written, an Aerobraking group draws every pass and coast ahead of the ghost up to that end (Q2). |
+| G5 Air passes | Aerobraking, Aerocapture, AtmospherePass | One group each, from its first pass to the section's end (an Aerocapture or Aerobraking ends at the PeriapsisRaise maneuver's last burn's end, `Grouping.cs:346-351`, or at the Reentry). As written, an Aerobraking group draws every pass and coast ahead of the ghost up to that end; Q2 is taken as (b), up to the next dip's exit (8.1). |
 | G6 Surface and air | SurfaceStay (its Drive sub-phases inside), Flight | One group each. |
 | G7 Docked | Docked | One group; the dock and undock edges are the Profile's (not moved). |
 | G8 Other Unclassified | Unclassified for any other reason ("orbit unknown", "no rule claimed it") | One open group. |
@@ -215,8 +220,10 @@ Edges:
 - Half-open: a head exactly on an edge belongs to the NEXT group, so the hand-over happens once.
 - A group's `EndUT` is clamped to the drawing end: the chain run's data end (2.6), predicted tail
   included (5).
-- A head before `LineStartUT` finds no group: the forward pass's `BeforeDataStart` path is
-  unchanged (FRM-1).
+- A head before the first group finds no group (`before-line`): the recording draws today's
+  window, which the wiring step takes as it is (FRM-1). It is NOT the forward pass's before-data
+  skip: on 19 fixture lines `LineStartUT` (the data's start) sits up to 0.54 s before the first
+  section, so the data has started there.
 - A head at or past `LineEndUT`, or before `LineStartUT` with a loop or overlap in play, finds no
   group: the recording falls back to today's rules and the fallback is logged
   (`groupSrc=fallback:outside-line`). There is no silent "last group" catch.
@@ -229,24 +236,56 @@ As built (step 2, 2026-12-04, `Source/Parsek/Display/MapLineGroups.cs`, not wire
   Fall, AirPass, SurfaceOrAir, Docked, Other), Phase (its first section's), Body, OpenedBy,
   ClosedBy (MapGroupEdge: start, end, section:<phase>, maneuver:<kind>, soi, implicit), Maneuvers
   (first burn starts in it), ClosingManeuver / ArrivedBy (the span ending at EndUT / StartUT),
-  StartOrbit, HasOpeningConic / OpeningConic (G2b), IsLast, HasStayElements }`.
+  StartOrbit, HasOpeningConic / OpeningConic (G2b), IsLast, HasStayElements, AirPasses (the
+  sections' passes whose entry lies in it, Q2), LapSeconds (Q1) }`.
 - Two stages: sections merge into drafts (G1, G1b, G2's run, G4, G4b), then each draft is cut at
   every SOI change inside it (all rules, not only G3) and an Orbit draft also at each orbit change
   AND each arrival (Circularization, Capture, CaptureAerobraking, PeriapsisRaise) at its last burn's
-  end, at each departure at its first burn's start, then G2b. Cuts within 1e-6 s are one; a
+  end, at each departure at its first burn's start, then G2b. Cuts are ordered by UT, then
+  maneuver, SOI, implicit (an insertion sort: `List.Sort` is not stable); cuts within 1e-6 s are
+  one, the first names the edge and takes an SOI change's new body and an implicit cut's conic. A
   zero-length group is dropped.
+- G2b's shape test, `IsSameStayShape`: same body, and each of `StayShapeChangeMeters`' three
+  changes (semi-major axis; semi-major axis times the change of the eccentricity vector; times the
+  change of the unit orbit normal) under `SameStayShapeMeters` = 50 m. An argument of periapsis on
+  a nearly round orbit, or a node on a nearly equatorial one, moves nothing. The fixtures' seven
+  cuts under the old angle test: cs-career-mun4 (and its vessel-repair copy) 151284.4 at most
+  0.24 m, depot-route (and its career copy) 17435.5 at most 13.9 m, both now one stay;
+  interbody-route Mun 6738212.0 at 3757 m, Duna 72353071.4 at 232 m and 72353179.4 at 197 m, still
+  cut. `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay` is unchanged for its own callers.
+- A section's conics (2.3 `Conics`) leave out a predicted conic of a piece that is not the last
+  when it runs past the next piece's start: the next piece flew that time.
 - Departures as built: Transfer, Return, Escape, Injection, Deorbit, Landing, PeriapsisLowering
   (the Profile has no Descent burn kind, 8.2 A25).
 - An Injection with no Transfer after it keeps its burn as a Transfer-rule group of its own.
 - `StartOrbit` is `ArrivedBy.After` when known, else the opening conic read through
   `MissionPhaseAnalyzer.FromSegment` with the caller's body facts, else the first section's
   `FirstOrbit` when the group starts on it.
-- `Build` returns no groups with a reason (`MapGroupFallback`): `empty` (no sections, or every
-  group zero-length), `eva`, `tiling` (a `TilingProblem`, or sections with a gap, NaN or overlap);
+- `Build(line, bodyFacts, out reason)` is the one entry; the body facts are required (they give a
+  G2b group its stay elements), and a null gives no groups with `no-body-facts`. It returns no
+  groups with a reason (`MapGroupFallback`): `empty` (no sections, or every group zero-length),
+  `eva`, `tiling` (a `TilingProblem`, or sections with a gap, NaN or overlap);
   `SliceFallbackReason` gives `none:<reason>` and `not-ready`. `Find` returns -1 before the first
   start and at or past the last end.
-- Q1 and Q2 (8.1) take option (a), each in one function: `UnknownShapeStayDrawStopUT` and
-  `AirPassDrawStopUT` (both return the group end).
+- Q1 and Q2 (8.1) take option (b), each in one function that names its option
+  (`MapOwnerOption`): `UnknownShapeStayDrawStopUT` and `AirPassDrawStopUT`. Each returns the
+  group's own stop, +infinity for none (option (a)); every draw decision reads them through one
+  stop, `DrawStopUT` (2.8 "As built").
+- Q1 (b), one lap ahead: the stop is the head (or the group's start, for a head before it) plus
+  `LapSeconds`, the period `StayLapSeconds` reads for a stay with no stay elements: from the
+  group's start orbit, else from the first and then last orbit of each section the group overlaps
+  on its body; `OrbitPeriodSeconds` takes Kepler's period from the stored elements' semi-major
+  axis, else the measured orbit's, else the circle at the held altitude, else the mean of the
+  apoapsis and periapsis altitudes (an altitude counts only above 0, since a struct default is 0),
+  and nothing from an unknown, falling or leaving orbit or another body. With no lap to read, (b)
+  draws as (a): the group's end, which is what the rules gave before the answer; proposed, since
+  the design does not say what one lap is when even the size is unknown.
+- Q2 (b), up to the next dip: the stop is the exit of the group's first pass that starts after the
+  head, so a head inside a dip draws through it and the dip after; with no later pass, or a next
+  pass that never exits (it lands), the group's end. On the committed fixtures no group is an air
+  pass (the passes the sweep finds are landing entries inside Fall groups), and the one stay with
+  no shape (refly-a-recorded, `Orbit Kerbin [191.0,1049.7)`) reads a 4064.8 s lap, longer than its
+  group, so neither answer moves a fixture's draw.
 
 ### 2.5 Pieces and the full-ellipse test
 
@@ -303,11 +342,18 @@ Each fallback is logged with its reason (`groupSrc=fallback:<reason>`).
 
 As built (step 2): `MapLineGroups.FrameFallbackReason(MapGroupFrameFacts, groups, headUT, out
 index)` reads, in order, `not-ready`, the line's own reason, `loop-unit`, `overlap`,
-`loop-shifted` (a loop-shifted pid or a non-zero epoch shift), `empty`, then `before-line` (the
-forward pass's BeforeDataStart path, not a logged fallback) or `outside-line`. The draw decisions
-of 3.1 to 3.4 are `ResolveMapDrawWindow` (with the chain run's data end; the last group extends to
-it), `ResolveLegClip` plus `ResolveLegDrawIndexRange`, `ResolveArcClip` plus `IsStayConic`, and
-`ForwardArcSampleIndex`. Logging is step 3's.
+`loop-shifted` (a loop-shifted pid or a non-zero epoch shift), `empty`, then `before-line` (today's
+window for the wiring step, not the forward pass's before-data skip, 2.4) or `outside-line`. The
+draw decisions of 3.1 to 3.4 are `ResolveMapDrawWindow`, `ResolveLegClip` plus
+`ResolveLegDrawIndexRange`, `ResolveArcClip` plus `IsStayConic`, and `ForwardArcSampleIndex`. The
+window, the leg clip and the arc clip read ONE stop, `DrawStopUT(group, head, runDataEnd)`: the
+earlier of the group's own stop (`GroupDrawStopUT`: the Q2 switch for an air pass, the Q1 switch
+for a stay of unknown shape, +infinity for every other group) and the group's drawing end (its
+end, clamped to the chain run's data end; on the line's last group the data end itself, 5), so an
+answer that stops earlier holds on the last group too, and the stop is never before the head: a
+head past the data end gets an empty window (`Stop == From`). A leg wholly behind the
+head is not drawn. A test swaps the owner answers through the optional `groupStop` argument.
+Logging is step 3's.
 
 ## 3. The draw rule in today's mechanisms
 
@@ -451,7 +497,7 @@ hold the head).
   reads", 4.8.1), so its node is not stock's: the map adds the body's initial rotation back to its
   longitude of the ascending node before drawing, and a cell proves it on a stored orbit read
   through the measured path. A piece with no bound, clear elements draws no ellipse, only its
-  traced line ahead of the ghost (3.2, Q1).
+  traced line ahead of the ghost (3.2), one lap ahead (Q1 taken as (b), 8.1).
 - Who samples it: the forward pass, once per stay piece, `OrbitArcSampler` over one full revolution
   of the elements, into `forwardArcCache` under a key of the recording id, group index, piece index
   and an elements hash.
@@ -567,7 +613,7 @@ gives them); a held altitude (Inferred tier) gives no elements.
 
 | Moment | Today | After, with measured elements | After, with no elements |
 |--------|-------|-------------------------------|-------------------------|
-| Orbiting, first lap | The whole recorded leg the head is on (with no conic, likely the whole flight: orbit and descent) | The ellipse from 3.5; the head's leg as its bracket pair; the descent not drawn | The traced line from the ghost to the deorbit burn's start (every remaining lap, overlapping; Q1) |
+| Orbiting, first lap | The whole recorded leg the head is on (with no conic, likely the whole flight: orbit and descent) | The ellipse from 3.5; the head's leg as its bracket pair; the descent not drawn | Q1 taken as (b) (8.1): the traced line from the ghost one lap ahead (the circle's period at the held 20 km, about 2540 s), never past the deorbit burn's start; under (a) every remaining lap, overlapping |
 | Descending | Same | The descent from the ghost to touchdown | Same |
 
 The orbit run in Shape D crosses no conic, so `ComputeForwardWindow` returns `NoCurrentElement`;
@@ -643,7 +689,7 @@ FRM-2's pins hold the same way (7.3).
 | The Tracking Station | Same rule, same code | The renderer and the arc patch already serve both scenes (FRM-2 flies in the Tracking Station); the ruling names both. |
 | Far watch and Mission Rewatch | Same rule; no special case for the watched ghost | The ruling has no exception for it; option D stays a possible follow-up. A rewatch replays committed recordings at their own UTs. |
 | Supply routes | Fallback, per frame (2.8) | A route run is re-timed like a loop unit; ruled with loops. |
-| Air passes (Aerobraking, Aerocapture) | G5 as written: every pass and coast ahead to the section's end | Not ruled; Q2. |
+| Air passes (Aerobraking, Aerocapture) | G5: up to the next dip's exit (Q2 taken as (b) by the supervisor, 8.1) | Not ruled by the owner; Q2. |
 | High time warp | Groups the head jumps over are never drawn; the hand-over is one frame; counted in `skipped=` | R5 and R7 leave nothing to catch up. |
 | Performance with many ghosts | Per drawn recording per frame: one dictionary read for the slice, one for the line's groups, one binary search; per proto ghost in the arc Prefix: the same; zero per-frame allocations. A tree is built through `BuildAnalyzedLines` (no rows), lazily, at most one per frame, when `RecordingSectionCacheKey` moves | The rule draws fewer lines than today; the analyzer run is the only cost and it is bounded and cached. |
 | The Director's phase labels (`PhaseKind`: Ascent, DepartureLoiter, SoiDeparture, ...) | Unchanged; groups do not read them and they do not read groups | They are cosmetic, outside the parity set. |
@@ -860,6 +906,15 @@ window.
 | Q1 | A ghost circles a moon flown by hand, with no time warp, and Parsek could not work out the shape of that orbit. What should the map show ahead of it? | (a) Its own recorded path for every lap it still flies (the laps draw over each other). (b) One lap ahead. (c) Nothing until it leaves the orbit. | (b). It shows where the ghost is going without piling up the same circle; (a) is what the rules give with no change. |
 | Q2 | A ghost slows down by dipping into the air again and again (aerobraking). Should the map show every future dip ahead of it, or only up to the next dip? | (a) Every dip up to the final orbit or the landing (the rules as written). (b) Only up to the next dip. | (b). Every future dip draws nested ovals over each other; the next one is where the ghost is going now. |
 
+Taken: both as (b), by the supervisor on 2026-12-03 as defaults, told to the owner that evening
+(21:45Z), with no objection so far. Each answer lives in one function
+(`MapLineGroups.UnknownShapeStayDrawStopUT`, `MapLineGroups.AirPassDrawStopUT`, 2.4 "As built"),
+whose one-line default names its option; an owner answer of (a) flips that line and nothing else.
+Two choices inside (b) are the builder's, open to the owner: with no orbit size to read, Q1 draws
+as (a); and "the next dip" is the first pass that starts after the ghost, so inside a dip the map
+shows that dip's rest and the next one (the other reading, the current dip only, would draw almost
+nothing while the ghost is in the air).
+
 ### 8.2 Where the ruling and today's code or pinned contracts disagree
 
 | # | Where | What |
@@ -887,5 +942,5 @@ window.
 | A21 | `harness/scenarios/RF-7M-predicted-tail-map-render.toml:291` | Pins `drawStop=Infinity`; a group end is finite. |
 | A22 | `GhostOrbitLinePatch.cs:217` | The visible-bounds helper is shared with the icon drive; the head clip must not go there (C2). |
 | A23 | `GhostTrajectoryPolylineRenderer.ForwardArcs.cs:105-156` | A chain run stops at a branch point although the Profile line continues; the map draws nothing past it (2.6). |
-| A24 | `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay` (argument of periapsis compared to 0.01 deg at any eccentricity) | G2b as written cuts a near-circular orbit where only the argument of periapsis of a nearly round orbit moved: cs-career-mun4's Mun orbit after capture (e about 6e-5, argPe 19.38 vs 19.10) gets a 71 s group at 151284.4 (`ShapeB_CsCareerMun4_MunOrbitGroups` pins it). Built as written; a fix needs an owner call on the equivalence test for the map. |
+| A24 | `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay` (argument of periapsis compared to 0.01 deg at any eccentricity) | G2b as first written cut a near-circular orbit where only the argument of periapsis moved (cs-career-mun4 151284.4: e about 6e-5, argPe 19.38 vs 19.10, 0.24 m of shape) and a recorder re-seed (depot-route 17435.5, 13.9 m). Fixed inside the group builder: a shape test in metres (`IsSameStayShape`, 50 m; 2.4 "As built"); the `TrajectoryMath` helper keeps its own callers' behaviour. `ShapeB_CsCareerMun4_MunOrbitGroups` pins the design's three Mun groups. |
 | A25 | `ProfileElementKinds.cs:68-87` | The Profile has no Descent burn kind (2.4's "leave" list); the departures as built are Transfer, Return, Escape, Injection, Deorbit, Landing and PeriapsisLowering. Arrivals inside an orbit run cut at their last burn's end like an orbit change. |

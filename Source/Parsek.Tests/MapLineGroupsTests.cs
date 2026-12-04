@@ -43,6 +43,8 @@ namespace Parsek.Tests
                 Energy = ProfileOrbitEnergy.Bound, Periapsis = ProfilePeriapsis.Clear, HeldAltitude = 80000,
             };
 
+        internal static RecordingAirPass Pass(double entry, double exit) => new RecordingAirPass(entry, exit);
+
         internal static ProfileManeuverSpan Man(ProfileBurnKind kind, double start, double end, int burns = 1,
             string body = "Kerbin", ProfileOrbit before = default(ProfileOrbit), ProfileOrbit after = default(ProfileOrbit))
             => new ProfileManeuverSpan
@@ -62,7 +64,8 @@ namespace Parsek.Tests
         internal static RecordingSection Sec(ProfilePhaseKind kind, double start, double end, string body = "Kerbin",
             IEnumerable<ProfileManeuverSpan> maneuvers = null, IEnumerable<RecordingSoiChange> soi = null,
             IEnumerable<OrbitSegment> conics = null, string unclassified = null,
-            ProfileOrbit first = default(ProfileOrbit))
+            ProfileOrbit first = default(ProfileOrbit), IEnumerable<RecordingAirPass> passes = null,
+            ProfileOrbit last = default(ProfileOrbit))
             => new RecordingSection
             {
                 LineId = "line", Kind = kind, StartUT = start, EndUT = end, Body = body,
@@ -72,6 +75,8 @@ namespace Parsek.Tests
                 Conics = conics?.ToList() ?? new List<OrbitSegment>(),
                 UnclassifiedReason = unclassified,
                 FirstOrbit = first,
+                LastOrbit = last,
+                AirPasses = passes?.ToList() ?? new List<RecordingAirPass>(),
             };
 
         internal static RecordingSectionLine Line(params RecordingSection[] sections)
@@ -282,6 +287,88 @@ namespace Parsek.Tests
             Assert.All(g.Skip(1), x => Assert.True(x.HasOpeningConic));
             // The opening conic gives the group its orbit (bound and clear around Kerbin).
             Assert.All(g, x => Assert.True(x.HasStayElements, x.ToString()));
+        }
+
+        // catches (G2b, 8.2 A24): a cut where only an element that does not move the orbit
+        // moved (the argument of periapsis of a nearly round orbit, the node of a nearly
+        // equatorial one), or a few metres of recorder re-seed; and a real burnless change of
+        // the orbit read as the same stay. The numbers are the fixtures' (cs-career-mun4,
+        // depot-route, interbody-route Duna).
+        [Fact]
+        public void Build_StayShape_CutsOnlyAShapeChangeOverTheTolerance()
+        {
+            OrbitSegment Seg(double start, double sma, double ecc, double inc, double lan, double argPe)
+                => new OrbitSegment
+                {
+                    startUT = start, endUT = start + 100, bodyName = "Mun", semiMajorAxis = sma, eccentricity = ecc,
+                    inclination = inc, longitudeOfAscendingNode = lan, argumentOfPeriapsis = argPe, epoch = start,
+                };
+            OrbitSegment round = Seg(0, 428782.0, 5.945e-5, 1.0349, 179.081, 19.377);
+            OrbitSegment roundArgPe = Seg(100, 428782.014, 5.912e-5, 1.0349, 179.081, 19.104);
+            Assert.False(TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(round, roundArgPe));
+            Assert.True(MapLineGroups.IsSameStayShape(round, roundArgPe));
+            OrbitSegment equatorial = Seg(0, 700000, 0.01, 0.0001, 10, 40);
+            OrbitSegment nodeMoved = Seg(100, 700000, 0.01, 0.0001, 70, -20);
+            Assert.True(MapLineGroups.IsSameStayShape(equatorial, nodeMoved));
+            OrbitSegment duna = Seg(0, 558257, 0.007744, 0.5242, 72.625, 214.367);
+            OrbitSegment dunaChanged = Seg(100, 558062, 0.007749, 0.5275, 72.254, 217.354);
+            Assert.False(MapLineGroups.IsSameStayShape(duna, dunaChanged));
+            OrbitSegment depot = Seg(0, 808818, 0.007714, 0.1035, 123.954, 102.477);
+            OrbitSegment depotReseed = Seg(100, 808816.318, 0.007712, 0.1035, 123.939, 102.620);
+            Assert.True(MapLineGroups.IsSameStayShape(depot, depotReseed));
+            OrbitSegment dunaFirst = Seg(0, 558265, 0.008159, 0.5217, 73.027, 213.941);
+            Assert.False(MapLineGroups.IsSameStayShape(dunaFirst, duna));
+            // Each axis alone: only the plane turns by 0.1 deg; only the periapsis turns by 10 deg.
+            OrbitSegment plane0 = Seg(0, 700000, 0.01, 0.5, 30, 40), plane1 = Seg(100, 700000, 0.01, 0.6, 30, 40);
+            Assert.False(MapLineGroups.IsSameStayShape(plane0, plane1));
+            OrbitSegment apse1 = Seg(100, 700000, 0.01, 0.5, 30, 50);
+            Assert.False(MapLineGroups.IsSameStayShape(plane0, apse1));
+            OrbitSegment otherBody = roundArgPe;
+            otherBody.bodyName = "Minmus";
+            Assert.False(MapLineGroups.IsSameStayShape(round, otherBody));
+            MapLineGroups.StayShapeChangeMeters(round, roundArgPe, out double da, out double de, out double dn);
+            Assert.InRange(da, 0.013, 0.015);
+            Assert.InRange(de, 0, 1);
+            Assert.InRange(dn, 0, 1);
+
+            MapLineGroup[] g = Groups(Sec(ProfilePhaseKind.Orbit, 0, 400, body: "Mun", first: MapLineFixtures.InOrbit("Mun"),
+                conics: new[] { round, roundArgPe, Seg(200, 428782, 5.9e-5, 1.0349, 179.081, 300),
+                    Seg(300, 558257, 0.007744, 0.5242, 72.625, 214.367) }));
+            Assert.True(g.Length == 2, MapLineFixtures.Shape(g));
+            Assert.Equal(300, g[1].StartUT);
+            Assert.Equal("implicit", g[1].OpenedBy.ToString());
+        }
+
+        // catches (dedupe): a maneuver cut a hair before an SOI change at the same instant kept
+        // as the edge with the SOI change's body dropped, so the group after it stays on the
+        // old body; and an order that depends on the sort's stability.
+        [Fact]
+        public void Build_ManeuverAndSoiAtOneInstant_KeepTheNewBody()
+        {
+            foreach (double burnEnd in new[] { 5000 - 5e-7, 5000.0 })
+            {
+                MapLineGroup[] g = Groups(Sec(ProfilePhaseKind.Orbit, 0, 10000, first: MapLineFixtures.InOrbit(),
+                    maneuvers: new[] { Man(ProfileBurnKind.OrbitChange, 4000, burnEnd) },
+                    soi: new[] { new RecordingSoiChange(5000, "Kerbin", "Mun") }));
+                Assert.True(g.Length == 2, MapLineFixtures.Shape(g));
+                Assert.Equal("Kerbin", g[0].Body);
+                Assert.Equal("Mun", g[1].Body);
+                Assert.Equal("maneuver:OrbitChange", g[1].OpenedBy.ToString());
+            }
+        }
+
+        // catches (Build's contract): a build with no body facts giving G2b groups that
+        // silently have no stay elements; it gives no groups and says why.
+        [Fact]
+        public void Build_NoBodyFacts_FallsBackWithAReason()
+        {
+            RecordingSectionLine line = MapLineFixtures.Line(Sec(ProfilePhaseKind.Orbit, 0, 100, first: MapLineFixtures.InOrbit()));
+            Assert.Empty(MapLineGroups.Build(line, null, out string why));
+            Assert.Equal(MapGroupFallback.NoBodyFacts, why);
+            RecordingSectionLine eva = MapLineFixtures.Line(Sec(ProfilePhaseKind.EvaSurface, 0, 100));
+            eva.IsEva = true;
+            MapLineGroups.Build(eva, null, out why);
+            Assert.Equal(MapGroupFallback.Eva, why);
         }
 
         // catches (G2b next to a maneuver): an implicit cut doubled at an orbit change's end,
@@ -517,7 +604,7 @@ namespace Parsek.Tests
         {
             RecordingSectionLine line = MapLineFixtures.Line(Sec(ProfilePhaseKind.EvaSurface, 0, 100));
             line.IsEva = true;
-            Assert.Empty(MapLineGroups.Build(line, out string why));
+            Assert.Empty(MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why));
             Assert.Equal(MapGroupFallback.Eva, why);
         }
 
@@ -527,11 +614,11 @@ namespace Parsek.Tests
         {
             RecordingSectionLine line = MapLineFixtures.Line(Sec(ProfilePhaseKind.Orbit, 0, 100));
             line.TilingProblem = "gap at 50";
-            Assert.Empty(MapLineGroups.Build(line, out string why));
+            Assert.Empty(MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why));
             Assert.Equal(MapGroupFallback.Tiling, why);
 
             RecordingSectionLine gap = MapLineFixtures.Line(Sec(ProfilePhaseKind.Orbit, 0, 100), Sec(ProfilePhaseKind.Orbit, 101, 200));
-            Assert.Empty(MapLineGroups.Build(gap, out why));
+            Assert.Empty(MapLineGroups.Build(gap, RecordingOptimizer.StockBodyFacts, out why));
             Assert.Equal(MapGroupFallback.Tiling, why);
         }
 
@@ -542,9 +629,9 @@ namespace Parsek.Tests
             Assert.Equal(MapGroupFallback.NonePrefix + RecordingSectionReason.NotOnALine,
                 MapLineGroups.SliceFallbackReason(RecordingSectionSlice.None("r", RecordingSectionReason.NotOnALine)));
             Assert.Equal(MapGroupFallback.NotReady, MapLineGroups.SliceFallbackReason(null));
-            Assert.Empty(MapLineGroups.Build(MapLineFixtures.Line(), out string why));
+            Assert.Empty(MapLineGroups.Build(MapLineFixtures.Line(), RecordingOptimizer.StockBodyFacts, out string why));
             Assert.Equal(MapGroupFallback.Empty, why);
-            Assert.Empty(MapLineGroups.Build(null, out why));
+            Assert.Empty(MapLineGroups.Build(null, RecordingOptimizer.StockBodyFacts, out why));
             Assert.Equal(MapGroupFallback.Empty, why);
         }
 
@@ -560,11 +647,11 @@ namespace Parsek.Tests
                 Sec(ProfilePhaseKind.Orbit, 300, 9000, maneuvers: new[] { Man(ProfileBurnKind.PlaneChange, 3000, 3040) },
                     conics: new[] { MapLineFixtures.Conic(300, 3000, 700000), MapLineFixtures.Conic(4000, 9000, 700000, 0.2) }),
                 Sec(ProfilePhaseKind.Transfer, 9000, 20000, soi: new[] { new RecordingSoiChange(15000, "Kerbin", "Mun") }));
-            string a = MapLineFixtures.Shape(MapLineGroups.Build(make()));
-            string b = MapLineFixtures.Shape(MapLineGroups.Build(make()));
+            string a = MapLineFixtures.Shape(MapLineGroups.Build(make(), RecordingOptimizer.StockBodyFacts, out string _));
+            string b = MapLineFixtures.Shape(MapLineGroups.Build(make(), RecordingOptimizer.StockBodyFacts, out string _));
             RecordingSectionLine once = make();
-            string c = MapLineFixtures.Shape(MapLineGroups.Build(once));
-            string d = MapLineFixtures.Shape(MapLineGroups.Build(once));
+            string c = MapLineFixtures.Shape(MapLineGroups.Build(once, RecordingOptimizer.StockBodyFacts, out string _));
+            string d = MapLineFixtures.Shape(MapLineGroups.Build(once, RecordingOptimizer.StockBodyFacts, out string _));
             Assert.Equal(a, b);
             Assert.Equal(a, c);
             Assert.Equal(c, d);

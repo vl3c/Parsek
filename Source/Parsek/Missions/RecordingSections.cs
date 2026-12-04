@@ -99,7 +99,8 @@ namespace Parsek
         /// section. Sub-phases (a Flyby, a Drive) are inside their section. Each section also
         /// carries what the map reads (design-map-lines-by-section.md 2.3): its maneuvers, its
         /// SOI changes, its first and last orbit, why it is Unclassified, and the conics of
-        /// <paramref name="pieces"/> (the line's recordings; null: none) that start in it. Pure.
+        /// <paramref name="pieces"/> (the line's recordings; null: none) and the line's
+        /// atmosphere passes (<see cref="LineAirPasses"/>) that start in it. Pure.
         /// </summary>
         internal static List<RecordingSection> SectionsOfPlan(string lineId, PhasePlan plan, string launchBody,
             IReadOnlyList<Recording> pieces = null)
@@ -107,6 +108,7 @@ namespace Parsek
             var list = new List<RecordingSection>();
             if (plan == null) return list;
             List<OrbitSegment> conics = LineConics(pieces);
+            List<RecordingAirPass> passes = LineAirPasses(plan);
             double prelaunchStart = double.NaN;
             foreach (ProfilePhase p in plan.Phases)
             {
@@ -140,8 +142,43 @@ namespace Parsek
                 bool last = i == list.Count - 1;
                 s.Maneuvers = StartingIn(plan.ManeuverSpans, m => m.FirstBurnStartUT, s.StartUT, s.EndUT, last);
                 s.Conics = StartingIn(conics, c => c.startUT, s.StartUT, s.EndUT, last);
+                s.AirPasses = StartingIn(passes, a => a.EntryUT, s.StartUT, s.EndUT, last);
             }
             return list;
+        }
+
+        // The line's atmosphere passes: each pass entry paired with the line's first
+        // atmosphere exit after it and before the next entry (an exit can be placed in the
+        // next phase, so the pairing is line-wide), in UT order.
+        internal static List<RecordingAirPass> LineAirPasses(PhasePlan plan)
+        {
+            var entries = new List<double>();
+            var exits = new List<double>();
+            if (plan != null)
+                foreach (ProfilePhase p in plan.Phases)
+                    if (p != null) CollectAirPassEvents(p, entries, exits);
+            entries.Sort();
+            exits.Sort();
+            var list = new List<RecordingAirPass>();
+            int x = 0;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                double next = i + 1 < entries.Count ? entries[i + 1] : double.PositiveInfinity;
+                while (x < exits.Count && exits[x] <= entries[i]) x++;
+                double exit = x < exits.Count && exits[x] <= next ? exits[x] : double.NaN;
+                list.Add(new RecordingAirPass(entries[i], exit));
+            }
+            return list;
+        }
+
+        private static void CollectAirPassEvents(ProfilePhase p, List<double> entries, List<double> exits)
+        {
+            foreach (ProfileEvent e in p.Events)
+            {
+                if (e.Kind == ProfileEventKind.Pass || e.Kind == ProfileEventKind.AtmosphereEntry) entries.Add(e.UT);
+                else if (e.Kind == ProfileEventKind.AtmosphereExit) exits.Add(e.UT);
+            }
+            foreach (ProfilePhase sub in p.SubPhases) CollectAirPassEvents(sub, entries, exits);
         }
 
         /// <summary>One line's answer: its sections (<see cref="SectionsOfPlan"/>) and the plan's
@@ -192,16 +229,24 @@ namespace Parsek
 
         // The conics of a line's pieces, by start UT, one per start (a piece and its
         // continuation can both hold the conic of their shared instant: the later piece wins,
-        // as the analyzer's section de-duplication does).
+        // as the analyzer's section de-duplication does). A predicted conic of a piece that is
+        // not the last, running past the next piece's start, is a prediction the next piece
+        // replaced with what was flown: it is not the line's, and would cut a stay (G2b).
         private static List<OrbitSegment> LineConics(IReadOnlyList<Recording> pieces)
         {
             var byStart = new SortedDictionary<double, OrbitSegment>();
             if (pieces == null) return new List<OrbitSegment>();
-            foreach (Recording r in pieces)
+            for (int p = 0; p < pieces.Count; p++)
             {
+                Recording r = pieces[p];
                 if (r?.OrbitSegments == null) continue;
+                double nextStart = p + 1 < pieces.Count && pieces[p + 1] != null ? pieces[p + 1].StartUT : double.NaN;
                 foreach (OrbitSegment seg in r.OrbitSegments)
-                    if (!double.IsNaN(seg.startUT)) byStart[seg.startUT] = seg;
+                {
+                    if (double.IsNaN(seg.startUT)) continue;
+                    if (seg.isPredicted && seg.endUT > nextStart + EdgeToleranceSeconds) continue;
+                    byStart[seg.startUT] = seg;
+                }
             }
             return new List<OrbitSegment>(byStart.Values);
         }

@@ -192,7 +192,7 @@ namespace Parsek.Tests
             List<RecordingSectionLine> lines = f.Map.ByRecording.Values.Where(s => s.Line != null)
                 .Select(s => s.Line).Distinct().ToList();
             RecordingSectionLine eva = lines.Single(l => l.IsEva);
-            Assert.Empty(MapLineGroups.Build(eva, out string why));
+            Assert.Empty(MapLineGroups.Build(eva, RecordingOptimizer.StockBodyFacts, out string why));
             Assert.Equal(MapGroupFallback.Eva, why);
             Assert.Contains(lines, l => !l.IsEva);
         }
@@ -231,10 +231,9 @@ namespace Parsek.Tests
         }
 
         // catches (4.2, shape B fixture form): cs-career-mun4's Mun orbit cut at each orbit
-        // change's end, the return opening the next group. The capture's first conic and the
-        // on-rails one after it differ in argument of periapsis by 0.27 deg at e = 6e-5 (the
-        // map's equivalence test reads angles at 0.01 deg), so G2b cuts there too: an extra
-        // 71 s group of the same orbit the design's list does not show (design 8.2 A24).
+        // change's end, the return opening the next group; and (8.2 A24) the capture's first
+        // conic and the on-rails one after it, which differ only in the argument of periapsis
+        // of a nearly round orbit (0.27 deg at e = 6e-5, under 0.3 m of shape), read as one stay.
         [Fact]
         public void ShapeB_CsCareerMun4_MunOrbitGroups()
         {
@@ -243,19 +242,18 @@ namespace Parsek.Tests
             MapLineGroup[] g = GroupsOf(line);
             output.WriteLine(Brief(g));
             MapLineGroup[] mun = g.Where(x => x.Rule == MapGroupRule.Orbit && x.Body == "Mun").ToArray();
-            Assert.True(mun.Length == 4, Brief(g));
+            Assert.True(mun.Length == 3, Brief(g));
+            Assert.DoesNotContain(g, x => x.OpenedBy.Kind == MapGroupEdgeKind.Implicit);
             Assert.Equal("maneuver:Capture", mun[0].OpenedBy.ToString());
-            Assert.Equal("implicit", mun[1].OpenedBy.ToString());
-            Assert.InRange(mun[1].StartUT - mun[0].StartUT, 71, 72);
             // The design's three groups: [8:46:46, 9:59:37), [9:59:37, 10:38:24), [10:38:24, 11:13:05).
             double t0 = line.LineStartUT;
             Assert.InRange(mun[0].StartUT - t0, 31605, 31607);
-            Assert.InRange(mun[2].StartUT - t0, 35976, 35978);
-            Assert.InRange(mun[3].StartUT - t0, 38303, 38305);
-            Assert.InRange(mun[3].EndUT - t0, 40384, 40386);
+            Assert.InRange(mun[1].StartUT - t0, 35976, 35978);
+            Assert.InRange(mun[2].StartUT - t0, 38303, 38305);
+            Assert.InRange(mun[2].EndUT - t0, 40384, 40386);
+            Assert.Equal("maneuver:OrbitChange", mun[0].ClosedBy.ToString());
             Assert.Equal("maneuver:OrbitChange", mun[1].ClosedBy.ToString());
-            Assert.Equal("maneuver:OrbitChange", mun[2].ClosedBy.ToString());
-            Assert.Equal("maneuver:Return", mun[3].ClosedBy.ToString());
+            Assert.Equal("maneuver:Return", mun[2].ClosedBy.ToString());
             Assert.All(mun, x => Assert.True(x.HasStayElements, x.ToString()));
         }
 
@@ -394,8 +392,76 @@ namespace Parsek.Tests
             Assert.False(g[0].HasStayElements, why);
             Assert.Equal(MapGroupRule.Fall, g[1].Rule);
             Assert.Equal(4430, g[1].EndUT, 3);
-            // Q1 (a): with no elements the traced line draws from the ghost to the deorbit burn's start.
-            Assert.Equal(3800, MapLineGroups.ResolveMapDrawWindow(g[0], 100, double.NaN, double.NaN).Stop, 3);
+            // Q1 (b), the option taken: with no elements the traced line draws one lap of the
+            // circle at the held 20 km ahead of the ghost; (a) would draw to the deorbit burn's start.
+            RecordingOptimizer.BodyFacts mun = RecordingOptimizer.StockBodyFacts("Mun");
+            double a = mun.Radius + 20000;
+            Assert.Equal(2 * Math.PI * Math.Sqrt(a * a * a / mun.GravParameter), g[0].LapSeconds, 6);
+            Assert.Equal(100 + g[0].LapSeconds, MapLineGroups.ResolveMapDrawWindow(g[0], 100, double.NaN, double.NaN).Stop, 6);
+            Assert.Equal(3800, MapLineGroups.ResolveMapDrawWindow(g[0], 100, double.NaN, double.NaN,
+                groupStop: (x, h) => MapLineGroups.UnknownShapeStayDrawStopUT(x, h, MapOwnerOption.A)).Stop, 3);
+        }
+
+        // catches (Q2's data, 2.3): an air pass's dips not exported, paired with the wrong exit,
+        // or missing from its group; the draw stop not the next dip's exit (8.1 Q2 (b)).
+        [Fact]
+        public void AerobrakingCampaign_Synthetic_GroupHoldsItsDips()
+        {
+            Recording r = new ProfilePiece("ab").Cp(0, 1000, "Kerbin", 900000, 0.27)
+                .Sec(SegmentEnvironment.Atmospheric, 1000, 1200, alt0: 70000, alt1: 55000)
+                .Cp(1200, 3000, "Kerbin", 850000, 0.23)
+                .Sec(SegmentEnvironment.Atmospheric, 3000, 3200, alt0: 70000, alt1: 56000)
+                .Cp(3200, 5000, "Kerbin", 800000, 0.18)
+                .Sec(SegmentEnvironment.Atmospheric, 5000, 5200, alt0: 70000, alt1: 57000)
+                .Cp(5200, 7000, "Kerbin", 760000, 0.13)
+                .Sec(SegmentEnvironment.ExoPropulsive, 7000, 7010, alt0: 100000, alt1: 100000).Engine(6999, 7009)
+                .Cp(7010, 9000, "Kerbin", 780000, 0.05)
+                .Ends(TerminalState.Orbiting, "Kerbin", 780000, 0.05, 9000).Build();
+            PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(r);
+            MapLineGroup[] g = GroupsOf(Line(plan, r));
+            string why = MissionPhaseAnalyzerTests.Trace(plan) + " => " + Brief(g);
+            output.WriteLine(why);
+            MapLineGroup air = g.Single(x => x.Rule == MapGroupRule.AirPass);
+            Assert.True(air.AirPasses.Select(p => p.EntryUT.ToString(CultureInfo.InvariantCulture) + "-"
+                    + p.ExitUT.ToString(CultureInfo.InvariantCulture)).SequenceEqual(
+                new[] { "1000-1200", "3000-3200", "5000-5200" }), why);
+            Assert.All(g.Where(x => x != air), x => Assert.Empty(x.AirPasses));
+            Assert.Equal(3200, MapLineGroups.ResolveMapDrawWindow(air, 1500, double.NaN, double.NaN).Stop, 6);
+            Assert.Equal(air.EndUT, MapLineGroups.ResolveMapDrawWindow(air, 1500, double.NaN, double.NaN,
+                groupStop: (x, h) => MapLineGroups.AirPassDrawStopUT(x, h, MapOwnerOption.A)).Stop, 6);
+        }
+
+        // catches (Q2's data): an entry paired with an exit before it, with an exit past the
+        // next entry, or not with an exit placed in the next phase or a sub-phase; a pass
+        // filed in a section other than the one its entry lies in.
+        [Fact]
+        public void LineAirPasses_PairsEachEntryWithTheNextExit()
+        {
+            var plan = new PhasePlan();
+            var braking = new ProfilePhase { Kind = ProfilePhaseKind.Aerobraking, StartUT = 0, EndUT = 500, Body = "Kerbin" };
+            braking.Events.Add(new ProfileEvent { Kind = ProfileEventKind.AtmosphereExit, UT = 50 });
+            braking.Events.Add(new ProfileEvent { Kind = ProfileEventKind.Pass, UT = 300 });
+            braking.Events.Add(new ProfileEvent { Kind = ProfileEventKind.Pass, UT = 100 });
+            var flyby = new ProfilePhase { Kind = ProfilePhaseKind.AtmosphericFlyby, StartUT = 300, EndUT = 400, Body = "Kerbin" };
+            flyby.Events.Add(new ProfileEvent { Kind = ProfileEventKind.AtmosphereExit, UT = 350 });
+            braking.SubPhases.Add(flyby);
+            var reentry = new ProfilePhase { Kind = ProfilePhaseKind.Reentry, StartUT = 500, EndUT = 900, Body = "Kerbin" };
+            reentry.Events.Add(new ProfileEvent { Kind = ProfileEventKind.AtmosphereExit, UT = 200 });
+            reentry.Events.Add(new ProfileEvent { Kind = ProfileEventKind.AtmosphereEntry, UT = 600 });
+            reentry.Events.Add(new ProfileEvent { Kind = ProfileEventKind.Pass, UT = 700 });
+            reentry.Events.Add(new ProfileEvent { Kind = ProfileEventKind.Pass, UT = 800 });
+            reentry.Events.Add(new ProfileEvent { Kind = ProfileEventKind.AtmosphereExit, UT = 850 });
+            reentry.Events.Add(new ProfileEvent { Kind = ProfileEventKind.Touchdown, UT = 890 });
+            plan.Phases.Add(braking);
+            plan.Phases.Add(reentry);
+            string Show(IEnumerable<RecordingAirPass> ps)
+                => string.Join(" ", ps.Select(p => p.EntryUT.ToString(CultureInfo.InvariantCulture) + "-"
+                    + p.ExitUT.ToString(CultureInfo.InvariantCulture)));
+            Assert.Equal("100-200 300-350 600-NaN 700-NaN 800-850", Show(RecordingSections.LineAirPasses(plan)));
+            List<RecordingSection> sections = RecordingSections.SectionsOfPlan("l", plan, "Kerbin");
+            Assert.Equal("100-200 300-350", Show(sections[0].AirPasses));
+            Assert.Equal("600-NaN 700-NaN 800-850", Show(sections[1].AirPasses));
+            Assert.Empty(RecordingSections.LineAirPasses(null));
         }
 
         // catches (4.4, 7.2): a hand-flown deorbit whose reentry is its own chain member drawn
@@ -421,6 +487,37 @@ namespace Parsek.Tests
             Assert.True(fall.StartUT < a.EndUT && fall.EndUT > b.StartUT, why);
             MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow(fall, 2100, double.NaN, double.NaN);
             Assert.Equal(2800, w.Stop, 3);
+        }
+
+        // catches (2.3 Conics, G2b): a predicted conic of a piece that is not the last,
+        // running on past the next piece's start (a prediction the next piece replaced with
+        // what was flown), taken as the line's conic and cutting the stay.
+        [Fact]
+        public void PredictedConicOverlappingTheNextPiece_DoesNotCut()
+        {
+            Recording a = new ProfilePiece("stay-a").Cp(0, 3000, "Kerbin", 700000, 0.001).Build();
+            Recording b = new ProfilePiece("stay-b").Cp(3000, 9000, "Kerbin", 700000, 0.001)
+                .Ends(TerminalState.Orbiting, "Kerbin", 700000, 0.001, 9000).Build();
+            PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(a, b);
+            OrbitSegment Seg(double t0, double t1, double sma, bool predicted) => new OrbitSegment
+            {
+                startUT = t0, endUT = t1, bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = 0.001,
+                epoch = t0, isPredicted = predicted,
+            };
+            a.OrbitSegments = new List<OrbitSegment> { Seg(0, 2500, 700000, false), Seg(2500, 9000, 900000, true) };
+            b.OrbitSegments = new List<OrbitSegment> { Seg(3000, 9000, 700000, false) };
+            RecordingSectionLine line = Line(plan, a, b);
+            List<OrbitSegment> conics = line.Sections.SelectMany(x => x.Conics).ToList();
+            Assert.DoesNotContain(conics, c => c.isPredicted);
+            Assert.Equal(new[] { 0.0, 3000.0 }, conics.Select(c => c.startUT).ToArray());
+            MapLineGroup[] g = GroupsOf(line);
+            string why = MissionPhaseAnalyzerTests.Trace(plan) + " => " + Brief(g);
+            Assert.DoesNotContain(g, x => x.OpenedBy.Kind == MapGroupEdgeKind.Implicit);
+            Assert.True(g.Count(x => x.Rule == MapGroupRule.Orbit) == 1, why);
+
+            // The last piece's predicted tail stays the line's.
+            b.OrbitSegments.Add(Seg(9000, 12000, 700000, true));
+            Assert.Contains(Line(plan, a, b).Sections.SelectMany(x => x.Conics), c => c.isPredicted);
         }
 
         // catches (G1b on the analyzer's own edges): the launch group closing at the Profile's
@@ -542,6 +639,13 @@ namespace Parsek.Tests
                                 notes.AppendLine("  orbit group starting falling: " + at + " " + g[i]);
                             if (g[i].OpenedBy.Kind == MapGroupEdgeKind.Implicit)
                                 notes.AppendLine("  implicit cut: " + at + " " + g[i]);
+                            if (g[i].Rule == MapGroupRule.Orbit && !g[i].HasStayElements)
+                                notes.AppendLine("  unknown-shape stay (Q1): " + at + " " + g[i] + " lap="
+                                    + g[i].LapSeconds.ToString("F1", CultureInfo.InvariantCulture));
+                            if (g[i].Rule == MapGroupRule.AirPass || g[i].AirPasses.Count > 0)
+                                notes.AppendLine("  air pass (Q2): " + at + " " + g[i] + " dips=" + string.Join(",",
+                                    g[i].AirPasses.Select(p => p.EntryUT.ToString("F1", CultureInfo.InvariantCulture) + "-"
+                                        + p.ExitUT.ToString("F1", CultureInfo.InvariantCulture))));
                         }
                         if (g[0].StartUT != line.Sections[0].StartUT
                             || g[g.Length - 1].EndUT != line.Sections[line.Sections.Count - 1].EndUT)
