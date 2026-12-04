@@ -1120,7 +1120,8 @@ namespace Parsek.Tests
         private static bool StayFull(MapLineGroup group, List<OrbitSegment> segs, double head,
             MapLineGroups.ArcPidFacts facts, bool boundsFound, double bs, double be,
             Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
-            => GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(group, segs, head, facts, boundsFound, bs, be, bodyFacts);
+            => GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(group, segs, head, facts, boundsFound, bs, be, bodyFacts,
+                out _, out _);
 
         // catches (R6, 4.7, FRM-2's frm2-on-parking): a stay stored over less than a period, the
         // stock line holding the head, not drawn as its full ellipse; and the cases that must
@@ -1208,11 +1209,17 @@ namespace Parsek.Tests
                 true, 281.16, 581.16, Facts));
         }
 
+        // The live orbit the plan cells hand the Prefix: the shape of the stay conic every
+        // Answer carries, unless a cell says otherwise.
+        private const double LiveSma = 700000;
+        private const double LiveEcc = 0.001;
+
         private static MapLineGroups.RunArcAnswer Answer(MapLineGroup group, double head, uint stockLinePid = 0u,
-            double runDataEndUT = double.PositiveInfinity)
+            double runDataEndUT = double.PositiveInfinity, double staySma = LiveSma, double stayEcc = LiveEcc)
             => new MapLineGroups.RunArcAnswer
             {
                 Answered = true, Group = group, HeadUT = head, RunDataEndUT = runDataEndUT, StockLinePid = stockLinePid,
+                StaySma = staySma, StayEcc = stayEcc,
             };
 
         // catches (reviewer mA): the open clip ignoring the head (the passed part of the stock
@@ -1223,7 +1230,7 @@ namespace Parsek.Tests
         {
             MapLineGroup t = Group(ProfilePhaseKind.Transfer, 0, 5000);
             MapLineGroups.ArcDrawPlan p = MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(t, 1000), 1000,
-                0, 3000, 9000, false);
+                0, 3000, 9000, false, LiveSma, LiveEcc);
             Assert.Null(p.FallbackReason);
             Assert.Equal(MapLineGroups.MapArcDraw.Sample, p.Draw);
             Assert.Equal(1000, p.FromUT);
@@ -1232,7 +1239,7 @@ namespace Parsek.Tests
             Assert.False(p.ToGroup);
             Assert.False(p.LogFullStay);
             MapLineGroups.ArcDrawPlan q = MapLineGroups.DecideGhostArcDraw(7u, NoFacts,
-                Answer(Group(ProfilePhaseKind.Transfer, 0, 300), 250), 250, 100, 4000, 9000, false);
+                Answer(Group(ProfilePhaseKind.Transfer, 0, 300), 250), 250, 100, 4000, 9000, false, LiveSma, LiveEcc);
             Assert.Equal(MapLineGroups.MapArcDraw.Sample, q.Draw);
             Assert.Equal(250, q.FromUT);
             Assert.Equal(300, q.ToUT);
@@ -1247,7 +1254,7 @@ namespace Parsek.Tests
         {
             MapLineGroup t = Group(ProfilePhaseKind.Transfer, 0, 5000);
             MapLineGroups.ArcDrawPlan p = MapLineGroups.DecideGhostArcDraw(7u, NoFacts,
-                Answer(t, 1000, runDataEndUT: 1500), 1000, 0, 3000, 9000, false);
+                Answer(t, 1000, runDataEndUT: 1500), 1000, 0, 3000, 9000, false, LiveSma, LiveEcc);
             Assert.Equal(MapLineGroups.MapArcDraw.Sample, p.Draw);
             Assert.Equal(1000, p.FromUT);
             Assert.Equal(1500, p.ToUT);
@@ -1263,26 +1270,128 @@ namespace Parsek.Tests
         {
             MapLineGroup stay = Group(ProfilePhaseKind.Orbit, 0, 5000);
             MapLineGroups.ArcDrawPlan s = MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, 7u), 400,
-                281.16, 581.16, 2000, false);
+                281.16, 581.16, 2000, false, LiveSma, LiveEcc);
             Assert.Equal(MapLineGroups.MapArcDraw.StockStay, s.Draw);
             Assert.True(s.LogFullStay);
             Assert.Equal(281.16, s.FromUT);
             Assert.Equal(581.16, s.ToUT);
             MapLineGroups.ArcDrawPlan longStay = MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, 7u), 400,
-                281.16, 2581.16, 2000, false);
+                281.16, 2581.16, 2000, false, LiveSma, LiveEcc);
             Assert.Equal(MapLineGroups.MapArcDraw.StockStay, longStay.Draw);
             Assert.False(longStay.LogFullStay);
             foreach (uint stored in new[] { 0u, 8u })
             {
                 MapLineGroups.ArcDrawPlan o = MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, stored), 400,
-                    281.16, 581.16, 2000, false);
+                    281.16, 581.16, 2000, false, LiveSma, LiveEcc);
                 Assert.Equal(MapLineGroups.MapArcDraw.Sample, o.Draw);
                 Assert.Equal(400, o.FromUT);
                 Assert.Equal(581.16, o.ToUT);
                 Assert.True(o.FromHead);
             }
             Assert.Equal(MapLineGroups.MapArcDraw.Sample, MapLineGroups.DecideGhostArcDraw(0u, NoFacts,
-                Answer(stay, 400, 0u), 400, 281.16, 581.16, 2000, false).Draw);
+                Answer(stay, 400, 0u), 400, 281.16, 581.16, 2000, false, LiveSma, LiveEcc).Draw);
+        }
+
+        // catches (the step 6 flight's first FRM-2 stay frame, `period=78508.2` with span 300.0):
+        // the stay drawn whole while the live orbit stock would draw is another conic than the
+        // one the stay test read (the map vessel's creation seed, or the previous conic until
+        // the map lifecycle replaces it). That frame is clipped as without a stay, from the head;
+        // a fragment of the same coast within the map display's tolerances still draws whole,
+        // and a stay with no shape (NaN) never does.
+        [Fact]
+        public void DecideGhostArcDraw_StayOnAnotherLiveConic_IsClipped()
+        {
+            MapLineGroup stay = Group(ProfilePhaseKind.Orbit, 0, 5000);
+            MapLineGroups.ArcDrawPlan seed = MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, 7u), 400,
+                281.16, 581.16, 78508.2, false, 8200000, 0.88);
+            Assert.Equal(MapLineGroups.MapArcDraw.Sample, seed.Draw);
+            Assert.True(seed.StayNotLive);
+            Assert.False(seed.LogFullStay);
+            Assert.Null(seed.FallbackReason);
+            Assert.Equal(400, seed.FromUT);
+            Assert.Equal(581.16, seed.ToUT);
+            Assert.True(seed.FromHead);
+            // The previous parking conic (720 km, e 0.02) is another conic too.
+            Assert.True(MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, 7u), 400,
+                281.16, 581.16, 2042.6, false, 720000, 0.02).StayNotLive);
+            // Same shape only in one element: still another conic.
+            Assert.True(MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, 7u), 400,
+                281.16, 581.16, 1958.1, false, LiveSma, 0.002).StayNotLive);
+            // A fragment of the same coast: within tolerance, drawn whole.
+            MapLineGroups.ArcDrawPlan frag = MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, 7u), 400,
+                281.16, 581.16, 1958.1, false, LiveSma + 0.5, LiveEcc + 1e-6);
+            Assert.Equal(MapLineGroups.MapArcDraw.StockStay, frag.Draw);
+            Assert.False(frag.StayNotLive);
+            MapLineGroups.ArcDrawPlan noShape = MapLineGroups.DecideGhostArcDraw(7u, NoFacts,
+                Answer(stay, 400, 7u, staySma: double.NaN, stayEcc: double.NaN), 400, 281.16, 581.16, 1958.1, false,
+                LiveSma, LiveEcc);
+            Assert.Equal(MapLineGroups.MapArcDraw.Sample, noShape.Draw);
+            Assert.True(noShape.StayNotLive);
+            // No stay stored for this pid: nothing to refuse.
+            Assert.False(MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(stay, 400, 8u), 400,
+                281.16, 581.16, 78508.2, false, 8200000, 0.88).StayNotLive);
+        }
+
+        // catches: the same-conic test drifting from the map display's own same-orbit rule
+        // (TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay), so a coast the map draws as
+        // one conic is refused its stay, or another conic passes.
+        [Fact]
+        public void IsSameConicShape_IsTheMapDisplaysSameOrbitRule()
+        {
+            var cases = new[]
+            {
+                (700000.0, 0.001, 700000.0, 0.001), (700000.0, 0.001, 700010.0, 0.001),
+                (700000.0, 0.001, 700010.1, 0.001), (8000000.0, 0.9, 8000008.0, 0.9),
+                (8000000.0, 0.9, 8000008.1, 0.9), (700000.0, 0.001, 700000.0, 0.00101),
+                (700000.0, 0.001, 700000.0, 0.0011), (700000.0, 0.001, 8200000.0, 0.88),
+                (-509631.0, 1.6682, -509631.4, 1.6682),
+            };
+            foreach (var c in cases)
+            {
+                OrbitSegment a = MapLineFixtures.Conic(0, 100, c.Item1, ecc: c.Item2);
+                OrbitSegment b = MapLineFixtures.Conic(100, 200, c.Item3, ecc: c.Item4);
+                Assert.Equal(TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(a, b),
+                    MapLineGroups.IsSameConicShape(c.Item1, c.Item2, c.Item3, c.Item4));
+            }
+            Assert.False(MapLineGroups.IsSameConicShape(double.NaN, 0.001, 700000, 0.001));
+            Assert.False(MapLineGroups.IsSameConicShape(700000, double.NaN, 700000, 0.001));
+            Assert.False(MapLineGroups.IsSameConicShape(700000, 0.001, double.NaN, 0.001));
+        }
+
+        // catches (the fix-up re-review): `Arc group fallback:` printing every frame for a reason
+        // that flips every frame (no-run / none alternating), where the first step 6 build
+        // rate-limited it to 5 s; and the change-based print lost (a held reason printed again,
+        // a new reason inside the window not printed).
+        [Fact]
+        public void DecideArcFallbackPrint_ChangeBasedUnderAFiveSecondFloor()
+        {
+            var st = new MapLineGroups.ArcFallbackPrintState();
+            const int Flight = 7, Ts = 8;
+            Assert.False(MapLineGroups.DecideArcFallbackPrint(st, null, Flight, 0.0));
+            Assert.True(MapLineGroups.DecideArcFallbackPrint(st, MapLineGroups.ArcNoRunAnswer, Flight, 0.0));
+            // Held: never again, however long.
+            Assert.False(MapLineGroups.DecideArcFallbackPrint(st, MapLineGroups.ArcNoRunAnswer, Flight, 100.0));
+            // Flipping every frame inside the window: silent.
+            int prints = 0;
+            var st2 = new MapLineGroups.ArcFallbackPrintState();
+            for (int frame = 0; frame < 300; frame++)
+            {
+                double now = frame * 0.016;
+                string reason = frame % 2 == 0 ? MapLineGroups.ArcNoRunAnswer : null;
+                if (MapLineGroups.DecideArcFallbackPrint(st2, reason, Flight, now)) prints++;
+            }
+            Assert.Equal(1, prints);
+            // A new reason inside the window prints; the old one does not return.
+            Assert.True(MapLineGroups.DecideArcFallbackPrint(st2, MapLineGroups.ArcOtherHead, Flight, 4.9));
+            Assert.False(MapLineGroups.DecideArcFallbackPrint(st2, MapLineGroups.ArcNoRunAnswer, Flight, 4.95));
+            // Past the window the flip prints again, once.
+            Assert.False(MapLineGroups.DecideArcFallbackPrint(st2, null, Flight, 5.1));
+            Assert.True(MapLineGroups.DecideArcFallbackPrint(st2, MapLineGroups.ArcNoRunAnswer, Flight, 5.2));
+            Assert.False(MapLineGroups.DecideArcFallbackPrint(st2, null, Flight, 5.3));
+            Assert.False(MapLineGroups.DecideArcFallbackPrint(st2, MapLineGroups.ArcNoRunAnswer, Flight, 5.4));
+            // A scene change opens a new window and counts as a change.
+            Assert.True(MapLineGroups.DecideArcFallbackPrint(st2, MapLineGroups.ArcNoRunAnswer, Ts, 5.5));
+            Assert.False(MapLineGroups.DecideArcFallbackPrint(null, MapLineGroups.ArcNoRunAnswer, Flight, 0.0));
         }
 
         // catches (2.8, C8): a fallback taking the stored answer (its stay or its group); the
@@ -1303,7 +1412,7 @@ namespace Parsek.Tests
             foreach (var c in cases)
             {
                 MapLineGroups.ArcDrawPlan p = MapLineGroups.DecideGhostArcDraw(7u, c.Item1, c.Item2, 400,
-                    281.16, 581.16, 2000, false);
+                    281.16, 581.16, 2000, false, LiveSma, LiveEcc);
                 Assert.Equal(c.Item3, p.FallbackReason);
                 Assert.Equal(MapLineGroups.MapArcDraw.Sample, p.Draw);
                 Assert.Equal(281.16, p.FromUT);
@@ -1311,7 +1420,7 @@ namespace Parsek.Tests
                 Assert.False(p.FromHead);
                 Assert.False(p.ToGroup);
                 MapLineGroups.ArcDrawPlan full = MapLineGroups.DecideGhostArcDraw(7u, c.Item1, c.Item2, 400,
-                    281.16, 2381.16, 2000, false);
+                    281.16, 2381.16, 2000, false, LiveSma, LiveEcc);
                 Assert.Equal(MapLineGroups.MapArcDraw.StockFullPeriod, full.Draw);
                 Assert.False(full.LogFullStay);
             }
@@ -1324,11 +1433,11 @@ namespace Parsek.Tests
         {
             MapLineGroup t = Group(ProfilePhaseKind.Transfer, 0, 5000);
             Assert.Equal(MapLineGroups.MapArcDraw.StockFullPeriod, MapLineGroups.DecideGhostArcDraw(7u, NoFacts,
-                Answer(t, 200), 200, 100, 2100, 2000, false).Draw);
+                Answer(t, 200), 200, 100, 2100, 2000, false, LiveSma, LiveEcc).Draw);
             Assert.Equal(MapLineGroups.MapArcDraw.Sample, MapLineGroups.DecideGhostArcDraw(7u, NoFacts,
-                Answer(t, 200), 200, 100, 2099, 2000, false).Draw);
+                Answer(t, 200), 200, 100, 2099, 2000, false, LiveSma, LiveEcc).Draw);
             MapLineGroups.ArcDrawPlan h = MapLineGroups.DecideGhostArcDraw(7u, NoFacts, Answer(t, 200), 200,
-                100, 40000, double.NaN, true);
+                100, 40000, double.NaN, true, LiveSma, LiveEcc);
             Assert.Equal(MapLineGroups.MapArcDraw.Sample, h.Draw);
             Assert.Equal(200, h.FromUT);
         }
@@ -1342,7 +1451,7 @@ namespace Parsek.Tests
             var entry = new GhostTrajectoryPolylineRenderer.Driver.RunLegClipEntry
             {
                 Window = new GhostTrajectoryPolylineRenderer.ForwardRunWindow { Group = t, RunDataEndUT = 1500 },
-                HeadUT = 1000, Frame = 5, StockLinePid = 7u,
+                HeadUT = 1000, Frame = 5, StockLinePid = 7u, StaySma = 700000, StayEcc = 0.001,
             };
             MapLineGroups.RunArcAnswer a = GhostTrajectoryPolylineRenderer.Driver.ReadRunArcAnswer(true, entry, 5);
             Assert.True(a.Answered);
@@ -1350,6 +1459,8 @@ namespace Parsek.Tests
             Assert.Equal(1000, a.HeadUT);
             Assert.Equal(1500, a.RunDataEndUT);
             Assert.Equal(7u, a.StockLinePid);
+            Assert.Equal(700000, a.StaySma);
+            Assert.Equal(0.001, a.StayEcc);
             foreach (MapLineGroups.RunArcAnswer n in new[]
             {
                 GhostTrajectoryPolylineRenderer.Driver.ReadRunArcAnswer(true, entry, 6),
@@ -1361,9 +1472,11 @@ namespace Parsek.Tests
                 Assert.True(double.IsNaN(n.HeadUT));
                 Assert.Equal(double.PositiveInfinity, n.RunDataEndUT);
                 Assert.Equal(0u, n.StockLinePid);
+                Assert.True(double.IsNaN(n.StaySma));
+                Assert.True(double.IsNaN(n.StayEcc));
             }
             // End to end: the stored data end reaches the sampled window.
-            Assert.Equal(1500, MapLineGroups.DecideGhostArcDraw(9u, NoFacts, a, 1000, 0, 3000, 9000, false).ToUT);
+            Assert.Equal(1500, MapLineGroups.DecideGhostArcDraw(9u, NoFacts, a, 1000, 0, 3000, 9000, false, LiveSma, LiveEcc).ToUT);
         }
 
         // catches (3.2 stay rows with step 6): a stay whose stored span is under a period, drawn

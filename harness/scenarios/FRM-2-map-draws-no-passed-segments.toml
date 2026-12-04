@@ -61,8 +61,13 @@ id = "FRM-2-map-draws-no-passed-segments"
 # from the preset (xUnit `MissionProfileSectionsMapTests.Step6_Frm2Preset_ArcIsTheFullStay`):
 # the first parking arc's stored span 300.0 s under its period of about 1958 s, and the
 # transfer arc's 900.0 s under about 75653 s, both bound and clear in an Orbit group. It stands
-# in for FRM-3's `frm3-on-short-stay` until that lane is built; it owes a flight on the step 6
-# build.
+# in for FRM-3's `frm3-on-short-stay` until that lane is built. Both clauses matched on their
+# first flight on the step 6 build (`2026-12-04_2018`: 15 `Arc full stay:` lines, no fallback).
+# That flight also read one `span=300.0 period=2042.6` line on the middle parking conic (a stay
+# by design, not pinned here: the warp crosses it in about 6 s against the 5 s rate window; the
+# xUnit cell pins it) and a first line `period=78508.2`, the terminal orbit the map vessel was
+# seeded with before the lifecycle applied the parking conic (the arc patch now clips such a
+# frame, `Arc stay not live:`; the two clauses are unchanged).
 # =====================================================================================
 tier = "operator"
 description = "Regression lane for todos MAP-PASSED-SEGMENTS-DRAWN and MAP-FUTURE-ORBITS-DRAWN: on gloops-airshow plus the passed-segments-map preset (one non-looped recording: a KSC ascent, two partial parking arcs, a transfer arc and one arc after it), booted into the Tracking Station, the polyline renderer draws no other arc with the ghost on a parking arc or on the transfer arc: nothing it passed, no later orbit."

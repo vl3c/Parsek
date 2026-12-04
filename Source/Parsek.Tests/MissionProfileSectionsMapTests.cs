@@ -421,7 +421,9 @@ namespace Parsek.Tests
             tree.Recordings[rec.RecordingId] = rec;
             MapLineGroup[] g = GroupsOf(LineOf(RecordingSections.BuildForTree(
                 new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts }), rec.RecordingId));
-            foreach (double head in new[] { 400.0, 412.0, 1200.0, 1212.0 })
+            // 731.16: the middle parking conic [581.16, 881.16] the warp crosses between the marks;
+            // the flight printed it once, `span=300.0 period=2042.6` (2026-12-04_2018).
+            foreach (double head in new[] { 400.0, 412.0, 731.16, 1200.0, 1212.0 })
             {
                 MapLineGroup group = g[MapLineGroups.Find(g, head)];
                 OrbitSegment conic = rec.OrbitSegments.First(s => head >= s.startUT && head < s.endUT);
@@ -438,19 +440,35 @@ namespace Parsek.Tests
                 Assert.True(clear);
                 Assert.True(conic.endUT - conic.startUT < period);
                 Assert.Equal(MapArcClipMode.FullEllipse, clip.Mode);
-                Assert.Equal(head < 600 ? "300.0" : "900.0", span);
+                Assert.Equal(head < 900 ? "300.0" : "900.0", span);
                 Assert.True(TrajectoryMath.TryGetOrbitWindowForMapDisplay(rec.OrbitSegments, head, out _,
                     out double boundsStart, out double boundsEnd, out _, out _, out _));
                 Assert.True(GhostTrajectoryPolylineRenderer.DecideStockLineFullAtHead(group, rec.OrbitSegments, head,
-                    default(MapLineGroups.ArcPidFacts), true, boundsStart, boundsEnd, RecordingOptimizer.StockBodyFacts));
+                    default(MapLineGroups.ArcPidFacts), true, boundsStart, boundsEnd, RecordingOptimizer.StockBodyFacts,
+                    out double staySma, out double stayEcc));
+                Assert.Equal(head < 600 ? 700000 : head < 900 ? 720000 : 8000000, staySma);
+                var answer = new MapLineGroups.RunArcAnswer
+                {
+                    Answered = true, Group = group, HeadUT = head, RunDataEndUT = rec.EndUT, StockLinePid = 42u,
+                    StaySma = staySma, StayEcc = stayEcc,
+                };
                 // The arc Prefix follows the stored stay: stock's full ellipse, logged as a full stay.
                 MapLineGroups.ArcDrawPlan plan = MapLineGroups.DecideGhostArcDraw(42u, default(MapLineGroups.ArcPidFacts),
-                    new MapLineGroups.RunArcAnswer
-                    {
-                        Answered = true, Group = group, HeadUT = head, RunDataEndUT = rec.EndUT, StockLinePid = 42u,
-                    }, head, boundsStart, boundsEnd, period, false);
+                    answer, head, boundsStart, boundsEnd, period, false, staySma, stayEcc);
                 Assert.Equal(MapLineGroups.MapArcDraw.StockStay, plan.Draw);
                 Assert.True(plan.LogFullStay);
+                // The step 6 flight's first stay frame (2026-12-04_2018): the map vessel still
+                // carried the recording's terminal orbit (sma 8,200 km, period 78508.2 s) with the
+                // head on the parking arc. Stock's full ellipse of that orbit is never the stay.
+                if (head < 600)
+                {
+                    MapLineGroups.ArcDrawPlan seed = MapLineGroups.DecideGhostArcDraw(42u,
+                        default(MapLineGroups.ArcPidFacts), answer, head, boundsStart, boundsEnd,
+                        2.0 * Math.PI * Math.Sqrt(Math.Pow(8200000, 3) / 3.5316e12), false, 8200000, 0.88);
+                    Assert.Equal(MapLineGroups.MapArcDraw.Sample, seed.Draw);
+                    Assert.True(seed.StayNotLive);
+                    Assert.False(seed.LogFullStay);
+                }
             }
         }
 

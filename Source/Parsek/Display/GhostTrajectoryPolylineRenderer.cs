@@ -1366,14 +1366,17 @@ namespace Parsek.Display
             // read their clip from it after the walk, so the window and both leg callers share the
             // one group resolve of the run. The arc Prefix reads the same answer, for the same
             // frame only (GetRunArcAnswer, design 3.3 step 6), with the map vessel whose stock line
-            // the stay test counted as drawn whole (StockLinePid, 0: none), so the Prefix follows the
-            // same decision. Cleared at the top of every LateUpdate.
+            // the stay test counted as drawn whole (StockLinePid, 0: none) and the shape of the conic
+            // it read (StaySma / StayEcc), so the Prefix follows the same decision on that conic only.
+            // Cleared at the top of every LateUpdate.
             internal struct RunLegClipEntry
             {
                 public ForwardRunWindow Window;
                 public double HeadUT;
                 public int Frame;
                 public uint StockLinePid;
+                public double StaySma;
+                public double StayEcc;
             }
             private readonly Dictionary<string, RunLegClipEntry> runLegClips =
                 new Dictionary<string, RunLegClipEntry>(StringComparer.Ordinal);
@@ -3182,7 +3185,7 @@ namespace Parsek.Display
                     rec, headUT, drawFrame, loopUnits, committed, boundaryOverlapSecondary);
                 ForwardRunWindow runWindow = DecideForwardRunWindow(
                     window, mapGroup.Group, windowSegs, headUT, chainDataEndUT, surface,
-                    StockLineFullAtHead(mapGroup.Group, headUT, out uint stockLinePid));
+                    StockLineFullAtHead(mapGroup.Group, headUT, out uint stockLinePid, out double staySma, out double stayEcc));
                 if (!runWindow.Draw)
                     return; // no group and the icon is ON a full-loop closed orbit / on no element: no run
 
@@ -3211,7 +3214,11 @@ namespace Parsek.Display
                 if (!boundaryOverlapSecondary)
                     for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                         runLegClips[chainRunMemberScratch[mi].rec.RecordingId] =
-                            new RunLegClipEntry { Window = runWindow, HeadUT = headUT, Frame = drawFrame, StockLinePid = stockLinePid };
+                            new RunLegClipEntry
+                            {
+                                Window = runWindow, HeadUT = headUT, Frame = drawFrame,
+                                StockLinePid = stockLinePid, StaySma = staySma, StayEcc = stayEcc,
+                            };
 
                 // SEAM BRIDGE candidates (playtest 7, generalized): every drawn body-fixed-or-future
                 // leg of this chain is bridge-eligible on BOTH sides; DecideSeamBridges below finds the
@@ -3599,18 +3606,22 @@ namespace Parsek.Display
                     return new MapLineGroups.RunArcAnswer
                     {
                         HeadUT = double.NaN, RunDataEndUT = double.PositiveInfinity,
+                        StaySma = double.NaN, StayEcc = double.NaN,
                     };
                 return new MapLineGroups.RunArcAnswer
                 {
                     Answered = true, Group = entry.Window.Group, HeadUT = entry.HeadUT,
                     RunDataEndUT = entry.Window.RunDataEndUT, StockLinePid = entry.StockLinePid,
+                    StaySma = entry.StaySma, StayEcc = entry.StayEcc,
                 };
             }
 
             /// <summary>
             /// Is the head's stock line drawn as its full ellipse this frame (3.3, step 6)? The
             /// one stay decision: the forward pass stores the answer (<paramref name="stockLinePid"/>,
-            /// the map vessel whose line it is; 0 when false) and the arc Prefix follows it. Read
+            /// the map vessel whose line it is; 0 when false; with <paramref name="staySma"/> /
+            /// <paramref name="stayEcc"/>, the shape of the conic it read, NaN when false) and the
+            /// arc Prefix follows it while the live orbit is that conic. Read
             /// for the chain run member whose span holds the head (half-open, the last member's
             /// end inclusive, the map display's rule), with that vessel's fallback facts
             /// (<see cref="ReadArcPidFacts"/>, the Prefix's own read) and its visible bounds, read
@@ -3619,9 +3630,12 @@ namespace Parsek.Display
             /// (<see cref="MapLineGroups.ResolveLegClip"/>), so any other answer is false without
             /// a read.
             /// </summary>
-            private bool StockLineFullAtHead(MapLineGroup group, double headUT, out uint stockLinePid)
+            private bool StockLineFullAtHead(MapLineGroup group, double headUT, out uint stockLinePid,
+                out double staySma, out double stayEcc)
             {
                 stockLinePid = 0u;
+                staySma = double.NaN;
+                stayEcc = double.NaN;
                 if (group == null || group.Rule != MapGroupRule.Orbit) return false;
                 int memberIndex = -1;
                 Recording member = null;
@@ -3646,7 +3660,7 @@ namespace Parsek.Display
                     && GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
                         pid, headUT, out boundsStart, out boundsEnd);
                 bool full = DecideStockLineFullAtHead(group, member.OrbitSegments, headUT, facts, boundsFound,
-                    boundsStart, boundsEnd, stayBodyFacts);
+                    boundsStart, boundsEnd, stayBodyFacts, out staySma, out stayEcc);
                 if (full) stockLinePid = pid;
                 return full;
             }

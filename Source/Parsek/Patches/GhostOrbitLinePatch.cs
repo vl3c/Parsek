@@ -1462,8 +1462,10 @@ namespace Parsek.Patches
 
             // Map lines by section (design-map-lines-by-section.md 3.3, step 6): the forward run's
             // stored answer shapes the line, as one pure decision (MapLineGroups.DecideGhostArcDraw).
-            // A stay the forward pass counted as drawn whole is stock's full ellipse; a line stored
-            // over a period or more is stock's full ellipse (today's rule); any other line samples
+            // A stay the forward pass counted as drawn whole is stock's full ellipse while the live
+            // orbit is the conic its stay test read (a map vessel can carry its creation seed or the
+            // previous conic until the map lifecycle replaces it; that frame is clipped instead);
+            // a line stored over a period or more is stock's full ellipse (today's rule); any other line samples
             // the plan's window, from the head to the group's stop for a grouped conic, today's
             // segment span on a fallback or with no answer this frame. Everything below reads the
             // plan, never the bounds again, so the sampled window, the log and the tap agree.
@@ -1472,8 +1474,10 @@ namespace Parsek.Patches
                 Parsek.Display.GhostTrajectoryPolylineRenderer.Driver.GetRunArcAnswer(recordingId, Time.frameCount);
             MapLineGroups.ArcDrawPlan plan = MapLineGroups.DecideGhostArcDraw(pid,
                 Parsek.Display.GhostTrajectoryPolylineRenderer.ReadArcPidFacts(pid), answer, currentUT,
-                startUT, endUT, orbit.period, hyperbolic);
+                startUT, endUT, orbit.period, hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);
             NoteArcFallback(pid, recordingId, plan.FallbackReason);
+            if (plan.StayNotLive)
+                LogArcStayNotLive(pid, recordingId, answer.StaySma, orbit.semiMajorAxis, answer.StayEcc, orbit.eccentricity);
             if (plan.Draw != MapLineGroups.MapArcDraw.Sample)
             {
                 if (plan.LogFullStay)
@@ -1558,8 +1562,8 @@ namespace Parsek.Patches
             internal string ClipKey;
             internal string FullStayKey;
             internal string NoBoundsKey;
-            internal string LastFallbackReason;
-            internal GameScenes LastFallbackScene;
+            internal string StayNotLiveKey;
+            internal readonly MapLineGroups.ArcFallbackPrintState Fallback = new MapLineGroups.ArcFallbackPrintState();
         }
 
         private const int ArcLogStateCap = 512;
@@ -1575,6 +1579,7 @@ namespace Parsek.Patches
                 ClipKey = ParsekLog.ComposeKey(Tag, id),
                 FullStayKey = ParsekLog.ComposeKey(Tag, "fullstay-" + id),
                 NoBoundsKey = ParsekLog.ComposeKey(Tag, "nobounds-" + id),
+                StayNotLiveKey = ParsekLog.ComposeKey(Tag, "staynotlive-" + id),
             };
             arcLogStates[pid] = st;
             return st;
@@ -1615,6 +1620,19 @@ namespace Parsek.Patches
             "Arc full stay: pid={0} rec={1} span={2:F1} period={3:F1} scene={4}",
             s.Pid, s.RecordingId ?? "-", s.Span, s.Period, s.Scene);
 
+        private struct StayNotLiveLogState
+        {
+            internal uint Pid;
+            internal string RecordingId;
+            internal double StaySma, LiveSma, StayEcc, LiveEcc;
+            internal GameScenes Scene;
+        }
+
+        private static readonly Func<StayNotLiveLogState, string> StayNotLiveFormatter = s => string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "Arc stay not live: pid={0} rec={1} staySma={2:F0} liveSma={3:F0} stayEcc={4:F5} liveEcc={5:F5} scene={6}",
+            s.Pid, s.RecordingId ?? "-", s.StaySma, s.LiveSma, s.StayEcc, s.LiveEcc, s.Scene);
+
         private struct NoBoundsLogState
         {
             internal uint Pid;
@@ -1636,6 +1654,20 @@ namespace Parsek.Patches
             }, FullStayFormatter);
         }
 
+        /// <summary>`Arc stay not live:` (7.1): the forward pass counted the stay as drawn whole,
+        /// but the live orbit is another conic, so this frame's line is clipped instead.
+        /// Rate-limited per pid; builds nothing on a frame it does not print.</summary>
+        private static void LogArcStayNotLive(uint pid, string recordingId, double staySma, double liveSma,
+            double stayEcc, double liveEcc)
+        {
+            if (!ParsekLog.IsVerboseEnabled) return;
+            ParsekLog.VerboseRateLimitedComposed(Tag, ArcLog(pid).StayNotLiveKey, new StayNotLiveLogState
+            {
+                Pid = pid, RecordingId = recordingId, StaySma = staySma, LiveSma = liveSma,
+                StayEcc = stayEcc, LiveEcc = liveEcc, Scene = HighLogic.LoadedScene,
+            }, StayNotLiveFormatter);
+        }
+
         private static void LogNoBounds(uint pid)
         {
             if (!ParsekLog.IsVerboseEnabled) return;
@@ -1644,17 +1676,14 @@ namespace Parsek.Patches
         }
 
         /// <summary>`Arc group fallback:` (7.1): printed when a pid's fallback reason changes (or
-        /// the scene does), never on a timer; a return to no fallback is remembered silently.</summary>
+        /// the scene does), under a 5 s floor per pid (<see cref="MapLineGroups.DecideArcFallbackPrint"/>);
+        /// a return to no fallback is remembered silently.</summary>
         private static void NoteArcFallback(uint pid, string recordingId, string reason)
         {
             if (!ParsekLog.IsVerboseEnabled) return;
-            ArcLogState st = ArcLog(pid);
             GameScenes scene = HighLogic.LoadedScene;
-            if (string.Equals(st.LastFallbackReason, reason, StringComparison.Ordinal) && st.LastFallbackScene == scene)
+            if (!MapLineGroups.DecideArcFallbackPrint(ArcLog(pid).Fallback, reason, (int)scene, ParsekLog.LogClockSeconds()))
                 return;
-            st.LastFallbackReason = reason;
-            st.LastFallbackScene = scene;
-            if (reason == null) return;
             ParsekLog.Verbose(Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "Arc group fallback: pid={0} rec={1} reason={2} scene={3}",
                 pid, recordingId ?? "-", reason, scene));

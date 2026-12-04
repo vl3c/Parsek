@@ -748,7 +748,7 @@ namespace Parsek.Tests
             "double winStart = runWindow.From;",
             "double winStop = runWindow.Stop;",
             "winStop = ClampChainDataEndForDescentTransfer(",
-            "new RunLegClipEntry { Window = runWindow, HeadUT = headUT, Frame = drawFrame, StockLinePid = stockLinePid };",
+            "StockLinePid = stockLinePid, StaySma = staySma, StayEcc = stayEcc,",
             "MapLegClip fwdClip = DecideRunLegClip(runWindow, false, leg.startUT, leg.endUT, headUT);",
             "pendingDraws.Add(",
             "pendingForwardArcs.Add(",
@@ -846,12 +846,15 @@ namespace Parsek.Tests
             if (Words(maskedClass, "mapGroup") != 5)
                 bad.Add("mapGroup: expected the declaration, the window decision (its group and the stock-line stay test) and two log reads, got "
                     + Words(maskedClass, "mapGroup"));
-            if (Count(body, "surface,\n                    " + StockStay + "(mapGroup.Group, headUT, out uint stockLinePid));") != 1)
+            if (Count(body, "surface,\n                    " + StockStay
+                    + "(mapGroup.Group, headUT, out uint stockLinePid, out double staySma, out double stayEcc));") != 1)
                 bad.Add(StockStay + " must be the window decision's last argument, on the run's group");
-            // The one stay decision (3.3, step 6 fix-up): the stay test's pid is stored with the
-            // run answer, and nothing else in the forward pass names it.
-            if (Words(maskedBody, "stockLinePid") != 2 || Count(body, "StockLinePid = stockLinePid }") != 1)
-                bad.Add("stockLinePid: expected the stay test's out and the stored run answer only");
+            // The one stay decision (3.3, step 6 fix-up): the stay test's pid and the shape of the
+            // conic it read are stored with the run answer, and nothing else in the forward pass
+            // names them.
+            if (Words(maskedBody, "stockLinePid") != 2 || Words(maskedBody, "staySma") != 2 || Words(maskedBody, "stayEcc") != 2
+                || Count(body, "StockLinePid = stockLinePid, StaySma = staySma, StayEcc = stayEcc,") != 1)
+                bad.Add("stockLinePid: expected the stay test's outs and the stored run answer only");
             foreach (Match m in Regex.Matches(maskedBody, @"(?<![A-Za-z0-9_])mapGroup(?![A-Za-z0-9_])"))
             {
                 bool declaration = m.Index >= 15
@@ -1047,8 +1050,8 @@ namespace Parsek.Tests
             if (Count(arc, "Driver." + ArcAnswer + "(recordingId, Time.frameCount)") != 1 || Count(arc, ArcAnswer + "(") != 1)
                 bad.Add("the arc Prefix must read this frame's stored run answer once (" + ArcAnswer + ")");
             if (Count(arc, "MapLineGroups." + ArcPlan + "(") != 1
-                || Count(arc, ArcFacts + "(pid), answer, currentUT,\n                startUT, endUT, orbit.period, hyperbolic);") != 1)
-                bad.Add("the arc Prefix must decide its line once (" + ArcPlan + "), on the stored answer, the vessel's fallback facts and the bounds");
+                || Count(arc, ArcFacts + "(pid), answer, currentUT,\n                startUT, endUT, orbit.period, hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);") != 1)
+                bad.Add("the arc Prefix must decide its line once (" + ArcPlan + "), on the stored answer, the vessel's fallback facts, the bounds and the live orbit's shape");
             foreach (string n in new[] { "ArcFallbackReason(", "ResolveGhostArcClip(", "ResolveArcClip(", "IsStayConic(", "StockLinePid" })
                 if (Count(arc, n) != 0) bad.Add("the arc Prefix decides outside " + ArcPlan + ": " + n);
             foreach (string n in new[] { "MapGroupLookup", "Resolve(", "ResolveRunLoopFacts", "RecordLineIntent", "TryGetVisibleOrbitBoundsForGhostVessel" })
@@ -1075,7 +1078,8 @@ namespace Parsek.Tests
                 bad.Add(StockStay + ": expected one definition and one call");
             if (Count(maskedClass, StockStayDecision + "(") != 2
                 || Count(MethodBody(maskedClass, StockStay) ?? "", "bool full = " + StockStayDecision + "(") != 1
-                || Count(MethodBody(maskedClass, StockStay) ?? "", "if (full) stockLinePid = pid;") != 1)
+                || Count(MethodBody(maskedClass, StockStay) ?? "", "if (full) stockLinePid = pid;") != 1
+                || Count(MethodBody(maskedClass, StockStay) ?? "", "boundsStart, boundsEnd, stayBodyFacts, out staySma, out stayEcc);") != 1)
                 bad.Add(StockStayDecision + ": expected one definition and one call, from " + StockStay);
             if (Count(maskedClass, ArcAnswer + "(") != 1) bad.Add(ArcAnswer + ": expected the definition only");
             if (Count(maskedClass, ArcAnswerRead + "(") != 2
@@ -1120,18 +1124,19 @@ namespace Parsek.Tests
             if (Count(prefix, "if (ParsekLog.IsVerboseEnabled)\n                ParsekLog.VerboseRateLimitedComposed(") != 1
                 || Count(prefix, "ParsekLog.") != 2)
                 bad.Add("the Arc clip line must be composed behind a verbose read");
-            foreach (string m in new[] { "LogArcFullStay", "LogNoBounds", "NoteArcFallback" })
+            foreach (string m in new[] { "LogArcFullStay", "LogNoBounds", "NoteArcFallback", "LogArcStayNotLive" })
             {
                 string mb = MethodBody(arc, m);
                 if (mb == null || !Regex.IsMatch(mb, @"^\{\s*if \(!ParsekLog\.IsVerboseEnabled\) return;"))
                     bad.Add(m + " must return before it builds anything with verbose off");
             }
             string note = MethodBody(arc, "NoteArcFallback") ?? "";
-            if (Count(note, "string.Equals(st.LastFallbackReason, reason, StringComparison.Ordinal) && st.LastFallbackScene == scene") != 1
+            if (Count(note, "if (!MapLineGroups.DecideArcFallbackPrint(ArcLog(pid).Fallback, reason, (int)scene, ParsekLog.LogClockSeconds()))\n                return;") != 1
                 || Count(note, "ParsekLog.Verbose(") != 1 || Count(note, "RateLimited") != 0)
-                bad.Add("Arc group fallback must print on a change of reason per pid, not on a timer");
+                bad.Add("Arc group fallback must print on a change of reason per pid under its floor (DecideArcFallbackPrint), not on a timer");
             if (Count(patch, "\"fullstay-\" + id") != 1 || Count(patch, "\"nobounds-\" + id") != 1
-                || Count(patch, "\"arcfallback-") != 0 || Count(arc, "ArcLog(pid)") != 4)
+                || Count(patch, "\"staynotlive-\" + id") != 1
+                || Count(patch, "\"arcfallback-") != 0 || Count(arc, "ArcLog(pid)") != 5)
                 bad.Add("the arc lines' rate keys must be composed once per pid (ArcLog)");
         }
 
@@ -1668,12 +1673,12 @@ namespace Parsek.Tests
             // 27. The arc clip or the arc plan decided in another file (a second arc decision).
             var arcElsewhere = new Dictionary<string, string>(real);
             arcElsewhere["UI/ArcSpy.cs"] = "class Z { void M() { MapLineGroups.ResolveGhostArcClip(0, 1, 0, null, 0, false, false); "
-                + "MapLineGroups.DecideGhostArcDraw(0, default(MapLineGroups.ArcPidFacts), default(MapLineGroups.RunArcAnswer), 0, 0, 1, 0, false); } }";
+                + "MapLineGroups.DecideGhostArcDraw(0, default(MapLineGroups.ArcPidFacts), default(MapLineGroups.RunArcAnswer), 0, 0, 1, 0, false, 0, 0); } }";
             Assert.Contains(Check(arcElsewhere), v => v.Contains("arc clip decision named in UI/ArcSpy.cs"));
             Assert.Contains(Check(arcElsewhere), v => v.Contains("arc draw decision named in UI/ArcSpy.cs"));
 
             // 28. The window decision not told that stock draws the stay full.
-            AssertReds(real, RendererMain, r.Replace("surface,\n                    StockLineFullAtHead(mapGroup.Group, headUT, out uint stockLinePid));",
+            AssertReds(real, RendererMain, r.Replace("surface,\n                    StockLineFullAtHead(mapGroup.Group, headUT, out uint stockLinePid, out double staySma, out double stayEcc));",
                 "surface,\n                    false);"), "must be the window decision's last argument");
 
             // 29. The stored answer read for any frame.
@@ -1699,8 +1704,16 @@ namespace Parsek.Tests
                 "if (plan.Draw == MapLineGroups.MapArcDraw.StockFullPeriod)"), "must leave every stock draw to stock");
 
             // 29f. (fix-up item 3) the stay decision not stored, so the Prefix cannot follow it.
-            AssertReds(real, RendererMain, r.Replace("StockLinePid = stockLinePid }", "StockLinePid = 0u }"),
+            AssertReds(real, RendererMain, r.Replace("StockLinePid = stockLinePid,", "StockLinePid = 0u,"),
                 "stockLinePid");
+
+            // 29k. (step 6 flight, FRM-2 period=78508.2) the stay conic's shape not stored, or the
+            // Prefix comparing the stay with itself instead of the live orbit it hands to stock.
+            AssertReds(real, RendererMain, r.Replace("StaySma = staySma,", "StaySma = double.NaN,"), "stockLinePid");
+            AssertReds(real, ArcPatchFile, patch.Replace("hyperbolic, orbit.semiMajorAxis, orbit.eccentricity);",
+                "hyperbolic, answer.StaySma, answer.StayEcc);"), "the live orbit's shape");
+            AssertReds(real, RendererMain, r.Replace("boundsStart, boundsEnd, stayBodyFacts, out staySma, out stayEcc);",
+                "boundsStart, boundsEnd, stayBodyFacts, out _, out _);"), "expected one definition and one call");
 
             // 29g. (reviewer mF, wiring side) the stay test reading other facts than the Prefix's.
             AssertReds(real, RendererMain, r.Replace("MapLineGroups.ArcPidFacts facts = ReadArcPidFacts(pid);",
@@ -1722,7 +1735,7 @@ namespace Parsek.Tests
                 "LogArcFullStay must return before it builds anything");
 
             // 29j. (fix-up item 4) Arc group fallback printed on a timer again.
-            const string OnChange = "if (string.Equals(st.LastFallbackReason, reason, StringComparison.Ordinal) && st.LastFallbackScene == scene)\n                return;";
+            const string OnChange = "if (!MapLineGroups.DecideArcFallbackPrint(ArcLog(pid).Fallback, reason, (int)scene, ParsekLog.LogClockSeconds()))\n                return;";
             Assert.Contains(OnChange, patch);
             AssertReds(real, ArcPatchFile, patch.Replace(OnChange, ""), "on a change of reason per pid");
 

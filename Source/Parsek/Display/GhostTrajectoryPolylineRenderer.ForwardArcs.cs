@@ -169,11 +169,17 @@ namespace Parsek.Display
         /// <see cref="MapArcClipMode.FullEllipse"/>: a bound, clear ellipse in an orbit group, or
         /// a line stored over a period or more. False with no group, a fallback fact, no bounds
         /// holding the head, no map display conic at the head, or no body facts for its body.
+        /// When true, <paramref name="staySma"/> / <paramref name="stayEcc"/> are the shape of the
+        /// conic it read, which the arc Prefix compares with the live orbit before it draws the
+        /// stay whole (<see cref="MapLineGroups.IsSameConicShape"/>); NaN otherwise.
         /// </summary>
         internal static bool DecideStockLineFullAtHead(MapLineGroup group, List<OrbitSegment> memberSegs,
             double headUT, MapLineGroups.ArcPidFacts facts, bool boundsFound, double boundsStartUT,
-            double boundsEndUT, Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+            double boundsEndUT, Func<string, RecordingOptimizer.BodyFacts> bodyFacts,
+            out double staySma, out double stayEcc)
         {
+            staySma = double.NaN;
+            stayEcc = double.NaN;
             if (group == null || memberSegs == null || bodyFacts == null) return false;
             if (MapLineGroups.ArcFallbackReason(facts, true, headUT, headUT) != null) return false;
             if (!boundsFound || !(headUT >= boundsStartUT && headUT < boundsEndUT)) return false;
@@ -188,8 +194,12 @@ namespace Parsek.Display
                 : double.NaN;
             bool boundClear = MapLineGroups.IsStayConic(group, s.semiMajorAxis, s.eccentricity, f.Radius,
                 f.AtmosphereDepth, f.SoiRadius);
-            return MapLineGroups.ResolveGhostArcClip(boundsStartUT, boundsEndUT, headUT, group, period,
-                hyperbolic, boundClear).Mode == MapArcClipMode.FullEllipse;
+            if (MapLineGroups.ResolveGhostArcClip(boundsStartUT, boundsEndUT, headUT, group, period,
+                    hyperbolic, boundClear).Mode != MapArcClipMode.FullEllipse)
+                return false;
+            staySma = s.semiMajorAxis;
+            stayEcc = s.eccentricity;
+            return true;
         }
 
         /// <summary>
