@@ -9,9 +9,9 @@ using Xunit.Abstractions;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The map's view of the Mission Profile (docs/dev/design-map-lines-by-section.md 2.3): the
-    /// lookup's added fields read off the plan, on the committed fixtures (no live KSP) and on
-    /// analyzer-read synthetic lines.
+    /// The map's view of the Mission Profile (docs/dev/design-map-lines-by-section.md 2.3, 4,
+    /// 7.2): the lookup's added fields read off the plan, and the groups of the worked shapes,
+    /// on the committed fixtures (no live KSP) and on analyzer-read synthetic lines.
     /// </summary>
     [Collection("Sequential")]
     public class MissionProfileSectionsMapTests : IDisposable
@@ -67,6 +67,24 @@ namespace Parsek.Tests
             RecordingSectionSlice slice = map.ForRecording(recordingId);
             Assert.True(slice.Line != null, recordingId + ": " + slice.NoneReason);
             return slice.Line;
+        }
+
+        private static MapLineGroup[] GroupsOf(RecordingSectionLine line)
+        {
+            MapLineGroup[] g = MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why);
+            Assert.True(why == null, line.LineId + " fell back: " + why);
+            MapLineFixtures.AssertTiles(line, g);
+            return g;
+        }
+
+        private static string Brief(IEnumerable<MapLineGroup> groups)
+            => string.Join(" | ", groups.Select(g => g.Rule + " " + g.Body + " [" + F(g.StartUT) + "," + F(g.EndUT) + ") "
+                + g.OpenedBy + "->" + g.ClosedBy));
+
+        private static void AssertGroups(MapLineGroup[] g, params string[] expected)
+        {
+            string[] actual = g.Select(x => x.Rule + " " + x.Body + " " + F(x.StartUT) + " " + F(x.EndUT)).ToArray();
+            Assert.True(expected.SequenceEqual(actual), "groups: " + Brief(g));
         }
 
         // ------------------------------------------------------------------ step 1 exports
@@ -160,6 +178,10 @@ namespace Parsek.Tests
             Assert.True(first.Kind == ProfilePhaseKind.Unclassified, MissionPhaseAnalyzerTests.Trace(plan));
             Assert.Equal(MissionPhaseAnalyzer.ReasonFallingNoAscent, first.UnclassifiedReason);
             Assert.Equal(ProfileOrbitKind.Falling, first.FirstOrbit.Kind);
+            // G4b: that coast and its reentry are one falling group.
+            MapLineGroup[] g = GroupsOf(line);
+            Assert.True(g.Length == 1 || g[0].Rule == MapGroupRule.Fall, Brief(g));
+            Assert.Equal(MapGroupRule.Fall, g[0].Rule);
         }
 
         // catches (2.3): an EVA line or a broken tiling not exported on the line.
@@ -170,7 +192,370 @@ namespace Parsek.Tests
             List<RecordingSectionLine> lines = f.Map.ByRecording.Values.Where(s => s.Line != null)
                 .Select(s => s.Line).Distinct().ToList();
             RecordingSectionLine eva = lines.Single(l => l.IsEva);
+            Assert.Empty(MapLineGroups.Build(eva, out string why));
+            Assert.Equal(MapGroupFallback.Eva, why);
             Assert.Contains(lines, l => !l.IsEva);
+        }
+
+        // ------------------------------------------------------------------ worked shapes
+
+        // catches (4.1, 4.3, shapes A and C): mun-landing-recorded's groups.
+        [Fact]
+        public void ShapesAandC_MunLanding_Groups()
+        {
+            FixtureTree f = LoadTree("mun-landing-recorded", MissionProfileFixtureTests.MunLandingTree);
+            RecordingSectionLine line = LineOf(f.Map, f.Tree.RootRecordingId);
+            MapLineGroup[] g = GroupsOf(line);
+            output.WriteLine(Brief(g));
+            AssertGroups(g,
+                "Launch Kerbin 34.5 298.9",
+                "Orbit Kerbin 298.9 1870.9",
+                "Transfer Kerbin 1870.9 16425.2",
+                "Transfer Mun 16425.2 21591.9",
+                "Orbit Mun 21591.9 21773.2",
+                "Fall Mun 21773.2 23143.0",
+                "SurfaceOrAir Mun 23143.0 23257.5");
+            Assert.Equal("maneuver:Circularization", g[0].ClosedBy.ToString());
+            Assert.Equal("maneuver:Transfer", g[1].ClosedBy.ToString());
+            Assert.True(g[1].HasStayElements);
+            Assert.Equal("soi", g[2].ClosedBy.ToString());
+            Assert.Equal(2, g[2].Maneuvers.Count(m => m.BurnKind == ProfileBurnKind.Correction));
+            Assert.Equal("maneuver:Capture", g[3].ClosedBy.ToString());
+            // The 3-minute Mun stay: measured elements, so a stay (3.5 would draw its ellipse).
+            Assert.Equal(ProfileEvidenceTier.Measured, g[4].StartOrbit.Tier);
+            Assert.True(g[4].HasStayElements);
+            Assert.Equal("maneuver:Deorbit", g[4].ClosedBy.ToString());
+            // At T+0:30:50 (on the transfer burn) the window reaches the SOI exit.
+            MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow(g[2], 34.52 + 1850, double.NaN, double.NaN);
+            Assert.Equal(g[2].EndUT, w.Stop);
+        }
+
+        // catches (4.2, shape B fixture form): cs-career-mun4's Mun orbit cut at each orbit
+        // change's end, the return opening the next group. The capture's first conic and the
+        // on-rails one after it differ in argument of periapsis by 0.27 deg at e = 6e-5 (the
+        // map's equivalence test reads angles at 0.01 deg), so G2b cuts there too: an extra
+        // 71 s group of the same orbit the design's list does not show (design 8.2 A24).
+        [Fact]
+        public void ShapeB_CsCareerMun4_MunOrbitGroups()
+        {
+            FixtureTree f = LoadTree("cs-career-mun4", MissionProfileFixtureTests.MunScienceTree);
+            RecordingSectionLine line = LineOf(f.Map, f.Tree.RootRecordingId);
+            MapLineGroup[] g = GroupsOf(line);
+            output.WriteLine(Brief(g));
+            MapLineGroup[] mun = g.Where(x => x.Rule == MapGroupRule.Orbit && x.Body == "Mun").ToArray();
+            Assert.True(mun.Length == 4, Brief(g));
+            Assert.Equal("maneuver:Capture", mun[0].OpenedBy.ToString());
+            Assert.Equal("implicit", mun[1].OpenedBy.ToString());
+            Assert.InRange(mun[1].StartUT - mun[0].StartUT, 71, 72);
+            // The design's three groups: [8:46:46, 9:59:37), [9:59:37, 10:38:24), [10:38:24, 11:13:05).
+            double t0 = line.LineStartUT;
+            Assert.InRange(mun[0].StartUT - t0, 31605, 31607);
+            Assert.InRange(mun[2].StartUT - t0, 35976, 35978);
+            Assert.InRange(mun[3].StartUT - t0, 38303, 38305);
+            Assert.InRange(mun[3].EndUT - t0, 40384, 40386);
+            Assert.Equal("maneuver:OrbitChange", mun[1].ClosedBy.ToString());
+            Assert.Equal("maneuver:OrbitChange", mun[2].ClosedBy.ToString());
+            Assert.Equal("maneuver:Return", mun[3].ClosedBy.ToString());
+            Assert.All(mun, x => Assert.True(x.HasStayElements, x.ToString()));
+        }
+
+        // catches (4.5, shape E): bdock-recorded's Orbit -> Rendezvous edge read as a cut, the
+        // phasing and approach maneuvers not cutting at their ends, the dock edges moved.
+        [Fact]
+        public void ShapeE_Bdock_RendezvousAndDock()
+        {
+            FixtureTree f = LoadTree("bdock-recorded", MissionProfileFixtureTests.BdockDockingTree);
+            RecordingSectionLine line = f.Map.ByRecording.Values.Where(s => s.Line != null).Select(s => s.Line)
+                .Distinct().Single(l => l.Sections.Any(s => s.Kind == ProfilePhaseKind.Rendezvous));
+            MapLineGroup[] g = GroupsOf(line);
+            output.WriteLine(Brief(g));
+            RecordingSection rdv = line.Sections.Single(s => s.Kind == ProfilePhaseKind.Rendezvous);
+            Assert.DoesNotContain(g, x => Math.Abs(x.StartUT - rdv.StartUT) < 1e-6);
+            ProfileManeuverSpan phasing = rdv.Maneuvers.Single(m => m.BurnKind == ProfileBurnKind.Phasing);
+            ProfileManeuverSpan approach = rdv.Maneuvers.Single(m => m.BurnKind == ProfileBurnKind.Approach);
+            Assert.Equal(3, approach.Burns);
+            Assert.Contains(g, x => x.StartUT == phasing.LastBurnEndUT && x.OpenedBy.ToString() == "maneuver:Phasing");
+            Assert.Contains(g, x => x.StartUT == approach.LastBurnEndUT && x.OpenedBy.ToString() == "maneuver:Approach");
+            RecordingSection docked = line.Sections.Single(s => s.Kind == ProfilePhaseKind.Docked);
+            MapLineGroup dock = g.Single(x => x.Rule == MapGroupRule.Docked);
+            Assert.Equal(docked.StartUT, dock.StartUT);
+            Assert.Equal(docked.EndUT, dock.EndUT);
+            AssertGroups(g,
+                "Launch Kerbin 391.1 691.8",
+                "Orbit Kerbin 691.8 7752.9",
+                "Orbit Kerbin 7752.9 8712.0",
+                "Orbit Kerbin 8712.0 8949.3",
+                "Docked Kerbin 8949.3 8950.6",
+                "Orbit Kerbin 8950.6 8951.5");
+        }
+
+        // catches (4.6, shape F): the refly-a pod's coast and atmosphere entry drawn as two
+        // groups, or the falling group not reaching the chain's data end (2348.55).
+        [Fact]
+        public void ShapeF_ReflyAPod_OneFallingGroupToTheImpact()
+        {
+            FixtureTree f = LoadTree("refly-a-recorded-replay-scope", "47cea2fe7d9e4e9eb6a729a7e280cc41");
+            RecordingSectionLine line = LineOf(f.Map, "32ca55469ac1400da66fcebb3c791d65");
+            Assert.Same(line, LineOf(f.Map, "8da7c2c2a6d84505b4bc121fdb9f528f"));
+            string reading = string.Join(",", line.Sections.Select(s => s.Kind + (s.UnclassifiedReason != null ? "(" + s.UnclassifiedReason + ")" : "")));
+            output.WriteLine("refly-a pod plan reading: " + reading);
+            Assert.True(line.Sections[0].Kind == ProfilePhaseKind.SuborbitalHop
+                || line.Sections[0].UnclassifiedReason == MissionPhaseAnalyzer.ReasonFallingNoAscent, reading);
+            MapLineGroup[] g = GroupsOf(line);
+            Assert.Single(g);
+            Assert.Equal(MapGroupRule.Fall, g[0].Rule);
+            Assert.Equal(2348.55, g[0].EndUT, 2);
+            // On the coast at 1500 and descending at 2250 the window ends at the impact.
+            Assert.Equal(2348.55, MapLineGroups.ResolveMapDrawWindow(g[0], 1500, 0, double.PositiveInfinity).Stop, 2);
+            Assert.Equal(2348.55, MapLineGroups.ResolveMapDrawWindow(g[0], 2250, 0, double.PositiveInfinity, 2348.55).Stop, 2);
+            Assert.Equal(1500, MapLineGroups.ResolveArcClip(1078.05, 2186.58, 1500, g[0], 9000, false, false).From);
+        }
+
+        // catches (4.7, shape G, A20): the burnless FRM-2 preset read as one group, or its group
+        // ends not at the conic edges FRM-2's drawStop pins read (581.2, 1781.2).
+        [Fact]
+        public void ShapeG_Frm2Preset_FourGroupsAtTheConicEdges()
+        {
+            const double saveUT = 21.16;
+            Recording rec = SyntheticRecordingTests.MaterializeSpawnSafetyRecording(
+                SyntheticRecordingTests.PassedSegmentsMapRecording(saveUT), SyntheticRecordingTests.PassedSegmentsMapRecordingId);
+            OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            var tree = new RecordingTree { Id = "t-frm2", RootRecordingId = rec.RecordingId, TreeName = "FRM-2" };
+            rec.TreeId = tree.Id;
+            tree.Recordings[rec.RecordingId] = rec;
+            RecordingSectionMap map = RecordingSections.BuildForTree(
+                new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts });
+            RecordingSectionLine line = LineOf(map, rec.RecordingId);
+            output.WriteLine(string.Join(",", line.Sections.Select(s => s.Kind + "[" + F(s.StartUT) + "," + F(s.EndUT) + ")")));
+            MapLineGroup[] g = GroupsOf(line);
+            output.WriteLine(Brief(g));
+            MapLineGroup[] orbit = g.Where(x => x.Rule == MapGroupRule.Orbit).ToArray();
+            Assert.True(orbit.Length == 4, Brief(g));
+            Assert.Equal("581.2", F(orbit[0].EndUT));
+            Assert.Equal("881.2", F(orbit[1].EndUT));
+            Assert.Equal("1781.2", F(orbit[2].EndUT));
+            Assert.All(orbit.Skip(1), x => Assert.Equal("implicit", x.OpenedBy.ToString()));
+            Assert.All(orbit, x => Assert.True(x.HasStayElements, x.ToString()));
+            // The FRM-2 marks: head at 400 draws to 581.2, head at 1200 to 1781.2.
+            Assert.Equal(581.16, MapLineGroups.ResolveMapDrawWindow(g[MapLineGroups.Find(g, 400)], 400, 0, 0).Stop, 2);
+            Assert.Equal(1781.16, MapLineGroups.ResolveMapDrawWindow(g[MapLineGroups.Find(g, 1200)], 1200, 0, 0).Stop, 2);
+        }
+
+        // ------------------------------------------------------------------ synthetic shapes
+
+        private const double LkoSma = 680000, LkoEcc = 0.005;
+        private const double MunTransferSma = 6400000, MunTransferEcc = 0.894;
+
+        private static RecordingSectionLine Line(PhasePlan plan, params Recording[] pieces)
+            => RecordingSections.LineOfPlan(pieces[0].RecordingId, plan, "Kerbin", pieces);
+
+        // catches (4.2, shape B): the analyzer's plane change not closing the parking group at
+        // its last burn's end.
+        [Fact]
+        public void ShapeB_Synthetic_PlaneChangeClosesTheStay()
+        {
+            Recording r = new ProfilePiece("shape-b")
+                .Cp(0, 3000, "Kerbin", 700000, 0.001)
+                .Sec(SegmentEnvironment.ExoPropulsive, 3000, 3040).Engine(3000, 3040)
+                .Cp(3040, 9000, "Kerbin", 700000, 0.001, inc: 6)
+                .Ends(TerminalState.Orbiting, "Kerbin", 700000, 0.001, 9000).Build();
+            PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(r);
+            MapLineGroup[] g = GroupsOf(Line(plan, r));
+            Assert.True(g.Length == 2, MissionPhaseAnalyzerTests.Trace(plan) + " => " + Brief(g));
+            Assert.Equal(3040, g[0].EndUT, 3);
+            Assert.Equal("maneuver:PlaneChange", g[0].ClosedBy.ToString());
+            Assert.True(g[0].HasStayElements && g[1].HasStayElements);
+            // At 1000 the window reaches the burn's end; the burn leg ahead draws from its start.
+            Assert.Equal(3040, MapLineGroups.ResolveMapDrawWindow(g[0], 1000, 0, 0).Stop, 3);
+            MapLegClip burn = MapLineGroups.ResolveLegClip(g[0], true, false, 3000, 3040, 1000, double.NaN, double.NaN);
+            Assert.True(burn.Draw);
+            Assert.Equal(3000, burn.From, 3);
+        }
+
+        // catches (4.4, shape D): a hand-flown orbit with no elements, a deorbit maneuver and a
+        // landing drawn as one group, or the orbit group reaching past the deorbit burn's start.
+        [Fact]
+        public void ShapeD_Synthetic_HandFlownOrbitThenDescent()
+        {
+            Recording r = new ProfilePiece("shape-d").StartsOn("Mun")
+                .Sec(SegmentEnvironment.ExoBallistic, 0, 3800, "Mun", 20000, 20000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 3800, 3830, "Mun", 20000, 19900).Engine(3800, 3830)
+                .Sec(SegmentEnvironment.ExoBallistic, 3830, 4130, "Mun", 19900, 6000)
+                .Sec(SegmentEnvironment.Approach, 4130, 4430, "Mun", 6000, 3).Engine(4380, 4428)
+                .Sec(SegmentEnvironment.SurfaceStationary, 4430, 4500, "Mun", 3, 3)
+                .Ends(TerminalState.Landed).Build();
+            PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(r);
+            MapLineGroup[] g = GroupsOf(Line(plan, r));
+            string why = MissionPhaseAnalyzerTests.Trace(plan) + " => " + Brief(g);
+            output.WriteLine(why);
+            Assert.True(g.Length == 3, why);
+            Assert.Equal(MapGroupRule.Orbit, g[0].Rule);
+            Assert.Equal(3800, g[0].EndUT, 3);
+            Assert.False(g[0].HasStayElements, why);
+            Assert.Equal(MapGroupRule.Fall, g[1].Rule);
+            Assert.Equal(4430, g[1].EndUT, 3);
+            // Q1 (a): with no elements the traced line draws from the ghost to the deorbit burn's start.
+            Assert.Equal(3800, MapLineGroups.ResolveMapDrawWindow(g[0], 100, double.NaN, double.NaN).Stop, 3);
+        }
+
+        // catches (4.4, 7.2): a hand-flown deorbit whose reentry is its own chain member drawn
+        // as two groups, or the window from the first member stopping at the member edge.
+        [Fact]
+        public void HandFlownDeorbit_ReentryRowCut_DrawsBothMembersToTheGround()
+        {
+            Recording a = new ProfilePiece("deorbit-a")
+                .Sec(SegmentEnvironment.ExoBallistic, 0, 2000, "Kerbin", 80000, 80000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 2000, 2030, "Kerbin", 80000, 79900).Engine(2000, 2030)
+                .Sec(SegmentEnvironment.ExoBallistic, 2030, 2400, "Kerbin", 79900, 70000).Build();
+            Recording b = new ProfilePiece("deorbit-b")
+                .Sec(SegmentEnvironment.Atmospheric, 2400, 2800, "Kerbin", 70000, 0)
+                .Sec(SegmentEnvironment.SurfaceStationary, 2800, 2850, "Kerbin", 0, 0)
+                .Ends(TerminalState.Splashed).Build();
+            PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(a, b);
+            MapLineGroup[] g = GroupsOf(Line(plan, a, b));
+            string why = MissionPhaseAnalyzerTests.Trace(plan) + " => " + Brief(g);
+            output.WriteLine(why);
+            MapLineGroup fall = g.Single(x => x.Rule == MapGroupRule.Fall);
+            Assert.Equal(2000, fall.StartUT, 3);
+            Assert.Equal(2800, fall.EndUT, 3);
+            Assert.True(fall.StartUT < a.EndUT && fall.EndUT > b.StartUT, why);
+            MapDrawWindow w = MapLineGroups.ResolveMapDrawWindow(fall, 2100, double.NaN, double.NaN);
+            Assert.Equal(2800, w.Stop, 3);
+        }
+
+        // catches (G1b on the analyzer's own edges): the launch group closing at the Profile's
+        // Transfer edge (the injection's last burn's end).
+        [Fact]
+        public void Injection_Synthetic_LaunchGroupClosesAtTheFirstBurnStart()
+        {
+            Recording r = new ProfilePiece("inj").Launch()
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 5)
+                .Sec(SegmentEnvironment.Atmospheric, 5, 180, alt0: 100, alt1: 70000).Engine(4, 150)
+                .Sec(SegmentEnvironment.ExoBallistic, 180, 200, alt0: 70000, alt1: 75000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 200, 220, alt0: 75000, alt1: 78000).Engine(199, 219)
+                .Sec(SegmentEnvironment.ExoBallistic, 220, 260, alt0: 78000, alt1: 85000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 260, 270, alt0: 85000, alt1: 86000).Engine(259, 269)
+                .Cp(270, 5000, "Kerbin", MunTransferSma, MunTransferEcc)
+                .Cp(5000, 9000, "Mun", -500000, 1.7)
+                .Ends(TerminalState.Orbiting, "Mun", -500000, 1.7, 9000).Build();
+            PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(r);
+            MapLineGroup[] g = GroupsOf(Line(plan, r));
+            string why = MissionPhaseAnalyzerTests.Trace(plan) + " => " + Brief(g);
+            Assert.True(g.Length == 3, why);
+            Assert.Equal(MapGroupRule.Launch, g[0].Rule);
+            Assert.Equal(199, g[0].EndUT, 3);
+            Assert.Equal("maneuver:Injection", g[1].OpenedBy.ToString());
+            Assert.Equal(5000, g[1].EndUT, 3);
+            Assert.Equal("Mun", g[2].Body);
+        }
+
+        // catches (7.3): the FRM-3 sequence (ascent, circularization, parking orbit over a
+        // period, plane change, a short second parking orbit, transfer, Mun hyperbola, capture,
+        // Mun orbit) read by the real analyzer into other groups than the lane's marks assume.
+        [Fact]
+        public void ProfileSectionsMap_ProfileReadsTheIntendedSections()
+        {
+            Recording r = new ProfilePiece("profile-sections-map").Launch()
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 5)
+                .Sec(SegmentEnvironment.Atmospheric, 5, 150, alt0: 100, alt1: 70000).Engine(4, 150)
+                .Sec(SegmentEnvironment.ExoBallistic, 150, 180, alt0: 70000, alt1: 80000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 180, 210, alt0: 80000, alt1: 80000).Engine(180, 210)
+                .Cp(210, 2500, "Kerbin", 700000, 0.001)
+                .Sec(SegmentEnvironment.ExoPropulsive, 2500, 2530, alt0: 100000, alt1: 100000).Engine(2500, 2530)
+                .Cp(2530, 3730, "Kerbin", 700000, 0.001, inc: 6)
+                .Sec(SegmentEnvironment.ExoPropulsive, 3730, 3870, alt0: 100000, alt1: 100000).Engine(3730, 3870)
+                .Cp(3870, 20000, "Kerbin", MunTransferSma, MunTransferEcc, inc: 6)
+                .Cp(20000, 25000, "Mun", -500000, 1.7)
+                .Sec(SegmentEnvironment.ExoPropulsive, 25000, 25030, "Mun", 50000, 50000).Engine(25000, 25030)
+                .Cp(25030, 35000, "Mun", 350000, 0.01)
+                .Ends(TerminalState.Orbiting, "Mun", 350000, 0.01, 35000).Build();
+            PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(r);
+            MapLineGroup[] g = GroupsOf(Line(plan, r));
+            string why = MissionPhaseAnalyzerTests.Trace(plan) + " => " + Brief(g);
+            output.WriteLine(why);
+            AssertGroups(g,
+                "Launch Kerbin 0.0 210.0",
+                "Orbit Kerbin 210.0 2530.0",
+                "Orbit Kerbin 2530.0 3730.0",
+                "Transfer Kerbin 3730.0 20000.0",
+                "Transfer Mun 20000.0 25030.0",
+                "Orbit Mun 25030.0 35000.0");
+            Assert.Equal("maneuver:PlaneChange", g[1].ClosedBy.ToString());
+            Assert.Equal("maneuver:Transfer", g[2].ClosedBy.ToString());
+            Assert.Equal("soi", g[3].ClosedBy.ToString());
+            Assert.Equal("maneuver:Capture", g[4].ClosedBy.ToString());
+            Assert.All(new[] { g[1], g[2], g[5] }, x => Assert.True(x.HasStayElements, x.ToString()));
+        }
+
+        // ------------------------------------------------------------------ fixture sweep
+
+        // catches: on any committed fixture line, groups that do not tile (gap, overlap, out of
+        // order), a group outside the line's span, a build that is not deterministic, or a
+        // line that falls back for a reason other than EVA / no section. Prints the sweep table.
+        [Fact]
+        public void EveryFixtureLine_GroupsTileDeterministically()
+        {
+            int lines = 0, grouped = 0;
+            var byRule = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var byFallback = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var problems = new List<string>();
+            var notes = new StringBuilder();
+            foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees())
+            {
+                List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees(fixture, -1)
+                    .GroupBy(t => t.Id).Select(x => x.First()).ToList();
+                ConfigNode scen = MissionProfileFixtureTests.ScenarioNode(fixture);
+                List<RecordingSupersedeRelation> rels = MissionProfileFixtureTests.LoadSupersedes(scen);
+                HashSet<string> effective = rels.Count > 0 ? MissionProfileFixtureTests.EffectiveIds(trees, rels) : null;
+                foreach (RecordingTree t in trees)
+                {
+                    RecordingSectionMap map = RecordingSections.BuildForTree(
+                        RecordingSectionLookupTests.FixtureRequest(trees, t, effective, rels));
+                    foreach (RecordingSectionLine line in map.ByRecording.Values.Where(s => s.Line != null)
+                                 .Select(s => s.Line).Distinct())
+                    {
+                        lines++;
+                        string at = fixture + "/" + line.LineId;
+                        MapLineGroup[] g = MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why);
+                        string again = Brief(MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why2));
+                        if (Brief(g) != again || why != why2) problems.Add(at + ": not deterministic");
+                        if (why != null)
+                        {
+                            byFallback.TryGetValue(why, out int n);
+                            byFallback[why] = n + 1;
+                            bool expected = (why == MapGroupFallback.Eva && line.IsEva)
+                                || (why == MapGroupFallback.Empty && line.Sections.Count == 0);
+                            if (!expected) problems.Add(at + ": fallback " + why);
+                            continue;
+                        }
+                        grouped++;
+                        for (int i = 0; i < g.Length; i++)
+                        {
+                            string k = g[i].Rule.ToString();
+                            byRule.TryGetValue(k, out int n);
+                            byRule[k] = n + 1;
+                            if (!(g[i].EndUT > g[i].StartUT)) problems.Add(at + ": empty group " + g[i]);
+                            if (i > 0 && g[i].StartUT != g[i - 1].EndUT) problems.Add(at + ": gap/overlap at " + g[i]);
+                            if (g[i].StartUT < line.LineStartUT - 1e-6 || g[i].EndUT > line.LineEndUT + 1e-6)
+                                problems.Add(at + ": outside the line " + g[i]);
+                            if (g[i].Rule == MapGroupRule.Orbit && g[i].StartOrbit.Kind == ProfileOrbitKind.Falling)
+                                notes.AppendLine("  orbit group starting falling: " + at + " " + g[i]);
+                            if (g[i].OpenedBy.Kind == MapGroupEdgeKind.Implicit)
+                                notes.AppendLine("  implicit cut: " + at + " " + g[i]);
+                        }
+                        if (g[0].StartUT != line.Sections[0].StartUT
+                            || g[g.Length - 1].EndUT != line.Sections[line.Sections.Count - 1].EndUT)
+                            problems.Add(at + ": groups do not span the sections");
+                        if (Array.FindIndex(g, x => x.IsLast) != g.Length - 1) problems.Add(at + ": IsLast");
+                    }
+                }
+            }
+            output.WriteLine("lines=" + lines + " grouped=" + grouped);
+            foreach (var kv in byRule) output.WriteLine("  groups " + kv.Key + "=" + kv.Value);
+            foreach (var kv in byFallback) output.WriteLine("  fallback " + kv.Key + "=" + kv.Value);
+            output.WriteLine(notes.ToString());
+            Assert.True(lines >= 100, "lines=" + lines);
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
         }
     }
 }

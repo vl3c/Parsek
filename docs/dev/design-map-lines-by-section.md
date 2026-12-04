@@ -1,7 +1,7 @@
 # Map and Tracking Station lines by Mission Profile section
 
-Status: DESIGN (2026-12-03, revised after a clean review the same day); step 1 BUILT 2026-12-04
-(7.4). Todo
+Status: DESIGN (2026-12-03, revised after a clean review the same day); steps 1 and 2 BUILT
+2026-12-04 (7.4). Todo
 MAP-LINES-BY-PROFILE-SECTION. Owner ruling of 2026-12-03 (`design-mission-profile.md` 4.10).
 Replaces, once built, the draw-window clause of `design-map-ts-render-architecture.md` Appendix A
 ("a later orbit or transfer appears only once the ghost is on it") and its "NEXT, not built"
@@ -131,9 +131,10 @@ reds. Both are in the features layer (`scripts/arch/modules.toml:168`).
   entry layer) reads it from the same controller. Display then names only Recording types and the
   controller it already names.
 - The pure group builder `MapLineGroups` (`Source/Parsek/Display/MapLineGroups.cs`) reads the
-  Recording-module types only. Groups are cached per line id inside the controller's instance
-  (beside the section cache, dropped with it), so there is no new mutable static and no
-  `scripts/arch/lifetimes.toml` entry. The one new cached drawing (the stay ellipse, 3.5) goes
+  Recording-module types only (as built, also `MissionPhaseAnalyzer.FromSegment` and
+  `RecordingOptimizer.BodyFacts`, both in Recording, for G2b's opening conic). Groups are cached
+  per line id inside the controller's instance (beside the section cache, dropped with it), so
+  there is no new mutable static and no `scripts/arch/lifetimes.toml` entry. The one new cached drawing (the stay ellipse, 3.5) goes
   into the renderer's existing `forwardArcCache` (`GhostTrajectoryPolylineRenderer.cs:162`), a
   static of a type `lifetimes.toml:772` already tags.
 
@@ -222,6 +223,31 @@ Edges:
 
 `MapLineGroups.Find(groups, headUT) -> index` is a binary search over the start UTs.
 
+As built (step 2, 2026-12-04, `Source/Parsek/Display/MapLineGroups.cs`, not wired):
+
+- A group is `MapLineGroup { Index, StartUT, EndUT, Rule (MapGroupRule: Launch, Orbit, Transfer,
+  Fall, AirPass, SurfaceOrAir, Docked, Other), Phase (its first section's), Body, OpenedBy,
+  ClosedBy (MapGroupEdge: start, end, section:<phase>, maneuver:<kind>, soi, implicit), Maneuvers
+  (first burn starts in it), ClosingManeuver / ArrivedBy (the span ending at EndUT / StartUT),
+  StartOrbit, HasOpeningConic / OpeningConic (G2b), IsLast, HasStayElements }`.
+- Two stages: sections merge into drafts (G1, G1b, G2's run, G4, G4b), then each draft is cut at
+  every SOI change inside it (all rules, not only G3) and an Orbit draft also at each orbit change
+  AND each arrival (Circularization, Capture, CaptureAerobraking, PeriapsisRaise) at its last burn's
+  end, at each departure at its first burn's start, then G2b. Cuts within 1e-6 s are one; a
+  zero-length group is dropped.
+- Departures as built: Transfer, Return, Escape, Injection, Deorbit, Landing, PeriapsisLowering
+  (the Profile has no Descent burn kind, 8.2 A25).
+- An Injection with no Transfer after it keeps its burn as a Transfer-rule group of its own.
+- `StartOrbit` is `ArrivedBy.After` when known, else the opening conic read through
+  `MissionPhaseAnalyzer.FromSegment` with the caller's body facts, else the first section's
+  `FirstOrbit` when the group starts on it.
+- `Build` returns no groups with a reason (`MapGroupFallback`): `empty` (no sections, or every
+  group zero-length), `eva`, `tiling` (a `TilingProblem`, or sections with a gap, NaN or overlap);
+  `SliceFallbackReason` gives `none:<reason>` and `not-ready`. `Find` returns -1 before the first
+  start and at or past the last end.
+- Q1 and Q2 (8.1) take option (a), each in one function: `UnknownShapeStayDrawStopUT` and
+  `AirPassDrawStopUT` (both return the group end).
+
 ### 2.5 Pieces and the full-ellipse test
 
 A group draws its pieces: stored conics, traced legs and, for an orbit with no stored conic, its
@@ -274,6 +300,14 @@ after a tree's groups are built, so `Build` never looks at them. Each frame, bef
 - the head is outside the line's UT range (2.4).
 
 Each fallback is logged with its reason (`groupSrc=fallback:<reason>`).
+
+As built (step 2): `MapLineGroups.FrameFallbackReason(MapGroupFrameFacts, groups, headUT, out
+index)` reads, in order, `not-ready`, the line's own reason, `loop-unit`, `overlap`,
+`loop-shifted` (a loop-shifted pid or a non-zero epoch shift), `empty`, then `before-line` (the
+forward pass's BeforeDataStart path, not a logged fallback) or `outside-line`. The draw decisions
+of 3.1 to 3.4 are `ResolveMapDrawWindow` (with the chain run's data end; the last group extends to
+it), `ResolveLegClip` plus `ResolveLegDrawIndexRange`, `ResolveArcClip` plus `IsStayConic`, and
+`ForwardArcSampleIndex`. Logging is step 3's.
 
 ## 3. The draw rule in today's mechanisms
 
@@ -806,7 +840,7 @@ claiming it; only FRM-1 and FRM-2 exist on `origin/main` at 39f404bc):
 |------|------|-------|
 | 0 | Prerequisites, not built: Profile step 2 (4.8.3's rules and 4.8.4's names, which place the edges this design takes) and Profile step 3 (the measured tier, 4.8.1, which gives a points-only stay its elements), both under todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT; and the shared lookup (4.9, the table-headers change) | Their own cells and lanes. This design builds on whatever they give: before step 3 a points-only stay draws its traced line (3.2). |
 | 1 | Additive exports: `PhasePlan.ManeuverSpans`, the section and line fields of 2.3, `ProfileOrbitShape`; the move of the lookup's plain types and the reader interface to Recording (2.2) if the table change did not; the controllers' cache instances; the `profile-sections-map` preset | `MissionProfileSectionsMapTests`, `ProfileOrbitShapeTests`; the analyzer's existing cells unchanged; `scripts/arch` suites. BUILT 2026-12-04 (2.3 "As built"; cells `ProfileOrbitShapeTests`, `MissionProfileSectionsMapTests.Exports_*`) except the cache instances (moved to step 3) and the preset (not built: 7.3 fixes no host UT or Mun phase for the transfer conic and hyperbola, no conic elements and no ascent path; its sequence is read by the analyzer in a cell instead, step 2). |
-| 2 | Pure functions, not wired: `MapLineGroups.Build` / `Find`, the per-frame fallback predicate, `ResolveMapDrawWindow`, `ResolveLegDrawIndexRange`, `ResolveArcClip`, the arc sample index | 7.2's new cells. |
+| 2 | Pure functions, not wired: `MapLineGroups.Build` / `Find`, the per-frame fallback predicate, `ResolveMapDrawWindow`, `ResolveLegDrawIndexRange`, `ResolveArcClip`, the arc sample index | 7.2's new cells. BUILT 2026-12-04 (2.4 and 2.8 "As built"; `MapLineGroupsTests`, `MapGroupDrawTests.cs`, the fixture cells in `MissionProfileSectionsMapTests`, every fixture line tiling). The `ResolveLegDrawIndexRange` cells are in `MapLegDrawRangeTests`; the `RunDrawWindow_*`, bridge, stay-ellipse, source-gate and `LogContractTests` cells need the wiring (steps 3 to 7). |
 | 3 | Wired LOG ONLY: `Map group:`, `Map groups built:`, `Map group fallback:`, the `Render run:` tokens; nothing drawn differently | FRM-2, FW-23, RF-7M fly green with the new tokens; their readings set the pre-registered values of steps 4 to 7 (RF-7M's chain-head answer, the refly-a plan's reading). |
 | 4 | The forward-pass window, the early-return bypass and the seam bridges (3.1, 3.6) | FRM-2 green; RF-7M re-pinned; C8 cells; the all-physics cells. |
 | 5 | The partial leg draw, both callers (3.2) | S1.6-render-parity, RF-7T, RF-8, VN-13 green; the marker ride cells. |
@@ -842,14 +876,16 @@ window.
 | A10 | `design-map-ts-render-architecture.md:734` vs `MapRenderTrace.cs:1115-1149` | The doc says three `line-blink` exemptions; the code has four. |
 | A11 | `design-map-ts-render-architecture.md` "NEXT, not built" | Read "with the maneuver that ends it drawn ahead on it" for every stay; corrected with this design to R3 / R4 / R6 as `design-mission-profile.md` 4.10 states them. |
 | A12 | `ProfileElementKinds.cs:12-13` | Ascent and Circularization are separate phases; the ruling makes launch to the circularization burn's end one group (G1). |
-| A13 | `MissionPhaseAnalyzer.Grouping.cs:253-254`, `:262-268`, `:352-353` | The Profile's Transfer after an injection starts at the injection's last burn's END, with an Injection phase before it; the map takes the first burn's START as the departure (G1b). |
-| A14 | `MissionPhaseAnalyzer.Grouping.cs:366-371` | The Profile opens a Rendezvous at the first phasing or approach burn's START, an edge inside a stay; the map ignores that edge and cuts at the orbit change's end (G2). |
-| A15 | `MissionPhaseAnalyzer.Grouping.cs:299-300` | A falling coast with no maneuver reads Unclassified; the map merges it with its own Reentry or Descent (G4b) until Profile step 2 names it. |
+| A13 | `MissionPhaseAnalyzer.Grouping.cs:253-254`, `:262-268`, `:352-353` | The Profile's Transfer after an injection starts at the injection's last burn's END, with an Injection phase before it; the map takes the first burn's START as the departure (G1b). Holds as built (now `Grouping.cs:288-289`, `:301-302`, `:379-380`); `MapLineGroupsTests.Build_Injection_*` pins the move. |
+| A14 | `MissionPhaseAnalyzer.Grouping.cs:366-371` | The Profile opens a Rendezvous at the first phasing or approach burn's START, an edge inside a stay; the map ignores that edge and cuts at the orbit change's end (G2). Holds; the lines are now `Grouping.cs:401-402`. |
+| A15 | `MissionPhaseAnalyzer.Grouping.cs:299-300` | A falling coast with no maneuver reads Unclassified; the map merges it with its own Reentry or Descent (G4b) until Profile step 2 names it. Profile step 2 is built: the reason is now `Grouping.cs:334-335`, and the refly-a pod reads SuborbitalHop then Reentry (one Fall group to 2348.55, `ShapeF_*`); G4b is still needed for both. |
 | A16 | `MissionPhaseAnalyzer.Burns.cs:26`; `MissionPhaseAnalyzer.cs:199` | `Maneuver` is private and `PhasePlan.Maneuvers` is already a counter; the export is `PhasePlan.ManeuverSpans`. Built in step 1 (2.3 "As built"). |
 | A17 | `MissionLoopUnitBuilder.cs:1282`, `:1292`, `:1591` | Missions references Display, so the map cannot read the lookup's Missions types directly (2.2). |
 | A18 | `MissionProfileBuilder.BuildProfile` (`MissionProfileRequest.Mission`, include set) | The Profile is per mission and include set; the map is per recording over all committed trees (2.1, 1.2). |
 | A19 | 4.8.1 (the measured tier drops the body's initial rotation) | Fine for the analyzer, wrong for drawing: the map re-bases the node before drawing a measured ellipse (3.5). Premise changed (Profile step 3 as built): `MeasuredOrbit.Elements` keeps semi-major axis, eccentricity, inclination and the apsis radii only, no node, argument of periapsis or anomaly, so there is no node to re-base and no measured ellipse can be drawn from the plan. The group builder reads a measured orbit only through `ProfileOrbit.Kind` (margin-aware: a periapsis inside its margin is an unknown kind, so no stay); a measured stay is a stay for the window (3.1) and draws like a stay with no elements until 3.5's measured branch has a full element set (step 7 needs the Profile to keep one). |
-| A20 | `SyntheticRecordingTests.cs:8761-8768` | The FRM-2 preset has no burns, so the Profile reads one Orbit section; only G2b's implicit cut (or the fallback) keeps FRM-2's pins. |
+| A20 | `SyntheticRecordingTests.cs:8761-8768` | The FRM-2 preset has no burns, so the Profile reads one Orbit section; only G2b's implicit cut (or the fallback) keeps FRM-2's pins. As built G2b gives the four groups (`ShapeG_Frm2Preset_FourGroupsAtTheConicEdges`). |
 | A21 | `harness/scenarios/RF-7M-predicted-tail-map-render.toml:291` | Pins `drawStop=Infinity`; a group end is finite. |
 | A22 | `GhostOrbitLinePatch.cs:217` | The visible-bounds helper is shared with the icon drive; the head clip must not go there (C2). |
 | A23 | `GhostTrajectoryPolylineRenderer.ForwardArcs.cs:105-156` | A chain run stops at a branch point although the Profile line continues; the map draws nothing past it (2.6). |
+| A24 | `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay` (argument of periapsis compared to 0.01 deg at any eccentricity) | G2b as written cuts a near-circular orbit where only the argument of periapsis of a nearly round orbit moved: cs-career-mun4's Mun orbit after capture (e about 6e-5, argPe 19.38 vs 19.10) gets a 71 s group at 151284.4 (`ShapeB_CsCareerMun4_MunOrbitGroups` pins it). Built as written; a fix needs an owner call on the equivalence test for the map. |
+| A25 | `ProfileElementKinds.cs:68-87` | The Profile has no Descent burn kind (2.4's "leave" list); the departures as built are Transfer, Return, Escape, Injection, Deorbit, Landing and PeriapsisLowering. Arrivals inside an orbit run cut at their last burn's end like an orbit change. |
