@@ -915,7 +915,8 @@ namespace Parsek
             // Same position as MergeDialog.MergeCommit: after the commit + MarkTreeAsApplied,
             // before the ledger notify. Without it a tree committed in flight kept its idle
             // tails (and unsplit / unmerged segments) until the next cold load.
-            string activeTipId = RunInFlightCommitOptimizationPass(activeRec, activeRecId);
+            bool keepsFlying = !abandonActiveVessel && !leavesFlightScene;
+            string activeTipId = RunInFlightCommitOptimizationPass(activeRec, activeRecId, keepsFlying);
 
             // A RULE 3 union folds the live copy into the committed tree object, and the pass
             // adds its split tails only there: the ledger notify and the leaf spawn read it.
@@ -968,9 +969,11 @@ namespace Parsek
         /// spawn stamp onto its post-pass chain tip. Returns the id the rest of the commit
         /// must treat as the active vessel's recording. Skipped (the next cold load optimizes
         /// instead) while a Re-Fly session or a merge journal is live; see
-        /// <see cref="InFlightCommitOptimization.DecideSkipReason"/>.
+        /// <see cref="InFlightCommitOptimization.DecideSkipReason"/>. When the player keeps
+        /// flying the active vessel (<paramref name="keepsFlying"/>), its recording keeps its tail:
+        /// the restore resumes it in place, and a trimmed tail would read as an unrecorded gap.
         /// </summary>
-        private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId)
+        private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId, bool keepsFlying)
         {
             var scenario = ParsekScenario.Instance;
             bool reFly = !object.ReferenceEquals(null, scenario)
@@ -991,7 +994,7 @@ namespace Parsek
             // Guarded: a throw is logged as an Error and the commit continues to the ledger
             // notify and leaf spawn with whatever the committed list holds.
             string activeTipId = InFlightCommitOptimization.RunPassAndResolveActiveTip(
-                CommittedListOptimizer.RunOptimizationPass,
+                () => CommittedListOptimizer.RunOptimizationPass(keepsFlying ? activeRecId : null),
                 () =>
                 {
                     Recording activeTip = InFlightCommitOptimization.ResolveChainTip(

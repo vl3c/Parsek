@@ -21271,8 +21271,9 @@ class PartParityMotionLaneShapeTests(unittest.TestCase):
     orbit run over the whole install (no `states=`, `fx=` or `contexts=`, so the chutes stay
     the air label's; no `frames=`, the default 8), a reset of the run's own kind, two
     resuming steps inside the S8 cap (set from the first full flights' walls), the orbit
-    motion control set, report-only verdicts and never in the armed roster (PP-3 / PP-4 are armed and the P5 gate would red a motion label
-    there `no-baseline`). The air motion label `pp5mo` / `pp6mo` of PP-5 / PP-6: an air reset
+    motion control set, armed verdicts (2026-12-04, against their own `pp14` / `pp15` baseline
+    sections; they are their own lanes because PP-3 / PP-4 were armed first and the P5 gate
+    would red a motion label there `no-baseline`). The air motion label `pp5mo` / `pp6mo` of PP-5 / PP-6: an air reset
     and one `contexts=air motion=all` step, LAST in the lane so a label the whole lane has not
     flown with cannot stop the two flown ones (an unmet step ends the drive), the air motion control set."""
 
@@ -21312,8 +21313,9 @@ class PartParityMotionLaneShapeTests(unittest.TestCase):
                 # Quit without saving.
                 self.assertEqual("FlushAndQuit", steps[-1]["cmd"])
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
-                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                # Armed 2026-12-04 (design H.3): the gate reads each motion case by its timing.
+                self.assertTrue(partparity.gating_armed(spec["expectations"]))
+                self.assertIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
                 self.assertIn(partparity.PART_PARITY_BLOCK, spec["expectations"])
                 total = sum(int(s.get("budget", 0) or 0) for s in steps)
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
@@ -21413,11 +21415,15 @@ class PartParityArmedRosterTests(unittest.TestCase):
     # each: PP-1 2026-11-22_2159 / _2317, PP-2 _2236 / _2343, PP-3 _2220 / _2328, PP-4
     # 2026-11-22_2359 / 2026-11-23_0016. PP-5 / PP-6 stay report-only: a canopy follows the
     # airflow, so no measure band holds run to run. PP-7 alone of the effects lanes armed
-    # 2026-11-24 (owner ruling; design Appendix F).
+    # 2026-11-24 (owner ruling; design Appendix F). The P7 motion lanes armed 2026-12-04 (owner
+    # go; design H.3) after two matching reading runs each: PP-14 2026-12-04_0927 / _0935, PP-15
+    # 2026-12-04_0942 / _0951.
     PARTPARITY_ARMED_SPECS = {"PP-1-part-parity-stock.toml", "PP-2-part-parity-modded.toml",
                               "PP-3-part-parity-states-stock.toml",
                               "PP-4-part-parity-states-modded.toml",
-                              "PP-7-part-parity-fx-stock.toml"}
+                              "PP-7-part-parity-fx-stock.toml",
+                              "PP-14-part-parity-motion-stock.toml",
+                              "PP-15-part-parity-motion-modded.toml"}
 
     def test_no_committed_spec_arms_part_parity_gating(self):
         armed = []

@@ -1065,6 +1065,23 @@ class MotionGateTests(unittest.TestCase):
         groups = [(fr.group, fr.numeric, fr.motion[0] if fr.motion else None) for fr in pp.fail_reasons(cv)]
         self.assertEqual([("motion:lagS", True, "lagS")], groups)
 
+    def test_spread_reads_the_motion_measures_in_fail_lines(self):
+        # Two runs of one motion case, the ghost later in the second: spread names the lag's
+        # move in fail lines (the picture measures have no pairs on a motion sweep).
+        a = {self.CID: self._case()}
+        b = {self.CID: self._case(ghost=self._late(1.6))}
+        out = ppb.spread_table(a, b)
+        head = [line for line in out if line.startswith("motion (fail lines): ")]
+        self.assertEqual(1, len(head), out)
+        lag = [line for line in out if line.strip().startswith("d=") and "motion lagS" in line]
+        self.assertEqual(1, len(lag), out)
+        moved = float(lag[0].split()[0][len("d="):])
+        self.assertGreater(moved, 1.0)
+        # The same run twice moves nothing.
+        same = ppb.spread_table(a, a)
+        self.assertIn("motion (fail lines): ", "\n".join(same))
+        self.assertFalse([line for line in same if "motion lagS" in line], same)
+
     def test_a_new_fail_on_a_baselined_passing_case_reds_as_drift(self):
         base = _section([{self.CID: self._case()}])
         g = _gate({self.CID: self._case(ghost=self._late(1.6))}, base)
@@ -1538,6 +1555,38 @@ class BaselineToolTests(unittest.TestCase):
         self.assertTrue(any("DRIFT" in l for l in lines))
         lines = ppb.spread_table(a, b, skip=[_entry("a--x--1", measure="color-blob", noisy=True)])
         self.assertTrue(any(l.startswith("colorBlobPx: no pairs") for l in lines), lines)
+
+
+    def test_the_atlases_a_sweep_claims_include_the_motion_and_p9_atlases(self):
+        # The writer reads an archived sweep without its pictures, so the completeness check
+        # takes the atlas names the sidecars claim. A motion case names its atlas under
+        # `motionAtlas` and a burst / dust case inside its block; leaving either out made
+        # every such case read `motion-atlas-missing` / `p9-atlas-missing` and the writer
+        # refuse a complete motion sweep (2026-12-04, PP-14 / PP-15 reading runs).
+        sidecars = {
+            "still": {"atlas": {"file": "still.png"}},
+            "fx": {"fxAtlas": {"file": "fx.fx.png"}, "strip": {"file": "fx.strip.png"}},
+            "motion": {"motionAtlas": {"file": "motion.motion.png"}},
+            "burst": {"burst": {"atlas": {"file": "b.burst.png"}}},
+            "dust": {"dust": {"atlas": {"file": "d.dust.png"}}},
+            "none": None,
+            "bare": {"motionAtlas": None},
+        }
+        self.assertEqual(("still.png", "fx.fx.png", "fx.strip.png", "motion.motion.png",
+                          "b.burst.png", "d.dust.png"), ppb.claimed_atlases(sidecars))
+        claimed = ppb.claimed_atlases(sidecars)
+        self.assertIn(sidecars["motion"]["motionAtlas"]["file"], claimed)
+        self.assertIn(pp.p9_atlas_file(sidecars["burst"]), claimed)
+
+    def test_write_hands_the_motion_atlas_to_the_completeness_check(self):
+        cid = "m--x--1"
+        doc = _case(cid)
+        doc["motionAtlas"] = {"file": cid + ".motion.png"}
+        r1 = self._sweep_dir("m1", {cid: doc}, label="pp14")
+        with mock.patch.object(pp, "check_completeness", return_value=mock.Mock(problems=[])) as seen:
+            rc, _out, err = self._run("write", "--label", "pp14", r1)
+        self.assertEqual(0, rc, err)
+        self.assertIn(cid + ".motion.png", seen.call_args.args[4])
 
 
 class ViewerPinnedModeTests(unittest.TestCase):
