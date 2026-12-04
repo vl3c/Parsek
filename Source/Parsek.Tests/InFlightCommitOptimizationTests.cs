@@ -337,7 +337,10 @@ namespace Parsek.Tests
             string body = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', declIdx));
 
             int commitIdx = body.IndexOf("TreeCommitService.CommitTree(host.activeTree);", StringComparison.Ordinal);
-            int passIdx = body.IndexOf("RunInFlightCommitOptimizationPass(activeRec, activeRecId)", StringComparison.Ordinal);
+            int passIdx = body.IndexOf("RunInFlightCommitOptimizationPass(activeRec, activeRecId, keepsFlying)", StringComparison.Ordinal);
+            // A commit after which the player keeps flying holds the active recording's tail:
+            // the pre-switch Merge (abandon) and a commit that leaves the scene do not.
+            Assert.Contains("bool keepsFlying = !abandonActiveVessel && !leavesFlightScene;", body);
             // The notify and the spawn read the committed tree the commit resolved (a RULE 3
             // union folds the live copy into it, BATCH-B2), never the dropped live copy.
             int resolveIdx = body.IndexOf("TreeCommitService.ResolveCommittedTreeAfterCommit(host.activeTree,", StringComparison.Ordinal);
@@ -353,7 +356,7 @@ namespace Parsek.Tests
             Assert.True(ledgerIdx > passIdx, "the optimization pass must run before the ledger notify (MergeCommit order)");
             Assert.True(spawnIdx > passIdx, "the leaves must spawn after the pass, with the resolved active tip id");
 
-            const string helperDecl = "private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId)";
+            const string helperDecl = "private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId, bool keepsFlying)";
             int helperIdx = prepared.IndexOf(helperDecl, StringComparison.Ordinal);
             Assert.True(helperIdx >= 0, "RunInFlightCommitOptimizationPass declaration not found");
             string helper = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', helperIdx));
@@ -362,7 +365,7 @@ namespace Parsek.Tests
             // The pass runs only through the guarded runner, never as a bare call that could
             // throw out of the commit before the ledger notify and the leaf spawn.
             Assert.Contains("InFlightCommitOptimization.RunPassAndResolveActiveTip(", helper);
-            Assert.Contains("CommittedListOptimizer.RunOptimizationPass,", helper);
+            Assert.Contains("() => CommittedListOptimizer.RunOptimizationPass(keepsFlying ? activeRecId : null),", helper);
             Assert.DoesNotContain("RunOptimizationPass()", helper);
             Assert.DoesNotContain("RunOptimizationPass()", body);
         }
