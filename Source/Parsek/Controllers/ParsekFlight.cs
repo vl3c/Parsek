@@ -2060,6 +2060,12 @@ namespace Parsek
         /// The W key's body (<see cref="HandleInput"/>) for the seam's <c>FarWatch op=cycle</c>:
         /// the watch-mode cycle, run only while a ghost is watched, as the key is.
         /// </summary>
+        /// <summary>The rewatch's map Tab body (the seam's probe; the key runs it from the watch camera).</summary>
+        internal RewatchTabRecenterTarget RecenterRewatchMapCameraLikeTheTabKey()
+        {
+            return watchMode.RecenterRewatchMapCamera("seam");
+        }
+
         internal bool CycleWatchLikeTheWKey()
         {
             if (!watchMode.IsWatchingGhost)

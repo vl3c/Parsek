@@ -120,6 +120,60 @@ namespace Parsek.Tests
                 RewatchMissionOnly.DecideMapFocus(true, RewatchMapFocusKind.RealVessel, true, false));
         }
 
+        // ------------------------------------------------------------------ Tab recenters the map camera
+
+        // catches: Tab doing anything outside the visit's map view, through a locked camera, with
+        // no watch, or putting the camera on the ghost's map vessel while its icon is hidden
+        // (that vessel then sits at a stale place and the camera points at empty space).
+        [Theory]
+        [InlineData(true, true, true, true, true, true, true, 1)]
+        [InlineData(true, true, true, true, true, true, false, 1)]
+        [InlineData(true, true, true, true, true, false, true, 2)]
+        [InlineData(true, true, true, true, true, false, false, 0)]
+        [InlineData(false, true, true, true, true, true, true, 0)]
+        [InlineData(true, false, true, true, true, true, true, 0)]
+        [InlineData(true, true, false, true, true, true, true, 0)]
+        [InlineData(true, true, true, false, true, true, true, 0)]
+        [InlineData(true, true, true, true, false, true, true, 0)]
+        public void DecideTabRecenter_GhostIconElseDroneOnlyInTheVisitMap(bool visit, bool map, bool tab,
+            bool unlocked, bool watching, bool ghostReady, bool droneMap, int expected)
+        {
+            Assert.Equal((RewatchTabRecenterTarget)expected,
+                RewatchMissionOnly.DecideTabRecenter(visit, map, tab, unlocked, watching, ghostReady, droneMap));
+        }
+
+        // Both Tab targets must pass the map focus rule, or the prefix would refuse the press.
+        [Fact]
+        public void DecideTabRecenter_TargetsAreAllowedByTheMapFocusRule()
+        {
+            Assert.Equal(RewatchMapFocusStep.Allow,
+                RewatchMissionOnly.DecideMapFocus(true, RewatchMapFocusKind.MissionGhost, false, false));
+            Assert.Equal(RewatchMapFocusStep.Allow,
+                RewatchMissionOnly.DecideMapFocus(true, RewatchMapFocusKind.Drone, false, false));
+        }
+
+        // catches: the handler not wired into the watch camera's frame, wired after the focus
+        // restore (the restore would then read the old target), or a press that skips the
+        // decision, reads another key or never moves the camera.
+        [Fact]
+        public void TabRecenter_IsWiredIntoTheWatchCameraBeforeTheFocusRestore()
+        {
+            string watch = ReadSource("Controllers", "WatchModeController.cs");
+            int update = watch.IndexOf("internal void UpdateWatchCamera()", StringComparison.Ordinal);
+            Assert.True(update >= 0);
+            int tab = watch.IndexOf("HandleRewatchTabRecenter();", update, StringComparison.Ordinal);
+            int restore = watch.IndexOf("UpdateMapFocusRestore();", update, StringComparison.Ordinal);
+            Assert.True(tab > update && restore > tab, "Tab recenter must run in UpdateWatchCamera before UpdateMapFocusRestore");
+
+            string handler = ReadSource("Controllers", "WatchModeController.RewatchTab.cs");
+            Assert.Contains("Input.GetKeyDown(KeyCode.Tab)", handler);
+            Assert.Contains("RewatchMissionOnly.DecideTabRecenter(", handler);
+            Assert.Contains("InputLockManager.IsUnlocked(ControlTypes.CAMERACONTROLS)", handler);
+            Assert.Contains("camera.SetTarget(to);", handler);
+            Assert.Contains("Map Tab: camera back on the watched vessel", handler);
+            Assert.Equal(1, CountOf(watch + handler, "HandleRewatchTabRecenter();"));
+        }
+
         // ------------------------------------------------------------------ the Missions window
 
         // catches: the rewatched mission's button exiting the watch (the W* toggle) in a rewatch.
@@ -208,6 +262,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("probe", null, "cycle", null, null)]
         [InlineData("probe", null, "gates", null, null)]
+        [InlineData("probe", null, "maptab", null, null)]
         [InlineData("probe", null, "exitwatch", null, null)]
         [InlineData("probe", null, "mapfocus", "Mun", null)]
         [InlineData("probe", null, "mapmenu", "123", null)]
@@ -235,7 +290,7 @@ namespace Parsek.Tests
                 RewatchState.Watching, "t", "r", true, 11.5, 2774188063u));
             Assert.EndsWith("otherVesselPid=2774188063", status);
             Assert.Contains("probe", TestCommandRewatch.OpValues);
-            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates" },
+            Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab" },
                 TestCommandRewatch.CheckValues);
         }
 

@@ -3400,6 +3400,7 @@ namespace Parsek
                 return;
             }
 
+            HandleRewatchTabRecenter();
             UpdateMapFocusRestore();
             TrackWatchMapViewCamera();
 

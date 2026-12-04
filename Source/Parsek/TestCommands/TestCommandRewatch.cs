@@ -59,6 +59,8 @@ namespace Parsek.TestCommands
         ExitWatch,
         /// <summary>The greyed Parsek actions' reasons (Rewind, Fast-forward, Warp to, Real Spawn Control).</summary>
         Gates,
+        /// <summary>The map Tab recenter on the watched vessel (WatchModeController.RecenterRewatchMapCamera).</summary>
+        MapTab,
     }
 
     /// <summary>What a pending Rewatch step does on this poll.</summary>
@@ -163,7 +165,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -585,6 +587,7 @@ namespace Parsek.TestCommands
                 case "cycle": args.Check = RewatchProbeCheck.Cycle; break;
                 case "mapfocus": args.Check = RewatchProbeCheck.MapFocus; break;
                 case "mapmenu": args.Check = RewatchProbeCheck.MapMenu; break;
+                case "maptab": args.Check = RewatchProbeCheck.MapTab; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;
                 case "exitwatch": args.Check = RewatchProbeCheck.ExitWatch; break;
                 case "gates": args.Check = RewatchProbeCheck.Gates; break;
