@@ -1,7 +1,8 @@
 # Ghost attitude seams
 
 Status: BUILT 2026-12-01 (todo GHOST-ATTITUDE-SEAMS, branch `ghost-attitude-seams`); lane
-`GA-1-watch-attitude-seams` owed. Flight scene only.
+`GA-1-watch-attitude-seams` live-proven. Section 5 (follow the recording) is the 1.0.5 change
+(todo GHOST-ATTITUDE-FOLLOW-RECORDING). Flight scene only.
 
 ## 1. Player rule
 
@@ -96,3 +97,92 @@ as before, and never ease.
 - Uncontrolled ghosts are unchanged, including their snap at a seam.
 - The watch hand-off reads the watched recording's primary ghost; an overlap-cycle watch gets
   Verbose seam lines and no hand-off seed.
+
+## 5. Following the recording (1.0.5, todo GHOST-ATTITUDE-FOLLOW-RECORDING)
+
+Owner ask 2026-12-04: a ghost set up for a braking burn coasted engines-behind and turned
+round at warp-out, into the burn ("it has to turn while engine is running"); orientations
+must make sense in players' videos, and the smooth turns stay. Owner picked "follow the
+recording" (thread card 2026-12-04). Five turn-arounds over 140 deg on V's 1.0.4 Steam play
+test (`logs/2026-12-05_0134_steam-playtest-1204/KSP.log` on the PC): ignitions from 1 s before
+to 37 s after the Aligned -> Recorded seam, and one watched ease that stepped 138 deg in a
+single frame.
+
+### 5.1 Player rule
+
+1. **Coast run.** A run is a maximal stretch of one recording's aligned placements (orbit
+   segments, orbital checkpoints, predicted tails, continuation coasts) with no Absolute
+   physics frame inside it. Its END is the UT of the first Absolute frame after it (none for a
+   run that reaches the recording's end).
+2. **Leading end from the recording.** The ghost still lies along its path. Which end leads
+   (`lead = +1`: nose along the velocity, engines behind; `-1`: nose against it, engines ahead)
+   is read in this order, each accepted only when `|cos| >= 0.3` (about 72 deg off the line;
+   nearer the perpendicular the recording does not say which end leads):
+   a. **next-recorded**: the recorded attitude the ship comes out of the run with: the first
+      frame F0 of the Absolute section that ends the run, `cos = dot(F0.rotation * noseLocal,
+      unit(P(F1) - P(F0)))`, where P is the body-local Cartesian position of a frame
+      (`CelestialBody.GetRelSurfaceNVector` convention, the frame `srfRelRotation` lives in,
+      verified by decompile) and F1 the next frame of that section at least 0.05 s later.
+      A surface-relative difference, not the inertial velocity: they differ by about 8 percent
+      in low Kerbin orbit, which matters only near the perpendicular the threshold already
+      refuses. Skipped when that section is on another body than the run's last placement.
+   b. **warp-in**: the run's FIRST placement's recorded orbital-frame rotation,
+      `cos = (ofr * noseLocal).z` (the orbital frame's +z is the velocity). The recorder stamps
+      the ofr when the vessel goes on rails, so it is right at the run's start; it is not the
+      attitude at the run's end (stock holds a packed vessel's attitude fixed in the world
+      frame, decompiled `OrbitDriver` / `Vessel`: nothing rewrites a packed orbiting vessel's
+      rotation, while the orbital frame turns with the orbit). Predicted tails and
+      continuation coasts, which have no following frame, land here: a capsule recorded
+      heat-shield-first now coasts and re-enters heat-shield-first (closes residue 4.1).
+   c. **default**: `+1`, today's engines-behind.
+   One lead per run, so placements inside a run never disagree.
+3. **Turn before the burn, not in it.** When rule 2a found the run's end frame, the last part
+   of the run turns from the aligned attitude to that frame's recorded attitude, held fixed to
+   the body (`body.bodyTransform.rotation * F0.rotation`, what the Recorded placement shows at
+   the seam, so the seam jump is about 0). The turn starts once the game time left to the run
+   end is at most `max(3 s, 1.5 s x current warp rate)`, runs 1.5 s of real time (smoothstep),
+   never goes backwards (a warp drop during it does not swing it back), and once done holds the
+   target until the seam. A turn not finished at the seam hands over to the existing post-seam
+   ease from what is on screen. No turn when the jump is under 0.5 deg, when the run end is in
+   a Relative or parent-anchored body-fixed stretch, or when the playback UT went backwards.
+4. **Every aligned change eases.** Today only a Recorded <-> Aligned change eases. An aligned
+   placement whose run, lead or orbit segment differs from the previous frame's (an SOI change
+   inside a coast, where the body-relative velocity turns) now eases the same way instead of
+   snapping.
+5. **No one-frame turns.** The ease's clock advances by the frame's real time capped at 0.1 s,
+   so a long frame (warp change, scene hitch, a busy ghost spawn) cannot finish a 180 deg ease
+   in one step. Applies to the seam ease, the hand-off ease and the pre-turn.
+
+Unchanged: physics stretches, uncontrolled ghosts, spinning segments, the anchor poses
+Relative sections were recorded against, KSC and Tracking Station ghosts.
+
+### 5.2 Mechanism
+
+- `GhostAttitudeAxisTag` already carries `noseLocal`; the per-ghost cache in
+  `GhostAttitudeSeams` adds it and the reversed aligned rotation
+  (`ComputeAlignedFrameRotation(-nose)`; the top reference is the same for both ends).
+- Pure `GhostCoastAttitudePlan` (no Unity call; xUnit) answers, for one trajectory, a
+  placement UT and the placement's segment: the run (start UT, end UT), the lead and its
+  source (`next-recorded | warp-in | default`, with `cos`), and the pre-turn target (F0's
+  rotation, body name, F0's UT) or none. Cached per recording id, rebuilt when the trajectory's
+  point / section / segment counts or end UT change (a live recording grows).
+- The aligned display sites (`PositionGhostFromOrbit`, the checkpoint frames branch) receive the
+  trajectory (threaded where they get none today), pick the signed aligned ofr, and register
+  the run key, lead, run end UT and pre-turn target on the `GhostPosEntry`, so the LateUpdate
+  re-apply decodes identically. `ResolveFinalAttitude` passes them, the remaining game time and
+  the warp rate in `GhostAttitudeFrame`; `GhostAttitudeSeams.Resolve` owns the pre-turn state
+  per ghost (the one place, as for the seam ease).
+
+### 5.3 Log lines (tag `GhostAttitude`)
+
+- `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|default> cos=<F2>` (Verbose, once per run per ghost; Info when watched).
+- `Attitude pre-turn: rec=<id> runEnd=<F1> remainingGame=<F1> rate=<F0> jumpDeg=<F1> ut=<F1>` (Info watched, Verbose otherwise) and `Attitude pre-turn done: rec=<id> maxStepDeg=<F2> frames=<n> leftGame=<F1>`.
+- `Attitude seam: rec=<id> from=Aligned to=Aligned reason=<run|lead|segment> jumpDeg=...` for rule 4.
+- The existing `Attitude seam: ... from=Aligned to=Recorded jumpDeg=` is the lane's gate: near 0 after a pre-turn.
+
+### 5.4 Residue
+
+- A coast followed directly by another recording (a chain row cut at the burn) reads its lead
+  from its own warp-in attitude only; the watch hand-off ease covers the rest.
+- A run whose end frame is off the velocity line by more than about 72 deg (a normal or radial
+  burn) coasts engines-behind and turns before the burn (rule 3).
