@@ -1540,6 +1540,38 @@ class BaselineToolTests(unittest.TestCase):
         self.assertTrue(any(l.startswith("colorBlobPx: no pairs") for l in lines), lines)
 
 
+    def test_the_atlases_a_sweep_claims_include_the_motion_and_p9_atlases(self):
+        # The writer reads an archived sweep without its pictures, so the completeness check
+        # takes the atlas names the sidecars claim. A motion case names its atlas under
+        # `motionAtlas` and a burst / dust case inside its block; leaving either out made
+        # every such case read `motion-atlas-missing` / `p9-atlas-missing` and the writer
+        # refuse a complete motion sweep (2026-12-04, PP-14 / PP-15 reading runs).
+        sidecars = {
+            "still": {"atlas": {"file": "still.png"}},
+            "fx": {"fxAtlas": {"file": "fx.fx.png"}, "strip": {"file": "fx.strip.png"}},
+            "motion": {"motionAtlas": {"file": "motion.motion.png"}},
+            "burst": {"burst": {"atlas": {"file": "b.burst.png"}}},
+            "dust": {"dust": {"atlas": {"file": "d.dust.png"}}},
+            "none": None,
+            "bare": {"motionAtlas": None},
+        }
+        self.assertEqual(("still.png", "fx.fx.png", "fx.strip.png", "motion.motion.png",
+                          "b.burst.png", "d.dust.png"), ppb.claimed_atlases(sidecars))
+        claimed = ppb.claimed_atlases(sidecars)
+        self.assertIn(sidecars["motion"]["motionAtlas"]["file"], claimed)
+        self.assertIn(pp.p9_atlas_file(sidecars["burst"]), claimed)
+
+    def test_write_hands_the_motion_atlas_to_the_completeness_check(self):
+        cid = "m--x--1"
+        doc = _case(cid)
+        doc["motionAtlas"] = {"file": cid + ".motion.png"}
+        r1 = self._sweep_dir("m1", {cid: doc}, label="pp14")
+        with mock.patch.object(pp, "check_completeness", return_value=mock.Mock(problems=[])) as seen:
+            rc, _out, err = self._run("write", "--label", "pp14", r1)
+        self.assertEqual(0, rc, err)
+        self.assertIn(cid + ".motion.png", seen.call_args.args[4])
+
+
 class ViewerPinnedModeTests(unittest.TestCase):
 
     def test_pinned_mode_marks_moved_new_same_and_gone(self):

@@ -232,6 +232,29 @@ def _profile(manifest: Dict, explicit: Optional[str]) -> Optional[str]:
     return explicit or pp.profile_of(manifest, None)
 
 
+# Every sidecar key that names a harvested picture file: the still atlas, the FX atlas and
+# strip, and the motion atlas; a P9 burst or dust case names its atlas inside its block.
+ATLAS_KEYS = ("atlas", "fxAtlas", "strip", "motionAtlas")
+
+
+def claimed_atlases(sidecars: Dict[str, Optional[Dict]]) -> Tuple[str, ...]:
+    """The atlas file names the sidecars claim, for the completeness check of a sweep read
+    without its pictures (an archived run keeps none)."""
+    names: List[str] = []
+    for side in sidecars.values():
+        if not isinstance(side, dict):
+            continue
+        for key in ATLAS_KEYS:
+            meta = side.get(key)
+            name = meta.get("file") if isinstance(meta, dict) else None
+            if name:
+                names.append(name)
+        p9 = pp.p9_atlas_file(side)
+        if p9:
+            names.append(p9)
+    return tuple(names)
+
+
 def cmd_write(args) -> int:
     runs = []
     profile = None
@@ -255,9 +278,7 @@ def cmd_write(args) -> int:
         verdicts = _judge(sidecars, manifest)
         problems = list(pp.check_controls(manifest, sidecars).problems)
         # The archive keeps no atlases, so completeness is checked as if they were present.
-        atlases = tuple((s.get(key) or {}).get("file") or "" for s in sidecars.values()
-                        if isinstance(s, dict) for key in ("atlas", "fxAtlas", "strip"))
-        problems += pp.check_completeness(manifest, sidecars, (), (), atlases).problems
+        problems += pp.check_completeness(manifest, sidecars, (), (), claimed_atlases(sidecars)).problems
         if problems:
             print("part_parity_baseline: %s cannot be pinned: %s" % (d, "; ".join(problems[:5])),
                   file=sys.stderr)
