@@ -11,6 +11,15 @@ namespace Parsek
         internal const string ExcludedSentence =
             "Part of this span is not in the mission: excluded on the Missions tab (Advanced).";
 
+        // 4.9 conclusion 5: what the recording did not fly, read from the orbit predicted when
+        // it stopped.
+        internal const string PredictedSentence =
+            "Predicted: the recording stopped before this; read from the orbit predicted then.";
+
+        internal static string PredictedTailSentence(double seconds)
+            => "The last " + ProfileLabels.Duration(seconds)
+               + " is predicted: the recording stopped; read from the orbit predicted then.";
+
         // ------------------------------------------------------------------ hovers
 
         private static string LineHover(ProfileRowContext ctx, MissionProfileLine line)
@@ -72,6 +81,8 @@ namespace Parsek
             sb.Append('.');
             if (p.Kind == ProfilePhaseKind.Unclassified)
                 sb.Append(" No rule named this span: ").Append(p.UnclassifiedReason ?? "unknown").Append('.');
+            if (p.PredictedSeconds > 0)
+                sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence : PredictedTailSentence(p.PredictedSeconds));
             if (p.Clipped) sb.Append(' ').Append(ExcludedSentence);
             return sb.ToString();
         }
@@ -90,6 +101,12 @@ namespace Parsek
         }
 
         private static string EventHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
+        {
+            string hover = FlownEventHover(ctx, line, e, label);
+            return e.Predicted ? hover + " " + PredictedSentence : hover;
+        }
+
+        private static string FlownEventHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
         {
             switch (e.Kind)
             {

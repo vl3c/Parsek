@@ -82,8 +82,8 @@ namespace Parsek
         Phasing,
         Approach,
         Deorbit,
-        Descent,
         Landing,
+        PeriapsisLowering,
     }
 
     /// <summary>How strong the evidence behind a fact is, strongest last (section 4.3).</summary>
