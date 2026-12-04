@@ -19,6 +19,8 @@ Not released yet.
   the start of its burn, in map view and Tracking Station. (MAP-LINES-BY-PROFILE-SECTION)
 - **A ghost's climb, burn or descent line is drawn from the ghost on,** not from where the
   flight started, in map view and Tracking Station.
+- **An orbit a ghost stays in shows its full ellipse,** and its other orbit lines start at the
+  ghost, in map view and Tracking Station.
 
 ## 1.0.4
 
