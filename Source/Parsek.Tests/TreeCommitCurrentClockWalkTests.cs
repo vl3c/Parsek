@@ -213,12 +213,19 @@ namespace Parsek.Tests
             Assert.Equal(afterCommit, LedgerOrchestrator.Funds.GetRunningBalance(), 5);
         }
 
-        // OnLoad: the live clock is the pre-load one, so the commit keeps the full walk and
-        // the load's own recalculation judges the clock right after.
+        private const string PatchLine = "RecalculateAndPatch: drawdown-guard authoritativeReduction=";
+
+        private int PatchCount => logLines.Count(l => l.Contains(Tag) && l.Contains(PatchLine));
+
+        // ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE. OnLoad: the live clock is the pre-load one, so
+        // the commit walks in full for the derived fields the post-walk reconciliation reads and
+        // writes nothing into KSP; the load's own walk at the loaded clock is the one patch.
+        // MUTATION NOTE: patching from this walk again (RecalculateAndPatch() in the OnLoad
+        // branch of RecalculateAndPatchAfterCommit) reds the PatchCount and owed assertions.
         [Fact]
-        public void TreeCommit_DuringOnLoad_KeepsTheFullWalk()
+        public void TreeCommit_DuringOnLoad_WalksInFull_AndLeavesTheKspPatchToTheLoadsWalk()
         {
-            SeedCareer(500.0);
+            GameAction future = SeedCareer(500.0);
             var tree = InstallCommittedFlight();
             ParsekScenario.CurrentTimelineUTProviderForTesting = () => 200.0;
             ParsekScenario.SetOnLoadInProgressForTesting(true);
@@ -227,10 +234,99 @@ namespace Parsek.Tests
 
             Assert.Equal(11960.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
             Assert.Contains(logLines, l => l.Contains(Tag)
-                && l.Contains("Commit ledger walk: full replay (cutoffUT=null), live clock not trusted")
-                && l.Contains("reason=" + LedgerOrchestrator.TreeCommitRecalcReason)
-                && l.Contains("onLoadInProgress=True"));
+                && l.Contains("Commit ledger walk during OnLoad: full walk, KSP state patch left to the load's own walk")
+                && l.Contains("reason=" + LedgerOrchestrator.TreeCommitRecalcReason));
+            Assert.Contains(logLines, l => l.Contains(Tag)
+                && l.Contains("RecalculateAndPatch: deferred KSP state patch (" + LedgerOrchestrator.LoadCommitPatchLeftReason));
+            Assert.Equal(0, PatchCount);
+            Assert.True(LedgerOrchestrator.IsLoadCommitPatchOwed);
             Assert.False(logLines.Any(l => l.Contains("Current-UT ledger recalculation:")));
+            // The commit's bookkeeping reads the walk: the filed row and the future row are walked.
+            Assert.True(FiledMilestone().EffectiveRep > 0f);
+            Assert.True(future.EffectiveRep > 0f);
+        }
+
+        // A rewind adjustment pending with OnLoad running: OnLoad wins, nothing patched.
+        [Fact]
+        public void TreeCommit_DuringOnLoad_WithARewindAdjustmentPending_PatchesNothing()
+        {
+            SeedCareer(500.0);
+            var tree = InstallCommittedFlight();
+            ParsekScenario.CurrentTimelineUTProviderForTesting = () => 200.0;
+            ParsekScenario.SetOnLoadInProgressForTesting(true);
+            RecordingStore.RewindUTAdjustmentPending = true;
+
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            Assert.Equal(0, PatchCount);
+            Assert.True(LedgerOrchestrator.IsLoadCommitPatchOwed);
+            Assert.Contains(logLines, l => l.Contains("Commit ledger walk during OnLoad")
+                && l.Contains("rewindUTAdjustmentPending=True"));
+        }
+
+        // The recording-commit walk takes the same route inside OnLoad.
+        [Fact]
+        public void RecordingCommit_DuringOnLoad_LeavesTheKspPatchToTheLoadsWalk()
+        {
+            SeedCareer(500.0);
+            InstallCommittedFlight();
+            ParsekScenario.CurrentTimelineUTProviderForTesting = () => 200.0;
+            ParsekScenario.SetOnLoadInProgressForTesting(true);
+
+            bool scienceAdded = false;
+            LedgerOrchestrator.OnRecordingCommitted(CommitRecId, 100.0, 150.0, null, ref scienceAdded);
+
+            Assert.Equal(0, PatchCount);
+            Assert.True(LedgerOrchestrator.IsLoadCommitPatchOwed);
+            Assert.True(FiledMilestone().EffectiveRep > 0f);
+        }
+
+        // The fallback: the load stopped between the commit and its own walk (OnLoad threw).
+        // The next frame outside OnLoad pays the owed patch once, at the clock.
+        [Fact]
+        public void OwedPatch_WhenTheLoadsWalkNeverRan_IsPaidOnceAtTheClock()
+        {
+            GameAction future = SeedCareer(500.0);
+            var tree = InstallCommittedFlight();
+            ParsekScenario.CurrentTimelineUTProviderForTesting = () => 200.0;
+            ParsekScenario.SetOnLoadInProgressForTesting(true);
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+            ParsekScenario.SetOnLoadInProgressForTesting(false);
+            Assert.True(LedgerOrchestrator.IsLoadCommitPatchOwed);
+
+            Assert.True(LedgerOrchestrator.ShouldPayOwedLoadCommitPatch(
+                LedgerOrchestrator.IsLoadCommitPatchOwed, onLoadInProgress: false,
+                rewindUtAdjustmentPending: false, deferredLoadWalkPending: false,
+                currenciesLoaded: true, clockReady: true));
+            LedgerOrchestrator.PayOwedLoadCommitPatch(200.0, cutoffScene: true);
+
+            Assert.False(LedgerOrchestrator.IsLoadCommitPatchOwed);
+            Assert.Equal(10960.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
+            Assert.True(HasCurrentUtLine(LedgerOrchestrator.OwedLoadCommitPatchReason, "200"));
+            Assert.Equal(1, PatchCount);
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains(Tag)
+                && l.Contains("left its KSP state patch to the load's own walk, which did not run"));
+            Assert.Contains(future, Ledger.Actions);
+
+            // One-shot.
+            LedgerOrchestrator.PayOwedLoadCommitPatch(200.0, cutoffScene: true);
+            Assert.Equal(1, PatchCount);
+        }
+
+        [Theory]
+        [InlineData(true, false, false, false, true, true, true)]
+        [InlineData(false, false, false, false, true, true, false)]
+        [InlineData(true, true, false, false, true, true, false)]
+        [InlineData(true, false, true, false, true, true, false)]
+        [InlineData(true, false, false, true, true, true, false)]
+        [InlineData(true, false, false, false, false, true, false)]
+        [InlineData(true, false, false, false, true, false, false)]
+        public void ShouldPayOwedLoadCommitPatch_OnlyWhenNothingElseWillPatch(
+            bool owed, bool onLoad, bool rewindAdjust, bool deferredWalk, bool currencies, bool clock,
+            bool expected)
+        {
+            Assert.Equal(expected, LedgerOrchestrator.ShouldPayOwedLoadCommitPatch(
+                owed, onLoad, rewindAdjust, deferredWalk, currencies, clock));
         }
 
         [Fact]
@@ -285,10 +381,10 @@ namespace Parsek.Tests
         }
 
         // COMMIT-DURING-LOAD-WALKS-WITH-NO-CUTOFF: an OnLoad commit (the in-session scene-exit
-        // fallback) walks in full, and the same OnLoad's in-session ledger recalculation, which
-        // runs after it, takes the committed future back out before any frame passes.
+        // fallback) walks in full without patching, and the same OnLoad's in-session ledger
+        // recalculation, which runs after it, is the one patch, at the loaded clock.
         [Fact]
-        public void CommitDuringInSessionOnLoad_TheLoadsOwnCutoffWalkTakesTheFutureBackOut()
+        public void CommitDuringInSessionOnLoad_TheLoadsOwnCutoffWalkIsTheOnePatch()
         {
             GameAction future = SeedCareer(500.0);
             var tree = InstallCommittedFlight();
@@ -297,12 +393,19 @@ namespace Parsek.Tests
 
             LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
             Assert.Equal(11960.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
+            Assert.Equal(0, PatchCount);
+            Assert.True(LedgerOrchestrator.IsLoadCommitPatchOwed);
 
             bool cutoffUsed = ParsekScenario.RecalculateLedgerForInSessionLoad(
                 isRevert: false, loadedScene: GameScenes.SPACECENTER, planetariumReady: true, loadedUT: 200.0);
 
             Assert.True(cutoffUsed);
             Assert.Equal(10960.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
+            // The load's walk is the one patch, and it pays what the commit left owed.
+            Assert.Equal(1, PatchCount);
+            Assert.False(LedgerOrchestrator.IsLoadCommitPatchOwed);
+            Assert.Contains(logLines, l => l.Contains(Tag)
+                && l.Contains("the KSP state patch an OnLoad commit left owed is this walk's (patched)"));
             Assert.Contains(future, Ledger.Actions);
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
                 && l.Contains("useCurrentUtCutoff=True")
@@ -311,9 +414,9 @@ namespace Parsek.Tests
         }
 
         // The cold-load outside-flight commit: the deferred seed walk (started by the same
-        // OnLoad, its body after a yield) cuts at the clock and takes the future back out.
+        // OnLoad, its body after a yield) cuts at the clock and is the one patch.
         [Fact]
-        public void CommitDuringColdOnLoad_TheDeferredSeedWalkTakesTheFutureBackOut()
+        public void CommitDuringColdOnLoad_TheDeferredSeedWalkIsTheOnePatch()
         {
             SeedCareer(500.0);
             var tree = InstallCommittedFlight();
@@ -323,11 +426,15 @@ namespace Parsek.Tests
             LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
             Assert.Equal(11960.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
 
+            Assert.Equal(0, PatchCount);
+
             ParsekScenario.SetOnLoadInProgressForTesting(false);
             LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineIfFutureActions(200.0, "deferred-seed");
 
             Assert.Equal(10960.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
             Assert.True(HasCurrentUtLine("deferred-seed", "200"));
+            Assert.Equal(1, PatchCount);
+            Assert.False(LedgerOrchestrator.IsLoadCommitPatchOwed);
         }
 
         [Theory]

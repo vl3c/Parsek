@@ -440,6 +440,11 @@ namespace Parsek
 
             ReleaseDueRescuePods(currentUT);
 
+            // One static read per frame; the fallback runs only when an OnLoad commit left its
+            // KSP patch to a load walk that did not run (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
+            if (LedgerOrchestrator.IsLoadCommitPatchOwed)
+                TryPayOwedLoadCommitPatch(currentUT);
+
             // Seeds on the first Update and re-seeds when the clock is behind the baseline (the
             // go-back rewind moves the UT back after this instance's first Update).
             if (RouteTickClock.Advance(ref lastRouteTickUT, currentUT, RouteOrchestrator.TickIntervalSec)

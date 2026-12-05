@@ -245,6 +245,44 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True from the Cold load's start of <see cref="DeferredSeedAndRecalculate"/> until its
+        /// walk ran (or it found no currency to seed): the walk an OnLoad commit's KSP patch is
+        /// left to (<see cref="LedgerOrchestrator.IsLoadCommitPatchOwed"/>), so the owed-patch
+        /// fallback waits for it.
+        /// </summary>
+        private bool deferredSeedWalkPending;
+
+        /// <summary>
+        /// The fallback for an OnLoad commit's KSP patch whose load walk did not run (the load
+        /// stopped between the commit and its own walk): once nothing else will patch (no load,
+        /// no rewind adjustment, no deferred seed pending) and the pools and the clock are ready,
+        /// one current-timeline walk at the clock.
+        /// </summary>
+        private void TryPayOwedLoadCommitPatch(double currentUT)
+        {
+            bool currenciesLoaded = CurrencyScenarioReadiness.AllExpectedPresent()
+                && CurrencyScenarioReadiness.AllPresentLoaded();
+            double ledgerNowUT = GetCurrentTimelineUTForLedgerRecalc();
+            if (!LedgerOrchestrator.ShouldPayOwedLoadCommitPatch(
+                    LedgerOrchestrator.IsLoadCommitPatchOwed,
+                    onLoadInProgress,
+                    RecordingStore.RewindUTAdjustmentPending,
+                    deferredSeedWalkPending,
+                    currenciesLoaded,
+                    LedgerOrchestrator.IsCurrentUtReadyForCutoff(currentUT)))
+            {
+                ParsekLog.VerboseRateLimited("Scenario", "owed-load-commit-patch-wait",
+                    "Owed OnLoad-commit KSP patch waiting: rewindUTAdjustmentPending=" +
+                    RecordingStore.RewindUTAdjustmentPending + " deferredSeedWalkPending=" +
+                    deferredSeedWalkPending + " currenciesLoaded=" + currenciesLoaded +
+                    " currentUT=" + currentUT.ToString("R", CultureInfo.InvariantCulture), 5.0);
+                return;
+            }
+            LedgerOrchestrator.PayOwedLoadCommitPatch(
+                ledgerNowUT, IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene));
+        }
+
+        /// <summary>
         /// Waits for resource singletons to be ready, then triggers RecalculateAndPatch
         /// so the ledger's FundsInitial/ScienceInitial/ReputationInitial actions capture
         /// correct values. Called on initial save load because OnLoad runs before KSP's
@@ -266,6 +304,10 @@ namespace Parsek
             // science and reputation permanently unseeded (the later retry correctly refuses
             // to treat a mid-career pool as initial). One frame is enough - LoadModules is
             // synchronous, so by the next frame every scenario module for this scene exists.
+            //
+            // Set before the first yield, so inside the OnLoad that starts the coroutine: an
+            // OnLoad commit later in the same OnLoad leaves its KSP patch to this walk.
+            deferredSeedWalkPending = true;
             yield return null;
 
             // Phase 1: wait for the currency singletons to exist (non-null).
@@ -289,6 +331,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose("Scenario",
                     "DeferredSeed: no resource singletons available (sandbox mode) — skipping");
+                deferredSeedWalkPending = false;
                 yield break;
             }
 
@@ -358,16 +401,23 @@ namespace Parsek
                     $"DeferredSeed: the load-time sweep discarded {LoadTimeSweep.ZombiesDiscardedByLastRun} " +
                     $"zombie attempt recording(s) ({LoadTimeSweep.LedgerRowsRemovedByLastRun} ledger row(s)); " +
                     "walking as a Re-Fly discard");
-            if (IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene))
+            try
             {
-                LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineIfFutureActions(
-                    currentUT,
-                    "deferred-seed",
-                    reFlyDiscard);
+                if (IsCurrentUtCutoffSupportedScene(HighLogic.LoadedScene))
+                {
+                    LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineIfFutureActions(
+                        currentUT,
+                        "deferred-seed",
+                        reFlyDiscard);
+                }
+                else
+                {
+                    LedgerOrchestrator.RecalculateAndPatch(reFlyDiscard: reFlyDiscard);
+                }
             }
-            else
+            finally
             {
-                LedgerOrchestrator.RecalculateAndPatch(reFlyDiscard: reFlyDiscard);
+                deferredSeedWalkPending = false;
             }
         }
 
