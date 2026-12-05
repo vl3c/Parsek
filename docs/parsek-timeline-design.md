@@ -219,16 +219,18 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 | FundsInitial | Career start - baseline reference |
 | ScienceInitial | Career start |
 | ReputationInitial | Career start |
+| ScienceSpending (tech node unlock only) | A tech tree unlock is a headline career step (V 2026-12-05). The strategy science debit shares the entry type and stays T2; part purchases (`FundsSpending`) stay T2. A legacy `TechResearched` row with no ledger twin is T1 too. |
 
 ### 4.2 T2 - Detail
 
-All remaining entry types: resource transactions (science/funds/rep earning and spending), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
+All remaining entry types: resource transactions (science/funds/rep earning and spending other than tech unlocks), contract accept/cancel, kerbal hire, crew assignment/rescue/stand-in, plain (post-merge or non-re-flyable) `Separation` rows, facility repair, strategy activate/deactivate, legacy events.
 
 ### 4.3 Visibility rules
 
 - **Overview** (default): T1 only.
 - **Details**: T1 + T2.
 - **Ineffective entries**: demoted one tier (T1 -> T2). Rendered grey.
+- **Not listed at all**: stock's automatic roster removals (`CrewRemoved`, `KerbalRoster.Remove`: a tourist leaving after its contract ends, an expired applicant, a dead kerbal off the Lost list). None is a player action; a dismissal is `CrewDismissed` and stays listed (V 2026-12-05).
 
 ---
 
@@ -270,7 +272,7 @@ Timeline (section 3).
   Recordings tab.
 
 **Zone 2: Entry List** - a flat chronological list (no header row, no sort controls) with a
-`-- <date> (now)` divider at the current UT. Each row is a 160 px time label, the description
+`-- <date> (now)` divider at the current UT. Each row is a time label as wide as the widest date (`Y999, D999, 00:00`, measured once), the description
 and right-aligned action buttons. Past entries in full colour (green = earnings, red =
 penalties, light blue = player actions, white = recordings); future entries dimmed; an
 ineffective entry grey. In flight, each RecordingStart entry shows a `W` (Watch) button; every

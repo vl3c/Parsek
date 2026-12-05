@@ -59,6 +59,7 @@ namespace Parsek
             // Bug #228: build set of (parentRecordingId, startUT) pairs from EVA recordings
             // so we can filter out crew reassignment noise at EVA branch times.
             var evaBranchKeys = BuildEvaBranchKeys(committedRecordings);
+            var crewStayKeyById = BuildCrewStayKeys(committedRecordings);
             var legacyDuplicateKeys = BuildLegacyDuplicateKeys(ledgerActions);
             int retiredTwinKeys = AddRetiredLegacyDuplicateKeys(retiredLedgerActions, legacyDuplicateKeys);
             if (retiredTwinKeys > 0)
@@ -69,7 +70,8 @@ namespace Parsek
 
             int recordingCount = CollectRecordingEntries(
                 committedRecordings, vesselNameById, entries, missionNameForRecording);
-            int actionCount = CollectGameActionEntries(ledgerActions, vesselNameById, evaBranchKeys, currentMode, entries);
+            int actionCount = CollectGameActionEntries(
+                ledgerActions, vesselNameById, evaBranchKeys, crewStayKeyById, currentMode, entries);
             int legacyCount = CollectLegacyEntries(
                 milestones,
                 isLegacyEventVisible ?? (_ => true),
@@ -654,6 +656,90 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Recording id -> the key of the vessel stay its crew rows belong to: the mission
+        /// (tree, else chain, else the recording itself) and the vessel (launch guid, else
+        /// persistent id, else name). Every recording of one flight of one vessel shares it.
+        /// </summary>
+        internal static Dictionary<string, string> BuildCrewStayKeys(IReadOnlyList<Recording> recordings)
+        {
+            var keys = new Dictionary<string, string>();
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                var rec = recordings[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                string mission = !string.IsNullOrEmpty(rec.TreeId) ? "t:" + rec.TreeId
+                    : !string.IsNullOrEmpty(rec.ChainId) ? "c:" + rec.ChainId
+                    : "r:" + rec.RecordingId;
+                string vessel = !string.IsNullOrEmpty(rec.RecordedVesselGuid) ? "g:" + rec.RecordedVesselGuid
+                    : rec.VesselPersistentId != 0 ? "p:" + rec.VesselPersistentId.ToString(IC)
+                    : "r:" + rec.RecordingId;
+                keys[rec.RecordingId] = mission + "|" + vessel;
+            }
+            return keys;
+        }
+
+        /// <summary>The stay key of one KerbalAssignment row (its kerbal on its vessel in its
+        /// mission), or null when the row names no kerbal or no known recording.</summary>
+        internal static string CrewStayKey(GameAction action, Dictionary<string, string> crewStayKeyById)
+        {
+            if (action == null || string.IsNullOrEmpty(action.KerbalName)
+                || string.IsNullOrEmpty(action.RecordingId) || crewStayKeyById == null)
+                return null;
+            string stay;
+            if (!crewStayKeyById.TryGetValue(action.RecordingId, out stay)) return null;
+            return stay + "|k:" + action.KerbalName;
+        }
+
+        /// <summary>
+        /// A KerbalAssignment row the timeline never lists: a kerbal assigned to its own EVA
+        /// vessel, or (bug #228) the crew reshuffle KSP makes when someone EVAs, at the EVA's
+        /// start on the parent recording (<paramref name="evaReshuffle"/>).
+        /// </summary>
+        internal static bool IsKerbalAssignmentNoise(GameAction action, string vesselName,
+            HashSet<string> evaBranchKeys, out bool evaReshuffle)
+        {
+            evaReshuffle = false;
+            if (!string.IsNullOrEmpty(action.KerbalName) &&
+                !string.IsNullOrEmpty(vesselName) &&
+                vesselName == action.KerbalName)
+                return true;
+            if (!string.IsNullOrEmpty(action.RecordingId) && evaBranchKeys != null &&
+                evaBranchKeys.Contains(EncodeEvaBranchKey(action.RecordingId, action.UT)))
+            {
+                evaReshuffle = true;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The earliest UT of a listable KerbalAssignment row per stay key, so the row kept
+        /// for a stay is its first one whatever order the rows arrive in.
+        /// </summary>
+        internal static Dictionary<string, double> BuildFirstCrewAssignmentUTs(
+            IReadOnlyList<GameAction> actions, Dictionary<string, string> vesselNameById,
+            HashSet<string> evaBranchKeys, Dictionary<string, string> crewStayKeyById)
+        {
+            var first = new Dictionary<string, double>();
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var action = actions[i];
+                if (action == null || action.Type != GameActionType.KerbalAssignment) continue;
+                string vesselName = null;
+                if (!string.IsNullOrEmpty(action.RecordingId) && vesselNameById != null)
+                    vesselNameById.TryGetValue(action.RecordingId, out vesselName);
+                bool evaReshuffle;
+                if (IsKerbalAssignmentNoise(action, vesselName, evaBranchKeys, out evaReshuffle)) continue;
+                string key = CrewStayKey(action, crewStayKeyById);
+                if (key == null) continue;
+                double ut;
+                if (!first.TryGetValue(key, out ut) || action.UT < ut)
+                    first[key] = action.UT;
+            }
+            return first;
+        }
+
+        /// <summary>
         /// Encodes a (recordingId, ut) pair as a string key for HashSet lookup.
         /// Uses round-trip format for UT to avoid floating-point matching issues.
         /// </summary>
@@ -883,11 +969,13 @@ namespace Parsek
             IReadOnlyList<GameAction> ledgerActions,
             Dictionary<string, string> vesselNameById,
             HashSet<string> evaBranchKeys,
+            Dictionary<string, string> crewStayKeyById,
             Game.Modes? currentMode,
             List<TimelineEntry> entries)
         {
             int count = 0;
             int evaReassignSkipped = 0;
+            int repeatedAssignmentSkipped = 0;
             int spawnEvidenceSkipped = 0;
             int poolAdjustmentSkipped = 0;
             int modeSeedSkipped = 0;
@@ -911,6 +999,9 @@ namespace Parsek
             int facilityBuildingRowsCompacted;
             List<GameAction> compactedActions =
                 CompactFacilityBuildingActions(ledgerActions, out facilityBuildingRowsCompacted);
+            Dictionary<string, double> firstAssignmentUT = BuildFirstCrewAssignmentUTs(
+                compactedActions, vesselNameById, evaBranchKeys, crewStayKeyById);
+            var shownAssignmentKeys = new HashSet<string>();
             for (int i = 0; i < compactedActions.Count; i++)
             {
                 var action = compactedActions[i];
@@ -961,7 +1052,7 @@ namespace Parsek
                 }
 
                 var entryType = TimelineEntryDisplay.MapGameActionType(action.Type);
-                var tier = TimelineEntryDisplay.GetTier(entryType);
+                var tier = TimelineEntryDisplay.GetGameActionTier(action.Type, entryType);
 
                 // Demote T1 to T2 if not effective
                 if (!action.Effective && tier == SignificanceTier.T1)
@@ -972,21 +1063,30 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(action.RecordingId))
                     vesselNameById.TryGetValue(action.RecordingId, out vesselName);
 
-                // Skip EVA self-assignment: kerbal assigned to their own EVA vessel
-                if (action.Type == GameActionType.KerbalAssignment &&
-                    !string.IsNullOrEmpty(action.KerbalName) &&
-                    !string.IsNullOrEmpty(vesselName) &&
-                    vesselName == action.KerbalName)
-                    continue;
-
-                // Bug #228: skip crew reassignment at EVA branch time — KSP auto-reshuffles
-                // remaining crew when someone EVAs, creating noise KerbalAssignment actions.
-                if (action.Type == GameActionType.KerbalAssignment &&
-                    !string.IsNullOrEmpty(action.RecordingId) &&
-                    evaBranchKeys.Contains(EncodeEvaBranchKey(action.RecordingId, action.UT)))
+                if (action.Type == GameActionType.KerbalAssignment)
                 {
-                    evaReassignSkipped++;
-                    continue;
+                    bool evaReshuffle;
+                    if (IsKerbalAssignmentNoise(action, vesselName, evaBranchKeys, out evaReshuffle))
+                    {
+                        if (evaReshuffle) evaReassignSkipped++;
+                        continue;
+                    }
+
+                    // One row per kerbal per vessel per mission: the assignment that flew.
+                    // Every recording of the flight (each optimizer section, chain segment
+                    // and switch continuation) books its crew again, which read as the same
+                    // "Assign:" rows repeated down the timeline.
+                    string stayKey = CrewStayKey(action, crewStayKeyById);
+                    if (stayKey != null)
+                    {
+                        double firstUT;
+                        if ((firstAssignmentUT.TryGetValue(stayKey, out firstUT) && action.UT > firstUT)
+                            || !shownAssignmentKeys.Add(stayKey))
+                        {
+                            repeatedAssignmentSkipped++;
+                            continue;
+                        }
+                    }
                 }
 
                 string displayText;
@@ -1050,6 +1150,11 @@ namespace Parsek
             if (evaReassignSkipped > 0)
                 ParsekLog.Verbose("Timeline",
                     $"Filtered {evaReassignSkipped} KerbalAssignment action(s) at EVA branch time(s)");
+
+            if (repeatedAssignmentSkipped > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Filtered {repeatedAssignmentSkipped} repeated KerbalAssignment action(s) " +
+                    "(same kerbal, vessel and mission as an earlier row)");
 
             if (spawnEvidenceSkipped > 0)
                 ParsekLog.Verbose("Timeline",
@@ -1304,6 +1409,7 @@ namespace Parsek
             int count = 0;
             int duplicateSkipped = 0;
             int freePartSkipped = 0;
+            int rosterCleanupSkipped = 0;
 
             for (int i = 0; i < milestones.Count; i++)
             {
@@ -1319,6 +1425,16 @@ namespace Parsek
                     if (e.eventType == GameStateEventType.MilestoneKindAdded) continue;
                     // So is an unpaid world record reach (REPLAY-RECORD-UNPAID-REACH-LOST).
                     if (e.eventType == GameStateEventType.MilestoneRecordReached) continue;
+
+                    // CrewRemoved is stock's own roster cleanup (KerbalRoster.Remove: a
+                    // tourist leaving after its contract ends, an expired applicant, a dead
+                    // kerbal taken off the Lost list), never a player action; a dismissal is
+                    // CrewDismissed. It reads as churn, so the timeline does not list it.
+                    if (e.eventType == GameStateEventType.CrewRemoved)
+                    {
+                        rosterCleanupSkipped++;
+                        continue;
+                    }
 
                     if (IsFreePartUnlockEvent(e))
                     {
@@ -1343,7 +1459,7 @@ namespace Parsek
                         Type = TimelineEntryType.LegacyEvent,
                         DisplayText = displayText,
                         Source = TimelineSource.Legacy,
-                        Tier = SignificanceTier.T2,
+                        Tier = TimelineEntryDisplay.GetLegacyEventTier(e.eventType),
                         DisplayColor = Color.white,
                         LegacyEventType = e.eventType,
                         LegacyKey = legacyKey
@@ -1359,6 +1475,10 @@ namespace Parsek
             if (freePartSkipped > 0)
                 ParsekLog.Verbose("Timeline",
                     $"Filtered {freePartSkipped} free (zero-cost) legacy part-purchase event(s)");
+
+            if (rosterCleanupSkipped > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Filtered {rosterCleanupSkipped} automatic roster removal (CrewRemoved) event(s)");
 
             return count;
         }
