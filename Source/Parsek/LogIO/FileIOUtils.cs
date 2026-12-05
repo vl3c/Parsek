@@ -252,6 +252,14 @@ namespace Parsek
         /// under a named <c>.bak.&lt;guid&gt;</c>) on the fallback; see
         /// <see cref="ReplaceDestination"/>.
         /// </para>
+        /// <para>
+        /// <b>Durability before the swap.</b> A rename can reach the disk before the data it
+        /// names, so a power loss right after the swap could leave the destination zero-filled
+        /// or torn while a save already names its new hash. The temp file is therefore flushed
+        /// to the device (<see cref="TryFlushFileToDisk"/>) before the swap; the same holds for
+        /// <see cref="SafeWriteBytes(byte[],string,string)"/>, for every staged sidecar write
+        /// (the staged file is written through these two) and for <see cref="SafeMove"/>.
+        /// </para>
         /// </summary>
         internal static void SafeWriteConfigNode(ConfigNode node, string path, string tag)
         {
@@ -301,8 +309,47 @@ namespace Parsek
                     $"'{path}' was left untouched");
             }
 
+            // ConfigNode.Save opens, writes and closes the file itself: reopen the temp to make
+            // its bytes durable before the swap can make the new name durable.
+            TryFlushFileToDisk(tmpPath, tag);
             MaybeInjectCrashAfterTemp(tmpPath, path, destBefore);
             ReplaceOrDiscardTemp(tmpPath, path, tag);
+        }
+
+        /// <summary>
+        /// TEST SEAM ONLY - null in the game. Called with the path after each successful
+        /// <see cref="TryFlushFileToDisk"/>, so a test can see which files were made durable and
+        /// in what order relative to the swap. Tests must reset it in their Dispose.
+        /// </summary>
+        internal static Action<string> FlushedToDiskForTesting;
+
+        /// <summary>
+        /// Makes the bytes already written to <paramref name="path"/> durable (the OS write cache
+        /// flushed to the device: <c>FlushFileBuffers</c> on Windows, <c>fsync</c> on mono), so
+        /// a power loss after a later rename cannot leave the renamed file pointing at unwritten
+        /// (zero-filled or torn) data. Opens the existing file for writing without truncating
+        /// and writes nothing. Fail-open: a filesystem that refuses the flush keeps today's
+        /// behavior, with one rate-limited Warn on <paramref name="tag"/> (no per-file line).
+        /// Returns true when the flush ran.
+        /// </summary>
+        internal static bool TryFlushFileToDisk(string path, string tag)
+        {
+            if (string.IsNullOrEmpty(path))
+                return false;
+            try
+            {
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+                    fs.Flush(true);
+                FlushedToDiskForTesting?.Invoke(path);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(tag, "safewrite-flush-failed",
+                    $"SafeWrite: could not flush '{path}' to disk ({ex.GetType().Name}: {ex.Message}); " +
+                    "the write goes ahead without the durability flush");
+                return false;
+            }
         }
 
         /// <summary>
@@ -316,6 +363,17 @@ namespace Parsek
         /// </summary>
         internal static void SafeWriteBytes(byte[] data, string path, string tag)
         {
+            SafeWriteBytes(data, path, tag, flushToDisk: true);
+        }
+
+        /// <summary>
+        /// <see cref="SafeWriteBytes(byte[],string,string)"/> with the durability flush made
+        /// optional: <paramref name="flushToDisk"/> false is for a regenerable cache (the
+        /// <c>.pann</c> annotations, recomputed whenever they fail to read), whose many writes
+        /// during a cold load are not worth one device flush each.
+        /// </summary>
+        internal static void SafeWriteBytes(byte[] data, string path, string tag, bool flushToDisk)
+        {
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("path is required", nameof(path));
 
             string dir = Path.GetDirectoryName(path);
@@ -326,12 +384,35 @@ namespace Parsek
 
             string tmpPath = path + SafeWriteTempSuffix;
             DestState destBefore = crashAfterTempPattern != null ? ProbeDest(path) : default(DestState);
+            byte[] bytes = data ?? Array.Empty<byte>();
+            FileStream stream = null;
             try
             {
-                File.WriteAllBytes(tmpPath, data ?? Array.Empty<byte>());
+                // File.WriteAllBytes, kept open so the same handle flushes the bytes to the
+                // device before the swap (the flush itself is fail-open, see TryFlushFileToDisk).
+                stream = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                stream.Write(bytes, 0, bytes.Length);
+                if (flushToDisk)
+                {
+                    stream.Flush(false);
+                    try
+                    {
+                        stream.Flush(true);
+                        FlushedToDiskForTesting?.Invoke(tmpPath);
+                    }
+                    catch (Exception flushEx)
+                    {
+                        ParsekLog.WarnRateLimited(tag, "safewrite-flush-failed",
+                            $"SafeWrite: could not flush '{tmpPath}' to disk ({flushEx.GetType().Name}: " +
+                            $"{flushEx.Message}); the write goes ahead without the durability flush");
+                    }
+                }
+                stream.Dispose();
+                stream = null;
             }
             catch (Exception ex)
             {
+                try { stream?.Dispose(); } catch { }
                 TryDeleteScratch(tmpPath, tag);
                 ParsekLog.Warn(tag,
                     $"SafeWrite: failed to write temp file '{tmpPath}' " +
@@ -477,7 +558,10 @@ namespace Parsek
         /// <para>
         /// Used by <see cref="RewindPointAuthor"/> to move the stock KSP save from the
         /// saves root (where <c>GamePersistence.SaveGame</c> writes) to the RP subdir
-        /// <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> (design §5.10).
+        /// <c>Parsek/RewindPoints/&lt;rpId&gt;.sfs</c> (design §5.10). Stock writes that file
+        /// without a device flush, so the source is flushed first
+        /// (<see cref="TryFlushFileToDisk"/>, fail-open): a power loss after the move then cannot
+        /// leave the rewind point's quicksave zero-filled under its final name.
         /// </para>
         /// </summary>
         internal static void SafeMove(string src, string dst, string tag)
@@ -496,6 +580,9 @@ namespace Parsek
                 ParsekLog.Verbose(tag,
                     $"SafeMove: overwriting existing destination '{dst}'");
             }
+
+            if (File.Exists(src))
+                TryFlushFileToDisk(src, tag);
 
             try
             {

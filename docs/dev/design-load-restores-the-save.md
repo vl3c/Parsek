@@ -435,6 +435,15 @@ the backup after a successful batch (`CleanupCommittedBackups`). For the three h
 4. A failure in steps 2-3 leaves the `.incoming.` file in place, logged; the next collection
    hashes and files it (4.5). Nothing is deleted on an error path.
 
+**Staged bytes are durable before they become a head** (todo SAFE-WRITE-NO-FLUSH-BEFORE-SWAP). A
+rename can reach the disk before the data it names, which after a power loss leaves a head
+zero-filled or torn while the `.sfs` names its new hash. Every staged file is written through
+`FileIOUtils.SafeWriteConfigNode` / `SafeWriteBytes`, which flush the temp file to the device
+before their own swap, and a version promoted to head (`SidecarVersionResolution.TryPromote`, a
+`File.Copy`) is flushed after the copy; renames of files already on disk (the retained backups)
+need no flush. The `.pann` cache opts out (`flushToDisk: false`): it is regenerable and written
+for many recordings during a cold load.
+
 A `DeleteExisting` change (a recording deleted by a discard, a merge-journal rollback, an
 optimizer merge) is a retention too: the deleted head goes through the same steps.
 `RecordingFileJanitor.DeleteRecordingFiles` therefore deletes only the non-hashed kinds (`.pann`,

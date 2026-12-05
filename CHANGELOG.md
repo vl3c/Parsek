@@ -41,6 +41,8 @@ Not released yet.
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
 - **A mission whose recording file cannot be read on load is kept, not erased,** and loads again
   once the file reads. (UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD)
+- **Parsek's files are flushed to disk before they replace the old ones,** so a power cut while
+  saving cannot leave a recording or a rewind point empty. (SAFE-WRITE-NO-FLUSH-BEFORE-SWAP)
 
 ## 1.0.4
 
