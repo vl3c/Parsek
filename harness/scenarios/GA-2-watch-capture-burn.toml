@@ -140,10 +140,10 @@ id = "GA-2-watch-capture-burn"
 #     flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "FLOWN ONCE PASS 2026-12-05_0206 (DLL 9cd3fc4b5, pre-turn jumpDeg 114.4); SPEC CHANGED AFTER IT: the recorded roll is kept, and the watch moved from loop cycle 1 (Minmus 241 deg off its recorded turn, todo LOOP-BODY-FIXED-PHASE-MISMATCH) to cycle 3 (3.7 deg); a non-loop shape is blocked on this fixture (no launch save, clock past the burn). Owes the re-flight. AP-1's Minmus loop subject (minmus-orbit-recorded, loop cycle 3, where Minmus is within about 4 deg of its recorded turn): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
+description = "LIVE-PROVEN 2026-12-05_0304 PASS attempt 1 on loop cycle 3 (tip 403c1895c): pre-turn jumpDeg 8.2, warp-out jumpDeg 0.0 (skipped as a teleport, posJumpM 6341, the loop frame residue of todo LOOP-BODY-FIXED-PHASE-MISMATCH); the first flight 2026-12-05_0206 on cycle 1 read 114.4 before the roll fix. AP-1's Minmus loop subject (minmus-orbit-recorded, loop cycle 3, where Minmus is within about 4 deg of its recorded turn): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
 instanceProfile = "stock-minimal"
 tags = ["GA-2", "watch-mode", "ghost-attitude", "loop-playback", "minmus", "moon",
-        "orbital-checkpoint", "capture-burn", "pending-flight"]
+        "orbital-checkpoint", "capture-burn", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-orbit-recorded"
