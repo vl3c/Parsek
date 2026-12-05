@@ -43,6 +43,8 @@ Not released yet.
   (LEDGER-UNREADABLE-WIPED)
 - **An error while applying the career to the game no longer stops the rest from applying.**
   (PATCH-STEP-EXCEPTION-HALF-PATCHES-STOCK)
+- **A save Parsek could not finish loading is never saved over:** Parsek switches off for it and
+  keeps its data unchanged until it is loaded again. (COLD-LOAD-FAULT-SAVES-EMPTY-CAREER)
 
 ## 1.0.4
 

@@ -61,6 +61,11 @@ namespace Parsek
         /// Never throws. NOTE: it reads the campaign persistent.sfs; a save targeting a quicksave
         /// slot during the (rare) fault window will re-inject the campaign's committed trees into
         /// that slot too, which is harmless (a quicksave is not the campaign save).
+        /// <para>A cold OnLoad that throws before its last store loads also arms the load-fault
+        /// hold (<see cref="HoldSaveAfterColdLoadFault"/>): the save is then inert, its OnSave
+        /// writes the loaded node back verbatim and returns before this guard. So the two never
+        /// both write: this guard is the fallback for a fault the hold could not arm (no save
+        /// folder) and for a non-throwing load that left the trees unloaded.</para>
         /// </summary>
         internal static void PreserveRecordingStateIfLoadFault(ConfigNode node)
         {

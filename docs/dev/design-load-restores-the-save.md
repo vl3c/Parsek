@@ -258,6 +258,22 @@ load Cold, as today. The helper:
 It does NOT null the committed-list notification events (the batch reset does; the new scene's
 controllers subscribe to them) and does not touch settings.
 
+**A Cold load that throws partway holds the save** (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER).
+Stock's `ScenarioRunner.AddModule` catches an exception out of `OnLoad` and keeps the module, so
+after the reset above a throw would leave the stores empty or half loaded and the next `OnSave`
+would write them over the career. Before the reset the Cold load takes a copy of the node it was
+handed; OnLoad's catch runs `HoldSaveAfterColdLoadFault`, whose pure `DecideLoadFaultHold` holds
+a Cold load that threw before its last save-scoped store (the routes) loaded, and a load that
+threw before its classification while no load had run (it would have been Cold). The hold is the
+pre-Parsek backup hold with kind `LoadFault`: the gate keeps Parsek inert in that save, the
+subscriptions the load made are released, every `OnSave` writes the copied node back verbatim
+and writes no mirror file, one settled-scene screen message says so, and a load from the main
+menu clears the hold and retries the load. A throw after the routes loaded (the loop reconcile,
+the optimizer, the reaper, the collector) does not hold: the stores are the save's. A non-Cold
+load never holds: memory's stores were never reset. The committed-tree guard
+(`PreserveRecordingStateIfLoadFault`) is not reached while held and stays as the fallback when
+no hold can arm (no save folder).
+
 A pure inventory gate (xUnit) lists every `static` field in `RecordingStore`, `GameStateStore`,
 `MilestoneStore`, `GameStateRecorder`, `LedgerOrchestrator`, `KspStatePatcher`,
 `ParsekScenario`, `InertRecordingTrees`, `RewindContext`, `RewindInvokeContext` and `RouteRunPrompt` by reflection and requires each to be either reset by the helper (proved by a

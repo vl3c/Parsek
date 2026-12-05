@@ -77,6 +77,24 @@ namespace Parsek
             Failed,
         }
 
+        /// <summary>Why a save is held inert.</summary>
+        internal enum HoldKind
+        {
+            /// <summary>The first-contact backup failed (owner ruling 2026-11-06).</summary>
+            BackupFailed,
+            /// <summary>
+            /// A Cold load threw before every save-scoped store loaded, so Parsek holds the save's
+            /// node as loaded rather than saving the half-loaded stores over it (todo
+            /// COLD-LOAD-FAULT-SAVES-EMPTY-CAREER).
+            /// </summary>
+            LoadFault,
+        }
+
+        /// <summary>The one screen message a failed load shows (an event: the load failed).</summary>
+        internal const string LoadFaultHoldScreenMessage =
+            "Parsek could not finish loading this save, so Parsek is switched off for it and keeps "
+            + "its saved data unchanged. Load the save again from the main menu to retry.";
+
         /// <summary>The one screen message a failed backup shows (an event: the attempt failed).</summary>
         internal const string HoldScreenMessage =
             "Parsek could not back up this save, so Parsek is switched off for it and changes nothing. "
@@ -88,8 +106,14 @@ namespace Parsek
         // from the main menu clears the hold and retries (ParsekScenario.OnLoad).
         private static string heldSaveFolder;
 
+        // Why heldSaveFolder is held; meaningful only while it is set.
+        private static HoldKind heldKind;
+
         /// <summary>True when any save is held (one null check, for the per-frame gate).</summary>
         internal static bool IsAnyHoldArmed => heldSaveFolder != null;
+
+        /// <summary>Why the held save is held (meaningful only while <see cref="IsAnyHoldArmed"/>).</summary>
+        internal static HoldKind HeldKind => heldKind;
 
         /// <summary>True when <paramref name="saveFolder"/> is the held save.</summary>
         internal static bool IsHoldActiveFor(string saveFolder)
@@ -99,32 +123,49 @@ namespace Parsek
                 && string.Equals(heldSaveFolder, saveFolder, StringComparison.Ordinal);
         }
 
-        /// <summary>Holds Parsek inert on <paramref name="saveFolder"/> (a failed backup).</summary>
-        internal static void ArmHold(string saveFolder, string reason)
+        /// <summary>
+        /// Holds Parsek inert on <paramref name="saveFolder"/>: a failed backup, or (with
+        /// <see cref="HoldKind.LoadFault"/>) a Cold load that threw before every store loaded.
+        /// Both kinds share the one gate (<see cref="ParsekGameModeGate"/>) and the one retry (a
+        /// load from the main menu clears the hold).
+        /// </summary>
+        internal static void ArmHold(string saveFolder, string reason, HoldKind kind = HoldKind.BackupFailed)
         {
+            string label = HoldLabel(kind);
             if (string.IsNullOrEmpty(saveFolder))
             {
-                ParsekLog.Warn(Tag, $"Backup hold NOT armed: no save folder (reason={reason})");
+                ParsekLog.Warn(Tag, $"{label} NOT armed: no save folder (reason={reason})");
                 return;
             }
             heldSaveFolder = saveFolder;
+            heldKind = kind;
             ParsekLog.Warn(Tag,
-                $"Backup hold armed: save='{saveFolder}' reason={reason} - Parsek stays inert in this save "
-                + "(no recording, no career changes, its node saved back empty) until a load from the main menu retries the backup");
+                $"{label} armed: save='{saveFolder}' reason={reason} - Parsek stays inert in this save "
+                + (kind == HoldKind.LoadFault
+                    ? "(no recording, no career changes, its node saved back as loaded) until a load from the main menu retries the load"
+                    : "(no recording, no career changes, its node saved back empty) until a load from the main menu retries the backup"));
         }
 
-        /// <summary>Releases the hold so the load that called this retries the backup.</summary>
+        /// <summary>Releases the hold so the load that called this retries the backup (or the load).</summary>
         internal static void ClearHold(string reason)
         {
             if (heldSaveFolder == null)
                 return;
-            ParsekLog.Info(Tag, $"Backup hold cleared: save='{heldSaveFolder}' reason={reason}");
+            ParsekLog.Info(Tag, $"{HoldLabel(heldKind)} cleared: save='{heldSaveFolder}' reason={reason}");
             heldSaveFolder = null;
+            heldKind = HoldKind.BackupFailed;
+        }
+
+        /// <summary>The log name of a hold kind.</summary>
+        internal static string HoldLabel(HoldKind kind)
+        {
+            return kind == HoldKind.LoadFault ? "Load-fault hold" : "Backup hold";
         }
 
         internal static void ResetHoldForTesting()
         {
             heldSaveFolder = null;
+            heldKind = HoldKind.BackupFailed;
             automationFaultArmed = false;
         }
 

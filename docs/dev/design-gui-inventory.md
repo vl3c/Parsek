@@ -3,6 +3,13 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-05 (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER): one message text joins, no
+producer: `Parsek could not finish loading this save, so Parsek is switched off for it and keeps
+its saved data unchanged. Load the save again from the main menu to retry.`, queued once when a
+Cold load throws before its last store loaded (`ParsekScenario.EnterLoadFaultHold`) and posted
+by the existing settled-scene notice site in `ParsekHarmony`, like the pre-Parsek backup hold's
+notice, so 3.14 stays at **96** producers. No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-02 (todo REWATCH-END-WARP-SETTLE, `docs/dev/design-mission-rewatch.md`
 11.21): wording only. In a Mission Rewatch the Watching box's existing hint line reads `warp held:
 mission ends in N s  |  [ ] leave` during the 3 s settle at 1x before the end countdown and for a
