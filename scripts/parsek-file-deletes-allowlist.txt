@@ -29,8 +29,10 @@ Source/Parsek/Recording/SidecarFileCommitBatch.cs
 Source/Parsek/InGameTests/
 
 # Generic safe-write helpers (temp + rename of the caller's own target, and the
-# .loadmeta sidecar KSP writes next to a root save).
-Source/Parsek/LogIO/FileIOUtils.cs 12
+# .loadmeta sidecar KSP writes next to a root save, and the load sweep's restore of a
+# fixed-path store file an interrupted move-aside swap left missing: the ledger, game-state,
+# milestone and settings files, none in the three directories).
+Source/Parsek/LogIO/FileIOUtils.cs 16
 # Analyzer codec round trip: its own temp file.
 Source/Parsek/Analyzer/Rules/Inv10CodecRoundtrip.cs 1
 # Career-start snapshot: the root temp written by SaveGame, and its move INTO Parsek/Saves.
