@@ -5525,7 +5525,11 @@ down; `stockWouldPick=` names what stock's final step would take from the unfilt
 `forceGhost=true` the verb then calls `FlightGlobals.ForceSetActiveVessel` on the first ghost
 marker among the press's candidates and logs `cyclevessel forceGhost: ForceSetActiveVessel(ghost
 pid= vessel=) returned= activeBefore= activeAfter= result=`; the backstop answers with its own
-`Refused ForceSetActiveVessel to ghost map vessel '..' pid=..` Info line. A press that lands on a
+`Refused ForceSetActiveVessel to ghost map vessel '..' pid=..` Info line. Since todo
+GHOST-MAP-VESSEL-NEVER-LOADED (2026-12-05) a ghost map marker is never loaded, so it never reaches
+stock's candidate list (`CollectStockCandidates` admits only loaded vessels): on a live host a
+press reads `ghostPids=none ghostsDropped=0` and `forceGhost=true` answers `no-ghost`; the drop
+and the backstop stay as belts, pinned headlessly, and lane GC-4 now pins the never-seen shape. A press that lands on a
 vessel needing the map Switch-To's pre-switch handling (an armed switch segment focused on another
 vessel, or a live recording and a loaded, separately committed target; owner ruling 2026-11-18)
 answers `outcome=pre-switch-handoff`, `picked=` that vessel and `detail=auto-resolved` (the Merge /

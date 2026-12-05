@@ -53,6 +53,19 @@ audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11
   `vessel.situation` still sees the ghost as FLYING / SUB_ORBITAL / ORBITING / ESCAPING (never
   LANDED, SPLASHED or PRELAUNCH), so a poll that counts Owned vessels can still include it (T3).
 
+## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
+
+A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded
+by zeroing the load range of each of its seven situations in its own `vesselRanges` (todo
+GHOST-MAP-VESSEL-NEVER-LOADED; stock's `Vessel.Update` loads only when
+`Distance < vesselRanges.GetSituationRanges(situation).load`). A mod that rewrites every
+vessel's ranges (PhysicsRangeExtender writes larger load / unload / pack / unpack ranges into
+each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Prefix on
+`Vessel.Load` that refuses a ghost map vessel whatever its ranges say, with one Verbose
+`Refused Vessel.Load for ghost map vessel` line per ghost; a mod that calls `Vessel.Load`
+itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
+the part, turns off its colliders and renderers. Not checked on a modded install yet.
+
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
 
