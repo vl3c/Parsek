@@ -140,6 +140,115 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: the seam's one-shot load fault (LoadGame loadFault=<phase>, the LFH-1 lane)
+        // that does not throw in the real OnLoad, throws without holding the save, survives into
+        // a later load, or is kept by a held load instead of dropped.
+        [Fact]
+        public void TheSeamLoadFault_ThrowsEnteringItsPhaseOnce_HoldsTheSave_AndTheMainMenuRetryLoadsCleanly()
+        {
+            using (var fixture = new LoadFaultFixture(this))
+            {
+                try
+                {
+                    ConfigNode loaded = PopulatedSaveNode();
+                    string loadedText = loaded.ToString();
+                    Assert.True(PreParsekBackup.ArmAutomationLoadFault(
+                        "ledger-load", true, "LoadGame loadFault=ledger-load"));
+
+                    FaultRun run = fixture.RunColdLoad(null, loaded.CreateCopy(), saveAfter: true);
+
+                    Assert.True(run.Threw, "the seam's load fault did not reach OnLoad's caller");
+                    Assert.Null(PreParsekBackup.AutomationLoadFaultPhaseForTesting);
+                    Assert.True(PreParsekBackup.IsHoldActiveFor(fixture.SaveFolder));
+                    Assert.Equal(PreParsekBackup.HoldKind.LoadFault, PreParsekBackup.HeldKind);
+                    Assert.Contains(logLines, l => l.Contains("[INFO][Backup]")
+                        && l.Contains("Load fault taken by this OnLoad: it throws entering phase=ledger-load"));
+                    Assert.Contains(logLines, l => l.Contains("[WARN][Scenario]")
+                        && l.Contains("Load fault fired by the automation seam: OnLoad throws entering phase=ledger-load"));
+                    Assert.Contains(logLines, l => l.Contains("[WARN][Scenario]")
+                        && l.Contains("OnLoad threw (phase=ledger-load kind=Cold fault=InvalidOperationException) "
+                            + "before every save-scoped store loaded: holding the save"));
+                    Assert.Contains(logLines, l => l.Contains("[WARN][Backup]")
+                        && l.Contains("Load-fault hold armed: save='" + fixture.SaveFolder
+                            + "' reason=cold-load-fault:ledger-load"));
+                    Assert.Contains(logLines, l => l.Contains("Load phases: kind=Cold status=exception-held")
+                        && l.EndsWith(" injectedFault=ledger-load:fired", StringComparison.Ordinal));
+                    Assert.EndsWith(" status=exception-held", run.Timing);
+                    Assert.Equal(loadedText, run.Written.ToString());
+                    Assert.Contains(logLines, l => l.Contains(
+                        "OnSave: load-fault hold - wrote the loaded Parsek node back verbatim (5 entries)"));
+
+                    // An in-session load of the held save stays inert and drops a fault armed for it.
+                    Assert.True(PreParsekBackup.ArmAutomationLoadFault("routes", true, "test"));
+                    var next = new ParsekScenario();
+                    ParsekScenario.SetInstanceForTesting(next);
+                    logLines.Clear();
+                    next.OnLoad(run.Written.CreateCopy());
+                    next.OnDestroy();
+                    Assert.True(PreParsekBackup.IsHoldActiveFor(fixture.SaveFolder));
+                    Assert.Null(PreParsekBackup.AutomationLoadFaultPhaseForTesting);
+                    Assert.Contains(logLines, l => l.Contains("[WARN][Backup]")
+                        && l.Contains("Load fault disarmed unused (phase=routes)"));
+
+                    // The load from the main menu clears the hold; the fault was one-shot, so the
+                    // retry loads every store.
+                    StaticField("initialLoadDone").SetValue(null, false);
+                    StaticField("lastSaveFolder").SetValue(null, null);
+                    var retry = new ParsekScenario();
+                    ParsekScenario.SetInstanceForTesting(retry);
+                    logLines.Clear();
+                    retry.OnLoad(run.Written.CreateCopy());
+                    retry.OnDestroy();
+                    Assert.False(PreParsekBackup.IsAnyHoldArmed);
+                    Assert.Contains(logLines, l => l.Contains("Load-fault hold cleared: save='" + fixture.SaveFolder
+                        + "' reason=fresh load from the main menu: retrying the load"));
+                    Assert.Contains(logLines, l => l.Contains("OnLoad: every save-scoped store loaded (cold)"));
+                    Assert.DoesNotContain(logLines, l => l.Contains("Load fault fired by the automation seam"));
+                    Assert.DoesNotContain(logLines, l => l.Contains("injectedFault="));
+                }
+                finally
+                {
+                    PreParsekBackup.ResetHoldForTesting();
+                }
+            }
+        }
+
+        // catches: an injected fault that fires twice, on a phase it was not armed for, or that a
+        // load which never reaches its phase reports as fired.
+        [Fact]
+        public void OnLoadContext_ThrowsOnlyEnteringTheArmedPhase_AndTracesWhetherItFired()
+        {
+            try
+            {
+                PreParsekBackup.ResetHoldForTesting();
+                var quiet = new ParsekScenario.OnLoadContext(new ConfigNode("SCENARIO"), null);
+                quiet.Phase = "ledger-load";
+                Assert.Null(quiet.InjectedFaultPhase);
+                Assert.DoesNotContain("injectedFault=", quiet.FormatPhaseTrace());
+
+                Assert.True(PreParsekBackup.ArmAutomationLoadFault("routes", true, "test"));
+                var missed = new ParsekScenario.OnLoadContext(new ConfigNode("SCENARIO"), null);
+                Assert.Null(PreParsekBackup.AutomationLoadFaultPhaseForTesting);
+                missed.Phase = "entry";
+                missed.Phase = "ledger-load";
+                Assert.EndsWith("] injectedFault=routes:not-reached", missed.FormatPhaseTrace());
+
+                Assert.True(PreParsekBackup.ArmAutomationLoadFault("routes", true, "test"));
+                var hit = new ParsekScenario.OnLoadContext(new ConfigNode("SCENARIO"), null);
+                hit.Phase = "ledger-load";
+                var ex = Assert.Throws<InvalidOperationException>(() => hit.Phase = "routes");
+                Assert.Equal(ParsekScenario.OnLoadContext.InjectedLoadFaultMessagePrefix + "routes)", ex.Message);
+                Assert.Equal("routes", hit.Phase);
+                Assert.True(hit.InjectedFaultFired);
+                hit.Phase = "routes"; // fired once: no second throw
+                Assert.EndsWith("] injectedFault=routes:fired", hit.FormatPhaseTrace());
+            }
+            finally
+            {
+                PreParsekBackup.ResetHoldForTesting();
+            }
+        }
+
         [Fact]
         public void DecideLoadFaultHold_HoldsOnlyAColdLoadThatThrewBeforeItsLastStore()
         {
@@ -245,7 +354,9 @@ namespace Parsek.Tests
                     instance.OnLoad(saveNode);
                 }
                 catch (InvalidOperationException ex)
-                    when (ex.Message.StartsWith(StepRecorder.InjectedFaultPrefix, StringComparison.Ordinal))
+                    when (ex.Message.StartsWith(StepRecorder.InjectedFaultPrefix, StringComparison.Ordinal)
+                          || ex.Message.StartsWith(
+                              ParsekScenario.OnLoadContext.InjectedLoadFaultMessagePrefix, StringComparison.Ordinal))
                 {
                     run.Threw = true;
                 }

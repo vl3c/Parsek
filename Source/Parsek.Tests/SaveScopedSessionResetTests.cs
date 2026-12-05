@@ -487,6 +487,9 @@ namespace Parsek.Tests
             // not the visit's own return clears the Mission Rewatch session.
             [typeof(RewatchSession)] = () => RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER,
                 LoadReconcilePolicy.ColdReasonMainMenu),
+            // ParsekScenario.OnLoad (every load, Cold included): the OnLoadContext constructor
+            // takes the command seam's one-shot load fault (LoadGame loadFault=<phase>).
+            [typeof(PreParsekBackup)] = () => PreParsekBackup.TakeAutomationLoadFault(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).

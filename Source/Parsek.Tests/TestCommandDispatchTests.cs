@@ -422,6 +422,37 @@ namespace Parsek.Tests
             Assert.Equal(DispatchDecision.Execute, r.Decision);
         }
 
+        // catches: a load fault armed on a load that is not Cold (it would never fire, and the
+        // lane would read a missing hold as a product defect), or a misspelled phase sent and
+        // silently ignored.
+        [Fact]
+        public void LoadGame_LoadFault_FromTheMainMenu_Executes()
+        {
+            var r = TestCommandDispatcher.DecideDispatch(
+                CmdArgs("LoadGame", "loadFault=ledger-load"), MainMenu());
+            Assert.Equal(DispatchDecision.Execute, r.Decision);
+        }
+
+        [Fact]
+        public void LoadGame_LoadFault_OutsideTheMainMenu_Rejects_NotFromMainMenu()
+        {
+            var r = TestCommandDispatcher.DecideDispatch(
+                CmdArgs("LoadGame", "loadFault=ledger-load"), Flight());
+            Assert.Equal(DispatchDecision.Reject, r.Decision);
+            Assert.Equal(TestCommandLoadGame.LoadFaultNotFromMainMenuReason, r.Reason);
+        }
+
+        [Theory]
+        [InlineData("loadFault=Ledger-load")]
+        [InlineData("loadFault=ledger-recalculate")]
+        [InlineData("loadFault=")]
+        public void LoadGame_LoadFault_BadValue_Rejects_ArgInvalid(string argToken)
+        {
+            var r = TestCommandDispatcher.DecideDispatch(CmdArgs("LoadGame", argToken), MainMenu());
+            Assert.Equal(DispatchDecision.Reject, r.Decision);
+            Assert.Equal(TestCommandLoadGame.LoadFaultArgInvalidReason, r.Reason);
+        }
+
         [Theory]
         [InlineData("backupFault=Fail")]
         [InlineData("backupFault=true")]
