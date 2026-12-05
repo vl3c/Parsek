@@ -188,6 +188,18 @@ namespace Parsek.Tests
                 .AddPoint(100.0, 5.0, 6.0, 700.0), "one");
         }
 
+        /// <summary>
+        /// A background recording that ended at rest: points 100 to 120 and an end the recorder
+        /// kept raising to 5000 (no orbit segment, no tail), with the given ending.
+        /// </summary>
+        private static Recording LateEnd(string id, TerminalState? terminal)
+        {
+            return Load(new RecordingBuilder(id).WithRecordingId(id)
+                .AddPoint(100.0, 0.0, 0.0, 1000.0)
+                .AddPoint(110.0, 1.0, 2.0, 500.0)
+                .AddPoint(120.0, 2.0, 4.0, 80.0), id, terminal, 5000.0);
+        }
+
         /// <summary>Absolute 100-110, an on-rails orbit checkpoint 110-200, Absolute 200-210.</summary>
         private static Recording Checkpoint()
         {
@@ -245,6 +257,16 @@ namespace Parsek.Tests
             yield return new object[] { "checkpoint", 150.0, "None", "CheckpointSection", "None" };
             yield return new object[] { "checkpoint", 105.0, "Samples", "None", "FlatPoints" };
             yield return new object[] { "checkpoint", 205.0, "Samples", "None", "FlatPoints" };
+            // A surface ending holds its last sample inside the recording; any other ending
+            // with no tail shows nothing past the last sample.
+            yield return new object[] { "landed", 1000.0, "Samples", "None", "FlatPoints" };
+            yield return new object[] { "landed", 5000.0, "Samples", "None", "FlatPoints" };
+            yield return new object[] { "landed", 5000.5, "None", "OutsideRecording", "None" };
+            yield return new object[] { "splashed", 1000.0, "Samples", "None", "FlatPoints" };
+            yield return new object[] { "suborbital-late", 1000.0, "None", "OutsideSamples", "None" };
+            yield return new object[] { "orbiting-late", 1000.0, "None", "OutsideSamples", "None" };
+            yield return new object[] { "destroyed-late", 1000.0, "None", "OutsideSamples", "None" };
+            yield return new object[] { "open-late", 1000.0, "None", "OutsideSamples", "None" };
         }
 
         private static Recording Fixture(string name)
@@ -259,6 +281,12 @@ namespace Parsek.Tests
                 case "single-shadow": return SingleShadowSample();
                 case "one": return SinglePoint();
                 case "checkpoint": return Checkpoint();
+                case "landed": return LateEnd("landed", TerminalState.Landed);
+                case "splashed": return LateEnd("splashed", TerminalState.Splashed);
+                case "suborbital-late": return LateEnd("suborbital-late", TerminalState.SubOrbital);
+                case "orbiting-late": return LateEnd("orbiting-late", TerminalState.Orbiting);
+                case "destroyed-late": return LateEnd("destroyed-late", TerminalState.Destroyed);
+                case "open-late": return LateEnd("open-late", null);
                 default: throw new ArgumentException(name);
             }
         }
@@ -464,12 +492,129 @@ namespace Parsek.Tests
                 && l.Contains("Map marker placement refused: rec=#7 id=docking ut=120.0 reason=body-missing"));
         }
 
+        // ---- the surface ending holds its last sample ----
+
+        [Fact]
+        public void Plan_LandedPastItsLastSample_HoldsTheLastSampleUntilItsEnd()
+        {
+            Recording landed = LateEnd("landed", TerminalState.Landed);
+
+            GhostMapPlacementResolver.PlacementPlan plan = Plan(landed, 1000.0);
+
+            Assert.Equal(5000.0, landed.EndUT);
+            Assert.True(plan.SurfaceHold);
+            Assert.Equal(GhostMapPlacementResolver.SampleFrames.FlatPoints, plan.Frames);
+            Assert.Equal(120.0, plan.Sampled.ut);
+            Assert.Equal(2.0, plan.Sampled.latitude, 9);
+            Assert.Equal(4.0, plan.Sampled.longitude, 9);
+            Assert.Equal(80.0, plan.Sampled.altitude, 9);
+            Assert.False(Plan(landed, 115.0).SurfaceHold);
+            Assert.True(GhostMapPlacementResolver.TryGetSurfaceHoldUT(landed, 1000.0, out double holdUT));
+            Assert.Equal(120.0, holdUT);
+            Assert.False(GhostMapPlacementResolver.TryGetSurfaceHoldUT(landed, 120.0, out _));
+            Assert.False(GhostMapPlacementResolver.TryGetSurfaceHoldUT(landed, 5001.0, out _));
+        }
+
+        [Fact]
+        public void Plan_SubOrbitalPastItsLastSampleWithNoTail_IsRefusedNotParkedInMidAir()
+        {
+            GhostMapPlacementResolver.PlacementPlan plan =
+                Plan(LateEnd("sub", TerminalState.SubOrbital), 1000.0);
+
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.None, plan.Source);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.OutsideSamples, plan.Refusal);
+            Assert.False(plan.SurfaceHold);
+        }
+
+        [Fact]
+        public void IsInsidePlacementSpan_AdmitsTheSurfaceHold_TheTrackingStationGateFollows()
+        {
+            // The Tracking Station marker's time gate reads this, so it admits every time the
+            // resolver places (it used to read the points-or-tail gate alone).
+            Recording landed = LateEnd("landed", TerminalState.Landed);
+            Recording sub = LateEnd("sub", TerminalState.SubOrbital);
+
+            Assert.True(GhostMapPlacementResolver.IsInsidePlacementSpan(landed, 1000.0));
+            Assert.False(GhostPlaybackLogic.IsInsidePointsOrTail(landed, 1000.0));
+            Assert.False(GhostMapPlacementResolver.IsInsidePlacementSpan(sub, 1000.0));
+            Assert.True(GhostMapPlacementResolver.IsInsidePlacementSpan(sub, 110.0));
+            Assert.False(GhostMapPlacementResolver.IsInsidePlacementSpan(landed, 5001.0));
+            Assert.True(GhostMapPlacementResolver.IsInsidePlacementSpan(CrashTail(), 250.0));
+        }
+
+        [Fact]
+        public void TryResolve_SurfaceHold_LogsTheHold()
+        {
+            var ts = new GhostMapPlacementResolver("TrackingStation", "TS marker", "ts-marker-", null,
+                bodyLookup: name => TestBodyRegistry.CreateBody(name, 600000.0, 3.5316e12));
+            int cache = -1;
+
+            Assert.True(ts.TryResolve(LateEnd("landed", TerminalState.Landed), 4, 1000.0, 0.0, ref cache,
+                out GhostMapPlacementResolver.GhostMapPlacement placement));
+
+            Assert.True(placement.SurfaceHold);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, placement.Source);
+            Assert.Contains(logLines, l => l.Contains("[TrackingStation]")
+                && l.Contains("TS marker holds the surface ending at its last sample: rec=#4 id=landed ut=1000.0 lastPointUT=120.0 endUT=5000.0 body=Kerbin"));
+        }
+
+        // ---- a refusal the drawn polyline covers: ride it ----
+
+        [Fact]
+        public void CheckpointStretchTheTrajectoryPolylineOwns_BothScenesRideTheLine()
+        {
+            // The polyline draws a frameless orbit checkpoint stretch through its conic gap fill
+            // (Absolute 100-110, checkpoint 110-200, Absolute 200-210; the leg owned at 150).
+            // The resolver refuses the checkpoint time; the flight marker and the Tracking
+            // Station marker then both ride the drawn line instead of dropping the icon.
+            GhostMapPlacementResolver.PlacementPlan plan = Plan(Checkpoint(), 150.0);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.CheckpointSection, plan.Refusal);
+
+            bool flightRides = GhostMapPlacementResolver.ShouldAttemptPolylineRide(
+                placed: false, plan.Refusal, polylineOwnsPhase: true);
+            bool trackingStationRides = GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(
+                plan.Refusal, polylineOwnsPhase: true);
+
+            Assert.True(flightRides);
+            Assert.Equal(flightRides, trackingStationRides);
+            Assert.False(GhostMapPlacementResolver.ShouldAttemptPolylineRide(
+                placed: false, plan.Refusal, polylineOwnsPhase: false));
+        }
+
+        [Theory]
+        [InlineData("None", false)]
+        [InlineData("RecordingNull", false)]
+        [InlineData("OutsideRecording", false)]
+        [InlineData("OutsideSamples", true)]
+        [InlineData("CheckpointSection", true)]
+        [InlineData("RelativeNotCovered", true)]
+        [InlineData("RelativeEndpointWithoutShadow", true)]
+        [InlineData("MissingBody", true)]
+        public void ShouldRidePolylineOnRefusal_NeverOutsideTheRecording(string refusal, bool rides)
+        {
+            var r = (GhostMapPlacementResolver.PlacementRefusal)Enum.Parse(
+                typeof(GhostMapPlacementResolver.PlacementRefusal), refusal);
+
+            Assert.Equal(rides, GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(r, polylineOwnsPhase: true));
+            Assert.False(GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(r, polylineOwnsPhase: false));
+            Assert.Equal(rides, GhostMapPlacementResolver.ShouldAttemptPolylineRide(false, r, true));
+        }
+
+        [Fact]
+        public void ShouldAttemptPolylineRide_PlacedRidesOnlyWhileThePolylineOwnsThePhase()
+        {
+            var none = GhostMapPlacementResolver.PlacementRefusal.None;
+            Assert.True(GhostMapPlacementResolver.ShouldAttemptPolylineRide(true, none, true));
+            Assert.False(GhostMapPlacementResolver.ShouldAttemptPolylineRide(true, none, false));
+        }
+
         // ---- flight versus Tracking Station parity ----
 
         public static IEnumerable<object[]> ParityFixtures()
         {
             foreach (string name in new[]
-                { "ascent", "crash", "late", "docking", "docking-no-shadow", "single-shadow", "one", "checkpoint" })
+                { "ascent", "crash", "late", "docking", "docking-no-shadow", "single-shadow", "one", "checkpoint",
+                  "landed", "suborbital-late" })
                 yield return new object[] { name };
         }
 
@@ -479,45 +624,86 @@ namespace Parsek.Tests
         {
             // The flight marker keeps one waypoint cache per recording across frames; the
             // Tracking Station marker keeps its own, and its overlap, focus and CommNet reads
-            // start cold. Sweep the span forward and back: every cache state must give the same
-            // placement, and both scenes construct the same resolver around it.
+            // start cold. Sweep the span forward and back with a real body so the placements
+            // succeed: every cache state must give the same plan, and both scenes must give
+            // the same source, sample frames, sampled point and world position.
             Recording rec = Fixture(fixture);
+            var bodies = new Dictionary<string, CelestialBody>(StringComparer.Ordinal);
+            Func<string, CelestialBody> lookup = name =>
+            {
+                if (string.IsNullOrEmpty(name))
+                    return null;
+                if (!bodies.TryGetValue(name, out CelestialBody body))
+                {
+                    body = TestBodyRegistry.CreateBody(name, 600000.0, 3.5316e12);
+                    bodies[name] = body;
+                }
+                return body;
+            };
             var flight = new GhostMapPlacementResolver("GhostMap", "Map marker", "map-marker-",
                 (int index, out Vector3d pos) => { pos = Vector3d.zero; return false; },
-                bodyLookup: name => null);
+                bodyLookup: lookup);
             var trackingStation = new GhostMapPlacementResolver("TrackingStation", "TS marker", "ts-marker-", null,
-                bodyLookup: name => null);
+                bodyLookup: lookup);
             int flightCache = -1;
             int tsCache = -1;
             int checkedUTs = 0;
+            int sampled = 0;
+            int max = fixture.EndsWith("-late", StringComparison.Ordinal) || fixture == "landed" ? 5010 : 430;
             for (int pass = 0; pass < 2; pass++)
             {
                 for (int step = 0; step <= 340; step++)
                 {
-                    double ut = pass == 0 ? 90.0 + step : 430.0 - step;
+                    double span = max - 90.0;
+                    double ut = pass == 0 ? 90.0 + span * step / 340.0 : max - span * step / 340.0;
                     GhostMapPlacementResolver.PlacementPlan flightPlan =
                         GhostMapPlacementResolver.Plan(rec, ut, ref flightCache);
                     int cold = -1;
                     GhostMapPlacementResolver.PlacementPlan coldPlan =
                         GhostMapPlacementResolver.Plan(rec, ut, ref cold);
-                    flight.TryResolve(rec, 0, ut, 0.0, ref flightCache,
+                    bool flightPlaced = flight.TryResolve(rec, 0, ut, 0.0, ref flightCache,
                         out GhostMapPlacementResolver.GhostMapPlacement fromFlight);
-                    trackingStation.TryResolve(rec, 0, ut, 0.0, ref tsCache,
+                    bool tsPlaced = trackingStation.TryResolve(rec, 0, ut, 0.0, ref tsCache,
                         out GhostMapPlacementResolver.GhostMapPlacement fromTs);
 
                     Assert.Equal(coldPlan.Source, flightPlan.Source);
                     Assert.Equal(coldPlan.Refusal, flightPlan.Refusal);
+                    Assert.Equal(coldPlan.Frames, flightPlan.Frames);
+                    Assert.Equal(coldPlan.SurfaceHold, flightPlan.SurfaceHold);
+                    Assert.Equal(coldPlan.Sampled.ut, flightPlan.Sampled.ut);
                     Assert.Equal(coldPlan.Sampled.latitude, flightPlan.Sampled.latitude);
                     Assert.Equal(coldPlan.Sampled.longitude, flightPlan.Sampled.longitude);
                     Assert.Equal(coldPlan.Sampled.altitude, flightPlan.Sampled.altitude);
+
+                    Assert.Equal(tsPlaced, flightPlaced);
+                    Assert.Equal(fromTs.Source, fromFlight.Source);
                     Assert.Equal(fromTs.Refusal, fromFlight.Refusal);
+                    Assert.Equal(fromTs.Frames, fromFlight.Frames);
+                    Assert.Equal(fromTs.SurfaceHold, fromFlight.SurfaceHold);
+                    Assert.Equal(fromTs.Sampled.ut, fromFlight.Sampled.ut);
                     Assert.Equal(fromTs.Sampled.latitude, fromFlight.Sampled.latitude);
                     Assert.Equal(fromTs.Sampled.longitude, fromFlight.Sampled.longitude);
                     Assert.Equal(fromTs.Sampled.altitude, fromFlight.Sampled.altitude);
+                    Assert.Equal(fromTs.WorldPos.x, fromFlight.WorldPos.x);
+                    Assert.Equal(fromTs.WorldPos.y, fromFlight.WorldPos.y);
+                    Assert.Equal(fromTs.WorldPos.z, fromFlight.WorldPos.z);
+                    if (coldPlan.Source == GhostMapPlacementResolver.PlacementSource.Samples)
+                    {
+                        // A sample plan always places once the body is found.
+                        Assert.True(flightPlaced);
+                        Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, fromFlight.Source);
+                        sampled++;
+                    }
                     checkedUTs++;
                 }
             }
             Assert.Equal(682, checkedUTs);
+            // The one-sample docking shadow never covers a span (two samples needed), so it
+            // never places; every other fixture places from samples somewhere in the sweep.
+            if (fixture == "single-shadow")
+                Assert.Equal(0, sampled);
+            else
+                Assert.True(sampled > 0, "the sweep placed no sample: " + fixture);
         }
 
         [Fact]
@@ -541,6 +727,12 @@ namespace Parsek.Tests
                 Assert.DoesNotContain("TryGetTailSlideWorldPosition(", text);
             }
             Assert.Contains("placementResolver.TryResolveMeshPose(", flight);
+            // A refusal rides the drawn polyline through the shared decision in both scenes.
+            Assert.Contains("GhostMapPlacementResolver.ShouldAttemptPolylineRide(", flight);
+            Assert.Contains("GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(", flight);
+            Assert.Contains("GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(", trackingStation);
+            Assert.Contains("GhostMapPlacementResolver.IsInsidePlacementSpan(", trackingStation);
+            Assert.DoesNotContain("GhostPlaybackLogic.IsInsidePointsOrTail(", trackingStation);
         }
 
         private static string StripComments(string source)

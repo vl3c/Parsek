@@ -23,8 +23,16 @@ namespace Parsek
     /// only where they cover the UT, never clamped to an end;</item>
     /// <item>otherwise the recorded points, interpolated between the two samples around the UT,
     /// never past the first or last sample, with a Relative endpoint read through its
-    /// body-fixed shadow (<see cref="FlatPointFrameDispatch"/>) or refused.</item>
+    /// body-fixed shadow (<see cref="FlatPointFrameDispatch"/>) or refused;</item>
+    /// <item>one exception to the last-sample rule: a recording that ended on the surface
+    /// (Landed or Splashed) holds its last sample until its end, because a background
+    /// recording keeps raising its end to the current UT while the vessel sits still with no
+    /// samples and no tail. Any other ending with no tail shows nothing past its last sample
+    /// (it would be parked in mid-air).</item>
     /// </list>
+    /// A refusal is not always the end: where the trajectory polyline owns the phase, the scene
+    /// rides the drawn line instead (<see cref="ShouldRidePolylineOnRefusal"/>; the polyline
+    /// draws across a frameless orbit checkpoint stretch through its conic gap fill).
     /// The flight scene adds today's 3D model rule ahead of these, through the
     /// <see cref="MeshPoseProbe"/> it constructs the resolver with: a positioned, visible ghost
     /// model wins unless the polyline owns the phase. The Tracking Station has no model.
@@ -80,6 +88,9 @@ namespace Parsek
             public double LastPointUT;
             public TrajectoryPoint Sampled;
             public string BodyName;
+            /// <summary>True when a surface ending holds the last sample
+            /// (<see cref="TryGetSurfaceHoldUT"/>).</summary>
+            public bool SurfaceHold;
         }
 
         /// <summary>A resolved placement: world position, body and, for samples, the
@@ -92,6 +103,7 @@ namespace Parsek
             public Vector3d WorldPos;
             public CelestialBody Body;
             public TrajectoryPoint Sampled;
+            public bool SurfaceHold;
         }
 
         /// <summary>
@@ -115,6 +127,8 @@ namespace Parsek
         private readonly Dictionary<string, string> slideKeys =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> sampleKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> holdKeys =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string[]> refusalKeys =
             new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -179,26 +193,101 @@ namespace Parsek
                 return plan;
             }
 
-            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, ut);
-            if (sectionIdx >= 0)
-            {
-                TrackSection section = rec.TrackSections[sectionIdx];
-                if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-                    return Refuse(PlacementRefusal.CheckpointSection);
-                if (section.referenceFrame == ReferenceFrame.Relative)
-                {
-                    // The section's lat/lon/alt are anchor-local metres; only the recorded
-                    // body-fixed frames place it, and only inside their own span.
-                    if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(section, ut, out _, out _))
-                        return Refuse(PlacementRefusal.RelativeNotCovered);
-                    int shadowIndex = -1;
-                    return PlanFromSamples(
-                        section.bodyFixedFrames, null, ut, ref shadowIndex, SampleFrames.BodyFixedShadow);
-                }
-            }
+            // A surface ending holds its last sample: every rule below then reads that UT.
+            bool surfaceHold = TryGetSurfaceHoldUT(rec, ut, out double holdUT);
+            double sampleUT = surfaceHold ? holdUT : ut;
 
-            return PlanFromSamples(
-                rec.Points, rec.TrackSections, ut, ref cachedIndex, SampleFrames.FlatPoints);
+            PlacementPlan sampled;
+            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, sampleUT);
+            TrackSection section = sectionIdx >= 0 ? rec.TrackSections[sectionIdx] : default(TrackSection);
+            if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                return Refuse(PlacementRefusal.CheckpointSection);
+            if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.Relative)
+            {
+                // The section's lat/lon/alt are anchor-local metres; only the recorded
+                // body-fixed frames place it, and only inside their own span.
+                if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(section, sampleUT, out _, out _))
+                    return Refuse(PlacementRefusal.RelativeNotCovered);
+                int shadowIndex = -1;
+                sampled = PlanFromSamples(
+                    section.bodyFixedFrames, null, sampleUT, ref shadowIndex, SampleFrames.BodyFixedShadow);
+            }
+            else
+            {
+                sampled = PlanFromSamples(
+                    rec.Points, rec.TrackSections, sampleUT, ref cachedIndex, SampleFrames.FlatPoints);
+            }
+            sampled.SurfaceHold = surfaceHold && sampled.Refusal == PlacementRefusal.None;
+            return sampled;
+        }
+
+        /// <summary>
+        /// True with the last flat sample's UT when <paramref name="ut"/> lies after the last
+        /// recorded point but inside the recording, and the recording ended on the surface. The
+        /// surface test is the terminal state (<see cref="ParsekFlight.IsSurfaceTerminalState"/>,
+        /// Landed or Splashed, the same definition the spawn and ghost CommNet paths read): it is
+        /// stamped at commit from the vessel's own situation, so it holds for a background
+        /// recording whose end the recorder kept raising after its last sample. A per-point or
+        /// per-section situation is not used: an on-rails landed vessel records no section for
+        /// that time. Pure.
+        /// </summary>
+        internal static bool TryGetSurfaceHoldUT(Recording rec, double ut, out double holdUT)
+        {
+            holdUT = 0.0;
+            if (rec?.Points == null || rec.Points.Count == 0)
+                return false;
+            if (!ParsekFlight.IsSurfaceTerminalState(rec.TerminalStateValue))
+                return false;
+            double lastPointUT = rec.Points[rec.Points.Count - 1].ut;
+            if (!(ut > lastPointUT + EndSlackSeconds) || ut > rec.EndUT + EndSlackSeconds)
+                return false;
+            holdUT = lastPointUT;
+            return true;
+        }
+
+        /// <summary>
+        /// The time gate for a marker that draws from the recording: inside the recorded
+        /// points, on an orbit tail past them (<see cref="GhostPlaybackLogic.IsInsidePointsOrTail"/>),
+        /// or held at the last sample of a surface ending (<see cref="TryGetSurfaceHoldUT"/>),
+        /// so the Tracking Station's gate admits every time this resolver places. Pure.
+        /// </summary>
+        internal static bool IsInsidePlacementSpan(Recording rec, double ut)
+        {
+            return GhostPlaybackLogic.IsInsidePointsOrTail(rec, ut)
+                || TryGetSurfaceHoldUT(rec, ut, out _);
+        }
+
+        /// <summary>
+        /// Whether a scene rides the drawn polyline when the resolver refused: only while the
+        /// polyline owns the phase, and never for a time outside the recording (rule 1). The
+        /// polyline draws across a frameless orbit checkpoint stretch (its conic gap fill), so
+        /// a refused checkpoint time still has an on-line position there. The ride itself
+        /// self-gates on the leg having drawn this frame. Both scenes read this. Pure.
+        /// </summary>
+        internal static bool ShouldRidePolylineOnRefusal(PlacementRefusal refusal, bool polylineOwnsPhase)
+        {
+            if (!polylineOwnsPhase)
+                return false;
+            switch (refusal)
+            {
+                case PlacementRefusal.None:
+                case PlacementRefusal.RecordingNull:
+                case PlacementRefusal.OutsideRecording:
+                    return false;
+                default:
+                    return true;
+            }
+        }
+
+        /// <summary>
+        /// The flight marker's ride decision: while the polyline owns the phase it rides over a
+        /// placed position (the line is drawn rotated off the body-fixed track on an anchored
+        /// leg) and over a refusal <see cref="ShouldRidePolylineOnRefusal"/> allows. Pure.
+        /// </summary>
+        internal static bool ShouldAttemptPolylineRide(
+            bool placed, PlacementRefusal refusal, bool polylineOwnsPhase)
+        {
+            return polylineOwnsPhase && (placed || ShouldRidePolylineOnRefusal(refusal, true));
         }
 
         private static PlacementPlan Refuse(PlacementRefusal refusal)
@@ -306,6 +395,7 @@ namespace Parsek
                 Refusal = plan.Refusal,
                 Frames = plan.Frames,
                 Sampled = plan.Sampled,
+                SurfaceHold = plan.SurfaceHold,
             };
             if (plan.Refusal != PlacementRefusal.None)
                 return Refused(ref placement, plan.Refusal, rec, recordingIndex, ut);
@@ -313,7 +403,9 @@ namespace Parsek
             CelestialBody body = bodyLookup != null
                 ? bodyLookup(plan.BodyName)
                 : FindBodyByName(plan.BodyName);
-            if (body == null)
+            // A reference test: a body is never destroyed while the scene runs, and Unity's
+            // overloaded null would read a headless test body as missing.
+            if (ReferenceEquals(body, null))
                 return Refused(ref placement, PlacementRefusal.MissingBody, rec, recordingIndex, ut);
             placement.Body = body;
 
@@ -337,7 +429,10 @@ namespace Parsek
                         TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
                             plan.Sampled.longitude, bodyFixedShiftSeconds, body),
                         plan.Sampled.altitude);
-                    LogSamples(rec, recordingIndex, ut, plan);
+                    if (plan.SurfaceHold)
+                        LogSurfaceHold(rec, recordingIndex, ut, plan);
+                    else
+                        LogSamples(rec, recordingIndex, ut, plan);
                     break;
             }
             placement.WorldPos = world;
@@ -432,6 +527,28 @@ namespace Parsek
                     "{0} placed from samples: rec=#{1} id={2} ut={3:F1} frames={4} body={5}",
                     s.Prefix, s.RecordingIndex, s.RecordingId ?? "(none)", s.UT,
                     s.Predicted ? "body-fixed-shadow" : "flat-points", s.Text ?? "(null)"),
+                5.0);
+        }
+
+        private void LogSurfaceHold(Recording rec, int recordingIndex, double ut, PlacementPlan plan)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(logTag,
+                Key(holdKeys, "surface-hold-", rec.RecordingId),
+                new LogState
+                {
+                    Prefix = logPrefix,
+                    RecordingId = rec.RecordingId,
+                    RecordingIndex = recordingIndex,
+                    UT = ut,
+                    A = plan.Sampled.ut,
+                    B = rec.EndUT,
+                    Text = plan.BodyName,
+                },
+                s => string.Format(CultureInfo.InvariantCulture,
+                    "{0} holds the surface ending at its last sample: rec=#{1} id={2} ut={3:F1} lastPointUT={4:F1} endUT={5:F1} body={6}",
+                    s.Prefix, s.RecordingIndex, s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.Text ?? "(null)"),
                 5.0);
         }
 

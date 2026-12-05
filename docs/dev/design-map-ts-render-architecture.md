@@ -1290,7 +1290,12 @@ included; the orbit tail, then the slide below; an `OrbitalCheckpoint` stretch i
 conic phase, the stock icon's); a Relative stretch only through `bodyFixedFrames` that cover the
 UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
 interpolated between the two samples around the UT, never past the first or last sample, with a
-Relative endpoint read through `FlatPointFrameDispatch` or refused. The flight scene adds the 3D
+Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended
+Landed or Splashed holds its last sample up to its end (`TryGetSurfaceHoldUT`; the Tracking
+Station marker's time gate reads the same span through `IsInsidePlacementSpan`), any other ending
+with no tail shows nothing there. A refusal inside the recording still rides the drawn polyline
+where it owns the phase (`ShouldRidePolylineOnRefusal`: the polyline draws a frameless orbit
+checkpoint stretch through its conic gap fill), in both scenes. The flight scene adds the 3D
 model's pose ahead of these through a probe (`TryResolveMeshPose`: a positioned visible model,
 unless the polyline owns the phase). The Tracking Station used to answer the lower bracket
 sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp

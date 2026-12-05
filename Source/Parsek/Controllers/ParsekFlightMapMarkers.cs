@@ -539,13 +539,24 @@ namespace Parsek
                         GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                             kvp.Key, currentUT, sampleUT, flight.Engine.CurrentLoopUnits);
 
-                    if (!TryComputeGhostWorldPosition(
-                            kvp.Key,
-                            committed,
-                            sampleUT,
-                            out markerPos,
-                            out GhostMapPlacementResolver.PlacementRefusal refusal,
-                            markerBodyFixedShift))
+                    bool placed = TryComputeGhostWorldPosition(
+                        kvp.Key,
+                        committed,
+                        sampleUT,
+                        out markerPos,
+                        out GhostMapPlacementResolver.PlacementRefusal refusal,
+                        markerBodyFixedShift);
+
+                    // Ride the conic-anchored polyline: while the trajectory polyline owns this phase, the
+                    // labeled marker (icon + label) sits ON the drawn burn line instead of the body-fixed
+                    // head, which is ~96 deg off the loiter/hyperbola conics under the loop shift. Samples
+                    // the same per-frame drawn points the line uses, so it matches exactly; a no-op outside
+                    // an anchored leg or when the leg was not drawn this frame. A refused placement still
+                    // rides where the resolver allows it (the polyline draws a frameless orbit checkpoint
+                    // stretch through its conic gap fill, as the Tracking Station marker rides it).
+                    bool rideAttempted = kvp.Key < committed.Count
+                        && GhostMapPlacementResolver.ShouldAttemptPolylineRide(placed, refusal, polylinePhase);
+                    if (!placed && !rideAttempted)
                     {
                         summary.PositionFailure++;
                         if (refusal == GhostMapPlacementResolver.PlacementRefusal.MissingBody)
@@ -554,13 +565,6 @@ namespace Parsek
                         EmitMarkerDecision();
                         continue;
                     }
-
-                    // Ride the conic-anchored polyline: while the trajectory polyline owns this phase, the
-                    // labeled marker (icon + label) sits ON the drawn burn line instead of the body-fixed
-                    // head, which is ~96 deg off the loiter/hyperbola conics under the loop shift. Samples
-                    // the same per-frame drawn points the line uses, so it matches exactly; a no-op outside
-                    // an anchored leg or when the leg was not drawn this frame.
-                    bool rideAttempted = polylinePhase && kvp.Key < committed.Count;
                     if (rideAttempted
                         && Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
                             committed[kvp.Key].RecordingId, sampleUT, out Vector3 onLineMarkerPos,
@@ -575,6 +579,22 @@ namespace Parsek
                                 "pidless-polyline-ride." + committed[kvp.Key].RecordingId,
                                 "PID-less marker rides its own polyline: rec=" + kvp.Key
                                     + " recId=" + committed[kvp.Key].RecordingId);
+                        if (!placed)
+                            ParsekLog.VerboseRateLimited(
+                                "GhostMap",
+                                "refused-polyline-ride." + committed[kvp.Key].RecordingId,
+                                "Map marker rides the polyline over a refused placement: rec=" + kvp.Key
+                                    + " recId=" + committed[kvp.Key].RecordingId
+                                    + " reason=" + GhostMapPlacementResolver.DescribeRefusal(refusal));
+                    }
+                    else if (!placed)
+                    {
+                        summary.PositionFailure++;
+                        if (refusal == GhostMapPlacementResolver.PlacementRefusal.MissingBody)
+                            summary.MissingBody++;
+                        decOutcome = MapRenderTrace.MarkerOutcome.SkippedPositionFail;
+                        EmitMarkerDecision();
+                        continue;
                     }
                 }
 
@@ -819,9 +839,13 @@ namespace Parsek
                 return false;
             }
 
-            // Body-fixed head for the instance; skip on failure (out-of-window / between legs).
+            // Body-fixed head for the instance; skip on failure (out-of-window / between legs),
+            // except where the resolver lets a refusal ride the line (an orbit checkpoint stretch
+            // the polyline draws through its conic gap fill). The instance always rides.
             if (!TryComputeGhostWorldPosition(
-                    recordingIndex, committed, headUT, out Vector3 markerPos, out _))
+                    recordingIndex, committed, headUT, out Vector3 markerPos,
+                    out GhostMapPlacementResolver.PlacementRefusal refusal)
+                && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(refusal, true))
                 return false;
 
             // Ride the SINGLE shared polyline at this instance's head; never draw off-line.

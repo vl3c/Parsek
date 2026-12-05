@@ -986,12 +986,15 @@ namespace Parsek
                         out _,
                         out sampledPoint,
                         out resolveReason,
+                        out GhostMapPlacementResolver.PlacementRefusal tsRefusal,
                         tsBodyFixedShift);
                     if (resolved)
                     {
                         atmosCachedIndices[i] = cached;
                     }
-                    else if (Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
+                    else if (GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(
+                            tsRefusal, polylineOwnsPhase: true)
+                        && Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
                             rec.RecordingId, effUT, out Vector3 riddenWorldPos))
                     {
                         // Playtest-12 follow-up (icon vanished on the gap-filled landing chord): the
@@ -1218,7 +1221,7 @@ namespace Parsek
             // Past the last recorded point the ghost rides its orbit tail (a crash or landing
             // coast has no proto icon, so this marker is its only one): inside the tail the
             // marker draws, past the recording's end it does not.
-            if (!GhostPlaybackLogic.IsInsidePointsOrTail(rec, currentUT))
+            if (!GhostMapPlacementResolver.IsInsidePlacementSpan(rec, currentUT))
                 return AtmosphericMarkerSkipReason.OutsideTimeRange;
             if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
                 return AtmosphericMarkerSkipReason.SuppressedByChainFilter;
@@ -1411,7 +1414,9 @@ namespace Parsek
             // between legs). A fresh local cache index per call is fine (N <= 20 cycles).
             int cached = -1;
             if (!TryResolveRecordingWorldPosition(
-                    rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _))
+                    rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
+                    out GhostMapPlacementResolver.PlacementRefusal refusal)
+                && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(refusal, polylineOwnsPhase: true))
                 return false;
 
             // Ride the SINGLE shared polyline at this instance's head; never draw off-line. GAP-1: use
@@ -1983,7 +1988,28 @@ namespace Parsek
             out Vector3d worldPos,
             out CelestialBody body,
             out TrajectoryPoint sampledPoint,
+            out string reason)
+        {
+            return TryResolveRecordingWorldPosition(
+                recording, recordingIndex, currentUT, ref cachedIndex,
+                out worldPos, out body, out sampledPoint, out reason, out _);
+        }
+
+        /// <summary>
+        /// <see cref="TryResolveRecordingWorldPosition(Recording,int,double,ref int,out Vector3d,out CelestialBody,out TrajectoryPoint,out string)"/>
+        /// with the refusal itself, for the callers that ride the polyline on a refusal
+        /// (<see cref="GhostMapPlacementResolver.ShouldRidePolylineOnRefusal"/>).
+        /// </summary>
+        private bool TryResolveRecordingWorldPosition(
+            Recording recording,
+            int recordingIndex,
+            double currentUT,
+            ref int cachedIndex,
+            out Vector3d worldPos,
+            out CelestialBody body,
+            out TrajectoryPoint sampledPoint,
             out string reason,
+            out GhostMapPlacementResolver.PlacementRefusal refusal,
             double bodyFixedShiftSeconds = 0.0)
         {
             bool placed = placementResolver.TryResolve(
@@ -1992,6 +2018,7 @@ namespace Parsek
             worldPos = placement.WorldPos;
             body = placement.Body;
             sampledPoint = placement.Sampled;
+            refusal = placement.Refusal;
             reason = placed ? null : GhostMapPlacementResolver.DescribeRefusal(placement.Refusal);
             return placed;
         }
