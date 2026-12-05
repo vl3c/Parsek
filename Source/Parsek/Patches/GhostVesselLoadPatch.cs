@@ -529,15 +529,41 @@ namespace Parsek.Patches
     }
 
     /// <summary>
-    /// Makes a ghost map ProtoVessel physics-inert the moment KSP instantiates its parts.
-    /// The marker is created unloaded (its creation-time hardening sees zero parts), and
-    /// KSP loads it later when it enters physics range: <c>Vessel.Load</c> runs
-    /// <c>protoVessel.LoadObjects()</c>, which builds the placeholder part with stock
-    /// tolerances and live colliders. <see cref="GhostVesselLoadPatch"/> keeps it packed,
-    /// but a packed part still collides, so a real vessel unpacking into the marker's
-    /// position was damaged (EX-2 reading 2026-09-23_2103: a probe broke into 7 debris).
-    /// The part's renderers are disabled too: a loaded marker was drawn as a stray barometer
-    /// beside the ghost it stands for (todo GHOST-MARKER-PART-DRAWN).
+    /// The belt behind the zeroed load ranges (<see cref="GhostMapLoadPolicy"/>): refuses
+    /// <c>Vessel.Load</c> for a ghost map vessel, so a caller that ignores the vessel's own
+    /// ranges (a mod that rewrites every vessel's ranges, a direct call) still cannot load
+    /// it. The camera drone is not a ghost map vessel and keeps its load path. No game-mode
+    /// gate: the ghost pid set is empty when Parsek is inert, so the check is a no-op there.
+    /// </summary>
+    [HarmonyPatch(typeof(Vessel), nameof(Vessel.Load))]
+    internal static class GhostVesselNeverLoadPatch
+    {
+        static bool Prefix(Vessel __instance)
+        {
+            if ((object)__instance == null)
+                return true;
+            uint pid = __instance.persistentId;
+            if (!ShouldRefuse(pid))
+                return true;
+            GhostMapLoadPolicy.LogRefusedLoad(pid, __instance.vesselName);
+            return false;
+        }
+
+        internal static bool ShouldRefuse(uint persistentId)
+        {
+            return GhostMapLoadPolicy.ShouldRefuseLoad(GhostMapPresence.IsGhostMapVessel(persistentId));
+        }
+    }
+
+    /// <summary>
+    /// Makes a ghost map ProtoVessel physics-inert if KSP ever does instantiate its parts.
+    /// A ghost map vessel is never loaded (<see cref="GhostVesselNeverLoadPatch"/> and its
+    /// zeroed load ranges), so this is the second belt: if a load gets past both,
+    /// <c>protoVessel.LoadObjects()</c> builds the placeholder part with stock tolerances and
+    /// live colliders, and a packed part still collides (EX-2 reading 2026-09-23_2103: a
+    /// probe broke into 7 debris). The part's renderers are disabled too (todo
+    /// GHOST-MARKER-PART-DRAWN). Harmony runs a postfix even when a prefix skipped the
+    /// original, so the ghost branch runs only when the vessel really is loaded.
     /// </summary>
     [HarmonyPatch(typeof(Vessel), nameof(Vessel.Load))]
     internal static class GhostVesselLoadedInertPatch
@@ -552,14 +578,15 @@ namespace Parsek.Patches
                 CameraDrone.MakeInert(__instance, "Vessel.Load");
                 return;
             }
-            if (!ShouldMakeInert(__instance.persistentId))
+            if (!ShouldMakeInert(__instance.persistentId, __instance.loaded))
                 return;
             GhostMapPresence.MakeLoadedGhostVesselPhysicsInert(__instance, "Vessel.Load");
         }
 
-        internal static bool ShouldMakeInert(uint persistentId)
+        internal static bool ShouldMakeInert(uint persistentId, bool loaded)
         {
-            return GhostMapPresence.IsGhostMapVessel(persistentId);
+            return GhostMapLoadPolicy.ShouldMakeInertAfterLoad(
+                GhostMapPresence.IsGhostMapVessel(persistentId), loaded);
         }
     }
 

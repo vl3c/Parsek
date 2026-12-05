@@ -15,6 +15,11 @@ namespace Parsek
     /// same call, stamps {node, host pid + guid, frame}. The records nodes pay without a host
     /// and track only the active vessel, so their award is the active vessel's.
     ///
+    /// The same belt refuses an award whose host is a ghost map vessel, at any time (todo
+    /// GHOST-MAP-VESSEL-NEVER-LOADED): a ghost replays a flight that already happened, so a
+    /// milestone stock pays for it is never the player's. The host is stamped whenever it is a
+    /// ghost map vessel, drone or no drone.
+    ///
     /// Lifetime (scripts/arch/lifetimes.toml, scene): a stamp is only ever read in its own
     /// frame, so a stale one is inert; the far-watch teardown and the test reset clear it.
     /// </summary>
@@ -26,14 +31,20 @@ namespace Parsek
         private static int stampFrame = -1;
         private static uint stampPid;
         private static Guid stampGuid;
+        private static bool stampIsGhost;
 
-        /// <summary>Stamps the host a vessel node is about to complete for (only while a drone exists).</summary>
-        internal static void Stamp(object node, uint hostPid, Guid hostGuid, int frame)
+        /// <summary>
+        /// Stamps the host a vessel node is about to complete for (while a drone exists, or
+        /// when the host is a ghost map vessel).
+        /// </summary>
+        internal static void Stamp(object node, uint hostPid, Guid hostGuid, int frame,
+            bool hostIsGhostMapVessel = false)
         {
             stampNode = node;
             stampFrame = frame;
             stampPid = hostPid;
             stampGuid = hostGuid;
+            stampIsGhost = hostIsGhostMapVessel;
         }
 
         internal static void Clear()
@@ -42,6 +53,26 @@ namespace Parsek
             stampFrame = -1;
             stampPid = 0;
             stampGuid = Guid.Empty;
+            stampIsGhost = false;
+        }
+
+        /// <summary>Pure: stamp a vessel node's host while a drone exists or when it is a ghost.</summary>
+        internal static bool ShouldStamp(bool droneExists, bool hostIsGhostMapVessel)
+        {
+            return droneExists || hostIsGhostMapVessel;
+        }
+
+        /// <summary>Pure: an award is a ghost's when this node's stamp, taken this frame, names a ghost.</summary>
+        internal static bool IsGhostAttributed(bool stampIsThisNode, bool stampIsThisFrame, bool stampNamesGhost)
+        {
+            return stampIsThisNode && stampIsThisFrame && stampNamesGhost;
+        }
+
+        internal static string FormatGhostRefused(string site, string milestoneId, uint hostPid)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "award not booked: {0} node={1} is a ghost map vessel's (pid={2}); a replay is not career progress",
+                site ?? "?", milestoneId ?? "?", hostPid);
         }
 
         /// <summary>
@@ -67,7 +98,8 @@ namespace Parsek
 
         /// <summary>
         /// The belt both capture sites call: true means do not book this award. Returns false
-        /// at once with no drone and no stamp, so the headless paths never touch Unity.
+        /// at once with no drone and no stamp, so the headless paths never touch Unity. A ghost
+        /// map vessel's stamp is judged first; the drone's judgement after it is unchanged.
         /// </summary>
         internal static bool ShouldRefuseAward(ProgressNode node, string site, string milestoneId)
         {
@@ -77,6 +109,13 @@ namespace Parsek
                 return false;
             bool thisNode = ReferenceEquals(stampNode, node);
             bool thisFrame = thisNode && stampFrame == ReadFrameCountCore();
+            if (IsGhostAttributed(thisNode, thisFrame, stampIsGhost))
+            {
+                // Info, not Warn: a designed refusal (a ghost crossing an SOI on rails reaches
+                // stock's progress nodes with no upstream fence), not a fence that failed.
+                ParsekLog.Info(Tag, FormatGhostRefused(site, milestoneId, stampPid));
+                return true;
+            }
             bool namesDrone = CameraDroneIdentity.IsDrone(stampPid, stampGuid);
             bool records = IsRecordsNode(node);
             bool droneActive = records && CameraDroneIdentity.Exists && ReadDroneActiveCore();

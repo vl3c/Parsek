@@ -37,6 +37,8 @@ Not released yet.
 ### Fixed
 
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
+- **A ghost's map marker is never loaded as a real vessel,** and a replay never completes a
+  contract or milestone. (GHOST-MAP-VESSEL-NEVER-LOADED)
 
 ## 1.0.4
 

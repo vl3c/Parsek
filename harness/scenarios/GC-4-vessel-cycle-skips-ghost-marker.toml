@@ -1,9 +1,32 @@
-# GC-4: stock's [ / ] vessel cycle skips a LOADED ghost map marker and lands on the real
-# vessel (PR #2156, merged 2026-10-21 on unit tests only; todo GAMEPLAY-CASES-UNCOVERED
-# GC-4). LIVE-PROVEN 2026-10-22 on its first flight (`2026-10-22_1227`, PASS attempt 1). Before it, every token below was read off source, none off a flight, and the
-# windows marked READING are unmeasured.
+# GC-4: stock's [ / ] vessel cycle never sees a ghost map marker, and a ghost map vessel
+# inside stock's load range stays unloaded (PR #2156; todo GAMEPLAY-CASES-UNCOVERED GC-4;
+# todo GHOST-MAP-VESSEL-NEVER-LOADED). LIVE-PROVEN 2026-10-22 on its first flight
+# (`2026-10-22_1227`, PASS attempt 1) on the LOADED-marker contract below.
 #
-# THE HOLE. Inside physics range a ghost's map marker (a GhostMapPresence ProtoVessel, one
+# REDESIGNED 2026-12-05 (todo GHOST-MAP-VESSEL-NEVER-LOADED, map-icons plan step 2), NOT
+# FLOWN ON THE NEW CONTRACT. A ghost map vessel's own load ranges are zeroed at creation and
+# a Vessel.Load prefix refuses it, so the marker `Ghost: CTD Target` ~140 m ahead never
+# loads. Every pin of the old contract needed a loaded marker and is RETIRED, each with its
+# reason: the `physics-inert on load ... renderersDisabled=` line (no load, so nothing to
+# harden; the postfix now runs only after a real load), `Vessel cycle skipped [12] ghost
+# marker(s)` and `ghostsDropped=[12]` (CollectStockCandidates admits only loaded vessels,
+# so the marker never reaches stock's list and nothing is dropped), the Probe switch and the
+# switch back (with nothing dropped the press is left to stock, and under the seam stock's
+# Update sees no key, so nothing switches), and the backstop refusal (no ghost candidate to
+# probe: `forceGhost=no-ghost`). The cycle filter and the ForceSetActiveVessel backstop
+# stay as belts and stay pinned headlessly (GhostVesselForceSwitchPatchTests,
+# VesselCycleReFlySwitchPatch tests). The lane now shows what a never-loaded marker gives:
+# both presses see the Probe alone (`candidates=1 candidatePids=2614652043 ghostPids=none
+# ghostsDropped=0 leftToStock=true stockWouldPick=2614652043 stockWouldPickGhost=false`),
+# the old tokens are forbidden, and the new in-game category GhostMapLoad runs on this host
+# while the marker sits inside stock's default orbit load range (2250 m): 60 frames
+# unloaded, no onVesselLoaded, three direct Vessel.Load calls refused with at most one
+# refusal line, and its patches resolved. INTERIM: `total=2` is literal (the source
+# declares two GhostMapLoad tests), the split is regexed until the first flight; the
+# expected reading is passed=2 skipped=0. Every token below derived from code, none read off
+# a flight on this contract (READING).
+#
+# THE ORIGINAL HOLE (the loaded-marker contract, kept for the record). Inside physics range a ghost's map marker (a GhostMapPresence ProtoVessel, one
 # sensorBarometer of the recorded vessel type) is a LOADED vessel. Decompiled
 # VesselSwitching.Update (KSP 1.12.5) collects every loaded vessel that is not the active
 # one, not a DeployedSciencePart and not vesselType <= SpaceObject, then switches with
@@ -53,16 +76,16 @@
 # FAST-LANE CHECKLIST (harness/README.md). 1 reuse: CI-9 flies this host's first 6.8 s, but
 # it is ARMED and its mission needs the focused Kerbal X untouched before RealSpawn; two
 # vessel switches in front of it would change what it proves, so this is its own boot, seam
-# only, no mission. 2 waits: both are WarpToUT maxRate=1 to explicit UTs (the 1.5 s marker
-# load settle CI-9 measured at +6.2 s; ~4 s for the switched-away vessel to come off the
-# switch's GoOnRails / HoldVesselUnpack). 3, 4, 5 n/a (no dwell, no burn, no coast).
-# 6 retry none: the outcome is deterministic. 7 windows: the marker count is `[12]` until a
-# reading run pins it. 8, 9: after the first flight.
+# only, no mission. 2 waits: one WarpToUT maxRate=1 to an explicit UT (past the +6.2 s at
+# which CI-9 measured the old marker load; the UT 432 wait for a switched-away vessel is gone
+# with the switches). 3, 4, 5 n/a (no dwell, no burn, no coast). 6 retry none: the outcome
+# is deterministic. 7 windows: the GhostMapLoad split is regexed until a reading run pins
+# it. 8, 9: after the first flight.
 
 schema = 1
 id = "GC-4-vessel-cycle-skips-ghost-marker"
 tier = "nightly"
-description = "GC-4 live proof, stock's [ / ] vessel cycle and a loaded ghost map marker: over eva2-lko-crewed plus the chain-tip-dock preset (a chain tip whose map marker `Ghost: CTD Target` is loaded ~140 m ahead of the focused Kerbal X, the real Kerbal X Probe ~16 m away), press the cycle twice through the CycleVessel seam verb (the cycle Prefix's own body): prev skips the marker and lands on the Probe, next skips it and lands back on the Kerbal X, then ForceSetActiveVessel on the marker is refused by the backstop."
+description = "GC-4 live proof, stock's [ / ] vessel cycle and a never-loaded ghost map marker: over eva2-lko-crewed plus the chain-tip-dock preset (a chain tip whose map marker `Ghost: CTD Target` sits ~140 m ahead of the focused Kerbal X, inside stock's default load range, the real Kerbal X Probe ~16 m away), press the cycle twice through the CycleVessel seam verb (the cycle Prefix's own body): each press sees the Probe alone, the marker never in stock's list; then the GhostMapLoad in-game category proves the marker stays unloaded and a direct Vessel.Load is refused."
 instanceProfile = "stock-minimal"
 tags = ["GC-4", "ghost-map-presence", "vessel-cycle", "vessel-switch", "ghost-chain",
         "injected-recordings", "kerbin", "sandbox"]
@@ -79,17 +102,17 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
-  # 1x FLIGHT time to UT 428 (~6.8 s after the save UT 421.19): the marker is created at
-  # flight start and loaded once in range.
+  # 1x FLIGHT time to UT 428 (~6.8 s after the save UT 421.19): under the old contract the
+  # marker loaded by +6.2 s (CI-9); now it must still be unloaded here.
   { cmd = "WarpToUT", args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 120 },
-  # Press 1, `[` from the Kerbal X: skips the marker(s), lands on the Kerbal X Probe.
+  # Press 1, `[` from the Kerbal X: the Probe is the only candidate, left to stock.
   { cmd = "CycleVessel", args = { direction = "prev" }, label = "press1", expect = "OK" },
-  # 1x to UT 432: the Kerbal X off the switch's rails hold before it is a candidate again.
-  { cmd = "WarpToUT", args = { ut = "432", maxRate = "1" }, expect = "OK", budget = 120 },
-  # Press 2, `]` from the Probe: skips the marker(s), lands back on the Kerbal X; then the
-  # backstop probe (ForceSetActiveVessel on the first marker) must be refused.
+  # Press 2, `]` from the Kerbal X (press 1 switched nothing): the Probe alone again; the
+  # backstop probe finds no ghost candidate.
   { cmd = "CycleVessel", args = { direction = "next", forceGhost = "true" }, label = "press2", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
+  # The never-load proof, while the marker is ~140 m ahead and before the tip spawns (481.2).
+  { cmd = "RunTests",   args = { category = "GhostMapLoad" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -108,25 +131,23 @@ count = { min = 2, max = 2 }
 
 [expectations.logContracts]
 required  = [
-  # HOST: the chain, its loaded marker. Chain line verbatim from CI-9's flights.
+  # HOST: the chain and its marker. Chain line verbatim from CI-9's flights.
   "\\[ChainWalker\\] Chain built: vessel=3156176881 links=1 tip=ctd-tip-rec spawnUT=481\\.2 terminated=False",
   # GhostMapPresence.BuildAndLoadGhostProtoVesselCore's Info line, logContext `chain pid=`.
   "\\[GhostMap\\] Created ghost vessel 'Ghost: CTD Target' ghostPid=[0-9]+ type=Probe body=Kerbin sma=[0-9]+ for chain pid=3156176881 ",
-  # GhostVesselLoadedInertPatch -> LogGhostVesselMadeInert (Verbose): KSP loaded the marker, and hid its part (todo
-  # GHOST-MARKER-PART-DRAWN: a drawn marker showed as a stray barometer beside a watched ghost).
-  "\\[GhostMap\\] Ghost vessel made physics-inert on load: vessel='Ghost: CTD Target' pid=[0-9]+ parts=[0-9]+ collidersDisabled=[0-9]+ renderersDisabled=[1-9][0-9]* for Vessel\\.Load",
-  # PRESS 1. The Prefix's own Verbose line, then the seam's answer: the marker(s) first in
-  # stock's order (stock alone takes them), the Probe picked and active.
+  # PRESS 1 (READING). The seam's answer: the Probe alone in stock's list, the marker absent.
   "cyclevessel press direction=prev active=3620499050 vessel=Kerbal X forceGhost=false",
-  "\\[GhostMap\\] Vessel cycle skipped [12] ghost marker\\(s\\) and 0 refused candidate\\(s\\) sess=<none> next=2614652043 candidates=[23]",
-  "(?m)cyclevessel result direction=prev outcome=switched detail=none before=3620499050 after=2614652043 switched=true candidates=[23] candidatePids=[0-9]+(,[0-9]+)?,2614652043 ghostPids=[0-9]+(,[0-9]+)? ghostsDropped=[12] refusedDropped=0 leftToStock=false picked=2614652043 stockWouldPick=[0-9]+ stockWouldPickGhost=true forceGhost=skipped forceGhostPid=none$",
-  # PRESS 2, back to the Kerbal X, then the backstop: GhostVesselForceSwitchPatch's Info
-  # line and the seam's read of the active vessel (unchanged).
-  "cyclevessel press direction=next active=2614652043 vessel=Kerbal X Probe forceGhost=true",
-  "\\[GhostMap\\] Vessel cycle skipped [12] ghost marker\\(s\\) and 0 refused candidate\\(s\\) sess=<none> next=3620499050 candidates=[23]",
-  "\\[GhostMap\\] Refused ForceSetActiveVessel to ghost map vessel 'Ghost: CTD Target' pid=[0-9]+ \\(stock vessel cycle or another caller\\) - a ghost marker is never the active vessel",
-  "cyclevessel forceGhost: ForceSetActiveVessel\\(ghost pid=[0-9]+ vessel=Ghost: CTD Target\\) returned=false activeBefore=3620499050 activeAfter=3620499050 result=refused",
-  "(?m)cyclevessel result direction=next outcome=switched detail=none before=2614652043 after=3620499050 switched=true candidates=[23] candidatePids=[0-9]+(,[0-9]+)?,3620499050 ghostPids=[0-9]+(,[0-9]+)? ghostsDropped=[12] refusedDropped=0 leftToStock=false picked=3620499050 stockWouldPick=[0-9]+ stockWouldPickGhost=true forceGhost=refused forceGhostPid=[0-9]+$",
+  "(?m)cyclevessel result direction=prev outcome=left-to-stock detail=none before=3620499050 after=3620499050 switched=false candidates=1 candidatePids=2614652043 ghostPids=none ghostsDropped=0 refusedDropped=0 leftToStock=true picked=none stockWouldPick=2614652043 stockWouldPickGhost=false forceGhost=skipped forceGhostPid=none$",
+  # PRESS 2 (READING), from the Kerbal X again; no ghost candidate for the backstop probe.
+  "cyclevessel press direction=next active=3620499050 vessel=Kerbal X forceGhost=true",
+  "cyclevessel forceGhost: no ghost map marker among the press's candidates \\(candidates=1\\) - backstop not probed",
+  "(?m)cyclevessel result direction=next outcome=left-to-stock detail=none before=3620499050 after=3620499050 switched=false candidates=1 candidatePids=2614652043 ghostPids=none ghostsDropped=0 refusedDropped=0 leftToStock=true picked=none stockWouldPick=2614652043 stockWouldPickGhost=false forceGhost=no-ghost forceGhostPid=none$",
+  # THE NEVER-LOAD PROOF (todo GHOST-MAP-VESSEL-NEVER-LOADED; READING). The marker inside
+  # stock's default load range stays unloaded 60 frames and the belt refuses a direct load.
+  "GhostMapVesselNearActive_NeverLoads: ghostPid=[0-9]+ distance=[0-9]+\\.[0-9] stockLoadRange=2250 frames=60 loadedEvents=0 beltCalls=3 beltRefusalLines=[01] inertLines=0",
+  "GhostMapLoadPatchesResolve patched=5/5 ghostFenceTargets=3/3 missing=\\[\\]",
+  # INTERIM: total literal, split regexed until the first flight (expected passed=2 skipped=0).
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostMapLoad scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -134,7 +155,11 @@ forbidden = [
   # A ghost marker never becomes the active vessel, by either path.
   "forceGhost=switched",
   "result=switched",
-  # Not this host's branch (see the header): a press here always has a real candidate.
+  # The retired loaded-marker tokens: the marker never loads, so none can appear.
+  "Ghost vessel made physics-inert on load: vessel='Ghost: CTD Target'",
+  "ghostsDropped=[1-9]",
+  "Vessel cycle skipped [1-9]",
+  "Refused ForceSetActiveVessel to ghost map vessel",
   "Vessel cycle found only ghost map markers",
   # The tip must not spawn before the quit (its EndUT is 481.2): the marker would turn real.
   "Chain tip spawn: pid=3156176881",

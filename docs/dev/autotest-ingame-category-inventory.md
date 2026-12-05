@@ -1,4 +1,4 @@
-# In-game test category inventory (all 157 categories)
+# In-game test category inventory (all 159 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -131,6 +131,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `GhostLifecycle` | 17 | 15 | 0 | 2 | 0 | 17 | LT-5-long-tail-playback-flight (MULTI, authored 2026-09-07 and LIVE-PROVEN the same day: first flight `2026-09-07_2037`, PASS attempt 1, 72 s wall, every verifier PASS or REPORT, both per-category lines matched verbatim. Predicted on the 2026-09-07 second census (scratch CEN-3, run `2026-09-07_2008`) at 4 of 17 over `gloops-airshow` + the `part-showcase` preset with a TimeJump to UT 55, so the showcase ghosts are spawned and five seconds into playback when the batch fires. MOVED OUT OF LT-1 in the same commit: LT-1's host has a corpus but nothing PLAYING at its batch UT, where it measured 2 of 17, so the category now sits on the lane that gives its cells active ghosts. The 13 skips want a loop recording (M1 owns loop units) or two overlapping recordings of one vessel - see the 2026-08-04 body read below, whose ~4-of-17 prediction this host MEASURES at exactly 4. A SLICE at 4 of 17, so the promotion rule below does NOT fire and the bucket stays **B** on `Logistics`' standing precedent, with the residue named here) | B |
 | `GhostLighting` | 1 | 0 | 0 | 0 | 1 | 1 | LGT-1-ghost-lighting-night (pad) and LGT-2-ghost-lighting-orbit-shadow (orbit), authored 2026-11-30 for todo GHOST-LIT-IN-PLANET-SHADOW and LIVE-PROVEN the same day (`2026-11-30_1745`, `_1744`, PASS attempt 1, isolated RunTests, `total=1 passed=1 failed=0 skipped=0` pinned whole on both). One isolated-only FLIGHT cell (it warps the clock; the runner restores the FLIGHT baseline after it): a ghost of the active vessel built from its own snapshot stands on the vessel's pose and each is drawn alone, through a copy of the flight camera and on the final screen frame, with the sun up and again after the cell warps the vessel past the stock sunlight fade; the brightnesses must match in both. Its own category so no pinned tally moves. Self-skips without a loaded active vessel that is landed or in a stable orbit | A |
 | `GhostMap` | 26 | 17 | 0 | 9 | 0 | 12 | S1.6, H44 (TRACKSTATION slice, flown 2026-08-28, executes 9 of 25 - the WHOLE TS slice, zero run-time skips). 26 since 2026-12-04: the FLIGHT probe-lens cell `ProbeLens_SamplesLiveFaithfulGhostAcrossFrames` (todo S16-PARITY-SAMPLES-NOTHING) | B |
+| `GhostMapLoad` | 2 | 2 | 0 | 0 | 0 | 1 | GC-4-vessel-cycle-skips-ghost-marker (FLIGHT, nightly), authored 2026-12-05 with todo GHOST-MAP-VESSEL-NEVER-LOADED and NOT FLOWN: on GC-4's host the chain tip's map marker `Ghost: CTD Target` sits about 140 m ahead of the Kerbal X, inside stock's default orbit load range. `GhostMapVesselNearActive_NeverLoads` finds the nearest ghost map vessel inside stock's default load range (self-skips with that reason when there is none), asserts its own load ranges are zero, that it stays unloaded and out of `FlightGlobals.VesselsLoaded` for 60 frames with no `onVesselLoaded`, then calls `Vessel.Load` three times directly (refused by the belt, at most one refusal line, no inert line); `GhostMapLoadPatchesResolve` checks the `Vessel.Load` prefix and postfix and the three ghost-only contract fences are patched. Its OWN category so MapPresence's H28 tally does not move. Pinned `total=2` with the split regexed (interim; expected passed=2 skipped=0) | A |
 | `GhostMapOrbits` | 2 | 2 | 1 | 1 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 2; the map cell wants ghost map vessels, which no unattended FLIGHT batch arms). NOT an LT-2 constituent: its SPACECENTER slice measured the same skip on the census | B |
 | `GhostPlayback` | 42 | 41 | 1 | 1 | 1 | 12 | S1.4 | B |
 | `GhostReapplyFrame` | 1 | 1 | 0 | 0 | 0 | 1 | LT-5-long-tail-playback-flight (MULTI, appended 2026-11-16 by test gap audit B11 and MEASURED the same day: reading run `2026-11-16_2036`, PASS attempt 1, 122 s, `total=1 passed=1 failed=0 skipped=0` - every cell ran and passed - pinned whole. PROMOTED to bucket **A** (A3) by that run, on the promotion rule below). Was NOT DRIVEN (GHOST-SURFACE-HEIGHT-FLICKER-ON-PORTRAIT-FRAMES, 2026-09-28, branch `ghost-ground-flicker`). One FLIGHT cell that parks a probe below PQS at the active vessel's ground track through the production surface-positioning path, renders a throwaway camera between Update and LateUpdate on alternate frames (what the stock crew-portrait coroutine does) and asserts the probe draws at the same terrain-clamped altitude every frame. Its own category so no pinned `BATCH_COMPLETE` tally moves. Self-skips without a ParsekFlight instance, an active vessel over PQS terrain, or a vessel within 2 km of its ground track. | A |
@@ -252,9 +253,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-04: **158 categories / 747 declarations**.
-Buckets **A 123 categories (446 declarations)**, **B 31 categories (293 declarations)**,
-**C 4 categories (8 declarations)**: on 2026-12-04 the FLIGHT probe-lens cell made `GhostMap` 26
+Totals, re-derived from the table on 2026-12-05: **159 categories / 749 declarations**.
+Buckets **A 124 categories (448 declarations)**, **B 31 categories (293 declarations)**,
+**C 4 categories (8 declarations)**: on 2026-12-05 the FLIGHT category `GhostMapLoad` 2 (wired
+into `GC-4-vessel-cycle-skips-ghost-marker`, todo GHOST-MAP-VESSEL-NEVER-LOADED; A 123 -> 124,
+446 -> 448; 158 -> 159 categories, 747 -> 749 declarations). Before it, on 2026-12-04 the FLIGHT probe-lens cell made `GhostMap` 26
 (lanes S1.6 and H44; B 292 -> 293, 746 -> 747 declarations). Before it, on 2026-12-02 the FLIGHT category `GhostWarpFx` 1 (wired into
 `GWF-1-ghost-plume-under-warp`; A 122 -> 123, 445 -> 446; 157 -> 158 categories, 745 -> 746 declarations).
 Before it, the same day, the FLIGHT Firefly sheath cell made `ReentryFx` 4
@@ -881,7 +884,7 @@ categories in 297 s and `LT-2` took 6 more in 46 s. The one-step rule stands, an
 question is still "is what it executes worth a boot", but a boot now buys a whole
 bucket rather than one row.
 
-### Bucket A - wired now (120 categories, 440 declarations)
+### Bucket A - wired now (124 categories, 448 declarations)
 
 Three sub-classes, admitted on DIFFERENT grounds. Conflating them is how a spec would
 end up pinned against the wrong derivation.
