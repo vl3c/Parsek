@@ -819,6 +819,31 @@ namespace Parsek
             return pending;
         }
 
+        /// <summary>
+        /// The milestone rows at <paramref name="ut"/> (within <paramref name="toleranceSeconds"/>)
+        /// that still carry all-zero rewards: the node stock is completing right now. An older
+        /// all-zero row (a milestone that genuinely paid nothing) is not counted, so it cannot
+        /// keep later KSC recalcs waiting.
+        /// </summary>
+        internal static int CountUnenrichedMilestoneRowsAt(double ut, double toleranceSeconds)
+        {
+            var actions = Ledger.Actions;
+            int pending = 0;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var action = actions[i];
+                if (action == null) continue;
+                if (action.Type != GameActionType.MilestoneAchievement) continue;
+                if (Math.Abs(action.UT - ut) > toleranceSeconds) continue;
+                if (action.MilestoneRepAwarded != 0f) continue;
+                if (action.MilestoneFundsAwarded != 0f) continue;
+                if (action.MilestoneScienceAwarded != 0f) continue;
+                pending++;
+            }
+
+            return pending;
+        }
+
         /// <summary>True when any milestone row is still awaiting enrichment.</summary>
         internal static bool HasUnenrichedMilestoneRow()
         {
