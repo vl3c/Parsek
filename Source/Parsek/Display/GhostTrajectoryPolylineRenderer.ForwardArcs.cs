@@ -293,8 +293,11 @@ namespace Parsek.Display
         /// parking-conic hold keeps a finite ellipse past their end, inside them hidden only while
         /// applied bounds miss the head (a stale segment awaiting its reseed), else shown; with no
         /// body-frame bounds hidden while the Director tracks the vessel, else shown. Not read: the
-        /// below-atmosphere hide (a stay conic clears the atmosphere) and the post-release grace
-        /// (a 1.5 s real-time hide after a leg lets go; with no body-frame bounds only).
+        /// below-atmosphere hide and the post-release grace (a 1.5 s real-time hide after a leg
+        /// lets go; with no body-frame bounds only). A bound, clear stay conic never dips into the
+        /// atmosphere, but a closed conic stored over a period counts as a full stay whatever its
+        /// periapsis (<c>MapLineGroups.ResolveArcClip</c>), so an atmosphere-dipping one is read as
+        /// shown while the Postfix hides it (todo MAP-STAY-TEST-IGNORES-BELOW-ATMOSPHERE-HIDE).
         /// </summary>
         internal static bool DecideStockLineShowsAtHead(StockLineShowFacts f, double ut)
         {
