@@ -534,6 +534,9 @@ C:RunTestBatchCrashReconcile
 A:ctx.Phase
 S:"rewind-point-reap"
 C:RewindPointReaper.ReapOrphanedRPs
+A:ctx.Phase
+S:"chain-head-duplicate-repair"
+C:RunChainHeadDuplicateRepairOnLoad
 A:earlyLoadKind
 A:ctx.Phase
 S:"file-collection"
@@ -783,6 +786,9 @@ C:RunTestBatchCrashReconcile
 A:ctx.Phase
 S:"rewind-point-reap"
 C:RewindPointReaper.ReapOrphanedRPs
+A:ctx.Phase
+S:"chain-head-duplicate-repair"
+C:RunChainHeadDuplicateRepairOnLoad
 A:ctx.Phase
 S:"quit-without-saving-reap"
 C:NoSaveSceneExit.ReapDroppedFlightSidecars

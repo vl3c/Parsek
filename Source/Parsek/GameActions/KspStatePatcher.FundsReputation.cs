@@ -155,13 +155,11 @@ namespace Parsek
             // the live funds pool. Legitimate walks can subtract large amounts after a
             // revert, so this is log-only (never aborts the patch) — but a >10% drop
             // alongside a small pool (>1000F) is the shape of missing-earnings bugs.
-            if (!suppressSuspiciousDrawdownWarnings && decision.SuspiciousDrawdown)
+            // A drawdown that is this patch's own take-back logs one Info line instead.
+            if (!suppressSuspiciousDrawdownWarnings)
             {
-                ParsekLog.Warn(Tag,
-                    $"PatchFunds: suspicious drawdown delta={decision.Delta.ToString("F1", IC)} " +
-                    $"from current={currentFunds.ToString("F1", IC)} " +
-                    $"(>10% of pool, target={decision.EffectiveTarget.ToString("F1", IC)}) — " +
-                    $"earning channel may be missing. HasSeed={funds.HasSeed}");
+                EmitSuspiciousDrawdownLog("PatchFunds", decision.SuspiciousDrawdown, decision.Delta,
+                    currentFunds, decision.EffectiveTarget, measurement, funds.HasSeed);
             }
 
             Funding.Instance.AddFunds(decision.Delta, TransactionReasons.None);

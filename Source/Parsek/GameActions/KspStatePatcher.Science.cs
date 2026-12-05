@@ -161,13 +161,11 @@ namespace Parsek
             else
             {
                 // #402 parity: WARN when science drawdown >10% of a non-trivial pool.
-                if (!suppressSuspiciousDrawdownWarnings && decision.SuspiciousDrawdown)
+                // A drawdown that is this patch's own take-back logs one Info line instead.
+                if (!suppressSuspiciousDrawdownWarnings)
                 {
-                    ParsekLog.Warn(Tag,
-                        $"PatchScience: suspicious drawdown delta={decision.Delta.ToString("F1", IC)} " +
-                        $"from current={currentScience.ToString("F1", IC)} " +
-                        $"(>10% of pool, target={decision.EffectiveTarget.ToString("F1", IC)}) — " +
-                        $"earning channel may be missing. HasSeed={science.HasSeed}");
+                    EmitSuspiciousDrawdownLog("PatchScience", decision.SuspiciousDrawdown, decision.Delta,
+                        currentScience, decision.EffectiveTarget, measurement, science.HasSeed);
                 }
                 ResearchAndDevelopment.Instance.AddScience(decision.Delta, TransactionReasons.None);
 

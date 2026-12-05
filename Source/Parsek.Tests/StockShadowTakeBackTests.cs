@@ -1316,6 +1316,9 @@ namespace Parsek.Tests
                 .Select(e => e.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
             Assert.Equal(new List<string>
             {
+                "ContractCancel",
+                "ContractComplete",
+                "ContractFail",
                 "ContractParameterComplete",
                 "MilestoneAchievement/one-shot",
                 "MilestoneAchievement/world-record",
@@ -1334,7 +1337,8 @@ namespace Parsek.Tests
             {
                 Type = GameActionType.ResourceScanUnlocked, ScanBodyName = "Mun",
             }));
-            Assert.False(CommittedMilestoneReach.IsMirroredRow(ContractDone("c", "k", 1, 1, 1)));
+            // A contract's end closes its Active stock contract (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK).
+            Assert.True(CommittedMilestoneReach.IsMirroredRow(ContractDone("c", "k", 1, 1, 1)));
             Assert.False(CommittedMilestoneReach.IsMirroredRow(new GameAction { Type = GameActionType.ScienceSpending }));
             Assert.False(CommittedMilestoneReach.IsMirroredRow(new GameAction { Type = GameActionType.FacilityUpgrade }));
         }
@@ -1398,11 +1402,14 @@ namespace Parsek.Tests
             {
                 Sci("a@b", 30, 1, 5), Param("k", "0", 40), Scan("Mun", 50),
                 new GameAction { Type = GameActionType.FundsEarning, UT = 20 },
-                new GameAction { Type = GameActionType.ContractComplete, UT = 25, ContractId = "k" },
+                new GameAction { Type = GameActionType.ContractAccept, UT = 25, ContractId = "k" },
+                // A contract's end fires too (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK).
+                new GameAction { Type = GameActionType.ContractComplete, UT = 45, ContractId = "k" },
             };
             Assert.Equal(30.0, CommittedMilestoneReach.NextRowUTAfter(rows, 10));
             Assert.Equal(40.0, CommittedMilestoneReach.NextRowUTAfter(rows, 30));
-            Assert.Equal(50.0, CommittedMilestoneReach.NextRowUTAfter(rows, 40));
+            Assert.Equal(45.0, CommittedMilestoneReach.NextRowUTAfter(rows, 40));
+            Assert.Equal(50.0, CommittedMilestoneReach.NextRowUTAfter(rows, 45));
             Assert.True(double.IsPositiveInfinity(CommittedMilestoneReach.NextRowUTAfter(rows, 50)));
         }
 

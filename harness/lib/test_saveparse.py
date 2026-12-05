@@ -4499,6 +4499,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # every recording sidecar stay the source's (gated by lib/test_refly_a_recorded_replay_scope.py),
     # so it pins its source's payload.
     RECORDED_FIXTURES["refly-a-recorded-replay-scope"] = RECORDED_FIXTURES["refly-a-recorded"]
+    # DUP-1's host, built by harness/tools/build_duna_ike_recorded_replay_scope.py the same way
+    # (the latch names the DD1 chain head; gated by lib/test_duna_ike_recorded_replay_scope.py).
+    RECORDED_FIXTURES["duna-ike-recorded-replay-scope"] = RECORDED_FIXTURES["duna-ike-recorded"]
     # FW-16's host, built by harness/tools/build_refly_a_recorded_end_spawn.py: the source with
     # the probe recording's spawnedPid line and its spawned vessel dropped, plus the replay-scope
     # latch on the probe; every recording sidecar stays the source's (gated by
