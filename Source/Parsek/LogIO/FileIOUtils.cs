@@ -76,19 +76,22 @@ namespace Parsek
         /// the new bytes, the load reads it, and the <c>.tmp</c> is junk.
         /// </para>
         /// <para>
-        /// <b>Real file missing after an interrupted move-aside swap: restored</b> (todo
-        /// SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING). The fallback in
+        /// <b>Real file missing after an interrupted move-aside swap: the previous file is
+        /// restored</b> (todo SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING). The fallback in
         /// <see cref="ReplaceDestination"/> moves the destination to <c>.bak.&lt;guid&gt;</c> and
         /// then the temp file into place; a crash between those two renames leaves no real file,
         /// the previous bytes in exactly one <c>.bak.&lt;guid&gt;</c> and the newest bytes in the
-        /// <c>.tmp</c>. With that shape the <c>.tmp</c> is promoted to the real name: the fallback
-        /// only starts after the temp write returned, passed its checks and was flushed to the
-        /// device (<see cref="TryFlushFileToDisk"/>), so it is complete, and it is what the
-        /// interrupted save meant to write. The <c>.bak.&lt;guid&gt;</c> is kept where it is, never
-        /// deleted. An EMPTY <c>.tmp</c> cannot be a verified write of content, so then the
-        /// <c>.bak.&lt;guid&gt;</c> is moved back instead (and the empty temp is junk). With no
-        /// <c>.tmp</c> at all and exactly one <c>.bak.&lt;guid&gt;</c> (the fallback's own restore
-        /// failed), the <c>.bak.&lt;guid&gt;</c> is moved back too.
+        /// <c>.tmp</c>. With that shape the <c>.bak.&lt;guid&gt;</c> (the last complete file) is
+        /// moved back to the real name and a non-empty <c>.tmp</c> is kept aside, never deleted,
+        /// as <c>&lt;path&gt;.interrupted-tmp.&lt;guid&gt;</c> (<see cref="InterruptedTempAsideInfix"/>,
+        /// no longer a <c>.tmp</c> the sweeps act on); an empty <c>.tmp</c> holds nothing and is
+        /// deleted. The <c>.tmp</c> is not promoted because it cannot be proven complete: a second
+        /// crash mid-write before this sweep ran (the ledger's file sweep is skipped when the
+        /// save's own node is read) leaves a partial <c>.tmp</c> beside the same old backup. The
+        /// stores this sweep serves are mirrors and settings, so losing the newest bytes is
+        /// harmless while reading a torn file is not. With no <c>.tmp</c> at all and exactly one
+        /// <c>.bak.&lt;guid&gt;</c> (the fallback's own restore failed), the
+        /// <c>.bak.&lt;guid&gt;</c> is moved back too.
         /// </para>
         /// <para>
         /// <b>Real file missing otherwise: the <c>.tmp</c> is KEPT.</b> A first-ever save
@@ -107,7 +110,14 @@ namespace Parsek
             return SweepOneStaleTemp(path + SafeWriteTempSuffix, path, tag) == StaleTempOutcome.Deleted;
         }
 
-        internal enum StaleTempOutcome { Absent, Deleted, KeptRealMissing, Failed, RestoredFromTemp, RestoredFromBackup }
+        internal enum StaleTempOutcome { Absent, Deleted, KeptRealMissing, Failed, RestoredFromBackup }
+
+        /// <summary>
+        /// Infix of the name an interrupted swap's <c>.tmp</c> is kept aside under when its
+        /// <c>.bak.&lt;guid&gt;</c> is restored (<c>&lt;path&gt;.interrupted-tmp.&lt;guid&gt;</c>):
+        /// not a <c>.tmp</c> and not a <c>.bak.&lt;guid&gt;</c>, so no sweep acts on it again.
+        /// </summary>
+        internal const string InterruptedTempAsideInfix = ".interrupted-tmp.";
 
         private static StaleTempOutcome SweepOneStaleTemp(string tmpPath, string path, string tag)
         {
@@ -132,22 +142,28 @@ namespace Parsek
                 if (!File.Exists(path))
                 {
                     string bak = FindSingleSwapBackup(path);
-                    if (bak != null && bytes > 0)
-                    {
-                        File.Move(tmpPath, path);
-                        ParsekLog.Warn(tag,
-                            $"SafeWrite: restored missing '{path}' from the temp file of an interrupted swap " +
-                            $"({bytes.ToString(CultureInfo.InvariantCulture)} bytes, the newest save); " +
-                            $"the previous bytes stay aside as '{Path.GetFileName(bak)}'");
-                        return StaleTempOutcome.RestoredFromTemp;
-                    }
                     if (bak != null)
                     {
+                        // The temp moves first: if the backup's move then fails, the next
+                        // sweep finds the lone backup with no temp and restores it.
+                        string aside = null;
+                        if (bytes > 0)
+                        {
+                            aside = path + InterruptedTempAsideInfix + Guid.NewGuid().ToString("N");
+                            File.Move(tmpPath, aside);
+                        }
+                        else
+                        {
+                            File.Delete(tmpPath);
+                        }
                         File.Move(bak, path);
-                        File.Delete(tmpPath);
                         ParsekLog.Warn(tag,
                             $"SafeWrite: restored missing '{path}' from the swap backup '{Path.GetFileName(bak)}' " +
-                            "because the interrupted swap's temp file is empty; the empty temp was deleted");
+                            "(the last complete file) left by an interrupted save; " +
+                            (aside != null
+                                ? $"the interrupted save's temp file ({bytes.ToString(CultureInfo.InvariantCulture)} bytes, " +
+                                  $"possibly partial) is kept aside as '{Path.GetFileName(aside)}'"
+                                : "the interrupted save's temp file was empty and was deleted"));
                         return StaleTempOutcome.RestoredFromBackup;
                     }
                     ParsekLog.Warn(tag,
@@ -287,7 +303,6 @@ namespace Parsek
                     case StaleTempOutcome.Deleted: deleted++; break;
                     case StaleTempOutcome.KeptRealMissing: kept++; break;
                     case StaleTempOutcome.Failed: failed++; break;
-                    case StaleTempOutcome.RestoredFromTemp:
                     case StaleTempOutcome.RestoredFromBackup: restored++; break;
                 }
             }

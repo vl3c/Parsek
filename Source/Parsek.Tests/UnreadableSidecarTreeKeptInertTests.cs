@@ -14,7 +14,9 @@ namespace Parsek.Tests
     /// is set aside inert on a cold load instead of being dropped: its node is written back
     /// verbatim, its recording ids stay known (so its ledger rows keep their tags), and the next
     /// cold load with a good file restores it. A missing trajectory and a failing Re-Fly
-    /// provisional keep their existing handling. Driven over real hashed sidecars through
+    /// provisional keep their existing handling, and so does a tree whose active or pending
+    /// node the same save also holds (a restore attempt or a resumed Re-Fly session restores
+    /// against the committed copy). Driven over real hashed sidecars through
     /// <c>ParsekScenario.SaveTreeRecordings</c> and <c>ParsekScenario.LoadRecordingTrees</c>.
     /// </summary>
     [Collection("Sequential")]
@@ -60,11 +62,19 @@ namespace Parsek.Tests
         {
             SidecarVersionResolution.ResetForTesting();
             RecordingStore.ResetForTesting();
+            GameStateStore.ResetForTesting();
+            MilestoneStore.ResetForTesting();
+            GameStateRecorder.ResetForTesting();
             Ledger.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
             ParsekScenario.TakeLoadDroppedRecordingIds();
+            ParsekScenario.ClearPendingQuickloadResumeContext();
+            ParsekScenario.ClearRestoredQuicksaveTreeFactsForTesting();
+            ParsekScenario.pendingActiveTreeResumeRewindSave = null;
+            RewindContext.ResetForTesting();
+            RevertDetector.ResetForTesting();
         }
 
         // ---------------------------------------------------------------- end to end
@@ -185,6 +195,100 @@ namespace Parsek.Tests
             Assert.Equal(namedHash, loaded.Recordings[RootId].PrecHash);
         }
 
+        // ---------------------------------------------------------------- active clone beside
+
+        private const string AttemptArmReason = "TryTakeCommittedTreeForSpawnedVesselRestore copy-on-write";
+        private const string NewSegmentId = "segment_unreadable";
+
+        // catches: a save written inside a committed-tree restore attempt (committed T beside
+        // its isActive clone, GAME_STATE/ATTEMPT_EVENTS naming T) whose committed original was
+        // set aside inert by a zero-filled head: the clone then restores with no committed copy,
+        // the attempt is not re-armed (its held-back events dropped), and once the clone commits
+        // under the same id the inert node is skipped on save, so the recording is lost anyway.
+        // The tree keeps the per-recording drop instead and the attempt re-arms. (An unreadable
+        // ROOT still drops the whole tree there, as before the ruling.)
+        [Fact]
+        public void ZeroFilledChildHead_WithActiveCloneBeside_NotSetAside_AttemptRearmsAgainstTheCommittedCopy()
+        {
+            ConfigNode save = SaveCommittedTreeWithActiveAttemptClone();
+            Assert.Equal(2, save.GetNodes("RECORDING_TREE").Length);
+            Assert.True(ParsekScenario.IsActiveTreeNode(save.GetNodes("RECORDING_TREE")[1]));
+            Assert.Equal(TreeId, save.GetNode(ParsekScenario.GameStateNodeName)
+                .GetNode(GameStateStore.AttemptEventsNodeName).GetValue(GameStateStore.AttemptTreeIdKey));
+            string childHead = HeadPath(ChildId);
+            File.WriteAllBytes(childHead, new byte[new FileInfo(childHead).Length]);
+
+            ParsekScenario.LoadGameStateFromNodeOrFiles(save);
+            SidecarVersionResolution.BeginColdLoad(save);
+            try
+            {
+                ParsekScenario.LoadRecordingTrees(save, RecordingStore.CommittedRecordings);
+
+                Assert.Equal(0, InertRecordingTrees.Count);
+                RecordingTree committed = Assert.Single(RecordingStore.CommittedTrees);
+                Assert.Equal(TreeId, committed.Id);
+                // The per-recording drop as before the ruling: the child goes, the tree stays.
+                Assert.True(committed.Recordings.ContainsKey(RootId));
+                Assert.False(committed.Recordings.ContainsKey(ChildId));
+                Assert.Contains(logLines, l => l.Contains("[WARN][Scenario]")
+                    && l.Contains("id=" + TreeId) && l.Contains("whose sidecar could not be read")
+                    && l.Contains("also holds the active node of the same tree")
+                    && l.Contains("so it is not set aside"));
+                Assert.DoesNotContain(logLines, l => l.Contains("kept inert, not loaded"));
+
+                Assert.True(ParsekScenario.TryRestoreActiveTreeNode(
+                    save, EarlyLoadKind.Cold, loadedSceneIsFlight: true));
+            }
+            finally
+            {
+                SidecarVersionResolution.End("test-cold-load");
+            }
+
+            Assert.Equal(0, InertRecordingTrees.Count);
+            Assert.True(CommittedTreeRestoreAttempt.IsCommittedTreeRestoreAttemptTree(TreeId));
+            Assert.Contains(RecordingStore.CommittedTrees, t => t.Id == TreeId);
+            RecordingTree restored = PendingTreeSlot.PendingTree;
+            Assert.NotNull(restored);
+            Assert.Equal(TreeId, restored.Id);
+            Assert.True(restored.Recordings.ContainsKey(NewSegmentId));
+            Assert.True(restored.Recordings.ContainsKey(RootId));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Scenario]")
+                && l.Contains("re-armed the save's committed-tree restore attempt for tree")
+                && l.Contains("id=" + TreeId));
+        }
+
+        [Fact]
+        public void ResolveSetAside_PendingNodeOfTheSameTree_KeepsTheDrop()
+        {
+            RecordingTree tree = MakeTree();
+            RecordingSidecarStore.MarkSidecarLoadFailure(tree.Recordings[RootId], "stale-sidecar-epoch");
+            var committedNode = new ConfigNode("RECORDING_TREE");
+            committedNode.AddValue("id", TreeId);
+            var pendingNode = new ConfigNode("RECORDING_TREE");
+            pendingNode.AddValue("id", TreeId);
+            pendingNode.AddValue("isPending", "True");
+            var otherActive = new ConfigNode("RECORDING_TREE");
+            otherActive.AddValue("id", "tree_other");
+            otherActive.AddValue("isActive", "True");
+
+            Assert.Null(ParsekScenario.ResolveUnreadableSidecarSetAside(
+                tree, new[] { committedNode, pendingNode }, out string examples));
+            Assert.Equal("", examples);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Scenario]")
+                && l.Contains("also holds the pending node of the same tree"));
+
+            // Another tree's active node, or none, does not change the set-aside.
+            Assert.Equal(InertRecordingTrees.UnreadableSidecarReasonPrefix + "stale-sidecar-epoch",
+                ParsekScenario.ResolveUnreadableSidecarSetAside(
+                    tree, new[] { committedNode, otherActive }, out examples));
+            Assert.Equal(RootId + ":stale-sidecar-epoch", examples);
+
+            Assert.Equal("active", ParsekScenario.FindParkedTreeNodeKind(new[] { otherActive }, "tree_other"));
+            Assert.Null(ParsekScenario.FindParkedTreeNodeKind(new[] { committedNode }, TreeId));
+            Assert.Null(ParsekScenario.FindParkedTreeNodeKind(new[] { pendingNode }, ""));
+            Assert.Null(ParsekScenario.FindParkedTreeNodeKind(null, TreeId));
+        }
+
         // ---------------------------------------------------------------- classifier
 
         [Theory]
@@ -249,6 +353,51 @@ namespace Parsek.Tests
             ParsekScenario.SaveTreeRecordings(node);
             Assert.True(File.Exists(HeadPath(RootId)));
             Assert.True(File.Exists(HeadPath(ChildId)));
+            string path = Path.Combine(saveRoot, "persistent-parsek-" + Guid.NewGuid().ToString("N") + ".cfg");
+            node.Save(path);
+            ConfigNode text = ConfigNode.Load(path);
+            Assert.NotNull(text);
+            ResetAll();
+            logLines.Clear();
+            return text;
+        }
+
+        // Committed T (root, child) saved first, then the restore attempt's isActive clone
+        // (root, child and a new segment off the root's branch point) and GAME_STATE/ATTEMPT_EVENTS naming
+        // T, the shape an OnSave inside a live attempt writes.
+        private ConfigNode SaveCommittedTreeWithActiveAttemptClone()
+        {
+            RecordingTree committed = MakeTree();
+            foreach (Recording rec in committed.Recordings.Values)
+                RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.AddCommittedTreeForTesting(committed);
+            var node = new ConfigNode("PARSEK_SCENARIO");
+            ParsekScenario.SaveTreeRecordings(node);
+            Assert.False(committed.Recordings[RootId].FilesDirty);
+
+            RecordingTree clone = RecordingTree.DeepClone(committed);
+            Recording segment = NewRecording(NewSegmentId, 200.0, 240.0, 280.0);
+            segment.VesselPersistentId = 333u;
+            segment.ParentBranchPointId = "bp_unreadable";
+            clone.AddOrReplaceRecording(segment);
+            clone.BranchPoints.Single(b => b.Id == "bp_unreadable").ChildRecordingIds.Add(NewSegmentId);
+            clone.ActiveRecordingId = NewSegmentId;
+            clone.RebuildBackgroundMap();
+            PendingTreeSlot.StashPendingTree(clone, PendingTreeState.Limbo);
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(committed, AttemptArmReason);
+
+            ParsekScenario.SaveTreeRecordings(node);
+            var eventsBuild = GameStateStore.BuildEventsNode(
+                RecordingStore.CommittedTreeRestoreAttemptTreeId,
+                RecordingStore.CommittedTreeRestoreAttemptReason);
+            Assert.NotNull(eventsBuild.AttemptEvents);
+            node.AddNode(ParsekScenario.BuildGameStateNode(
+                Ledger.BuildSaveNode(), eventsBuild.Root, MilestoneStore.BuildMilestonesNode(),
+                new ConfigNode(ParsekScenario.BaselinesNodeName),
+                GameStateRecorder.BuildPendingScienceNode(GameStateRecorder.PendingScienceSubjects),
+                eventsBuild.AttemptEvents));
+            Assert.True(File.Exists(HeadPath(NewSegmentId)));
+
             string path = Path.Combine(saveRoot, "persistent-parsek-" + Guid.NewGuid().ToString("N") + ".cfg");
             node.Save(path);
             ConfigNode text = ConfigNode.Load(path);

@@ -37,8 +37,12 @@ namespace Parsek
     /// <see cref="UnreadableSidecarReasonPrefix"/>. It is not a different version: the node is the
     /// current one, so the next cold load reads it again normally and a file that has become
     /// readable restores the tree. A MISSING trajectory sidecar keeps the load's own handling (the
-    /// recording loads empty with its named hashes and is retried), and a failing Re-Fly provisional
-    /// (<c>NotCommitted</c>) keeps the per-recording drop the load sweep expects.</para>
+    /// recording loads empty with its named hashes and is retried), a failing Re-Fly provisional
+    /// (<c>NotCommitted</c>) keeps the per-recording drop the load sweep expects, and so does every
+    /// unreadable recording of a tree whose active or pending node the same save also holds (a
+    /// restore attempt or a resumed Re-Fly session restores against the committed original, and
+    /// <see cref="AppendTo"/> would skip the inert node once the clone commits under its id;
+    /// <c>ParsekScenario.ResolveUnreadableSidecarSetAside</c>).</para>
     ///
     /// <para>Lifetime: the same as the committed trees. <c>ParsekScenario.LoadRecordingTrees</c>
     /// replaces the holder (it is where the committed trees are cleared and reloaded); the cold-load

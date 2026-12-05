@@ -132,8 +132,10 @@ namespace Parsek
                     // Owner ruling 2026-12-05: a committed recording whose sidecar is there but
                     // cannot be read (torn by a power loss, locked by another program) sets the
                     // whole tree aside inert, written back verbatim and read again on the next
-                    // cold load, instead of dropping it from the save for good.
-                    string unreadableReason = ClassifyUnreadableCommittedSidecars(tree, out string unreadableExamples);
+                    // cold load, instead of dropping it from the save for good. Not when the save
+                    // also holds an active or pending node of the same tree: that node restores
+                    // against this committed copy, so the per-recording drop below runs instead.
+                    string unreadableReason = ResolveUnreadableSidecarSetAside(tree, treeNodes, out string unreadableExamples);
                     if (unreadableReason != null)
                     {
                         InertRecordingTrees.SetAside(treeNode, unreadableReason);
@@ -253,6 +255,57 @@ namespace Parsek
                 return null;
             examples = string.Join(", ", listed.ToArray());
             return InertRecordingTrees.UnreadableSidecarReasonPrefix + firstReason;
+        }
+
+        /// <summary>
+        /// The set-aside decision of <see cref="LoadRecordingTrees"/> for an unreadable committed
+        /// sidecar: <see cref="ClassifyUnreadableCommittedSidecars"/>, except that a tree whose
+        /// id also names an active (<c>isActive=True</c>) or pending (<c>isPending=True</c>)
+        /// RECORDING_TREE node of the same save is not set aside (returns null, one Warn). Such
+        /// a save was written during a committed-tree restore attempt or a resumed Re-Fly
+        /// session: the active clone restores against the committed original (the attempt
+        /// re-arm, the Re-Fly keep-beside), so the original must load, and an inert node would
+        /// be dropped anyway once the clone commits under the same id. That tree keeps the
+        /// load's per-recording drop of the unreadable recording(s), as before the ruling.
+        /// </summary>
+        internal static string ResolveUnreadableSidecarSetAside(
+            RecordingTree tree, ConfigNode[] treeNodes, out string examples)
+        {
+            string reason = ClassifyUnreadableCommittedSidecars(tree, out examples);
+            if (reason == null)
+                return null;
+            string parkedKind = FindParkedTreeNodeKind(treeNodes, tree.Id);
+            if (parkedKind == null)
+                return reason;
+            ParsekLog.Warn("Scenario",
+                $"LoadRecordingTrees: tree '{tree.TreeName}' id={tree.Id} has committed recording(s) " +
+                $"whose sidecar could not be read (reason={reason} examples=[{examples}]), but the save " +
+                $"also holds the {parkedKind} node of the same tree (a committed-tree restore attempt or a " +
+                "resumed Re-Fly session restores against this copy), so it is not set aside: the " +
+                "unreadable recording(s) are dropped as before");
+            examples = "";
+            return null;
+        }
+
+        /// <summary>
+        /// Pure over the save's RECORDING_TREE nodes: "active" or "pending" when a node of that
+        /// kind carries <paramref name="treeId"/>, else null (also for an empty id).
+        /// </summary>
+        internal static string FindParkedTreeNodeKind(ConfigNode[] treeNodes, string treeId)
+        {
+            if (treeNodes == null || string.IsNullOrEmpty(treeId))
+                return null;
+            for (int i = 0; i < treeNodes.Length; i++)
+            {
+                ConfigNode n = treeNodes[i];
+                if (n == null || !string.Equals(n.GetValue("id"), treeId, StringComparison.Ordinal))
+                    continue;
+                if (IsActiveTreeNode(n))
+                    return "active";
+                if (IsPendingTreeNode(n))
+                    return "pending";
+            }
+            return null;
         }
 
         /// <summary>

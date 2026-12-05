@@ -50,7 +50,7 @@ A:sidecarHydrationFailures
 C:IsSyntheticFixtureSidecarMarker
 A:syntheticFixtureFailures
 A:unreadableReason
-C:ClassifyUnreadableCommittedSidecars
+C:ResolveUnreadableSidecarSetAside
 C:InertRecordingTrees.SetAside
 A:droppedAnnotations
 C:DropAnnotationsOfSetAsideTree

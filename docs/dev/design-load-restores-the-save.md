@@ -433,7 +433,12 @@ verbatim on every save, its recording ids stay known to the ledger reconcile, th
 reaper and the file collector (which therefore keeps every version it names), and the next cold
 load reads it again normally. A missing trajectory head keeps the old handling (the recording
 loads empty with its named hashes), and a failing never-committed Re-Fly provisional is still
-dropped for the load sweep.
+dropped for the load sweep. A tree whose active (`isActive=True`) or pending (`isPending=True`)
+node the same save also holds is not set aside either (`ResolveUnreadableSidecarSetAside`, one
+Warn): such a save was written during a committed-tree restore attempt or a resumed Re-Fly
+session, whose clone restores against the committed original (the attempt re-arm of 4.3, the
+Re-Fly keep-beside), and an inert node would be skipped on save once the clone commits under
+the same id. That tree keeps the per-recording drop (an unreadable root drops the whole tree).
 
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a
