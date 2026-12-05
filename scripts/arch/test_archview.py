@@ -4159,12 +4159,17 @@ class RealTreeSmokeTests(unittest.TestCase):
         # controllers read the map group lookup (MapGroupLookup), which calls the group builder
         # (MapLineGroups), whose G2b conic reading and body facts name MissionPhaseAnalyzer and
         # RecordingOptimizer, so both join: 455 (the compiled-IL residue does not move).
+        # Map icons plan step 3: both scenes' plain icons read one placement resolver
+        # (GhostMapPlacementResolver), which names the playback tail finders
+        # (GhostPlaybackLogic) and the body-fixed coverage predicate (ParsekFlight) so the
+        # icon and the ghost agree by construction, and both scene controllers call it, so
+        # it joins: 456.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [455, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [456, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4365,11 +4370,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # sizes above) sits on the uncut side of the first four cuts, each one higher
         # (453 -> 419, 419 -> 396, 396 -> 378, 378 -> 361). The map group lookup and the
         # group builder (see the knot sizes above) sit on the uncut side of the first four
-        # cuts, each two higher (455 -> 421, 421 -> 398, 398 -> 380, 380 -> 363).
+        # cuts, each two higher (455 -> 421, 421 -> 398, 398 -> 380, 380 -> 363). The map
+        # placement resolver (see the knot sizes above) sits on the uncut side of the first
+        # four cuts, each one higher (456 -> 422, 422 -> 399, 399 -> 381, 381 -> 364).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 455)
-        self.assertEqual(first["sizeAfter"], 421)
+        self.assertEqual(first["sizeBefore"], 456)
+        self.assertEqual(first["sizeAfter"], 422)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4377,8 +4384,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 421)
-        self.assertEqual(second["sizeAfter"], 398)
+        self.assertEqual(second["sizeBefore"], 422)
+        self.assertEqual(second["sizeAfter"], 399)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4402,14 +4409,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Far watch step 2: the route stays third (392 -> 374, the two far-watch types on its
         # uncut side) and the recorder cut is fourth (374 -> 357).
         self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 398)
-        self.assertEqual(third["sizeAfter"], 380)
+        self.assertEqual(third["sizeBefore"], 399)
+        self.assertEqual(third["sizeAfter"], 381)
         self.assertEqual(
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "FlightRecorder")
-        self.assertEqual(fourth["sizeBefore"], 380)
-        self.assertEqual(fourth["sizeAfter"], 363)
+        self.assertEqual(fourth["sizeBefore"], 381)
+        self.assertEqual(fourth["sizeAfter"], 364)
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

@@ -42,76 +42,38 @@ namespace Parsek
         // GhostOrbitLinePatch reads from the same source to keep the stock icon suppressed
         // through the same window, so both the labeled marker and the stock icon agree.
 
-        // Cached waypoint indices and body lookup for trajectory-derived map marker positions (Bug A fix)
+        // Cached waypoint indices for trajectory-derived map marker positions (Bug A fix), keyed by
+        // committed index and cleared on a reindex.
         private readonly Dictionary<int, int> mapMarkerCachedIndices = new Dictionary<int, int>();
-        private readonly Dictionary<string, CelestialBody> bodyCache = new Dictionary<string, CelestialBody>();
+
+        // The plain-icon position: the one resolver the Tracking Station reads too.
+        private readonly GhostMapPlacementResolver placementResolver;
 
         internal ParsekFlightMapMarkers(ParsekFlight flight)
         {
             this.flight = flight;
-        }
-
-        internal enum MapMarkerPositionFailureReason
-        {
-            None,
-            BadRecordingIndex,
-            NoTrajectoryPoints,
-            OutsideTimeRange,
-            MissingBody,
-
-            /// <summary>
-            /// The UT falls in a RELATIVE-frame TrackSection with no body-fixed shadow, so no
-            /// body-fixed (lat, lon, alt) triple exists for it. Refusing is mandatory: in a
-            /// RELATIVE section those three fields are anchor-local METRE OFFSETS, and feeding
-            /// them to <c>CelestialBody.GetWorldSurfacePosition</c> puts the marker deep inside
-            /// the planet (the CLAUDE.md "Rotation / world frame" footgun).
-            /// </summary>
-            RelativeFrameWithoutBodyFixed
+            placementResolver = new GhostMapPlacementResolver(
+                "GhostMap", "Map marker", "map-marker-", TryReadPositionedGhostMesh);
         }
 
         /// <summary>
-        /// Which sample list answers a body-fixed (lat, lon, alt) read at one UT, per the
-        /// section's <see cref="ReferenceFrame"/>. Mirrors the polyline builder's
-        /// <c>ResolveSourceListForSection</c> policy exactly: Absolute walks the recording's own
-        /// points, a Relative section walks its body-fixed shadow, and a Relative section WITHOUT
-        /// one refuses rather than reading metre offsets as geographic coordinates.
+        /// The flight rule for the 3D model, handed to the placement resolver: a visible ghost
+        /// model whose transform is not parked at the world origin. A model the engine drives
+        /// by orbit while it is hidden keeps its transform at (0,0,0) (the FloatingOrigin
+        /// #245/#247 artifact), which would pin the marker to the map centre.
         /// </summary>
-        internal enum MapMarkerFrameSource
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private bool TryReadPositionedGhostMesh(int recordingIndex, out Vector3d worldPos)
         {
-            FlatPoints,
-            SectionBodyFixedFrames,
-            RelativeUnresolved
-        }
-
-        /// <summary>
-        /// PURE frame dispatch for the map-marker position read. Returns which list to sample and,
-        /// for <see cref="MapMarkerFrameSource.SectionBodyFixedFrames"/>, that list. A recording
-        /// with no TrackSections, or a UT outside every section, keeps the flat-points path
-        /// (byte-identical to the pre-2026-09-08 behaviour, which is what every Absolute-only
-        /// recording is). xUnit-testable: no Unity or KSP call.
-        /// </summary>
-        internal static MapMarkerFrameSource ResolveMapMarkerFrameSource(
-            List<TrackSection> sections, double ut, out List<TrajectoryPoint> source)
-        {
-            source = null;
-            if (sections == null || sections.Count == 0)
-                return MapMarkerFrameSource.FlatPoints;
-
-            int idx = TrajectoryMath.FindTrackSectionForUT(sections, ut);
-            if (idx < 0)
-                return MapMarkerFrameSource.FlatPoints;
-
-            TrackSection section = sections[idx];
-            if (section.referenceFrame != ReferenceFrame.Relative)
-                return MapMarkerFrameSource.FlatPoints;
-
-            if (section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0)
-            {
-                source = section.bodyFixedFrames;
-                return MapMarkerFrameSource.SectionBodyFixedFrames;
-            }
-
-            return MapMarkerFrameSource.RelativeUnresolved;
+            worldPos = Vector3d.zero;
+            if (!flight.Engine.ghostStates.TryGetValue(recordingIndex, out GhostPlaybackState state)
+                || state == null || state.ghost == null || !state.ghost.activeSelf)
+                return false;
+            Vector3 position = state.ghost.transform.position;
+            if (position.sqrMagnitude <= 1f)
+                return false;
+            worldPos = position;
+            return true;
         }
 
         internal struct MapMarkerSummary
@@ -534,11 +496,13 @@ namespace Parsek
                 }
                 Vector3 markerPos;
                 bool markerRidesPolyline = false;
-                bool meshPositioned = meshActive && state.ghost.transform.position.sqrMagnitude > 1f
-                    && !polylinePhase;
+                // Today's flight rule, owned by the placement resolver: the positioned ghost model
+                // wins unless the polyline owns the phase.
+                bool meshPositioned = placementResolver.TryResolveMeshPose(
+                    kvp.Key, meshPoseAllowed: !polylinePhase, out Vector3d meshPose);
                 if (meshPositioned)
                 {
-                    markerPos = state.ghost.transform.position;
+                    markerPos = (Vector3)meshPose;
                     decPosSource = "mesh";
                 }
                 else
@@ -580,11 +544,11 @@ namespace Parsek
                             committed,
                             sampleUT,
                             out markerPos,
-                            out MapMarkerPositionFailureReason failureReason,
+                            out GhostMapPlacementResolver.PlacementRefusal refusal,
                             markerBodyFixedShift))
                     {
                         summary.PositionFailure++;
-                        if (failureReason == MapMarkerPositionFailureReason.MissingBody)
+                        if (refusal == GhostMapPlacementResolver.PlacementRefusal.MissingBody)
                             summary.MissingBody++;
                         decOutcome = MapRenderTrace.MarkerOutcome.SkippedPositionFail;
                         EmitMarkerDecision();
@@ -892,272 +856,35 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Computes a ghost's world position from trajectory data when the ghost mesh is hidden.
-        /// Uses InterpolatePoints for smooth movement between recorded trajectory points.
-        /// Returns false if the recording is out of UT range or has no trajectory data.
+        /// The plain icon's trajectory position for a committed recording at
+        /// <paramref name="ut"/>, read from <see cref="GhostMapPlacementResolver"/> (the rules
+        /// the Tracking Station reads too) with this scene's per-recording waypoint cache.
+        /// False with the refusal when no placement exists at the UT.
         /// </summary>
         private bool TryComputeGhostWorldPosition(
             int recordingIndex,
             IReadOnlyList<Recording> committed,
             double ut,
             out Vector3 worldPos,
-            out MapMarkerPositionFailureReason failureReason,
+            out GhostMapPlacementResolver.PlacementRefusal refusal,
             double bodyFixedShiftSeconds = 0.0)
         {
             worldPos = Vector3.zero;
-            failureReason = MapMarkerPositionFailureReason.None;
-            if (committed == null || recordingIndex < 0 || recordingIndex >= committed.Count)
-            {
-                failureReason = MapMarkerPositionFailureReason.BadRecordingIndex;
-                return false;
-            }
-
-            var rec = committed[recordingIndex];
-            if (rec.Points == null || rec.Points.Count == 0)
-            {
-                failureReason = MapMarkerPositionFailureReason.NoTrajectoryPoints;
-                return false;
-            }
-            if (ut < rec.StartUT || ut > rec.EndUT)
-            {
-                failureReason = MapMarkerPositionFailureReason.OutsideTimeRange;
-                return false;
-            }
-
-            // RELATIVE-frame dispatch: rec.Points in a Relative section carries anchor-local
-            // METRE OFFSETS in latitude/longitude/altitude, so reading them geographically puts
-            // the marker inside the planet. Use the section's body-fixed shadow when it has one,
-            // and refuse otherwise - the marker is a fallback affordance, so no marker beats a
-            // marker at a fabricated position (the same "retire, never clamp" rule the
-            // parent-anchored playback path follows).
-            MapMarkerFrameSource frameSource = ResolveMapMarkerFrameSource(
-                rec.TrackSections, ut, out List<TrajectoryPoint> sectionSource);
-            if (frameSource == MapMarkerFrameSource.RelativeUnresolved)
-            {
-                failureReason = MapMarkerPositionFailureReason.RelativeFrameWithoutBodyFixed;
-                return false;
-            }
-            List<TrajectoryPoint> samples =
-                frameSource == MapMarkerFrameSource.SectionBodyFixedFrames
-                    ? sectionSource
-                    : rec.Points;
-
-            // Past the last recorded point the ghost rides its orbit tail (a predicted coast to
-            // impact, a recorded on-rails coast). Interpolating the points there clamps to the
-            // last sample and froze the icon for the whole tail. The tail is inertial, so the
-            // body-fixed loop shift does not apply to it.
-            if (frameSource == MapMarkerFrameSource.FlatPoints
-                && GhostPlaybackLogic.TryFindTailSegment(rec, ut, out OrbitSegment tailSegment))
-            {
-                return TryComputeGhostTailWorldPosition(
-                    rec, tailSegment, ut, out worldPos, out failureReason);
-            }
-            // A predicted tail that starts past the bridge cap: the icon slides from the last
-            // point to the tail start instead of holding at the last point and jumping.
-            if (frameSource == MapMarkerFrameSource.FlatPoints
-                && GhostPlaybackLogic.TryFindTailSlide(rec, ut, out OrbitSegment slideSegment, out double slideLastPointUT))
-            {
-                return TryComputeGhostTailSlideWorldPosition(
-                    rec, slideSegment, slideLastPointUT, ut, bodyFixedShiftSeconds,
-                    out worldPos, out failureReason);
-            }
-
-            int cachedIdx;
-            if (!mapMarkerCachedIndices.TryGetValue(recordingIndex, out cachedIdx))
+            Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
+                ? committed[recordingIndex]
+                : null;
+            if (!mapMarkerCachedIndices.TryGetValue(recordingIndex, out int cachedIdx))
                 cachedIdx = -1;
-            // The cached index indexes rec.Points; a per-section list is a different array, so
-            // start cold for it and do not write the section-local index back.
-            bool useCachedIndex = frameSource == MapMarkerFrameSource.FlatPoints;
-            int sampleIdx = useCachedIndex ? cachedIdx : -1;
-
-            TrajectoryPoint before, after;
-            float t;
-            bool found = TrajectoryMath.InterpolatePoints(samples, ref sampleIdx, ut,
-                out before, out after, out t);
-            if (useCachedIndex)
-                mapMarkerCachedIndices[recordingIndex] = sampleIdx;
-
-            double lat, lon, alt;
-            if (found)
-            {
-                lat = before.latitude + (after.latitude - before.latitude) * t;
-                lon = before.longitude + (after.longitude - before.longitude) * t;
-                alt = TrajectoryMath.InterpolateAltitude(before.altitude, after.altitude, t);
-            }
-            else
-            {
-                lat = before.latitude;
-                lon = before.longitude;
-                alt = before.altitude;
-            }
-
-            CelestialBody body;
-            if (!bodyCache.TryGetValue(before.bodyName, out body))
-            {
-                body = FindBodyByNameNoAlloc(before.bodyName);
-                if (body != null)
-                    bodyCache[before.bodyName] = body;
-            }
-            if (body == null)
-            {
-                failureReason = MapMarkerPositionFailureReason.MissingBody;
+            bool placed = placementResolver.TryResolve(
+                rec, recordingIndex, ut, bodyFixedShiftSeconds, ref cachedIdx,
+                out GhostMapPlacementResolver.GhostMapPlacement placement);
+            if (rec != null)
+                mapMarkerCachedIndices[recordingIndex] = cachedIdx;
+            refusal = placement.Refusal;
+            if (!placed)
                 return false;
-            }
-
-            // M4b phasing-knob body-fixed derotation (identity at shift 0): a knob-shifted
-            // launch's vacuum point must land at its recorded INERTIAL spot, not ride the
-            // planet's extra rotation (the map-icon teleports near the station).
-            lon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                lon, bodyFixedShiftSeconds, body);
-            worldPos = (Vector3)body.GetWorldSurfacePosition(lat, lon, alt);
+            worldPos = (Vector3)placement.WorldPos;
             return true;
-        }
-
-        private bool TryComputeGhostTailWorldPosition(
-            Recording rec,
-            OrbitSegment tailSegment,
-            double ut,
-            out Vector3 worldPos,
-            out MapMarkerPositionFailureReason failureReason)
-        {
-            worldPos = Vector3.zero;
-            failureReason = MapMarkerPositionFailureReason.None;
-            string bodyName = tailSegment.bodyName ?? string.Empty;
-            CelestialBody body;
-            if (!bodyCache.TryGetValue(bodyName, out body))
-            {
-                body = FindBodyByNameNoAlloc(bodyName);
-                if (body != null)
-                    bodyCache[bodyName] = body;
-            }
-            if (body == null)
-            {
-                failureReason = MapMarkerPositionFailureReason.MissingBody;
-                return false;
-            }
-            if (!GhostPlaybackLogic.TryGetTailWorldPosition(tailSegment, body, ut, out Vector3d tailWorld))
-            {
-                failureReason = MapMarkerPositionFailureReason.OutsideTimeRange;
-                return false;
-            }
-            worldPos = (Vector3)tailWorld;
-            if (ParsekLog.IsVerboseEnabled)
-            {
-                ParsekLog.VerboseRateLimitedComposed("GhostMap",
-                    TailLogKey(tailLogKeys, "map-marker-tail-", rec.RecordingId),
-                    new TailLogState
-                    {
-                        RecordingId = rec.RecordingId,
-                        UT = ut,
-                        A = tailSegment.startUT,
-                        B = tailSegment.endUT,
-                        Predicted = tailSegment.isPredicted,
-                        BodyName = bodyName,
-                    },
-                    s => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Map marker follows orbit tail: rec={0} ut={1:F1} segment=[{2:F1},{3:F1}] predicted={4} body={5}",
-                        s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.Predicted, s.BodyName),
-                    5.0);
-            }
-            return true;
-        }
-
-        private bool TryComputeGhostTailSlideWorldPosition(
-            Recording rec,
-            OrbitSegment slideSegment,
-            double lastPointUT,
-            double ut,
-            double bodyFixedShiftSeconds,
-            out Vector3 worldPos,
-            out MapMarkerPositionFailureReason failureReason)
-        {
-            worldPos = Vector3.zero;
-            failureReason = MapMarkerPositionFailureReason.None;
-            string bodyName = slideSegment.bodyName ?? string.Empty;
-            CelestialBody body;
-            if (!bodyCache.TryGetValue(bodyName, out body))
-            {
-                body = FindBodyByNameNoAlloc(bodyName);
-                if (body != null)
-                    bodyCache[bodyName] = body;
-            }
-            if (body == null)
-            {
-                failureReason = MapMarkerPositionFailureReason.MissingBody;
-                return false;
-            }
-            if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
-                    rec, slideSegment, body, lastPointUT, ut, bodyFixedShiftSeconds, out Vector3d slideWorld))
-            {
-                failureReason = MapMarkerPositionFailureReason.OutsideTimeRange;
-                return false;
-            }
-            worldPos = (Vector3)slideWorld;
-            if (ParsekLog.IsVerboseEnabled)
-            {
-                ParsekLog.VerboseRateLimitedComposed("GhostMap",
-                    TailLogKey(tailSlideLogKeys, "map-marker-tail-slide-", rec.RecordingId),
-                    new TailLogState
-                    {
-                        RecordingId = rec.RecordingId,
-                        UT = ut,
-                        A = lastPointUT,
-                        B = slideSegment.startUT,
-                        BodyName = bodyName,
-                    },
-                    s => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Map marker slides to the predicted tail: rec={0} ut={1:F1} lastPointUT={2:F1} tailStartUT={3:F1} body={4}",
-                        s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.BodyName),
-                    5.0);
-            }
-            return true;
-        }
-
-        // The per-frame tail lines' values, handed to a lambda that captures nothing, so a
-        // call the rate limiter swallows formats nothing.
-        private struct TailLogState
-        {
-            public string RecordingId;
-            public double UT;
-            public double A;
-            public double B;
-            public bool Predicted;
-            public string BodyName;
-        }
-
-        // Rate-limit keys of the per-frame tail lines, composed once per recording id instead
-        // of concatenated every frame; a key depends on the id alone, so it never goes stale.
-        private readonly Dictionary<string, string> tailLogKeys =
-            new Dictionary<string, string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, string> tailSlideLogKeys =
-            new Dictionary<string, string>(StringComparer.Ordinal);
-
-        private static string TailLogKey(Dictionary<string, string> cache, string prefix, string recordingId)
-        {
-            string id = recordingId ?? "(none)";
-            if (!cache.TryGetValue(id, out string key))
-            {
-                key = ParsekLog.ComposeKey("GhostMap", prefix + id);
-                cache[id] = key;
-            }
-            return key;
-        }
-
-        // Runs on a body-cache miss: a plain loop, so the callers capture no local in a closure
-        // (a captured local allocates its display class on every call, hit or miss).
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static CelestialBody FindBodyByNameNoAlloc(string bodyName)
-        {
-            List<CelestialBody> bodies = FlightGlobals.Bodies;
-            if (bodies == null || string.IsNullOrEmpty(bodyName))
-                return null;
-            for (int i = 0; i < bodies.Count; i++)
-            {
-                CelestialBody candidate = bodies[i];
-                if (candidate != null && candidate.name == bodyName)
-                    return candidate;
-            }
-            return null;
         }
 
         /// <summary>
@@ -1167,7 +894,6 @@ namespace Parsek
         internal void ClearMapMarkerCache()
         {
             mapMarkerCachedIndices.Clear();
-            bodyCache.Clear();
         }
 
         /// <summary>

@@ -7,8 +7,9 @@ namespace Parsek.Tests
     /// <summary>
     /// The predicted-continuation-tail render contract outside the polyline builder
     /// (see <c>docs/dev/design-map-ts-render-architecture.md</c>, "Predicted continuation
-    /// tails on the map"). Four families, each closing a measured gap from the
-    /// 2026-09-08 re-fly forensics:
+    /// tails on the map"). Three families, each closing a measured gap from the
+    /// 2026-09-08 re-fly forensics (the flight-map marker's RELATIVE-frame dispatch moved to
+    /// <c>GhostMapPlacementResolverTests</c>):
     /// <list type="bullet">
     /// <item>the pure conic-radius / span-above-surface math the ownership split rests on;</item>
     /// <item>defect (B): map presence resolving its SEGMENT LOOKUP through the chain's
@@ -16,8 +17,7 @@ namespace Parsek.Tests
     /// chain in <see cref="RecordingStore"/>;</item>
     /// <item><see cref="TrajectoryMath.TryGetOrbitWindowForMapDisplay"/>, which had ZERO
     /// xUnit coverage and whose merge behaviour across the recorded/predicted boundary
-    /// is a deliberate asymmetry worth pinning;</item>
-    /// <item>the flight-map marker's RELATIVE-frame dispatch.</item>
+    /// is a deliberate asymmetry worth pinning.</item>
     /// </list>
     /// Fixture elements are the measured ones from the session's TIP sidecar (Kerbin,
     /// radius 600000, GM 3.5316e12, sma 865777.71214532177, ecc 0.31755526014312058).
@@ -885,89 +885,6 @@ namespace Parsek.Tests
             };
             Assert.False(TrajectoryMath.TryGetOrbitWindowForMapDisplay(
                 segments, 100.0, out _, out _, out _, out _, out _, out _));
-        }
-
-        // =====================================================================
-        // 4. The flight-map marker's RELATIVE-frame dispatch
-        // =====================================================================
-
-        private static TrackSection Section(
-            double startUT, double endUT, ReferenceFrame frame,
-            List<TrajectoryPoint> bodyFixed = null)
-        {
-            return new TrackSection
-            {
-                environment = SegmentEnvironment.ExoBallistic,
-                referenceFrame = frame,
-                source = TrackSectionSource.Active,
-                startUT = startUT,
-                endUT = endUT,
-                frames = new List<TrajectoryPoint>(),
-                checkpoints = new List<OrbitSegment>(),
-                bodyFixedFrames = bodyFixed,
-                sampleRateHz = 10f
-            };
-        }
-
-        [Fact]
-        public void MapMarkerFrameSource_RelativeWithoutBodyFixed_Refuses()
-        {
-            // The CLAUDE.md footgun: in a Relative section latitude/longitude/altitude are
-            // anchor-local METRE offsets, so reading them geographically puts the marker inside
-            // the planet. There is nothing to fall back to, so the read must refuse.
-            var sections = new List<TrackSection>
-            {
-                Section(0.0, 100.0, ReferenceFrame.Absolute),
-                Section(100.0, 200.0, ReferenceFrame.Relative)
-            };
-
-            var source = ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(
-                sections, 150.0, out List<TrajectoryPoint> resolved);
-
-            Assert.Equal(ParsekFlightMapMarkers.MapMarkerFrameSource.RelativeUnresolved, source);
-            Assert.Null(resolved);
-        }
-
-        [Fact]
-        public void MapMarkerFrameSource_RelativeWithBodyFixedShadow_UsesTheShadow()
-        {
-            var shadow = new List<TrajectoryPoint> { Point(100.0, 1000.0), Point(200.0, 2000.0) };
-            var sections = new List<TrackSection>
-            {
-                Section(100.0, 200.0, ReferenceFrame.Relative, shadow)
-            };
-
-            var source = ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(
-                sections, 150.0, out List<TrajectoryPoint> resolved);
-
-            Assert.Equal(ParsekFlightMapMarkers.MapMarkerFrameSource.SectionBodyFixedFrames, source);
-            Assert.Same(shadow, resolved);
-        }
-
-        [Fact]
-        public void MapMarkerFrameSource_AbsoluteAndOutOfSection_KeepTheFlatPointsPath()
-        {
-            // The whole existing population: an Absolute recording, and a UT outside every
-            // section, must read exactly as before.
-            var sections = new List<TrackSection>
-            {
-                Section(0.0, 100.0, ReferenceFrame.Absolute)
-            };
-
-            Assert.Equal(
-                ParsekFlightMapMarkers.MapMarkerFrameSource.FlatPoints,
-                ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(sections, 50.0, out List<TrajectoryPoint> a));
-            Assert.Null(a);
-
-            Assert.Equal(
-                ParsekFlightMapMarkers.MapMarkerFrameSource.FlatPoints,
-                ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(sections, 500.0, out List<TrajectoryPoint> b));
-            Assert.Null(b);
-
-            Assert.Equal(
-                ParsekFlightMapMarkers.MapMarkerFrameSource.FlatPoints,
-                ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(null, 50.0, out List<TrajectoryPoint> c));
-            Assert.Null(c);
         }
     }
 }

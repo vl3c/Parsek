@@ -1281,6 +1281,23 @@ in a Relative section, on another body, or a recorded next segment keeps the hol
 slide re-applies its pose body-fixed (a `SinglePoint` ghost-pos entry), not through the Orbit
 entry that would rebuild the tail start.
 
+**One placement resolver for both plain icons (2026-12-05, map icons plan step 3).** The
+flight-map marker and the Tracking Station marker (with its focus target, selection and the
+ghost CommNet node's sample branch) no longer resolve the icon separately: both construct a
+`GhostMapPlacementResolver` (`Controllers/`, pure `Plan` + `[NoInlining]` shell `TryResolve`)
+and call nothing else. The rules, in order: nothing outside the recording's span, the tail
+included; the orbit tail, then the slide below; an `OrbitalCheckpoint` stretch is refused (a
+conic phase, the stock icon's); a Relative stretch only through `bodyFixedFrames` that cover the
+UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
+interpolated between the two samples around the UT, never past the first or last sample, with a
+Relative endpoint read through `FlatPointFrameDispatch` or refused. The flight scene adds the 3D
+model's pose ahead of these through a probe (`TryResolveMeshPose`: a positioned visible model,
+unless the polyline owns the phase). The Tracking Station used to answer the lower bracket
+sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
+inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
+unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
+step 5. The bullets above name the two old resolvers as they were on 2026-11-21.
+
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle
 evaluates an orbit tail at its loop UT, so the inertial tail sits where it was in space while
 the planet has turned under it by the replay offset. A predicted path that ends on the ground

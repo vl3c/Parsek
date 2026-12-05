@@ -174,7 +174,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TrySelectTrackingStationFocusFrames_RelativeSectionUsesBodyFixedPrimaryFrames()
+        public void PlacementPlan_RelativeSectionUsesBodyFixedPrimaryFrames()
         {
             var shadowFrames = new List<TrajectoryPoint>
             {
@@ -201,19 +201,18 @@ namespace Parsek.Tests
                 }
             };
 
-            bool selected = ParsekTrackingStation.TrySelectTrackingStationFocusFrames(
-                rec,
-                105.0,
-                out List<TrajectoryPoint> frames,
-                out string reason);
+            int cache = -1;
+            GhostMapPlacementResolver.PlacementPlan plan =
+                GhostMapPlacementResolver.Plan(rec, 105.0, ref cache);
 
-            Assert.True(selected);
-            Assert.Same(shadowFrames, frames);
-            Assert.Null(reason);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.Samples, plan.Source);
+            Assert.Equal(GhostMapPlacementResolver.SampleFrames.BodyFixedShadow, plan.Frames);
+            Assert.Equal(1.25, plan.Sampled.latitude, 6);
+            Assert.Equal(2.25, plan.Sampled.longitude, 6);
         }
 
         [Fact]
-        public void TrySelectTrackingStationFocusFrames_RelativeSectionWithoutBodyFixedPrimaryFailsClosed()
+        public void PlacementPlan_RelativeSectionWithoutBodyFixedPrimaryFailsClosed()
         {
             var rec = new Recording
             {
@@ -238,19 +237,18 @@ namespace Parsek.Tests
                 }
             };
 
-            bool selected = ParsekTrackingStation.TrySelectTrackingStationFocusFrames(
-                rec,
-                105.0,
-                out List<TrajectoryPoint> frames,
-                out string reason);
+            int cache = -1;
+            GhostMapPlacementResolver.PlacementPlan plan =
+                GhostMapPlacementResolver.Plan(rec, 105.0, ref cache);
 
-            Assert.False(selected);
-            Assert.Null(frames);
-            Assert.Equal("relative-body-fixed-primary-out-of-range", reason);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.None, plan.Source);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RelativeNotCovered, plan.Refusal);
+            Assert.Equal("relative-body-fixed-primary-out-of-range",
+                GhostMapPlacementResolver.DescribeRefusal(plan.Refusal));
         }
 
         [Fact]
-        public void TrySelectTrackingStationFocusFrames_AfterRelativeSectionRejectsStaleBodyFixedPrimaryFrames()
+        public void PlacementPlan_AfterRelativeSectionRejectsStaleBodyFixedPrimaryFrames()
         {
             var shadowFrames = new List<TrajectoryPoint>
             {
@@ -282,19 +280,16 @@ namespace Parsek.Tests
                 }
             };
 
-            bool selected = ParsekTrackingStation.TrySelectTrackingStationFocusFrames(
-                rec,
-                120.0,
-                out List<TrajectoryPoint> frames,
-                out string reason);
+            int cache = -1;
+            GhostMapPlacementResolver.PlacementPlan plan =
+                GhostMapPlacementResolver.Plan(rec, 120.0, ref cache);
 
-            Assert.False(selected);
-            Assert.Null(frames);
-            Assert.Equal("relative-body-fixed-primary-out-of-range", reason);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.None, plan.Source);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.OutsideRecording, plan.Refusal);
         }
 
         [Fact]
-        public void TrySelectTrackingStationFocusFrames_BeforeRelativeSectionWithoutShadowFailsClosed()
+        public void PlacementPlan_BeforeRelativeSectionWithoutShadowFailsClosed()
         {
             var rec = new Recording
             {
@@ -319,19 +314,16 @@ namespace Parsek.Tests
                 }
             };
 
-            bool selected = ParsekTrackingStation.TrySelectTrackingStationFocusFrames(
-                rec,
-                90.0,
-                out List<TrajectoryPoint> frames,
-                out string reason);
+            int cache = -1;
+            GhostMapPlacementResolver.PlacementPlan plan =
+                GhostMapPlacementResolver.Plan(rec, 90.0, ref cache);
 
-            Assert.False(selected);
-            Assert.Null(frames);
-            Assert.Equal("relative-body-fixed-primary-out-of-range", reason);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.None, plan.Source);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.OutsideRecording, plan.Refusal);
         }
 
         [Fact]
-        public void TrySelectTrackingStationFocusFrames_OrbitalCheckpointFailsClosed()
+        public void PlacementPlan_OrbitalCheckpointFailsClosed()
         {
             var rec = new Recording
             {
@@ -352,15 +344,13 @@ namespace Parsek.Tests
                 }
             };
 
-            bool selected = ParsekTrackingStation.TrySelectTrackingStationFocusFrames(
-                rec,
-                105.0,
-                out List<TrajectoryPoint> frames,
-                out string reason);
+            int cache = -1;
+            GhostMapPlacementResolver.PlacementPlan plan =
+                GhostMapPlacementResolver.Plan(rec, 105.0, ref cache);
 
-            Assert.False(selected);
-            Assert.Null(frames);
-            Assert.Equal("checkpoint-section", reason);
+            Assert.Equal(GhostMapPlacementResolver.PlacementSource.None, plan.Source);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.CheckpointSection, plan.Refusal);
+            Assert.Equal("checkpoint-section", GhostMapPlacementResolver.DescribeRefusal(plan.Refusal));
         }
 
         [Theory]
