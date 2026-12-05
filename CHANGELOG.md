@@ -25,6 +25,14 @@ Not released yet.
   tree lines are gone.
 - **Identical Timeline rows at the same time show once with a count,** such as a tourism
   contract's per-tourist objectives: "... +1950 funds (x2)". (TIMELINE-REPEATED-ROWS)
+- **The Timeline's Launch row names the mission too:** "Launch: Mission (Ship)" when the two
+  names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
+- **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
+- **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
+
+### Fixed
+
+- **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 
 ## 1.0.4
 

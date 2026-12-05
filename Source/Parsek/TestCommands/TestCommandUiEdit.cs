@@ -40,8 +40,9 @@ namespace Parsek.TestCommands
     /// the mid-edit PICTURE, and a lane that only wanted the picture must not be able to
     /// rename the fixture's history by omission.</para>
     ///
-    /// <para><b>THE THREE FIELDS ARE THE THREE RENAME EDITORS.</b> The GUI has nine in-place
-    /// editors across three idioms. These three share ONE idiom - a row key, a draft, and a
+    /// <para><b>THE FOUR FIELDS ARE THE FOUR RENAME EDITORS.</b> The GUI has ten in-place
+    /// editors across three idioms (the Missions tab's ship-row rename, 2026-12-04, is the
+    /// tenth). These four share ONE idiom - a row key, a draft, and a
     /// focus sentinel the next draw pass consumes with a single
     /// <c>GUI.FocusControl</c> - which is the idiom a seam can arm completely. The other six
     /// are recorded as not-yet-driveable rather than faked: the two Logistics editors
@@ -74,6 +75,7 @@ namespace Parsek.TestCommands
         internal const string RecordingNameField = "recordingname";
         internal const string GroupNameField = "groupname";
         internal const string MissionTitleField = "missiontitle";
+        internal const string VesselNameField = "vesselname";
 
         private static readonly UiEditFieldSpec[] FieldTable = new[]
         {
@@ -83,6 +85,10 @@ namespace Parsek.TestCommands
             NewField(RecordingNameField, TestCommandUiAction.MissionsWindow, "a RecordingId"),
             NewField(GroupNameField, TestCommandUiAction.MissionsWindow, "a group name"),
             NewField(MissionTitleField, TestCommandUiAction.MissionsWindow, "a Mission id"),
+            // The Missions tab's ship-row rename (owner ruling 2026-12-04): keyed by the
+            // row's collapse key, because one tree can be shown by two missions.
+            NewField(VesselNameField, TestCommandUiAction.MissionsWindow,
+                "a Mission id:head RecordingId pair"),
         };
 
         private static UiEditFieldSpec NewField(string field, string window, string keyMeaning)

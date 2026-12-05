@@ -263,7 +263,11 @@ namespace Parsek.Tests
             debris.TerminalStateValue = TerminalState.Destroyed;
             Commit("treeR", owner, debris);
             Assert.True(MissionVesselNaming.ApplyRecordingRename(owner, "Relay"));
-            Assert.Contains("Kerbal X Debris", VesselNameStore.FindByGuid(SecondGuid).PriorNames);
+            // Since the debris rule (owner ruling 2026-12-04) a ship rename leaves the debris
+            // leg uncovered and its name out of the prior names; the strip must still keep
+            // another launch's same-named debris whatever the decision holds.
+            Assert.DoesNotContain("Kerbal X Debris", VesselNameStore.FindByGuid(SecondGuid).PriorNames);
+            Assert.Equal("Kerbal X Debris", debris.VesselName);
 
             string sfs = WriteSave(
                 VesselNode("Kerbal X Debris", OtherPid, "cccc3333cccc3333cccc3333cccc3333", "ORBITING"));

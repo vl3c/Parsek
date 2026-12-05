@@ -104,23 +104,22 @@ namespace Parsek
             // The event chain can outrun the cell, so the full chain rides the tooltip - along
             // with the vessel's final composition ("pod x1, crew x2"), which the flattened row
             // no longer prints inline and which Basic (no interval expansion) could otherwise
-            // not see at all. Persons skip it (their label IS their name).
-            string tooltip = phrase.Length > 0 ? phrase : null;
-            if (!row.IsPerson && row.Intervals.Count > 0)
-            {
-                string aboard = row.Intervals[row.Intervals.Count - 1].CompositionLabel;
-                if (!string.IsNullOrEmpty(aboard))
-                    // " - ", never "\n": this tooltip echoes in the Recordings window's
-                    // ONE-line help strip, where a newline clips whatever follows it.
-                    tooltip = tooltip != null ? tooltip + " - Aboard: " + aboard : "Aboard: " + aboard;
-            }
+            // not see at all. Persons skip it (their label IS their name). A ship row the
+            // player can rename (double-click, owner ruling 2026-12-04) says so last.
+            string aboard = !row.IsPerson && row.Intervals.Count > 0
+                ? row.Intervals[row.Intervals.Count - 1].CompositionLabel
+                : null;
+            string renameRefusal = MissionPresentation.VesselRowRenameRefusalByRow(row);
+            string tooltip = MissionPresentation.VesselRowTooltip(phrase, aboard, renameRefusal == null);
             var wideContent = new GUIContent(wide, tooltip);
 
-            if (DrawWideRowCell(wideContent, depth, expandable))
-            {
-                if (expanded) expandedVessels.Remove(expandKey);
-                else expandedVessels.Add(expandKey);
-            }
+            // The row's rename key is its collapse key (mission id + head recording id), so
+            // a tree shown by two missions arms one editor, not two.
+            if (renamingVesselKey == expandKey)
+                DrawVesselRowRenameField();
+            else if (DrawWideRowCell(wideContent, depth, expandable || renameRefusal == null))
+                HandleVesselRowClick(row, mission, expandKey, expandable, expanded, renameRefusal,
+                    Time.realtimeSinceStartup);
 
             // The vessel's whole span + bounding events. The start-event cell reuses the T1.4
             // dock-partner naming (relevant when a vessel's line BEGINS at a dock/board).
@@ -598,6 +597,202 @@ namespace Parsek
             if (tip != null)
                 content.tooltip = tip;
             GUILayout.Label(content, style, GUILayout.Width(width));
+        }
+
+        // ----- the ship-row rename (owner ruling 2026-12-04) -----
+        //
+        // A double-click on one of the mission's own ship rows renames that SHIP: the same
+        // vessel name decision the Recordings-tab row rename records
+        // (MissionVesselNaming.ApplyRecordingRename -> VesselNameStore.RecordParsekRename), on
+        // the row's head recording (its first leg; every leg of the vessel is one identity, so
+        // any leg names the same ship). The mission keeps its name: one mission can carry
+        // several ships, and a mission rename never renames a ship. Mirrors the mission-title
+        // editor (DrawMissionTitleOrRename): Enter commits, Escape cancels, a click elsewhere
+        // commits, and only one of the tab's rename editors is open at a time.
+
+        /// <summary>What a click on a ship row's name cell does.</summary>
+        internal enum VesselRowClickAction
+        {
+            /// <summary>A single click: expand / collapse the interval detail (when it has one).</summary>
+            Toggle,
+            /// <summary>The second click of a double-click on a renamable row: open the editor,
+            /// keeping the expansion the first click set (the folder-header rule).</summary>
+            BeginRename,
+            /// <summary>The second click of a double-click on a row that cannot be renamed:
+            /// logged, then an ordinary toggle.</summary>
+            RefuseRename,
+        }
+
+        /// <summary>Pure: the click at <paramref name="t"/> on the row keyed
+        /// <paramref name="key"/>, given the previous click.</summary>
+        internal static VesselRowClickAction DecideVesselRowClick(
+            string lastKey, float lastTime, string key, float t, bool renamable)
+        {
+            bool doubleClick = key != null && lastKey == key && t - lastTime < DoubleClickThreshold;
+            if (!doubleClick) return VesselRowClickAction.Toggle;
+            return renamable ? VesselRowClickAction.BeginRename : VesselRowClickAction.RefuseRename;
+        }
+
+        private void HandleVesselRowClick(MissionVesselRow row, Mission mission, string key,
+            bool expandable, bool expanded, string renameRefusal, float t)
+        {
+            VesselRowClickAction action = DecideVesselRowClick(
+                lastClickedVesselKey, lastVesselClickTime, key, t, renameRefusal == null);
+            if (action == VesselRowClickAction.BeginRename)
+            {
+                lastClickedVesselKey = null;
+                TryBeginVesselRowRename(mission, row, null, "double-click");
+                return;
+            }
+            if (action == VesselRowClickAction.RefuseRename)
+                ParsekLog.Verbose("Mission",
+                    $"Ship rename not offered: mission='{mission.Name}' row='{row.VesselName}' " +
+                    $"head={row.OwnerHeadId} reason={renameRefusal}");
+            if (expandable)
+            {
+                if (expanded) expandedVessels.Remove(key);
+                else expandedVessels.Add(key);
+            }
+            lastClickedVesselKey = key;
+            lastVesselClickTime = t;
+        }
+
+        /// <summary>
+        /// Opens the ship-row editor on <paramref name="row"/> of <paramref name="mission"/>
+        /// with <paramref name="draft"/> (null: the head recording's current name). Refused
+        /// (false, logged Verbose) for a row <see cref="MissionPresentation.VesselRowRenameRefusal"/>
+        /// refuses. Commits any other open rename in this tab first.
+        /// </summary>
+        private bool TryBeginVesselRowRename(Mission mission, MissionVesselRow row, string draft, string via)
+        {
+            if (mission == null || row == null) return false;
+            TryResolveCommittedRecording(row.OwnerHeadId, out _, out Recording head);
+            string refusal = MissionPresentation.VesselRowRenameRefusal(row, head);
+            if (refusal != null)
+            {
+                ParsekLog.Verbose("Mission",
+                    $"Ship rename not offered: mission='{mission.Name}' row='{row.VesselName}' " +
+                    $"head={row.OwnerHeadId ?? "<null>"} reason={refusal} via={via}");
+                return false;
+            }
+            string key = CollapseKey(mission, row.OwnerHeadId);
+            if (renamingMissionId != null)
+                CommitMissionRenameById(renamingMissionId);
+            if (renamingVesselKey != null && renamingVesselKey != key)
+                CommitVesselRowRename();
+            renamingVesselKey = key;
+            renamingVesselText = draft ?? head.VesselName ?? "";
+            renamingVesselFocused = false;
+            ParsekLog.Verbose("Mission",
+                $"Ship rename started: mission='{mission.Name}' ship='{head.VesselName}' " +
+                $"head={row.OwnerHeadId} via={via}");
+            return true;
+        }
+
+        // The open ship-row editor, in place of the row's name cell.
+        private void DrawVesselRowRenameField()
+        {
+            bool submit = Event.current.type == EventType.KeyDown &&
+                (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
+            bool cancel = Event.current.type == EventType.KeyDown &&
+                Event.current.keyCode == KeyCode.Escape;
+
+            GUI.SetNextControlName("MissionShipRename");
+            renamingVesselText = GUILayout.TextField(renamingVesselText, GUILayout.ExpandWidth(true));
+            activeVesselRenameRect = GUILayoutUtility.GetLastRect();
+            if (!renamingVesselFocused)
+            {
+                GUI.FocusControl("MissionShipRename");
+                renamingVesselFocused = true;
+            }
+            if (submit)
+            {
+                CommitVesselRowRename();
+                Event.current.Use();
+            }
+            else if (cancel)
+            {
+                ParsekLog.Verbose("Mission", $"Ship rename cancelled: key={renamingVesselKey}");
+                ClearVesselRowRename();
+                Event.current.Use();
+            }
+        }
+
+        /// <summary>
+        /// Commits the open ship-row rename: a vessel name decision on the row's head
+        /// recording (<see cref="MissionVesselNaming.ApplyRecordingRename"/>, the Recordings
+        /// tab's own call). A blank or unchanged draft closes the editor and writes nothing; a
+        /// refused rename is logged by the store and the ship keeps its name (no screen
+        /// message, as on the Recordings tab). The mission's name is never touched.
+        /// </summary>
+        private void CommitVesselRowRename()
+        {
+            string key = renamingVesselKey;
+            string draft = renamingVesselText;
+            ClearVesselRowRename();
+            if (!TryParseVesselRowKey(key, out string missionId, out string headId))
+            {
+                ParsekLog.Verbose("Mission", $"Ship rename dropped: unparsable row key='{key ?? "<null>"}'");
+                return;
+            }
+            if (!TryResolveCommittedRecording(headId, out _, out Recording head))
+            {
+                ParsekLog.Warn("Mission",
+                    $"Ship rename dropped: head={headId} is no longer in the committed list");
+                return;
+            }
+            string newName = (draft ?? "").Trim();
+            if (string.IsNullOrEmpty(newName) || newName == head.VesselName)
+            {
+                ParsekLog.Verbose("Mission",
+                    $"Ship rename closed without change: head={headId} " +
+                    $"reason={(string.IsNullOrEmpty(newName) ? "blank" : "unchanged")}");
+                return;
+            }
+            Mission mission = FindMissionById(missionId);
+            string oldName = head.VesselName;
+            bool accepted = MissionVesselNaming.ApplyRecordingRename(head, newName);
+            ParsekLog.Info("Mission",
+                $"Ship row rename: mission='{(mission != null ? mission.Name : "<none>")}' " +
+                $"head={headId} '{oldName}' -> '{newName}' accepted={(accepted ? "true" : "false")} " +
+                "(mission name unchanged)");
+        }
+
+        private void ClearVesselRowRename()
+        {
+            renamingVesselKey = null;
+            renamingVesselFocused = false;
+            activeVesselRenameRect = default;
+        }
+
+        /// <summary>Pure: splits a ship-row key ("missionId:headRecordingId", the row's
+        /// collapse key) at its first colon. False for a key without both halves.</summary>
+        internal static bool TryParseVesselRowKey(string key, out string missionId, out string headId)
+        {
+            missionId = null;
+            headId = null;
+            if (string.IsNullOrEmpty(key)) return false;
+            int colon = key.IndexOf(':');
+            if (colon <= 0 || colon >= key.Length - 1) return false;
+            missionId = key.Substring(0, colon);
+            headId = key.Substring(colon + 1);
+            return true;
+        }
+
+        /// <summary>The ship row of <paramref name="rows"/> (the flattened rows and their
+        /// separation children) whose head recording is <paramref name="headId"/>, or null.</summary>
+        internal static MissionVesselRow FindVesselRowByHead(IReadOnlyList<MissionVesselRow> rows, string headId)
+        {
+            if (rows == null || string.IsNullOrEmpty(headId)) return null;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                MissionVesselRow r = rows[i];
+                if (r == null) continue;
+                if (r.OwnerHeadId == headId) return r;
+                MissionVesselRow inChild = FindVesselRowByHead(r.Children, headId);
+                if (inChild != null) return inChild;
+            }
+            return null;
         }
 
         // The data columns a label-only row leaves blank (a chapter header's title lives in the

@@ -261,6 +261,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a follow watch losing its watch-mode target is the designed end of a rewatch
+        /// rather than a fault: the rewatch has already started its leave (Ending or later), whose
+        /// restore exits watch mode while the far watch still ticks. Logged as Info then, else Warn.
+        /// </summary>
+        internal static bool IsLostTargetPartOfRewatchLeave(bool rewatch, RewatchState state)
+        {
+            return rewatch
+                && (state == RewatchState.Ending
+                    || state == RewatchState.Restoring
+                    || state == RewatchState.Returning);
+        }
+
+        /// <summary>
         /// Stock's flight-ended screen after a ship loss with the drone active (7.6, V2): once,
         /// while the watch is still aborted, a few frames after the loss so the ship is gone from
         /// the vessel list when the screen's save runs.

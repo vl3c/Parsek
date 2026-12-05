@@ -178,6 +178,8 @@ namespace Parsek.TestCommands
                              .TryBeginGroupRenameForTesting(key, draft);
                 case TestCommandUiEdit.MissionTitleField:
                     return ParsekWindowSet.Of(ui).GetMissionsUI().TryBeginMissionRenameForTesting(key, draft);
+                case TestCommandUiEdit.VesselNameField:
+                    return ParsekWindowSet.Of(ui).GetMissionsUI().TryBeginVesselRenameForTesting(key, draft);
                 default:
                     // Unreachable through the parse (the field came from the table), so a
                     // miss here means the table and this switch have drifted - loud rather
@@ -202,6 +204,9 @@ namespace Parsek.TestCommands
                 case TestCommandUiEdit.MissionTitleField:
                     ParsekWindowSet.Of(ui).GetMissionsUI().CommitMissionRenameForTesting();
                     return;
+                case TestCommandUiEdit.VesselNameField:
+                    ParsekWindowSet.Of(ui).GetMissionsUI().CommitVesselRenameForTesting();
+                    return;
                 default:
                     throw new InvalidOperationException(
                         "no commit site for op=edit field=" + (field ?? "<null>"));
@@ -220,6 +225,8 @@ namespace Parsek.TestCommands
                     return ParsekWindowSet.Of(ui).GetRecordingsTableUI().RenamingGroupFocusedForTesting;
                 case TestCommandUiEdit.MissionTitleField:
                     return ParsekWindowSet.Of(ui).GetMissionsUI().RenamingMissionFocusedForTesting;
+                case TestCommandUiEdit.VesselNameField:
+                    return ParsekWindowSet.Of(ui).GetMissionsUI().RenamingVesselFocusedForTesting;
                 default:
                     throw new InvalidOperationException(
                         "no drew-flag read for op=edit field=" + (field ?? "<null>"));
@@ -237,6 +244,8 @@ namespace Parsek.TestCommands
                     return ParsekWindowSet.Of(ui).GetRecordingsTableUI().RenamingGroupForTesting;
                 case TestCommandUiEdit.MissionTitleField:
                     return ParsekWindowSet.Of(ui).GetMissionsUI().RenamingMissionIdForTesting;
+                case TestCommandUiEdit.VesselNameField:
+                    return ParsekWindowSet.Of(ui).GetMissionsUI().RenamingVesselKeyForTesting;
                 default:
                     throw new InvalidOperationException(
                         "no read site for op=edit field=" + (field ?? "<null>"));
