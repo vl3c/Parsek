@@ -830,7 +830,7 @@ namespace Parsek.Patches
                 selectionSource,
                 out string focusError);
             ScreenMessages.PostScreenMessage(
-                $"<b>{v.vesselName}</b> is a ghost — it shows the predicted orbit of a recorded vessel.",
+                BuildGhostSelectedMessage(v.vesselName, v.situation),
                 5f, ScreenMessageStyle.UPPER_CENTER);
 
             // Disable Fly/Delete/Recover buttons so the user can't accidentally
@@ -847,10 +847,29 @@ namespace Parsek.Patches
 
             ParsekLog.Info("GhostMap",
                 $"Blocked SetVessel for ghost '{v.vesselName}' pid={v.persistentId} in Tracking Station " +
-                $"showPopup={showPopup} focused={focused} focusError={(string.IsNullOrEmpty(focusError) ? "(none)" : focusError)} " +
+                $"situation={v.situation} showPopup={showPopup} focused={focused} focusError={(string.IsNullOrEmpty(focusError) ? "(none)" : focusError)} " +
                 $"clearedSelection={cleared} hadPreviousSelection={previousSelection != null} " +
                 $"flyDisabled={flyDisabled} deleteDisabled={deleteDisabled} recoverDisabled={recoverDisabled}");
             return false;
+        }
+
+        internal const string OrbitingMessageTail = "it shows the predicted orbit of a recorded vessel.";
+        internal const string NotOrbitingMessageTail = "it replays a recorded flight.";
+
+        /// <summary>
+        /// Pure: the screen message a ghost selection posts. Only an ORBITING ghost's message
+        /// names an orbit; a sub-orbital, escaping or flying ghost (its situation is set from
+        /// its orbit by <see cref="GhostMapSituationPolicy"/>) is on a path that ends, so its
+        /// message says only that it replays a recorded flight. The stock "Ghost: " name
+        /// prefix is dropped, since the sentence already says "is a ghost".
+        /// </summary>
+        internal static string BuildGhostSelectedMessage(string vesselName, Vessel.Situations situation)
+        {
+            string name = GhostMarkerPopup.FormatVesselName(vesselName);
+            string tail = situation == Vessel.Situations.ORBITING
+                ? OrbitingMessageTail
+                : NotOrbitingMessageTail;
+            return "<b>" + name + "</b> is a ghost: " + tail;
         }
 
         static void Postfix(Vessel v)
@@ -869,23 +888,78 @@ namespace Parsek.Patches
         }
     }
 
+    /// <summary>
+    /// A ghost's map icon click. Decompiled <c>SpaceTracking.onVesselIconClick</c> (KSP
+    /// 1.12.5) calls <c>RequestVessel(v)</c> for a vessel that is not the selected one, and
+    /// <c>RequestVessel</c> runs <c>SetVessel</c> one frame later from a coroutine. The
+    /// Prefix arms the popup intent before <c>RequestVessel</c> runs, so
+    /// <see cref="GhostTrackingRequestVesselPatch"/> sees it and does not relabel the click
+    /// as a list row click.
+    /// </summary>
     [HarmonyPatch(typeof(SpaceTracking), "onVesselIconClick")]
     internal static class GhostTrackingVesselIconClickPatch
     {
-        static void Postfix(Vessel v)
+        internal const string Source = "vessel icon click";
+
+        static void Prefix(Vessel v)
         {
             if (v == null || !GhostMapPresence.IsGhostMapVessel(v.persistentId))
                 return;
 
             GhostTrackingStationSelection.RememberSetVesselPopupIntent(
                 v.persistentId,
-                "vessel icon click",
+                Source,
                 UnityEngine.Time.frameCount);
-            GhostTrackingStationSelection.SelectGhost(v, "vessel icon click", showPopup: true);
+        }
+
+        static void Postfix(Vessel v)
+        {
+            if (v == null || !GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                return;
+
+            GhostTrackingStationSelection.SelectGhost(v, Source, showPopup: true);
             ParsekLog.Info("GhostMap",
                 string.Format(
                     CultureInfo.InvariantCulture,
                     "Tracking Station ghost icon click routed to popup: vessel='{0}' pid={1}",
+                    v.vesselName ?? "(unknown)",
+                    v.persistentId));
+        }
+    }
+
+    /// <summary>
+    /// A ghost's Tracking Station list row click opens the ghost popup, as its icon click does
+    /// (owner ruling 2026-11-29 12:36: every visible ghost has a "Ghost: name" row, and
+    /// clicking the row opens the ghost popup). Decompiled KSP 1.12.5: the row's
+    /// <c>TrackingStationWidget.onToggle</c> invokes its click handler only while the mouse
+    /// is over the row, and <c>SpaceTracking.ConstructUIList</c> binds that handler to
+    /// <c>RequestVessel</c>, whose only other caller is <c>onVesselIconClick</c>. So a
+    /// <c>RequestVessel</c> for a ghost is a player click; when no icon click armed the
+    /// intent on this frame (<see cref="GhostTrackingStationSelection.ShouldArmRowClickPopupIntent"/>),
+    /// it is the row's, and the Prefix arms the popup intent that
+    /// <see cref="GhostTrackingSetVesselPatch"/> reads one frame later. Stock-driven
+    /// <c>SetVessel</c> calls (the scene's initial focus, a list rebuild) never pass here and
+    /// stay focus-only.
+    /// </summary>
+    [HarmonyPatch(typeof(SpaceTracking), "RequestVessel")]
+    internal static class GhostTrackingRequestVesselPatch
+    {
+        internal const string Source = "vessel list row click";
+
+        static void Prefix(Vessel v)
+        {
+            if (v == null || !GhostMapPresence.IsGhostMapVessel(v.persistentId))
+                return;
+
+            int frame = UnityEngine.Time.frameCount;
+            if (!GhostTrackingStationSelection.ShouldArmRowClickPopupIntent(v.persistentId, frame))
+                return;
+
+            GhostTrackingStationSelection.RememberSetVesselPopupIntent(v.persistentId, Source, frame);
+            ParsekLog.Info("GhostMap",
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Tracking Station ghost row click routed to popup: vessel='{0}' pid={1}",
                     v.vesselName ?? "(unknown)",
                     v.persistentId));
         }
@@ -963,6 +1037,20 @@ namespace Parsek.Patches
                     setVesselPopupIntentSource,
                     currentFrame,
                     setVesselPopupIntentUntilFrame));
+        }
+
+        /// <summary>
+        /// Pure over the intent state: false when an icon click already armed the popup
+        /// intent for <paramref name="ghostPid"/> on <paramref name="currentFrame"/> (the
+        /// icon click's own <c>RequestVessel</c>), true otherwise (a list row click).
+        /// </summary>
+        internal static bool ShouldArmRowClickPopupIntent(uint ghostPid, int currentFrame)
+        {
+            if (ghostPid == 0)
+                return false;
+            bool armedThisFrame = setVesselPopupIntentGhostPid == ghostPid
+                && setVesselPopupIntentUntilFrame == currentFrame + PopupIntentLifetimeFrames;
+            return !armedThisFrame;
         }
 
         internal static bool ShouldShowPopupForSetVessel(
