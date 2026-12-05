@@ -731,7 +731,10 @@ namespace Parsek
             string draft = renamingVesselText;
             ClearVesselRowRename();
             if (!TryParseVesselRowKey(key, out string missionId, out string headId))
+            {
+                ParsekLog.Verbose("Mission", $"Ship rename dropped: unparsable row key='{key ?? "<null>"}'");
                 return;
+            }
             if (!TryResolveCommittedRecording(headId, out _, out Recording head))
             {
                 ParsekLog.Warn("Mission",
@@ -740,7 +743,12 @@ namespace Parsek
             }
             string newName = (draft ?? "").Trim();
             if (string.IsNullOrEmpty(newName) || newName == head.VesselName)
+            {
+                ParsekLog.Verbose("Mission",
+                    $"Ship rename closed without change: head={headId} " +
+                    $"reason={(string.IsNullOrEmpty(newName) ? "blank" : "unchanged")}");
                 return;
+            }
             Mission mission = FindMissionById(missionId);
             string oldName = head.VesselName;
             bool accepted = MissionVesselNaming.ApplyRecordingRename(head, newName);
