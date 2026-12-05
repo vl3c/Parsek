@@ -33,6 +33,10 @@ namespace Parsek
         /// minus the ELS): they draw no row, but a legacy event that is their twin is hidden
         /// too, so a milestone a Re-Fly retired does not come back as a legacy text row
         /// through a milestone copy still tagged to a visible recording.
+        /// <paramref name="missionNameForRecording"/> answers a recording's mission display
+        /// name (<c>MissionStore.DisplayNameForTree</c> of its tree); a Launch row whose
+        /// mission name differs from its vessel name reads "Launch: Mission (Vessel)". Null
+        /// (the tests' default) names no mission.
         /// </remarks>
         internal static List<TimelineEntry> Build(
             IReadOnlyList<Recording> committedRecordings,
@@ -40,7 +44,8 @@ namespace Parsek
             IReadOnlyList<Milestone> milestones,
             Func<GameStateEvent, bool> isLegacyEventVisible,
             Game.Modes? currentMode = null,
-            IReadOnlyList<GameAction> retiredLedgerActions = null)
+            IReadOnlyList<GameAction> retiredLedgerActions = null,
+            Func<Recording, string> missionNameForRecording = null)
         {
             // Build recording-id to vessel-name lookup once, shared by both collectors
             var vesselNameById = new Dictionary<string, string>();
@@ -63,7 +68,7 @@ namespace Parsek
             var entries = new List<TimelineEntry>();
 
             int recordingCount = CollectRecordingEntries(
-                committedRecordings, vesselNameById, entries);
+                committedRecordings, vesselNameById, entries, missionNameForRecording);
             int actionCount = CollectGameActionEntries(ledgerActions, vesselNameById, evaBranchKeys, currentMode, entries);
             int legacyCount = CollectLegacyEntries(
                 milestones,
@@ -224,7 +229,8 @@ namespace Parsek
         private static int CollectRecordingEntries(
             IReadOnlyList<Recording> recordings,
             Dictionary<string, string> vesselNameById,
-            List<TimelineEntry> entries)
+            List<TimelineEntry> entries,
+            Func<Recording, string> missionNameForRecording)
         {
             int count = 0;
             int hiddenSkipped = 0;
@@ -284,7 +290,8 @@ namespace Parsek
                     isTreeChild,
                     parentVesselName,
                     recordings,
-                    entries))
+                    entries,
+                    missionNameForRecording))
                     count++;
 
                 // Separation / Unfinished Flight — split-point affordance.
@@ -373,10 +380,17 @@ namespace Parsek
             bool isTreeChild,
             string parentVesselName,
             IReadOnlyList<Recording> recordings,
-            List<TimelineEntry> entries)
+            List<TimelineEntry> entries,
+            Func<Recording, string> missionNameForRecording)
         {
             if (isChainChild || isTreeChild)
                 return false;
+
+            // A Launch row names its mission when the mission name differs from the vessel
+            // name (owner ruling 2026-12-04); an EVA row never does.
+            string missionName = !isEva && missionNameForRecording != null
+                ? missionNameForRecording(rec)
+                : null;
 
             double duration = rec.EndUT - rec.StartUT;
             if (!string.IsNullOrEmpty(rec.ChainId))
@@ -390,7 +404,8 @@ namespace Parsek
                 parentVesselName,
                 rec.StartBodyName,
                 rec.StartBiome,
-                rec.LaunchSiteName);
+                rec.LaunchSiteName,
+                missionName);
             entries.Add(new TimelineEntry
             {
                 UT = rec.StartUT,
@@ -406,7 +421,7 @@ namespace Parsek
             ParsekLog.Verbose("Timeline",
                 $"  +Start #{recordingIndex} '{rec.VesselName}' UT={rec.StartUT:F1} " +
                 $"isEva={isEva} chainIdx={rec.ChainIndex} terminal={rec.TerminalStateValue} " +
-                $"text=\"{displayText}\"");
+                $"mission='{missionName ?? ""}' text=\"{displayText}\"");
 
             return true;
         }

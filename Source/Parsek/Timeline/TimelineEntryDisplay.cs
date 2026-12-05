@@ -65,10 +65,18 @@ namespace Parsek
             }
         }
 
-        /// <summary>Display text for a recording start event, including mission duration and location.</summary>
+        /// <summary>
+        /// Display text for a recording start event, including mission duration and location.
+        /// <paramref name="missionName"/> is the launch's mission display name
+        /// (<c>MissionStore.DisplayNameForTree</c>): on a Launch row whose mission name differs
+        /// from the vessel name the row reads "Launch: Mission (Vessel) ...", because one mission
+        /// can carry several ships and a mission rename never renames a ship (owner ruling
+        /// 2026-12-04). Equal, blank or an EVA row: the vessel name alone, as before.
+        /// </summary>
         internal static string GetRecordingStartText(string vesselName, double durationSeconds,
             bool isEva, string parentVesselName,
-            string startBodyName = null, string startBiome = null, string launchSiteName = null)
+            string startBodyName = null, string startBiome = null, string launchSiteName = null,
+            string missionName = null)
         {
             string prefix = isEva ? "EVA" : "Launch";
             string duration = FormatDuration(durationSeconds);
@@ -76,7 +84,17 @@ namespace Parsek
             var sb = new System.Text.StringBuilder();
             sb.Append(prefix);
             sb.Append(": ");
-            sb.Append(vesselName);
+            if (LaunchRowShowsMissionName(isEva, missionName, vesselName))
+            {
+                sb.Append(missionName);
+                sb.Append(" (");
+                sb.Append(vesselName);
+                sb.Append(")");
+            }
+            else
+            {
+                sb.Append(vesselName);
+            }
 
             // EVA shows source vessel: "EVA: Jeb from Mun Lander"
             if (isEva && !string.IsNullOrEmpty(parentVesselName))
@@ -97,6 +115,18 @@ namespace Parsek
                 sb.Append($" (MET {duration})");
 
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Whether a start row names its mission ahead of the vessel: a Launch row (never an
+        /// EVA row) whose mission display name is set and differs from the vessel name (raw
+        /// ordinal compare, the vessel-name rule).
+        /// </summary>
+        internal static bool LaunchRowShowsMissionName(bool isEva, string missionName, string vesselName)
+        {
+            return !isEva
+                && !string.IsNullOrEmpty(missionName)
+                && !string.Equals(missionName, vesselName, System.StringComparison.Ordinal);
         }
 
         /// <summary>

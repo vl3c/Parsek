@@ -709,7 +709,14 @@ the ship kept the identity, the partner's half is likewise a partner row beside 
 row's Interact `Fly` / `Stash` + `Seal` resolves off the run the row ENDS on
 (`MissionVesselRow.InteractHeadId`): across an own-side undock that is the ship's own
 post-undock recording (an Undock is a Re-Fly split, so it is a real slot), and a split partner
-half carries its own leg's. The mission summary counts the ship's vessel rows (so the ship
+half carries its own leg's. A double-click on one of the mission's own ship rows (both
+modes; owner ruling 2026-12-04) turns its name cell into a text field that renames that SHIP:
+Enter or a click elsewhere commits through the Recordings tab's own vessel name decision
+(`MissionVesselNaming.ApplyRecordingRename` on the row's head recording), Escape cancels, the
+mission keeps its name, and a refused rename is logged only. EVA kerbal rows and partner rows
+are not renamable (a double-click there is logged Verbose and toggles as before); the row's
+hover ends `Double-click to rename this ship.` on the rows that are
+(`MissionPresentation.VesselRowRenameHover`). The mission summary counts the ship's vessel rows (so the ship
 once) and reads its outcome off the ship's row. Rows only regroup the
 composition's intervals, so every interval key names the same stretch as before; only the row
 it is drawn in differs. Vessel and interval rows' single-line data cells use
@@ -2064,7 +2071,7 @@ wave-6 lane plan, the grammar and refusals in
 | `op=sort` | 20 Missions sort states, 16 Logistics, 10 Spawn Control - all zero captured, and each is materially different (the arrow moves AND the row order does, including group-vs-recording interleaving) | Missions, Logistics, Spawn Control |
 | `op=select key=vessel:` | the greyed include-OFF row and the `" (partial)"` suffix, which test the non-cascading `ExcludedIntervalKeys` contract | Missions |
 | `op=select key=link:` | the foreign partner-journey subtree - an entire recursive renderer with zero coverage | Missions |
-| `op=edit field=recordingname\|groupname\|missiontitle` | three label-becomes-a-text-field layout changes | Missions |
+| `op=edit field=recordingname\|groupname\|missiontitle\|vesselname` | four label-becomes-a-text-field layout changes (`vesselname`: the Missions tab's ship-row rename, 2026-12-04) | Missions |
 | `op=raise popup=deleteroute\|deletedormantroute\|createroute` | the three Logistics modals, PNG-only (a `PopupDialog` is uGUI and contributes zero nodes to any dump) | Logistics |
 | `op=run await=false` | the Test Runner's RUNNING control bar - Run All / Run+ / Reset disabled, Cancel enabled, a yellow Running row. The awaiting form can never photograph it, returning only once the batch has ended | Test Runner x2 |
 | `RouteCommand action=link\|unlink\|set-cadence` | the `Unlink` button, the `Round-trip linked to 'X'` note, `WaitingForPartner`, and the `-` stepper enabled at a cadence of 2 or more | Logistics |
