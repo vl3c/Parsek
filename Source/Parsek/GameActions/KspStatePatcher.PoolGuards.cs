@@ -358,7 +358,8 @@ namespace Parsek
         /// </summary>
         internal static void EmitTakeBacks(StockPool pool, StockPoolMeasurement m, IReadOnlyList<GameAction> actions)
         {
-            if (m == null || (m.TakenBack.Count == 0 && m.TakeBackRepeatsRefused.Count == 0))
+            if (m == null || (m.TakenBack.Count == 0 && m.TakeBackRepeatsRefused.Count == 0
+                && m.SettledFromOlderSave.Count == 0))
                 return;
             var byId = new Dictionary<string, GameAction>(StringComparer.Ordinal);
             if (actions != null)
@@ -382,6 +383,14 @@ namespace Parsek
                 state.TakenBack.TryGetValue(m.TakeBackRepeatsRefused[i].Key, out already);
                 ParsekLog.Warn(StockShadowTakeBack.Tag,
                     StockShadowTakeBack.FormatTakeBackRefused(pool, m.TakeBackRepeatsRefused[i].Value, already, row));
+            }
+            for (int i = 0; i < m.SettledFromOlderSave.Count; i++)
+            {
+                GameAction row;
+                byId.TryGetValue(m.SettledFromOlderSave[i].Key, out row);
+                ParsekLog.Info(StockShadowTakeBack.Tag,
+                    StockShadowTakeBack.FormatSettledFromOlderSave(pool, m.SettledFromOlderSave[i].Value,
+                        state.LastPatchUT, m.SettledFromOlderSave[i].Key, row));
             }
         }
 

@@ -71,6 +71,8 @@ Not released yet.
   so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
 - **Loading a save after a rewind and a fast-forward no longer takes a reward back twice,**
   so the career keeps what its timeline earned. (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT)
+- **Loading a save from an older Parsek no longer takes back a reward already taken back once.**
+  (TAKE-BACK-AGAIN-ON-OLD-BUILD-SAVE)
 - **A first-time reward stock pays again at the Space Center after a rewind is no longer lost**
   from the career's funds, science and reputation. (KSC-KIND-ROW-COUNTS-REPEAT-BEFORE-ENRICHMENT)
 - **A newly committed flight's mission is saved with it at once,** so it keeps the same identity

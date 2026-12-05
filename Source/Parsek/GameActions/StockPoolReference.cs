@@ -79,6 +79,14 @@ namespace Parsek
         /// </summary>
         internal readonly Dictionary<string, double> TakenBack =
             new Dictionary<string, double>(StringComparer.Ordinal);
+        /// <summary>
+        /// True from a load of a reference that carries no <see cref="StockPoolReference.RowsCompleteKey"/>
+        /// (written by a build that skipped counted rows with effect 0 and step 0) until the next
+        /// <see cref="StockPoolReference.Commit"/>. While set, a row such a writer could have dropped
+        /// (walk effect 0, at or before <see cref="LastPatchUT"/>) is settled instead of taken back
+        /// (TAKE-BACK-AGAIN-ON-OLD-BUILD-SAVE).
+        /// </summary>
+        internal bool RowsMayBeMissing;
 
         internal StockPoolReferenceState(StockPool pool)
         {
@@ -91,6 +99,7 @@ namespace Parsek
             LastWritten = 0.0;
             PendingAdjust = 0.0;
             LastPatchUT = double.NaN;
+            RowsMayBeMissing = false;
             Counted.Clear();
             TakenBack.Clear();
         }
@@ -191,6 +200,15 @@ namespace Parsek
         /// taken back twice; the patcher logs one Warn each, since a lost counted row is a defect.
         /// </summary>
         internal readonly List<KeyValuePair<string, double>> TakeBackRepeatsRefused = new List<KeyValuePair<string, double>>();
+        /// <summary>
+        /// Rows with a take-back part that a reference loaded from an older build's save does not
+        /// count, at or before its last patch, with walk effect 0: id and the take-back part not
+        /// taken. That writer dropped such counted rows, so the row is settled at its walk effect
+        /// (counted, nothing stepped, nothing taken back) and joins
+        /// <see cref="StockPoolReferenceState.TakenBack"/> at commit, since the pool holds none of
+        /// that payment (TAKE-BACK-AGAIN-ON-OLD-BUILD-SAVE). The patcher logs one Info each.
+        /// </summary>
+        internal readonly List<KeyValuePair<string, double>> SettledFromOlderSave = new List<KeyValuePair<string, double>>();
         /// <summary>Taken-back rows gone from the ledger itself: forgotten at commit.</summary>
         internal readonly List<string> TakenBackRetired = new List<string>();
         /// <summary>
@@ -239,6 +257,9 @@ namespace Parsek
         internal const string LastPatchUTKey = "lastPatchUT";
         internal const string RowKey = "row";
         internal const string TakenBackKey = "takenBack";
+        /// <summary>Written True on every pool child: the child lists every counted row. A child
+        /// without it comes from a build that skipped counted rows with effect 0 and step 0.</summary>
+        internal const string RowsCompleteKey = "rowsComplete";
 
         private const double AmountTolerance = 1e-9;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
@@ -597,6 +618,13 @@ namespace Parsek
                         m.TakeBackRepeatsRefused.Add(new KeyValuePair<string, double>(row.ActionId, takeBack));
                         takeBack = 0.0;
                     }
+                    if (takeBack != 0.0 && IsSettledFromOlderSave(state, row))
+                    {
+                        // An older build's save dropped this counted row: the pool it wrote
+                        // already holds the row at its walk effect, so no payment is new.
+                        m.SettledFromOlderSave.Add(new KeyValuePair<string, double>(row.ActionId, takeBack));
+                        takeBack = 0.0;
+                    }
                     if (takeBack != 0.0)
                     {
                         m.TakenBack.Add(new KeyValuePair<string, double>(row.ActionId, takeBack));
@@ -737,6 +765,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when <paramref name="row"/>, uncounted by <paramref name="state"/> and carrying a
+        /// take-back part, is one an older build's save dropped rather than a payment stock made
+        /// since (TAKE-BACK-AGAIN-ON-OLD-BUILD-SAVE). Builds before the full-row save skipped
+        /// counted rows with effect 0 and step 0, so a reference loaded from such a save
+        /// (<see cref="StockPoolReferenceState.RowsMayBeMissing"/>, until the first commit) can
+        /// lack a taken-back repeat. Such a row has walk effect 0 and a UT at or before the
+        /// reference's own last patch: the pool that reference wrote already held everything this
+        /// timeline paid by then, and every stock payment made after the load lands after the
+        /// loaded clock, which is at or after that last patch. The caller checks
+        /// <see cref="StockPoolReferenceState.TakenBack"/> first.
+        /// </summary>
+        internal static bool IsSettledFromOlderSave(StockPoolReferenceState state, StockPoolRow row)
+        {
+            if (state == null || !state.RowsMayBeMissing || string.IsNullOrEmpty(row.ActionId))
+                return false;
+            if (state.Counted.ContainsKey(row.ActionId))
+                return false;
+            if (double.IsNaN(state.LastPatchUT) || double.IsInfinity(state.LastPatchUT))
+                return false;
+            if (double.IsNaN(row.Effect) || Math.Abs(row.Effect) > AmountTolerance)
+                return false;
+            return row.UT <= state.LastPatchUT;
+        }
+
+        /// <summary>
         /// True when a measured patch took a duplicate payment back and found the pool short
         /// by that same amount: the payment it took back was never in the live pool, so the
         /// kept leak files the take-back a second time as an adjustment row and the ledger
@@ -813,6 +866,12 @@ namespace Parsek
                 state.TakenBack.TryGetValue(m.TakenBack[i].Key, out prior);
                 state.TakenBack[m.TakenBack[i].Key] = prior + m.TakenBack[i].Value;
             }
+            for (int i = 0; i < m.SettledFromOlderSave.Count; i++)
+            {
+                if (!state.TakenBack.ContainsKey(m.SettledFromOlderSave[i].Key))
+                    state.TakenBack[m.SettledFromOlderSave[i].Key] = m.SettledFromOlderSave[i].Value;
+            }
+            state.RowsMayBeMissing = false;
             state.LastWritten = poolAfter;
             state.PendingAdjust = state.Pool == StockPool.Science ? pendingAdjustNow : 0.0;
             state.LastPatchUT = m.NowUT;
@@ -841,6 +900,11 @@ namespace Parsek
                 if (state.TakenBack.ContainsKey(row.ActionId))
                 {
                     m.TakeBackRepeatsRefused.Add(new KeyValuePair<string, double>(row.ActionId, row.TakeBack));
+                    continue;
+                }
+                if (IsSettledFromOlderSave(state, row))
+                {
+                    m.SettledFromOlderSave.Add(new KeyValuePair<string, double>(row.ActionId, row.TakeBack));
                     continue;
                 }
                 m.TakenBack.Add(new KeyValuePair<string, double>(row.ActionId, row.TakeBack));
@@ -904,7 +968,9 @@ namespace Parsek
         /// the load from a pool that never held it (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT).
         /// A row seen but not walked is written with its NaN effect, so it still crosses the
         /// clock unstepped after a load. Each taken-back row is also written as
-        /// <see cref="TakenBackKey"/> (id and amount).
+        /// <see cref="TakenBackKey"/> (id and amount). <see cref="RowsCompleteKey"/> marks a child
+        /// that lists every counted row; one loaded from an older build's save and not committed
+        /// since is written back without it.
         /// </summary>
         internal static void SaveTo(ConfigNode parent)
         {
@@ -925,6 +991,10 @@ namespace Parsek
                     child.AddValue(PendingAdjustKey, state.PendingAdjust.ToString("R", IC));
                 if (!double.IsNaN(state.LastPatchUT) && !double.IsInfinity(state.LastPatchUT))
                     child.AddValue(LastPatchUTKey, state.LastPatchUT.ToString("R", IC));
+                // A reference loaded from an older build's save and not patched since still
+                // lacks the rows that build dropped: it is written back without the marker.
+                if (!state.RowsMayBeMissing)
+                    child.AddValue(RowsCompleteKey, "True");
                 var ids = new List<string>(state.Counted.Keys);
                 ids.Sort(StringComparer.Ordinal);
                 for (int i = 0; i < ids.Count; i++)
@@ -963,6 +1033,7 @@ namespace Parsek
             int rowsRead = 0;
             int rowsBad = 0;
             int takenBackRead = 0;
+            int poolsRowsMayBeMissing = 0;
             foreach (var state in new[] { Funds, Science, Reputation })
             {
                 state.Clear();
@@ -1010,6 +1081,10 @@ namespace Parsek
                     state.TakenBack[parts[0]] = amount;
                     takenBackRead++;
                 }
+                bool rowsComplete;
+                state.RowsMayBeMissing = !(bool.TryParse(child.GetValue(RowsCompleteKey), out rowsComplete) && rowsComplete);
+                if (state.RowsMayBeMissing)
+                    poolsRowsMayBeMissing++;
                 state.Initialized = true;
                 pools++;
             }
@@ -1018,7 +1093,11 @@ namespace Parsek
                 $"Loaded ({loadKindLabel ?? "unknown"}): pools={pools.ToString(IC)} rows={rowsRead.ToString(IC)} " +
                 $"badRows={rowsBad.ToString(IC)} takenBackRows={takenBackRead.ToString(IC)} funds={Describe(Funds)} science={Describe(Science)} " +
                 $"reputation={Describe(Reputation)}" +
-                (root == null ? " (no saved reference: each pool starts from its live value at its first patch)" : "");
+                (root == null ? " (no saved reference: each pool starts from its live value at its first patch)" : "") +
+                (poolsRowsMayBeMissing > 0
+                    ? $" (written by an older build: rowsComplete absent in {poolsRowsMayBeMissing.ToString(IC)} pool(s), " +
+                      "a taken-back repeat it dropped is settled at the first patch, not taken back again)"
+                    : "");
             if (rowsBad > 0)
                 ParsekLog.Warn(Tag, line);
             else
@@ -1084,6 +1163,9 @@ namespace Parsek
                     : "")
                 + (m.TakeBackRepeatsRefused.Count > 0
                     ? " takeBackRefused=" + m.TakeBackRepeatsRefused.Count.ToString(IC)
+                    : "")
+                + (m.SettledFromOlderSave.Count > 0
+                    ? " settledFromOlderSave=" + m.SettledFromOlderSave.Count.ToString(IC)
                     : "")
                 + (m.TakenBackRecredited.Count > 0
                     ? " takenBackRecredited=" + m.TakenBackRecredited.Count.ToString(IC)

@@ -1371,6 +1371,53 @@ namespace Parsek.Tests
                 && l.Contains("Loaded (InSessionOther): pools=1 rows=2 badRows=0 takenBackRows=1"));
         }
 
+        // TAKE-BACK-AGAIN-ON-OLD-BUILD-SAVE: every pool child is marked as listing every counted
+        // row; a child without the marker (an older build) loads with RowsMayBeMissing until the
+        // first commit, and a save before that commit does not claim the rows are complete.
+        [Fact]
+        public void SaveLoad_RowsCompleteMarker_RoundTrips_AndAnOlderChildLoadsWithoutIt()
+        {
+            var fundsState = StockPoolReference.Funds;
+            fundsState.Initialized = true;
+            fundsState.LastWritten = 500;
+            fundsState.LastPatchUT = 40;
+            fundsState.Counted["act_zero"] = new CountedRow { Effect = 0, Stepped = 0 };
+
+            var node = new ConfigNode("SCENARIO");
+            StockPoolReference.SaveTo(node);
+            ConfigNode savedFunds = node.GetNode(StockPoolReference.NodeName).GetNode(StockPoolReference.FundsNodeName);
+            Assert.Equal("True", savedFunds.GetValue(StockPoolReference.RowsCompleteKey));
+
+            StockPoolReference.ResetForTesting();
+            StockPoolReference.LoadFrom(node, "Cold");
+            Assert.True(StockPoolReference.Funds.Initialized);
+            Assert.False(StockPoolReference.Funds.RowsMayBeMissing);
+            Assert.DoesNotContain(logLines, l => l.Contains("written by an older build"));
+
+            // The older build's child: same keys, no marker.
+            savedFunds.RemoveValues(StockPoolReference.RowsCompleteKey);
+            StockPoolReference.LoadFrom(node, "Cold");
+            Assert.True(StockPoolReference.Funds.RowsMayBeMissing);
+            Assert.Equal(40.0, StockPoolReference.Funds.LastPatchUT, 6);
+            Assert.Contains(logLines, l => l.Contains("[StockPoolReference]") && l.Contains("Loaded (Cold)")
+                && l.Contains("written by an older build: rowsComplete absent in 1 pool(s)"));
+
+            // Saved again before any patch: still not marked complete.
+            var again = new ConfigNode("SCENARIO");
+            StockPoolReference.SaveTo(again);
+            Assert.Null(again.GetNode(StockPoolReference.NodeName).GetNode(StockPoolReference.FundsNodeName)
+                .GetValue(StockPoolReference.RowsCompleteKey));
+
+            // The first commit lists every row: the flag clears and the next save is marked.
+            ledger.Add(FundsSeed(500));
+            PatchFunds(50, 500);
+            Assert.False(StockPoolReference.Funds.RowsMayBeMissing);
+            var after = new ConfigNode("SCENARIO");
+            StockPoolReference.SaveTo(after);
+            Assert.Equal("True", after.GetNode(StockPoolReference.NodeName).GetNode(StockPoolReference.FundsNodeName)
+                .GetValue(StockPoolReference.RowsCompleteKey));
+        }
+
         [Fact]
         public void Load_AnUnreadableTakenBackValue_IsABadRow_AndWarns()
         {
