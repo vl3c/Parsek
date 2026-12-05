@@ -62,6 +62,12 @@ namespace Parsek
             SkipNameMismatch,
             /// <summary>A kerbal aboard is also aboard another vessel of the world.</summary>
             SkipCrewAboardElsewhere,
+            /// <summary>
+            /// No later segment of the chain holds its own spawned vessel in the world, so the
+            /// head's vessel may be the flight's only real copy (a save the older head-stamp bug
+            /// left with the tip marked spawned at pid 0): never a proven duplicate.
+            /// </summary>
+            SkipNoLaterSegmentVessel,
         }
 
         /// <summary>The facts about the world vessel that carries the head's spawned pid.</summary>
@@ -122,7 +128,7 @@ namespace Parsek
         /// </summary>
         internal static ChainHeadDuplicateDecision DecideChainHeadDuplicate(
             Recording head, uint pid, IReadOnlyList<Recording> committed,
-            ChainHeadWorldVesselFacts world, bool worldEditAllowed)
+            ChainHeadWorldVesselFacts world, bool worldEditAllowed, bool laterSegmentVesselPresent)
         {
             if (head != null && pid == head.VesselPersistentId)
                 return ChainHeadDuplicateDecision.SkipAdoptedSource;
@@ -151,7 +157,32 @@ namespace Parsek
                 return ChainHeadDuplicateDecision.SkipNameMismatch;
             if (world.CrewAboardElsewhere)
                 return ChainHeadDuplicateDecision.SkipCrewAboardElsewhere;
+            if (!laterSegmentVesselPresent)
+                return ChainHeadDuplicateDecision.SkipNoLaterSegmentVessel;
             return ChainHeadDuplicateDecision.Remove;
+        }
+
+        /// <summary>
+        /// The spawned pid of a later branch-0 segment of <paramref name="head"/>'s chain that is
+        /// neither 0 nor <paramref name="headPid"/>, or 0 when no later segment spawned its own
+        /// vessel. Pure.
+        /// </summary>
+        internal static uint FindLaterSegmentSpawnedPid(Recording head, uint headPid, IReadOnlyList<Recording> committed)
+        {
+            if (head == null || committed == null || string.IsNullOrEmpty(head.ChainId))
+                return 0;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording other = committed[i];
+                if (other == null || ReferenceEquals(other, head) || other.ChainBranch != 0
+                    || other.ChainIndex <= head.ChainIndex
+                    || !string.Equals(other.ChainId, head.ChainId, StringComparison.Ordinal))
+                    continue;
+                uint p = other.SpawnedVesselPersistentId;
+                if (p != 0 && p != headPid)
+                    return p;
+            }
+            return 0;
         }
 
         /// <summary>
@@ -244,7 +275,10 @@ namespace Parsek
             ChainHeadWorldVesselFacts facts = ReadChainHeadWorldFacts(protoVessels, worldIndex, activeVesselIdx);
             // A world-less load (no flight state) cannot tell a missing vessel from an unread one.
             bool canEdit = worldEditAllowed && protoVessels != null;
-            ChainHeadDuplicateDecision decision = DecideChainHeadDuplicate(head, pid, committed, facts, canEdit);
+            uint laterPid = FindLaterSegmentSpawnedPid(head, pid, committed);
+            bool laterPresent = laterPid != 0 && FindChainHeadWorldIndex(protoVessels, laterPid) >= 0;
+            ChainHeadDuplicateDecision decision = DecideChainHeadDuplicate(
+                head, pid, committed, facts, canEdit, laterPresent);
 
             switch (decision)
             {

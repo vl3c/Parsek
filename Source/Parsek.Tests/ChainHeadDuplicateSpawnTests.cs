@@ -395,6 +395,43 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Repair_TipMarkedSpawnedAtPidZero_KeepsTheHeadsOnlyRealVessel()
+        {
+            // The shape the older head-stamp bug left: the head holds the flight's only real
+            // vessel, the tip is marked spawned with no pid. Not a proven duplicate.
+            Recording head = Segment("rec-repair-head", 0, HeadSpawnPid);
+            Recording tip = Segment("rec-repair-tip", 1, 0);
+            tip.VesselSpawned = true;
+            var committed = new List<Recording> { head, tip };
+            ProtoVessel only = World(HeadSpawnPid, DupName);
+            var world = new List<ProtoVessel> { World(9000u, "Kerbal X"), only };
+
+            var summary = ParsekScenario.RunChainHeadDuplicateRepair(committed, world, activeVesselIdx: 0,
+                worldEditAllowed: true, scene: "SPACECENTER");
+
+            Assert.Equal(0, summary.DuplicatesRemoved);
+            Assert.Contains(only, world);
+            Assert.Equal(HeadSpawnPid, head.SpawnedVesselPersistentId);
+            Assert.Contains(logLines, l => l.Contains("[ChainHeadRepair]") && l.Contains("Duplicate kept")
+                && l.Contains("reason=SkipNoLaterSegmentVessel"));
+        }
+
+        [Fact]
+        public void Repair_TipVesselNotInTheWorld_KeepsTheHeadsVessel()
+        {
+            List<Recording> committed = Chain(out Recording head, out _);
+            ProtoVessel dup = World(HeadSpawnPid, DupName);
+            var world = new List<ProtoVessel> { World(9000u, "Kerbal X"), dup };
+
+            var summary = ParsekScenario.RunChainHeadDuplicateRepair(committed, world, activeVesselIdx: 0,
+                worldEditAllowed: true, scene: "SPACECENTER");
+
+            Assert.Equal(0, summary.DuplicatesRemoved);
+            Assert.Contains(dup, world);
+            Assert.Equal(HeadSpawnPid, head.SpawnedVesselPersistentId);
+        }
+
+        [Fact]
         public void Repair_FlightLoad_LeavesTheWorldAndTheBookkeepingAlone()
         {
             List<Recording> committed = Chain(out Recording head, out _);
