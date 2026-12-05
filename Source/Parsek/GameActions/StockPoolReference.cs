@@ -193,6 +193,11 @@ namespace Parsek
         internal readonly List<KeyValuePair<string, double>> TakeBackRepeatsRefused = new List<KeyValuePair<string, double>>();
         /// <summary>Taken-back rows gone from the ledger itself: forgotten at commit.</summary>
         internal readonly List<string> TakenBackRetired = new List<string>();
+        /// <summary>
+        /// Taken-back rows whose walk effect rose (their witness left the effective ledger): id
+        /// and the rise, not stepped, so the write credits it once. A measured patch only.
+        /// </summary>
+        internal readonly List<KeyValuePair<string, double>> TakenBackRecredited = new List<KeyValuePair<string, double>>();
     }
 
     /// <summary>
@@ -570,6 +575,16 @@ namespace Parsek
                     if (wasCounted && double.IsNaN(counted.Effect))
                         continue;
                     double step = wasCounted ? row.Effect - counted.Effect : row.Effect;
+                    // A row whose duplicate payment the reference took back holds in the pool
+                    // only what was stepped for it. A rise of its walk effect is the walk
+                    // crediting it (its witness left the effective ledger), never a payment
+                    // stock made, so the write applies it (TAKEN-BACK-REPEAT-RECREDITED).
+                    // A fall is stepped as for any row, so what stock paid stays.
+                    if (wasCounted && step > AmountTolerance && state.TakenBack.ContainsKey(row.ActionId))
+                    {
+                        m.TakenBackRecredited.Add(new KeyValuePair<string, double>(row.ActionId, step));
+                        step = 0.0;
+                    }
                     // Take-back (design 3.15 step 5): the first time a row is stepped, stock
                     // applied what it paid (the walk effect plus the duplicate part); the write,
                     // the walk's target, takes the duplicate part back. Only the walk effect
@@ -883,12 +898,13 @@ namespace Parsek
         /// <summary>
         /// Writes the three references under <see cref="NodeName"/> (replacing any older
         /// copy). A pool that was never patched writes no child, so its load starts afresh.
-        /// A counted row whose effect and step are both 0 is not written (a missing row reads
-        /// as new, which steps it by its effect, 0) unless the reference took a duplicate payment
-        /// back for it: a repeat's walk effect is 0, and dropping its row made the next load
-        /// read the repeat as new and take the payment back again. A row seen but not walked is
-        /// written with its NaN effect, so it still crosses the clock unstepped after a load.
-        /// Each taken-back row is also written as <see cref="TakenBackKey"/> (id and amount).
+        /// Every counted row is written, its effect and step 0 included: a missing row reads as a
+        /// payment stock made since the last patch, so a repeat that crossed the clock through a
+        /// write (counted at 0, never paid by stock in this timeline) would be taken back after
+        /// the load from a pool that never held it (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT).
+        /// A row seen but not walked is written with its NaN effect, so it still crosses the
+        /// clock unstepped after a load. Each taken-back row is also written as
+        /// <see cref="TakenBackKey"/> (id and amount).
         /// </summary>
         internal static void SaveTo(ConfigNode parent)
         {
@@ -914,9 +930,6 @@ namespace Parsek
                 for (int i = 0; i < ids.Count; i++)
                 {
                     CountedRow c = state.Counted[ids[i]];
-                    if (!double.IsNaN(c.Effect) && Math.Abs(c.Effect) <= AmountTolerance
-                        && Math.Abs(c.Stepped) <= AmountTolerance && !state.TakenBack.ContainsKey(ids[i]))
-                        continue;
                     child.AddValue(RowKey,
                         ids[i] + " " + c.Effect.ToString("R", IC) + " " + c.Stepped.ToString("R", IC));
                     savedRows++;
@@ -1071,6 +1084,9 @@ namespace Parsek
                     : "")
                 + (m.TakeBackRepeatsRefused.Count > 0
                     ? " takeBackRefused=" + m.TakeBackRepeatsRefused.Count.ToString(IC)
+                    : "")
+                + (m.TakenBackRecredited.Count > 0
+                    ? " takenBackRecredited=" + m.TakenBackRecredited.Count.ToString(IC)
                     : "")
                 + (m.RowsWithoutId > 0 ? " rowsWithoutId=" + m.RowsWithoutId.ToString(IC) : "");
         }

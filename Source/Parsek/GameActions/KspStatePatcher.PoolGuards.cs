@@ -314,6 +314,11 @@ namespace Parsek
             EmitTakeBacks(pool, m, actions);
 
             string summary = StockPoolReference.FormatMeasurement(m);
+            for (int i = 0; i < m.TakenBackRecredited.Count; i++)
+                ParsekLog.Info(StockShadowTakeBack.Tag,
+                    $"Patch{resource}: row {m.TakenBackRecredited[i].Key} had its duplicate payment taken back " +
+                    $"and its walk effect rose by {m.TakenBackRecredited[i].Value.ToString("R", IC)} " +
+                    "(its witness left the effective ledger): credited by the write, not stepped as a stock payment");
             if (StockPoolReference.IsTakeBackFoundUnpaid(m, epsilon))
                 ParsekLog.Warn(StockShadowTakeBack.Tag,
                     $"Patch{resource}: take-back found no stock payment: took back " +

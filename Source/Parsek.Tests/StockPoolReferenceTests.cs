@@ -1299,7 +1299,7 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------
 
         [Fact]
-        public void SaveLoad_RoundTrip_KeepsEveryValue_AndOnlyMeaningfulRows()
+        public void SaveLoad_RoundTrip_KeepsEveryValue_AndEveryCountedRow()
         {
             var fundsState = StockPoolReference.Funds;
             fundsState.Initialized = true;
@@ -1319,9 +1319,11 @@ namespace Parsek.Tests
             Assert.NotNull(saved);
             Assert.Null(saved.GetNode(StockPoolReference.ReputationNodeName));
             ConfigNode savedFunds = saved.GetNode(StockPoolReference.FundsNodeName);
-            Assert.Equal(3, savedFunds.GetValues(StockPoolReference.RowKey).Length);
+            // TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT: a counted row at effect 0 and step 0 is
+            // written too, so a load never reads it as a payment stock just made.
+            Assert.Equal(4, savedFunds.GetValues(StockPoolReference.RowKey).Length);
             Assert.Null(savedFunds.GetValue("cumLeak"));
-            Assert.Contains(logLines, l => l.Contains("[StockPoolReference]") && l.Contains("Saved: pools=2 rows=3"));
+            Assert.Contains(logLines, l => l.Contains("[StockPoolReference]") && l.Contains("Saved: pools=2 rows=4"));
 
             StockPoolReference.ResetForTesting();
             StockPoolReference.LoadFrom(node, "Cold");
@@ -1329,13 +1331,14 @@ namespace Parsek.Tests
             fundsState = StockPoolReference.Funds;
             Assert.True(fundsState.Initialized);
             Assert.Equal(1234.5678, fundsState.LastWritten);
-            Assert.Equal(3, fundsState.Counted.Count);
+            Assert.Equal(4, fundsState.Counted.Count);
+            Assert.Equal(0.0, fundsState.Counted["act_zero"].Effect);
             Assert.Equal(100.125, fundsState.Counted["act_a"].Stepped);
             Assert.Equal(-40.0, fundsState.Counted["act_b"].Effect);
             Assert.True(double.IsNaN(fundsState.Counted["act_future"].Effect));
             Assert.Equal(-3.5, StockPoolReference.Science.PendingAdjust);
             Assert.False(StockPoolReference.Reputation.Initialized);
-            Assert.Contains(logLines, l => l.Contains("[StockPoolReference]") && l.Contains("Loaded (Cold): pools=2 rows=3 badRows=0"));
+            Assert.Contains(logLines, l => l.Contains("[StockPoolReference]") && l.Contains("Loaded (Cold): pools=2 rows=4 badRows=0"));
         }
 
         [Fact]
@@ -1353,19 +1356,19 @@ namespace Parsek.Tests
             var node = new ConfigNode("SCENARIO");
             StockPoolReference.SaveTo(node);
             ConfigNode savedFunds = node.GetNode(StockPoolReference.NodeName).GetNode(StockPoolReference.FundsNodeName);
-            Assert.Single(savedFunds.GetValues(StockPoolReference.RowKey));
+            Assert.Equal(2, savedFunds.GetValues(StockPoolReference.RowKey).Length);
             Assert.Equal("act_repeat 38000", savedFunds.GetValue(StockPoolReference.TakenBackKey));
-            Assert.Contains(logLines, l => l.Contains("[StockPoolReference]") && l.Contains("rows=1 takenBackRows=1"));
+            Assert.Contains(logLines, l => l.Contains("[StockPoolReference]") && l.Contains("rows=2 takenBackRows=1"));
 
             StockPoolReference.ResetForTesting();
             Assert.Empty(StockPoolReference.Funds.TakenBack);
             StockPoolReference.LoadFrom(node, "InSessionOther");
             fundsState = StockPoolReference.Funds;
             Assert.True(fundsState.Counted.ContainsKey("act_repeat"));
-            Assert.False(fundsState.Counted.ContainsKey("act_zero"));
+            Assert.True(fundsState.Counted.ContainsKey("act_zero"));
             Assert.Equal(38000.0, fundsState.TakenBack["act_repeat"]);
             Assert.Contains(logLines, l => l.Contains("[StockPoolReference]")
-                && l.Contains("Loaded (InSessionOther): pools=1 rows=1 badRows=0 takenBackRows=1"));
+                && l.Contains("Loaded (InSessionOther): pools=1 rows=2 badRows=0 takenBackRows=1"));
         }
 
         [Fact]

@@ -69,6 +69,10 @@ Not released yet.
   no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
 - **A contract a recorded flight already finished closes when a later flight's clock passes it,**
   so stock cannot pay it again. (CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK)
+- **Loading a save after a rewind and a fast-forward no longer takes a reward back twice,**
+  so the career keeps what its timeline earned. (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT)
+- **A first-time reward stock pays again at the Space Center after a rewind is no longer lost**
+  from the career's funds, science and reputation. (KSC-KIND-ROW-COUNTS-REPEAT-BEFORE-ENRICHMENT)
 - **A newly committed flight's mission is saved with it at once,** so it keeps the same identity
   from one load to the next. (MISSION-NOT-SEEDED-AT-COMMIT)
 - **A dropped stage's ghost no longer blinks out for a moment** where its recording hands over

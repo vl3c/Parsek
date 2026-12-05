@@ -66,7 +66,15 @@ namespace Parsek.Tests
             ledger.Where(a => a != null && !string.IsNullOrEmpty(a.ActionId)).Select(a => a.ActionId),
             StringComparer.Ordinal);
 
-        private void Walk(double now) => RecalculationEngine.Recalculate(modules, ledger.ToList(), now);
+        /// <summary>Rows still in the ledger that the effective ledger leaves out (a Re-Fly
+        /// supersede or a tombstone): not walked, not pool rows, still named in the ledger.</summary>
+        private readonly HashSet<string> outsideEls = new HashSet<string>(StringComparer.Ordinal);
+
+        private List<GameAction> Effective() => ledger
+            .Where(a => a == null || string.IsNullOrEmpty(a.ActionId) || !outsideEls.Contains(a.ActionId))
+            .ToList();
+
+        private void Walk(double now) => RecalculationEngine.Recalculate(modules, Effective(), now);
 
         private void File(StockPoolMeasurement m, StockPool pool, double now)
         {
@@ -82,7 +90,7 @@ namespace Parsek.Tests
             Walk(now);
             var state = StockPoolReference.Funds;
             List<StockPoolRow> rows = StockPoolReference.BuildRows(
-                StockPool.Funds, ledger, funds.GetRowEffects(), funds.GetTakeBackDeltas());
+                StockPool.Funds, Effective(), funds.GetRowEffects(), funds.GetTakeBackDeltas());
             double min = funds.GetProjectionMinBalance();
             StockPoolMeasurement m = StockPoolReference.Measure(
                 state, rows, now, live, 0.0, authoritative, 0.01, min, IdsInLedger(), clampAtZero: true);
@@ -101,7 +109,7 @@ namespace Parsek.Tests
             Walk(now);
             var state = StockPoolReference.Science;
             List<StockPoolRow> rows = StockPoolReference.BuildRows(
-                StockPool.Science, ledger, science.GetRowEffects(), science.GetTakeBackDeltas());
+                StockPool.Science, Effective(), science.GetRowEffects(), science.GetTakeBackDeltas());
             double min = science.GetProjectionMinBalance();
             StockPoolMeasurement m = StockPoolReference.Measure(
                 state, rows, now, live, 0.0, authoritative, 0.001, min, IdsInLedger(), clampAtZero: true);
@@ -120,7 +128,7 @@ namespace Parsek.Tests
             Walk(now);
             var state = StockPoolReference.Reputation;
             List<StockPoolRow> rows = StockPoolReference.BuildRows(
-                StockPool.Reputation, ledger, reputation.GetRowEffects(), reputation.GetTakeBackDeltas());
+                StockPool.Reputation, Effective(), reputation.GetRowEffects(), reputation.GetTakeBackDeltas());
             double running = reputation.GetRunningRep();
             StockPoolMeasurement m = StockPoolReference.Measure(
                 state, rows, now, live, 0.0, authoritative, 0.01, running, IdsInLedger());
@@ -761,6 +769,193 @@ namespace Parsek.Tests
             StockPoolReference.LoadFrom(before, "PlainRewind");
             Assert.Empty(StockPoolReference.Funds.TakenBack);
             Assert.False(StockPoolReference.Funds.Counted.ContainsKey("b"));
+        }
+
+        /// <summary>
+        /// The career of the risk cells below: a rewind (break at capture 10, state of UT 50),
+        /// the committed credit a at UT 100, the rewind point's reference saved at UT 50, then a
+        /// flight in which stock paid the world-first again (b at UT 120, capture 20) and the
+        /// commit took that payment back. Returns the rewind point's reference.
+        /// </summary>
+        private ConfigNode TakeBackThenRewindPoint(out GameAction repeat)
+        {
+            WorldFirstRewind(38000, 0, 0);
+            repeat = ledger[ledger.Count - 1];
+            ledger.RemoveAt(ledger.Count - 1);
+            Assert.Equal(1000.0, PatchFunds(50, 1000, authoritative: true), 6);
+            var rp = new ConfigNode("SCENARIO");
+            StockPoolReference.SaveTo(rp);
+            ledger.Add(repeat);
+            Assert.Equal(39000.0, PatchFunds(130, 1000 + 38000), 6);
+            Assert.Single(lastMeasurement.TakenBack);
+            Assert.Single(TakeBackWarns);
+            return rp;
+        }
+
+        // MUTATION NOTE: putting back SaveTo's skip of counted rows with effect 0 and step 0
+        // (TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT) reds this: after the load the repeat reads
+        // as a payment stock just made, the take-back fires against a pool that never held it,
+        // the shortfall is filed as a -38000 adjustment row and the pool falls to 1000.
+        [Fact]
+        public void Risk1_RewindBeforeTheRepeat_FastForwardPast_QuicksaveThenLoad_TakesNothingBack()
+        {
+            ConfigNode rp = TakeBackThenRewindPoint(out GameAction repeat);
+
+            // A second Rewind-to-Launch to the rewind point (UT 50): its reference predates the
+            // repeat and the take-back, so the repeat is a committed future row there.
+            StockPoolReference.LoadFrom(rp, "PlainRewind");
+            StockShadowTakeBack.AddBreakForTesting(20, 50, "PlainRewind");
+            Assert.Empty(StockPoolReference.Funds.TakenBack);
+            Assert.Equal(1000.0, PatchFunds(50, 1000, authoritative: true), 6);
+            Assert.True(double.IsNaN(StockPoolReference.Funds.Counted[repeat.ActionId].Effect));
+
+            // Fast-forward past both rows: stock pays neither, the write applies the credit once.
+            Assert.Equal(39000.0, PatchFunds(130, 1000), 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.False(lastMeasurement.LeakKept);
+            // The walk still names the repeat's take-back part (the first break forgot the
+            // witness), which is what a reference that lost the counted row would act on.
+            Assert.Equal(38000f, repeat.TakeBackFunds);
+
+            // F5 here, then F9 (a cold load restores the reference the quicksave wrote).
+            var quicksave = new ConfigNode("SCENARIO");
+            StockPoolReference.SaveTo(quicksave);
+            StockPoolReference.ResetForTesting();
+            StockPoolReference.LoadFrom(quicksave, "Cold");
+            Assert.True(StockPoolReference.Funds.Counted.ContainsKey(repeat.ActionId));
+
+            double pool = PatchFunds(135, 39000);
+            Assert.Equal(39000.0, pool, 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.False(lastMeasurement.LeakKept);
+            Assert.False(StockPoolReference.IsTakeBackFoundUnpaid(lastMeasurement, 0.01));
+            Assert.Equal(0, AdjustmentRows);
+            Assert.Single(TakeBackWarns);
+
+            // And every later scene change keeps it.
+            for (int i = 0; i < 3; i++)
+            {
+                SceneChange();
+                pool = PatchFunds(140 + i, pool);
+                Assert.Equal(39000.0, pool, 6);
+                Assert.Empty(lastMeasurement.TakenBack);
+            }
+            Assert.Equal(0, AdjustmentRows);
+        }
+
+        // The same shape with the quicksave written between the rewind and the fast-forward
+        // (the repeat still ahead of the clock): loading it and crossing the repeat again takes
+        // nothing back either.
+        [Fact]
+        public void Risk1_QuicksaveWrittenBeforeTheFastForward_ThenLoadedAndCrossed_TakesNothingBack()
+        {
+            ConfigNode rp = TakeBackThenRewindPoint(out GameAction repeat);
+            StockPoolReference.LoadFrom(rp, "PlainRewind");
+            StockShadowTakeBack.AddBreakForTesting(20, 50, "PlainRewind");
+            Assert.Equal(1000.0, PatchFunds(50, 1000, authoritative: true), 6);
+
+            var quicksave = new ConfigNode("SCENARIO");
+            StockPoolReference.SaveTo(quicksave);
+            Assert.Equal(39000.0, PatchFunds(130, 1000), 6);
+
+            StockPoolReference.ResetForTesting();
+            StockPoolReference.LoadFrom(quicksave, "Cold");
+            Assert.Equal(1000.0, PatchFunds(60, 1000), 6);
+            Assert.Equal(39000.0, PatchFunds(130, 1000), 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.False(lastMeasurement.LeakKept);
+            Assert.Equal(0, AdjustmentRows);
+            Assert.Single(TakeBackWarns);
+        }
+
+        // The quicksave written after the take-back itself (the payment taken back once):
+        // loading it after the second rewind refuses nothing and takes nothing again.
+        [Fact]
+        public void Risk1_QuicksaveWrittenAfterTheTakeBack_LoadedLater_TakesNothingBackAgain()
+        {
+            ConfigNode rp = TakeBackThenRewindPoint(out GameAction repeat);
+            var quicksave = new ConfigNode("SCENARIO");
+            StockPoolReference.SaveTo(quicksave);
+
+            StockPoolReference.LoadFrom(rp, "PlainRewind");
+            StockShadowTakeBack.AddBreakForTesting(20, 50, "PlainRewind");
+            Assert.Equal(1000.0, PatchFunds(50, 1000, authoritative: true), 6);
+
+            StockPoolReference.ResetForTesting();
+            StockPoolReference.LoadFrom(quicksave, "Cold");
+            Assert.Equal(39000.0, PatchFunds(135, 39000), 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.False(lastMeasurement.LeakKept);
+            Assert.Equal(0, AdjustmentRows);
+            Assert.Single(TakeBackWarns);
+        }
+
+        // Risk 2: the witness leaves the effective ledger after the take-back (a Re-Fly of the
+        // witness's flight superseded it; the row stays in the ledger). The repeat is the credit
+        // now: the authoritative patch of that merge writes it once, and nothing is taken back
+        // a second time.
+        [Fact]
+        public void Risk2_WitnessRetiredAfterTheTakeBack_RepeatPaysOnce_NothingTakenBackTwice()
+        {
+            TakeBackThenRewindPoint(out GameAction repeat);
+            Assert.Equal(38000.0, StockPoolReference.Funds.TakenBack[repeat.ActionId], 6);
+
+            outsideEls.Add("a");
+            double pool = PatchFunds(140, 39000, authoritative: true);
+            Assert.Equal(39000.0, pool, 6); // seed + the repeat, credited once
+            Assert.True(repeat.Effective);
+            Assert.False(repeat.HasTakeBack);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.Empty(lastMeasurement.TakeBackRepeatsRefused);
+            Assert.Equal(0, AdjustmentRows);
+
+            // Measured patches after it, and a scene change, keep it.
+            pool = PatchFunds(150, pool);
+            Assert.Equal(39000.0, pool, 6);
+            Assert.False(lastMeasurement.LeakKept);
+            SceneChange();
+            pool = PatchFunds(160, pool);
+            Assert.Equal(39000.0, pool, 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.False(lastMeasurement.LeakKept);
+            Assert.Equal(0, AdjustmentRows);
+            Assert.Single(TakeBackWarns);
+            Assert.Equal(38000.0, StockPoolReference.Funds.TakenBack[repeat.ActionId], 6);
+        }
+
+        // Risk 2, measured: the same retirement read by a patch that is not a time-travel
+        // patch. The repeat's taken-back payment is not in the pool, so its new credit is the
+        // write's to apply, not a payment stock made.
+        [Fact]
+        public void Risk2_WitnessRetiredAfterTheTakeBack_MeasuredPatch_RepeatPaysOnce()
+        {
+            TakeBackThenRewindPoint(out GameAction repeat);
+            outsideEls.Add("a");
+            double pool = PatchFunds(140, 39000);
+            Assert.Equal(39000.0, pool, 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.Empty(lastMeasurement.TakeBackRepeatsRefused);
+            Assert.False(lastMeasurement.LeakKept);
+            Assert.Equal(0, AdjustmentRows);
+            Assert.Single(TakeBackWarns);
+        }
+
+        // Risk 2, the witness comes back (the Re-Fly discarded): the repeat is a repeat again,
+        // counted, its take-back already made: refused, never taken twice.
+        [Fact]
+        public void Risk2_WitnessRetiredThenBack_TakesNothingBackTwice()
+        {
+            TakeBackThenRewindPoint(out GameAction repeat);
+            outsideEls.Add("a");
+            Assert.Equal(39000.0, PatchFunds(140, 39000, authoritative: true), 6);
+            outsideEls.Remove("a");
+            Assert.Equal(39000.0, PatchFunds(150, 39000, authoritative: true), 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.Equal(39000.0, PatchFunds(160, 39000), 6);
+            Assert.Empty(lastMeasurement.TakenBack);
+            Assert.False(lastMeasurement.LeakKept);
+            Assert.Equal(0, AdjustmentRows);
+            Assert.Single(TakeBackWarns);
         }
 
         [Fact]

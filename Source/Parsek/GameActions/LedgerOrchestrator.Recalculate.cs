@@ -149,11 +149,33 @@ namespace Parsek
         /// the same full walk as before. The derived fields the post-walk reconciliation reads
         /// are filled either way: a cutoff walk fills the rows it walks, and its projection walk
         /// fills the rows past the cutoff.
+        /// <para>Inside OnLoad (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE) the walk is full, for the
+        /// derived fields, and writes nothing into KSP: the live clock there is the pre-load one,
+        /// so a full patch would put the committed future (reputation, world-firsts, subject
+        /// science) into stock until the load's own walk at the loaded clock took it out. The
+        /// load's walk is the one patch (<c>RecalculateLedgerForInSessionLoad</c> in the same
+        /// OnLoad, the Cold deferred seed after it); <see cref="IsLoadCommitPatchOwed"/> stays set
+        /// until a walk reaches its patch decision, and
+        /// <see cref="PayOwedLoadCommitPatch"/> is the fallback when none did.</para>
         /// </summary>
         private static void RecalculateAndPatchAfterCommit(string reason)
         {
             bool onLoad = ParsekScenario.IsOnLoadInProgress;
             bool rewindAdjust = RecordingStore.RewindUTAdjustmentPending;
+            if (onLoad)
+            {
+                ParsekLog.Info(Tag,
+                    "Commit ledger walk during OnLoad: full walk, KSP state patch left to the load's own walk " +
+                    "at the loaded clock - reason=" + reason +
+                    " rewindUTAdjustmentPending=" + rewindAdjust);
+                RecalculateAndPatchCore(
+                    utCutoff: null,
+                    bypassPatchDeferral: false,
+                    authoritativeRepeatableRecordState: false,
+                    techPatchCutoff: null,
+                    patchLeftToLoadWalkReason: reason);
+                return;
+            }
             if (!ShouldCommitWalkUseLiveClock(onLoad, rewindAdjust))
             {
                 ParsekLog.Verbose(Tag,
@@ -166,6 +188,84 @@ namespace Parsek
 
             RecalculateAndPatchForCurrentTimelineIfFutureActions(
                 ParsekScenario.GetCurrentTimelineUTForLedgerRecalc(), reason);
+        }
+
+        /// <summary>The patch-deferral reason a commit walk inside OnLoad logs.</summary>
+        internal const string LoadCommitPatchLeftReason = "left to the load's walk";
+
+        /// <summary>Reason of the fallback walk <see cref="PayOwedLoadCommitPatch"/> runs.</summary>
+        internal const string OwedLoadCommitPatchReason = "owed-load-commit-patch";
+
+        /// <summary>
+        /// True while a commit walk inside OnLoad has left its KSP patch to the load's own walk
+        /// and no walk has reached its patch decision since (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
+        /// </summary>
+        internal static bool IsLoadCommitPatchOwed => loadCommitPatchOwed;
+
+        private static void MarkLoadCommitPatchOwed(string reason)
+        {
+            loadCommitPatchOwed = true;
+            // Same head as the ordinary deferral line, which the offline ledger audit reads as
+            // a walk that did not patch.
+            ParsekLog.Verbose(Tag,
+                "RecalculateAndPatch: deferred KSP state patch (" + LoadCommitPatchLeftReason +
+                ": commit inside OnLoad, reason=" + reason + "); owed until the next walk patches");
+        }
+
+        private static void ClearLoadCommitPatchOwed(string patchDeferralReason)
+        {
+            if (!loadCommitPatchOwed)
+                return;
+            loadCommitPatchOwed = false;
+            ParsekLog.Info(Tag,
+                "RecalculateAndPatch: the KSP state patch an OnLoad commit left owed is this walk's " +
+                (string.IsNullOrEmpty(patchDeferralReason)
+                    ? "(patched)"
+                    : "(deferred: " + patchDeferralReason + ")"));
+        }
+
+        /// <summary>
+        /// Pure: true when the fallback for an owed OnLoad-commit patch may run now: a patch is
+        /// owed, no OnLoad runs, no rewind UT adjustment and no deferred load walk is pending
+        /// (each of those patches itself), the currency modules have loaded and the clock is
+        /// real.
+        /// </summary>
+        internal static bool ShouldPayOwedLoadCommitPatch(
+            bool owed, bool onLoadInProgress, bool rewindUtAdjustmentPending,
+            bool deferredLoadWalkPending, bool currenciesLoaded, bool clockReady)
+        {
+            return owed && !onLoadInProgress && !rewindUtAdjustmentPending
+                && !deferredLoadWalkPending && currenciesLoaded && clockReady;
+        }
+
+        /// <summary>
+        /// The fallback when the walk an OnLoad commit left its KSP patch to did not run (the
+        /// load stopped between the commit and its own walk): one current-timeline walk at the
+        /// live clock, the walk the load would have run. One-shot: the owed mark is cleared
+        /// before the walk, so a walk that throws is not retried every frame.
+        /// <paramref name="loadWalkSkippedByDesign"/> is true when the load's walk returned early on
+        /// purpose (a sandbox has no currency to seed): the same walk, logged at Info, because
+        /// the Warn is for a load that stopped.
+        /// </summary>
+        internal static void PayOwedLoadCommitPatch(double currentUT, bool cutoffScene,
+            bool loadWalkSkippedByDesign = false)
+        {
+            if (!loadCommitPatchOwed)
+                return;
+            loadCommitPatchOwed = false;
+            string detail = "patching now at currentUT=" + currentUT.ToString("R", CultureInfo.InvariantCulture) +
+                " cutoffScene=" + cutoffScene;
+            if (loadWalkSkippedByDesign)
+                ParsekLog.Info(Tag,
+                    "An OnLoad commit left its KSP state patch to the load's own walk, which skipped by design " +
+                    "(no currency to seed): " + detail);
+            else
+                ParsekLog.Warn(Tag,
+                    "An OnLoad commit left its KSP state patch to the load's own walk, which did not run: " + detail);
+            if (cutoffScene)
+                RecalculateAndPatchForCurrentTimelineIfFutureActions(currentUT, OwedLoadCommitPatchReason);
+            else
+                RecalculateAndPatch();
         }
 
         /// <summary>
@@ -430,7 +530,8 @@ namespace Parsek
             bool suppressSuspiciousDrawdownWarnings = false,
             bool tombstonePath = false,
             double? deadlineClockUT = null,
-            bool reFlyDiscard = false)
+            bool reFlyDiscard = false,
+            string patchLeftToLoadWalkReason = null)
         {
             Initialize();
 
@@ -457,20 +558,33 @@ namespace Parsek
             // A ledger held unreadable walks empty: patching KSP from that walk
             // would reset the career's pools to seed values, so no walk patches this session
             // (cutoff walks included).
-            string patchDeferralReason = ResolveRecalcPatchDeferralReason(bypassPatchDeferral);
-            if (!string.IsNullOrEmpty(patchDeferralReason))
-                ApplyDeferredPatchMilestoneReach(actions, utCutoff, patchDeferralReason);
+            string patchDeferralReason;
+            if (!string.IsNullOrEmpty(patchLeftToLoadWalkReason))
+            {
+                // A commit inside OnLoad: no write into KSP at all, not even the add-only
+                // milestone mirror (its clock is not trusted there either); the load's own
+                // walk at the loaded clock patches once.
+                patchDeferralReason = LoadCommitPatchLeftReason;
+                MarkLoadCommitPatchOwed(patchLeftToLoadWalkReason);
+            }
             else
-                PatchKspFromRecalculatedWalk(
-                    actions,
-                    utCutoff,
-                    authoritativeRepeatableRecordState,
-                    techPatchCutoff,
-                    excludeTombstonedTechFromBaseline,
-                    suppressSuspiciousDrawdownWarnings,
-                    tombstonePath,
-                    deadlineClockUT,
-                    reFlyDiscard);
+            {
+                patchDeferralReason = ResolveRecalcPatchDeferralReason(bypassPatchDeferral);
+                ClearLoadCommitPatchOwed(patchDeferralReason);
+                if (!string.IsNullOrEmpty(patchDeferralReason))
+                    ApplyDeferredPatchMilestoneReach(actions, utCutoff, patchDeferralReason);
+                else
+                    PatchKspFromRecalculatedWalk(
+                        actions,
+                        utCutoff,
+                        authoritativeRepeatableRecordState,
+                        techPatchCutoff,
+                        excludeTombstonedTechFromBaseline,
+                        suppressSuspiciousDrawdownWarnings,
+                        tombstonePath,
+                        deadlineClockUT,
+                        reFlyDiscard);
+            }
 
             // #391 / cutoff-cache follow-up: rebuild committedScienceSubjects from
             // the full surviving ledger, not from the current-UT ScienceModule. Cutoff
