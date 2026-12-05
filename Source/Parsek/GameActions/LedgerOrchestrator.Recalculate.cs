@@ -454,7 +454,7 @@ namespace Parsek
             // uncommitted in-flight effects that the committed-only ledger cannot see yet.
             // Walking the committed ledger is still useful, but writing that partial state
             // back into KSP is destructive. Rewind-style cutoff walks remain authoritative.
-            // A ledger held from a newer Parsek version walks empty: patching KSP from that walk
+            // A ledger held unreadable walks empty: patching KSP from that walk
             // would reset the career's pools to seed values, so no walk patches this session
             // (cutoff walks included).
             string patchDeferralReason = ResolveRecalcPatchDeferralReason(bypassPatchDeferral);
@@ -479,7 +479,7 @@ namespace Parsek
             // committed science rows that still survive in the ledger.
             // The cache is a load-recovery source persisted beside the events; an empty walk of a
             // held ledger must not overwrite it.
-            if (!Ledger.IsHeldFromNewerVersion)
+            if (!Ledger.IsHeldUnreadable)
                 RebuildCommittedScienceFromSurvivingLedger(actions);
 
             LogRecalculateAndPatchComplete(
@@ -553,17 +553,17 @@ namespace Parsek
 
         /// <summary>
         /// Why <see cref="RecalculateAndPatchCore"/> must not patch KSP state from this walk,
-        /// or null when it may: a ledger held from a newer version (logged, rate limited),
+        /// or null when it may: a held unreadable ledger (logged, rate limited),
         /// else, unless the caller bypasses deferral, a live or pending tree.
         /// </summary>
         internal static string ResolveRecalcPatchDeferralReason(bool bypassPatchDeferral)
         {
-            string patchDeferralReason = Ledger.IsHeldFromNewerVersion
+            string patchDeferralReason = Ledger.IsHeldUnreadable
                 ? HeldLedgerPatchDeferralReason
                 : bypassPatchDeferral
                     ? null
                     : GetKspPatchDeferralReason();
-            if (Ledger.IsHeldFromNewerVersion)
+            if (Ledger.IsHeldUnreadable)
                 ParsekLog.InfoRateLimited(Tag, "held-ledger-patch-skipped",
                     "RecalculateAndPatch: KSP state patch skipped (" + HeldLedgerPatchDeferralReason +
                     "); funds, science, reputation, tech, contracts, facilities and strategies keep the save's values");

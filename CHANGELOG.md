@@ -39,6 +39,8 @@ Not released yet.
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
 - **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
   contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
+- **A career ledger Parsek cannot read is kept as written,** never saved back empty.
+  (LEDGER-UNREADABLE-WIPED)
 
 ## 1.0.4
 

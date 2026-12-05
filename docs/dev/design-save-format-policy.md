@@ -83,7 +83,9 @@ A handful of testers hold alpha saves. "Best effort" means:
   (`generation-missing` / `generation-older` / `format-version-mismatch` / `magic-mismatch`),
   and a committed tree holding one is kept inert by `InertRecordingTrees`. A missing or
   pre-baseline `treeFormatVersion` loads as format 0.
-- A ledger with no or a pre-baseline `version` starts empty (Info). Milestones and game-state
+- A ledger with a pre-baseline `version`, or with no `version` and no rows, starts empty (Info).
+  Every ledger writer stamps a version (alpha builds wrote 0, the baseline), so rows under a
+  missing or unparseable one are a damaged node and are held like a newer ledger (section 4). Milestones and game-state
   events load every row they can read.
 - Shapes only older builds wrote are no longer repaired: about 10,800 lines went, among them the
   old-save ledger event migration, broken-ledger recovery, the legacy part-purchase and
@@ -106,7 +108,7 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   the committed tree is kept inert by `InertRecordingTrees` and re-emitted node-verbatim on every
   save, its recording ids counted as known.
 - **Ledger.** Held verbatim (in-memory ledger empty) and written back unchanged to the save's
-  `GAME_STATE` node and `ledger.pgld`, one Warn. While held, `Ledger.IsHeldFromNewerVersion`
+  `GAME_STATE` node and `ledger.pgld`, one Warn. While held, `Ledger.IsHeldUnreadable`
   defers every KSP state patch, the committed-science cache rebuild and the warp-start facility
   patch, so the session keeps the save's funds, science and reputation.
 - **Milestones.** A newer `version` is held with the scenario's `MILESTONE_STATE` nodes.
