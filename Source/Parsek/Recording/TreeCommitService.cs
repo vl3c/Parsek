@@ -42,6 +42,11 @@ namespace Parsek
             // split rules, like the tree commit's append (owner ruling Q5).
             RecordingOptimizer.StampSplitRulesAtCommit(rec, "direct commit");
             RecordingStore.AddCommittedInternal(rec);
+            // Version 4 (design 1.5): the commit's marker, after the stamp, before any pass.
+            RecordingTree directTree = RecordingStore.FindCommittedTreeById(rec.TreeId);
+            LogCommitEnds(directTree != null
+                ? SplitRuleV4.MarkCommitEnds(directTree, ParsekScenario.Instance?.RecordingSupersedes)
+                : SplitRuleV4.MarkCommitEndAlone(rec), rec.TreeId ?? rec.RecordingId, "direct commit");
             RecordingStore.Log($"[Parsek] Committed recording from {rec.VesselName} " +
                 $"({rec.Points.Count} points). Total committed: {RecordingStore.CommittedRecordings.Count}");
             ParsekLog.Verbose("RecordingStore", $"CommitRecordingDirect: {rec.DebugName}");
@@ -705,6 +710,14 @@ namespace Parsek
             return true;
         }
 
+        private static void LogCommitEnds(int marked, string id, string path)
+        {
+            if (marked > 0)
+                ParsekLog.Verbose("Optimizer",
+                    $"Split rules v4: commit ends marked={marked.ToString(CultureInfo.InvariantCulture)} " +
+                    $"at {path} id={id ?? "<none>"}");
+        }
+
         /// <summary>
         /// Adds tree recordings to committed list, flushes to disk, rebuilds background map,
         /// captures baseline, and creates a milestone.
@@ -735,6 +748,10 @@ namespace Parsek
                 ReFlownSlotRecordingIds(ParsekScenario.Instance?.ActiveReFlySessionMarker, tree.Id));
             if (addedFromTree > 0 || replacedFromTree > 0)
                 RecordingStore.BumpStateVersion();
+            // Version 4 (design 1.5): the commit's marker on the committed tree (a tree commit
+            // and a Re-Fly merge alike), after the stamps of the append and before the pass.
+            LogCommitEnds(SplitRuleV4.MarkCommitEnds(tree, ParsekScenario.Instance?.RecordingSupersedes),
+                tree.Id, "tree commit");
 
             // Flush to disk immediately to close the crash window.
             // If RunOptimizationPass runs after this, it will re-dirty modified

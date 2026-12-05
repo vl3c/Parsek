@@ -1283,6 +1283,8 @@ namespace Parsek
             SegmentPhase = source.SegmentPhase;
             SegmentBodyName = source.SegmentBodyName;
             SplitRuleVersion = source.SplitRuleVersion;
+            SplitPending = source.SplitPending;
+            SplitCommitEnd = source.SplitCommitEnd;
             SegmentRole = source.SegmentRole;
             PlaybackEnabled = source.PlaybackEnabled;
             Hidden = source.Hidden;

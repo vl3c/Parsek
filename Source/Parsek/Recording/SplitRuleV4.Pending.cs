@@ -123,6 +123,15 @@ namespace Parsek
             line.CommitEnds.Sort();
         }
 
+        /// <summary>The direct commit's marker (1.5): a recording committed alone, outside a
+        /// committed tree, ends its own path. Returns 1 when it marked it.</summary>
+        internal static int MarkCommitEndAlone(Recording rec)
+        {
+            if (rec == null || !rec.SplitPending || rec.SplitRuleVersion != Version || rec.SplitCommitEnd) return 0;
+            rec.SplitCommitEnd = true;
+            return 1;
+        }
+
         /// <summary>
         /// The version-4 merge guard (3.9 "The merge guard", revision 7): the pure predicate
         /// <c>CanAutoMerge</c>'s version-4 branch calls for two consecutive chain pieces

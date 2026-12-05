@@ -43,6 +43,8 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
+            SplitRuleV4.CurrentVersionForTesting = 0;
+            SplitRuleV4.ForgetPass();
         }
 
         internal static string RepoRoot()
@@ -61,11 +63,17 @@ namespace Parsek.Tests
             foreach (string root in roots)
             {
                 if (!Directory.Exists(root)) continue;
+                // Sorted on the '/' form of the path, so the order (and every pin that lists
+                // fixtures in it) is the same on Windows: '\' (0x5C) sorts after the letters
+                // and '/' (0x2F) before them, so C2CareerPostFix\ would precede C2Career\.
                 foreach (string sfs in Directory.GetFiles(root, "persistent.sfs", SearchOption.AllDirectories)
-                    .OrderBy(x => x, StringComparer.Ordinal))
+                    .OrderBy(NormalizedSortKey, StringComparer.Ordinal))
                     yield return Path.GetDirectoryName(sfs);
             }
         }
+
+        /// <summary>The fixture sort key: the path with every separator as '/'.</summary>
+        internal static string NormalizedSortKey(string path) => path?.Replace('\\', '/');
 
         /// <summary>Loads the committed trees of one fixture save into the store; returns how many
         /// recordings carry track sections.</summary>

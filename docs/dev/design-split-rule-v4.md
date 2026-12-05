@@ -1528,7 +1528,8 @@ Report the numbers in the PR; any change to a rule here goes back through review
    `BurnMergeGapSeconds` reds the source pin and the version-3 row pins, not the version-2 ones.
    Re-pin only for a deliberate change: `PARSEK_SPLIT_PINS_WRITE=1`. The dispatch members of 1.5
    that step 4 edits (`UsesBurnCutRules`, the two stamps) re-pin there, with both row pins unchanged
-   as the proof.
+   as the proof. Step 4 re-pinned exactly `SplitRuleVersionCurrent`, `StampSplitRulesAtCommit`,
+   `StampSplitRulesForSave` and `UsesBurnCutRules`, and added `SplitRuleVersionManeuverCuts`.
 2. The version-4 fact layer: burn runs with the tap filter, maneuvers broken by fences, coast orbit
    facts with the fixed tiers (stored, terminal with the 5.1 checks, held altitude, structural,
    snapshot at a fence; measured only if 4.8.1 has merged), the encounter test with its frozen
@@ -1536,14 +1537,17 @@ Report the numbers in the PR; any change to a rule here goes back through review
    Profile readers on shared cases.
    BUILT 2026-12-05. 4.8.1 is on main, so the measured tier is in the fixed set:
    `Recording/SplitRuleV4.Measured.cs` holds frozen copies of `MeasuredOrbit` (`MeasuredCopy`),
-   `UvLambert` (`LambertCopy`), the Profile's feed of a coast (`MeasureCoast`, flown physics
-   points of the coast's body, thrust events within 60 s) and its margin reading
+   `UvLambert` (`LambertCopy`), a feed of a coast (`MeasureCoast`, flown physics points of the
+   coast's body, thrust events of the coast's own recordings within 60 s; NOT the Profile's
+   private feed, which takes events within 2 s from every piece of the line) and the margin reading
    (`ReadMeasured` = `MissionPhaseAnalyzer.FromMeasured`), generated from those sources; the
    frozen ephemeris gains the rotation period; `FixedTierOptions` is the tier set (variant A,
    the snapshot tier, the frozen measured tier; the other knobs are Phase 0's).
    `SplitRuleV4FactLayerPinTests` pins, on shared cases: every constant of both copies equal to
-   its source; the measured result equal to the Profile's path on every fixture coast and on
-   synthetic coasts and Lambert pairs (refusals included); the margin reading equal to
+   its source; the measured result equal to the live `MeasuredOrbit` + `FromMeasured` on the same
+   feed on every fixture coast (`MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast`,
+   reworded after the step-3 review: it does not run the Profile's own feed) and on synthetic
+   coasts and Lambert pairs (refusals included); the margin reading equal to
    `FromMeasured` at and around every threshold; the rotation periods equal to
    `StockBodyFacts`; `IsBurnSec` and `ExtendRun` equal to `IsBurnSection` and `ExtendBurnRun` on
    every fixture recording read alone; the stored-conic kind equal to `ClassifyOrbitKind` where
@@ -1597,12 +1601,23 @@ Report the numbers in the PR; any change to a rule here goes back through review
    by stretch between those hops (the hops the two share: chain step, switch continuation,
    supersede Old -> New), 177 of 178 agree and the one difference is the chain-head switch
    continuation of interbody-route-recorded (tree 54c5efe5ab1942fda6f53ffdfe8d4ce5), as 3.1
-   predicted; the cell lists it by tree id and reds when it is settled. A finding for step 4: a
+   predicted; the cell lists it by its line key and the recording its stretch ends on (narrowed
+   from the tree id after the step-3 review), and reds when it is settled. A finding for step 4: a
    kept cut snaps to the nearest section boundary of its recording (`ResolveCutPlace`), so where
    one recording flies through a fence with no section boundary there (the background-split
    shape), the cut of the maneuver after the fence lands before it (pinned: 3000 for a maneuver
    that starts at the fence, 3010); where the line continues in a child (production's active
    split) the cut is the fence. Step 4's placement should not move a cut across a fence.
+   DECIDED in step 4: such a maneuver keeps NO cut. The judgment marks a snap that lands before
+   the maneuver's fence (or after its far fence) and gives the candidate the guard `fence-place`
+   (`CutCandidate.PlaceCrossesFence`), and the scan's own placement refuses the same move
+   (`SplitRuleV4.PlacePassCut`, reason `across-fence`). Why no cut rather than another place: the
+   only other boundaries of that recording on the maneuver's side lie inside or past the burn, so
+   no place both precedes the burn and follows the fence; and a cut before the fence would put
+   the maneuver's decision into rows the fence's past owns, so a Re-Fly from that fence (which
+   truncates there, 3.2) would change those rows' cuts, the property 3.2 forbids. The pin of
+   `fence-inside-a-burn-with-snapshot` moved from `L1@3000.0:transfer` to no cut; the fence where
+   the line continues in a child (the production shape) is unchanged.
 4. Dispatch behind `SplitRuleVersionManeuverCuts = 4`, still not current: the edits of 1.5 (the
    stamps setting `SplitPending`, the commit calling `MarkCommitEnds`, the pass calling
    `LoadCommitFacts` and `ClearPendingAfterPass`, `CanAutoMerge`'s version-4 branch calling
@@ -1627,6 +1642,56 @@ Report the numbers in the PR; any change to a rule here goes back through review
    flag copied by the copy and the split halves; the three old-tip readers of 5.4 (crew end states
    Unknown, the take-over skipping a chain middle, the live drop on the clone only) and the
    predicted-part drop at the link.
+   PARTLY BUILT 2026-12-05 (`Recording/SplitRuleV4.Pass.cs`, cells in
+   `SplitRuleV4JudgmentTests.Dispatch.cs`). The test force: `SplitRuleVersionCurrent` is now a
+   property that reads `SplitRuleV4.CurrentVersionForTesting` when it is above 0 (0 in every
+   player build; set only by tests, reset by `OptimizerRepeatPassSweepTests.Reset`), so the
+   frozen constants stay where they are and the cells run the real stamps, commit and pass at
+   version 4. Built: the 1.5 edits (`UsesBurnCutRules` reads `==`, `SplitRuleVersionManeuverCuts
+   = 4`, both stamps set `SplitPending` through `PendingAtFirstStamp`; re-pinned in
+   `frozen-members.txt` with `rows-v2.txt` / `rows-v3.txt` byte-equal, and backed by synthetic
+   cells that every version 1 to 3 shape passes unchanged with version 4 current, that the burn
+   map attaches at version 3 only and that the stamps flag only a version-4 first stamp);
+   `MarkCommitEnds` on the tree commit (`FinalizeTreeCommit`, which every tree commit and the
+   Re-Fly merge's union end in) and on the direct commit (the row alone when it has no committed
+   tree, `MarkCommitEndAlone`); the pass runs `SplitRuleV4.BeginPass` (load normalization,
+   `LoadCommitFacts`, the judgment with the fixed tier set, the per-line cut set) before its
+   merge and split rounds and the boring-tail trim, the scan turns a "not a boundary" candidate
+   on a cut-set hit into `ManeuverCut`, places it through `PlaceSplitOutsideDiscontinuity` and
+   then `PlacePassCut` (never across a fence, never into a discontinuity), and `EndPass` calls
+   `ClearPendingAfterPass` with the judged rows and the covered EVA and debris rows; held trees
+   (a route source, a live copy), NotCommitted rows, the loop range and superseded rows keep
+   their flag; `CanAutoMerge`'s version-4 branch calls `MergeRefusal` after the version-2 join
+   view; organized rows are skipped by the scan, the role re-read and the trim; the cut's role
+   (and the head's `HeadRoleAt`) is stamped at the split; `OrganizeHeadAtSplit` on HEAD and
+   `ClearOnSupersede` in `SupersedeCommit.AppendRelations`; the copies (`DeepClone` through
+   `ApplyPersistenceArtifactsFrom`, both fields; the split halves copy the flag and MOVE the
+   marker to the second half, the splitter's TIP through the same `SplitAtSection`); the logs
+   of 3.10. Cells: the 35 shapes twice through the real version-4 pass (the kept cuts plus the
+   version-2 boundaries and nothing else, every row organized, the second pass byte-equal, the
+   cut's role); the judgment ahead of the trim (a line ending in a physics coast: trimmed
+   first it keeps no cut, the real pass cuts at 260; mutation: the trim moved before
+   `BeginPass` reds it); the real `CanAutoMerge` for a vessel, an EVA and a debris row (commit
+   end, organized, cut set); the merge survivor (the real merge round: survivor organized, no
+   marker); the skipped rows; R-NAMES (a deorbit later undone still reads `deorbit`, A3 reads
+   `aerobraking`, after a later pass and after a cold load through the codec); the
+   saved-before-commit cells, an active tree through `StampSplitRulesForSave`, the codec and
+   the real `TreeCommitService.CommitTree`, and a Re-Fly provisional stamped by `AddProvisional`,
+   saved in session and merged through the real `MergeJournalOrchestrator.RunMerge` (the
+   superseded origin's flag cleared by the supersede commit); `rows-v4.txt` (every fixture's
+   rows after the real pass forced to version 4, every row flagged pending and every tree's
+   ends marked first) and the second pass changing nothing on any fixture.
+   `ReFlyMerge_RunsThePassBeforeTheSplit_SourceOrder` stays green (the code it reads did not
+   move). Review notes of steps 1 to 3 taken here: the fixture sort on a `/`-normalised path;
+   the `FrozenSource` lexer reads interpolation holes (a `//` or a quote inside a hole no longer
+   hides the rest of the line), with cells, and every existing hash unchanged.
+   NOT YET BUILT (the next hand-off): the 5.4 append through `StartAppendedPiece` with
+   `SplitPieceFoldRefusal` and the union refusing an organized row; the old-tip readers behind
+   `IsLinkedOldTip` (crew end states, the partner finder's skip, the live drop on the clone, the
+   predicted-part drop) and the 5.4 RISK grep's cells; the fork-at-a-commit-end cell; the
+   byte-equality cell R12 with its exception list; the repeat-pass cell with a correction cut
+   inside a time-jump window and a version-4 `PlaceSplitOutsideDiscontinuity` cell; the
+   reviewer's later flight re-run through the real version-4 pass.
 5. Flip `SplitRuleVersionCurrent` to 4. NOT BEFORE the saved-before-commit cell of step 4 exists
    and passes (revision 5, review finding 1: without it most version-4 flights would read organized
    with no cut). Codec round trip, the forward-gate cell, one CHANGELOG line
@@ -2397,6 +2462,14 @@ Step 3 (judgment cells through the real pass):
   against `EffectiveTipRecordingId` on every fixture tree (3.1 LINE, 11.4).
 
 Step 4 (dispatch, the production calls, each with its cell over the real pass, commit or union):
+- PARTLY DONE 2026-12-05 (7.3 step 4 lists what is built and what is not). Done: the fence
+  placement (decided: no cut, 7.3 step 3), the judgment ahead of the trim, both stamps, the
+  commit ends on the tree commit, the direct commit and the Re-Fly merge, the pass calls,
+  `CanAutoMerge`'s branch, the splitter and supersede calls, the copies, the merge survivor
+  cell, the 3.10 logs, the saved-before-commit cells, the version-4 row pins and the shapes
+  through the real version-4 pass. Open: the 5.4 append and its refusals, the old-tip readers,
+  the fork-at-a-commit-end cell, R12, the repeat-pass time-jump cell, the version-4
+  `PlaceSplitOutsideDiscontinuity` cell and the later flight through the real version-4 pass.
 - From step 3 (2026-12-05): keep the judgment ahead of the pass's boring-tail trim (3.9 order; on
   trimmed rows the held tier and G1-missing read differently); do not let the scan's placement
   move a cut across a fence (`ResolveCutPlace` snaps to the nearest section boundary, which can lie

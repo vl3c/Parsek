@@ -161,6 +161,9 @@ namespace Parsek
             internal Recording CutRec;
             internal int CutSection = -1;
             internal bool Snapped;
+            /// <summary>The nearest section boundary lies across a fence of the maneuver (3.2):
+            /// no cut (build step 4).</summary>
+            internal bool PlaceCrossesFence;
             internal bool AtPieceEdge;
             internal string Role;
             internal Status Status;
@@ -1092,6 +1095,12 @@ namespace Parsek
                 if (d < bestD) { bestD = d; bestUT = ut; bestIdx = s; }
             }
             if (bestIdx < 0) return;
+            // A cut never moves across a fence (3.2, build step 4): where the recording flies
+            // through a fence with no section boundary there, the nearest boundary of a maneuver
+            // that starts at the fence lies before it, in rows the fence's past owns. No other
+            // boundary fits (a later one is inside or past the burn), so the maneuver keeps no cut.
+            c.PlaceCrossesFence = (!double.IsNaN(m.FenceBefore) && bestUT < m.FenceBefore - CoincideSeconds)
+                || (!double.IsNaN(m.FenceAfter) && bestUT > m.FenceAfter + CoincideSeconds);
             c.Snapped = bestD > 1e-3;
             c.CutUT = bestUT;
             c.CutRec = rec;
@@ -1107,6 +1116,12 @@ namespace Parsek
             {
                 c.Status = Status.Guard;
                 c.Reason = guard;
+                return;
+            }
+            if (c.PlaceCrossesFence)
+            {
+                c.Status = Status.Guard;
+                c.Reason = "fence-place";
                 return;
             }
             // Version-2 agreement on the line's join view. "Not a boundary" reads only the two

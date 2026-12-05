@@ -80,19 +80,34 @@ namespace Parsek
                 PendingTreeSlot.SavedPendingTreeDuringActiveRestore,
                 CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptTreeId);
 
-            RunMergeSplitToFixedPoint(recordings, routeSourceIds, out int mergeCount, out int splitCount);
-            // After the split: a split gives the tail the recording's end (terminal state and
-            // snapshot), so the spawn stamp goes with it; this also heals saves split earlier.
-            RecordingOptimizer.MoveChainSpawnStampsToTip(
-                recordings, ParsekScenario.Instance?.RecordingSupersedes);
-            if (mergeCount > 0 || splitCount > 0)
+            // Version 4 (design 3.9): the judgment of every line with a pending row runs first,
+            // ahead of the merge and split rounds and of the boring-tail trim, and its cut set
+            // lives for this pass only.
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = ParsekScenario.Instance?.RecordingSupersedes;
+            SplitRuleV4.BeginPass(recordings, routeSourceIds, RecordingStore.CommittedTrees, supersedes);
+            int mergeCount, splitCount;
+            try
             {
-                ParsekLog.Verbose("RecordingStore",
-                    $"Optimization pass: committed list restructured (merges={mergeCount} splits={splitCount}) - " +
-                    $"StateVersion now {RecordingStore.StateVersion}");
+                RunMergeSplitToFixedPoint(recordings, routeSourceIds, out mergeCount, out splitCount);
+                // After the split: a split gives the tail the recording's end (terminal state and
+                // snapshot), so the spawn stamp goes with it; this also heals saves split earlier.
+                RecordingOptimizer.MoveChainSpawnStampsToTip(
+                    recordings, ParsekScenario.Instance?.RecordingSupersedes);
+                if (mergeCount > 0 || splitCount > 0)
+                {
+                    ParsekLog.Verbose("RecordingStore",
+                        $"Optimization pass: committed list restructured (merges={mergeCount} splits={splitCount}) - " +
+                        $"StateVersion now {RecordingStore.StateVersion}");
+                }
+                TrimBoringTailsForOptimization(recordings, routeSourceIds,
+                    CollectLiveContinuationTrimHoldIds(recordings, liveContinuationRecordingId));
+                // The rows this pass judged or covered are organized from here on (1.6).
+                SplitRuleV4.EndPass(recordings, routeSourceIds, supersedes);
             }
-            TrimBoringTailsForOptimization(recordings, routeSourceIds,
-                CollectLiveContinuationTrimHoldIds(recordings, liveContinuationRecordingId));
+            finally
+            {
+                SplitRuleV4.ForgetPass();
+            }
 
             // Loop sync pass: link debris recordings to their parent recording
             // so debris ghosts replay in sync with the parent's loop cycle.
@@ -416,6 +431,7 @@ namespace Parsek
                 var second = RecordingOptimizer.SplitAtSection(original, secIdx);
 
                 CopySplitIdentityFields(original, second);
+                SplitRuleV4.NotePassSplit(original, second);
                 AssignSplitRoles(original, second, splitReasons[chosen]);
 
                 RetagLedgerActionsAfterOptimizationSplit(original, second);
@@ -523,8 +539,20 @@ namespace Parsek
             Recording original, Recording second, RecordingOptimizer.SplitBoundaryReason reason)
         {
             if (!RecordingOptimizer.UsesCurrentSplitRules(original)) return;
-            original.SegmentRole = RecordingOptimizer.ResolveHeadRoleAfterSplit(original, reason);
-            second.SegmentRole = RecordingOptimizer.ResolveCutRole(reason, second);
+            SplitRuleV4.PassCut v4Cut = reason == RecordingOptimizer.SplitBoundaryReason.ManeuverCut
+                ? SplitRuleV4.PassCutAt(second) : null;
+            if (v4Cut != null)
+            {
+                // Version 4 (design 3.8): the tail is named by the cut's rule, the head keeps its
+                // content role unless that is unclassified.
+                original.SegmentRole = SplitRuleV4.HeadRoleAt(RecordingOptimizer.ResolveHeadRoleAfterCut(original), v4Cut.Rule);
+                second.SegmentRole = v4Cut.Role ?? RecordingOptimizer.ResolveCutRole(reason, second);
+            }
+            else
+            {
+                original.SegmentRole = RecordingOptimizer.ResolveHeadRoleAfterSplit(original, reason);
+                second.SegmentRole = RecordingOptimizer.ResolveCutRole(reason, second);
+            }
             ParsekLog.Verbose("Optimizer",
                 $"Split roles: '{original.RecordingId}'={original.SegmentRole ?? "<none>"} " +
                 $"'{second.RecordingId}'={second.SegmentRole ?? "<none>"} (cut {reason})");
@@ -550,6 +578,7 @@ namespace Parsek
                 Recording rec = recordings[i];
                 if (!RecordingOptimizer.UsesCurrentSplitRules(rec)
                     || RecordingOptimizer.IsSplitRuleVersionNewerThanBuild(rec)
+                    || SplitRuleV4.KeepsRole(rec)
                     || IsRouteSource(rec, heldIds))
                     continue;
                 string role = RecordingOptimizer.ResolveHeadRoleAfterCut(rec);
@@ -656,6 +685,8 @@ namespace Parsek
             second.SupersedeTargetId = original.SupersedeTargetId;
             second.SwitchSegmentSessionId = original.SwitchSegmentSessionId;
             second.SplitRuleVersion = original.SplitRuleVersion;
+            // The commit marker already moved with SplitAtSection; only the flag is copied here.
+            second.SplitPending = original.SplitPending;
         }
 
         /// <summary>
@@ -710,6 +741,11 @@ namespace Parsek
                 {
                     trimmed = false;
                     skipCategory = "live-continuation";
+                }
+                else if (SplitRuleV4.IsOrganizedRow(recordings[i]))
+                {
+                    trimmed = false;
+                    skipCategory = "organized-v4";
                 }
                 else
                 {

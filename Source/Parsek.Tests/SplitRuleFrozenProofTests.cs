@@ -145,11 +145,21 @@ namespace Parsek.Tests
             string c = FrozenSource.Hash(FrozenSource.Members("class K { int F() { return 2; } }", "K")[0].Value);
             Assert.Equal(a, b);
             Assert.NotEqual(a, c);
+            // Review note (step 3): a string nested in an interpolation hole is a string, so a
+            // "//" in it hides nothing after it on the line, in a regular and a verbatim one.
+            foreach (string open in new[] { "$\"", "$@\"", "@$\"" })
+            {
+                string h1 = FrozenSource.Hash(FrozenSource.Members("class K { string F(string x) { var s = " + open + "a{x ?? \"//\"}b{{c}}\"; return s + 1; } }", "K")[0].Value);
+                string h2 = FrozenSource.Hash(FrozenSource.Members("class K { string F(string x) { var s = " + open + "a{x ?? \"//\"}b{{c}}\"; return s + 2; } }", "K")[0].Value);
+                Assert.NotEqual(h1, h2);
+            }
+            Assert.Equal("int F() { var s = $\"a{(x ? \"/*\" : \"y\")}\"; }",
+                FrozenSource.Collapse(FrozenSource.StripComments("int F() { var s = $\"a{(x ? \"/*\" : \"y\")}\"; } // gone")));
         }
 
         // ------------------------------------------------------------------ the row pins
 
-        internal static List<string> RowsAfterPass(int forcedVersion, out int fixtures)
+        internal static List<string> RowsAfterPass(int forcedVersion, out int fixtures, int passes = 1)
         {
             var lines = new List<string>();
             fixtures = 0;
@@ -163,7 +173,16 @@ namespace Parsek.Tests
                     RecordingStore.CommittedRecordings.Select(r => r.RecordingId), StringComparer.Ordinal);
                 RecordingOptimizer.ForceSplitRuleVersionForTesting(
                     RecordingStore.CommittedRecordings.ToList(), forcedVersion);
-                CommittedListOptimizer.RunOptimizationPass();
+                if (forcedVersion == SplitRuleV4.Version)
+                {
+                    // Version 4 (build step 4): the current version raised by the test hook, every
+                    // row pending as its first stamp leaves it, the commit's marker per tree.
+                    SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
+                    foreach (Recording r in RecordingStore.CommittedRecordings) r.SplitPending = true;
+                    foreach (RecordingTree t in RecordingStore.CommittedTrees) SplitRuleV4.MarkCommitEnds(t, null);
+                }
+                for (int p = 0; p < passes; p++)
+                    CommittedListOptimizer.RunOptimizationPass();
                 lines.Add("# " + saveDir.Substring(root.Length).TrimStart('/', '\\').Replace('\\', '/'));
                 lines.AddRange(RecordingStore.CommittedRecordings
                     .Select(r => string.Join("|",
@@ -171,7 +190,8 @@ namespace Parsek.Tests
                         before.Contains(r.RecordingId) ? r.RecordingId : "new",
                         r.StartUT.ToString("R", CultureInfo.InvariantCulture),
                         r.EndUT.ToString("R", CultureInfo.InvariantCulture),
-                        r.SegmentRole ?? ""))
+                        r.SegmentRole ?? "")
+                        + (forcedVersion == SplitRuleV4.Version ? (r.SplitPending ? "|pending" : "") + (r.SplitCommitEnd ? "|end" : "") : ""))
                     .OrderBy(l => l, StringComparer.Ordinal));
             }
             OptimizerRepeatPassSweepTests.Reset();
@@ -208,6 +228,27 @@ namespace Parsek.Tests
         {
             AssertRowPins(RecordingOptimizer.SplitRuleVersionBurnCuts, "rows-v3.txt");
         }
+
+        // Build step 4 (7.3): every fixture's rows forced to version 4 (pending, the commit's
+        // marker) after one real pass with the current version raised by the test hook.
+        [Fact]
+        public void RowPins_ForcedToVersionFour_EveryFixtureAfterThePass()
+        {
+            AssertRowPins(SplitRuleV4.Version, "rows-v4.txt");
+        }
+
+        // Build step 4 (7.3, 3.9 "Fixed point"): a second pass over the organized rows finds no
+        // pending row and changes nothing, on every fixture.
+        // catches: an organized row merged, cut, re-named or trimmed by a later pass.
+        [Fact]
+        public void RowPins_ForcedToVersionFour_ASecondPassChangesNothing()
+        {
+            List<string> once = RowsAfterPass(SplitRuleV4.Version, out int fixtures);
+            List<string> twice = RowsAfterPass(SplitRuleV4.Version, out _, passes: 2);
+            Assert.True(fixtures >= 50, "fixtures=" + fixtures);
+            Assert.Equal(once, twice);
+            Assert.DoesNotContain(once, l => l.EndsWith("|pending", StringComparison.Ordinal) || l.EndsWith("|end", StringComparison.Ordinal));
+        }
     }
 
     /// <summary>The comment-stripping member splitter behind the frozen source pin. A lexer, not
@@ -218,11 +259,27 @@ namespace Parsek.Tests
         internal static string StripComments(string src)
         {
             var sb = new StringBuilder(src.Length);
-            int i = 0, n = src.Length;
+            int i = 0;
+            Lex(src, ref i, sb, false);
+            return sb.ToString();
+        }
+
+        /// <summary>Copies code, dropping comments and keeping every literal whole. Inside an
+        /// interpolation hole (<paramref name="inHole"/>) it stops at the hole's closing brace,
+        /// so a string nested in a hole (<c>$"{x ?? "//"}"</c>) is lexed as a string and a
+        /// <c>//</c> in it never reads as a comment.</summary>
+        private static void Lex(string src, ref int i, StringBuilder sb, bool inHole)
+        {
+            int n = src.Length, depth = 0;
             while (i < n)
             {
                 char ch = src[i];
                 char nx = i + 1 < n ? src[i + 1] : '\0';
+                if (inHole)
+                {
+                    if (ch == '{') depth++;
+                    else if (ch == '}' && depth-- == 0) return;
+                }
                 if (ch == '/' && nx == '/')
                 {
                     while (i < n && src[i] != '\n') i++;
@@ -236,12 +293,20 @@ namespace Parsek.Tests
                     sb.Append(' ');
                     continue;
                 }
-                bool verbatim = (ch == '@' && nx == '"') || (ch == '$' && nx == '@') || (ch == '@' && nx == '$');
-                if (verbatim)
+                bool interpolated = (ch == '$' && (nx == '"' || nx == '@')) || (ch == '@' && nx == '$');
+                if (interpolated)
                 {
                     int q = src.IndexOf('"', i);
+                    bool verbatimI = src.IndexOf('@', i, q - i) >= 0;
                     sb.Append(src, i, q - i + 1);
                     i = q + 1;
+                    CopyInterpolated(src, ref i, sb, verbatimI);
+                    continue;
+                }
+                if (ch == '@' && nx == '"')
+                {
+                    sb.Append("@\"");
+                    i += 2;
                     while (i < n)
                     {
                         if (src[i] == '"' && i + 1 < n && src[i + 1] == '"') { sb.Append("\"\""); i += 2; continue; }
@@ -265,7 +330,33 @@ namespace Parsek.Tests
                 sb.Append(ch);
                 i++;
             }
-            return sb.ToString();
+        }
+
+        /// <summary>The text of an interpolated string after its opening quote, through its
+        /// closing quote: literal text as it is (<c>{{</c>, <c>}}</c>, escapes, <c>""</c> in a
+        /// verbatim one), and each hole lexed as code.</summary>
+        private static void CopyInterpolated(string src, ref int i, StringBuilder sb, bool verbatim)
+        {
+            int n = src.Length;
+            while (i < n)
+            {
+                char ch = src[i];
+                char nx = i + 1 < n ? src[i + 1] : '\0';
+                if ((ch == '{' && nx == '{') || (ch == '}' && nx == '}')) { sb.Append(ch).Append(nx); i += 2; continue; }
+                if (ch == '{')
+                {
+                    sb.Append('{');
+                    i++;
+                    Lex(src, ref i, sb, true);
+                    if (i < n) { sb.Append('}'); i++; }
+                    continue;
+                }
+                if (!verbatim && ch == '\\' && i + 1 < n) { sb.Append(src, i, 2); i += 2; continue; }
+                if (verbatim && ch == '"' && nx == '"') { sb.Append("\"\""); i += 2; continue; }
+                sb.Append(ch);
+                i++;
+                if (ch == '"') return;
+            }
         }
 
         internal static string Collapse(string s)

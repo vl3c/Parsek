@@ -142,7 +142,7 @@ namespace Parsek
         internal static bool UsesBurnCutRules(Recording rec)
         {
             return rec != null
-                && rec.SplitRuleVersion >= SplitRuleVersionBurnCuts
+                && rec.SplitRuleVersion == SplitRuleVersionBurnCuts
                 && UsesCurrentSplitRules(rec)
                 && !rec.IsDebris;
         }

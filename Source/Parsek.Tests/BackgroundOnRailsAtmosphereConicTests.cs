@@ -327,7 +327,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(1)]
-        [InlineData(RecordingOptimizer.SplitRuleVersionCurrent)]
+        [InlineData(RecordingOptimizer.SplitRuleVersionBurnCuts)]
         public void AtmosphereSpanBetweenAtmosphericLoadedRuns_AddsNoSplitCandidate(int splitRuleVersion)
         {
             RecordingTree tree = MakeTree();
@@ -369,7 +369,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(1)]
-        [InlineData(RecordingOptimizer.SplitRuleVersionCurrent)]
+        [InlineData(RecordingOptimizer.SplitRuleVersionBurnCuts)]
         public void LaggedExoPack_KeepsTheSeam_AndAddsNoSplitCandidate(int splitRuleVersion)
         {
             // The loaded hysteresis still says ExoBallistic when the vessel packs just under
