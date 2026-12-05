@@ -556,8 +556,128 @@ namespace Parsek.Tests
                     $"Point {i} UT {existingPoints[i].ut} regressed below previous {existingPoints[i - 1].ut}");
             Assert.Equal(3, existingPoints.Count);
             Assert.Equal(180.0, existingPoints[existingPoints.Count - 1].ut);
-            Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
-                && l.Contains("skipped 2 non-monotonic frame(s)") && l.Contains("#419"));
+            // Both skipped frames lie inside the flat list's span [100, 170.92], so the
+            // flat list already covers them: a Verbose line, never the Warn.
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][RecordingStore]")
+                && l.Contains("skipped 2 non-monotonic frame(s)")
+                && l.Contains("duplicates=0, inSpan=2, beforeStart=0") && l.Contains("#419"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN][RecordingStore]")
+                && l.Contains("non-monotonic frame(s)"));
+        }
+
+        [Fact]
+        public void AppendPointsFromTrackSections_LockstepSamplesPlusBoundarySeed_LogsVerboseNotWarn()
+        {
+            // The background recorder writes every sample to the flat list and the open
+            // section in lockstep; a boundary seed (#283) lands in the section only. The
+            // seed breaks the suffix/prefix overlap, so at flush the rebuilt frames all
+            // reach the monotonicity guard. Every skipped frame is already in the flat
+            // list (or is the seed, inside its span): nothing is lost, so no Warn.
+            var existingPoints = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 110.0 },
+                new TrajectoryPoint { ut = 120.0 },
+                new TrajectoryPoint { ut = 130.0 },
+            };
+            var tracks = new List<TrackSection>
+            {
+                new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute,
+                    startUT = 100.0,
+                    endUT = 130.0,
+                    source = TrackSectionSource.Background,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = 100.0 },
+                        new TrajectoryPoint { ut = 110.0 },
+                        new TrajectoryPoint { ut = 115.0 },
+                        new TrajectoryPoint { ut = 120.0 },
+                        new TrajectoryPoint { ut = 130.0 },
+                    },
+                }
+            };
+
+            TrajectoryTextSidecarCodec.AppendPointsFromTrackSections(tracks, existingPoints);
+
+            // The closing frame at the flat list's last UT is not older than it, so it
+            // passes the guard and lands as an equal-UT copy (UT order still holds).
+            Assert.Equal(5, existingPoints.Count);
+            Assert.Equal(130.0, existingPoints[3].ut);
+            Assert.Equal(130.0, existingPoints[4].ut);
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][RecordingStore]")
+                && l.Contains("skipped 4 non-monotonic frame(s)")
+                && l.Contains("duplicates=3, inSpan=1, beforeStart=0") && l.Contains("#419"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]")
+                && l.Contains("non-monotonic frame(s)"));
+        }
+
+        [Fact]
+        public void AppendPointsFromTrackSections_FrameOlderThanFlatStart_KeepsWarn()
+        {
+            // A section frame older than the flat list's first point is coverage the
+            // flat list does not hold; the guard still drops it, and that loss warns.
+            var existingPoints = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 120.0 },
+            };
+            var tracks = new List<TrackSection>
+            {
+                new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute,
+                    startUT = 90.0,
+                    endUT = 130.0,
+                    source = TrackSectionSource.Background,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = 90.0 },
+                        new TrajectoryPoint { ut = 110.0 },
+                        new TrajectoryPoint { ut = 130.0 },
+                    },
+                }
+            };
+
+            TrajectoryTextSidecarCodec.AppendPointsFromTrackSections(tracks, existingPoints);
+
+            Assert.Equal(3, existingPoints.Count);
+            Assert.Equal(130.0, existingPoints[existingPoints.Count - 1].ut);
+            Assert.Contains(logLines, l => l.Contains("[WARN][RecordingStore]")
+                && l.Contains("skipped 2 non-monotonic frame(s)")
+                && l.Contains("duplicates=0, inSpan=1, beforeStart=1") && l.Contains("#419"));
+        }
+
+        [Theory]
+        [InlineData(100.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.Duplicate)]
+        [InlineData(120.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.Duplicate)]
+        [InlineData(140.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.Duplicate)]
+        [InlineData(105.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.InSpan)]
+        [InlineData(139.9, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.InSpan)]
+        [InlineData(99.9, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.BeforeStart)]
+        public void ClassifySkippedStitchFrame_ClassifiesAgainstTheFlatList(
+            double ut, int expected)
+        {
+            var points = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 110.0 },
+                new TrajectoryPoint { ut = 120.0 },
+                new TrajectoryPoint { ut = 140.0 },
+            };
+            Assert.Equal((TrajectoryTextSidecarCodec.SkippedStitchFrameKind)expected,
+                TrajectoryTextSidecarCodec.ClassifySkippedStitchFrame(points, points.Count, 100.0, ut));
+        }
+
+        [Fact]
+        public void ClassifySkippedStitchFrame_EmptyList_IsBeforeStart()
+        {
+            Assert.Equal(TrajectoryTextSidecarCodec.SkippedStitchFrameKind.BeforeStart,
+                TrajectoryTextSidecarCodec.ClassifySkippedStitchFrame(
+                    new List<TrajectoryPoint>(), 0, double.NaN, 100.0));
         }
 
         [Fact]

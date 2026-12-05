@@ -459,13 +459,33 @@ namespace Parsek
             // via other paths (in-memory state rebuilt from disk, legacy sections, test
             // injection). If any rebuilt point's UT regresses below the last existing
             // point's UT, skip it here so save-load never re-materializes a #419 corruption.
+            //
+            // The background recorder writes every sample to the flat list and the open
+            // section in lockstep, so at a flush most rebuilt frames are already in the
+            // flat list. The suffix/prefix overlap above cannot see that whenever the
+            // sections also hold section-only boundary seeds (#283), so those frames
+            // reach this guard. A skipped frame whose UT lies inside the flat list's span
+            // is already covered there (an exact duplicate, or a boundary seed between two
+            // flat samples) and is reported at Verbose; only a frame older than the flat
+            // list's first point is a coverage loss, and that keeps the Warn.
             int nonMonotonicSkipped = 0;
+            int skippedDuplicates = 0;
+            int skippedInSpan = 0;
+            int skippedBeforeStart = 0;
+            int existingCount = points.Count;
+            double existingFirstUt = existingCount > 0 ? points[0].ut : double.NaN;
             for (int i = overlapCopies; i < rebuiltPoints.Count; i++)
             {
                 var incoming = rebuiltPoints[i];
                 if (points.Count > 0 && incoming.ut < points[points.Count - 1].ut)
                 {
                     nonMonotonicSkipped++;
+                    switch (ClassifySkippedStitchFrame(points, existingCount, existingFirstUt, incoming.ut))
+                    {
+                        case SkippedStitchFrameKind.Duplicate: skippedDuplicates++; break;
+                        case SkippedStitchFrameKind.InSpan: skippedInSpan++; break;
+                        default: skippedBeforeStart++; break;
+                    }
                     continue;
                 }
                 points.Add(incoming);
@@ -474,13 +494,59 @@ namespace Parsek
             {
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
                 double lastUt = points.Count > 0 ? points[points.Count - 1].ut : double.NaN;
-                ParsekLog.Warn("RecordingStore",
+                string message =
                     $"AppendPointsFromTrackSections: skipped {nonMonotonicSkipped} non-monotonic frame(s) " +
                     $"at flush stitch (lastPointUT={lastUt.ToString("R", ic)}, " +
-                    $"rebuiltCount={rebuiltPoints.Count}, overlapCopies={overlapCopies}) — #419");
+                    $"rebuiltCount={rebuiltPoints.Count}, overlapCopies={overlapCopies}, " +
+                    $"duplicates={skippedDuplicates}, inSpan={skippedInSpan}, " +
+                    $"beforeStart={skippedBeforeStart}) — #419";
+                if (skippedBeforeStart > 0)
+                    ParsekLog.Warn("RecordingStore", message);
+                else
+                    ParsekLog.Verbose("RecordingStore", message);
             }
 
             return dedupedBoundaryCopies + overlapCopies;
+        }
+
+        internal enum SkippedStitchFrameKind
+        {
+            Duplicate,
+            InSpan,
+            BeforeStart,
+        }
+
+        /// <summary>
+        /// Classifies a frame the flush stitch skipped against the flat list as it stood
+        /// before the stitch (its first <paramref name="existingCount"/> points, monotonic
+        /// non-decreasing in UT): a point at the same UT exists (Duplicate), the UT lies
+        /// inside the list's span (InSpan), or it is older than the list's first point
+        /// (BeforeStart, the only kind the flat list does not already cover).
+        /// </summary>
+        internal static SkippedStitchFrameKind ClassifySkippedStitchFrame(
+            List<TrajectoryPoint> points,
+            int existingCount,
+            double existingFirstUt,
+            double ut)
+        {
+            if (points == null || existingCount <= 0 || ut < existingFirstUt)
+                return SkippedStitchFrameKind.BeforeStart;
+
+            int lo = 0;
+            int hi = Math.Min(existingCount, points.Count) - 1;
+            while (lo <= hi)
+            {
+                int mid = lo + ((hi - lo) >> 1);
+                double midUt = points[mid].ut;
+                if (midUt == ut)
+                    return SkippedStitchFrameKind.Duplicate;
+                if (midUt < ut)
+                    lo = mid + 1;
+                else
+                    hi = mid - 1;
+            }
+
+            return SkippedStitchFrameKind.InSpan;
         }
 
         /// <summary>
