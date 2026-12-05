@@ -1311,8 +1311,8 @@ namespace Parsek
 
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Warped to departure of \"{0}\" ({1:F0}s)",
-                    rec.VesselName, targetUT - currentUT), 5f);
+                    "Warped to departure of \"{0}\" ({1})",
+                    rec.VesselName, ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 5f);
         }
 
         /// <summary>
@@ -1379,8 +1379,8 @@ namespace Parsek
 
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Fast-forwarded to \"{0}\" ({1:F0}s)",
-                    rec.VesselName, targetUT - currentUT), 3f);
+                    "Fast-forwarded to \"{0}\" ({1})",
+                    rec.VesselName, ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 3f);
         }
 
         /// <summary>
@@ -1437,7 +1437,8 @@ namespace Parsek
 
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Fast-forwarded to {0} ({1:F0}s)", label, targetUT - currentUT), 3f);
+                    "Fast-forwarded to {0} ({1})", label,
+                    ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 3f);
         }
 
         /// <summary>
@@ -1503,8 +1504,8 @@ namespace Parsek
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
-                    "Warped to departure of \"{0}\" ({1:F0}s)",
-                    rec.VesselName, targetUT - currentUT), 5f);
+                    "Warped to departure of \"{0}\" ({1})",
+                    rec.VesselName, ParsekTimeFormat.FormatSpanShort(targetUT - currentUT)), 5f);
             return true;
         }
 

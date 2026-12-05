@@ -2130,9 +2130,9 @@ namespace Parsek
                 ParsekLog.ScreenMessage(
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "Warped to spawn \"{0}\" ({1:F0}s)",
+                        "Warped to spawn \"{0}\" ({1})",
                         recording.VesselName ?? "ghost",
-                        jumpDelta),
+                        ParsekTimeFormat.FormatSpanShort(jumpDelta)),
                     3f);
                 currentUT = Planetarium.GetUniversalTime();
             }
