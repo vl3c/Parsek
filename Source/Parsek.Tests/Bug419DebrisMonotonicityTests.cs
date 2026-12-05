@@ -658,6 +658,7 @@ namespace Parsek.Tests
         [InlineData(105.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.InSpan)]
         [InlineData(139.9, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.InSpan)]
         [InlineData(99.9, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.BeforeStart)]
+        [InlineData(140.1, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.AfterEnd)]
         public void ClassifySkippedStitchFrame_ClassifiesAgainstTheFlatList(
             double ut, int expected)
         {
@@ -669,7 +670,7 @@ namespace Parsek.Tests
                 new TrajectoryPoint { ut = 140.0 },
             };
             Assert.Equal((TrajectoryTextSidecarCodec.SkippedStitchFrameKind)expected,
-                TrajectoryTextSidecarCodec.ClassifySkippedStitchFrame(points, points.Count, 100.0, ut));
+                TrajectoryTextSidecarCodec.ClassifySkippedStitchFrame(points, points.Count, 100.0, 140.0, ut));
         }
 
         [Fact]
@@ -677,7 +678,44 @@ namespace Parsek.Tests
         {
             Assert.Equal(TrajectoryTextSidecarCodec.SkippedStitchFrameKind.BeforeStart,
                 TrajectoryTextSidecarCodec.ClassifySkippedStitchFrame(
-                    new List<TrajectoryPoint>(), 0, double.NaN, 100.0));
+                    new List<TrajectoryPoint>(), 0, double.NaN, double.NaN, 100.0));
+        }
+
+        [Fact]
+        public void AppendPointsFromTrackSections_SectionFramesRegressPastFlatEnd_KeepsWarn()
+        {
+            // The #419 shape inside the sections themselves: 140 and 150 extend the flat
+            // list, then 145 regresses. The flat list never held 145, so its drop warns.
+            var existingPoints = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 130.0 },
+            };
+            var tracks = new List<TrackSection>
+            {
+                new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute,
+                    startUT = 140.0,
+                    endUT = 150.0,
+                    source = TrackSectionSource.Background,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = 140.0 },
+                        new TrajectoryPoint { ut = 150.0 },
+                        new TrajectoryPoint { ut = 145.0 },
+                    },
+                }
+            };
+
+            TrajectoryTextSidecarCodec.AppendPointsFromTrackSections(tracks, existingPoints);
+
+            Assert.Equal(4, existingPoints.Count);
+            Assert.Equal(150.0, existingPoints[existingPoints.Count - 1].ut);
+            Assert.Contains(logLines, l => l.Contains("[WARN][RecordingStore]")
+                && l.Contains("skipped 1 non-monotonic frame(s)")
+                && l.Contains("beforeStart=0, afterEnd=1") && l.Contains("#419"));
         }
 
         [Fact]
