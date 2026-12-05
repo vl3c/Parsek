@@ -311,9 +311,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// How close (seconds of UT) a milestone row's capture moment must be to the KSC event
+        /// for the event to wait for its reward: stock raises the node's events in one call, at
+        /// one UT.
+        /// </summary>
+        internal const double UnenrichedMilestoneSameEventToleranceSeconds = 1.0;
+
+        /// <summary>
         /// Pure: true when a KSC row of any type must still postpone its tail recalc one
-        /// frame because a milestone row in the ledger awaits its reward
-        /// at the event's UT (<see cref="CountUnenrichedMilestoneRowsAt"/>). Stock fires
+        /// frame because a milestone row captured at the event's UT still awaits its reward
+        /// (<see cref="CountUnenrichedMilestoneRowsAt"/>). Stock fires
         /// <c>MilestoneKindAdded</c> (and can fire other KSC events) for the same progress node
         /// between <c>OnProgressComplete</c> and <c>AwardProgressStandard</c>; an inline walk
         /// there sees the milestone at 0, and the stock pool reference counts a rewind repeat
@@ -324,16 +331,10 @@ namespace Parsek
         /// Bounded the way the milestone row's own defer is: one frame per event, and the
         /// deferred action recalculates unconditionally rather than re-checking, so a
         /// milestone that genuinely awards nothing (indistinguishable from a pending one) only
-        /// delays the KSC recalcs of its own UT by one frame and never holds one back. With no frame host the
-        /// answer is false (inline beats lost).
+        /// delays the KSC recalcs of its own UT by one frame and never holds one back. With no
+        /// frame host the answer is false (inline beats lost).
         /// </para>
         /// </summary>
-        /// <summary>
-        /// How close (seconds of UT) a milestone row must be to the KSC event for the event to
-        /// wait for its reward: stock raises the node's events in one call, at one UT.
-        /// </summary>
-        internal const double UnenrichedMilestoneSameEventToleranceSeconds = 1.0;
-
         internal static bool ShouldDeferKscRecalcForUnenrichedMilestone(bool hasFrameHost, int unenrichedMilestones)
         {
             return hasFrameHost && unenrichedMilestones > 0;

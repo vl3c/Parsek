@@ -53,6 +53,7 @@ namespace Parsek.Tests
             StockPoolReference.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
             CommittedMilestoneReach.ResetForTesting();
+            LedgerHeldWindow.ResetForTesting();
 
             modules.Register(milestones, RecalculationModuleSet.ModuleTier.FirstTier);
             modules.Register(funds, RecalculationModuleSet.ModuleTier.SecondTier);
@@ -66,6 +67,7 @@ namespace Parsek.Tests
             StockPoolReference.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
             CommittedMilestoneReach.ResetForTesting();
+            LedgerHeldWindow.ResetForTesting();
             RecordingStore.SuppressLogging = false;
             RecordingStore.ResetForTesting();
             GameStateRecorder.ResetForTesting();
@@ -278,6 +280,38 @@ namespace Parsek.Tests
             Assert.Equal(1, RecalcsCompleted - recalcsBefore);
             Assert.Empty(deferred);
             Assert.True(LedgerOrchestrator.HasUnenrichedMilestoneRow());
+        }
+
+        // Inside a rewind's lead window the KSC row is re-dated to HeldThroughUT (its real time
+        // kept as the capture moment) while the KSC event carries the real time: the match must
+        // read the capture moment, or the kind row's recalc runs inline again.
+        // MUTATION NOTE: comparing action.UT instead of LedgerHeldWindow.CaptureMomentUT reds it.
+        [Fact]
+        public void KindRow_InsideTheRewindHeldWindow_StillWaitsForTheReDatedMilestoneRow()
+        {
+            LedgerHeldWindow.SetForTesting(200.0);
+            LedgerOrchestrator.DeferOneFrameForTesting = a => deferred.Add(a);
+            int decisionsBefore = LiveEventDecisions;
+
+            LedgerOrchestrator.OnKscSpending(new GameStateEvent
+            {
+                ut = 120.0,
+                eventType = GameStateEventType.MilestoneAchieved,
+                key = MilestoneKey,
+                detail = GameStateRecorder.BuildMilestoneDetail(0.0, 0f, 0.0),
+            });
+            GameAction row = GlobalMilestoneRow();
+            Assert.NotNull(row);
+            Assert.Equal(200.0, row.UT, 6);
+            Assert.Equal(120.0, LedgerHeldWindow.CaptureMomentUT(row), 6);
+
+            LedgerOrchestrator.OnKscSpending(
+                GameStateRecorder.BuildMilestoneKindEvent(120.0, MilestoneKey, MilestoneNodeDetails.Unmanned));
+
+            Assert.Equal(0, LiveEventDecisions - decisionsBefore);
+            Assert.Equal(2, deferred.Count);
+            Assert.Contains(logLines, l => l.Contains("OnKscSpending: deferring the recalc one frame for MilestoneKindAchieved")
+                && l.Contains("1 milestone row(s) still await their reward"));
         }
 
         // An OLD all-zero milestone row (one that genuinely paid nothing, long ago) does not

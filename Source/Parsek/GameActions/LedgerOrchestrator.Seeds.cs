@@ -820,7 +820,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The milestone rows at <paramref name="ut"/> (within <paramref name="toleranceSeconds"/>)
+        /// The milestone rows CAPTURED at <paramref name="ut"/> (within <paramref name="toleranceSeconds"/>,
+        /// by <see cref="LedgerHeldWindow.CaptureMomentUT"/>)
         /// that still carry all-zero rewards: the node stock is completing right now. An older
         /// all-zero row (a milestone that genuinely paid nothing) is not counted, so it cannot
         /// keep later KSC recalcs waiting.
@@ -834,7 +835,10 @@ namespace Parsek
                 var action = actions[i];
                 if (action == null) continue;
                 if (action.Type != GameActionType.MilestoneAchievement) continue;
-                if (Math.Abs(action.UT - ut) > toleranceSeconds) continue;
+                // The capture moment, not action.UT: after a rewind the held window re-dates a
+                // KSC row to HeldThroughUT and keeps the real time in CapturedUT, while the KSC
+                // event carries the real time.
+                if (Math.Abs(LedgerHeldWindow.CaptureMomentUT(action) - ut) > toleranceSeconds) continue;
                 if (action.MilestoneRepAwarded != 0f) continue;
                 if (action.MilestoneFundsAwarded != 0f) continue;
                 if (action.MilestoneScienceAwarded != 0f) continue;
