@@ -538,6 +538,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the cached terminal orbit has the segment's body and shape (semi-major axis,
+        /// eccentricity, inclination, node and periapsis argument) and differs from it at most in
+        /// its epoch and mean anomaly: a heal of it re-dates the same orbit. The semi-major axis
+        /// compares to one part in 1e9 (a re-derived heliocentric orbit moves it by millimetres).
+        /// </summary>
+        internal static bool CachedTerminalOrbitShapeMatchesSegment(Recording rec, OrbitSegment seg)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.TerminalOrbitBody))
+                return false;
+
+            return string.Equals(rec.TerminalOrbitBody, seg.bodyName, StringComparison.Ordinal)
+                && TerminalOrbitScalarMatches(rec.TerminalOrbitInclination, seg.inclination)
+                && TerminalOrbitScalarMatches(rec.TerminalOrbitEccentricity, seg.eccentricity)
+                && Math.Abs(rec.TerminalOrbitSemiMajorAxis - seg.semiMajorAxis)
+                    <= Math.Max(TerminalOrbitNumericTolerance, Math.Abs(seg.semiMajorAxis) * 1e-9)
+                && TerminalOrbitScalarMatches(rec.TerminalOrbitLAN, seg.longitudeOfAscendingNode)
+                && TerminalOrbitScalarMatches(rec.TerminalOrbitArgumentOfPeriapsis, seg.argumentOfPeriapsis);
+        }
+
+        /// <summary>
         /// True when the cached terminal orbit is on the segment's body, is a finite, plausible
         /// orbit, and its epoch is at or after the segment's end (a capture taken after the
         /// segment closed). Epoch 0 (never captured live) and an epoch before the segment's end
@@ -858,9 +878,27 @@ namespace Parsek
             RecordingEndpointResolver.TryGetLastEndingOrbitSegment(rec.OrbitSegments, out OrbitSegment seg);
             string previousBody = rec.TerminalOrbitBody;
             double previousSemiMajorAxis = rec.TerminalOrbitSemiMajorAxis;
+            double previousEpoch = rec.TerminalOrbitEpoch;
             bool healingStaleCachedTuple = !string.IsNullOrEmpty(previousBody)
                 && !CachedTerminalOrbitMatchesSegment(rec, seg);
+            bool sameOrbitShape = healingStaleCachedTuple && CachedTerminalOrbitShapeMatchesSegment(rec, seg);
             CopyTerminalOrbitFromSegment(rec, seg);
+
+            if (sameOrbitShape)
+            {
+                // Only the epoch and mean anomaly change: the same orbit, re-dated. Not a fault.
+                ParsekLog.Info("Flight",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "PopulateTerminalOrbitFromLastSegment: healed stale cached terminal orbit for '{0}' previousBody={1} previousSma={2:F1} newBody={3} newSma={4:F1} (same orbit shape, epoch {5:F2} -> {6:F2})",
+                        rec.RecordingId ?? "(null)",
+                        previousBody ?? "(empty)",
+                        previousSemiMajorAxis,
+                        seg.bodyName,
+                        seg.semiMajorAxis,
+                        previousEpoch,
+                        seg.epoch));
+                return;
+            }
 
             if (healingStaleCachedTuple)
             {

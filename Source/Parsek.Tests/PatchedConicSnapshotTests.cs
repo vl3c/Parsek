@@ -308,6 +308,33 @@ namespace Parsek.Tests
             Assert.Equal(warn, PatchedConicSnapshot.ShouldWarnSolverUnavailable(unlocked));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        [InlineData(null)]
+        public void ShouldWarnSolverUnavailable_DebrisIsAlwaysQuiet(bool? unlocked)
+        {
+            Assert.False(PatchedConicSnapshot.ShouldWarnSolverUnavailable(unlocked, isDebris: true));
+        }
+
+        // Stock never gives debris a patched conic solver, so a debris vessel's missing
+        // solver is the designed live-orbit fallback even in a career that has patched
+        // conics (the owner's Steam play test of 2026-12-04 warned 12 times, all debris).
+        [Fact]
+        public void Snapshot_NullSolver_Debris_LogsVerboseNotWarn()
+        {
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "Mun 5 Debris",
+                patchedConicsUnlocked: true, isDebris: true);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.NullSolver, result.FailureReason);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][PatchedSnapshot]")
+                && l.Contains("vessel=Mun 5 Debris solver unavailable")
+                && l.Contains("debris carries no solver"));
+        }
+
         [Fact]
         public void Snapshot_RestoresLimitOnUpdateException()
         {
