@@ -276,6 +276,40 @@ namespace Parsek.Tests
             Assert.Equal(OrbitReseed.GapGlidePairPointNotFound, decline);
         }
 
+        [UnityEntryFact]
+        public void GapGlide_SingleSampleInItsSection_IsADesignedDecline_LoggedAtInfo()
+        {
+            // The glide sample (UT 900) is alone in its section, so no same-section pair exists:
+            // a designed data shape (todo LOG-NOISE-PLAYTEST-1205), not a Warn.
+            OrbitSeedResolver.RotationPeriodForTesting = b => 21549.425;
+            bool fired = false;
+            string decline = null;
+            double lon = double.NaN;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("g3",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 0, 500),
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 500, 1000));
+
+            GhostMapPresence.SeedStateVectorGapGlideInertial(
+                6, rec, Pt(900), 0.0, Ghost(9114, withDriver: true), Kerbin(),
+                ref fired, ref decline, ref lon);
+
+            Assert.False(fired);
+            Assert.Equal(OrbitReseed.GapGlidePairSingleSample, decline);
+            Assert.Contains(logLines, l => l.Contains("[INFO][GhostMap] Gap-glide inertial seed declined for ghost pid=9114")
+                && l.Contains("reason=" + OrbitReseed.GapGlidePairSingleSample));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("pid=9114"));
+        }
+
+        [Theory]
+        [InlineData(OrbitReseed.GapGlidePairSingleSample, true)]
+        [InlineData(OrbitReseed.GapGlidePairPointNotFound, false)]
+        [InlineData("historical-rotation-unavailable", false)]
+        [InlineData(null, false)]
+        public void IsDesignedGapGlideInertialDecline_OnlyTheSingleSampleShape(string reason, bool designed)
+        {
+            Assert.Equal(designed, GhostMapPresence.IsDesignedGapGlideInertialDecline(reason));
+        }
+
         // ---------------------------------------------------------------- stale segment drive
 
         [UnityEntryFact]
