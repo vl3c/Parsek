@@ -794,6 +794,17 @@ namespace Parsek
             if (rec == null) return false;
             if (rec.VesselSnapshot != null) return true;
             if (string.IsNullOrEmpty(rec.RecordingId)) return false;
+            // A snapshot given away to a split's second half is never read back from the
+            // stale file the next sidecar write deletes.
+            if (rec.VesselSnapshotGivenAway)
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.VerboseRateLimited("RecordingStore",
+                        "given-away-hydrate|" + rec.RecordingId,
+                        $"TryHydrateVesselSnapshotFromSidecar: skipped {FormatSidecarContext(rec)}: " +
+                        "the snapshot was given away to a split's second half");
+                return false;
+            }
 
             string vesselPath = RecordingPaths.ResolveSaveScopedPath(
                 RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
@@ -1578,6 +1589,8 @@ namespace Parsek
             bool wroteVesselSnapshot = false;
             bool wroteGhostSnapshot = false;
             bool deletedStaleGhostSnapshot = false;
+            bool deletedGivenAwayVesselSnapshot = false;
+            bool clearGivenAwayVesselSnapshot = false;
             var changes = new List<SidecarFileCommitBatch.StagedChange>();
 
             try
@@ -1608,6 +1621,20 @@ namespace Parsek
                         vesselPath, rec.RecordingId, SidecarKind.Vessel);
                     changes.Add(vesselChange);
                     wroteVesselSnapshot = true;
+                }
+                else if (rec.VesselSnapshotGivenAway)
+                {
+                    // The snapshot went to a split's second half: the file on disk is that
+                    // half's end, not this recording's. Delete it (retained as a version, so an
+                    // older save naming it still loads); keeping it would hand it back to this
+                    // recording on the next load (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+                    if (!string.IsNullOrEmpty(vesselPath) && File.Exists(vesselPath))
+                    {
+                        changes.Add(SidecarFileCommitBatch.RetainedDelete(
+                            vesselPath, rec.RecordingId, SidecarKind.Vessel));
+                        deletedGivenAwayVesselSnapshot = true;
+                    }
+                    clearGivenAwayVesselSnapshot = true;
                 }
 
                 if (ghostSnapshotMode == GhostSnapshotMode.Separate && rec.GhostVisualSnapshot != null)
@@ -1647,7 +1674,24 @@ namespace Parsek
                 // time keeps its hash: its head is still the file memory last wrote or read.
                 rec.PrecHash = precChange.StagedHash;
                 if (vesselChange != null)
+                {
                     rec.VesselSnapshotHash = vesselChange.StagedHash;
+                    rec.VesselSnapshotGivenAway = false;
+                }
+                else if (clearGivenAwayVesselSnapshot)
+                {
+                    // Memory holds no vessel snapshot and the head file is gone: the save
+                    // names none either.
+                    rec.VesselSnapshotHash = null;
+                    rec.VesselSnapshotGivenAway = false;
+                    if (!RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.Info("RecordingStore",
+                            $"SaveRecordingFiles: given-away vessel snapshot dropped {FormatSidecarContext(rec, ghostSnapshotMode)} " +
+                            $"deletedFile={deletedGivenAwayVesselSnapshot} " +
+                            $"vesselPath='{FormatPathForSidecarLog(vesselPath)}'");
+                    }
+                }
                 if (ghostChange != null)
                     rec.GhostSnapshotHash = ghostChange.StagedHash;
                 else if (deletedStaleGhostSnapshot)
@@ -1668,7 +1712,8 @@ namespace Parsek
                 }
 
                 ReadableMirrorReconcileSummary mirrorSummary =
-                    ReconcileReadableSidecarMirrors(rec, precPath, vesselPath, ghostPath, ghostSnapshotMode);
+                    ReconcileReadableSidecarMirrors(rec, precPath, vesselPath, ghostPath, ghostSnapshotMode,
+                        dropVesselMirror: clearGivenAwayVesselSnapshot);
                 if (mirrorSummary.Failed && !RecordingStore.SuppressLogging)
                 {
                     ParsekLog.Warn("RecordingStore",
@@ -1726,7 +1771,8 @@ namespace Parsek
         }
 
         private static ReadableMirrorReconcileSummary ReconcileReadableSidecarMirrors(
-            Recording rec, string precPath, string vesselPath, string ghostPath, GhostSnapshotMode ghostSnapshotMode)
+            Recording rec, string precPath, string vesselPath, string ghostPath, GhostSnapshotMode ghostSnapshotMode,
+            bool dropVesselMirror = false)
         {
             var summary = new ReadableMirrorReconcileSummary
             {
@@ -1760,6 +1806,19 @@ namespace Parsek
                             readableVesselPath));
                         wroteVessel = true;
                         summary.VesselSource = "InMemory";
+                    }
+                    else if (dropVesselMirror)
+                    {
+                        // The vessel sidecar was given away and deleted: so is its mirror.
+                        if (!string.IsNullOrEmpty(readableVesselPath) && File.Exists(readableVesselPath))
+                        {
+                            changes.Add(new SidecarFileCommitBatch.StagedChange
+                            {
+                                FinalPath = readableVesselPath,
+                                DeleteExisting = true
+                            });
+                            deletedVessel = true;
+                        }
                     }
                     else
                     {

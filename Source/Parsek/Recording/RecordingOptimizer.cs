@@ -1390,6 +1390,10 @@ namespace Parsek
             // 7. VesselSnapshot: if absorbed was chain tip (non-null), target inherits it
             if (absorbed.VesselSnapshot != null)
                 target.VesselSnapshot = absorbed.VesselSnapshot;
+            // The merged recording ends where absorbed ended: its own file is stale only when
+            // absorbed had given its snapshot away to a later split half too.
+            target.VesselSnapshotGivenAway =
+                absorbed.VesselSnapshot == null && absorbed.VesselSnapshotGivenAway;
             // The spawn stamp (a real vessel already stands for this recording's end) travels
             // with the end the snapshot describes.
             if (HasSpawnStamp(absorbed))
@@ -2084,8 +2088,16 @@ namespace Parsek
         /// </summary>
         private static void TransferTerminalFieldsToSecondHalf(Recording original, Recording second)
         {
+            // The first half's _vessel.craft describes the second half's end once the snapshot
+            // moves: the next sidecar write deletes it, so no load hands the head a snapshot
+            // back. Only when memory held the snapshot: an evicted one (null here, still on
+            // disk) is not moved, and its file stays rather than being lost.
+            bool movedSnapshot = original.VesselSnapshot != null;
             second.VesselSnapshot = original.VesselSnapshot;
             original.VesselSnapshot = null;
+            if (movedSnapshot)
+                original.VesselSnapshotGivenAway = true;
+            second.VesselSnapshotGivenAway = false;
 
             // Resource manifests: first half keeps start, second half gets end (moved with VesselSnapshot)
             second.EndResources = original.EndResources;

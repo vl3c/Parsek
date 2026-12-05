@@ -294,6 +294,16 @@ namespace Parsek
                 if (leaf.RecordingId == activeRecordingId)
                     continue;
 
+                // A chain head the optimizer split off is a tree leaf too, but its vessel goes
+                // on in the chain tip (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+                if (!string.IsNullOrEmpty(leaf.ChainId) && RecordingChainQueries.IsChainMidSegment(leaf))
+                {
+                    ParsekLog.Info("Flight",
+                        $"SpawnTreeLeaves: leaf '{leaf.VesselName}' id={leaf.RecordingId} skipped: " +
+                        GhostPlaybackLogic.IntermediateChainSegmentSpawnReason);
+                    continue;
+                }
+
                 if (leaf.VesselSnapshot == null)
                 {
                     ParsekLog.Warn("Flight", $"SpawnTreeLeaves: leaf '{leaf.RecordingId}' has null snapshot — skipping");
@@ -598,6 +608,21 @@ namespace Parsek
                     "rewatch-spawn-refused|" + (rec?.RecordingId ?? "(none)"),
                     $"Spawn refused for #{index} ({rec?.VesselName ?? "(unknown)"}) " +
                     $"rec={rec?.RecordingId ?? "(none)"}: the rewatch is ending, no real vessel in its flight");
+                return;
+            }
+
+            // Spawner-side backstop for the chain-tip rule: every flight end-of-recording spawn
+            // (completion, warp-deferred flush, held-ghost retry, chain tip) passes here, and a
+            // non-tip chain segment's vessel goes on in the chain tip, so its own end spawn would
+            // be a duplicate (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+            if (rec != null && !string.IsNullOrEmpty(rec.ChainId)
+                && RecordingChainQueries.IsChainMidSegment(rec))
+            {
+                ParsekLog.InfoRateLimited("Spawner",
+                    "mid-chain-spawn-refused|" + (rec.RecordingId ?? "(none)"),
+                    $"Spawn refused for #{index} ({rec.VesselName ?? "(unknown)"}) " +
+                    $"rec={rec.RecordingId ?? "(none)"} chain={rec.ChainId} idx={rec.ChainIndex}: " +
+                    GhostPlaybackLogic.IntermediateChainSegmentSpawnReason);
                 return;
             }
 

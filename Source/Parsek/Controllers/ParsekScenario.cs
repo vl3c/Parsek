@@ -2534,6 +2534,12 @@ namespace Parsek
             // finisher so a live session's RPs stay put.
             ctx.Phase = "rewind-point-reap";
             RewindPointReaper.ReapOrphanedRPs();
+
+            // Todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9: drop a chain head's given-away end
+            // snapshot and take a head's duplicate spawn out of the world. After the sweep,
+            // the finisher and the reaper, so it reads the settled committed list.
+            ctx.Phase = "chain-head-duplicate-repair";
+            RunChainHeadDuplicateRepairOnLoad(ctx.Recordings);
         }
 
         /// <summary>

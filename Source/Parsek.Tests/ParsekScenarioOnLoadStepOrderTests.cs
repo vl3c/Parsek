@@ -93,6 +93,7 @@ namespace Parsek.Tests
             "missions", "cold-active-tree-restore", "cold-attempt-events", "milestones",
             "ledger-load", "routes", "route-loop-reconcile", "deferred-seed", "load-summary",
             "optimization", "crew-auto-unreserve", "quit-without-saving-reap",
+            "chain-head-duplicate-repair",
         };
 
         private readonly Harmony harmony = new Harmony(HarmonyId);
