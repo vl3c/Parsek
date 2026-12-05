@@ -105,18 +105,20 @@ namespace Parsek
                 snapshotUT,
                 captureLimit,
                 vessel.vesselName,
-                patchedConicsUnlocked);
+                patchedConicsUnlocked,
+                isDebris: vessel.vesselType == VesselType.Debris);
         }
 
         /// <summary>
         /// How a missing solver logs: Warn unless the career has not unlocked patched
         /// conics (<paramref name="patchedConicsUnlocked"/> is false), where stock attaches no
-        /// solver to any vessel and the live-orbit fallback is the designed path. Unknown
-        /// (null) keeps the Warn. Pure.
+        /// solver to any vessel, or the vessel is debris (<paramref name="isDebris"/>), which
+        /// stock never gives a solver; in both the live-orbit fallback is the designed path.
+        /// Unknown (null) keeps the Warn for any other vessel. Pure.
         /// </summary>
-        internal static bool ShouldWarnSolverUnavailable(bool? patchedConicsUnlocked)
+        internal static bool ShouldWarnSolverUnavailable(bool? patchedConicsUnlocked, bool isDebris = false)
         {
-            return patchedConicsUnlocked != false;
+            return !isDebris && patchedConicsUnlocked != false;
         }
 
         internal static PatchedConicSnapshotResult SnapshotPatchedConicChain(
@@ -124,7 +126,8 @@ namespace Parsek
             double snapshotUT,
             int captureLimit,
             string vesselName = null,
-            bool? patchedConicsUnlocked = null)
+            bool? patchedConicsUnlocked = null,
+            bool isDebris = false)
         {
             int normalizedLimit = Math.Max(0, captureLimit);
             string safeVesselName = !string.IsNullOrEmpty(vesselName)
@@ -155,12 +158,15 @@ namespace Parsek
                 // piloted craft mid-flight still surfaces immediately, while the
                 // repeating per-debris-vessel floor is absorbed into a single
                 // line per 30 s window with a `suppressed=N` suffix.
-                if (!ShouldWarnSolverUnavailable(patchedConicsUnlocked))
+                if (!ShouldWarnSolverUnavailable(patchedConicsUnlocked, isDebris))
                 {
+                    string why = isDebris
+                        ? "debris carries no solver"
+                        : "patched conics not unlocked at this Tracking Station level";
                     ParsekLog.VerboseRateLimited("PatchedSnapshot",
                         "solver-unavailable-locked-" + safeVesselName,
                         $"SnapshotPatchedConicChain: vessel={safeVesselName} solver unavailable " +
-                        "(patched conics not unlocked at this Tracking Station level; live-orbit fallback)",
+                        $"({why}; live-orbit fallback)",
                         minIntervalSeconds: 30.0);
                     return result;
                 }
