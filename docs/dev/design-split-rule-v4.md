@@ -1,7 +1,45 @@
 # Split rule version 4: causal maneuver cuts (design)
 
-Status: design only, nothing built. First draft 2026-12-03; revised the same day after a clean
-review (eight blocking problems, section 10) and four owner rulings (1.3). Review before any code.
+Status: design; Phase 0 measured 2026-12-04 (section 11: the judgment as pure code called only from
+measurement tests, nothing dispatched; gates: edge kinds PASS, re-aim PASS for variant A, R3 PASS,
+R4 on the real Re-Fly shape FAIL by the snapshot tier at a fork fence, two-session PASS).
+Revision 3 the same day (10.1, re-run 11.5): the fork fence reads its separation, the stay test
+releases A6 under variant A; R4 102 of 108 equal with the cut set equal on all 108, the 6 left one
+named shape (spacing against halves), every other gate as before.
+Revision 4 the same day (10.2, re-run 11.6), after a second review (five blocking findings): the
+canonical reading is what the commit saw (a committed end reads the terminal tier and the stay as
+the line's end did); same-instant fences are one cluster; a fence clips the sections it cuts;
+pending rows stated for the Re-Fly provisional and live copies; G2a releases every arriving
+candidate whose stay is real (owner ruling 2026-12-04). R4 and the two-session gate are re-gated on
+the production reading: R4 108 of 108 kept cut sets equal before the committed end, two sessions
+A == B' on the synthetic shape and on the one fixture switch join. Review again before step 1.
+Revision 5 the same day (10.3, re-run 11.7), after a third review (three blocking findings): the
+pending flag is set at a row's FIRST version-4 stamp, the in-flight tree save included (1.6); the
+judgment takes a list of commit ends, separate from the organized end, and a commit end beside a
+split, an undock or a fork reads that fence (3.1); the R4 gate is the verdict column from the
+organized end on, with three named spacing differences (3.2), and it fails under the reviewer's
+mutation; cells for the pieces no cell guarded; the old tip's terminal fields read as commit
+evidence only (5.4). No verdict on a fixture moved (every Phase 0 table byte-equal to revision 4).
+Revision 6 the same day (10.4), after a diff review of revision 5 (one blocking gap, three notes):
+the commit ends come from a stored marker (`splitCommitEnd`, set at each commit on its lines' last
+pending pieces) and are derived from the loaded rows alone (3.9); EVA and debris rows are flagged
+and cleared by the pass that covered them (1.6); a split, undock or fork at a commit end counts
+only when the commit's own rows recorded it (3.1); the 5.4 link's writes listed in full and its
+readers gated on version 4. The two keys are in the codec now, set by nothing (6.1). Phase 0
+tables unchanged (11.8).
+Revision 7 the same day (10.5), after a re-review of revision 6 (one blocking gap, four notes):
+one pure merge guard refuses an organized row, a join at a stored commit end and a join at the
+cut set, held over two commits, a pass and a load (3.9); a Re-Fly's HEAD is organized before the
+split (the pass runs first) or at it (5.3); a superseded row loses both keys; the appended piece
+starts without the marker. Phase 0 tables unchanged (11.9).
+Revision 8 the same day (10.6), after a re-review of revision 7 (one blocking gap, three notes),
+the last design round: the commit marks every row kind that ends its own path, EVA kerbals and
+debris included, from the walk the lines read, and is the marker's one writer (1.6); a judged row
+reached only from debris starts its own line (3.1); a source-order gate pins the Re-Fly order;
+section 12 lists everything carried into the build; the line invariant holds in every cell and
+over every fixture. Phase 0 verdicts unchanged, one fork line added (11.10).
+First draft 2026-12-03; revised the same day after a clean review (eight blocking problems, section
+10) and four owner rulings (1.3). Review before any code.
 Build after the 4.8 steps of the Mission Profile, the Recordings table section headers
 (design-mission-profile.md 4.9) and the map lines by section (4.10), in that order (owner's go,
 decision card of 2026-12-03, S5).
@@ -36,7 +74,7 @@ have a cut.
   4 only supplies candidate cuts. (Section 9 item 4 recommends one Profile change, separately.)
 - The section headers in the table (4.9) and the map lines (4.10): built before version 4, for old
   flights too, and they work without it.
-- Changing the recorder or a sidecar. The save gains one additive key (section 6).
+- Changing the recorder or a sidecar. The save gains two additive keys (section 6).
 - Cutting the by-design exceptions 4.9 lists: the pad time (rule 5b), whole sibling and
   interplanetary transfers, anything inside an atmosphere pass.
 - EVA kerbals and debris: they keep the rules they have today (EVA version 1, debris the version-2
@@ -131,11 +169,14 @@ the step-1 row pins, and each is listed in section 9:
 |---|---|---|
 | `UsesBurnCutRules`, BurnCuts.cs:138-144 | `SplitRuleVersion >= SplitRuleVersionBurnCuts` | `== SplitRuleVersionBurnCuts` |
 | `SplitRuleVersionCurrent`, SplitRules.cs:34 | `= SplitRuleVersionBurnCuts` (3) | new `SplitRuleVersionManeuverCuts = 4`, current = 4 |
-| `StampSplitRulesAtCommit`, SplitRules.cs:149 | stamps the current version | also sets `SplitPending` on a version-4 row (1.6) |
-| `RunOptimizationPass`, CommittedListOptimizer.cs:50-105 | merge + split rounds, spawn stamps, tail trim | an organized version-4 row (1.6) is skipped by every step; the pending rows get the judgment (3.9) first; `SplitPending` is cleared at the end |
+| `StampSplitRulesAtCommit`, SplitRules.cs:149 | stamps the current version on a row with none | also sets `SplitPending` when it stamps version 4, on every row it stamps, EVA and debris included (`SplitRuleV4.PendingAtFirstStamp`; 1.6, revision 6) |
+| `StampSplitRulesForSave`, SplitRules.cs:167 | stamps the current version on every row with none of an in-flight tree | the same (1.6, revisions 5 and 6) |
+| the commit (`TreeCommitService` commit of a tree, the direct commit and the Re-Fly merge; after the stamps, before the pass) | nothing | NEW call: `SplitRuleV4.MarkCommitEnds` marks `SplitCommitEnd` on every pending version-4 row of the committed tree that ends its own path (no successor in `SplitRuleV4.PathSuccessors`, the walk the lines read; not the Old side of a supersede row), EVA kerbals and debris included (3.9, revisions 6 and 8); the one place the marker is written |
+| the version copies: `Recording` copy, Recording.cs:1276; the split halves, RecordingOptimizer.cs:1885, CommittedListOptimizer.cs:644 | copy `SplitRuleVersion` | a NEW line beside each copies `SplitPending`; `SplitCommitEnd` goes to the second half only, as the terminal fields do (`SplitAtSection` moves them, RecordingOptimizer.cs:2131-2195), and so does the Re-Fly splitter's TIP (the existing lines stay) |
+| `RunOptimizationPass`, CommittedListOptimizer.cs:50-105 | merge + split rounds, spawn stamps, tail trim | an organized version-4 row (1.6) is skipped by every step; the pending rows get the judgment (3.9) first; at the end `SplitRuleV4.ClearPendingAfterPass` clears `SplitPending` and `SplitCommitEnd` on the rows it judged and on the EVA and debris rows its rounds covered |
 | `FindSplitCandidatesForOptimizer`, RecordingOptimizer.cs:931-1040 | v2 predicate with the v3 burn map | for a pending v4 row: v2 predicate with no burn map; when it returns `NotABoundary` AND the boundary is in the pass's cut set for the row's line, a version-4 cut. Never an OR |
 | `IsSplittableEnvOrBodyBoundary`, RecordingOptimizer.cs:500-505 | v2 for v2 and later | unchanged; takes the row and the section index only (no committed list); the version-4 cut-set test sits in the scan |
-| `CanAutoMerge`, RecordingOptimizer.cs:26; `SplitRulesKeepApart` / `WouldSplitRulesCutJoin`, SplitRules.cs:108-134, 620-655 | join view re-run of v2/v3 | refuse when either row is an organized v4 row; for two pending v4 rows refuse a join across the pass's cut set, AND keep the v2 join view (no burn map) |
+| `CanAutoMerge`, RecordingOptimizer.cs:26; `SplitRulesKeepApart` / `WouldSplitRulesCutJoin`, SplitRules.cs:108-134, 620-655 | join view re-run of v2/v3 | NEW version-4 branch calls the pure `SplitRuleV4.MergeRefusal(first, second, cutSet)` (revision 7): refuse when either row is an organized v4 row, when the first of two pending v4 rows carries `SplitCommitEnd` (a join at a commit end), or a join at a UT of the pass's cut set; AND keep the v2 join view (no burn map) |
 | `AssignSplitRoles` / `ReReadRowRoles`, CommittedListOptimizer.cs:508-517, 530-553 | v3 role resolvers; v2 content re-read | pending v4 rows: the candidate's rule role (3.8); organized v4 rows: never re-read |
 | `TrimBoringTailsForOptimization`, CommittedListOptimizer.cs:652 | trims idle tails | organized v4 rows skipped |
 | `MoveChainSpawnStampsToTip`, RecordingOptimizer.cs:1208 | moves the spawn stamp to the chain tip, heals old saves | organized v4 rows: only at a chain extension (5.4) |
@@ -154,10 +195,59 @@ recomputed", in the simplest form the governing rule allows: the stored fact is 
 plus one per-row state.
 
 - `SplitPending` (in memory a bool; on disk the key `splitPending = True`, written only while
-  true). `StampSplitRulesAtCommit` sets it when it stamps a row version 4 at the commit append, the
-  Re-Fly provisional and the direct commit (RecordingStore.cs:580, :658, TreeCommitService.cs:43).
-  The commit's optimization pass organizes every pending row (3.9) and clears the flag at its end.
+  true). It is set WHEREVER A ROW IS FIRST STAMPED VERSION 4 (revision 5), and only there. A version
+  is stamped only on a row that has none (`SplitRuleVersionUnset`), so each row is stamped once, by
+  the first of five call sites it meets: `StampSplitRulesAtCommit` at the commit append, the
+  Re-Fly provisional and the direct commit (RecordingStore.cs:580, :658, TreeCommitService.cs:43),
+  and `StampSplitRulesForSave` at the pending tree save and the active tree save
+  (ParsekScenario.Save.cs:472, :873). Both helpers set the flag, on every row they stamp version
+  4, EVA kerbals and debris included (`SplitRuleV4.PendingAtFirstStamp`, revision 6): those rows
+  are never judged (no line starts on them, 3.6 Exclusions), but the commit's pass must still run
+  the version-1 rules on an EVA row and the version-2 environment rules on a debris row once, and
+  an unflagged row would read organized and get neither. Revision 4 named the first helper
+  only, and that was wrong (review finding 1, verified): every F5, every scene-change save and the
+  flight-exit save before a commit at the Space Center stamp the live trees, so at the commit
+  `StampSplitRulesAtCommit` returns at SplitRules.cs:151 (`SplitRuleVersion != Unset`) and stamps
+  nothing; with the flag only there, most version-4 flights would read organized with no cut. The
+  same holds for every recording of a Re-Fly session saved during the session (the provisional is
+  stamped and flagged by `AddProvisional`; the others by the save). Nothing else writes a version:
+  the codec reads a stored one (RecordingTreeRecordCodec.cs:928), the copy and the split halves
+  copy it (and copy the flag beside it), the join views carry one for a read-only check
+  (SplitRules.cs:626, SplitRuleV4.cs:755), and the test hook forces one (SplitRules.cs:194). The
+  flag rides the save as its key, so a flight saved, loaded and then committed is still pending at
+  its commit. A committed row resumed by a later flight keeps its version, so the stamp skips it
+  and an organized row gets no flag. The commit's optimization pass organizes every pending row it
+  judges (3.9) and clears their flag at its end. Build cell (7.3 step 4, and the gate for step 5):
+  a flight's active tree saved through the real save stamp and the codec round trip, loaded,
+  committed, and the pass run: the row is pending at the pass, the version-4 cut exists, the flag
+  is cleared; the same for a Re-Fly provisional saved during its session and then merged.
   A committed version-4 row WITHOUT the flag is ORGANIZED.
+- `SplitCommitEnd` (revision 6; in memory a bool, on disk `splitCommitEnd = True`, written only
+  while true): on a pending row, its end was its path's end at the commit that added it. Set at
+  each commit, after the stamps and before the pass, by `SplitRuleV4.MarkCommitEnds` on every
+  pending version-4 row of the committed tree that ends its own path: no successor in
+  `SplitRuleV4.PathSuccessors`, the one walk `BuildLines` also reads (chain step, same-vessel
+  child, switch continuation, supersede Old -> New), and not an Old side; for a judged row that
+  is exactly the last piece of its line. EVA kerbals and debris are marked too (revision 8,
+  review blocking gap of revision 7): no line starts on them, but a later flight is appended
+  after one as after any row (5.4), and `MergeRefusal` reads the marker on the row itself, so a
+  marker written only on line ends left an EVA or debris pair with neither refusal while today's
+  code merges EVA chain pieces (`CanMergeContinuousEvaAtmoSurfaceBoundary`). It is the ONE
+  writer: the 5.4 append writes no marker (the old tip carries the one its own commit wrote; if
+  that commit's pass ran, the old tip is organized and needs none), and a switch continuation
+  across two commits, which is no append, reads the same marker. Cleared with the flag. It is the stored fact a later pass reads a COMMIT END from (3.1, 3.9): two commits with
+  no pass between them leave two pending stretches on one line, and nothing else that survives a
+  save and load tells where the first one ended. No existing fact is exact. The 5.4 link is "same
+  `ChainId`, the next `ChainIndex`" with no branch point, and "a pending piece with a chain
+  successor that kept its terminal fields" misses a commit whose line ended with no terminal state
+  (the fixture interbody-route's switch parent ffffab0a has none, 5.4), so tier 2 would read
+  nothing there and the line would run on through the commit end. A vessel-switch continuation
+  arises inside one commit as well as across two, and the switch builder stamps a terminal state
+  and orbit on the background origin of an in-commit switch (ParsekFlightSwitchContinuation.cs
+  :1217), so neither the branch point nor the terminal fields tell the two apart. The key is an
+  additive optional key under the save-format policy
+  (`docs/dev/design-save-format-policy.md`: a new optional key needs no format or generation bump,
+  no `SaveFormat.cs` step and no golden folder). Its downgrade is the flag's (6.3).
 - An organized row is skipped by everything the pass does: merge, split, role re-read, tail trim
   (1.7). `CanAutoMerge` refuses any join that involves one, reading the two rows alone.
 - The pass only ADDS boundaries, inside pending rows, deciding from the row's line up to the
@@ -165,9 +255,36 @@ plus one per-row state.
 - Nothing removes or moves an organized boundary. The cut set is computed once per line per pass
   and kept in memory for that pass only; no per-boundary key is stored, because nothing after the
   pass can touch the rows.
+- A pass clears `SplitPending` only on a row it JUDGED in that pass (revision 4). A row the pass
+  skipped keeps the flag, whatever the reason: NotCommitted, superseded, a player loop range, a
+  route source, a tree held by a live copy. "The pass reached the row" is never enough. A row a
+  Re-Fly supersedes is the one exception: `SupersedeCommit` clears both keys on it, since no pass
+  ever judges it again (5.3, revision 7). An EVA or
+  debris row has no line to judge: the pass clears its flag when its merge and split rounds
+  covered it, under the same skip list (revision 6; before it, both stayed pending forever, review
+  note 1). One pure function does both (`SplitRuleV4.ClearPendingAfterPass`), and clears
+  `SplitCommitEnd` with the flag; cell
+  `Pending_EvaAndDebris_ClearedByThePassThatCoveredThem_NeverLineStarts`.
 - A row stays pending only when the commit's pass skipped it: its tree is held by a live copy
-  (`HoldLiveCopiesForOptimizer`, TreeCommitService.LiveFlownCopy.cs:93), or it is a route source.
-  The next pass that reaches it organizes it, whatever triggered that pass (a cold load included).
+  (`HoldLiveCopiesForOptimizer`, TreeCommitService.LiveFlownCopy.cs:93), it is a route source, or
+  it is a NotCommitted Re-Fly provisional. The next pass that judges it organizes it, whatever
+  triggered that pass (a cold load included).
+- The Re-Fly provisional (revision 4). `RecordingStore.AddProvisional` stamps it at the session's
+  start (`StampSplitRulesAtCommit`, RecordingStore.cs:658), so it is pending while NotCommitted.
+  Passes do run during the session: the ghost-only auto-commit with reason `re-fly-active`
+  (ParsekScenario.AutoCommit.cs:430) and a cold load (ParsekScenario.cs:2381); the in-flight commit
+  skips its pass while a marker or journal is live (ParsekFlightMergeFlow.cs:980). The split scan
+  skips a NotCommitted row (RecordingOptimizer.cs:990-997), so no such pass judges it, and by the
+  rule above none clears its flag. It is organized by the first pass after its merge
+  (`MergeJournalOrchestrator.RunPostMergeOptimizationPass`, the merge or the finisher), or by the
+  next cold load when that pass was skipped. A discarded provisional is removed, flag and all.
+- A pending row held by a live copy (revision 4): the player flies the vessel again before any
+  pass judged its rows. At that later flight's commit the pending row is judged as it stands, its
+  own end being a commit end (3.1), exactly as an organized row would have been at its own
+  commit; the later flight is then appended after it (5.4), never folded into it. So a committed
+  row is judged on what its commit recorded, whether its pass ran at the commit or later.
+- A pending route source stays pending while it is one (the pass never judges a route source); it
+  is organized by the first pass after it stops being one, on its rows as they stand.
 - The flag is inverted (pending, not organized) for the downgrade: an older build drops unknown keys
   on save (6.3), so a dropped flag reads as organized, and a row that was pending simply keeps its
   uncut rows. Nothing is ever re-cut by losing the key.
@@ -193,11 +310,15 @@ Versions 1 to 3 keep today's behaviour at every site below.
 | The flown-again union (`TreeCommitService.TryUnionFlownAgainCopy`, TreeCommitService.LiveFlownCopy.cs:221; `FindCoveredCommittedOnlySplitPieces` :384; `SplitPieceFoldRefusal`, CommittedListOptimizer.cs:1022; `ReabsorbSplitPieceIntoLiveCopy` :949; `ReindexChain`) and the commit's same-id replace-in-place it leads to (`ReplaceCommittedAt`) | folds committed-only split pieces back into the live recording, replaces the committed copy with the live one | never folds or replaces an organized row; the later flight is appended as new rows (5.4) |
 | Re-Fly: `RecordingTreeSplitter.SplitOriginAtRewindUT` (Rewind/RecordingTreeSplitter.cs:428), `SupersedeCommit`, the Re-Fly union (`UnionActiveReFlyTreeIntoCommittedForMerge`), `MergeJournalOrchestrator`, `LoadTimeSweep` (stray `SupersedeTargetId`) | cuts the origin into HEAD and TIP, supersedes TIP, flips merge states | the exception: 5.3 says exactly what may change |
 | Load normalization: `EnsureCheckpointSectionsForTopLevelOrbitSegments` (RecordingSidecarStore.cs:2107 at load; RecordingOptimizer.cs:968 in the scan, :1654 and :2327 in the splits) | adds checkpoint sections for top-level orbit segments | runs at the commit's pass before the judgment (3.9); on an organized row a later run must find nothing to add (it is idempotent); the byte-equality cell of 7.3 step 4 pins that |
-| The in-flight tree save (`StampSplitRulesForSave`, ParsekScenario.Save.cs:472 and :873) | stamps an unset rule version on the pending and active trees | not a committed row; unchanged |
+| The in-flight tree save (`StampSplitRulesForSave`, ParsekScenario.Save.cs:472 and :873) | stamps an unset rule version on the pending and active trees | the first version-4 stamp of most new rows: it sets `SplitPending` too (1.6, revision 5; revision 4 called it "not a committed row; unchanged", which missed that the commit then stamps nothing) |
+| The terminal-spawn supersede marks (`MarkSupersededTerminalSpawnsForContinuedSources`, TreeCommitService.SupersedeTerminalSpawn.cs:15; `...ForCommittedContinuations`, :77) | mark an older recording's terminal spawn as superseded when a newer tree continues its vessel | allowed on an organized row: spawn metadata, not the trajectory, boundaries, role or terminal fields. Named in the byte-equality cell's exception list beside the spawn stamp of 5.4 |
+| The merge partner take-over (`TakeOverPredictedEndingsOfMergePartners`, TreeCommitService.SupersedeTerminalSpawn.cs:360, called from TreeCommitService.cs:251; owner ruling Q1b) | at a dock or boarding with a vessel of an earlier mission, drops the partner's predicted ending at the merge, ends it Docked or Boarded, sets its explicit end at the merge, re-derives its crew rows | on an organized LINE END (the new tip, or a tip nothing extended): changes the predicted part, the ending and the end only (the boundaries, sections and role stay), and nothing re-judges an organized row, so no cut moves; allowed, named in the byte-equality cell's exception list (a ruled ending change, like Re-Fly's). Never on an old tip a later flight extended: its finder (`FindCommittedPredictedMergePartner`, :460) skips a recording with a child branch point but not one with a chain successor, and the 5.4 append adds no branch point, so an old tip that kept a predicted ending would match. Step 4 adds to the finder a skip of the recordings `SplitRuleV4.IsLinkedOldTip` names (version 4 AND a chain successor); a version 1 to 3 recording is matched exactly as today, so the edit rests on no claim about their chain middles (revision 6, review note 3; cell `LinkedOldTip_OnlyAVersion4PieceWithAChainSuccessor`, and the finder's own cell in step 4, 5.4) |
+| The live take-over drop (Q1b at a switch, a restore or a merge with an in-flight leaf: `DropPredictedEndingForLiveTakeover`, ParsekFlight.TreeRestore.cs:2369, called from TreeRestore.cs:461, RecorderSession.cs:399, PostSwitchAutoRecord.cs:1111, SplitBrancher.cs:3418, SwitchContinuation.cs:555 and :1002; the restore's direct `PredictedEndingTakeover.DropPredictedEndingForTakeover`, TreeRestore.cs ~2428) | drops the predicted ending of the vessel the player takes over | acts on the live tree's recording: the copy-on-write clone of a committed tree (TreeRestore.cs ~2425: "The committed copy keeps it until the clone is committed over it") or an in-flight leaf. 5.4 never commits a clone over an organized row (the clone's data up to the commit end is dropped), so the drop never reaches one; the later-flight case of the byte-equality cell (7.3 step 4) pins it. The old tip's own predicted tail is handled by the link (5.4, revision 5) |
+| The crew end states (`KerbalsModule.PopulateCrewEndStates` -> `InferCrewEndState`, KerbalsModule.CrewEndStates.cs:997) | derive each crew member's end state from the recording's terminal state | a version-4 old tip that a later flight extended keeps its terminal fields (5.4) and must not read as an ending: it gets what a version-1 to 3 chain middle gets (no terminal: Unknown), never Aboard. Rule and cell in 5.4 |
 | The quickload resume trim (`ParsekScenario.TrimForQuickloadResume`) | trims the restored active tree at the resume UT | not a committed row; unchanged |
 | The spawn stamp move (`MoveChainSpawnStampsToTip`, RecordingOptimizer.cs:1208) | moves the stamp to the chain tip after a split, heals older saves | organized rows: only when a later flight extends the chain (5.4), as part of the link |
 | Vessel names (`VesselNameStore.ApplyAll`, called by the pass) | rewrites `VesselName`, a derived display copy, from the player's name decisions | unchanged: a player decision about the vessel, not the optimizer organizing rows |
-| The loop sync index (`PopulateLoopSyncParentIndices`, CommittedListOptimizer.cs:1104) | a runtime index on debris rows (not saved) | unchanged; debris are not version 4 |
+| The loop sync index (`PopulateLoopSyncParentIndices`, CommittedListOptimizer.cs:1104) | a runtime index on debris rows (not saved) | unchanged: a runtime index, not a row's trajectory or boundaries (debris rows are stamped version 4 and flagged, never judged, 1.6) |
 | Ledger retags, route-source holds, player settings (loop, group, hide), the background map | ledger rows and runtime or player state, not the row's trajectory or boundaries | unchanged |
 
 The list comes from reading `RunOptimizationPass`, the commit service and the Re-Fly path. Any other
@@ -383,16 +504,53 @@ explain an old coast. The design closes that case by rule, not by measurement:
 
 ### 3.1 Terms
 
-- LINE: one vessel's history in its tree, in time order, as the effective walk reads it
-  (`EffectiveState.EffectiveTipRecordingId`: HEAD -> chain -> TIP -> supersede -> fork): its
-  optimizer chain pieces (`ChainId`, `ChainIndex`), the same vessel across a branch point that
-  leaves the line open (`RecordingTree.IsVesselLineEnd` false: the same-pid child, a
-  `ParentContinues` breakup), and a switch continuation. A dock ends the line's forward walk (the
-  merged leg is another vessel). A piece named as `OldRecordingId` by any supersede row is NOT on
-  the line (the TIP of a Re-Fly and everything else on the Old side): the walk passes over it to
-  the row's New side. So after a Re-Fly the line is HEAD, then the fork and what follows the fork.
-  The pieces are read from the committed list the optimizer is handed plus the supersede rows,
-  never from the ERS caches. 5.3 has the real HEAD shape.
+- LINE: one vessel's history in its tree, in time order: its optimizer chain pieces (`ChainId`,
+  `ChainIndex`), the same vessel across a branch point that leaves the line open
+  (`RecordingTree.IsVesselLineEnd` false: the same-pid child, a `ParentContinues` breakup), and a
+  switch continuation, also one hung on a chain head rather than on the chain's tip (revision 4:
+  in interbody-route the `VesselSwitchContinuation` branch point sits on the chain head, whose
+  successor is a chain step; the continuation is read after the chain's tip when the tip has no
+  successor and the child starts at or after the tip's end). A dock or a board ends the line's
+  forward walk (the merged leg is another vessel). A piece named as `OldRecordingId` by any
+  supersede row is NOT on the line (the TIP of a Re-Fly and everything else on the Old side): the
+  walk passes over it to the row's New side. So after a Re-Fly the line is HEAD, then the fork and
+  what follows the fork. The pieces are read from the committed list the optimizer is handed plus
+  the supersede rows, never from the ERS caches. 5.3 has the real HEAD shape. LINE STARTS
+  (revision 8): a row is reached when a predecessor lies on a line. A judged row does; an EVA or
+  debris row only when it is reached itself (no line starts on one); an Old side never does (the
+  walk passes over it). A judged row nothing on a line reaches starts a line, and a fork that
+  several Old sides resolve to starts one line. THE LINE INVARIANT: no judged row lies on two
+  lines, every judged row that is not an Old side lies on exactly one, and no Old side lies on a
+  line (a row on two lines is judged twice in one pass against one cut set; a judged row on none
+  is never judged and stays pending forever). Three shapes broke it before revision 8: a debris
+  piece past its lifetime continued as a plain segment
+  (`SwitchSegmentBuilder.InheritDebrisIdentityFromParent`) left the segment on no line; with
+  only judged predecessors counted, a vessel whose continuation is debris, continued again as a
+  plain segment, put the segment on two lines (the confirm review's probe `lines=vv,vd,vs | vs`);
+  and a Re-Fly that superseded a whole chain (both pieces Old sides naming one fork, the fixture
+  refly-autopilot-recorded) left the fork on no line, counted as reached from the line's head, an
+  Old side. Cells `BuildLines_AJudgedRowReachedOnlyFromDebris_StartsItsOwnLine`,
+  `BuildLines_ARowAfterDebrisOnALine_StaysOnThatLineOnly`,
+  `BuildLines_AForkThatSupersededTheWholeChain_StartsTheLineOnce`; every judgment cell builds its
+  lines through the invariant (`CheckedLines`), and `Phase0_LineInvariant_EveryJudgedRowOnExactlyOneLine`
+  asserts it over every fixture (11.10).
+  Relation to `EffectiveState.EffectiveTipRecordingId` (EffectiveState.cs:176-306; revision 4
+  decision): version 4 keeps its own walk and does not call it. The effective walk answers one
+  question, the slot's tip: it jumps to the chain's tip, follows only the tip's child branch point
+  (switch continuation, its own EVA, a same-vessel Board, owner ruling 2026-09-27), then the
+  supersede hop, logs each hop and returns one id read from `RecordingStore`'s statics. The line
+  needs every piece in order with its flags, the supersede resolution at every piece, a stop at
+  Board and at an EVA (the kerbal is not the vessel), and only the list the pass was handed. The
+  two agree on the hop predicates they share (chain step, same-pid continuation, switch
+  continuation, supersede Old -> New); step 3 of 7.3 adds a cell that runs both on every fixture
+  tree and requires the line's last piece to be the effective tip wherever no Board or EVA hop is
+  taken, with the case below listed by tree id until it is settled. The one fixture where they
+  differ today is the chain-head switch continuation above:
+  the effective walk jumps to the tip, whose child branch point is a decouple, and misses the
+  continuation (filed for the effective walk's owner as an open question, 8.2). No ERS allowlist
+  entry is needed: `SplitRuleV4*.cs` names neither `CommittedRecordings` nor `Ledger`, and the
+  wired call will sit in `CommittedListOptimizer.cs`, already allowlisted
+  (`scripts/ers-els-audit-allowlist.txt`).
 - FENCE: an instant on the line after which the future may not be read by a decision before it.
   Four kinds:
   - a structural split at which a rewind point can be authored: a split of a type other than EVA
@@ -405,14 +563,66 @@ explain an old coast. The design closes that case by rule, not by measurement:
     debris is not a fence. A cell pins that the fence set covers every split that gets a rewind
     point (7.3 step 3).
   - every undock;
-  - the start of a fork (the New side of a supersede row on this line);
-  - a COMMITTED END: where the organized rows of the line end and its pending rows begin (the end of
-    an earlier commit that a later flight of the ship extends). Before it the rows are organized and
-    read-only; after it the maneuvers are new.
+  - the start of a fork (the New side of a supersede row on this line). A fork fence that starts
+    within 2 s after a split fence of the line (the latest such) starts AT that separation and
+    carries its snapshots for tier 5 (revision 3): production writes a breakup's rewind point
+    0.5 s after the split (`CrashCoalescer.DefaultCoalesceWindow`), an undock's at the split;
+  A branch point counts for the line when its parent is a piece of the line OR the Old side of one
+  of the line's forks at or before that fork's start (revision 3): the splitter re-parents a branch
+  point at or after the cut to TIP (`SplitParentLinks.BelongsToTail`, 1e-4 s), so a separation at
+  the rewind instant hangs off the Old side, and it is still the past the fork shares with it. A
+  child that a supersede row replaced by a piece of the line is the line's continuation there (its
+  id is resolved through the supersede rows), and its own snapshot is the one read. The fences at
+  one instant (within 0.05 s) are one CLUSTER, read as a set (revision 4; revision 3 ordered them
+  Split, Undock, Fork, CommittedEnd and read only the adjacent one, so on the production Re-Fly
+  line the committed end stood between the fork and its first coast and hid the separation's
+  snapshot; revision 5 keeps the order with OrganizedEnd last). No tier depends on the order inside a cluster; a cell judges the same line with the
+  order reversed and requires the same verdicts;
+  - a COMMIT END (revision 5; revision 4's "committed end"): the line's end at a past commit whose
+    rows this line holds, one per such commit, so a line can hold several (the rows of two commits
+    no pass judged: an in-flight commit skips its pass while a Re-Fly marker or merge journal is
+    live, ParsekFlightMergeFlow.cs:973-987, and the ship is flown again before any pass runs; a
+    pending row a live copy held, 1.6). The input is the LIST of commit ends (`LineInput.CommitEnds`),
+    derived from the stored commit marker by `SplitRuleV4.LoadCommitFacts` (3.9 step 2, revision 6).
+    THE LINE READS EACH COMMIT END AS ITS COMMIT DID: for everything before it, the coast that runs
+    into it reads the terminal tier of the piece that ends there, when that piece's end read as a
+    line end at its commit (no branch point there, or the switch continuation the later flight
+    hung on it), checked only against the burns and flown sections before it; a maneuver that ends
+    there reads its after-side the same way; the stay test of 3.6 G2a reads it as the line's end;
+    spacing reads it as the line's end (no interior-boundary exemption: a cut exactly at a commit
+    end is dropped, as the commit dropped it at its line end; the rows are the same either way,
+    because the append boundary is there); the version-2 row boundaries between two commit ends
+    are read on the view of the later one's commit (the pieces that end at or before it), those
+    after the last on the whole view. A commit end reads as a line end ONLY when no split, undock
+    or fork OF THE COMMIT'S OWN ROWS stands in its cluster: where one does, the commit read that
+    fence there (a line that ended at a split read the split), and so does the line now (review
+    answer 2b). A fence is the commit's own when the recording it was recorded on started before
+    the commit end (`Fence.RecordedFromUT`: for a split or an undock the earliest start of its
+    branch point's parents, for a fork the fork's own start). A later flight's split, undock or
+    fork within 0.05 s of the commit end was recorded on the later flight's recording, which
+    starts at the commit end (5.4 moves every reference after the commit end to the new
+    recording; a switch continuation's child starts at or after it), so it is not one the commit
+    saw: every reading from before the commit end drops it from the cluster (`CommitsOwn`: the
+    terminal tier, the after-side of a maneuver, the stay test and the snapshot tier), and
+    commit 1's reading stays the one taken right after commit 1 (revision 6, review note 2;
+    cells `CommitEnds_ALaterFlightsSplitAtTheCommitEnd_LeavesCommit1sReadingUnchanged` and
+    `CommitEnds_AnUndockOrAForkAlone_OfTheCommitsRows_IsReadNotTheLineEnd`, one case each for a
+    split, an undock and a fork alone). A reading from after the commit end sees the whole
+    cluster;
+  - an ORGANIZED END (revision 5): where the organized rows of the line end and its pending rows
+    begin (`LineInput.OrganizedUntilUT`, a separate input). Before it the maneuvers are not judged:
+    their cuts are the prior cuts (3.6). The organized end reads nothing; it is a decision
+    boundary and a row boundary. For a line a later flight extends it coincides with that commit's
+    end; for a Re-Fly it is HEAD's end, the fork's start, which is NOT a commit end: the commit that
+    organized HEAD saw the separation there, not a line end (so the fork's first coast and HEAD's
+    last maneuver read the separation's snapshot, as the whole line does).
+    After either kind the line reads as after any fence.
   A fence is a decision boundary, not a row boundary: the line's recording may continue through it.
 - BURN: a run of physics-frame `ExoPropulsive` sections on one body, engine-off gaps up to 10 s
   merged, firings under 0.5 s dropped as taps (version 4's own copies of the run builder and the
-  analyzer's tap filter). Predicted sections (`TrackSectionSource.Predicted`) and predicted orbit
+  analyzer's tap filter). A fence inside an engine-off gap ends the run there: the gap merge never
+  crosses a fence (revision 3; MANEUVER below already says a maneuver never spans one, and a burn
+  merged across a fence would carry the post-fence firing's start back before the fence). Predicted sections (`TrackSectionSource.Predicted`) and predicted orbit
   segments are never read as burns or coasts; the one predicted datum version 4 may read is the
   terminal orbit, under the checks of 5.1.
 - MANEUVER: burns of one line on one body at most 120 s apart (4.8.2, own constant pinned equal to
@@ -427,21 +637,37 @@ explain an old coast. The design closes that case by rule, not by measurement:
   1. stored: a non-predicted on-rails checkpoint's elements in the coast (version 4's own copy of
      the coast element finder);
   2. terminal: the recording's terminal orbit, only at the line's end (not a branch point, not a
-     fence), under the checks of 5.1;
+     fence) or at a commit end that reads as a line end (the piece that ends there, FENCE above;
+     revisions 4 and 5), under the checks of 5.1;
   3. held altitude: a physics coast whose altitude holds (version 4's own copy of the Profile's
-     Inferred tier, MissionPhaseAnalyzer.Facts.cs:511-535 at the time of the copy);
-  4. structural: a floor exit at the coast's start reads falling; a floor entry at its end reads
+     Inferred tier, MissionPhaseAnalyzer.Facts.cs:511-535 at the time of the copy). A section a
+     fence cuts is CLIPPED at the fence on both sides, and so is the last section before a fork
+     (HEAD's, whose stored extremes `RecordingOptimizer.SplitAtUT` copies from the whole
+     straddling section to both halves, RecordingOptimizer.cs:2584-2607); a clipped section is
+     read from its own samples inside its span, never from its stored extremes, and its
+     checkpoints that start at or after the clip are not read (revision 4);
+  4. structural (only when no fence stands between the coast and the floor): a floor exit at the
+     coast's start reads falling; a floor entry at its end reads
      falling; a coast that did not go around and ends on the ground with no exit back to space
      reads falling, whatever its elements say ((iv) of 4.8.3); a maneuver whose previous item is a
      floor span with no coast between (a burn that starts while leaving the atmosphere) reads
      Before = falling, as version 3 does (BurnCuts.cs:651-660);
-  5. snapshot at a fence: when the coast is cut short by a fence of the split kind, the ORBIT node
-     of the ghost snapshot taken at the split, of the line's own continuation when the line changes
-     recording there, else of the other non-debris vessel that starts there (the vessel the line
-     released, whose state at the separation is the line's own), when its epoch lies within 2 s of
-     the split and its `sit` is ORBITING, SUB_ORBITAL or ESCAPING (2.1).
+  5. snapshot at a fence: when a fence cluster that bounds the coast (at its start, then at its
+     end; revision 4: the fork's first coast reads the separation the fork starts at, on the whole
+     line and on the Re-Fly line alike) holds a fence of the split kind, or a fork fence that starts
+     at a separation (FENCE above; revision 3), the ORBIT node of the ghost
+     snapshot taken at the split, of the line's own continuation when the line changes recording
+     there (the continuation read through the supersede rows: a superseded child's own snapshot),
+     else of the other non-debris vessel that starts there (the vessel the line released, whose
+     state at the separation is the line's own), when its epoch lies within 2 s of the split (not
+     of the fork's start) and its `sit` is ORBITING, SUB_ORBITAL or ESCAPING (2.1). An undock that
+     also releases a non-debris vessel is a split for this tier; a plain undock and a fork that
+     starts at no separation carry no snapshot.
   The measured tier of 4.8.1 joins this set only if it is merged before build step 4 (7.3);
-  otherwise it is version 5. Recorded point velocities are never read.
+  otherwise it is version 5. When it joins, it is read after the terminal orbit and before the
+  held altitude; it has no orientation, so it cannot run the encounter test, and its coasts reach a
+  child only by an SOI change (reading adopted in revision 3). Recorded point velocities are never
+  read.
 - REACHES, the encounter test (replaces the band test of the first draft): the coast's conic, from
   the tier that decided its kind, is propagated over one period (bound; 50 days for an escape, 30
   times that around the Sun) in fixed steps, stopping at the SOI edge, against the conics of the
@@ -456,7 +682,9 @@ explain an old coast. The design closes that case by rule, not by measurement:
 - KIND of a coast, five values: F falling (bound, periapsis in the air or under the surface); O in
   orbit (bound, clear, reaches nothing); R reaching (bound, clear, reaches a child or the parent);
   E escaping (periapsis clear); EF escaping aimed at the ground (periapsis in the air or under the
-  surface). Unknown when no evidence decides.
+  surface). Unknown when no evidence decides. A coast entered from the parent's SOI (an SOI change
+  down into this body) with no other evidence reads escaping with an unknown periapsis (EAny), not
+  E and not EF (reading adopted in revision 3).
 
 ### 3.2 Causality: what a decision may read
 
@@ -475,7 +703,16 @@ The decision about c may read:
 It may never read beyond that: no later maneuver, no later coast, no dock that ends a later coast,
 no landing after a later burn, no arrival after an SOI change into a body that is then left, no
 other line (the released vessel's snapshot of tier 5 is the state at the split, which every future
-of the line shares). This is the formal form of "no hindsight": a later choice of the player (the
+of the line shares). ONE EXCEPTION (revision 3; every arriving candidate since the owner ruling
+of 2026-12-04): the stay test of an arriving candidate under variant A (3.6 G2a) reads forward
+from M over the same body's coasts and the maneuvers that keep the path
+bound, up to the next fence, floor, SOI change, unknown side, or the line's end. It never crosses
+a fence; a commit end counts as the line's end, as it did for the commit that ended there
+(revision 4; revision 3 read it as a fence that ends the stay unreal, so the same return committed
+in two sessions was held by G2a while the first commit alone cut it), unless a split, an undock or
+a fork stands at the same instant (revision 5: the commit read that fence there). Its cut is decided at the
+instant the stay became real (counted in the decision delay). This is the formal form of "no
+hindsight": a later choice of the player (the
 next burn) never decides an earlier cut. The decision is made once, at the commit (1.3); a fact
 that arrives later is never read for it (1.7).
 
@@ -483,19 +720,73 @@ THE FENCE RULE: a fence breaks every maneuver and every coast (3.1). When the ev
 fence (tiers 1 to 5) does not decide the kind, there is no cut, even when the evidence after it
 would.
 
-TRUNCATION PROPERTY, pinned as a test (7.3 step 3): for every fence f on a line, the judgment of
-the maneuvers before f on the whole line equals the judgment on the line in the shape a Re-Fly from
-f leaves it (5.3: HEAD built by `RecordingTreeSplitter.SplitOriginAtRewindUT` on that fixture, not a
-hand truncation), including the synthetic shape of a maneuver that spans f (a burn ending 30 s
+THE CANONICAL READING (revision 4): a committed row is judged on what its commit saw. Four readings
+of one line are named, because the gates compare them:
+
+- A, the commit alone: the line as it stood at the commit, ending at its commit end.
+- B, production: A's line continued by the later flight, the past commits' ends as commit ends, the
+  organized rows' cuts handed to the judgment as prior cuts (`PriorCuts`: they keep the arrival
+  context and the legs of 3.4 and are spacing boundaries) and the organized end where those rows
+  stop (`OrganizedUntilUT`); the maneuvers before the organized end are not judged again. B is the
+  belt production wears, and no gate depends on it.
+- B', the gate: the same continued line with the commit ends and nothing else (no organized end, no
+  prior cuts), every maneuver judged. B' == A is the property: reading each commit end as the commit
+  read its line end (FENCE, tier 2, the stay test, spacing) makes the judgment before it the one
+  the commit made, without being told. With two or more commit ends (revision 5), the judgment
+  between two of them equals the later commit judged alone.
+- C, one session: the same flight with no commit in the middle, one line, no commit end.
+
+ONE SESSION AGAINST TWO. A and B' are equal; C can differ, and that is accepted: C reads a line
+that continues where A's ended, so the coast that ran into A's end has no terminal orbit and no
+stay to the line's end. The rows a player gets depend on whether he committed in the middle; each
+commit's rows are the ones its own flight justified. Measured (11.6): on the synthetic two-session
+shape A and B' cut the insertion at 310 by the terminal tier, C reads it unknown-side and makes no
+cut; on the fixtures one switch join exists (interbody-route, the chain-head continuation of 3.1)
+and A, B' and C keep the same cut set, while C reads one more verdict (the later session's
+evidence decides an A2 Duna capture that G3 then holds; A and B' read it unknown-side).
+
+TRUNCATION PROPERTY, pinned as a test (7.3 step 3): for every fence f on a line, the kept cuts
+before f on the whole line equal the kept cuts before f on the line a Re-Fly from f leaves (5.3:
+HEAD built by `RecordingTreeSplitter.SplitOriginAtRewindUT` on that fixture, not a hand
+truncation) READ AS PRODUCTION READS IT: HEAD organized, its cuts the prior cuts, the organized end
+at the fork's start (revision 4; revision 3 compared a HEAD left pending, a reading no production
+path produces; revision 5: HEAD's end is the organized end, not a commit end). It includes the synthetic shape of a maneuver that spans f (a burn ending 30 s
 before a staging and one starting 40 s after it: two maneuvers on the whole line, the first one
 alone on the truncated line, same verdict) and of a burn that f splits. Organized rows are never
 judged again, so this property is not what keeps HEAD's rows still (immutability does); it is what
 makes HEAD's rows the rows the line would have had if the flight had ended at f, so the fork's
 rows join them the way a first flight's rows would.
 
+The comparison runs at the rewind instant of the fence and 0.5 s after it (the coalescer's rewind
+point, snapped to the first sample at or after it, since `SplitAtUT` interpolates a boundary sample
+through a Unity call the headless host cannot run). THE GATE (revision 5) is the column that does
+not lean on the prior cuts: where the fork repeats the origin's flight (fork=same, 54 runs), the
+verdicts from the organized end on are equal on 51 (11.7), and the 3 others are named and accepted:
+one shape in interbody-route-recorded (an L1 under 45 s after the Re-Fly cut, at 6625997.2 at the
+rewind instant and 0.5 s after it, and at 6655243.0 0.5 s after it), which the whole line keeps
+and the Re-Fly line drops by spacing, because there the Re-Fly cut is a real row boundary (HEAD
+ends there). Any other difference fails the gate. The kept cut set at or before the organized end
+(108 of 108) is printed as a sanity line only: it is circular, because the prior cuts handed in
+are the whole line's own (review finding 3: with the fence cluster read only from the adjacent
+fence it still printed 108 of 108, while the gate column fell to 34 of 54). That is the weakest true property: THE KEPT CUT SET BEFORE EVERY FENCE IS EQUAL; AFTER
+IT, A CUT MAY BE REFUSED BY A ROW-SHAPE RULE (spacing, halves) THAT READS A ROW BOUNDARY THE RE-FLY
+MADE. The row-shape rules read the rows as they are; no kind decision reads past f. The old
+reading (HEAD pending, no prior cuts, no organized end) is still reported beside it, not gated.
+
 A line that a later flight of the same ship continues (a flight appended to a committed tree, a
-switch continuation) never changes any row before its committed end: those rows are organized, the
+switch continuation) never changes any row before its commit end: those rows are organized, the
 end is a fence, and only the new span is judged (R-LATER).
+
+THE VERSION-2 VIEW (revision 5). The version-2 cut set, which spaces candidates, is read per commit:
+between two commit ends on the view of the later commit's pieces, after the last on the whole view
+(the later flight can turn the end of a commit into a graze, and then the whole view has no cut
+where the commit had one; cell `CommitView_TheVersion2CutsBeforeACommitEnd_AreTheCommitsOwn`). The
+version-2 agreement of a candidate (3.6: refused unless `NotABoundary`) reads the whole view: that
+answer depends only on the two sections at the cut (seam flags, raw classes, bodies; the view is
+stamped version 2, so no burn map, and a brief touchdown is caught before the effective classes are
+compared), and before a commit end both views hold the same two sections. Revision 4 read it per
+commit (`ViewAt`); no input could change that answer, so no cell could guard it (review gap), and
+it is gone.
 
 Shapes, and what decides each:
 
@@ -508,15 +799,17 @@ Shapes, and what decides each:
 | Escape from a moon onto a clear path around the planet, then an aim burn at another moon | G1a keeps the escape whole; G2 keeps the aim burn whole; G3 keeps the arrival whole: one row, as version 3. The owner question of 8.1 |
 | Mun to Minmus with a direct departure that already meets Minmus | G1 (the coast's first evidence in Kerbin's SOI meets Minmus) |
 | Kerbin to Duna | G1 or G1a at the departure, G2 for burns around the Sun, G3 at Duna: one row, as version 3 |
-| Return from the Mun, braking burn, then the orbit is kept | A6 (3.4): the past says the line arrived by SOI change; the burn's own coast says bound and clear and the burn is large |
+| Return from the Mun, braking burn, then the orbit is kept | A6 (3.4): the past says the line arrived by SOI change; the burn's own coast says bound and clear and the burn is large. Under variant A, G2a does not hold it when the stay is real (3.6, revision 3), nor any other arriving candidate with a real stay (owner ruling 2026-12-04) |
 | Rendezvous approach (phasing, approach burns, dock) | same-kind maneuvers: no cut. Knowing that a dock follows is hindsight (3.5) |
 | Insertion burn, then a payload released 1 s later (a fence), no stored orbit before it | the snapshot at the separation (tier 5) decides; with no usable snapshot, no cut |
-| A stage separates in the middle of the departure burn | the fence splits the burn into two maneuvers; the part before is judged with the snapshot (often O -> O), the part after gets the L1 cut at its start |
-| Circularize, commit while still in physics, fly the vessel again, burn within minutes | at the commit the terminal orbit decides the insertion (A1, cut); the rows are organized. The later flight is appended (5.4); its burn is a new maneuver after the committed end |
+| A stage separates in the middle of the departure burn | the fence splits the burn into two maneuvers; the part before is judged with the snapshot (often O -> O), the part after gets the L1 cut at its start, which is the first firing after the separation (the engine-off gap around the staging is no burn, BURN in 3.1). Revision 3 keeps this: a cut at the burn's real start would need the coast after the separation, which no decision before the fence may read. Cost: 2 Orbit > Transfer edges of interbody-route (11.5) |
+| Circularize, commit while still in physics, fly the vessel again, burn within minutes | at the commit the terminal orbit decides the insertion (A1, cut); the rows are organized. The later flight is appended (5.4); its burn is a new maneuver after the commit end |
 
 ### 3.3 Not candidates
 
-- A maneuver whose Before or After kind is unknown.
+- A maneuver whose Before or After kind is unknown, and O, R or F -> escaping with an unknown
+  periapsis (EAny) (`unknown-periapsis-after`; reading adopted in revision 3, 0 in the fixtures).
+  As a Before kind, EAny counts as escaping in the table of 3.4 (the "E or EF" rows).
 - A maneuver that keeps the kind: plane change, phasing, a kick that reaches nothing, a correction
   on a falling or escaping path, approach and landing burns, a powered flyby.
 - An SOI change (ruling Q9, kept: the version-2 rule SplitRules.cs:436-440 runs unchanged).
@@ -548,10 +841,15 @@ Before -> After is the kind of the coast before M and of the coast after M (3.1)
   past and of M. 4.4 states what this does to the Profile's (i) case.
 - ARRIVAL CONTEXT (A6): the line entered this body's SOI by an SOI change, and no arriving cut has
   been made since (on this line: the organized rows' cuts and the pass's own). Large: the semi-major
-  axis changes by more than 25 %. This is 4.8.3 (ii)'s arrival maneuver without the "stay is real"
-  test, which reads the future; a candidate whose stay is not real is a cut inside the return leg.
+  axis changes by more than 25 %. The candidate is 4.8.3 (ii)'s arrival maneuver without the "stay
+  is real" test; under variant A that test is G2a's release (3.6, revision 3), read up to the next
+  fence. Under variant W no stay test runs, and a candidate whose stay is not real is a cut inside
+  the return leg.
 - A4 needs an ascent behind it (the line's last floor exit, no arriving cut since): a falling path
-  pushed straight onto a reaching or escaping one.
+  pushed straight onto a reaching or escaping one; F -> R after an ascent is A4, not A1 (reading
+  adopted in revision 3).
+- Order of the rows of the table: R -> R that is not a correction is L1, and A6 is tested only on
+  what L1 leaves (reading adopted in revision 3).
 - Inside a LEG (the last cut on the line was L1, A4 or L4, no arriving cut since), an L2, A1 or A4
   candidate is a cut with the tail role `transfer` (it is most often a correction; the Profile
   names it so when it is). mun-landing has two such cuts inside its transfer to the Mun (4.3).
@@ -592,8 +890,32 @@ The default is variant A (section 2); variant W is the other answer to the owner
   before M OR the coast after M meets another child C2, is not cut (heliocentric corrections; the
   aim burn of a Mun to Minmus trip in Kerbin's SOI).
 - G2a (variant A only). In the same context, any candidate whose coast after M does not fall is not
-  cut. Measured: 21 held, 20 of them sibling legs by hindsight, 1 the Duna capture after arriving
-  from Ike (A2 at 70960682, which the Profile reads as an arrival at Duna).
+  cut, EXCEPT an ARRIVING candidate (A1, A2, A3, A4, A6) whose stay is real (owner ruling
+  2026-12-04, below; revision 3 released A6 only). THE STAY IS REAL (the Profile's 4.8.3 (ii),
+  read only up to the next fence): read forward from M's end over the coasts on M's body and over
+  the maneuvers whose coast after is O or R; real when those coasts add up to 0.75 revolutions, or
+  the stretch reaches the line's end or a commit end with no split, undock or fork beside it (a dock
+  ends a line; revisions 4 and 5 for the commit end, 3.2), or it ends at a maneuver whose coast after falls or escapes (F, E, EF, EAny:
+  the ship took one more burn to leave the orbit); not real when it first meets another fence, a
+  floor span, an SOI change, or a maneuver with an unknown side. The cut is decided at the instant
+  the stay became real (3.2's one exception). Revision 2 held every A6 under A, so the return-home
+  braking burn the owner ruled a Capture burn was never cut under the default variant (11.3 item 2).
+  OWNER RULING 2026-12-04 (decision card, "YES, at every such braking burn"): leaving a moon and
+  braking into an orbit the ship then keeps starts a new row everywhere, not only at home. G2a exists
+  to keep a sibling trip's aim steps whole; a braking burn into a real stay is not an aim step.
+  The release is the rule; the measurement keeps a test-only switch
+  (`Options.ReleaseArrivalsWithARealStay`, false = revision 3) only to report what the ruling moves.
+  G2a still holds: every leaving rule (L1 aim steps, L2 into a kept path); an arriving candidate
+  whose stay ends at a fence before it goes around, or at an SOI change (an aim step of a sibling
+  leg that leaves for C2), or at a floor. A released candidate still meets G3 and the row-shape
+  rules. Cells: kept by the line's end, by going around before a later fence, by a deorbit burn
+  after it (all cut); an A2 capture into a kept orbit after arriving from a child released by the
+  switch on and held by G2a with it off; held at a fence before going around, at an SOI change; a
+  second braking pass after a kept first is no candidate (the arrival context ended); braking that
+  still falls is no arrival maneuver (L2 or nothing). Measured on the fixtures (11.6): the ruling
+  moves no kept cut on any of the 177 lines; its one fixture candidate, the A2 Duna capture of
+  duna-one at 70960683.3, is released from G2a and held by G3 (arrived at Duna from Kerbin), so G2a
+  holds 0 and G3 29.
 - G3, arrival at a body reached from a sibling. Any arriving candidate (A1, A2, A3, A4, A6) and L4
   at a body C2 the line reached from a sibling C1 through their parent, with no landing or
   splashdown since, is not cut. Past-only; the same reading as version 3.
@@ -605,12 +927,31 @@ The default is variant A (section 2); variant W is the other answer to the owner
   `WouldSplitRulesCutJoin` builds, run without a burn map, so the spacing does not depend on how the
   pending rows are cut today), and every kept candidate. A fence where the line's recording
   continues is no row boundary and does not count (the bdock insertions of 2.1 sit 1 s before one).
-  Order: those boundaries first, then the candidates in UT order. Measured: 4 candidates, 1 edge.
+  An edge between two chain pieces of a pending row is no row boundary either (the pass may merge
+  it; reading adopted in revision 3). Every fork start is a row boundary like any other (revision
+  4 removes revision 3's rule that counted the Re-Fly cut only for the maneuvers after it: that
+  rule served only a reading in which HEAD is judged again, which no production path does). A
+  candidate whose cut coincides (within 1 ms) with an interior boundary of the line is not spaced
+  against that boundary: it is the same row boundary, not a second one (revision 4; a cut at a
+  piece edge, `AtPieceEdge`). Not a commit end (revision 5): a cut exactly at a commit end is
+  spaced against it, as A spaced it against its line end (cell
+  `CommitEnds_ABurnThatEndsAtTheCommitEnd_ReadsTheTerminal_AndIsSpacedAsTheLineEnd`). Order: those boundaries first, then the candidates in UT order.
+  Measured: 7 candidates dropped (11.6).
+- Organized maneuvers (production reading, 3.2). A maneuver that starts before the organized end is
+  not judged again; it reads "organized", and the prior cuts the organized rows hold keep the arrival
+  context and the legs (3.4). Each prior cut belongs to one maneuver only: a leaving cut (L1, L2,
+  L4) to the maneuver it starts, an arriving cut to the one it ends (revision 4; without it the
+  maneuver before a separation and the one after it could both claim one cut, and the leaving cut
+  at a Re-Fly cut was given to HEAD's last maneuver).
 - Version-2 agreement. A candidate at a boundary the version-2 join view does not call
-  `NotABoundary` is not kept (the AND of 1.5).
+  `NotABoundary` is not kept (the AND of 1.5); the whole view answers as a commit's own would
+  (3.2, THE VERSION-2 VIEW, revision 5).
 - Halves. `CanAutoSplitIgnoringGhostTriggers` (RecordingOptimizer.cs:257; 5 s halves, payload on
   both sides) still applies at the scan. With 45 s spacing a refusal can only come from the payload
-  test; such a candidate is dropped and logged. Measured: 0.
+  test; such a candidate is dropped and logged. Measured: 0. A cut at a piece edge needs no halves
+  test (it moves no data). Revision 3's rule that tested a cut on HEAD joined with its Old side is
+  removed (revision 4): HEAD is organized and never cut again, so the rule served only the
+  measurement's pending-HEAD reading.
 - Exclusions. EVA kerbals keep version 1, debris keeps the version-2 environment rules only (both
   as today). Background-recorded vessels and parent-anchored controlled children are judged like
   any line, on the data they have (an on-rails background span has no burn).
@@ -656,7 +997,27 @@ every line that has a pending version-4 row (and that no live copy holds):
    which the scan does per row at RecordingOptimizer.cs:968; a piece not yet normalized shows fewer
    section boundaries and stored orbits).
 2. Build the maneuvers and coasts of the whole line (3.1): organized rows read as past, the
-   committed end between organized and pending rows a fence.
+   past commits' ends as commit ends and the organized end between organized and pending rows as
+   fences (3.1, revision 5). Both come from stored facts only, so a pass after any number of saves
+   and loads reads what a pass right after the commits would (revision 6): ONE pure function,
+   `SplitRuleV4.LoadCommitFacts(line)`, over the line's recordings:
+   - the commit ends are the ends of the line's pending version-4 pieces that carry
+     `SplitCommitEnd`, except the line's last piece (its end is the line's end). The marker is
+     written at each commit by `SplitRuleV4.MarkCommitEnds` on every pending version-4 row that
+     ends its own path (1.5, 1.6; for a judged row, the last piece of its line), so a piece carries
+     it exactly when its end was a line end at a commit that no pass has organized yet. After a 5.4 link drops the old tip's
+     predicted part, its end is its last flown instant, where the later flight starts, and that
+     is the commit end read;
+   - the organized end is the end of the last piece that is not pending and comes before a
+     pending piece (NaN when none): a pass judges a whole line, so a line's pending pieces follow
+     its organized ones. For a later flight that is the old tip's end; for a Re-Fly, HEAD's end;
+   - the prior cuts stay empty (the measurement reports organized maneuvers from them; the pass
+     never decides one).
+   Cell `StoredCommitFacts_TwoCommitsNoPass_ThroughTheCodec_Commit1ReadsAsRightAfterCommit1`: two
+   commits with no pass between them, the rows through the real codecs (`RecordingTree.Save` /
+   `Load` and the trajectory text codec), the commit ends derived from the loaded rows alone;
+   commit 1's verdicts equal those taken right after commit 1, and differ from the reading with
+   the commit end lost.
 3. Decide the maneuvers inside pending version-4 rows only (an older piece on the line, a version-3
    row or an organized version-4 row, is past and never cut): kinds, candidates (3.4), guards,
    version-2 agreement, spacing (3.6).
@@ -671,10 +1032,50 @@ entry moves with it, so the merge guard reads the placed UT. When the placement 
 `CanAutoSplitIgnoringGhostTriggers` refuses, the entry is dropped and logged. The scan computes
 nothing about the line: it reads the cached cut set.
 
-The merge guard. `CanAutoMerge` refuses when either row is an organized version-4 row. For two
-pending version-4 rows it refuses a join at a UT in the cut set, and keeps the v2 join view
-(`WouldSplitRulesCutJoin` without a burn map) for the version-2 part. Different versions or roles
-are refused already (`SplitRulesKeepApart`).
+The merge guard (revision 7). `CanAutoMerge`'s version-4 branch (new code) calls ONE pure
+predicate, `SplitRuleV4.MergeRefusal(first, second, cutSet)`, which reads the two rows and the
+pass's cut set alone and refuses, in order:
+
+- "organized": either row is a version-4 row without `SplitPending`;
+- "commit-end": `first` carries `SplitCommitEnd`, so the join would be at a commit end and put a
+  later commit's flight inside an earlier commit's row (1.6, 5.4);
+- "cut-set": the join is at a UT of the line's version-4 cut set.
+
+It keeps the v2 join view (`WouldSplitRulesCutJoin` without a burn map) for the version-2 part,
+and different versions or roles are refused already (`SplitRulesKeepApart`). Revision 6 refused
+only the cut set and the version-2 view, and a commit end is neither: a later flight that coasts
+on from the commit end leaves it a fixed boundary only (the review's probe on the stored-facts
+cell: `ce=340 kept= fixed=0,5410,340,150`), and no other check of today's `CanAutoMerge` refuses
+the join (same chain, consecutive, no child branch point, one phase, version and role, no
+trigger, loop or group difference), so the merge round could have glued commit 2's row onto
+commit 1's. Which rule holds when:
+
+- from a commit to the end of the pass that judges its line, the rows are pending and the marker
+  stands on the earlier commit's last row: "commit-end". The pass clears the marker only after its
+  merge and split rounds (3.9, the end of the pass), so no round of that pass sees it gone;
+- after that pass, on every later pass and every cold load, both rows are organized, a stored
+  fact (version 4 with no `splitPending` key): "organized". A commit whose pass ran before the
+  later flight was appended is the same: its rows are organized, the appended row pending;
+- a pass judges a whole line, so a line never holds an organized row after a pending one that
+  the guard would have to read differently. The predicate still checks the second row too: that
+  half is unreachable today and errs toward refusing, so it stays (revision 8, one comment line
+  in the code). Losing the keys (6.3) makes the rows organized, which refuses too;
+- the same holds for EVA kerbals and debris (revision 8): the EVA or debris row is marked by its
+  own commit when it ends its path (1.6), so a later walk or a later stretch of the same debris
+  piece appended after it is refused "commit-end" until the pass that covers both, and
+  "organized" after it, although no line ever starts on either row.
+
+Cell `MergeGuard_TwoCommitsCoastingAcrossTheCommitEnd_RefusedAfterCommit2_AfterAPass_AndAfterALoad`:
+commit 1 ends coasting, commit 2 appended at the commit end coasts on (the commit end is not in
+the cut set); the join is refused "commit-end" right after commit 2, "organized" after the pass
+that judged both, and "organized" after that pass plus a save and a load through the real codecs;
+inside one pending commit only a cut-set join is refused. Revision 8 cell
+`MergeGuard_ARowFlownAgainAcrossTheCommitEnd_EveryRowKind_RefusedAtTheCommitEndOnly` (an EVA
+kerbal, a debris row, a vessel): commit 1's tip, held by a live copy so no pass ran, is marked by
+its commit; commit 2 appends two pieces of one later flight; right after commit 2 and through a
+save and a load the join at the commit end is refused "commit-end" and the join between the later
+flight's own pieces is not refused (a join AT the commit end is told from one after it, review
+note 1); after the pass and after the pass plus a save and a load, "organized".
 
 Fixed point and bound. Round 1 makes every cut of the cut set (one split per recording per scan,
 scans until no candidate, ruling Q19); merges refuse joins across it; round 2 changes nothing for
@@ -684,8 +1085,9 @@ correction cut inside a time-jump window (the placement moves it) proves the rou
 a second pass, which finds no pending row, changes nothing (7.3 step 4).
 
 The end of the pass: the spawn stamp move, the tail trim and the role assignment run on the pending
-rows as today; then `SplitPending` is cleared on every pending row the pass reached, and the rows are
-organized.
+rows as today; then `SplitRuleV4.ClearPendingAfterPass` clears `SplitPending` and `SplitCommitEnd`
+on every pending row the pass JUDGED and on every pending EVA or debris row its rounds covered, and
+those rows are organized; a row the pass skipped keeps both (1.6, revisions 4 and 6).
 
 Cost. The scan runs once per split (the split loop calls `FindSplitCandidatesForOptimizer` again
 after every split, CommittedListOptimizer.cs:375-392), so nothing about the line is computed there.
@@ -810,6 +1212,9 @@ else:
   start of a time-jump window that contains it;
 - the TIP (the origin's second half) and everything after it on the Old side are superseded: the
   `TIP -> fork` supersede row, the merge-state flips of `SupersedeCommit`, hidden from the timeline;
+  `SupersedeCommit` also clears `SplitPending` and `SplitCommitEnd` on every row it supersedes
+  (`SplitRuleV4.ClearOnSupersede`, revision 7, review note 4): a superseded row is never on a line
+  again and the pass skips it, so nothing else would clear the marker the split moved to TIP;
 - the FORK is new: new rows, stamped version 4 and pending (`StampSplitRulesAtCommit` on the Re-Fly
   provisional, RecordingStore.cs:658), organized by the pass right after the Re-Fly merge.
 
@@ -819,8 +1224,27 @@ cut leaves:
 - HEAD is the origin's first half. It ends at cutUT, with NO `ChildBranchPointId` (moved to TIP,
   :801-817) and no terminal fields (`SplitAtSection` moves them to the second half,
   RecordingOptimizer.cs:2131-2190). Between HEAD's end and the fork's start lies at most a
-  time-jump window, which holds no burn. HEAD stays organized (the cut copies the flag state to both
-  halves).
+  time-jump window, which holds no burn. HEAD is organized (the cut copies the flag state to both
+  halves, and the origin is organized when the splitter runs). WHY THE ORIGIN IS ORGANIZED THEN
+  (revision 7, review note 1, verified in code): the Re-Fly merge is `MergeDialog`'s merge, which
+  commits the tree, runs `CommittedListOptimizer.RunOptimizationPass` (MergeDialog.Commit.cs:140),
+  and only then calls `TryCommitReFlySupersede` (:157), whose journal runs the split
+  (`MergeJournalOrchestrator.RunMerge`, the Split phase at :266); `RunMerge` has no other
+  production caller, and the load-time finisher resumes a journal that was begun after that pass.
+  That pass sees no supersede row yet, so it builds the origin's line as its own commit left it
+  and organizes it, whatever kept it pending before (a live copy since committed, an earlier
+  skipped pass): the origin is judged
+  on its own commit's line. THE RESIDUAL CASE: that pass skipped the origin's line (a route
+  source, a live copy still held, such as the saved pending tree of an active-tree restore). Then
+  HEAD would stay pending with no marker, and `LoadCommitFacts` would give the fork's line
+  neither an organized end nor a commit end at HEAD's end, so HEAD would be judged again with the
+  fork, a line its commit never saw (R4's old reading, 11.6: 77 of 108 equal). Instead the
+  splitter organizes HEAD as it stands (`SplitRuleV4.OrganizeHeadAtSplit`: flag and marker
+  cleared; HEAD is the origin's own object, so a marker the split copied to TIP without moving it
+  would otherwise stay on HEAD and in the save, review note 2 of revision 7, asserted in the cell):
+  HEAD keeps the rows it had, uncut, and the fork's line reads HEAD's end as its
+  organized end. Fewer rows, never a reading the commit did not have. Cell
+  `ReFlyHead_OrganizedBeforeTheSplit_OrAtTheSplit_AndTheSupersededTipCleared`.
 - TIP keeps HEAD's `ChainId` (:777), gets `SupersedeTargetId = null` (:799) and is the Old side of
   the `TIP -> fork` supersede row; later branch points are repointed to TIP.
 - `CanAutoMerge`'s supersede-row guard (RecordingOptimizer.cs:26-60) keeps HEAD and TIP apart, and
@@ -830,6 +1254,21 @@ The line that owns HEAD is the fork's line: HEAD, then (TIP excluded) the fork f
 on. The fork's start is a fence. HEAD's end is not a line end, so no terminal orbit is read there.
 The fork's judgment reads HEAD as its past and decides only the fork's maneuvers. The R4 cell runs
 on this structure, built by the real splitter on a fixture (7.3 step 3).
+
+What the splitter does to a separation at the rewind instant (revision 3, verified in code): a
+branch point at or after `cutUT - 1e-4` is re-parented to TIP (`SplitParentLinks.BelongsToTail`,
+`BoundaryEpsilonSeconds`), so a Re-Fly from a rewind point AT the split (an undock, or a rewind
+UT equal to the split's) moves the separation off HEAD. A production breakup rewind point is
+written 0.5 s after the split (`CrashCoalescer.DefaultCoalesceWindow`; the fixtures read 0.50 to
+0.52 s), so the separation stays on HEAD there. The vessels the split released keep their
+snapshots either way (they are not superseded and TIP stays in the tree). So the line reads, after
+a Re-Fly (revision 4, the production reading of 3.2): HEAD organized, its cuts the prior cuts; at
+the fork's start one fence cluster of the separation (through the Old side, 3.1 FENCE), the fork
+and the organized end (HEAD's end is not a commit end, revision 5), read as a set, so the fork's first coast reads the separation's snapshot
+(tier 5) whatever the order; HEAD's last section clipped (tier 3, the extremes `SplitAtUT` copied);
+no terminal tier at HEAD's end (`SplitAtSection` moved the terminal fields to TIP); and the Re-Fly
+cut as an ordinary row boundary. Revision 3's two measurement-only rules (the Re-Fly cut counted
+only after it, halves on HEAD joined with TIP) are removed (3.6).
 
 ### 5.4 A later flight of the same ship (append, never fold)
 
@@ -846,27 +1285,83 @@ For an organized version-4 row (R-LATER, "Never"):
 
 - `SplitPieceFoldRefusal` refuses: "organized under split rules v4". No organized piece is folded.
 - The union does not replace an organized committed recording with its live copy. The live copy's
-  data up to the committed end of that recording is the clone's copy of the committed data; it is
+  data up to the commit end of that recording is the clone's copy of the committed data; it is
   dropped (a cell asserts it equals the committed data on the flown-again fixtures; if it does not,
-  the union keeps the committed rows, Warns, and appends from the committed end anyway). The live
-  data after the committed end becomes a NEW recording with a fresh id, appended to the chain after
-  the last committed piece (same `ChainId`, the next `ChainIndex`), stamped version 4 and pending.
-  Every reference the later flight made to the live id after the committed end moves to the new id
+  the union keeps the committed rows, Warns, and appends from the commit end anyway). The live
+  data after the commit end becomes a NEW recording with a fresh id, appended to the chain after
+  the last committed piece (same `ChainId`, the next `ChainIndex`), stamped version 4 and pending,
+  and marked by its own commit when it ends its path then (3.9). This holds for every row kind:
+  an EVA kerbal or a debris piece flown again is appended the same way, and the old tip carries
+  the marker its own commit wrote (1.6, revision 8). It STARTS WITHOUT the commit marker
+  (`SplitRuleV4.StartAppendedPiece`: version 4, pending, `SplitCommitEnd` false; revision 7,
+  review note 3): it is made from the live copy, and once the copy line of 1.5 exists a deep clone
+  of the live copy carries the old tip's marker; a piece carrying it when a later piece of the
+  same flight follows it on the line would have its end read as a commit end its commit never
+  made. Its own commit marks the path's last piece; the append itself writes no marker.
+  Every reference the later flight made to the live id after the commit end moves to the new id
   with the bookkeeping an optimizer split does for its second half (ledger actions after the cut,
   branch points and their parent ids, rewind points authored during the later flight, the
   background map), so nothing of the later flight points into an organized row.
-- The link: the old tip gives up its tip-only fields (the terminal state and orbit, the spawn
-  stamp), which the new tip carries from its own finalization, exactly as a split's head gives them
-  up (RecordingOptimizer.cs:2131-2190) and `MoveChainSpawnStampsToTip` moves the stamp. That is the
-  only write to the old tip; its boundaries, sections, points, events, version and role stay
-  byte-equal. ("We just extend and add links to the chain.")
+- The link (revision 4): the old tip KEEPS its terminal state and terminal orbit, because the
+  line reads a commit end through them (3.1 FENCE, tier 2). A recording with terminal fields
+  that is not its chain's tip exists today: in the fixture interbody-route the switch parent
+  ffffab0a, a chain head, keeps its terminal orbit (`tOrbBody`, `tOrbSma`) beside its
+  continuation branch point (it has no `terminalState`, so tier 2 reads nothing at that committed
+  end, which is why A reads that line's last maneuver unknown-side, 11.6). THE LINK WRITES THE OLD
+  TIP IN EXACTLY THREE WAYS (revision 6 lists them all; revision 5 still called the spawn stamp
+  "the only write", review note 3), each in the byte-equality cell's exception list: the spawn
+  stamp moves to the new tip (`MoveChainSpawnStampsToTip`); the predicted part after the commit
+  end is dropped (THE PREDICTED PART below); and an old tip that was not yet a chain piece gets the
+  chain's `ChainId` and `ChainIndex` 0 (the link has no other way to name its successor). Its flown
+  boundaries, sections, points and events, its version, role, terminal fields and commit marker
+  stay byte-equal, and the new tip carries its own terminal fields from its own finalization.
+  ("We just extend and add links to the chain.") Revision 3 had the old tip give up its terminal fields as a split's head does
+  (RecordingOptimizer.cs:2131-2190); then B' could not read what A read (3.2).
+- THE OLD TIP'S TERMINAL FIELDS ARE COMMIT EVIDENCE, NOT AN ENDING (revision 5, review answer 2a).
+  Version 4's tier 2 reads them at that commit end; nothing that acts on an ending may. On a
+  version-4 recording that has a chain successor (a later piece of its `ChainId`;
+  `SplitRuleV4.IsLinkedOldTip`, which is false for every version 1 to 3 recording, revision 6),
+  every reader of the terminal state reads it as a chain middle's, which in versions 1 to 3 has no terminal: no
+  spawn, no ending, no take-over, crew end states Unknown. Readers, per the review:
+  already tip-aware, pinned with one cell each on the appended shape: the spawn readers
+  (`SpawnDecision.cs:788`, `TrackingStationLifecycle.cs:1401`), `TryDecideSuccessorTookOverPastEnd`,
+  `UnfinishedFlightClassifier`. Not tip-aware today, each with its rule and a cell:
+  1. Crew end states (`KerbalsModule.PopulateCrewEndStates` -> `InferCrewEndState`,
+     KerbalsModule.CrewEndStates.cs:997, re-run at the commit, at load and in the ledger batch): a
+     version-4 recording with a chain successor gets Unknown for every crew member, as a chain
+     middle does today, never Aboard from its kept terminal. The value is derived (recomputed, not
+     authored), so the byte-equality cell names it as the one derived field that changes at the
+     link (from its value as the tip to the chain-middle value), and its cell asserts Unknown.
+  2. The merge partner take-over (1.7): skips a recording `IsLinkedOldTip` names (version 4 only:
+     a version 1 to 3 recording is matched as today, revision 6); cell: a later
+     mission docks with the ship after the append, the old tip kept a predicted ending, the
+     take-over takes the new tip or nothing, the old tip byte-equal.
+  3. The live take-over drop (Q1b, 1.7): acts on the live tree only, and 5.4 drops the clone's copy
+     of the committed data, so it never reaches the old tip; the later-flight case of the
+     byte-equality cell pins it.
+  THE PREDICTED PART: the old tip can keep a predicted tail after its last flown sample (the
+  finalizer's predicted orbit segments and `Predicted` section, 5.1), which would overlap the later
+  flight. The link DROPS THE PREDICTED PART ONLY: the predicted orbit segments and sections after
+  the commit end, as the Q1b take-over drops them from the clone today. The real data, the
+  boundaries, the role and the terminal fields (state and orbit) stay: tier 2 reads only the
+  terminal orbit fields, which describe the flown state at the end (5.1), never a predicted
+  segment, so B' still reads what A read. Named in the byte-equality cell's exception list; cell:
+  an old tip with a predicted tail, appended: the tail is gone, every flown byte equal, B' == A.
+  RISK for build step 4: a consumer that takes "has terminal fields" to mean "is the chain's tip"
+  would now see two in one chain. Step 4 lists the readers of the terminal fields on a non-tip
+  chain piece (a grep of `TerminalStateValue` / `TerminalOrbit` readers that do not first resolve
+  the chain tip) and pins one cell per reader on the appended shape. FALLBACK if a reader cannot be
+  made tip-aware: the old tip gives the fields up as revision 3 said, and the commit stores the
+  terminal orbit it read as one optional key on the old tip (`v4CommittedEndOrbit`, written only on
+  an appended chain, read only by version 4), so B' still reads what A read. The fallback is a
+  save-format addition (additive, no bump) and is taken only on that evidence.
 - The commit's pass organizes the new recording, judging its maneuvers with the organized rows as
-  past and the committed end as a fence (a burn 30 s after the committed end is a new maneuver, not
-  part of the last one before it).
+  past, the old tip's end a commit end and the organized end there (a burn 30 s after the commit
+  end is a new maneuver, not part of the last one before it).
 
 The reviewer's flight is a named cell (7.3 step 3): circularize, commit while still in physics (no
 on-rails checkpoint after the burn; the terminal orbit decides A1), fly the vessel again, burn within
-two minutes of the committed end. Assertions: the first commit's rows are byte-equal after the second
+two minutes of the commit end. Assertions: the first commit's rows are byte-equal after the second
 commit apart from the old tip's link fields; the A1 row boundary is still there; the new burn is a
 separate maneuver in a new row; no piece was folded.
 
@@ -906,6 +1401,15 @@ version 4 for this reason too.
   not organized yet; read next to `splitRuleVersion`, absent = false). Additive under the save
   format policy (a new optional key): no format or generation bump, no `SaveFormat.cs` step, no
   `FormatGolden` folder.
+- `splitCommitEnd` (new, revision 6; written only as `True`, only on a pending version-4 recording
+  whose end was its line's end at its commit, 1.6; cleared with `splitPending` by the pass that
+  judges the row, and on a row a Re-Fly supersedes by `SupersedeCommit` (5.3), so no superseded
+  row keeps either key; absent = false).
+  Additive under the same rule.
+- Both keys are in the codec and the `Recording` fields exist since revision 6
+  (RecordingTreeRecordCodec.cs, beside `segmentRole`), written only while true and set by no
+  production path until step 4, so no save changes before then; the field round-trip gate
+  (`RecordingSaveRoundTripTests.Recording_EveryMetadataFieldSurvivesSaveAndLoad`) covers both.
 - Roles keep the existing string set.
 - `SplitRuleVersionCurrent` goes from 3 to 4, so new commits, the Re-Fly provisional and the
   in-flight tree save stamp 4.
@@ -913,7 +1417,9 @@ version 4 for this reason too.
 ### 6.2 Golden data
 
 A committed fixture with organized version-4 rows (one re-harvest of an existing lane, 7.3 step 5);
-a codec round trip of a version-4 tree with a pending row; the forward-gate cell with version-5 rows.
+a codec round trip of a version-4 tree with a pending row (revision 6 has one: the stored-facts
+cell of 3.9 saves and loads two pending commits through the real codecs); the forward-gate cell
+with version-5 rows.
 
 ### 6.3 Older builds
 
@@ -924,7 +1430,8 @@ So the downgrade is real:
 - 1.0.3 holds a version-4 row verbatim in the optimizer's sense: never split, merged, trimmed or
   folded, its version written back. Its codec reads known keys by name and writes only the fields it
   knows (the one held-verbatim value is a newer `terminalState`, RecordingTreeRecordCodec.cs:
-  695-705), so on its first save `splitPending` is dropped.
+  695-705), so on its first save `splitPending` and `splitCommitEnd` are dropped. The marker is
+  read only on a pending row, so dropping both together leaves nothing half read.
 - Back on a version-4 build, a row that was organized is still organized (no key = organized). A row
   that was pending (only a tree held by a live copy at the time) now reads organized and keeps its
   uncut rows: fewer rows, never a re-cut. That is why the flag is inverted.
@@ -933,6 +1440,15 @@ So the downgrade is real:
   already does for any newer piece.
 - Builds 1.0.0 to 1.0.2 read every row as version 1 (the accepted one-way downgrade versions 2 and
   3 already have).
+- Steps 1 to 4 of 7.3 change nothing a 1.0.3 build could see: the `==` edit of 1.5 keeps versions
+  1 to 3 identical, their rows are pinned, and no version-4 row exists before step 5 (version 4
+  is not current until then). From step 5 on, 1.0.3 holds version-4 rows verbatim but drops
+  `splitPending` on its first save (above).
+- 1.0.3's same-id replace (revision 5, review point 6): a version-4 TIP flown again on 1.0.3 is
+  continued under its own id by the live copy, and 1.0.3's commit replaces the committed copy with
+  it (`ReplaceCommittedAt`); the forward gate keeps 1.0.3 from cutting it. So the old tip and the
+  1.0.3 flight end up one row, version 4, unflagged: back on a version-4 build it reads organized
+  and is never cut. Fewer rows, never a re-cut; the accepted cost of a downgrade.
 - The 1.0.4 CHANGELOG section ("Not released yet") is where the version-4 line goes.
 
 ## 7. Risks, Phase 0 and build order
@@ -965,10 +1481,15 @@ So the downgrade is real:
 3. Re-aim: `OptimizerBurnCutsPhase0Tests` forced to version 4 (variant A, and variant W for the
    owner question of 8.1); the two reviewer shapes as synthetic cells.
 4. R3 and R4 over every fixture, R4 on a fence-spanning maneuver and on the real supersede shape
-   (5.3).
+   (5.3), R4 read as production reads it (3.2: HEAD organized, its cuts the prior cuts, the
+   organized end at the fork's start; revisions 4 and 5), the old pending-HEAD reading reported
+   beside it.
 5. The predicted-tail scan (R9).
 6. The two-session shape (2.2): a synthetic tree with a switch continuation that burns after the
-   first commit, cut at the first commit alone and again with both commits together.
+   first commit, cut at the first commit alone (A) and judged again on the continued line with the
+   commit end alone (B', no prior cuts; revision 4), plus every fixture switch join the same
+   way; the one-session reading (C) reported beside it. Revision 5: two commit ends with pending
+   rows between them, each stretch judged as its commit alone (a synthetic cell).
 
 Thresholds, each a gate for the build:
 
@@ -978,8 +1499,15 @@ Thresholds, each a gate for the build:
   gains; Circularization > Orbit is 41 against 39 with the snapshot tier and 35 against 39 without it
   (the four bdock insertions whose payload separates 1 s after the burn).
 - Re-aim stays green on every fixture tree and on the synthetic shapes.
-- R3 and R4 green on a fence-spanning maneuver and on the real supersede shape.
-- The first commit's rows of the two-session shape (item 6) are byte-equal in both runs.
+- R3 and R4 green on a fence-spanning maneuver and on the real supersede shape; R4 on the
+  production reading (revision 5): where the fork repeats the flight, the verdicts from the
+  organized end on equal on every run but the three named spacing differences (3.2), and the gate
+  fails when the fence cluster is read from the adjacent fence only (the reviewer's mutation). The
+  kept cut set before the organized end is a sanity line, not a gate (it is handed in).
+- Two sessions: A == B' (the kept cuts and the verdicts before the commit end) on the synthetic
+  shape and on every fixture switch join, and the first commit's rows byte-equal. The gate never
+  feeds A's cuts to B' (revision 4: revision 3's gate passed A's own cuts as prior cuts and so
+  compared A with itself).
 
 Report the numbers in the PR; any change to a rule here goes back through review.
 
@@ -989,11 +1517,42 @@ Report the numbers in the PR; any change to a rule here goes back through review
    version-1 to 3 members and the six named helpers, red on any change; AND committed per-fixture row
    pins forced to version 2 and to version 3 (every fixture's rows after `RunOptimizationPass`:
    ids, start and end UT, role, written down), which must stay byte-equal through every later step.
+   BUILT 2026-12-05 (`SplitRuleFrozenProofTests`): the source pin hashes every member of
+   `RecordingOptimizer.SplitRules.cs` (31) and `RecordingOptimizer.BurnCuts.cs` (60, the six named
+   helpers asserted among them) and the version-1 predicate family of `RecordingOptimizer.cs` (13),
+   comment stripped by a lexer (literals kept whole) and whitespace collapsed, into
+   `Source/Parsek.Tests/SplitRulePins/frozen-members.txt`; a new, removed or moved member reds too.
+   The row pins `rows-v2.txt` / `rows-v3.txt` hold every row of 82 fixture saves after one real
+   `RunOptimizationPass` forced to that version (tree, id or `new` for a row the pass made, start
+   and end UT, role). Mutations: a comment added inside `IsBurnSection` stays green; 10.0 -> 10.5 in
+   `BurnMergeGapSeconds` reds the source pin and the version-3 row pins, not the version-2 ones.
+   Re-pin only for a deliberate change: `PARSEK_SPLIT_PINS_WRITE=1`. The dispatch members of 1.5
+   that step 4 edits (`UsesBurnCutRules`, the two stamps) re-pin there, with both row pins unchanged
+   as the proof.
 2. The version-4 fact layer: burn runs with the tap filter, maneuvers broken by fences, coast orbit
    facts with the fixed tiers (stored, terminal with the 5.1 checks, held altitude, structural,
    snapshot at a fence; measured only if 4.8.1 has merged), the encounter test with its frozen
    ephemeris table, revolutions. Frozen copies, pinned equal to the version-3 helpers and the
    Profile readers on shared cases.
+   BUILT 2026-12-05. 4.8.1 is on main, so the measured tier is in the fixed set:
+   `Recording/SplitRuleV4.Measured.cs` holds frozen copies of `MeasuredOrbit` (`MeasuredCopy`),
+   `UvLambert` (`LambertCopy`), the Profile's feed of a coast (`MeasureCoast`, flown physics
+   points of the coast's body, thrust events within 60 s) and its margin reading
+   (`ReadMeasured` = `MissionPhaseAnalyzer.FromMeasured`), generated from those sources; the
+   frozen ephemeris gains the rotation period; `FixedTierOptions` is the tier set (variant A,
+   the snapshot tier, the frozen measured tier; the other knobs are Phase 0's).
+   `SplitRuleV4FactLayerPinTests` pins, on shared cases: every constant of both copies equal to
+   its source; the measured result equal to the Profile's path on every fixture coast and on
+   synthetic coasts and Lambert pairs (refusals included); the margin reading equal to
+   `FromMeasured` at and around every threshold; the rotation periods equal to
+   `StockBodyFacts`; `IsBurnSec` and `ExtendRun` equal to `IsBurnSection` and `ExtendBurnRun` on
+   every fixture recording read alone; the stored-conic kind equal to `ClassifyOrbitKind` where
+   both define it. Not pinned against the Profile: the held altitude and the revolution count
+   (the Profile's are private and version 4's clip at a fence by design, 3.2); the existing
+   judgment cells hold them. Phase 0 now measures through the frozen copies: every table
+   byte-equal. Mutations: the copy's `MarginFloorMeters` 2000 -> 2500 reds the constant and the
+   margin cells (no fixture coast sits within 500 m of a threshold); `IsBurnSec` without the
+   on-rails test reds the burn-run cell (237 differences).
 3. The judgment: every row of 3.4 and every guard of 3.6 as unit cells over synthetic sections, each
    shape run twice through the real pass. Named cells: the multi-kick departure whose early kicks
    cross a sibling's band (no cut at those kicks; a cut at a kick that meets the target, R-KICKS);
@@ -1001,13 +1560,77 @@ Report the numbers in the PR; any change to a rule here goes back through review
    spans a fence and a fence inside a burn (R4); the real supersede shape (R4); the reviewer's
    later-flight flight (5.4); the fence set covers every split that gets a rewind point (a cell over
    the three `RewindPointAuthor` call sites' split types).
-4. Dispatch behind `SplitRuleVersionManeuverCuts = 4`, still not current: the edits of 1.5, the
-   `splitPending` key in the codec, the append path of 5.4, committed per-fixture row pins forced to
-   version 4, the repeat-pass cell with a correction cut inside a time-jump window, and the
+   BUILT 2026-12-05 (`SplitRuleV4JudgmentTests.Build.cs`, test-only; nothing dispatches, so "the
+   real pass" is read as follows, a deviation from the step's wording: each shape is committed to
+   the store and run through the real `RunOptimizationPass` forced to version 2, the part version
+   4's scan runs first (3.9), twice; the judgment of the pass's rows, with the fixed tier set,
+   equals the judgment of the shape as one row after both passes, the second pass moves no row,
+   and cutting the pass's rows at every kept entry (the real `SplitAtSection`) leaves the cut
+   set unchanged; the kept cuts are pinned per shape). 35 shapes: every row of 3.4, every guard
+   of 3.6 under variant A, the multi-kick departure (R-KICKS, a cut only at 123060), the escape
+   then aim (one row), the fence inside a burn (three forms) and the maneuver spanning a fence,
+   the snapshot, terminal and held tiers, spacing. A line here never ends in a physics coast: the
+   pass's boring-tail trim (`TrimBoringTailsForOptimization`) shortens one, and on the trimmed
+   rows the held tier and G1-missing changed verdict; production judges before that trim (3.9),
+   so step 4 must keep the judgment ahead of it. Further cells: the reviewer's later flight
+   (`ReviewerLaterFlight_...`, driving the pieces that exist: the stamps, `MarkCommitEnds`,
+   `LoadCommitFacts`, `SplitAtSection`, `ClearPendingAfterPass`, `StartAppendedPiece`,
+   `SplitPieceFoldRefusal`; commit 1's rows byte-equal after commit 2 and through the codecs, the
+   A1 boundary at 310 kept, the burn 60 s after the commit end its own maneuver in the appended
+   row); the truncation property on a burn a staging splits (`Truncation_ABurnTheFenceSplits_...`,
+   the production shape: the line continues in the same vessel's child; the fixture run of 3.2
+   stays `Phase0_R4_TruncationAtEveryFence_OnTheRealSplitterShape`, gated since Phase 0); the
+   fence set (`FenceSet_*`: an undock, the coalescer's two JointBreak causes and a Breakup each a
+   fence when a second non-debris vessel follows, none for debris alone except an undock, no
+   fence at a type `Begin` refuses, the EVA among them; a source pin of the types the three
+   authoring sites hand `Begin`); the line against `EffectiveTipRecordingId`
+   (`Line_LastPieceIsTheEffectiveTip_OnEveryFixtureTree`, rows as loaded and after a version-3
+   pass). R3 over every fixture is now gated (`Phase0_R3_...`: the cut set equal after cutting at
+   every entry, 53 lines with cuts; the version-2 / version-3 row shapes stay reported). Existing
+   cells keep the 7.3 step 3 R4 items: the synthetic fence-spanning maneuver
+   (`R4_FenceSpanningManeuver_...`) and the real supersede shape (`F1_ProductionReFly_...`,
+   `ReFly_ProductionReading_...`). Mutations: Breakup dropped from the fence types reds the fence
+   cell.
+   MEASURED 2026-12-05, a correction of 3.1 LINE: the effective walk does not take a separation's
+   continuing child (the line's "same vessel's child at a branch point other than a dock or a
+   board"), so 22 of 178 lines differ when compared whole (21 separation hops). Compared stretch
+   by stretch between those hops (the hops the two share: chain step, switch continuation,
+   supersede Old -> New), 177 of 178 agree and the one difference is the chain-head switch
+   continuation of interbody-route-recorded (tree 54c5efe5ab1942fda6f53ffdfe8d4ce5), as 3.1
+   predicted; the cell lists it by tree id and reds when it is settled. A finding for step 4: a
+   kept cut snaps to the nearest section boundary of its recording (`ResolveCutPlace`), so where
+   one recording flies through a fence with no section boundary there (the background-split
+   shape), the cut of the maneuver after the fence lands before it (pinned: 3000 for a maneuver
+   that starts at the fence, 3010); where the line continues in a child (production's active
+   split) the cut is the fence. Step 4's placement should not move a cut across a fence.
+4. Dispatch behind `SplitRuleVersionManeuverCuts = 4`, still not current: the edits of 1.5 (the
+   stamps setting `SplitPending`, the commit calling `MarkCommitEnds`, the pass calling
+   `LoadCommitFacts` and `ClearPendingAfterPass`, `CanAutoMerge`'s version-4 branch calling
+   `MergeRefusal`, the splitter calling `OrganizeHeadAtSplit` on HEAD and `SupersedeCommit`
+   calling `ClearOnSupersede`; both keys are in the codec since revision 6), the append path of
+   5.4 (the appended recording made through `StartAppendedPiece`, so it starts without the
+   marker, with a cell: a live copy cloned from a marked old tip, appended, unmarked until its
+   own commit), THE SOURCE-ORDER GATE (required, revision 8: the Re-Fly merge runs the
+   optimization pass before `TryCommitReFlySupersede`, MergeDialog.Commit.cs:140 before :157, and
+   no other production path runs the journal merge or the supersede commit; 5.3 rests on it; the
+   cell exists since revision 8, `ReFlyMerge_RunsThePassBeforeTheSplit_SourceOrder`, and the
+   build keeps it green or replaces it with an equal gate when it moves that code), committed
+   per-fixture row pins forced to version 4, the repeat-pass cell with a correction cut inside a time-jump window, and the
    byte-equality cell (R12: every organized row serialized before and after a cold load, another
-   tree's commit and a later flight of the same ship); the step-1 pins unchanged.
-5. Flip `SplitRuleVersionCurrent` to 4. Codec round trip, the forward-gate cell, one CHANGELOG line
-   under 1.0.4 ("New flights also split at every maneuver that changes the orbit; older flights keep
+   tree's commit and a later flight of the same ship; its exception list: the spawn stamp and the
+   terminal-spawn supersede marks, the predicted part the link drops, the chain fields an
+   unchained old tip gets at the link, the derived crew end states,
+   a ruled ending change of the merge partner take-over); the step-1 pins unchanged. Revision 5
+   adds: THE SAVED-BEFORE-COMMIT CELL (1.6: an active tree saved through `StampSplitRulesForSave`
+   and the codec, loaded, committed, the pass run: pending at the pass, the version-4 cut made,
+   the flag cleared; the same for a Re-Fly provisional saved during its session, then merged); the
+   flag copied by the copy and the split halves; the three old-tip readers of 5.4 (crew end states
+   Unknown, the take-over skipping a chain middle, the live drop on the clone only) and the
+   predicted-part drop at the link.
+5. Flip `SplitRuleVersionCurrent` to 4. NOT BEFORE the saved-before-commit cell of step 4 exists
+   and passes (revision 5, review finding 1: without it most version-4 flights would read organized
+   with no cut). Codec round trip, the forward-gate cell, one CHANGELOG line
+   under 1.0.5 ("New flights also split at every maneuver that changes the orbit; older flights keep
    theirs."), the todo entry. Live proof: fly BDOCK-1, B46-minmus-mun-transfer and a Mun landing
    lane, harvest, and pin the produced rows against the Profile edges with the probe's join turned
    into a committed test (`SplitRuleV4FixtureAlignmentTests`), plus `CLAUDE.md`'s split-predicate
@@ -1046,6 +1669,17 @@ Taken as (a) by the supervisor on 2026-12-03 and told to the owner the same even
 leaves a moon first and aims at the next one with a later burn stays one row, as today, because
 cutting it breaks loop re-aim"); no objection so far. An owner answer of (b) reopens it before
 Phase 0.
+
+### 8.2 Ruled 2026-12-04, and one open question
+
+- Braking into a kept orbit after leaving a moon (decision card answered 2026-12-04): "YES, at
+  every such braking burn. Leaving a moon and braking into an orbit the ship then keeps starts a
+  new row everywhere, not only at home." Taken into 3.6 G2a as the rule: every arriving candidate
+  whose stay is real is released from G2a. On the fixtures it moves no kept cut (11.6).
+- Open, for the owner of `EffectiveState` and not for version 4 (3.1 LINE): in interbody-route the
+  switch continuation hangs on a chain head, so `EffectiveTipRecordingId` jumps to the chain's tip,
+  finds a decouple there, and never reaches the continuation. Version 4's line follows it. Whether
+  the effective walk should is a separate fix with its own consumers (slot tips, Re-Fly).
 
 ## 9. Where the rulings meet frozen behaviour or each other
 
@@ -1114,3 +1748,706 @@ The eight blocking problems of the review and where each is answered:
 
 The owner's rulings of 22:08 to 22:11Z (1.3) replaced the per-boundary stamps of the first revision
 by the organized-once state of 1.6.
+
+### 10.1 Revision 3 (2026-12-04)
+
+Two contradictions Phase 0 found (11.3 items 1 and 2), and one rule the design implied but the
+code lacked. Each change, before -> after, its reason, and where it is measured (11.5):
+
+1. FENCE through the Old side (3.1). Before: a branch point counted only when its parent was a
+   piece of the line. After: also when its parent is the Old side of one of the line's forks, at or
+   before that fork's start. Reason: the splitter re-parents a branch point at the rewind instant
+   to TIP (`SplitParentLinks.BelongsToTail`), so the separation vanished from the Re-Fly line.
+2. The continuation through a supersede row (3.1). Before: the line's continuation at a split was a
+   child that is a piece of the line. After: also a child whose supersede row leads to a piece of
+   the line; its own snapshot is read. Reason: a Re-Fly that supersedes the continuing child.
+3. Tier 5 at a fork that starts at a separation (3.1). Before: a fork fence carried no snapshot.
+   After: a fork fence within 2 s after a split fence of the line carries that split's snapshots,
+   the epoch tested against the split. Reason: the truncation property (3.2); the fork and the Old
+   side share the separation, and production rewind points sit 0.5 s after a breakup.
+4. Fence order at one instant (3.1): Split, Undock, Fork, CommittedEnd. Reason: the maneuver before
+   a separation and a fork at the same instant reads the separation.
+5. The Re-Fly cut and spacing (3.6). Before: every fork start was a row boundary. After: only for
+   maneuvers that start at or after it. Reason: a maneuver before it was judged on the rows it had
+   before the Re-Fly.
+6. Halves on HEAD (3.6). Before: on HEAD alone. After: on HEAD joined with its Old side. Same reason.
+7. A burn run ends at a fence (3.1 BURN). Before: the run builder merged an engine-off gap that held
+   a fence, then the fence split the merged burn. After: the run ends at the last firing before the
+   fence. Reason: 3.1 MANEUVER already says a maneuver never spans a fence; the merged run carried
+   the post-fence firing's start back to the fence instant. This moved 3 verdicts (duna-park A1 cut
+   2547281412.6 -> 2547281409.6, the burn's real end; the two interbody-route stagings, 11.5).
+8. G2a and A6 (3.6, 3.2, 3.4). Before: under variant A, G2a held every candidate after arriving
+   from a child whose coast after does not fall, A6 included. After: an A6 whose stay is real is
+   released. Reason: owner ruling, braking into a kept orbit at home ends the Return (the Capture
+   burn). 3.2 gains its one bounded exception (the stay test reads to the next fence).
+9. The 11.3 item 3 readings, adopted into the text as they are, except the tier 5 reading (changed
+   by items 1 to 3 above): the EAny reading (3.1 KIND), `unknown-periapsis-after` (3.3, now worded
+   O, R or F -> EAny, as the code does), F -> R after an ascent is A4 and R -> R not a correction is
+   L1 before A6 (3.4), chain piece edges are not spacing boundaries (3.6), the measured tier's order
+   (3.1).
+10. The staging inside a departure burn (3.2 shapes): kept as written; the cut is at the first
+   firing after the separation. Cost 2 edges.
+
+Not changed: the R4 comparison (verdicts, not only cut sets), the gates of 7.2, every owner ruling
+of 1.3, `SplitRuleVersionCurrent` (3), every optimizer and splitter file.
+
+### 10.2 Revision 4 (2026-12-04)
+
+A second review found five blocking problems: two measured readings production never produces,
+and three stated properties false against counter-examples. Each was reproduced as a permanent
+cell in `SplitRuleV4JudgmentTests` before the fix. Before -> after, and where:
+
+1. Fence order (review finding 1; 3.1 FENCE, tier 5; cell
+   `F1_ProductionReFly_TheForksFirstManeuverReadsTheSnapshot_WhateverTheFenceOrder`). Before: the
+   fences at one instant were ordered Split, Undock, Fork, CommittedEnd and a coast read only the
+   adjacent one, so on the production Re-Fly line the fork's first maneuver read
+   `? -> R (-) unknown-side` (the review's shape). After: a cluster read as a set; in the cell's
+   shape (a deorbit after the separation) the fork's first maneuver reads
+   `O -> F (L2) cut ... decided-by=snapshot/stored`, the same with the order reversed and the same
+   as on the whole line.
+2. The two-session gate and a committed end (finding 2; 3.1 FENCE, tier 2, 3.2, 7.2; cell
+   `TwoSessions_TheFirstCommitsRowsAreByteEqual`). Before: the gate compared A with B, which was
+   handed A's own cuts; B' read `F -> ? (-) unknown-side ... decided-by=stored/none fence=650.0`.
+   After: a committed end reads the terminal orbit of the piece that ends there; B' reads
+   `F -> O (A1) cut at sec=3 ut=310.0 decided-by=stored/terminal fence=650.0 cut`, and the gate is
+   A == B' without prior cuts. 3.2 names the four readings and states one session against two.
+3. The stay at a committed end (finding 3; 3.2, 3.6 G2a; cell
+   `F3_TheStayAtACommittedEnd_ReadsAsTheLineEndDid`). Before: the line's end made a stay real and a
+   committed end did not: B' `Guard:G2a:stayReal=False`. After: B' equals A,
+   `Kept:cut:stayReal=True`; one session (C) still reads `Guard:G2a`, the stated difference.
+4. The held tier past a fence (finding 4; 3.1 tier 3; cells `F4_HeldTier_ReadsNothingFromAfterAFence`
+   and `F4_HeadsLastSection_CopiedExtremes_AreNotRead`). Before: a section straddling a fence gave
+   the near side its stored extremes (whole `A1 cut decided-by=stored/held fence=270` against the
+   Re-Fly line's unknown side), and HEAD's last section kept the extremes `SplitAtUT` copies to both
+   halves. After: a fence clips the section on both sides, the section before a fork is clipped,
+   and a clipped section is read from its own samples: both lines read
+   `F -> ? (-) unknown-side ... decided-by=stored/none fence=270.0`, and on the splitter shape both
+   read `F -> O (A1) cut ... decided-by=stored/held fence=2000.0`.
+5. Pending rows (finding 5; 1.6). Stated: a pass clears the flag only on a row it judged; the
+   NotCommitted Re-Fly provisional is pending from `AddProvisional` and organized by the first pass
+   after its merge; a pending row held by a live copy is judged as it stands at the later
+   flight's commit, with its end a committed end; a pending route source stays pending. No code
+   (nothing is wired).
+6. Re-gating (decision 5; 3.2, 7.2, 11.6): R4 and two sessions are gated on the production reading;
+   the old reading is a second column. Removed as measurement-only: the Re-Fly cut counted for
+   spacing only after it, and halves on HEAD joined with TIP (3.6). Added because the production
+   reading needs them: a cut coinciding with an interior boundary is not spaced against it, and
+   each prior cut is claimed by one organized maneuver (3.6).
+7. G2a (decision 6, owner ruling 2026-12-04; 3.6, 8.2): every arriving candidate whose stay is real
+   is released (revision 3: A6 only). Rows moved on the fixtures: none (11.6).
+8. The line walk (decision 7; 3.1 LINE): a switch continuation on a chain head is followed after
+   the chain's tip (fixture interbody-route, the one fixture switch join); the relation to
+   `EffectiveTipRecordingId` and the ERS allowlist is stated; v4 keeps its own walk.
+9. 5.4: the old tip keeps its terminal fields (the committed end reads them), with the risk for
+   build step 4 and its fallback.
+
+The non-blocking items of the review:
+
+1. The 2 s fork-at-separation window stays a heuristic: production writes a breakup's rewind point
+   0.5 s after the split and an undock's at it (11.5 measured 0.50 to 0.68 s after the snap); a
+   structural link through the rewind point is not used because the reaper clears
+   `BranchPoint.RewindPointId`.
+2. Spacing against the line's end reads a row boundary that lies after the fence; under the
+   production reading the row boundaries it reads are the rows as they are (the Re-Fly cut, the
+   committed end), so 3.2 states the truncation property for kind decisions and lets the row-shape
+   rules read the rows (the 3 R4 differences of 11.6).
+3. The line against `EffectiveTipRecordingId` on Board and EVA hops: by design (3.1 LINE); a
+   comparison cell in 7.3 step 3 pins every other hop.
+4. `PlaceSplitOutsideDiscontinuity` (RecordingOptimizer.cs:834): the judgment does not model the
+   time-jump windows, so the edge counts are an upper bound; a burn edge is a physics instant and
+   lies inside a window only if a jump starts during a burn. Not measured (11.4); the version-4 row
+   pins through the real scan (7.3 step 4) will show any cut the placement moves or refuses.
+5. The two interbody-route staging edges and the jool-return G1a edge: unchanged and named in 11.1;
+   on the production Re-Fly line from those stagings the fork's L1 is also dropped by spacing
+   against the Re-Fly cut (the 3 R4 differences of 11.6).
+
+### 10.3 Revision 5 (2026-12-04)
+
+A third clean review of revision 4 found three design-blocking problems and small gaps. Each was
+reproduced before its change (a failing cell or a mutation); the changes are text and measurement,
+not new cut rules, and no verdict on any fixture moved (11.7).
+
+1. The pending flag at the first stamp (finding 1; 1.5, 1.6, 1.7, 7.3). Before: 1.6 set
+   `SplitPending` only in `StampSplitRulesAtCommit` and called the in-flight tree save "not a
+   committed row; unchanged". Verified in code: every in-flight save stamps the live trees
+   (ParsekScenario.Save.cs:472, :873), so at the commit `StampSplitRulesAtCommit` stamps nothing
+   (SplitRules.cs:151) and the row would read organized. After: the flag is set wherever a row is
+   first stamped version 4, by both helpers (all five call sites listed), copied beside the version
+   by the copy and the split halves; the saved-before-commit cell is a step-4 cell and step 5 waits
+   for it.
+2. Several commit ends (finding 2; 3.1 FENCE, 3.2, 3.6, 3.9; `SplitRuleV4.LineInput`). Before: one
+   `CommittedEndUT` meant both "the commit's line end" and "the organized rows end here", and
+   `JudgeOrganized` re-judged everything before it; a line holding two commits that no pass judged
+   could not be read (reachable: an in-flight commit skips its pass while a Re-Fly marker or merge
+   journal is live, then the ship is flown again). After: `CommitEnds` (a list, each a line end for
+   what is before it) and `OrganizedUntilUT` (separate; `JudgeOrganized` is gone, B' is simply no
+   organized end). Cell `CommitEnds_TwoCommitEnds_PendingRowsBetween_EachReadAsItsCommitAlone`:
+   with one commit end only, commit 2's deorbit reads `None:KeepsKind:keeps-kind`, with both
+   `L2:Kept:cut:1180`, equal to commit 2 alone.
+3. The Re-Fly's end and a commit end beside a split (review answer 2b; 3.1, 3.6, 5.3). Before: the
+   Re-Fly's HEAD end was a committed end, and a committed end read as a real end whatever stood
+   beside it, so an A6 whose orbit the Re-Fly cut short was kept (B' `cut`) where the whole line
+   holds it (`G2a`). The reading was wrong: the commit that organized HEAD saw the separation
+   there, not a line end. After: HEAD's end is the organized end, not a commit end; and a commit
+   end reads as a line end only when no split, undock or fork stands in its cluster. Cell
+   `CommitEnds_ACommitEndBesideASplitAndAFork_ReadsTheSplit` (reproduced on revision 4:
+   `Expected: G2a Actual: cut`). F1's head side now reads the separation's snapshot (it read HEAD's
+   own terminal orbit under revision 4).
+4. The R4 gate (finding 3; 3.2, 7.2). Before: the gated column compared kept cuts handed in as
+   prior cuts with themselves (108 of 108 under any mutation). After: the gate is the verdict column
+   from the organized end on where the fork repeats the flight, the 3 interbody-route spacing
+   differences named and accepted, anything else failing; 108 of 108 is a labelled sanity line.
+   Under the reviewer's mutation (the fence cluster read from the adjacent fence only) the gate
+   fails: `verdicts from the organized end on equal 34 of 54; ... not accepted 20`.
+5. Cells for the pieces no cell guarded (each mutated once, 11.7): the checkpoint clip, the
+   per-commit version-2 cut set, a maneuver's after-side terminal at a commit end, a cut exactly at
+   a commit end (decided: spaced, as A spaces it at its line end; 3.6), the chain-head
+   continuation of `BuildLines`. `ViewAt` in the version-2 agreement is removed: no input can
+   change its answer (3.2, THE VERSION-2 VIEW).
+6. The old tip's terminal fields (review answer 2a; 1.7, 5.4). They are commit evidence, not an
+   ending: on a version-4 recording with a chain successor, crew end states are Unknown, the merge
+   partner take-over skips it (its finder only skips a child branch point today), the live
+   take-over drop never reaches it; the link drops its predicted part only. Rows and cells in 1.7,
+   5.4 and 7.3 step 4. 1.7 also lists the terminal-spawn supersede marks.
+7. The 1.0.3 downgrade facts of review point 6 (6.3): steps 1 to 4 change nothing 1.0.3 can see;
+   after step 5, 1.0.3 drops `splitPending`, and its same-id replace of a flown-again version-4
+   tip makes one uncut row (accepted).
+
+Not changed: review point 5 (`EffectiveTipRecordingId` on interbody-route jumps to a chain tip and
+misses the switch continuation on the head): not reproducible on current code (a split moves a
+branch point at or after the cut to the second half), most likely an older build's shape; its
+consequence is a stale slot tip, not a version-4 question.
+
+### 10.4 Revision 6 (2026-12-04)
+
+A diff review of revision 5 (02ddd8582) found one blocking gap and three notes. One line each:
+
+1. BLOCKING, the commit ends had no production source (1.5, 1.6, 3.1, 3.9, 5.4, 6.1): a stored
+   marker `splitCommitEnd` (additive optional key, no bump) set at each commit by `MarkCommitEnds`
+   on each line's last pending version-4 piece, read back by the one derivation
+   `SplitRuleV4.LoadCommitFacts` (commit ends and the organized end from the stored keys alone;
+   no existing fact is exact, 1.6 says why); both keys and fields are in the codec, set by nothing
+   until step 4; cell `StoredCommitFacts_TwoCommitsNoPass_ThroughTheCodec_Commit1ReadsAsRightAfterCommit1`.
+2. Note 1, EVA and debris pending forever (1.5, 1.6, 1.7): the stamp flags them (the pass must
+   still run their version 1 and 2 rules once) and `ClearPendingAfterPass` clears them when the
+   pass's rounds covered them; 1.7 no longer says debris are not version 4; cell
+   `Pending_EvaAndDebris_ClearedByThePassThatCoveredThem_NeverLineStarts`.
+3. Note 2, Undock and Fork unguarded: one theory case each for a split, an undock and a fork
+   alone at a commit end (`CommitEnds_AnUndockOrAForkAlone_OfTheCommitsRows_IsReadNotTheLineEnd`).
+4. Note 2, the fence not bound to the commit (3.1): a split, undock or fork counts against a
+   commit end only when the recording it was recorded on started before the commit end
+   (`Fence.RecordedFromUT`, `CommitsOwn`), and every reading from before the commit end drops a
+   later flight's fence; cell `CommitEnds_ALaterFlightsSplitAtTheCommitEnd_LeavesCommit1sReadingUnchanged`.
+5. Note 3, 5.4 contradicted itself: the link's writes to the old tip are listed in full (the spawn
+   stamp, the predicted part, the chain fields of an unchained old tip), and 7.3 step 4's
+   exception list gains the chain fields.
+6. Note 3, the finder edit ungated (1.7, 5.4): gated on version 4 through `IsLinkedOldTip`, false
+   for every version 1 to 3 recording; cell `LinkedOldTip_OnlyAVersion4PieceWithAChainSuccessor`.
+
+Phase 0 tables unchanged (11.8).
+
+### 10.5 Revision 7 (2026-12-04)
+
+A diff re-review of revision 6 (e0de02a72) found one blocking gap and four notes. One line each:
+
+1. BLOCKING, the merge guard could glue commit 2's appended row onto commit 1's (1.5, 3.9): the
+   pure `SplitRuleV4.MergeRefusal`, called from `CanAutoMerge`'s version-4 branch, refuses a join
+   with an organized row (the stored fact after the judging pass, every later pass and every cold
+   load), a join whose first row carries `SplitCommitEnd` (from the commit to the end of that
+   pass, which clears the marker only after its rounds) and a join at the cut set; cell
+   `MergeGuard_TwoCommitsCoastingAcrossTheCommitEnd_RefusedAfterCommit2_AfterAPass_AndAfterALoad`.
+2. Note 1, a Re-Fly of a pending HEAD (5.3): the code order was read (`MergeDialog` runs the pass
+   at MergeDialog.Commit.cs:140 before `TryCommitReFlySupersede` at :157, whose journal splits),
+   so the origin is organized as its own commit's line; the residual case (a skipped line) is
+   closed by `OrganizeHeadAtSplit` in the splitter; cell
+   `ReFlyHead_OrganizedBeforeTheSplit_OrAtTheSplit_AndTheSupersededTipCleared`.
+3. Note 2, two cells read a commit end at the organized end: `CommitEnds_TwoCommitEnds_...` and
+   `TwoSessions_...` now take their production readings from `LoadCommitFacts` over stored rows
+   (an organized end, never a commit end, where the earlier commit's pass ran).
+4. Note 3, the appended piece and the marker (5.4, 7.3 step 4): it starts with `SplitCommitEnd`
+   false (`StartAppendedPiece`; a DeepClone of the live copy would inherit it), asserted in the
+   merge-guard cell.
+5. Note 4, a superseded TIP kept a moved marker (5.3, 1.6, 6.1): `SupersedeCommit` clears the
+   flag and the marker on every row it supersedes (`ClearOnSupersede`), asserted in the Re-Fly
+   cell.
+
+Phase 0 tables unchanged (11.9).
+
+### 10.6 Revision 8 (2026-12-04)
+
+A re-review of revision 7 (5c648149c) found one blocking gap and three notes. One line each:
+
+1. BLOCKING, an EVA or debris pair had neither refusal (1.5, 1.6, 3.9, 5.4): `MarkCommitEnds` now
+   marks every pending version-4 row that ends its own path (`PathSuccessors`, the walk
+   `BuildLines` reads; not an Old side), whatever its kind, and is the only writer (the 5.4
+   append writes none); cell `MergeGuard_ARowFlownAgainAcrossTheCommitEnd_EveryRowKind_RefusedAtTheCommitEndOnly`
+   (EVA, debris, vessel); the two-commits-no-pass and stored-facts cells read the same commit
+   ends as before (their trees hold vessels only).
+2. Found while closing it (3.1 LINE): a judged row whose only predecessor is debris (a debris
+   piece past its lifetime continued as a plain segment) lay on no line and stayed pending
+   forever; it starts its own line; cell `BuildLines_AJudgedRowReachedOnlyFromDebris_StartsItsOwnLine`.
+3. Note 1, a join at the commit end told from one after it: the new cell appends two pieces of
+   one later flight; the join between them is not refused.
+4. Note 2, HEAD's marker (5.3): `OrganizeHeadAtSplit` clears it (it did), now asserted with a
+   marker on HEAD.
+5. Note 3, the source-order gate (7.3 step 4): required, and written now as a test-only source
+   cell, `ReFlyMerge_RunsThePassBeforeTheSplit_SourceOrder`.
+6. The dead half of "organized" (the second row): kept, it errs toward refusing; one comment line
+   in `MergeRefusal` and a sentence in 3.9.
+7. Section 12, the list carried into the build.
+8. Fix-up after the confirm review (3.1 LINE STARTS): an EVA or debris predecessor reaches only
+   when it lies on a line, an Old side never does, a fork starts one line; the line invariant is
+   asserted in every judgment cell and over every fixture, where it found the whole-chain Re-Fly
+   fork of refly-autopilot-recorded on no line (now its own line, no maneuver on it).
+
+Phase 0 verdicts unchanged; one fixture line added (11.10).
+
+## 11. Phase 0 results (2026-12-04)
+
+Phase 0 of 7.2, run on the branch that carries the Mission Profile steps 4.8.1 to 4.8.3. The
+judgment is pure code in the Recording module (`Recording/SplitRuleV4.cs`, `SplitRuleV4.Facts.cs`)
+with its unit cells (`SplitRuleV4JudgmentTests`); only the measurement test
+(`SplitRuleV4Phase0Tests`) and those cells call it. No dispatch, save key, version stamp or
+`SplitRuleVersionCurrent` changed; `RecordingOptimizer*.cs` and `CommittedListOptimizer*.cs` are
+unchanged. Every number below is over the committed fixtures only. The measurement writes its
+tables only when `PARSEK_SPLITV4_PHASE0_DIR` is set and asserts only that it ran (at least 50
+fixtures, the judgment deterministic per line).
+
+### 11.1 The edge count again (section 2 re-run)
+
+The Profile's 4.8 steps moved the edges: 146 lines, 402 edges (394 before). Row boundaries within
+2 s of an edge:
+
+| Rows | 2026-12-03 (section 2) | 2026-12-04 |
+|---|---|---|
+| committed | 97 | 99 |
+| version 2 | 119 | 121 |
+| version 3 | 210 | 211 |
+| version 4, variant W, no snapshot tier | 233 | 235 |
+| version 4, variant A, no snapshot tier | 214 | 216 |
+| version 4, variant A, snapshot tier | 220 | 222 |
+| version 4, variant W, snapshot tier | 239 | 241 |
+| version 4, variant A, snapshot and measured tiers | - | 224 |
+| version 4, variant W, snapshot and measured tiers | - | 243 |
+
+By kind of edge (gates are judged against the new version-3 column):
+
+| Edge | edges | committed | v2 | v3 | W | A | A + snap | W + snap | A + snap + meas | W + snap + meas |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Orbit > Transfer | 70 | 1 | 1 | 35 | 56 | 37 | 37 | 56 | 37 | 56 |
+| Transfer > Orbit | 59 | 1 | 1 | 17 | 23 | 23 | 23 | 23 | 25 | 25 |
+| Prelaunch > Ascent | 49 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Ascent > Circularization | 46 | 31 | 46 | 46 | 46 | 46 | 46 | 46 | 46 | 46 |
+| Circularization > Orbit | 46 | 1 | 1 | 39 | 35 | 35 | 41 | 41 | 41 | 41 |
+| Prelaunch > Flight | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Prelaunch > SuborbitalHop | 17 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| SuborbitalHop > Reentry | 16 | 7 | 13 | 13 | 13 | 13 | 13 | 13 | 13 | 13 |
+| Flight > SurfaceStay | 15 | 11 | 11 | 11 | 11 | 11 | 11 | 11 | 11 | 11 |
+| Transfer > Reentry | 11 | 11 | 11 | 11 | 11 | 11 | 11 | 11 | 11 | 11 |
+| Docked > Flight | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 |
+| Orbit > Rendezvous | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Rendezvous > Docked | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 |
+| Docked > Orbit | 7 | 7 | 7 | 7 | 7 | 7 | 7 | 7 | 7 | 7 |
+| Prelaunch > Docked | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| Ascent > Orbit | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| SurfaceStay > Docked | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+| Deorbit > Reentry | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| Orbit > Deorbit | 2 | 0 | 0 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| Reentry > SurfaceStay | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| Ascent > Injection | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Descent > SurfaceStay | 1 | 0 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Injection > Transfer | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Orbit > Descent | 1 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 1 | 1 |
+
+Variant A with the snapshot tier against version 3: 14 edges gained (Transfer > Orbit 6 captures
+at bop, gilly, ike, laythe-bop, mun-landing and pol; Orbit > Transfer 5; Circularization > Orbit 2
+at depot-route and its career twin; Orbit > Descent 1 at mun-landing), 3 lost, each named:
+
+- Orbit > Transfer, interbody-route at 6625989 and 6655237: a stage separates 6 to 8 s after the
+  departure burn starts; the part before the fence is O -> O by the snapshot, the L1 cut sits at
+  the fence (6625997.2, 6655243.0), beyond the 2 s join. Predicted by section 2.
+- Orbit > Transfer, jool-return at 28818168: G1a holds the Laythe departure onto a clear Jool
+  orbit. Predicted by section 2 (the cost of variant A, 8.1).
+
+Variant A without the snapshot tier loses 4 more Circularization > Orbit edges (the bdock
+insertions whose payload separates about 1 s after the burn), as section 2 says.
+
+Candidates of variant A with the snapshot tier (373 maneuvers on 178 judged lines; 31 with an
+unknown side, 73 keeping their kind, 53 corrections):
+
+| Rule | total | lost to a fence | spacing | guard | v2 refused | halves | kept |
+|---|---|---|---|---|---|---|---|
+| A1 | 54 | 2 | 7 | 1 | 0 | 0 | 46 |
+| A2 | 50 | 0 | 0 | 28 | 0 | 0 | 22 |
+| L1 | 97 | 2 | 0 | 52 | 0 | 0 | 45 |
+| L2 | 15 | 0 | 0 | 0 | 0 | 0 | 15 |
+| all | 216 | 4 | 7 | 81 | 0 | 0 | 128 |
+
+Guards, variant A with the snapshot tier: G1 9, G1a 22, G2 21, G2a 1, G3 28 (variant W: G1 9, G2
+21, G3 29, 149 kept). Deciding tiers: snapshot 18, terminal 24, held 8; with the measured tier,
+measured 11 and held 0 (the measured tier is read before the held altitude, so it answers the
+same 8 coasts and 3 more). The snapshot tier gains 7 candidates a fence had lost. Decision delay
+of a kept cut: median 28 s, 90th percentile 6261 s, 16 over an hour. Off-edge kept cuts (R6): 24
+(A1 orbit 4, L1 transfer 8, L2 transfer 12). R11 (a version-2 cut that exists only because of a
+version-4 cut): 0. R13 (evidence after a switch-continuation start): 0, and no fixture line has a
+switch-continuation piece with a burn, so the count says little (2.2). R9: no row boundary inside
+a predicted section, at the flown / predicted seam or after the last flown section, for the
+committed rows (88), version 2 (117), version 3 (209) and the version-4 cuts (128).
+
+### 11.2 Gates
+
+| Gate (7.2) | Result |
+|---|---|
+| No edge kind fewer boundaries than version 3 unless each loss is named | PASS: no kind is below version 3 under variant A with the snapshot tier (Orbit > Transfer 37 against 35, Transfer > Orbit 23 against 17, Circularization > Orbit 41 against 39); the 3 individual losses are named in 11.1 |
+| Re-aim green on every fixture tree and the synthetic shapes | PASS for variant A: 21 trees re-aim under version 2 (82 fixtures, 120 trees) and all 21 keep the same verdict and loiter cuts. Variant W loses 5 (dres, eeloo, eve-gilly, eve-orbit, moho: the escape-then-aim departures of 8.1). The two reviewer shapes are not re-aim missions even under version 2 (`ReaimClassifier` returns faithful for both), so that cell is equal by construction; the judgment cells pin their verdicts instead (escape then aim: one row under A with G1a, G2:Minmus, G3:Mun; the escape cut at 3000 under W; multi-kick: one cut, at the kick that meets the Mun) |
+| R3 and R4 green on a fence-spanning maneuver and the real supersede shape | R3 PASS: 53 lines with cuts, the cut set equal before and after cutting at every entry. R4 synthetic fence-spanning maneuver and fence inside a burn PASS. R4 on the real splitter shape FAIL: 68 fence runs (44 through `RecordingTreeSplitter.SplitOriginAtRewindUT`, 24 at a recording change), 35 equal, 33 different, all 33 splitter runs and all one cause (11.3 item 1). The 4 committed supersede rows (refly-a and its two variants, refly-split-crewed-merged) are equal, but neither side holds a candidate there. Revision 3 (11.5): 102 of 108 equal, cut set 108 of 108, still FAIL as compared, 6 differences of one named shape |
+| Two-session first-commit rows byte-equal | PASS: the first commit's rows cut alone and cut with both commits (committed end as a fence, the first commit's cut as an organized prior cut) are byte-equal; the second flight's burn is judged as new. Revision 4: this gate compared A with itself (B was handed A's cuts); re-gated as A == B' in 11.6 |
+
+### 11.3 Where a rule as written gave a result the design did not predict
+
+1. The snapshot tier against the truncation property (3.1 ORBIT FACTS tier 5, 3.2, 5.3). Tier 5
+   reads only at "a fence of the split kind". On the Re-Fly shape the split's branch point moves
+   to TIP and the line's fence there is the fork start, which is not of the split kind, so the
+   maneuver that ends at the separation loses its snapshot evidence: decided on the whole line,
+   unknown on the HEAD + fork line. All 33 R4 differences are this: bdock (382.2, 692.8, 9257.3),
+   depot-route (1303.3, 2554.2), duna-one 63966890.8, duna-park 2547281412.6, interbody-route
+   (6625997.2, 6655243.0, 42875327.9, 63828957.5); whole-line verdicts A1 kept 18, A1 spacing 6,
+   keeps-kind 9, all Unjudged on the Re-Fly line. The design states both rules; it does not say
+   whether the fork fence at a separation reads that separation's snapshot. Not changed.
+2. Variant A and A6 (3.2 shape row "Return from the Mun, braking burn, then the orbit is kept",
+   3.4 A6, 3.6 G2a). After arriving from a child, G2a holds every candidate whose coast after does
+   not fall, so the A6 braking burn of that row is never cut under A; only W cuts it. The revision-2
+   cell `A6_ReturnFromTheMun_BrakingIntoAKeptOrbit_VariantWCuts_VariantAHoldsByG2a` pinned the
+   behaviour as written (revision 3 replaces it, 10.1 item 8). No fixture has an A6 candidate.
+3. Readings taken where the text allows more than one (each pinned by a cell): tier 5 reads at a
+   split fence and at an undock that is also a split, not at a plain undock or a fork; a coast
+   entered from the parent's SOI reads escaping with an unknown periapsis; O or R -> escaping with
+   an unknown periapsis is not a candidate (`unknown-periapsis-after`, 0 in the fixtures); F -> R
+   after an ascent is A4; R -> R that is not a correction is L1 before A6 is tested; chain piece
+   edges are not row boundaries for spacing; the measured tier (when on) is read after the terminal
+   orbit and before the held altitude, and it has no orientation, so it cannot run the encounter
+   test (its coasts reach a child only by an SOI change).
+4. Three judgment errors found and fixed during Phase 0, none a rule change: the coast after a
+   departure now runs across the planet's own moons on the way out (3.1 COAST; eve-orbit and
+   eve-gilly pass the Mun, and G1a then holds them, which keeps their re-aim); the terminal orbit
+   is read when the line's last recording only released other vessels at an earlier branch point
+   (5.1 "the line ends there"; seven captures at duna-ike, duna-ike-career, eve-gilly, jool-bop,
+   jool-laythe, jool-pol and jool-vall moved from unknown to decided); sections are read in time
+   order across pieces (interbody-route, a chain head that also holds the instant its later switch
+   continuation starts).
+
+Items 1 and 2 are changed by revision 3 (10.1) and re-measured in 11.5; item 3's readings are
+adopted into section 3 (10.1 item 9).
+
+### 11.5 Revision 3 re-run (2026-12-04)
+
+The same measurement, same fixtures, after the changes of 10.1. Old numbers are 11.1 to 11.3.
+
+R4 on the real splitter shape, verdicts compared as before (rule, status, cut instant of every
+maneuver before the fence; not loosened). The splitter now runs at two rewind instants: the
+fence's own (as before) and 0.5 s after it (production's breakup rewind point), snapped to the
+first sample at or after it (offsets min 0.500, median 0.660, max 0.680; 4 runs skipped, one
+fixture with no sample within 2 s).
+
+| | revision 2 (11.2) | revision 3 |
+|---|---|---|
+| fence runs compared | 68 | 108 (112 attempted, 4 skipped) |
+| recording change | 24 / 24 equal | 24 / 24 equal |
+| splitter at the fence | 44 runs, 11 equal, 33 different | 44 runs, 41 equal, 3 different |
+| splitter at +0.5 s | not run | 40 runs, 37 equal, 3 different |
+| all | 35 equal, 33 different | 102 equal, 6 different |
+| kept cut set before the fence equal | not reported | 108 of 108 |
+| committed supersede rows | 4 / 4 equal | 4 / 4 equal |
+
+Attribution at the fence's own instant: changes 1 to 4 of 10.1 alone leave 20 different (18 A1
+spacing against the Re-Fly cut: bdock 692.8 x6, 9257.3 x2, depot-route 1303.3 and 2554.2 x8,
+duna-park x2; and the two interbody-route staging spans); changes 5 to 7 remove 17 of them.
+The 6 left are one maneuver at both offsets on three fixtures (bdock-recorded, its career twin and
+bdock-second-dock-recorded, line a32f62f5, A1 362.9 to 382.2, fence 382.2): the whole line drops
+it by spacing against the line's end at 387.0 (4.8 s after the fence), the Re-Fly line by the
+halves (TIP ends at 387.0). Same cut set (none), different refusal: the weakest true property of
+3.2. GATE: FAIL as compared (6 different), with every difference named and the cut set equal.
+
+Edge table: every total and every kind is identical to 11.1 (402 edges; committed 99, version 2
+121, version 3 211, W 235, A 216, A + snap 222, W + snap 241, A + snap + meas 224, W + snap + meas
+243). The 3 named losses and 14 gains are the same edges; one loss moved its cut: interbody-route
+6625989 now has its L1 cut at 6626001.0, the first firing after the staging (was 6625997.2, the
+fence), still beyond the 2 s join; interbody-route 6655237.3 and jool-return 28818168.0 (G1a) as
+before. Three verdicts moved, none an edge: duna-park A1 cut 2547281412.6 -> 2547281409.6 (its L1,
+G1a, now starts 2547281415.1); interbody-route line 400394 maneuver [6625990.1, 6625992.9]
+keeps-kind, L1 cut 6626001.0; line 3daf0cff maneuver [63828954.5, 63828956.0] keeps-kind, L1 G1a
+at 63828959.7.
+
+Candidates and guards (variant A, snapshot tier): identical to 11.1 (all 216, lost to a fence 4,
+spacing 7, guard 81, v2 refused 0, halves 0, kept 128; G1 9, G1a 22, G2 21, G2a 1, G3 28). G2a's
+one hold is the A2 Duna capture after Ike, with a real stay after it; A6 candidates released by a
+real stay: 0. Deciding tiers snapshot 18, terminal 24, held 8; decision delay median 28 s, 90th
+percentile 6261 s, 16 over an hour; R6 24 off-edge (A1 4, L1 8, L2 12); R11 0; R13 0: all as
+11.1.
+
+Other gates, old beside new: re-aim A 0 regressions (was 0), W 5 (same five), 21 re-aimable trees
+(same); R3 79 fixtures, 178 lines, 53 with cuts, cut set equal at every entry (same; the extra
+version-3-rows reading still differs on 5 lines); R9 0 in every column (88 / 117 / 209 / 128, same);
+two-session first-commit rows byte-equal (same); the reviewer shapes unchanged.
+
+### 11.6 Revision 4 re-run (2026-12-04)
+
+The same fixtures after the changes of 10.2. Every table was written twice, before and after the
+last change (the section before a fork clipped), and the two runs are byte-identical.
+
+R4 on the real splitter shape, production reading (HEAD organized, the whole line's cuts at or
+before the committed end as prior cuts, the committed end at the fork's start), with the old
+reading beside it:
+
+| | production reading (gated) | old reading (HEAD pending; reported) |
+|---|---|---|
+| fence runs compared | 108 (112 attempted, 4 skipped: no sample within 2 s) | 108 |
+| kept cut set at or before the fence equal | 108 of 108 | 77 of 108 |
+| verdicts before the fence equal | organized, not judged again | 77 of 108 (recording change 24 / 24, splitter at the fence 31 / 44, at +0.5 s 22 / 40) |
+| fork = same flight: verdicts from the committed end on equal | 51 of 54 | - |
+
+The 3 production differences are one shape on interbody-route: a staging inside the departure
+burn is the fence, and the fork's L1 cut (whole line: kept at 6626001.0 for the fence 6625997.2 at
+both offsets; kept at 6655243.0 for the fence 6655243.0 at +0.5 s) lies under 45 s after the Re-Fly
+cut, a real row boundary on that line, so spacing drops it (`short-row near 6625997.2`,
+`near 6625997.9`, `near 6655243.7`). The old reading lost 31 runs because revision 4 removed the
+two measurement-only rules (10.2 item 6): with HEAD judged again, the Re-Fly cut now spaces its
+own last maneuver (bdock 692.8, 9257.3, depot-route 1303.3 and others), and without the halves
+rule on HEAD joined with TIP the bdock 382.2 maneuver is kept on the Re-Fly line where the whole
+line drops it by spacing; production judges neither. GATE: PASS on the production reading (kept
+cut sets 108 of 108).
+
+Two sessions:
+
+| | A == B (prior cuts) | A == B' (committed end only) | A == C (one session) |
+|---|---|---|---|
+| synthetic shape (2.2), verdicts and rows | True | True | False: C reads the insertion at 310 `F -> ? unknown-side` |
+| fixture switch joins (1: interbody-route ffffab0a, committed end 49217516.4), kept cuts | - | 1 of 1 | 1 of 1 |
+| same, verdicts before the committed end | - | 1 of 1 | 0 of 1: C reads the A2 Duna capture 49217480.2-49217512.2 decided and held by G3 (Kerbin); A and B' read it unknown-side |
+
+GATE: PASS (A == B' everywhere, the first commit's rows byte-equal). The fixture join needed the
+chain-head continuation of 3.1; before it, the fixtures held 0 switch joins and the gate was only
+synthetic.
+
+G2a, the owner ruling of 2026-12-04, against the revision-3 setting (A6 only): 177 lines, 0 lines
+whose kept cuts differ. The one candidate it touches is duna-one's A2 Duna capture at 70960683.3
+(line 1ccdb192/5d68d429): revision 3 held it by G2a; now its real stay releases it and G3 holds it.
+Guards, variant A with the snapshot tier: G1 9, G1a 22, G2 21, G2a 0, G3 29 (revision 3: G2a 1,
+G3 28).
+
+Everything else is as in 11.5: the edge table (every kind and every total: 402 edges; committed 99,
+version 2 121, version 3 211, W 235, A 216, A + snap 222, W + snap 241, A + snap + meas 224,
+W + snap + meas 243; the same 3 named losses and 14 gains); candidates (216, lost to a fence 4,
+spacing 7, guard 81, v2 refused 0, halves 0, kept 128); deciding tiers snapshot 18, terminal 24,
+held 8; decision delay median 28 s, 90th percentile 6261 s, 16 over an hour; R6 24 off-edge; R11
+0; R13 0; R9 0 in every column; re-aim A 0 regressions, W 5, 21 re-aimable trees; the reviewer
+shapes. One count moved: the judged lines are 177 (were 178), because the chain-head switch
+continuation of interbody-route now joins the line it continues; R3 177 lines, 53 with cuts, cut
+set equal at every entry (the version-3-rows reading still differs on the same 5 lines).
+
+### 11.7 Revision 5 re-run (2026-12-04)
+
+The same fixtures after the changes of 10.3 (scratchpad directory splitv4-rev5). The edge table,
+R3, the re-aim table, R9, the two-session fixture table and the G2a table are byte-equal to
+revision 4's; r4.md differs only in its gate lines.
+
+R4 on the real splitter shape, production reading (HEAD organized to the fork's start, its cuts the
+prior cuts; no commit end at HEAD's end):
+
+| | count |
+|---|---|
+| GATE: fork = same flight, verdicts from the organized end on equal | 51 of 54 |
+| accepted differences (an L1 spaced from the Re-Fly cut, interbody-route-recorded: fence 6625997.2 at the rewind instant and +0.5 s, fence 6655243.0 at +0.5 s) | 3 |
+| not accepted | 0 |
+| sanity, circular (the whole line's cuts handed in): kept cuts at or before the organized end equal | 108 of 108 |
+
+Under the reviewer's mutation (`FenceCluster` reads the adjacent fence only): `verdicts from the
+organized end on equal 34 of 54; accepted differences 0 ...; not accepted 20`, the sanity line
+still 108 of 108; the test fails `Expected: 0 Actual: 20`. GATE: PASS, and it bites.
+
+Two sessions: fixtures 79, switch joins 1, A == B' 1 of 1 (kept cuts and verdicts), A == C kept
+1 of 1, verdicts 0 of 1 (as 11.6). Synthetic: A == B == B' rows byte-equal; two commit ends: each
+stretch equals its commit alone.
+
+Mutations, one line each, `SplitRuleV4JudgmentTests` (71 cells):
+
+| Mutation | Failing cell, line |
+|---|---|
+| a commit end beside a split, undock or fork read as a line end (revision 4) | `CommitEnds_ACommitEndBesideASplitAndAFork_ReadsTheSplit`: `Expected: Guard:G2a Actual: Kept:cut`; F1: `Expected: Snapshot Actual: Terminal` |
+| only the first commit end read as a line end | `CommitEnds_TwoCommitEnds_...`: `Expected: L2:Kept:cut:1180 Actual: None:KeepsKind:keeps-kind:0` |
+| the checkpoint clip removed | `CheckpointClip_...`: `Expected: G2a Actual: cut` |
+| the version-2 cuts before a commit end read from the whole view | `CommitView_...`: `Expected: A1:Spacing:short-row near 150.0 Actual: A1:Kept:cut` |
+| the maneuver after-side terminal at a commit end removed | `CommitEnds_ABurnThatEndsAtTheCommitEnd_...`: `Expected: A1 Actual: None` |
+| a cut at a commit end exempt from spacing (revision 4) | the same cell: `Expected: A1:Spacing:short-row near 260.0 Actual: A1:Kept:cut`; F1 |
+| the chain-head continuation of `BuildLines` removed | `BuildLines_ASwitchOnAChainHead_ContinuesTheChainsTip`: two lines (`h,t(chain)` and `k`), `Sequence contains more than one element` |
+
+### 11.8 Revision 6 re-run (2026-12-04)
+
+Every Phase 0 table (edge table, R3, R4, R9, re-aim, two-session fixtures, G2a switch) is byte-equal
+to revision 5's (scratchpad directory splitv4-rev6). R4, production reading: 51 of 54, accepted
+differences 3, not accepted 0; under the fence-cluster mutation `34 of 54; accepted differences 0;
+not accepted 20` and the test fails `Expected: 0 Actual: 20`.
+
+Mutations, one line each, `SplitRuleV4JudgmentTests` (78 cells):
+
+| Mutation | Failing cell, line |
+|---|---|
+| `FenceKind.Undock` removed from `TryCommitLineEnd` | `CommitEnds_AnUndockOrAForkAlone_...(kindValue: 1)`: `Expected: Not Terminal Actual: Terminal` |
+| `FenceKind.Fork` removed from `TryCommitLineEnd` | the same cell, `(kindValue: 2)`, same line |
+| `CommitsOwn` off (a later flight's fence counted) | `CommitEnds_ALaterFlightsSplitAtTheCommitEnd_...` and the three theory cases: `Actual: None:Unjudged:unknown-side:0:stored/none` |
+| the marker not read by `LoadCommitFacts` | the stored-facts cell `Expected: [340] Actual: []`; the later-flight cell `Expected: [260] Actual: []` |
+| the marker not written by the codec | the stored-facts cell `Expected: True Actual: False` |
+| EVA and debris never cleared | `Pending_EvaAndDebris_...`: `Expected: 2 Actual: 0` |
+| `IsLinkedOldTip` without the version gate | `LinkedOldTip_...`: `Expected: False Actual: True` |
+| a split's `RecordedFromUT` not set | `CommitEnds_ALaterFlightsSplitAtTheCommitEnd_...` |
+
+### 11.9 Revision 7 re-run (2026-12-04)
+
+Every Phase 0 table (edge table, R3, R4, R9, re-aim, two-session fixtures, G2a switch) is byte-equal
+to revision 6's (scratchpad directory splitv4-rev7). R4, production reading: 51 of 54, accepted
+differences 3, not accepted 0; under the fence-cluster mutation `34 of 54; accepted differences 0;
+not accepted 20` and the test fails `Expected: 0 Actual: 20`.
+
+Mutations of the revision 7 code, one line each, `SplitRuleV4JudgmentTests` (80 cells):
+
+| Mutation | Failing cell, line |
+|---|---|
+| `MergeRefusal` without the "organized" refusal | `MergeGuard_...`: `Expected: organized Actual: (null)` |
+| `MergeRefusal` without the "commit-end" refusal | `MergeGuard_...`: `Expected: commit-end Actual: (null)` |
+| `StartAppendedPiece` keeps the marker | `MergeGuard_...`: `Expected: False Actual: True` |
+| `OrganizeHeadAtSplit` a no-op | `ReFlyHead_...`: `Expected: 2000 Actual: NaN` |
+| `ClearOnSupersede` a no-op | `ReFlyHead_...`: `Expected: False Actual: True` |
+| `LoadCommitFacts` yields no organized end | `TwoSessions_...`, `CommitEnds_TwoCommitEnds_...`, `ReFlyHead_...`: `Expected: 650 Actual: NaN`, `Expected: 2000 Actual: NaN` |
+
+### 11.10 Revision 8 re-run (2026-12-04)
+
+Every Phase 0 table is byte-equal to revision 7's (scratchpad directory splitv4-rev8), so the line
+start change of 3.1 moves no fixture line. Two new uncalled methods are pinned (`PathSuccessors`,
+`CoveredId`; bound 482 to 484).
+
+Fix-up (scratchpad directory splitv4-rev8b). The line invariant over every fixture
+(`Phase0_LineInvariant_EveryJudgedRowOnExactlyOneLine`, table line-invariant.md): 79 fixtures, 116
+trees, 178 lines, 289 judged rows checked as loaded and 410 after a version-3 pass, 0 violations.
+Before the Old-side rule it found one, on both readings: refly-autopilot-recorded
+`rec_c54a110cecb542e5b848e4e9d7fbd920` on 0 lines (a Re-Fly fork whose rows name both chain
+pieces as Old sides). That fork now starts its own line. Tables: r9-predicted, reaim and
+two-session-fixtures byte-equal; edge-table, g2a-switch, r3 and r4 differ only by the line count
+(177 to 178, the determinism checks 177 to 178) and one r4 listing entry for the new line
+(`pieces=[rec_c54a(fork)] ... EQUAL`, no verdict); maneuvers 373, every kept cut, verdict and gate
+line unchanged, R4 51 of 54, 3 accepted, 0 not accepted. No fixture holds the debris-then-plain
+shapes.
+
+| Mutation (fix-up) | Failing cell, line |
+|---|---|
+| the fix removed (an EVA or debris predecessor never reaches) | `BuildLines_ARowAfterDebrisOnALine_...`: `line invariant: vdsc/vs on 2 lines` |
+| debris always reaches | `BuildLines_AJudgedRowReachedOnlyFromDebris_...`: `line invariant: dsc/ds on 0 lines` |
+| an Old side reaches | `BuildLines_AForkThatSupersededTheWholeChain_...`: `wsc/wf on 0 lines`; the fixture invariant: 2 violations (`rec_c54a... on 0 lines`) |
+| one line per Old side | `BuildLines_AForkThatSupersededTheWholeChain_...`: `wsc/wf on 2 lines` | R4, production reading: 51 of 54, accepted differences
+3, not accepted 0; under the fence-cluster mutation `34 of 54; accepted differences 0; not
+accepted 20` and the test fails `Expected: 0 Actual: 20`.
+
+Mutations of the revision 8 code, one line each, `SplitRuleV4JudgmentTests` (85 cells):
+
+| Mutation | Failing cell, line |
+|---|---|
+| `MarkCommitEnds` on judged rows only (the revision 7 reach) | `MergeGuard_ARowFlownAgain...(kindValue: 0)` and `(kindValue: 1)`: `Expected: 1 Actual: 0`; `Pending_EvaAndDebris_...`: `Expected: 4 Actual: 1` |
+| "commit-end" read from the second row | `MergeGuard_ARowFlownAgain...`, all three kinds: `Expected: commit-end\|(null) Actual: \|commit-end` |
+| `OrganizeHeadAtSplit` leaves the marker | `ReFlyHead_...`: `Expected: False Actual: True` |
+| a row reached from any row (the revision 7 line start) | `BuildLines_AJudgedRowReachedOnlyFromDebris_...`: `Expected: ["ds"] Actual: []` |
+| `MarkCommitEnds` marks an Old side | `ReFlyHead_...`: `Expected: False Actual: True` |
+| the pass moved after `TryCommitReFlySupersede` (MergeDialog.Commit.cs) | `ReFlyMerge_RunsThePassBeforeTheSplit_SourceOrder`: `Expected: True Actual: False` |
+
+### 11.4 Not measured
+
+- R8 (pass time) was not timed.
+- `PlaceSplitOutsideDiscontinuity`: the judgment's cuts are not passed through the scan's time-jump
+  placement, so a cut it would move or refuse still counts in 11.1 (10.2, non-blocking item 4).
+- The line against `EffectiveTipRecordingId` on every fixture tree (3.1 LINE): written 2026-12-05
+  (7.3 step 3): compared stretch by stretch between separation hops, 177 of 178 lines agree, the
+  one known difference as 3.1 predicted; compared whole, 22 differ, because the effective walk
+  does not take a separation's continuing child (dated note in 7.3 step 3).
+- The version-2 and version-3 row shapes were also fed to the judgment as an extra R3 reading:
+  version-2 rows give the same cut set; version-3 rows differ on 5 lines (bdock x4, interbody-route
+  x1). In the traced bdock line a version-3 row starts at the version-4 A1 instant (692.8) and the
+  candidate is refused by the 5 s halves on the piece before it; the other four were not traced. Version 4 never judges version-3 rows, so this is not a gate.
+
+## 12. Carried into the build
+
+Everything the five review rounds (revisions 4 to 8) left for build steps 1 to 5 (7.3), in one
+list. Nothing below is wired; each item names where the design states it.
+
+Step 1 (frozen proof):
+- DONE 2026-12-05 (7.3 step 1, `SplitRuleFrozenProofTests`): the source hash of the version-1 to 3
+  bodies and the six named helpers, and the per-fixture row pins forced to versions 2 and 3,
+  byte-equal through every later step (1.4, 7.3).
+- MOVED TO STEP 4 (supervisor, 2026-12-05): the one frozen-code edit version 4 needs:
+  `UsesBurnCutRules` reads "version or later" (RecordingOptimizer.BurnCuts.cs:142-148), edited to
+  `==` or routed around (9 item 1). Steps 1 to 3 need neither: no row is stamped 4 and nothing
+  dispatches. The step-1 pins name it (`RecordingOptimizer.BurnCuts.cs|UsesBurnCutRules`).
+
+Step 2 (fact layer):
+- DONE 2026-12-05 (7.3 step 2, `SplitRuleV4FactLayerPinTests`): frozen copies of the fact readers with the fixed tier set, pinned equal to the version-3 helpers
+  and the Profile readers on shared cases; the measured tier of 4.8.1 only if it merged first
+  (3.1 ORBIT FACTS).
+
+Step 3 (judgment cells through the real pass):
+- DONE 2026-12-05 (7.3 step 3, `SplitRuleV4JudgmentTests.Build.cs`; "through the real pass" read
+  as the version-2 pass twice, stated there): The named cells of 7.3 step 3, the truncation property test (3.2), the reviewer's later-flight
+  flight (5.4), the fence set against the three `RewindPointAuthor` split types, and the line
+  against `EffectiveTipRecordingId` on every fixture tree (3.1 LINE, 11.4).
+
+Step 4 (dispatch, the production calls, each with its cell over the real pass, commit or union):
+- From step 3 (2026-12-05): keep the judgment ahead of the pass's boring-tail trim (3.9 order; on
+  trimmed rows the held tier and G1-missing read differently); do not let the scan's placement
+  move a cut across a fence (`ResolveCutPlace` snaps to the nearest section boundary, which can lie
+  before the fence when one recording flies through it); re-run the step 3 later-flight and
+  through-the-pass cells over the real version-4 pass.
+- `StampSplitRulesAtCommit` and `StampSplitRulesForSave` set `SplitPending` through
+  `PendingAtFirstStamp` on every row they stamp version 4, EVA and debris included (1.6).
+- The commit (the tree commit, the direct commit, the Re-Fly merge), after the stamps and before
+  the pass, calls `MarkCommitEnds`, the marker's only writer (1.6, revision 8); a cell over every
+  fixture tree: every judged line's last pending piece marked, no other judged row marked.
+- The pass builds each judged line's facts with `LoadCommitFacts` (3.9 step 2) and, after its merge
+  and split rounds, calls `ClearPendingAfterPass` with the judged rows and the covered EVA and
+  debris rows (1.6).
+- `CanAutoMerge`'s version-4 branch calls `MergeRefusal` AND keeps the version-2 join view (1.5,
+  3.9); cells over the real `CanAutoMerge`, including the EVA join
+  (`CanMergeContinuousEvaAtmoSurfaceBoundary`) and a debris join across a commit end.
+- `RecordingTreeSplitter` calls `OrganizeHeadAtSplit` on HEAD; `SupersedeCommit` calls
+  `ClearOnSupersede` on every row it supersedes (5.3).
+- The 5.4 append makes the new piece through `StartAppendedPiece` (no marker; cell: a live copy
+  cloned from a marked old tip, appended, unmarked until its own commit), moves every later-flight
+  reference to the new id, and writes the old tip only in the three listed ways (spawn stamp,
+  predicted part, chain fields of an unchained old tip); `SplitPieceFoldRefusal` refuses an
+  organized piece and the union never replaces one (1.7, 5.4).
+- The copies: `Recording` copy (Recording.cs:1276; `DeepClone`, Recording.cs:1450, through
+  `ApplyPersistenceArtifactsFrom`) copies both fields; the optimizer split halves
+  (RecordingOptimizer.cs:1885, CommittedListOptimizer.cs:644) copy `SplitPending` to both and
+  MOVE `SplitCommitEnd` to the second half only (cleared on the first, as `SplitAtSection` moves the
+  terminal fields); the Re-Fly splitter's TIP gets the marker the same way (1.5).
+- The merge round's survivor (REQUIRED cell): `MergeInto` (RecordingOptimizer.cs:1315) keeps the
+  first row's id, takes the second's end and moves the terminal fields, but not the marker today.
+  The design expects every such merge to run in a pass that then clears both rows; the build adds
+  the cell over the real merge round that proves it, and if a merge can run in a pass that leaves
+  the survivor pending, copies the second row's marker to it in the version-4 path.
+- The fork that starts exactly at a commit end recorded by that commit's own rows (3.1, revision
+  6, argued impossible and never given a cell): the build adds the cell, or the proof over the real
+  commit path that no such fork is made.
+- The line invariant of 3.1 stays asserted: in every judgment cell (`CheckedLines`), over every
+  fixture, and in the build's cells over the real pass.
+- The old-tip readers gated by `IsLinkedOldTip`: crew end states Unknown, the merge partner
+  finder's skip, the live take-over drop on the clone only, the predicted-part drop at the link,
+  and one cell per terminal-field reader that does not first resolve the chain tip (the grep of
+  5.4 RISK); the `v4CommittedEndOrbit` fallback only on that evidence.
+- The source-order gate `ReFlyMerge_RunsThePassBeforeTheSplit_SourceOrder` stays green, or an
+  equal gate replaces it when the build moves that code (5.3, 7.3).
+- The per-fixture row pins forced to version 4, the repeat-pass cell with a correction cut inside a
+  time-jump window, the version-4 cuts through `PlaceSplitOutsideDiscontinuity` (11.4), the
+  byte-equality cell R12 with its exception list, and the saved-before-commit cell (1.6, 7.3).
+- The logs of 3.10.
+
+Step 5 (flip):
+- Only after the saved-before-commit cell passes: `SplitRuleVersionCurrent` to 4, the codec round
+  trip, the forward-gate cell, the CHANGELOG line and todo entry, the live proof lanes with
+  `SplitRuleV4FixtureAlignmentTests`, a committed fixture with organized version-4 rows (6.2), the
+  pass time R8 (11.4), and the `CLAUDE.md` split-predicate paragraph (7.3 step 5).
