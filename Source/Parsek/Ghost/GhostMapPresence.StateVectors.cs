@@ -1757,17 +1757,20 @@ namespace Parsek
             {
                 gapGlideBodyFixedFallbackCount++;
                 // Rate-limited per ghost and reason: a sample with no same-section
-                // neighbour declines on every frame the glide dwells on it.
-                ParsekLog.WarnRateLimited(Tag,
-                    string.Format(ic, "gap-glide-inertial-decline-{0}-{1}",
-                        vessel.persistentId, inertialDeclineReason ?? "(null)"),
-                    string.Format(ic,
-                        "Gap-glide inertial seed declined for ghost pid={0} recIndex={1} body={2} "
-                        + "recordedUT={3:F2} shift={4:F1} reason={5}: falling back to body-fixed seed "
-                        + "(icon may rotate off the inertial orbit lines this frame)",
-                        vessel.persistentId, recordingIndex, body.name, point.ut,
-                        loopEpochShiftSeconds, inertialDeclineReason ?? "(null)"),
-                    5.0);
+                // neighbour declines on every frame the glide dwells on it. That decline is
+                // a designed data shape (Info); every other reason stays a Warn.
+                string declineKey = string.Format(ic, "gap-glide-inertial-decline-{0}-{1}",
+                    vessel.persistentId, inertialDeclineReason ?? "(null)");
+                string declineMessage = string.Format(ic,
+                    "Gap-glide inertial seed declined for ghost pid={0} recIndex={1} body={2} "
+                    + "recordedUT={3:F2} shift={4:F1} reason={5}: falling back to body-fixed seed "
+                    + "(icon may rotate off the inertial orbit lines this frame)",
+                    vessel.persistentId, recordingIndex, body.name, point.ut,
+                    loopEpochShiftSeconds, inertialDeclineReason ?? "(null)");
+                if (IsDesignedGapGlideInertialDecline(inertialDeclineReason))
+                    ParsekLog.InfoRateLimited(Tag, declineKey, declineMessage, 5.0);
+                else
+                    ParsekLog.WarnRateLimited(Tag, declineKey, declineMessage, 5.0);
             }
 
             // Aggregate proof-of-fire summary (shared key, ~5s window): a KSP.log capture must
@@ -1780,6 +1783,18 @@ namespace Parsek
                     + "(orbit-raise gaps reconstructed in inertial frame)",
                     gapGlideInertialSeedCount, gapGlideBodyFixedFallbackCount),
                 5.0);
+        }
+
+        /// <summary>
+        /// True for a gap-glide inertial decline that is a designed data shape, not a fault:
+        /// the glide sample has no recorded neighbour in its own section and body
+        /// (<see cref="OrbitReseed.GapGlidePairSingleSample"/>, a sample next to a section
+        /// seam), so the body-fixed seed is the expected answer. Pure.
+        /// </summary>
+        internal static bool IsDesignedGapGlideInertialDecline(string declineReason)
+        {
+            return string.Equals(
+                declineReason, OrbitReseed.GapGlidePairSingleSample, StringComparison.Ordinal);
         }
 
         /// <summary>

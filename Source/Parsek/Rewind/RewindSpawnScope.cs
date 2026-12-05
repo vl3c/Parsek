@@ -228,11 +228,21 @@ namespace Parsek
                 return scope;
 
             var keptHolders = new List<Recording>();
+            // The committed list and the committed trees hold the same recording objects
+            // (RecordingStore.CollectAllCommittedRecordings returns both), so each holder is
+            // decided once; Recording keeps reference equality.
+            var decidedHolders = new HashSet<Recording>();
+            int duplicateHolders = 0;
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording holder = recordings[i];
                 if (holder == null || holder.SpawnedVesselPersistentId == 0)
                     continue;
+                if (!decidedHolders.Add(holder))
+                {
+                    duplicateHolders++;
+                    continue;
+                }
                 uint pid = holder.SpawnedVesselPersistentId;
                 Recording adoptedMember = ForeignInventoryTransfer.FindAdoptedForeignVesselMember(
                     holder, recordings, transferMemberIds);
@@ -270,10 +280,10 @@ namespace Parsek
             if (!RecordingStore.SuppressLogging)
                 ParsekLog.Info("Rewind",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4}",
+                        "Rewind strip scope: adjustedUT={0} stripPids={1} keptHistoryPids={2} keptHolders={3} foreignAdoptedPids={4} duplicateHolderEntries={5}",
                         adjustedUT.ToString("F1", CultureInfo.InvariantCulture),
                         scope.StripPids.Count, scope.KeptPids.Count, scope.KeptHolderRecordingIds.Count,
-                        scope.ForeignAdoptedPids.Count));
+                        scope.ForeignAdoptedPids.Count, duplicateHolders));
             return scope;
         }
 
