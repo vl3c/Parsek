@@ -34,6 +34,10 @@ Not released yet.
 - **The Timeline's Launch row names the mission too:** "Launch: Mission (Ship)" when the two
   names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
 - **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
+- **The Timeline's Overview lists tech tree unlocks;** part purchases stay in Details.
+- **The Timeline no longer lists stock's automatic crew removals,** such as tourists leaving.
+- **The Timeline lists a crew assignment once per flight,** not again for each part of it.
+- **The Timeline's time column is narrower,** so event text sits closer to its time.
 - **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
 - **Debris appears without an on-screen message,** and merge messages and Real Spawn Control
   list only controllable vessels. (DEBRIS-APPEAR-NO-TOAST)
