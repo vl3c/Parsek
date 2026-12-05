@@ -72,6 +72,17 @@ namespace Parsek
         internal const float MaxEaseStepSeconds = 0.1f;
         /// <summary>The pre-turn starts no later than this much game time before the run end.</summary>
         internal const double PreTurnMinLeadGameSeconds = 3.0;
+        /// <summary>
+        /// The pre-turn window's cap in game time. The pre-turn holds an attitude fixed to the
+        /// body while the orbit carries the ghost on: 60 s is about 12 deg of a low Kerbin orbit
+        /// and well under a degree of a high one, still a "turn before the burn", where an
+        /// uncapped 1.5 s x rate is 75 s at 50x and 150,000 s at 100,000x (many orbits on a
+        /// held attitude). Ghosts draw only up to 50x, so the cap acts from 40x on; above it the
+        /// turn is not done at the seam and the seam ease finishes it from what is on screen.
+        /// </summary>
+        internal const double PreTurnMaxLeadGameSeconds = 60.0;
+        /// <summary>The pre-turn window is also at most this share of the run, so a short coast is not all turn.</summary>
+        internal const double PreTurnMaxRunFraction = 0.25;
         /// <summary>A coast plan not asked for in this long is dropped.</summary>
         internal const float PlanPruneAfterSeconds = 30.0f;
         private const float PruneIntervalSeconds = 2.0f;
@@ -123,6 +134,28 @@ namespace Parsek
             Skipped,
         }
 
+        /// <summary>
+        /// A plan's cache key: the recording id and the trajectory's runtime type. A re-aimed
+        /// trajectory wraps its recording and shares its id, and the same ghost's placements read
+        /// both (the re-aimed one for the transfer, the raw one for a continuation coast and the
+        /// trace), so an id-only key would rebuild on every alternation. Not the object itself:
+        /// a wrapper may be rebuilt for the same window and would then never hit.
+        /// </summary>
+        private struct PlanKey : IEquatable<PlanKey>
+        {
+            public string RecordingId;
+            public Type Kind;
+
+            public bool Equals(PlanKey o)
+                => string.Equals(RecordingId, o.RecordingId, StringComparison.Ordinal) && Kind == o.Kind;
+
+            public override bool Equals(object obj) => obj is PlanKey o && Equals(o);
+
+            public override int GetHashCode()
+                => ((RecordingId != null ? StringComparer.Ordinal.GetHashCode(RecordingId) : 0) * 397)
+                    ^ (Kind != null ? Kind.GetHashCode() : 0);
+        }
+
         private sealed class PlanEntry
         {
             public GhostCoastAttitudePlan plan;
@@ -147,8 +180,8 @@ namespace Parsek
 
         private readonly Dictionary<int, Track> tracks = new Dictionary<int, Track>();
         private readonly Dictionary<int, AxisEntry> axes = new Dictionary<int, AxisEntry>();
-        private readonly Dictionary<string, PlanEntry> plans = new Dictionary<string, PlanEntry>();
-        private readonly List<string> planPruneScratch = new List<string>();
+        private readonly Dictionary<PlanKey, PlanEntry> plans = new Dictionary<PlanKey, PlanEntry>();
+        private readonly List<PlanKey> planPruneScratch = new List<PlanKey>();
         private readonly List<int> pruneScratch = new List<int>();
         private PendingHandoff pendingHandoff;
         private int watchedGhostId;
@@ -216,7 +249,7 @@ namespace Parsek
         private void PrunePlans(float realTime)
         {
             planPruneScratch.Clear();
-            foreach (KeyValuePair<string, PlanEntry> kv in plans)
+            foreach (KeyValuePair<PlanKey, PlanEntry> kv in plans)
             {
                 if (realTime - kv.Value.lastUsedRealTime > PlanPruneAfterSeconds)
                     planPruneScratch.Add(kv.Key);
@@ -231,24 +264,31 @@ namespace Parsek
         /// <summary>
         /// The coast run of an aligned placement (design 5.1 rules 1-2): from the plan of
         /// <paramref name="traj"/> for a ghost whose nose axis is <paramref name="noseLocal"/>,
-        /// cached per recording id and rebuilt when the trajectory grows. With no trajectory,
-        /// a run of the placement's own segment alone.
+        /// cached per recording id and trajectory type and rebuilt when the trajectory grows.
+        /// With no trajectory, a run of the placement's own segment alone.
         /// </summary>
         internal GhostCoastRun ResolveCoastRun(IPlaybackTrajectory traj, Vector3 noseLocal,
-            double placementUT, OrbitSegment placementSegment, Func<string, double> bodyRadius)
+            double placementUT, OrbitSegment placementSegment, Func<string, double> bodyRadius,
+            Func<string, double> bodyRotationPeriod)
         {
             if (traj == null)
-                return GhostCoastAttitudePlan.Build(null, noseLocal, bodyRadius).Resolve(placementUT, placementSegment);
-            string key = traj.RecordingId ?? "<none>";
+                return GhostCoastAttitudePlan.Build(null, noseLocal, bodyRadius, bodyRotationPeriod)
+                    .Resolve(placementUT, placementSegment);
+            string id = traj.RecordingId ?? "<none>";
+            var key = new PlanKey { RecordingId = id, Kind = traj.GetType() };
             if (!plans.TryGetValue(key, out PlanEntry entry) || !entry.plan.IsCurrentFor(traj, noseLocal))
             {
                 bool rebuilt = entry != null;
-                entry = new PlanEntry { plan = GhostCoastAttitudePlan.Build(traj, noseLocal, bodyRadius) };
+                entry = new PlanEntry
+                {
+                    plan = GhostCoastAttitudePlan.Build(traj, noseLocal, bodyRadius, bodyRotationPeriod),
+                };
                 plans[key] = entry;
-                ParsekLog.VerboseRateLimited("GhostAttitude", "coast-plan|" + key,
+                PlanBuildsForTesting++;
+                ParsekLog.VerboseRateLimited("GhostAttitude", "coast-plan|" + id + "|" + key.Kind.Name,
                     string.Format(CultureInfo.InvariantCulture,
                         "Coast attitude plan {0}: rec={1} runs={2} sections={3} segments={4} endUT={5:F1}",
-                        rebuilt ? "rebuilt" : "built", key, entry.plan.RunCountForTesting,
+                        rebuilt ? "rebuilt" : "built", id, entry.plan.RunCountForTesting,
                         traj.TrackSections?.Count ?? 0, traj.OrbitSegments?.Count ?? 0, traj.EndUT), 5.0);
             }
             entry.lastUsedRealTime = frameRealTime;
@@ -256,6 +296,7 @@ namespace Parsek
         }
 
         internal int CachedPlanCountForTesting => plans.Count;
+        internal int PlanBuildsForTesting { get; private set; }
 
         /// <summary>
         /// The attitude to show for one controllable ghost on one frame: the target, or the
@@ -422,7 +463,7 @@ namespace Parsek
         /// <summary>
         /// Rule 3: the last part of a run turns from the aligned attitude to the recorded
         /// attitude the run ends in, held fixed to the body. Starts once the game time left is
-        /// at most max(3 s, 1.5 s x warp rate); runs <see cref="EaseSeconds"/> of capped real
+        /// within <see cref="PreTurnWindowGameSeconds"/>; runs <see cref="EaseSeconds"/> of capped real
         /// time; never goes back; holds the target when done.
         /// </summary>
         private Quaternion ApplyPreTurn(Track t, GhostAttitudeFrame f, Quaternion baseRot, Quaternion prevNow)
@@ -438,7 +479,7 @@ namespace Parsek
             double remaining = c.Run.EndUT - f.PlaybackUT;
             if (t.preTurn == PreTurnPhase.None)
             {
-                if (!ShouldStartPreTurn(remaining, f.WarpRate))
+                if (!ShouldStartPreTurn(remaining, f.WarpRate, c.Run.EndUT - c.Run.StartUT))
                     return baseRot;
                 float jump = TrajectoryMath.ComputeQuaternionAngleDegrees(baseRot, target);
                 t.preTurnRunStartUT = c.Run.StartUT;
@@ -491,16 +532,33 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The pre-turn's start: the game time left to the run end is at most
-        /// max(3 s, <see cref="EaseSeconds"/> x warp rate), so the turn ends about when the run does.
+        /// The pre-turn's start: the game time left to the run end is within
+        /// <see cref="PreTurnWindowGameSeconds"/>.
         /// </summary>
-        internal static bool ShouldStartPreTurn(double remainingGameSeconds, float warpRate)
+        internal static bool ShouldStartPreTurn(double remainingGameSeconds, float warpRate, double runLengthGameSeconds)
         {
             if (double.IsNaN(remainingGameSeconds) || double.IsInfinity(remainingGameSeconds)
                 || remainingGameSeconds < 0.0)
                 return false;
+            return remainingGameSeconds <= PreTurnWindowGameSeconds(warpRate, runLengthGameSeconds);
+        }
+
+        /// <summary>
+        /// The pre-turn window in game time: max(3 s, <see cref="EaseSeconds"/> x warp rate), so
+        /// the turn ends about when the run does, capped at the smaller of
+        /// <see cref="PreTurnMaxLeadGameSeconds"/> and <see cref="PreTurnMaxRunFraction"/> of the
+        /// run, never under 3 s (a run shorter than that turns over all of it). A run with no
+        /// known start (NaN or infinite length) takes the game-time cap alone.
+        /// </summary>
+        internal static double PreTurnWindowGameSeconds(float warpRate, double runLengthGameSeconds)
+        {
             double rate = warpRate > 1f ? warpRate : 1.0;
-            return remainingGameSeconds <= Math.Max(PreTurnMinLeadGameSeconds, EaseSeconds * rate);
+            double window = Math.Max(PreTurnMinLeadGameSeconds, EaseSeconds * rate);
+            double cap = PreTurnMaxLeadGameSeconds;
+            if (!double.IsNaN(runLengthGameSeconds) && !double.IsInfinity(runLengthGameSeconds)
+                && runLengthGameSeconds > 0.0)
+                cap = Math.Min(cap, PreTurnMaxRunFraction * runLengthGameSeconds);
+            return Math.Min(window, Math.Max(PreTurnMinLeadGameSeconds, cap));
         }
 
         private Quaternion ResolveFirstFrame(GhostAttitudeFrame f, GhostAttitudeClass cls)

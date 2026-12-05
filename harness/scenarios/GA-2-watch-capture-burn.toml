@@ -76,7 +76,7 @@ id = "GA-2-watch-capture-burn"
 # `Attitude seam skipped:` lines.
 #
 # WHY NOT ON AP-1 (checklist item 1): AP-1 flies the same moment, but its 600 s leg runs
-# at 50x, where the pre-turn starts at 75 s of game time left and cannot finish before
+# at 50x, where the pre-turn starts at 60 s of game time left (the cap) and cannot finish before
 # the seam (the seam ease takes over and no `pre-turn done` line is written), and AP-1's
 # armed residual windows were measured on that shape. GA-2 approaches the warp-out at 1x,
 # the player's view of a burn.

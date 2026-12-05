@@ -120,12 +120,25 @@ single frame.
    nearer the perpendicular the recording does not say which end leads):
    a. **next-recorded**: the recorded attitude the ship comes out of the run with: the first
       frame F0 of the Absolute section that ends the run, `cos = dot(F0.rotation * noseLocal,
-      unit(P(F1) - P(F0)))`, where P is the body-local Cartesian position of a frame
-      (`CelestialBody.GetRelSurfaceNVector` convention, the frame `srfRelRotation` lives in,
-      verified by decompile) and F1 the next frame of that section at least 0.05 s later.
-      A surface-relative difference, not the inertial velocity: they differ by about 8 percent
-      in low Kerbin orbit, which matters only near the perpendicular the threshold already
-      refuses. Skipped when that section is on another body than the run's last placement.
+      unit(v))` with `v = (P(F1) - P(F0)) / (F1.ut - F0.ut) + omega x P(mid)`, where P is the
+      body-local Cartesian position of a frame (`CelestialBody.GetRelSurfaceNVector`
+      convention, the frame `srfRelRotation` lives in, verified by decompile), F1 the next
+      frame at least 0.05 s later, `mid` the midpoint of P(F0) and P(F1), and
+      `omega x P = (2 pi / rotationPeriod) * (-P.z, 0, P.x)`, the inertial motion of a point
+      fixed to the surface (east; decompiled stock: `CelestialBody.angularVelocity =
+      Vector3d.down * 2 pi / rotationPeriod`, `getRFrmVel(p) = Cross(angularVelocity, p)`,
+      `Vessel.srf_velocity = orbit.GetVel() - getRFrmVelOrbit(orbit)`, `Vessel.east =
+      getRFrmVel(CoM).normalized`). The recorded frames are body-fixed, so the chord alone is
+      motion relative to the turning surface, while the aligned attitude decodes against the
+      inertial velocity: above synchronous orbit (Kerbin about 2,863 km) and on every Sun orbit
+      the surface-relative motion of a prograde orbit points backwards, so the frame's spin is
+      added back. A body with no usable rotation period (lookup miss, zero, negative) gives no
+      2a; a body that does not rotate counts as zero spin. F1 comes from F0's own section, or,
+      when that section holds no frame far enough on (older recordings close a post-warp
+      section after two frames 0.02 s apart), from the next Absolute section on the same body
+      when it is at most 5 s after F0 and no orbit segment or Relative stretch lies between
+      (a chord across a coast is not the motion at F0). Skipped when F0 is on another body than
+      the run's last placement.
    b. **warp-in**: the run's FIRST placement's recorded orbital-frame rotation,
       `cos = (ofr * noseLocal).z` (the orbital frame's +z is the velocity). The recorder stamps
       the ofr when the vessel goes on rails, so it is right at the run's start; it is not the
@@ -140,7 +153,13 @@ single frame.
    of the run turns from the aligned attitude to that frame's recorded attitude, held fixed to
    the body (`body.bodyTransform.rotation * F0.rotation`, what the Recorded placement shows at
    the seam, so the seam jump is about 0). The turn starts once the game time left to the run
-   end is at most `max(3 s, 1.5 s x current warp rate)`, runs 1.5 s of real time (smoothstep),
+   end is at most `max(3 s, 1.5 s x current warp rate)`, capped at the smaller of 60 game s
+   and a quarter of the run's length, never under 3 s (a shorter run turns over all of it):
+   the held attitude is fixed to the body while the orbit carries the ghost on, and 60 s is
+   about 12 deg of a low Kerbin orbit, still a turn before the burn, where 1.5 s x rate is
+   75 s at 50x and 150,000 s at 100,000x. Ghosts draw only up to 50x, so the cap acts from
+   40x on; there the turn is not done at the seam and the seam ease finishes it. It runs 1.5 s
+   of real time (smoothstep),
    never goes backwards (a warp drop during it does not swing it back), and once done holds the
    target until the seam. A turn not finished at the seam hands over to the existing post-seam
    ease from what is on screen. No turn when the jump is under 0.5 deg, when the run end is in
@@ -167,8 +186,12 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
 - Pure `GhostCoastAttitudePlan` (no Unity call; xUnit) answers, for one trajectory, a
   placement UT and the placement's segment: the run (start UT, end UT), the lead and its
   source (`next-recorded | warp-in | default`, with `cos`), and the pre-turn target (F0's
-  rotation, body name, F0's UT) or none. Cached per recording id, rebuilt when the trajectory's
-  point / section / segment counts or end UT change (a live recording grows).
+  rotation, body name, F0's UT) or none. Cached per recording id and trajectory type (a
+  re-aimed trajectory shares its recording's id, and one ghost reads both), rebuilt when an
+  O(1) change key moves (a live recording grows): the point / section / segment counts, the
+  last point's UT, the last section's end UT and frame count, the last segment's end UT. Not
+  `EndUT`, whose `Recording` getter walks the sections and segments on every aligned
+  placement of every ghost every frame.
 - The aligned display sites (`PositionGhostFromOrbit`, the checkpoint frames branch) receive the
   trajectory (threaded where they get none today), pick the signed aligned ofr, and register
   the run key, lead, run end UT and pre-turn target on the `GhostPosEntry`, so the LateUpdate

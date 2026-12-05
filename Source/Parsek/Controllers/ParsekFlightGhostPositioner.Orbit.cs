@@ -628,7 +628,7 @@ namespace Parsek
         {
             var coast = new GhostCoastPlacement
             {
-                Run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup),
+                Run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup, BodyRotationPeriodLookup),
                 SegmentStartUT = segment.startUT,
             };
             if (coast.Run.HasPreTurn)
@@ -653,6 +653,20 @@ namespace Parsek
         {
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
             return body != null ? body.Radius : double.NaN;
+        }
+
+        /// <summary>
+        /// A body's sidereal rotation period for rule 2a: positive infinity for a body that does
+        /// not rotate (stock <c>CBUpdate</c> advances no rotation then), NaN when there is no
+        /// such body.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ResolveBodyRotationPeriod(string bodyName)
+        {
+            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
+            if (body == null)
+                return double.NaN;
+            return body.rotates ? body.rotationPeriod : double.PositiveInfinity;
         }
 
         /// <summary>

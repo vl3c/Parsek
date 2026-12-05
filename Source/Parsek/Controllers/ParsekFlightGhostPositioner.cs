@@ -376,8 +376,9 @@ namespace Parsek
         // The body lookups below run per frame for every ghost. Each matcher is the predicate of
         // the List.Find lambda it replaced, with the name passed as an argument instead of
         // captured, so a lookup allocates no closure. The delegates are built once.
-        // The coast attitude plan's body radius lookup (rule 2a), built once.
+        // The coast attitude plan's body radius and rotation period lookups (rule 2a), built once.
         private static readonly Func<string, double> BodyRadiusLookup = ResolveBodyRadius;
+        private static readonly Func<string, double> BodyRotationPeriodLookup = ResolveBodyRotationPeriod;
         internal static readonly Func<CelestialBody, string, bool> BodyNameMatches =
             (b, name) => b.name == name;
         internal static readonly Func<CelestialBody, string, bool> LiveBodyBodyNameMatches =

@@ -72,7 +72,8 @@ namespace Parsek
     /// The coast attitude plan of one trajectory (design-ghost-attitude-seams.md 5): splits
     /// the trajectory into coast runs at its physics stretches and reads, once per run, which
     /// end of the ship leads. Pure: it reads the trajectory's sections, frames and segments and
-    /// a body radius lookup, and makes no Unity or KSP call, so xUnit drives it directly.
+    /// body radius and rotation period lookups, and makes no Unity or KSP call, so xUnit
+    /// drives it directly.
     /// </summary>
     internal sealed class GhostCoastAttitudePlan
     {
@@ -83,6 +84,12 @@ namespace Parsek
         internal const double MinLeadCos = 0.3;
         /// <summary>F1, the frame that gives the direction of motion, is at least this much after F0.</summary>
         internal const double MinDirectionSeconds = 0.05;
+        /// <summary>
+        /// An F1 taken from the next Absolute section (F0's own holds none far enough on) is at
+        /// most this much after F0: over a few seconds of a burn the chord from F0 to F1 still
+        /// points along the motion at F0, while a later frame would read a turned path.
+        /// </summary>
+        internal const double MaxNextSectionDirectionSeconds = 5.0;
 
         private enum StretchKind
         {
@@ -103,31 +110,90 @@ namespace Parsek
         private readonly List<OrbitSegment> segments = new List<OrbitSegment>();
         private readonly Dictionary<int, GhostCoastRun> runCache = new Dictionary<int, GhostCoastRun>();
         private readonly Func<string, double> bodyRadius;
+        private readonly Func<string, double> bodyRotationPeriod;
         private readonly Vector3 noseLocal;
+        private readonly ChangeKey builtFrom;
 
-        private readonly int pointCount;
-        private readonly int sectionCount;
-        private readonly int segmentCount;
-        private readonly double endUT;
+        /// <summary>
+        /// What a growing trajectory changes, read in O(1): the list counts and the last
+        /// element's end of each list. Not <c>EndUT</c>, whose getter walks the sections and
+        /// segments, while this is read on every aligned placement of every ghost every frame.
+        /// </summary>
+        private struct ChangeKey
+        {
+            public int Points;
+            public int Sections;
+            public int Segments;
+            public int LastSectionFrames;
+            public double LastPointUT;
+            public double LastSectionEndUT;
+            public double LastSegmentEndUT;
 
-        private GhostCoastAttitudePlan(IPlaybackTrajectory traj, Vector3 noseLocal, Func<string, double> bodyRadius)
+            internal static ChangeKey Of(IPlaybackTrajectory traj)
+            {
+                var k = new ChangeKey
+                {
+                    LastPointUT = double.NaN,
+                    LastSectionEndUT = double.NaN,
+                    LastSegmentEndUT = double.NaN,
+                };
+                if (traj == null)
+                    return k;
+                List<TrajectoryPoint> points = traj.Points;
+                if (points != null && points.Count > 0)
+                {
+                    k.Points = points.Count;
+                    k.LastPointUT = points[points.Count - 1].ut;
+                }
+                List<TrackSection> sections = traj.TrackSections;
+                if (sections != null && sections.Count > 0)
+                {
+                    k.Sections = sections.Count;
+                    TrackSection last = sections[sections.Count - 1];
+                    k.LastSectionEndUT = last.endUT;
+                    k.LastSectionFrames = last.frames?.Count ?? 0;
+                }
+                List<OrbitSegment> segs = traj.OrbitSegments;
+                if (segs != null && segs.Count > 0)
+                {
+                    k.Segments = segs.Count;
+                    k.LastSegmentEndUT = segs[segs.Count - 1].endUT;
+                }
+                return k;
+            }
+
+            internal bool SameAs(ChangeKey o)
+                => Points == o.Points && Sections == o.Sections && Segments == o.Segments
+                    && LastSectionFrames == o.LastSectionFrames
+                    && LastPointUT.Equals(o.LastPointUT)
+                    && LastSectionEndUT.Equals(o.LastSectionEndUT)
+                    && LastSegmentEndUT.Equals(o.LastSegmentEndUT);
+        }
+
+        private GhostCoastAttitudePlan(IPlaybackTrajectory traj, Vector3 noseLocal,
+            Func<string, double> bodyRadius, Func<string, double> bodyRotationPeriod)
         {
             this.noseLocal = noseLocal.sqrMagnitude > 1e-12f ? noseLocal.normalized : Vector3.up;
             this.bodyRadius = bodyRadius;
-            pointCount = traj?.Points?.Count ?? 0;
-            sectionCount = traj?.TrackSections?.Count ?? 0;
-            segmentCount = traj?.OrbitSegments?.Count ?? 0;
-            endUT = traj != null ? traj.EndUT : double.NaN;
+            this.bodyRotationPeriod = bodyRotationPeriod;
+            builtFrom = ChangeKey.Of(traj);
         }
 
         internal int RunCountForTesting => stretches.Count + 1;
         internal Vector3 NoseLocal => noseLocal;
 
-        /// <summary>Builds the plan of <paramref name="traj"/> for a ghost whose nose axis is <paramref name="noseLocal"/>.</summary>
+        /// <summary>
+        /// Builds the plan of <paramref name="traj"/> for a ghost whose nose axis is
+        /// <paramref name="noseLocal"/>. <paramref name="bodyRotationPeriod"/> gives a body's
+        /// sidereal rotation period in seconds (positive infinity: the body does not rotate);
+        /// rule 2a needs it, with <paramref name="bodyRadius"/>, to turn recorded body-fixed
+        /// motion into the inertial motion the aligned attitude decodes against.
+        /// </summary>
         internal static GhostCoastAttitudePlan Build(
-            IPlaybackTrajectory traj, Vector3 noseLocal, Func<string, double> bodyRadius)
+            IPlaybackTrajectory traj, Vector3 noseLocal, Func<string, double> bodyRadius,
+            Func<string, double> bodyRotationPeriod)
         {
-            var plan = new GhostCoastAttitudePlan(traj, noseLocal, bodyRadius);
+            var plan = new GhostCoastAttitudePlan(traj, noseLocal, bodyRadius, bodyRotationPeriod);
             if (traj == null)
                 return plan;
 
@@ -181,19 +247,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True while <paramref name="traj"/> still has the counts and end UT this plan was built
-        /// from (a live recording grows) and the ghost's nose axis is the same.
+        /// True while <paramref name="traj"/> still has the counts and last elements this plan
+        /// was built from (a live recording grows) and the ghost's nose axis is the same. O(1).
         /// </summary>
         internal bool IsCurrentFor(IPlaybackTrajectory traj, Vector3 nose)
         {
             if (traj == null)
                 return false;
             Vector3 n = nose.sqrMagnitude > 1e-12f ? nose.normalized : Vector3.up;
-            return (traj.Points?.Count ?? 0) == pointCount
-                && (traj.TrackSections?.Count ?? 0) == sectionCount
-                && (traj.OrbitSegments?.Count ?? 0) == segmentCount
-                && traj.EndUT.Equals(endUT)
-                && (n - noseLocal).sqrMagnitude < 1e-8f;
+            return (n - noseLocal).sqrMagnitude < 1e-8f && ChangeKey.Of(traj).SameAs(builtFrom);
         }
 
         /// <summary>
@@ -271,7 +333,7 @@ namespace Parsek
                     run.PreTurnSurfaceRelative = TrajectoryMath.PureNormalize(f0.rotation);
                     run.PreTurnBodyName = f0.bodyName;
                     run.PreTurnUT = f0.ut;
-                    if (TryNextRecordedCos(frames, out double cos2a))
+                    if (TryNextRecordedCos(endIdx, out double cos2a))
                     {
                         run.Cos = cos2a;
                         if (Math.Abs(cos2a) >= MinLeadCos)
@@ -318,42 +380,119 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Rule 2a's cosine: F0's recorded nose against the surface-relative direction of motion
-        /// from F0 to the first frame at least <see cref="MinDirectionSeconds"/> later.
+        /// Rule 2a's cosine: F0's recorded nose against the INERTIAL direction of motion at F0.
+        /// F1 is the first frame at least <see cref="MinDirectionSeconds"/> after F0 in F0's own
+        /// section, else in the next Absolute section on the same body when nothing else (a
+        /// Relative stretch, an orbit segment) lies between and it is at most
+        /// <see cref="MaxNextSectionDirectionSeconds"/> after F0 (older recordings close a
+        /// post-warp section after two frames 0.02 s apart). The recorded frames are body-fixed,
+        /// so the chord P(F1) - P(F0) is motion relative to the turning surface; the frame's own
+        /// spin is added back (<see cref="SurfaceFrameVelocity"/>) because the aligned attitude
+        /// decodes against the inertial velocity, and above synchronous orbit (Kerbin about
+        /// 2,863 km, every Sun orbit) the surface-relative motion of a prograde orbit points
+        /// backwards. A body with no usable rotation period gives no cosine (rule 2b decides).
         /// </summary>
-        private bool TryNextRecordedCos(List<TrajectoryPoint> frames, out double cos)
+        private bool TryNextRecordedCos(int endIdx, out double cos)
         {
             cos = double.NaN;
+            List<TrajectoryPoint> frames = stretches[endIdx].Frames;
             TrajectoryPoint f0 = frames[0];
-            int f1Index = -1;
-            for (int i = 1; i < frames.Count; i++)
-            {
-                if (frames[i].ut - f0.ut >= MinDirectionSeconds)
-                {
-                    f1Index = i;
-                    break;
-                }
-            }
-            if (f1Index < 0)
+            if (!TryFindDirectionFrame(endIdx, out TrajectoryPoint f1))
                 return false;
-            TrajectoryPoint f1 = frames[f1Index];
-            if (f1.bodyName != f0.bodyName || bodyRadius == null)
+            if (f1.bodyName != f0.bodyName || bodyRadius == null || bodyRotationPeriod == null)
                 return false;
             double radius = bodyRadius(f0.bodyName);
             if (double.IsNaN(radius) || double.IsInfinity(radius) || radius <= 0.0)
                 return false;
+            if (!TryAngularRate(bodyRotationPeriod(f0.bodyName), out double omega))
+                return false;
 
+            double dt = f1.ut - f0.ut;
             Vector3d p0 = BodyLocalPosition(f0.latitude, f0.longitude, f0.altitude, radius);
             Vector3d p1 = BodyLocalPosition(f1.latitude, f1.longitude, f1.altitude, radius);
-            Vector3d d = p1 - p0;
-            double dLen = Math.Sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-            if (!(dLen > 1e-6))
+            Vector3d spin = SurfaceFrameVelocity((p0 + p1) * 0.5, omega);
+            Vector3d v = (p1 - p0) / dt + spin;
+            double vLen = Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+            if (!(vLen > 1e-6))
                 return false;
             Quaternion rot = TrajectoryMath.PureNormalize(f0.rotation);
             Vector3 nose = TrajectoryMath.PureRotateVector(rot, noseLocal);
-            cos = (nose.x * d.x + nose.y * d.y + nose.z * d.z) / dLen;
+            cos = (nose.x * v.x + nose.y * v.y + nose.z * v.z) / vLen;
             return !double.IsNaN(cos);
         }
+
+        private bool TryFindDirectionFrame(int endIdx, out TrajectoryPoint f1)
+        {
+            List<TrajectoryPoint> frames = stretches[endIdx].Frames;
+            TrajectoryPoint f0 = frames[0];
+            for (int i = 1; i < frames.Count; i++)
+            {
+                if (frames[i].ut - f0.ut >= MinDirectionSeconds)
+                {
+                    f1 = frames[i];
+                    return true;
+                }
+            }
+            f1 = default(TrajectoryPoint);
+            if (endIdx + 1 >= stretches.Count || stretches[endIdx + 1].Kind != StretchKind.Absolute)
+                return false;
+            List<TrajectoryPoint> next = stretches[endIdx + 1].Frames;
+            for (int i = 0; i < next.Count; i++)
+            {
+                double dt = next[i].ut - f0.ut;
+                if (dt < MinDirectionSeconds)
+                    continue;
+                if (dt > MaxNextSectionDirectionSeconds || next[i].bodyName != f0.bodyName
+                    || HasSegmentBetween(f0.ut, next[i].ut))
+                    return false;
+                f1 = next[i];
+                return true;
+            }
+            return false;
+        }
+
+        // An orbit segment between F0 and F1 is a coast: the chord across it is not the motion at F0.
+        private bool HasSegmentBetween(double fromUT, double toUT)
+        {
+            for (int i = 0; i < segments.Count; i++)
+            {
+                if (segments[i].startUT < toUT && segments[i].endUT > fromUT)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A body's spin rate (rad/s) from its sidereal rotation period: positive infinity is a
+        /// body that does not rotate (rate 0); a lookup miss (NaN), zero, a negative or a
+        /// negative-infinite period is unusable.
+        /// </summary>
+        internal static bool TryAngularRate(double rotationPeriodSeconds, out double omega)
+        {
+            omega = 0.0;
+            if (double.IsPositiveInfinity(rotationPeriodSeconds))
+                return true;
+            if (double.IsNaN(rotationPeriodSeconds) || double.IsInfinity(rotationPeriodSeconds)
+                || rotationPeriodSeconds <= 0.0)
+                return false;
+            omega = 2.0 * Math.PI / rotationPeriodSeconds;
+            return true;
+        }
+
+        /// <summary>
+        /// The inertial velocity of a point fixed to the body's surface at body-local position
+        /// <paramref name="p"/> (body-local axes, y the spin axis), for a spin rate
+        /// <paramref name="omega"/> in rad/s: <c>omega * (-p.z, 0, p.x)</c>, the direction of
+        /// increasing longitude (east). Stock, decompiled KSP 1.12.5: <c>CelestialBody</c> sets
+        /// <c>angularVelocity = Vector3d.down * (2 pi / rotationPeriod)</c>,
+        /// <c>getRFrmVel(worldPos) = Vector3d.Cross(angularVelocity, worldPos - position)</c>
+        /// (standard component cross product), <c>Vessel.srf_velocity = orbit.GetVel() -
+        /// getRFrmVelOrbit(orbit)</c> and <c>Vessel.east = getRFrmVel(CoM).normalized</c>.
+        /// <c>Cross((0, -w, 0), p) = w * (-p.z, 0, p.x)</c>, and the body rotation is about that
+        /// same axis, so the result holds in the body-local frame too.
+        /// </summary>
+        internal static Vector3d SurfaceFrameVelocity(Vector3d p, double omega)
+            => new Vector3d(-omega * p.z, 0.0, omega * p.x);
 
         /// <summary>
         /// The body-local Cartesian position of a recorded frame, in the frame

@@ -414,7 +414,7 @@ namespace Parsek
         {
             if (!aligned || TrajectoryMath.IsSpinning(segment))
                 return forwardOfr;
-            GhostCoastRun run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup);
+            GhostCoastRun run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup, BodyRotationPeriodLookup);
             return run.Lead < 0 ? reversedOfr : forwardOfr;
         }
 

@@ -17,7 +17,16 @@ namespace Parsek.Tests
     public class GhostCoastAttitudeTests : IDisposable
     {
         private const double Radius = 600000.0;
-        private static readonly Func<string, double> KerbinRadius = name => name == "Kerbin" ? Radius : 200000.0;
+        private const double SunRadius = 261600000.0;
+        private const double KerbinPeriod = 21549.425;
+        private const double SunPeriod = 432000.0;
+        private const double KerbinMu = 3.5316e12;
+        private const double SunMu = 1.1723328e18;
+        private static readonly Func<string, double> KerbinRadius
+            = name => name == "Kerbin" ? Radius : name == "Sun" ? SunRadius : 200000.0;
+        // Stock sidereal rotation periods (s); the Mun's is its orbital period (tidally locked).
+        private static readonly Func<string, double> Periods
+            = name => name == "Kerbin" ? KerbinPeriod : name == "Sun" ? SunPeriod : name == "Mun" ? 138984.38 : double.NaN;
         private static readonly Vector3 NoseUp = Vector3.up;
 
         private readonly List<string> logLines = new List<string>();
@@ -136,7 +145,7 @@ namespace Parsek.Tests
         {
             // Warp-in says prograde (+0.96), the ship came out of warp retrograde (-0.86):
             // the recording's real turn-around, which 2a must win (a lander in the 1.0.4 play test).
-            var plan = GhostCoastAttitudePlan.Build(OneCoast(0.96, Absolute(EastboundFrames(100.0, -0.86))), NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(OneCoast(0.96, Absolute(EastboundFrames(100.0, -0.86))), NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(50.0, Segment(10.0, 100.0, 0.96));
             Assert.True(run.Valid);
             Assert.Equal(-1, run.Lead);
@@ -158,7 +167,7 @@ namespace Parsek.Tests
         {
             // Warp-in is retro at -0.9: a sub-threshold end frame falls through to it, a passing
             // one sets the lead by its own sign.
-            var plan = GhostCoastAttitudePlan.Build(OneCoast(-0.9, Absolute(EastboundFrames(100.0, endCos))), NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(OneCoast(-0.9, Absolute(EastboundFrames(100.0, endCos))), NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(50.0, Segment(10.0, 100.0, -0.9));
             Assert.Equal(expectedSource, GhostCoastAttitudePlan.SourceToken(run.Source));
             Assert.Equal(expectedLead, run.Lead);
@@ -175,7 +184,7 @@ namespace Parsek.Tests
         {
             // An open run (no frame after it): only the warp-in attitude can say.
             var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, ofrCos)));
-            GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius).Resolve(50.0, Segment(10.0, 100.0, ofrCos));
+            GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods).Resolve(50.0, Segment(10.0, 100.0, ofrCos));
             Assert.Equal(expectedLead, run.Lead);
             Assert.Equal(expectedSource, GhostCoastAttitudePlan.SourceToken(run.Source));
             Assert.True(double.IsPositiveInfinity(run.EndUT));
@@ -187,7 +196,7 @@ namespace Parsek.Tests
         public void NoOfr_NoEndFrame_IsDefaultEnginesBehind()
         {
             var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, double.NaN)));
-            GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius).Resolve(50.0, Segment(10.0, 100.0, double.NaN));
+            GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods).Resolve(50.0, Segment(10.0, 100.0, double.NaN));
             Assert.Equal(1, run.Lead);
             Assert.Equal(GhostCoastLeadSource.Default, run.Source);
             Assert.True(double.IsNaN(run.Cos));
@@ -203,7 +212,7 @@ namespace Parsek.Tests
             var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)),
                 Checkpoint(Segment(10.0, 60.0, -0.95, "Kerbin")),
                 Checkpoint(Segment(60.0, 100.0, 0.95, "Mun")));
-            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods);
             GhostCoastRun early = plan.Resolve(30.0, Segment(10.0, 60.0, -0.95, "Kerbin"));
             GhostCoastRun late = plan.Resolve(80.0, Segment(60.0, 100.0, 0.95, "Mun"));
             Assert.Equal(-1, early.Lead);
@@ -219,7 +228,7 @@ namespace Parsek.Tests
                 Checkpoint(Segment(10.0, 100.0, 0.9)),
                 Absolute(EastboundFrames(100.0, -0.9)),
                 Checkpoint(Segment(110.0, 200.0, 0.9)));
-            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods);
             GhostCoastRun first = plan.Resolve(50.0, Segment(10.0, 100.0, 0.9));
             GhostCoastRun second = plan.Resolve(150.0, Segment(110.0, 200.0, 0.9));
             Assert.Equal(2.0, first.StartUT);
@@ -237,7 +246,7 @@ namespace Parsek.Tests
         [Fact]
         public void RelativeRunEnd_GivesNoNextRecordedAndNoPreTurn()
         {
-            var plan = GhostCoastAttitudePlan.Build(OneCoast(-0.9, Relative(EastboundFrames(100.0, 0.9))), NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(OneCoast(-0.9, Relative(EastboundFrames(100.0, 0.9))), NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(50.0, Segment(10.0, 100.0, -0.9));
             Assert.Equal(100.0, run.EndUT);
             Assert.False(run.HasPreTurn);
@@ -249,7 +258,7 @@ namespace Parsek.Tests
         public void PredictedRunEnd_GivesNoNextRecorded()
         {
             var plan = GhostCoastAttitudePlan.Build(
-                OneCoast(double.NaN, Absolute(EastboundFrames(100.0, -0.9), TrackSectionSource.Predicted)), NoseUp, KerbinRadius);
+                OneCoast(double.NaN, Absolute(EastboundFrames(100.0, -0.9), TrackSectionSource.Predicted)), NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(50.0, Segment(10.0, 100.0, double.NaN));
             Assert.False(run.HasPreTurn);
             Assert.Equal(GhostCoastLeadSource.Default, run.Source);
@@ -258,7 +267,7 @@ namespace Parsek.Tests
         [Fact]
         public void EndFrameOnAnotherBody_IsSkipped()
         {
-            var plan = GhostCoastAttitudePlan.Build(OneCoast(0.9, Absolute(EastboundFrames(100.0, -0.9, body: "Mun"))), NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(OneCoast(0.9, Absolute(EastboundFrames(100.0, -0.9, body: "Mun"))), NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(50.0, Segment(10.0, 100.0, 0.9));
             Assert.False(run.HasPreTurn);
             Assert.Equal(GhostCoastLeadSource.WarpIn, run.Source);
@@ -271,7 +280,7 @@ namespace Parsek.Tests
             var frames = EastboundFrames(100.0, -0.9);
             frames.RemoveRange(1, 2);
             frames.Add(Point(100.02, 0.0001, frames[0].rotation, "Kerbin"));
-            var plan = GhostCoastAttitudePlan.Build(OneCoast(0.9, Absolute(frames)), NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(OneCoast(0.9, Absolute(frames)), NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(50.0, Segment(10.0, 100.0, 0.9));
             Assert.True(run.HasPreTurn);
             Assert.Equal(GhostCoastLeadSource.WarpIn, run.Source);
@@ -282,7 +291,7 @@ namespace Parsek.Tests
         {
             // The recording ends in physics frames; the coast past its end is its own run.
             var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)));
-            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods);
             GhostCoastRun run = plan.Resolve(500.0, Segment(2.0, 1000.0, -0.8));
             Assert.Equal(-1, run.Lead);
             Assert.Equal(GhostCoastLeadSource.WarpIn, run.Source);
@@ -292,7 +301,7 @@ namespace Parsek.Tests
         [Fact]
         public void NoTrajectory_ReadsThePlacementsSegment()
         {
-            GhostCoastRun run = GhostCoastAttitudePlan.Build(null, NoseUp, KerbinRadius).Resolve(5.0, Segment(0.0, 10.0, -0.5));
+            GhostCoastRun run = GhostCoastAttitudePlan.Build(null, NoseUp, KerbinRadius, Periods).Resolve(5.0, Segment(0.0, 10.0, -0.5));
             Assert.Equal(-1, run.Lead);
             Assert.True(double.IsNegativeInfinity(run.StartUT));
             Assert.Equal("[start,open]", GhostCoastAttitudePlan.FormatRunBounds(run));
@@ -303,20 +312,20 @@ namespace Parsek.Tests
         {
             // The same recording read with an inverted nose leads the other way.
             var traj = OneCoast(0.9, Absolute(EastboundFrames(100.0, -0.9)));
-            Assert.Equal(-1, GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius).Resolve(50.0, Segment(10.0, 100.0, 0.9)).Lead);
-            Assert.Equal(1, GhostCoastAttitudePlan.Build(traj, -NoseUp, KerbinRadius).Resolve(50.0, Segment(10.0, 100.0, 0.9)).Lead);
+            Assert.Equal(-1, GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods).Resolve(50.0, Segment(10.0, 100.0, 0.9)).Lead);
+            Assert.Equal(1, GhostCoastAttitudePlan.Build(traj, -NoseUp, KerbinRadius, Periods).Resolve(50.0, Segment(10.0, 100.0, 0.9)).Lead);
         }
 
         [Fact]
         public void Plan_IsRebuiltWhenTheTrajectoryGrows()
         {
             var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)));
-            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius);
+            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods);
             Assert.True(plan.IsCurrentFor(traj, NoseUp));
             Assert.False(plan.IsCurrentFor(traj, -NoseUp));
 
             var seams = new GhostAttitudeSeams();
-            GhostCoastRun open = seams.ResolveCoastRun(traj, NoseUp, 50.0, Segment(10.0, 100.0, 0.9), KerbinRadius);
+            GhostCoastRun open = seams.ResolveCoastRun(traj, NoseUp, 50.0, Segment(10.0, 100.0, 0.9), KerbinRadius, Periods);
             Assert.True(double.IsPositiveInfinity(open.EndUT));
             Assert.Equal(1, seams.CachedPlanCountForTesting);
 
@@ -324,11 +333,256 @@ namespace Parsek.Tests
             traj.EndUTOverride = 102.0;
             logClock = 10.0;
             Assert.False(plan.IsCurrentFor(traj, NoseUp));
-            GhostCoastRun closed = seams.ResolveCoastRun(traj, NoseUp, 50.0, Segment(10.0, 100.0, 0.9), KerbinRadius);
+            GhostCoastRun closed = seams.ResolveCoastRun(traj, NoseUp, 50.0, Segment(10.0, 100.0, 0.9), KerbinRadius, Periods);
             Assert.Equal(100.0, closed.EndUT);
             Assert.Equal(-1, closed.Lead);
             Assert.Equal(1, seams.CachedPlanCountForTesting);
             Assert.Contains(logLines, l => l.Contains("[GhostAttitude]") && l.Contains("Coast attitude plan rebuilt: rec=rec"));
+        }
+
+        [Fact]
+        public void Plan_KeyIgnoresEndUT_ButSeesAGrowingLastSection()
+        {
+            var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)));
+            var plan = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods);
+            // EndUT is not part of the key (its Recording getter walks the lists every frame).
+            traj.EndUTOverride = 5000.0;
+            Assert.True(plan.IsCurrentFor(traj, NoseUp));
+            // A frame appended to the last section's list, or a moved last end, is seen.
+            TrackSection first = traj.TrackSections[0];
+            var grown = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)));
+            var gplan = GhostCoastAttitudePlan.Build(grown, NoseUp, KerbinRadius, Periods);
+            TrackSection last = grown.TrackSections[1];
+            last.endUT = 120.0;
+            grown.TrackSections[1] = last;
+            Assert.False(gplan.IsCurrentFor(grown, NoseUp));
+            var framesGrow = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)));
+            var fplan = GhostCoastAttitudePlan.Build(framesGrow, NoseUp, KerbinRadius, Periods);
+            framesGrow.TrackSections[0].frames.Add(Point(3.0, 0.03, first.frames[0].rotation, "Kerbin"));
+            Assert.False(fplan.IsCurrentFor(framesGrow, NoseUp));
+        }
+
+        [Fact]
+        public void PlanCache_RawAndReaimedOfOneRecording_Coexist()
+        {
+            // A re-aimed trajectory shares its recording's id; the same ghost reads both (the
+            // re-aimed one for the transfer, the raw one for a continuation coast and the trace).
+            var raw = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)));
+            var reaimed = new Parsek.Reaim.ReaimedTrajectory(raw, new List<OrbitSegment> { Segment(10.0, 400.0, -0.9) });
+            Assert.Equal(raw.RecordingId, reaimed.RecordingId);
+            var seams = new GhostAttitudeSeams();
+            for (int i = 0; i < 6; i++)
+            {
+                GhostCoastRun a = seams.ResolveCoastRun(raw, NoseUp, 50.0, Segment(10.0, 100.0, 0.9), KerbinRadius, Periods);
+                GhostCoastRun b = seams.ResolveCoastRun(reaimed, NoseUp, 50.0, Segment(10.0, 400.0, -0.9), KerbinRadius, Periods);
+                Assert.Equal(1, a.Lead);
+                Assert.Equal(-1, b.Lead);
+            }
+            Assert.Equal(2, seams.PlanBuildsForTesting);
+            Assert.Equal(2, seams.CachedPlanCountForTesting);
+            Assert.DoesNotContain(logLines, l => l.Contains("Coast attitude plan rebuilt"));
+        }
+
+        // ---------------- rule 2a: inertial direction of motion ----------------
+
+        /// <summary>
+        /// Three equatorial frames from <paramref name="ut"/> at <paramref name="alt"/>, the
+        /// body-fixed longitude stepping <paramref name="lonRateDegPerSec"/>, the nose (root +Y)
+        /// turned <paramref name="noseAngleDeg"/> about +X: 90 is +Z, east at longitude 0
+        /// (inertial prograde for an eastward orbit), -90 is west.
+        /// </summary>
+        private static List<TrajectoryPoint> EquatorialFrames(double ut, string body, double alt,
+            double lonRateDegPerSec, float noseAngleDeg, double dt = 1.0)
+        {
+            Quaternion rot = TrajectoryMath.PureAngleAxis(noseAngleDeg, Vector3.right);
+            var frames = new List<TrajectoryPoint>();
+            for (int i = 0; i < 3; i++)
+                frames.Add(new TrajectoryPoint
+                {
+                    ut = ut + i * dt,
+                    latitude = 0.0,
+                    longitude = i * dt * lonRateDegPerSec,
+                    altitude = alt,
+                    rotation = rot,
+                    bodyName = body,
+                });
+            return frames;
+        }
+
+        private static double CircularRateDeg(double mu, double r) => Math.Sqrt(mu / (r * r * r)) * 180.0 / Math.PI;
+
+        /// <summary>A coast on <paramref name="body"/> with no warp-in ofr, ended by <paramref name="end"/>.</summary>
+        private static GhostCoastRun ResolveEndedBy(List<TrajectoryPoint> end, string body,
+            Func<string, double> periods = null)
+        {
+            var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)),
+                Checkpoint(Segment(10.0, 100.0, double.NaN, body)), Absolute(end));
+            return GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, periods ?? Periods)
+                .Resolve(50.0, Segment(10.0, 100.0, double.NaN, body));
+        }
+
+        [Fact]
+        public void NextRecorded_AboveSynchronousOrbit_ReadsInertialPrograde()
+        {
+            // Review repro: 5,000 km over Kerbin, above synchronous orbit (about 2,863 km), so the
+            // body-fixed longitude runs backwards (orbit 8.12e-3 deg/s, surface 1.6706e-2 deg/s)
+            // while the nose points east, inertial prograde. The chord alone read lead -1.
+            var frames = EquatorialFrames(100.0, "Kerbin", 5000000.0, 8.12e-3 - 1.6706e-2, 90f);
+            GhostCoastRun run = ResolveEndedBy(frames, "Kerbin");
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, run.Source);
+            Assert.Equal(1, run.Lead);
+            Assert.InRange(run.Cos, 0.99, 1.0001);
+
+            // The same frames on a body that does not rotate are read as they are: backwards.
+            GhostCoastRun still = ResolveEndedBy(frames, "Kerbin", name => double.PositiveInfinity);
+            Assert.Equal(-1, still.Lead);
+        }
+
+        [Fact]
+        public void NextRecorded_AboveSynchronousOrbit_RetrogradeNose_LeadsAgainst()
+        {
+            var frames = EquatorialFrames(100.0, "Kerbin", 5000000.0, 8.12e-3 - 1.6706e-2, -90f);
+            GhostCoastRun run = ResolveEndedBy(frames, "Kerbin");
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, run.Source);
+            Assert.Equal(-1, run.Lead);
+            Assert.InRange(run.Cos, -1.0001, -0.99);
+        }
+
+        [Fact]
+        public void NextRecorded_Heliocentric_ReadsInertialPrograde()
+        {
+            // A Sun orbit at Kerbin's distance: 3.9e-5 deg/s inertial against the Sun's spin of
+            // 8.3e-4 deg/s, so the body-fixed longitude runs backwards about 20 times as fast.
+            double r = 13599840256.0;
+            double lonRate = CircularRateDeg(SunMu, r) - 360.0 / SunPeriod;
+            Assert.True(lonRate < 0.0);
+            var frames = EquatorialFrames(100.0, "Sun", r - SunRadius, lonRate, 90f, dt: 10.0);
+            GhostCoastRun run = ResolveEndedBy(frames, "Sun");
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, run.Source);
+            Assert.Equal(1, run.Lead);
+            Assert.InRange(run.Cos, 0.99, 1.0001);
+        }
+
+        [Theory]
+        [InlineData(90f, 1)]
+        [InlineData(-90f, -1)]
+        public void NextRecorded_LowKerbinOrbit_StillRight(float noseAngle, int expectedLead)
+        {
+            double lonRate = CircularRateDeg(KerbinMu, Radius + 80000.0) - 360.0 / KerbinPeriod;
+            var frames = EquatorialFrames(100.0, "Kerbin", 80000.0, lonRate, noseAngle);
+            GhostCoastRun run = ResolveEndedBy(frames, "Kerbin");
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, run.Source);
+            Assert.Equal(expectedLead, run.Lead);
+            Assert.InRange(Math.Abs(run.Cos), 0.99, 1.0001);
+        }
+
+        [Theory]
+        [InlineData(90f, 1)]
+        [InlineData(-90f, -1)]
+        public void SpinSign_ASurfaceFixedPointMovesEast(float noseAngle, int expectedLead)
+        {
+            // Pins the spin sign. Stock, decompiled KSP 1.12.5 CelestialBody:
+            // angularVelocity = Vector3d.down * (2 pi / rotationPeriod) and
+            // getRFrmVel(p) = Vector3d.Cross(angularVelocity, p - position); Vessel:
+            // srf_velocity = orbit.GetVel() - getRFrmVelOrbit(orbit), east = getRFrmVel(CoM).normalized.
+            // So a point fixed to the surface (constant lat / lon) moves inertially toward
+            // increasing longitude: at longitude 0 that is +Z body-local.
+            var frames = EquatorialFrames(100.0, "Kerbin", 1000.0, 0.0, noseAngle);
+            GhostCoastRun run = ResolveEndedBy(frames, "Kerbin");
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, run.Source);
+            Assert.Equal(expectedLead, run.Lead);
+
+            Vector3d p = GhostCoastAttitudePlan.BodyLocalPosition(0.0, 0.0, 0.0, Radius);
+            Vector3d v = GhostCoastAttitudePlan.SurfaceFrameVelocity(p, 2.0 * Math.PI / KerbinPeriod);
+            AssertVector(new Vector3d(0.0, 0.0, 2.0 * Math.PI / KerbinPeriod * Radius), v);
+            // And the direction of increasing longitude at longitude 90 (+Z) is -X.
+            Vector3d q = GhostCoastAttitudePlan.BodyLocalPosition(0.0, 90.0, 0.0, Radius);
+            Assert.True(GhostCoastAttitudePlan.SurfaceFrameVelocity(q, 1.0).x < -0.99 * Radius);
+        }
+
+        [Theory]
+        [InlineData(double.NaN)]
+        [InlineData(0.0)]
+        [InlineData(-100.0)]
+        [InlineData(double.NegativeInfinity)]
+        public void NoUsableRotationPeriod_GivesNoNextRecorded(double period)
+        {
+            var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)),
+                Checkpoint(Segment(10.0, 100.0, 0.9)), Absolute(EastboundFrames(100.0, -0.9)));
+            GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, name => period)
+                .Resolve(50.0, Segment(10.0, 100.0, 0.9));
+            Assert.Equal(GhostCoastLeadSource.WarpIn, run.Source);
+            Assert.Equal(1, run.Lead);
+            Assert.True(run.HasPreTurn, "the pre-turn target does not need the direction");
+            Assert.False(GhostCoastAttitudePlan.TryAngularRate(period, out _));
+        }
+
+        [Fact]
+        public void AngularRate_PositiveInfinityIsANonRotatingBody()
+        {
+            Assert.True(GhostCoastAttitudePlan.TryAngularRate(double.PositiveInfinity, out double still));
+            Assert.Equal(0.0, still);
+            Assert.True(GhostCoastAttitudePlan.TryAngularRate(KerbinPeriod, out double kerbin));
+            Assert.InRange(kerbin, 2.9156e-4, 2.9158e-4);
+        }
+
+        // ---------------- rule 2a: F1 from the next section ----------------
+
+        /// <summary>F0's section: two frames 0.02 s apart (an older recording's post-warp section).</summary>
+        private static List<TrajectoryPoint> ShortSection(double ut, double cos)
+        {
+            List<TrajectoryPoint> f = EastboundFrames(ut, cos);
+            return new List<TrajectoryPoint> { f[0], Point(ut + 0.02, 0.0002, f[0].rotation, "Kerbin") };
+        }
+
+        private static List<TrajectoryPoint> Continuing(double ut, double cos, double lon0, string body = "Kerbin")
+        {
+            List<TrajectoryPoint> f = EastboundFrames(ut, cos, body);
+            return new List<TrajectoryPoint>
+            {
+                Point(ut, lon0, f[0].rotation, body),
+                Point(ut + 1.0, lon0 + 0.01, f[0].rotation, body),
+            };
+        }
+
+        [Fact]
+        public void NextRecorded_TakesF1FromTheNextAbsoluteSection()
+        {
+            var traj = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)),
+                Absolute(ShortSection(100.0, -0.9)), Absolute(Continuing(100.04, -0.9, 0.0004)));
+            GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods)
+                .Resolve(50.0, Segment(10.0, 100.0, 0.9));
+            Assert.Equal(GhostCoastLeadSource.NextRecorded, run.Source);
+            Assert.Equal(-1, run.Lead);
+            Assert.InRange(run.Cos, -0.91, -0.89);
+            Assert.Equal(100.0, run.EndUT);
+        }
+
+        [Fact]
+        public void NextRecorded_NextSection_NotAcrossACoast_ARelativeStretch_OrALongGap()
+        {
+            // An orbit segment between: the chord would cross a coast.
+            var coastBetween = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)),
+                Absolute(ShortSection(100.0, -0.9)), Checkpoint(Segment(100.02, 102.0, 0.9)),
+                Absolute(Continuing(102.0, -0.9, 0.02)));
+            // A Relative stretch between.
+            var relativeBetween = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)),
+                Absolute(ShortSection(100.0, -0.9)), Relative(Continuing(100.04, -0.9, 0.0004)),
+                Absolute(Continuing(101.5, -0.9, 0.015)));
+            // The next frame is more than 5 s on.
+            var longGap = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)),
+                Absolute(ShortSection(100.0, -0.9)), Absolute(Continuing(105.1, -0.9, 0.051)));
+            // The next section is on another body.
+            var otherBody = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)),
+                Absolute(ShortSection(100.0, -0.9)), Absolute(Continuing(100.04, -0.9, 0.0004, "Mun")));
+            foreach (MockTrajectory traj in new[] { coastBetween, relativeBetween, longGap, otherBody })
+            {
+                GhostCoastRun run = GhostCoastAttitudePlan.Build(traj, NoseUp, KerbinRadius, Periods)
+                    .Resolve(50.0, Segment(10.0, 100.0, 0.9));
+                Assert.Equal(GhostCoastLeadSource.WarpIn, run.Source);
+                Assert.Equal(1, run.Lead);
+                Assert.True(run.HasPreTurn);
+            }
         }
 
         // ---------------- seams: frames ----------------
@@ -386,14 +640,44 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(3.0, 1f, true)]
         [InlineData(3.1, 1f, false)]
-        [InlineData(149.0, 100f, true)]
-        [InlineData(151.0, 100f, false)]
+        [InlineData(14.9, 10f, true)]
+        [InlineData(15.1, 10f, false)]
         [InlineData(4.0, 2f, false)]
         [InlineData(-0.1, 1f, false)]
         [InlineData(double.PositiveInfinity, 1f, false)]
         public void PreTurnStart_IsMaxOfThreeSecondsAndOnePointFiveRealSecondsOfWarp(double remaining, float rate, bool expected)
         {
-            Assert.Equal(expected, GhostAttitudeSeams.ShouldStartPreTurn(remaining, rate));
+            Assert.Equal(expected, GhostAttitudeSeams.ShouldStartPreTurn(remaining, rate, 10000.0));
+        }
+
+        [Theory]
+        [InlineData(1f, 1000.0, 3.0)]
+        [InlineData(10f, 1000.0, 15.0)]
+        [InlineData(30f, 1000.0, 45.0)]
+        [InlineData(50f, 1000.0, 60.0)]
+        [InlineData(100000f, 1000.0, 60.0)]
+        [InlineData(100000f, double.PositiveInfinity, 60.0)]
+        [InlineData(100f, double.NaN, 60.0)]
+        [InlineData(10f, 40.0, 10.0)]
+        [InlineData(10f, 8.0, 3.0)]
+        [InlineData(1f, 2.0, 3.0)]
+        public void PreTurnWindow_IsCappedAtSixtyGameSecondsAndAQuarterOfTheRun(float rate, double runLength, double expected)
+        {
+            Assert.Equal(expected, GhostAttitudeSeams.PreTurnWindowGameSeconds(rate, runLength), 6);
+        }
+
+        [Fact]
+        public void PreTurn_HighWarp_StartsAtTheCapNotAtOnePointFiveRealSeconds()
+        {
+            var seams = new GhostAttitudeSeams();
+            GhostCoastPlacement coast = Coast(0.0, 10000.0, 1, 10.0);
+            int frame = 0;
+            float rt = 0f;
+            // At 100x the uncapped window is 150 s; capped it is 60 s.
+            PlayAligned(seams, ref frame, ref rt, 9850.0, 9, coast, rate: 100f, utStep: 10.0);
+            Assert.DoesNotContain(logLines, l => l.Contains("Attitude pre-turn: rec=recA"));
+            PlayAligned(seams, ref frame, ref rt, 9940.0, 1, coast, rate: 100f, utStep: 10.0);
+            Assert.Contains(logLines, l => l.Contains("Attitude pre-turn: rec=recA runEnd=10000.0 remainingGame=60.0 rate=100"));
         }
 
         [Fact]
@@ -464,11 +748,11 @@ namespace Parsek.Tests
             GhostCoastPlacement coast = Coast(0.0, 10000.0, 1, 10.0);
             int frame = 0;
             float rt = 0f;
-            // At 100x the turn starts 150 s out.
-            PlayAligned(seams, ref frame, ref rt, 9860.0, 5, coast, rate: 100f, utStep: 10.0);
-            Assert.Contains(logLines, l => l.Contains("Attitude pre-turn: rec=recA") && l.Contains("rate=100"));
-            // Then warp drops to 1x with 100 s left: the turn keeps going forward.
-            List<Quaternion> after = PlayAligned(seams, ref frame, ref rt, 9900.1, 20, coast, rate: 1f);
+            // At 30x the turn starts 45 s out.
+            PlayAligned(seams, ref frame, ref rt, 9950.0, 5, coast, rate: 30f, utStep: 5.0);
+            Assert.Contains(logLines, l => l.Contains("Attitude pre-turn: rec=recA") && l.Contains("remainingGame=45.0 rate=30"));
+            // Then warp drops to 1x with 30 s left: the turn keeps going forward.
+            List<Quaternion> after = PlayAligned(seams, ref frame, ref rt, 9970.1, 20, coast, rate: 1f);
             float last = float.MaxValue;
             foreach (Quaternion q in after)
             {
