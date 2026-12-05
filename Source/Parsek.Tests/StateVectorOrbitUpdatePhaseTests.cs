@@ -355,6 +355,48 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity: body=Kerbin ut=500.00"));
         }
 
+        [UnityEntryFact]
+        public void Reseed_ZeroSeedVelocity_KeepsTheOrbitTheGhostHas()
+        {
+            var vessel = Ghost(9135, withDriver: true);
+            Orbit before = vessel.orbitDriver.orbit;
+
+            GhostMapPresence.ReseedStateVectorOrbitBodyFixed(
+                3, Rec("r0"), Pt(500), 500.0, vessel, Kerbin(), Frame("absolute"),
+                new Vector3d(700000.0, 0.0, 0.0), 250.0, Vector3d.zero);
+
+            Assert.Same(before, vessel.orbitDriver.orbit);
+            Assert.Equal(700000.0, vessel.orbitDriver.orbit.semiMajorAxis);
+            Assert.Equal(500.0, vessel.orbitDriver.orbit.epoch);
+            Assert.DoesNotContain(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity"));
+        }
+
+        [UnityEntryFact]
+        public void RefuseDegenerateSeed_LogsOneRateLimitedLinePerRecordingAndReason()
+        {
+            var kerbin = Kerbin();
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.True(GhostMapPresence.RefuseDegenerateStateVectorSeed(
+                    "update", 4, Rec("z0"), Pt(2596.42), 2596.42, 9136u, kerbin, "absolute",
+                    new Vector3d(700000.0, 0.0, 0.0), Vector3d.zero));
+            }
+            Assert.Single(logLines, l => l.Contains("[WARN][GhostMap] update-state-vector-refused: rec=z0 idx=4"));
+            Assert.Contains(logLines, l => l.Contains("update-state-vector-refused")
+                && l.Contains("reason=velocity-zero seedSpeed=0.000 recordedUT=2596.42 keptOrbit=true"));
+
+            Assert.True(GhostMapPresence.RefuseDegenerateStateVectorSeed(
+                "create", 4, Rec("z0"), Pt(2596.42), 2596.42, 0u, kerbin, "absolute",
+                new Vector3d(700000.0, 0.0, 0.0), new Vector3d(1500.0, 0.0, 0.0)));
+            Assert.Contains(logLines, l => l.Contains("create-state-vector-refused: rec=z0")
+                && l.Contains("reason=velocity-radial") && l.Contains("retryLater=true"));
+
+            Assert.False(GhostMapPresence.RefuseDegenerateStateVectorSeed(
+                "update", 4, Rec("z1"), Pt(500), 500.0, 9136u, kerbin, "absolute",
+                new Vector3d(700000.0, 0.0, 0.0), new Vector3d(0.0, 2200.0, 0.0)));
+            Assert.DoesNotContain(logLines, l => l.Contains("rec=z1"));
+        }
+
         // ---------------------------------------------------------------- renderer + applied body
 
         [UnityEntryFact]

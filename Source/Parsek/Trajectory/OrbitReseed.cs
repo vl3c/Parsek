@@ -1070,6 +1070,52 @@ namespace Parsek
                     velAlreadyZup.magnitude));
         }
 
+        internal const string DegenerateSeedPositionNonFinite = "position-non-finite";
+        internal const string DegenerateSeedVelocityNonFinite = "velocity-non-finite";
+        internal const string DegenerateSeedVelocityZero = "velocity-zero";
+        internal const string DegenerateSeedVelocityRadial = "velocity-radial";
+
+        /// <summary>Below this speed (m/s) a seed velocity reads as zero.</summary>
+        internal const double DegenerateSeedMinSpeed = 1e-3;
+
+        /// <summary>Below this body-relative distance (m) the radial test has no direction.</summary>
+        internal const double DegenerateSeedMinRadius = 1.0;
+
+        /// <summary>
+        /// |r x v| below this fraction of |r| |v| reads as a purely radial velocity.
+        /// </summary>
+        internal const double DegenerateSeedMinAngularFraction = 1e-9;
+
+        /// <summary>
+        /// Pure: the reason a state-vector seed would build a NaN conic, or null when it is
+        /// usable. <c>Orbit.UpdateFromStateVectors</c> divides by the specific angular
+        /// momentum <c>|r x v|</c> (inclination, node), so a non-finite input, a zero velocity
+        /// or a purely radial one yields NaN elements, and stock then removes the vessel's
+        /// OrbitDriver ("had a NaN Orbit and was removed"). Both vectors are body-relative in
+        /// one frame; the cross product does not care which axis convention. The radial test
+        /// needs a direction, so it reads only a position at least
+        /// <see cref="DegenerateSeedMinRadius"/> from the centre; the velocity tests come first
+        /// and read every position.
+        /// </summary>
+        internal static string ClassifyDegenerateStateVectorSeed(
+            Vector3d bodyRelPos, Vector3d velocity)
+        {
+            if (!IsFinite(bodyRelPos))
+                return DegenerateSeedPositionNonFinite;
+            if (!IsFinite(velocity))
+                return DegenerateSeedVelocityNonFinite;
+            double speed = velocity.magnitude;
+            if (speed < DegenerateSeedMinSpeed)
+                return DegenerateSeedVelocityZero;
+            double radius = bodyRelPos.magnitude;
+            if (radius < DegenerateSeedMinRadius)
+                return null;
+            double angular = Vector3d.Cross(bodyRelPos, velocity).magnitude;
+            if (!(angular > DegenerateSeedMinAngularFraction * radius * speed))
+                return DegenerateSeedVelocityRadial;
+            return null;
+        }
+
         /// <summary>
         /// Build orbit elements from a world-absolute Y-up position and a
         /// recorder-frame Y-up world velocity.
