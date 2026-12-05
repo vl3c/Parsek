@@ -7,7 +7,8 @@ namespace Parsek.Patches
     /// <summary>
     /// Stamps the host of a vessel milestone (docs/dev/design-far-watch.md 10.3): every vessel
     /// node calls <c>ProgressNode.CrewSensitiveComplete</c> with its host just before it
-    /// completes and pays in the same call. Stamped only while a camera drone exists.
+    /// completes and pays in the same call. Stamped while a camera drone exists, and whenever
+    /// the host is a ghost map vessel (todo GHOST-MAP-VESSEL-NEVER-LOADED).
     /// </summary>
     [HarmonyPatch]
     internal static class FarWatchAwardScopeVesselPatch
@@ -25,12 +26,16 @@ namespace Parsek.Patches
         static void Prefix(ProgressNode __instance, Vessel __0)
         {
             if (ParsekGameModeGate.CheckInert("FarWatchAwardScopeVesselPatch.Prefix")) return; // S9 game-mode gate
-            if (!CameraDroneIdentity.Exists || __instance == null || __0 == null)
+            if (__instance == null || (object)__0 == null)
                 return;
             try
             {
-                FarWatchAwardScope.Stamp(__instance, __0.persistentId, __0.id,
-                    FarWatchAwardScope.ReadFrameCountForStamp());
+                uint pid = __0.persistentId;
+                bool ghost = GhostMapPresence.IsGhostMapVessel(pid);
+                if (!FarWatchAwardScope.ShouldStamp(CameraDroneIdentity.Exists, ghost))
+                    return;
+                FarWatchAwardScope.Stamp(__instance, pid, __0.id,
+                    FarWatchAwardScope.ReadFrameCountForStamp(), ghost);
             }
             catch (Exception ex)
             {
@@ -55,12 +60,16 @@ namespace Parsek.Patches
         static void Prefix(ProgressNode __instance, ProtoVessel __0)
         {
             if (ParsekGameModeGate.CheckInert("FarWatchAwardScopeProtoVesselPatch.Prefix")) return; // S9 game-mode gate
-            if (!CameraDroneIdentity.Exists || __instance == null || __0 == null)
+            if (__instance == null || __0 == null)
                 return;
             try
             {
-                FarWatchAwardScope.Stamp(__instance, __0.persistentId, __0.vesselID,
-                    FarWatchAwardScope.ReadFrameCountForStamp());
+                uint pid = __0.persistentId;
+                bool ghost = GhostMapPresence.IsGhostMapVessel(pid);
+                if (!FarWatchAwardScope.ShouldStamp(CameraDroneIdentity.Exists, ghost))
+                    return;
+                FarWatchAwardScope.Stamp(__instance, pid, __0.vesselID,
+                    FarWatchAwardScope.ReadFrameCountForStamp(), ghost);
             }
             catch (Exception ex)
             {

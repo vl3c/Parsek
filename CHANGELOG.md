@@ -15,6 +15,8 @@ Not released yet.
 
 ### Changed
 
+- **A ghost's map icons move smoothly and stay on its path;** with no orbit tail, only a landed or
+  splashed ghost keeps its icon after its last recorded point. (GHOST-MAP-ONE-PLACEMENT)
 - **A coasting ghost faces and rolls the way the recorded ship did,** so it turns before a burn,
   not during it. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A ghost's map line ahead ends where its flight section ends,** so a transfer arc shows from
@@ -37,6 +39,8 @@ Not released yet.
 ### Fixed
 
 - **Renaming a mission in the Missions tab no longer collapses its folder** in the Recordings tab.
+- **A ghost's map marker is never loaded as a real vessel,** and a ghost no longer earns
+  contract progress or a milestone reward. (GHOST-MAP-VESSEL-NEVER-LOADED)
 
 ## 1.0.4
 

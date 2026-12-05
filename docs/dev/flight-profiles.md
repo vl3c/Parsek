@@ -30,7 +30,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 72 implemented): `CleanVessel`
 - Dimension values (2 of 251 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (4 of 158 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `PartParity`
+- In-game test categories (4 of 159 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `PartParity`
 
 ## Lanes per family
 
@@ -685,7 +685,7 @@ Lanes per family (rows) per timeline operation (columns).
 | DiscardTree | 304 | V 65, FW 27, RVR 19, LAB 17, H 15, B 14, MINE 14, EVA 13, SPW 9 +56 |
 | RecordingState | 298 | RF 28, V 21, FW 19, QL 17, LAB 14, EVA 12, MINE 12, VN 12, CS 11 +66 |
 | MissionMark | 258 | RW 25, LAB 17, EVA 15, MINE 12, SPW 11, CS 10, QL 9, IR 7, FW 6 +78 |
-| RunTests | 242 | H 71, RW 25, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +52 |
+| RunTests | 243 | H 71, RW 25, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +53 |
 | StartRecording | 241 | B 23, RW 23, EVA 16, LAB 14, MINE 12, SPW 9, VN 8, S 7, FAR 6 +63 |
 | CommitTree | 219 | RW 24, EVA 16, MINE 11, QL 10, SPW 9, VN 9, CS 8, L 8, LAB 8, B 7 +60 |
 | ListHandles | 199 | RF 23, QL 17, EVA 13, CI 12, MINE 12, SPW 11, VN 11, LAB 9, IR 7 +52 |
@@ -751,7 +751,7 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 242 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 243 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
@@ -812,6 +812,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 242 lan
 | GhostCommNetTimeline | 1 | CN-3-ghost-commnet-timeline-warp |
 | GhostFxIntegrity | 1 | FXR-1-ghost-engine-fx-across-refly-and-retry |
 | GhostLifecycle | 1 | LT-5-long-tail-playback-flight |
+| GhostMapLoad | 1 | GC-4-vessel-cycle-skips-ghost-marker |
 | GhostMapOrbits | 1 | LT-1-long-tail-flight |
 | GhostPlayback | 1 | S1.4-injected-playback |
 | GhostReapplyFrame | 1 | LT-5-long-tail-playback-flight |
@@ -1360,7 +1361,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | GC-3-other-generation-tree-kept-inert | operator | career-earned-pad-oldgen | seam | Kerbin | reload, save | - | LIVE-PROVEN 2026-10-22 |
-| GC-4-vessel-cycle-skips-ghost-marker | nightly | eva2-lko-crewed +inj chain-tip-... | seam | Kerbin | warp, vessel-switch | - | LIVE-PROVEN 2026-10-22 |
+| GC-4-vessel-cycle-skips-ghost-marker | nightly | eva2-lko-crewed +inj chain-tip-... | seam | Kerbin | warp, vessel-switch | GhostMapLoad | LIVE-PROVEN 2026-10-22 |
 
 ### GM (1)
 

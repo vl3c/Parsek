@@ -935,6 +935,16 @@ or `TracedPathTreatment`.
   never LANDED, SPLASHED or PRELAUNCH) to `situation` and `lastSituation` together; the builder
   seeds both right after `pv.Load` (which leaves `lastSituation` at its default). Todo
   GHOST-MAP-VESSEL-SITUATION-EVENTS.
+- A ghost map vessel is never loaded (todo GHOST-MAP-VESSEL-NEVER-LOADED): stock's only
+  automatic load is `Vessel.Update`'s `Distance < vesselRanges.GetSituationRanges(situation).load`
+  test against the vessel's OWN ranges (a deep copy made in `Vessel.Awake`), so the builder
+  zeroes the load range of all seven situations right after `pv.Load`
+  (`Ghost/GhostMapLoadPolicy.cs`) and the test is never true. `GhostVesselNeverLoadPatch`
+  (a `Vessel.Load` Prefix) refuses a ghost for a caller that ignores the ranges, logging once
+  per ghost; `GhostVesselLoadedInertPatch` hardens only after a real load (Harmony runs a
+  postfix even when a prefix skipped the original). The marker therefore never builds its
+  part, never enters stock's loaded-vessel lists (`FlightGlobals.VesselsLoaded`, the vessel
+  cycle) and never fires `onVesselLoaded`. The camera drone keeps its own load path.
 - Both marker call sites (`ParsekFlightMapMarkers.DrawMapMarkers` flight-map,
   `ParsekTrackingStation.ClassifyAtmosphericMarkerSkip` TS) route the "draw our non-proto
   marker?" decision through `ShouldDrawNonProtoMarkerForGhost(pid)` (pure core
@@ -1280,6 +1290,28 @@ on a stale velocity; the attitude eases from the last recorded one to the tail's
 in a Relative section, on another body, or a recorded next segment keeps the hold. The flight
 slide re-applies its pose body-fixed (a `SinglePoint` ghost-pos entry), not through the Orbit
 entry that would rebuild the tail start.
+
+**One placement resolver for both plain icons (2026-12-05, map icons plan step 3).** The
+flight-map marker and the Tracking Station marker (with its focus target, selection and the
+ghost CommNet node's sample branch) no longer resolve the icon separately: both construct a
+`GhostMapPlacementResolver` (`Controllers/`, pure `Plan` + `[NoInlining]` shell `TryResolve`)
+and call nothing else. The rules, in order: nothing outside the recording's span, the tail
+included; the orbit tail, then the slide below; an `OrbitalCheckpoint` stretch is refused (a
+conic phase, the stock icon's); a Relative stretch only through `bodyFixedFrames` that cover the
+UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
+interpolated between the two samples around the UT, never past the first or last sample, with a
+Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended
+Landed or Splashed holds its last sample up to its end (`TryGetSurfaceHoldUT`; the Tracking
+Station marker's time gate reads the same span through `IsInsidePlacementSpan`), any other ending
+with no tail shows nothing there. A refusal inside the recording still rides the drawn polyline
+where it owns the phase (`ShouldRidePolylineOnRefusal`: the polyline draws a frameless orbit
+checkpoint stretch through its conic gap fill), in both scenes. The flight scene adds the 3D
+model's pose ahead of these through a probe (`TryResolveMeshPose`: a positioned visible model,
+unless the polyline owns the phase). The Tracking Station used to answer the lower bracket
+sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
+inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
+unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
+step 5. The bullets above name the two old resolvers as they were on 2026-11-21.
 
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle
 evaluates an orbit tail at its loop UT, so the inertial tail sits where it was in space while
