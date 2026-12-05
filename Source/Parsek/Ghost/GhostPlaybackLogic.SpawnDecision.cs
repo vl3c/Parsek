@@ -982,12 +982,16 @@ namespace Parsek
         /// suppresses it. The #573 rewind lift is resolved the same way as the playback
         /// spawn (<see cref="ResolveRewindSuppressionLiveLaunchPresence"/>), so a standalone
         /// Rewind-to-Launch target the player did not re-fly is listed, not only spawned
-        /// once its ghost runs out.
+        /// once its ghost runs out. Debris (<see cref="Recording.IsDebris"/>, no controller
+        /// part) is never listed: the window is for controllable vessels only (owner,
+        /// 2026-12-05, DEBRIS-APPEAR-NO-TOAST); debris still spawns at its end as before.
         /// </summary>
         internal static bool IsNearbySpawnCandidateEligible(
             Recording rec, double currentUT, Dictionary<uint, GhostChain> chains)
         {
             if (rec == null || rec.EndUT <= currentUT)
+                return false;
+            if (rec.IsDebris)
                 return false;
             // The spawner skips these outright (VesselSpawner.SpawnOrRecoverIfTooClose), so a
             // Warp to them could only move the clock.

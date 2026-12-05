@@ -554,7 +554,7 @@ namespace Parsek
                                 spawnAlt));
                         }
                         TerminalOrbitSpawnSafety.Clear(rec);
-                        ParsekLog.ScreenMessage($"Vessel '{rec.VesselName}' has appeared!", 4f);
+                        AnnounceEndOfRecordingSpawn(rec, index);
                         return;
                     }
 
@@ -601,7 +601,7 @@ namespace Parsek
                             alt));
                     }
                     TerminalOrbitSpawnSafety.Clear(rec);
-                    ParsekLog.ScreenMessage($"Vessel '{rec.VesselName}' has appeared!", 4f);
+                    AnnounceEndOfRecordingSpawn(rec, index);
                 }
                 else if (rec.SpawnAbandoned)
                 {
@@ -626,6 +626,39 @@ namespace Parsek
                 // transient spawn copies are stripped separately before ProtoVessel load.
                 StripDeliberatePositionOverrideStampFromRecording(rec, logContext);
             }
+        }
+
+        /// <summary>
+        /// The screen message for a vessel that just appeared at the end of its recording, or
+        /// null when the spawn appears silently: a debris recording
+        /// (<see cref="Recording.IsDebris"/>) never posts one (V, 2026-12-04), because spent
+        /// stages and loose parts landing in the world are not news to the player. Pure.
+        /// </summary>
+        internal static string FormatEndOfRecordingSpawnMessage(Recording rec)
+        {
+            if (rec == null || rec.IsDebris)
+                return null;
+            return $"Vessel '{rec.VesselName}' has appeared!";
+        }
+
+        /// <summary>
+        /// Posts <see cref="FormatEndOfRecordingSpawnMessage"/> for a successful end spawn, or
+        /// logs that a debris spawn stayed silent. The spawn's own Info line is written by
+        /// the caller either way.
+        /// </summary>
+        internal static void AnnounceEndOfRecordingSpawn(Recording rec, int index)
+        {
+            string message = FormatEndOfRecordingSpawnMessage(rec);
+            if (message == null)
+            {
+                ParsekLog.Verbose("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "End spawn screen message skipped for debris #{0} ({1}) pid={2}",
+                    index,
+                    rec != null ? rec.VesselName ?? "(null)" : "(null)",
+                    rec != null ? rec.SpawnedVesselPersistentId : 0u));
+                return;
+            }
+            ParsekLog.ScreenMessage(message, 4f);
         }
 
         /// <summary>
