@@ -254,4 +254,7 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   flight's 114.4 deg pre-turn to 0.1 deg offline (114.5), and the same turn is the ~170 km
   position jump that makes its warp-out seam a teleport. The roll does not change it (the
   recorded roll there is -1.0 deg); GA-2's pre-turn gate reds until the loop places the conic
-  and the body-fixed frames in one frame.
+  and the body-fixed frames in one frame. Filed as todo LOOP-BODY-FIXED-PHASE-MISMATCH (a loop
+  placement question older than this feature). GA-2 cannot fly the plain replay on its host,
+  which has no launch save and a clock past the burn; its cycle 3 (Minmus's extra turn 3.7 deg)
+  is the cheapest near-clean alternative.

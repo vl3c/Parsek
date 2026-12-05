@@ -64,6 +64,21 @@ id = "GA-2-watch-capture-burn"
 # the pre-turn jumpDeg about 114 while the loop mismatch stands, which REDS the new gate
 # under 30 (4.5 once the loop places the conic and the body-fixed frames in one frame).
 #
+# NON-LOOP RESHAPE BLOCKED (checked 2026-12-05). The attitude feature is for the plain
+# replay a player sees after a rewind and in a Mission Rewatch, so the lane was to watch this
+# burn at its recorded UTs. This fixture cannot reach them: (1) no launch save: every
+# RECORDING's `rewindSave` is empty and the folder holds no `parsek_rw_*` file (no committed
+# fixture holds one), so `InvokeRewindToLaunch` refuses at its rewind gate and `Rewatch
+# op=start` refuses `no-launch-save`; (2) no rewind point for `InvokeRewind`; (3) the save
+# clock is 277205.2, past the burn (277024.8), and `TimeJump` / `WarpToUT` only go forward.
+# So the steps stay on the loop, and the loop mismatch is filed as todo
+# LOOP-BODY-FIXED-PHASE-MISMATCH. Cheapest alternative, PROPOSED, NOT BUILT: the same loop at
+# cycle 3 (k=150, V7M's measured relaunchUt 3,232,448.217, offset 3,232,413.777 s = 80.0102
+# Minmus rotations), where Minmus's extra turn is 3.7 deg instead of 241.2: pre-turn jump
+# about 1 to 8 deg, seam position jump about 6.3 km (still a teleport over the 1000 m +
+# 30 km/s x dUT bound); only the UT literals move (loop UT = recorded UT + 3,232,413.777).
+# A true non-loop shape needs a fixture with this flight's launch save.
+#
 # READINGS PRE-REGISTERED AT AUTHORING (offline, nose = root +Y as GA-1 measured on Kerbal X):
 #   - the run is `run=[276411.3,277001.1]`, lead from rule 2a: F0's nose against the
 #     surface-relative direction F0 -> F1 reads cos -0.997, so the line reads
@@ -123,7 +138,7 @@ id = "GA-2-watch-capture-burn"
 #     flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "FLOWN ONCE PASS 2026-12-05_0206 (DLL 9cd3fc4b5, pre-turn jumpDeg 114.4); SPEC CHANGED AFTER IT, owes a re-flight (todo GHOST-ATTITUDE-FOLLOW-RECORDING). AP-1's Minmus loop subject (minmus-orbit-recorded, cycle 1): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
+description = "FLOWN ONCE PASS 2026-12-05_0206 (DLL 9cd3fc4b5, pre-turn jumpDeg 114.4); SPEC CHANGED AFTER IT, owes a re-flight predicted to red on the pre-turn gate while the loop frame mismatch stands (todos GHOST-ATTITUDE-FOLLOW-RECORDING, LOOP-BODY-FIXED-PHASE-MISMATCH); a non-loop reshape is blocked on this fixture (no launch save, clock past the burn). AP-1's Minmus loop subject (minmus-orbit-recorded, cycle 1): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. The coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam, eased or skipped as a teleport, stays under 20 deg (no 15 deg frame step), where the build before read about 180 deg."
 instanceProfile = "stock-minimal"
 tags = ["GA-2", "watch-mode", "ghost-attitude", "loop-playback", "minmus", "moon",
         "orbital-checkpoint", "capture-burn", "pending-flight"]
