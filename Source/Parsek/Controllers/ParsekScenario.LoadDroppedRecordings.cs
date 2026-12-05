@@ -6,14 +6,17 @@ namespace Parsek
 {
     /// <summary>
     /// A committed recording the loaded save names but that does not load keeps its ledger
-    /// rows (owner ruling O3, 2026-10-21; game-actions design sections 3.13 and 4.3). The
-    /// load drops such a recording (a sidecar that fails to hydrate, a tree that loads empty)
-    /// and the next save no longer names it, so its rows lose their
-    /// recording for good: the cold ledger load keeps them as career rows with the tag cleared
+    /// rows (owner ruling O3, 2026-10-21; game-actions design sections 3.13 and 4.3). A tree
+    /// the schema gate rejects, wholly or in part, stays inert (GC-3, T6), and so does a tree
+    /// with a committed recording whose sidecar is there but cannot be read (owner ruling
+    /// 2026-12-05, which replaces O3's drop for that case): its node is written back verbatim,
+    /// the next cold load reads it again, and its rows keep their tags. What is still dropped
+    /// (a tree that loads empty, a recording the load prunes) is no longer named by the next
+    /// save, so its rows lose their recording for good: the cold ledger load keeps them as
+    /// career rows with the tag cleared
     /// (<see cref="LedgerOrchestrator.KeepRowsOfRecordingsThatFailedToLoad"/>), the same shape
-    /// a non-rewind discard leaves. A tree the schema gate rejects, wholly or in part, stays
-    /// inert instead (GC-3, T6) and keeps its tagged rows; a never-committed Re-Fly provisional is left to the
-    /// load sweep.
+    /// a non-rewind discard leaves. A never-committed Re-Fly provisional is left to the load
+    /// sweep.
     /// </summary>
     public partial class ParsekScenario
     {
@@ -79,10 +82,13 @@ namespace Parsek
             HashSet<string> namedIds, IList<RecordingTree> loadedTrees)
         {
             lastLoadDroppedRecordingIds = ComputeLoadDroppedRecordingIds(namedIds, loadedTrees);
+            // A recording of an inert tree is not dropped: the next save names it again.
+            int keptInert = lastLoadDroppedRecordingIds.RemoveWhere(InertRecordingTrees.ContainsRecordingId);
             ParsekLog.Verbose("Scenario",
                 "LoadRecordingTrees: named committed recordings=" +
                 (namedIds?.Count ?? 0).ToString(CultureInfo.InvariantCulture) +
-                " not loaded=" + lastLoadDroppedRecordingIds.Count.ToString(CultureInfo.InvariantCulture));
+                " not loaded=" + lastLoadDroppedRecordingIds.Count.ToString(CultureInfo.InvariantCulture) +
+                " keptInert=" + keptInert.ToString(CultureInfo.InvariantCulture));
         }
 
         /// <summary>

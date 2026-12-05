@@ -423,6 +423,18 @@ disk, so the next `OnSave` writes the same name again and a later load can still
 version. Computing a missing hash from the head (a save from an older build) happens only for a
 recording that hydrated from that head.
 
+**An unreadable head never drops a committed tree** (owner ruling 2026-12-05, todo
+UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). When a committed recording's sidecar is there but
+cannot be read on a cold load (a head torn or zero-filled by a power loss, so no head or version
+holds the named hash; a read exception such as another program holding the file; bytes the probe
+rejects), `ParsekScenario.LoadRecordingTrees` sets the whole tree aside through
+`InertRecordingTrees` (reason `sidecar-unreadable-<first failure>`): the node is written back
+verbatim on every save, its recording ids stay known to the ledger reconcile, the sweeps, the
+reaper and the file collector (which therefore keeps every version it names), and the next cold
+load reads it again normally. A missing trajectory head keeps the old handling (the recording
+loads empty with its named hashes), and a failing never-committed Re-Fly provisional is still
+dropped for the load sweep.
+
 **Writes retain what they replace.** Every sidecar write goes through
 `SidecarFileCommitBatch.ApplyStagedSidecarChanges`, which today moves the replaced head to a
 `.bak.<guid>` backup (the `File.Replace` backup argument, or `File.Move` for a delete) and deletes
@@ -438,6 +450,15 @@ the backup after a successful batch (`CleanupCommittedBackups`). For the three h
    the backup is deleted too.
 4. A failure in steps 2-3 leaves the `.incoming.` file in place, logged; the next collection
    hashes and files it (4.5). Nothing is deleted on an error path.
+
+**Staged bytes are durable before they become a head** (todo SAFE-WRITE-NO-FLUSH-BEFORE-SWAP). A
+rename can reach the disk before the data it names, which after a power loss leaves a head
+zero-filled or torn while the `.sfs` names its new hash. Every staged file is written through
+`FileIOUtils.SafeWriteConfigNode` / `SafeWriteBytes`, which flush the temp file to the device
+before their own swap, and a version promoted to head (`SidecarVersionResolution.TryPromote`, a
+`File.Copy`) is flushed after the copy; renames of files already on disk (the retained backups)
+need no flush. The `.pann` cache opts out (`flushToDisk: false`): it is regenerable and written
+for many recordings during a cold load.
 
 A `DeleteExisting` change (a recording deleted by a discard, a merge-journal rollback, an
 optimizer merge) is a retention too: the deleted head goes through the same steps.

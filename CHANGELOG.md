@@ -45,6 +45,14 @@ Not released yet.
   (PATCH-STEP-EXCEPTION-HALF-PATCHES-STOCK)
 - **A save Parsek could not finish loading is never saved over:** Parsek switches off for it and
   keeps its data unchanged until it is loaded again. (COLD-LOAD-FAULT-SAVES-EMPTY-CAREER)
+- **A mission whose recording file cannot be read on load is kept, not erased,** and loads again
+  once the file reads. (UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD)
+- **Parsek's files are flushed to disk before they replace the old ones,** so a power cut while
+  saving cannot leave a recording or a rewind point empty. (SAFE-WRITE-NO-FLUSH-BEFORE-SWAP)
+- **A Parsek data file left missing by a crash mid-save is put back on the next load,** from the
+  copies the save left beside it. (SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING)
+- **Temporary rewind saves a crash left in the save folder are deleted on the next load,** so they
+  no longer show in the Load menu. (PARSEK-TEMP-SAVES-NEVER-SWEPT)
 
 ## 1.0.4
 
