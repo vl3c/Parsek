@@ -289,6 +289,65 @@ namespace Parsek.TestCommands
             return false;
         }
 
+        /// <summary>The optional <c>loadFault=</c> arg (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER):
+        /// arms a one-shot fault that makes the next <c>ParsekScenario.OnLoad</c> throw as it
+        /// enters the named Cold-load phase, so the load-fault hold can be driven live.
+        /// Automation-only: the arm is refused unless <c>PARSEK_TEST_COMMANDS=1</c> armed the
+        /// seam.</summary>
+        internal const string LoadFaultKey = "loadFault";
+
+        /// <summary>
+        /// The accepted <c>loadFault=</c> values: the Cold-only OnLoad phases that load a
+        /// save-scoped store (each is assigned once, in <c>OnLoadFlowCold</c>, before the last
+        /// store loaded), so the fault always lands where the hold must arm.
+        /// </summary>
+        internal static readonly string[] LoadFaultPhases =
+        {
+            "vessel-names", "recording-trees", "missions", "milestones", "ledger-load", "routes",
+        };
+
+        /// <summary>Reject reason for a <c>loadFault=</c> that is not one of <see cref="LoadFaultPhases"/>.</summary>
+        internal const string LoadFaultArgInvalidReason = "load-fault-arg-invalid";
+
+        /// <summary>
+        /// Reject reason for a <c>loadFault=</c> on a load that does not start at the main menu:
+        /// only a load from the main menu is Cold, and only a Cold load reaches the phases.
+        /// </summary>
+        internal const string LoadFaultNotFromMainMenuReason = "load-fault-not-from-main-menu";
+
+        /// <summary>
+        /// Parses the optional <c>loadFault=</c> arg, fail-closed and case-sensitive like
+        /// <see cref="TryParseBackupFault"/>: ABSENT arms nothing, a value in
+        /// <see cref="LoadFaultPhases"/> arms that phase, and anything else (empty, another
+        /// phase, a different case) is invalid.
+        /// </summary>
+        internal static bool TryParseLoadFault(string raw, out string phase)
+        {
+            phase = null;
+            if (raw == null)
+                return true;
+            for (int i = 0; i < LoadFaultPhases.Length; i++)
+            {
+                if (string.Equals(raw, LoadFaultPhases[i], System.StringComparison.Ordinal))
+                {
+                    phase = LoadFaultPhases[i];
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: the refusal for a parsed <c>loadFault=</c> in <paramref name="scene"/>, or null
+        /// when it may arm (no fault asked, or the load starts at the main menu).
+        /// </summary>
+        internal static string DecideLoadFaultScene(string phase, TestCommandScene scene)
+        {
+            if (phase == null)
+                return null;
+            return scene == TestCommandScene.MainMenu ? null : LoadFaultNotFromMainMenuReason;
+        }
+
         /// <summary>
         /// Parses the optional <c>scene=</c> arg (R12). FAIL-CLOSED and case-sensitive,
         /// exactly like <c>RunTests</c>' <c>isolated=</c>: the value reaches the wire

@@ -167,6 +167,7 @@ namespace Parsek
             heldSaveFolder = null;
             heldKind = HoldKind.BackupFailed;
             automationFaultArmed = false;
+            automationLoadFaultPhase = null;
         }
 
         // One-shot automation fault (LoadGame backupFault=fail), scoped to the next
@@ -179,6 +180,11 @@ namespace Parsek
         /// <summary>Drops an armed automation fault that this load will not consume.</summary>
         internal static void DropUnusedAutomationFault(string why)
         {
+            if (automationLoadFaultPhase != null)
+            {
+                ParsekLog.Warn(Tag, $"Load fault disarmed unused (phase={automationLoadFaultPhase}): {why}");
+                automationLoadFaultPhase = null;
+            }
             if (!automationFaultArmed)
                 return;
             automationFaultArmed = false;
@@ -192,6 +198,49 @@ namespace Parsek
         {
             automationFaultArmed = true;
             ParsekLog.Info(Tag, $"Backup fault armed by the automation seam ({source}): the next backup attempt fails");
+        }
+
+        // One-shot automation LOAD fault (LoadGame loadFault=<phase>, todo
+        // COLD-LOAD-FAULT-SAVES-EMPTY-CAREER's live proof): the Cold OnLoad phase the next
+        // ParsekScenario.OnLoad throws entering, or null. Taken by that load's OnLoadContext
+        // whether or not it reaches the phase; an inert load (held or a mission game) makes no
+        // context and drops it through DropUnusedAutomationFault, so it never leaks into a
+        // later load. Only the command seam arms it, and only when PARSEK_TEST_COMMANDS armed
+        // the seam (ArmAutomationLoadFault refuses otherwise).
+        private static string automationLoadFaultPhase;
+
+        internal static string AutomationLoadFaultPhaseForTesting => automationLoadFaultPhase;
+
+        /// <summary>
+        /// Arms the one-shot load fault: the next <c>ParsekScenario.OnLoad</c> throws as it
+        /// enters <paramref name="phase"/>. Refused (Warn, false) unless
+        /// <paramref name="seamArmed"/> is true (the command addon's own arm flag, read from
+        /// <c>PARSEK_TEST_COMMANDS=1</c> at Awake), so no player build can arm it, and refused
+        /// for an empty phase.
+        /// </summary>
+        internal static bool ArmAutomationLoadFault(string phase, bool seamArmed, string source)
+        {
+            if (!seamArmed || string.IsNullOrEmpty(phase))
+            {
+                ParsekLog.Warn(Tag,
+                    $"Load fault arm refused: seamArmed={seamArmed} phase={(string.IsNullOrEmpty(phase) ? "<empty>" : phase)} source={source ?? "?"}");
+                return false;
+            }
+            automationLoadFaultPhase = phase;
+            ParsekLog.Info(Tag,
+                $"Load fault armed by the automation seam ({source ?? "?"}): the next OnLoad throws entering phase={phase}");
+            return true;
+        }
+
+        /// <summary>Takes the armed load fault (null when none): one OnLoad owns it.</summary>
+        internal static string TakeAutomationLoadFault()
+        {
+            string phase = automationLoadFaultPhase;
+            automationLoadFaultPhase = null;
+            if (phase != null)
+                ParsekLog.Info(Tag,
+                    $"Load fault taken by this OnLoad: it throws entering phase={phase} (a Cold load reaches it)");
+            return phase;
         }
 
         private static bool TakeAutomationFault()

@@ -3225,6 +3225,24 @@ LOADGAME_BACKUP_FAULT_KEY = "backupFault"
 LOADGAME_BACKUP_FAULT_VALUES: Tuple[str, ...] = ("fail",)
 LOADGAME_BACKUP_FAULT_INVALID_REASON = "backup-fault-arg-invalid"
 
+# `LoadGame loadFault=<phase>` (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, lane LFH-1): arms a
+# ONE-SHOT fault that makes the next ParsekScenario.OnLoad throw as it enters the named
+# Cold-load phase, so the load-fault hold (Parsek inert, the PARSEK node written back
+# verbatim, a load from the main menu retries) can be driven live. The accepted values are
+# the Cold-only phases that load a save-scoped store, before the last one loaded
+# (TestCommandLoadGame.LoadFaultPhases); the parse is fail-closed and case-sensitive
+# (`load-fault-arg-invalid`). Only a load from the MAIN MENU is Cold, so the dispatcher also
+# refuses the arg on a load from any other scene (`load-fault-not-from-main-menu`), and
+# validate_load_fault_steps catches that pre-launch. Mirrored by
+# LoadGameLoadFaultSourceSyncTests. Automation-only: the arm is refused unless
+# PARSEK_TEST_COMMANDS=1 armed the seam.
+LOADGAME_LOAD_FAULT_KEY = "loadFault"
+LOADGAME_LOAD_FAULT_VALUES: Tuple[str, ...] = (
+    "vessel-names", "recording-trees", "missions", "milestones", "ledger-load", "routes",
+)
+LOADGAME_LOAD_FAULT_INVALID_REASON = "load-fault-arg-invalid"
+LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON = "load-fault-not-from-main-menu"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -5623,6 +5641,35 @@ def spec_expects_live_recording_in_last_boot(spec: Dict) -> bool:
     return spec_expects_live_recording(sub)
 
 
+def validate_load_fault_steps(steps: Sequence[Dict]) -> List[str]:
+    """`LoadGame loadFault=` rides only a load that starts at the MAIN MENU (the only Cold
+    load, so the only one that reaches the phases): the first step of the run, the step
+    after a `relaunchAfter` step (the next boot's handshake) or the step after an
+    ExitToMainMenu. Anywhere else the seam answers REJECTED load-fault-not-from-main-menu
+    after a whole boot."""
+    errors: List[str] = []
+    steps = [s for s in (steps or []) if isinstance(s, dict)]
+    for i, step in enumerate(steps):
+        args = step.get("args") or {}
+        if not isinstance(args, dict) or LOADGAME_LOAD_FAULT_KEY not in args:
+            continue
+        if step.get("cmd") != "LoadGame":
+            continue  # the closed-arg table flags the arg on a verb that ignores it
+        prev = steps[i - 1] if i > 0 else None
+        from_main_menu = (prev is None
+                          or RELAUNCH_AFTER_KEY in prev
+                          or prev.get("cmd") == "ExitToMainMenu")
+        if not from_main_menu:
+            errors.append(
+                "driver.steps[%d].args.%s: only a load from the main menu is Cold (the run's "
+                "first step, the step after a %s step, or the step after ExitToMainMenu); "
+                "after %r the seam answers REJECTED %s"
+                % (i, LOADGAME_LOAD_FAULT_KEY, RELAUNCH_AFTER_KEY,
+                   prev.get("cmd") or prev.get("phase"),
+                   LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON))
+    return errors
+
+
 def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
                             run_save_name: Optional[str] = None) -> List[str]:
     """The `relaunchAfter` rules: one of "exit" / "kill"; never on a mission-phase step;
@@ -7486,6 +7533,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_ALLOW_LIVE_RECORDER_KEY: ("LoadGame", LOADGAME_ALLOW_LIVE_RECORDER_VALUES),
     LOADGAME_PLAYER_LOAD_KEY: ("LoadGame", LOADGAME_PLAYER_LOAD_VALUES),
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
+    LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -10207,6 +10255,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
 
     # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
     errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
+    # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
+    errors.extend(validate_load_fault_steps(steps))
 
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)
@@ -14351,6 +14401,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # LoadGame backupFault= (pre-Parsek backup hold): a spelling fault, refused at dispatch
     # before the recorder / load-in-flight terms.
     "backup-fault-arg-invalid": "driver-arg",
+    # LoadGame loadFault= (the load-fault hold): a spelling fault, and the arg on a load that
+    # does not start at the main menu (only that load is Cold), both the SPEC's.
+    "load-fault-arg-invalid": "driver-arg",
+    "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
     "focus-pid-arg-invalid": "driver-arg",
@@ -15492,6 +15546,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "physics-warp-not-in-flight",
     "allow-live-recorder-arg-invalid", "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
+    "load-fault-arg-invalid", "load-fault-not-from-main-menu",
     "cadence-arg-invalid", "cadence-arg-missing",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",

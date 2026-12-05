@@ -947,6 +947,17 @@ namespace Parsek.TestCommands
                             Arg(parsed, TestCommandLoadGame.BackupFaultKey), out _))
                         return DispatchResult.Reject(
                             TestCommandLoadGame.BackupFaultArgInvalidReason);
+                    // loadFault= (the load-fault hold): the same fail-closed spelling check,
+                    // then the main-menu term (only a load from the main menu is Cold, and only
+                    // a Cold load reaches the phases). It relaxes no guard.
+                    if (!TestCommandLoadGame.TryParseLoadFault(
+                            Arg(parsed, TestCommandLoadGame.LoadFaultKey), out string loadFaultPhase))
+                        return DispatchResult.Reject(
+                            TestCommandLoadGame.LoadFaultArgInvalidReason);
+                    string loadFaultSceneRefusal =
+                        TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, state.Scene);
+                    if (loadFaultSceneRefusal != null)
+                        return DispatchResult.Reject(loadFaultSceneRefusal);
                     if (state.Recording
                         && !(allowLiveRecorderReFly && state.ActiveReFlyMarker))
                         return DispatchResult.Reject("recording-active");
