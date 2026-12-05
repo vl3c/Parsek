@@ -936,6 +936,9 @@ namespace Parsek
 
             int spawnCount = InFlightCommitOptimization.CountSpawnedLeafTips(
                 spawnableLeaves, RecordingStore.CommittedRecordings, activeTipId);
+            // The screen message counts vessels only: debris is left out (DEBRIS-APPEAR-NO-TOAST).
+            int shownSpawnCount = InFlightCommitOptimization.CountSpawnedLeafTips(
+                spawnableLeaves, RecordingStore.CommittedRecordings, activeTipId, excludeDebris: true);
 
             // Clear state
             var treeName = host.activeTree.TreeName;
@@ -948,9 +951,9 @@ namespace Parsek
                 ParsekScenario.GetCurrentTimelineUTForLedgerRecalc(),
                 "flight-tree-commit");
 
-            host.Log($"CommitTreeFlight: committed tree \"{treeName}\" — {spawnCount} vessel(s) spawned");
-            if (spawnCount > 0)
-                ParsekLog.ScreenMessage($"Tree merged to timeline! {spawnCount} vessel(s) spawned.", 3f);
+            host.Log($"CommitTreeFlight: committed tree \"{treeName}\" — {spawnCount} vessel(s) spawned, {shownSpawnCount} shown (debris left out)");
+            if (shownSpawnCount > 0)
+                ParsekLog.ScreenMessage($"Tree merged to timeline! {shownSpawnCount} vessel(s) spawned.", 3f);
             else
                 ParsekLog.ScreenMessage("Tree merged to timeline!", 3f);
 

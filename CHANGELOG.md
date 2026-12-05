@@ -35,6 +35,8 @@ Not released yet.
   names differ. (MISSION-NAME-ON-TIMELINE-AND-SHIP-RENAME)
 - **Double-click a ship row in the Missions tab to rename that ship;** the mission keeps its name.
 - **Renaming a ship no longer renames its debris,** which keeps its own "Debris" name.
+- **Debris appears without an on-screen message,** and merge messages and Real Spawn Control
+  list only controllable vessels. (DEBRIS-APPEAR-NO-TOAST)
 
 ### Fixed
 
